@@ -693,6 +693,19 @@ export const FEATURE_DEFINITIONS = [
     requires: ["codex_v2"],
   },
   {
+    key: "codex_inbox_v2",
+    label: "Tasks: For you inbox",
+    description:
+      "Codex roadmap phase 1: a For you list at the top of the Tasks Inbox with AVA suggestions, your unread notifications (when Tasks notifications are on) and the open meeting actions assigned to you, newest first, run from the keyboard: j and k move, Enter opens, e marks a notification read or completes a meeting action (with Undo), a accepts and x dismisses a suggestion. It reads and acts only through the existing routes. Needs Tasks (Codex) on. Off: the Inbox is as before.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["codex_v2"],
+  },
+  {
     key: "codex_triage",
     label: "Tasks: triage meeting actions",
     description:

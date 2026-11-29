@@ -39,6 +39,12 @@ import { NotificationBell } from "@/components/tasks/NotificationBell"
 import { MyWorkTabs } from "@/components/tasks/MyWorkTabs"
 import { WorkloadPanel } from "@/components/tasks/WorkloadPanel"
 
+/** For you (roadmap phase 1, codex_inbox_v2): loaded only when shown. */
+const InboxV2Panel = dynamic(() => import("@/components/tasks/InboxV2Panel"), {
+  ssr: false,
+  loading: () => <p className="text-sm text-muted-foreground">Loading…</p>,
+})
+
 /** Triage tab (roadmap phase 1, codex_triage): loaded only when shown. */
 const TriagePanel = dynamic(() => import("@/components/tasks/TriagePanel"), {
   ssr: false,
@@ -499,6 +505,8 @@ export function TasksPageClient({
   const projectsOn = clientFeatureOn("codex_projects")
   /** Triage tab (roadmap phase 1, P1-5): only with codex_triage on; `?tab=triage` opens it. */
   const triageOn = clientFeatureOn("codex_triage")
+  /** Inbox v2 (roadmap phase 1, P1-6): the For you list at the top of Inbox. */
+  const inboxV2On = clientFeatureOn("codex_inbox_v2")
   const [mainTab, setMainTab] = useState<
     "tasks" | "team" | "templates" | "inbox" | "projects" | "workload" | "triage"
   >(() => {
@@ -3336,6 +3344,16 @@ export function TasksPageClient({
         </TabsContent>
 
         <TabsContent value="inbox" className="mt-6 space-y-6">
+          {inboxV2On ? (
+            <InboxV2Panel
+              active={mainTab === "inbox"}
+              onChanged={() => {
+                void fetchInbox()
+                void refreshInboxBadge()
+                void fetchTasks()
+              }}
+            />
+          ) : null}
           {inboxStaleCount > 0 ? (
             <div className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-card px-4 py-3 shadow-e0">
               <p className="text-sm text-foreground">
