@@ -108,4 +108,11 @@ export type AdServingPacingCampaignRow = {
 
   /** B32: set only when the counts include Channel Factory partner-file rows. */
   deliverySource?: AdServingDeliverySource;
+
+  /**
+   * C-187: counts inside each plan burst's dates (to the count-to day), in
+   * `bursts` order. Set only with `ad_serving_current_burst_pace` on; the
+   * line card then paces on the current burst. Omitted otherwise.
+   */
+  burstDelivery?: Array<{ impressions: number; clicks: number }>;
 };

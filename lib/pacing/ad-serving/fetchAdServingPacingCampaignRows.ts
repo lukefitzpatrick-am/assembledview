@@ -20,7 +20,19 @@ export type FetchAdServingPacingCampaignRowsArgs = GetLiveAdServingLineItemsArgs
    * Liveness stays on `asOfDate`. Unset counts to `asOfDate`.
    */
   countToDate?: string;
+  /** C-187: `ad_serving_current_burst_pace`. Unset reads the switch (a failed read is off). */
+  currentBurstPace?: boolean;
 };
+
+async function readCurrentBurstPace(): Promise<boolean> {
+  try {
+    const { isFeatureOn } = await import("@/lib/features/server");
+    return (await isFeatureOn("ad_serving_current_burst_pace")) === true;
+  } catch (err) {
+    console.warn("[ad-serving] ad_serving_current_burst_pace read failed; off", err);
+    return false;
+  }
+}
 
 /**
  * Ad Serving delivery-count composer.
@@ -49,6 +61,8 @@ export async function fetchAdServingPacingCampaignRows(
   const partnerLineItemIds = adServingPartnerFileLineIds(planRows);
 
   const countTo = composerCountToISO(args);
+  // Read beside the queries; it never rejects.
+  const currentBurstPace = args.currentBurstPace ?? readCurrentBurstPace();
   const lineTotalStart =
     planRows
       .map((r) => r.lineItemStartDate)
@@ -94,5 +108,6 @@ export async function fetchAdServingPacingCampaignRows(
     partnerFacts,
     lineTotalStart,
     countTo,
+    currentBurstPace: await currentBurstPace,
   });
 }

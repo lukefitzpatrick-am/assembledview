@@ -14,6 +14,7 @@
 
 import { isDirectDigitalPartnerFileLine } from "@/lib/delivery/directDigitalPartnerFile";
 import { channelKeyForAdServingFamily } from "@/lib/delivery/directDigitalFeeLookup";
+import { findCurrentBurstIndex } from "@/lib/pacing/burst/currentBurst";
 import type {
   AdServingChannelFamily,
   AdServingDeliverySource,
@@ -124,6 +125,8 @@ export function composeAdServingPacingRows(args: {
   partnerFacts?: readonly PacingFactRow[];
   lineTotalStart: string;
   countTo: string;
+  /** C-187 (`ad_serving_current_burst_pace`): also count each burst's own days (`burstDelivery`). */
+  currentBurstPace?: boolean;
 }): AdServingPacingCampaignRow[] {
   const byLineItem = bucketByLine(args.facts);
   const partnerByLineItem = bucketByLine(args.partnerFacts ?? []);
@@ -147,12 +150,20 @@ export function composeAdServingPacingRows(args: {
     let results = 0;
     let videoCompletes = 0;
     const activeDays = new Set<string>();
+    const burstDelivery = args.currentBurstPace
+      ? row.bursts.map(() => ({ impressions: 0, clicks: 0 }))
+      : null;
 
     for (const fact of matched) {
       const d = fact.DATE_DAY;
       if (!inWindow(fact)) continue;
       impressions += num(fact.IMPRESSIONS);
       clicks += num(fact.CLICKS);
+      const bi = burstDelivery ? findCurrentBurstIndex(row.bursts, d) : null;
+      if (burstDelivery && bi != null) {
+        burstDelivery[bi]!.impressions += num(fact.IMPRESSIONS);
+        burstDelivery[bi]!.clicks += num(fact.CLICKS);
+      }
       results += num(fact.RESULTS);
       videoCompletes += num(fact.VIDEO_3S_VIEWS);
       if (factActive(fact)) {
@@ -181,6 +192,7 @@ export function composeAdServingPacingRows(args: {
 
     const deliverySource = deliverySourceFor(cm360, partner, inWindow);
     if (deliverySource) row.deliverySource = deliverySource;
+    if (burstDelivery) row.burstDelivery = burstDelivery;
 
     out.push(row);
   }

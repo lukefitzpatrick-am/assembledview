@@ -950,6 +950,18 @@ export const FEATURE_DEFINITIONS = [
     source: "switch",
     owner: "Luke",
   },
+  {
+    key: "ad_serving_current_burst_pace",
+    label: "Ad serving line pace on the current burst",
+    description:
+      "C-187 (2). An ad serving line card with more than one burst paces on its current burst: the burst holding the view day, between bursts the last finished burst, before the first burst the first. Target and expected come from that burst, and delivery counts only days inside its dates. A split-year flight with a gap (TRWICO001, 15 Oct 2026 to 30 Apr 2027) no longer reads Over-pacing against a straight line over the whole flight. The Current burst row uses the same figures. Time elapsed stays the whole line. Ad serving tab cards and the campaign detail cards only; tables, overview counts and the digest are unchanged. Off: the line paces on its whole flight, as before. Nothing needs to be true first.",
+    area: "reporting",
+    defaultOn: false,
+    clientVisible: false,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
 ] as const satisfies readonly FeatureDefinition[]
 
 export type FeatureKey = (typeof FEATURE_DEFINITIONS)[number]["key"]

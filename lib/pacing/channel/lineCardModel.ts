@@ -26,6 +26,7 @@ import {
 import { labelForMetric } from "@/lib/pacing/kpi/formatKpi"
 import { slugifyPlanClientName } from "@/lib/pacing/scope/slugifyPlanClientName"
 import { computeDaysPassed } from "@/lib/pacing/maths"
+import { findCurrentBurstIndex } from "@/lib/pacing/burst/currentBurst"
 import { lineIsAssumedSpend } from "@/lib/pacing/direct/assumedSpendLine"
 import type { ChannelSpendMode } from "@/lib/pacing/portfolio/types"
 import { ASSUMED_SPEND_LABEL } from "@/lib/spend/assumedSpend"
@@ -509,6 +510,22 @@ export function lineCardFromProgrammatic(
   return finishModel(draft)
 }
 
+/**
+ * C-187 (Luke, 29 Nov 2026): the burst a multi-burst ad serving line paces on.
+ * The burst holding `asOf`; between bursts the last finished one; before the
+ * first burst the first. Null with no bursts.
+ */
+export function adServingPaceBurstIndex(
+  bursts: ReadonlyArray<{ startDate: string; endDate: string }>,
+  asOf: string,
+): number | null {
+  if (bursts.length === 0) return null
+  const current = findCurrentBurstIndex([...bursts], asOf)
+  if (current != null) return current
+  const finished = bursts.findLastIndex((burst) => burst.endDate < asOf)
+  return finished >= 0 ? finished : 0
+}
+
 export function lineCardFromAdServing(
   row: AdServingPacingCampaignRow,
   asOf: string,
@@ -516,22 +533,34 @@ export function lineCardFromAdServing(
   const start = row.lineItemStartDate
   const end = row.lineItemEndDate
   const timePct = lineTimePct(start, end, asOf)
-  const delivered = row.deliverableKind === "clicks" ? row.clicks : row.impressions
+  const counted = (counts: { impressions: number; clicks: number }) =>
+    row.deliverableKind === "clicks" ? counts.clicks : counts.impressions
+  const delivered = counted(row)
   const planned = row.deliverableTarget
-  const linePct = spendVsExpectedPct(delivered, planned, timePct)
-  const burst = row.currentBurst
+  // C-187 (`burstDelivery` set only with `ad_serving_current_burst_pace` on):
+  // a multi-burst line paces on its current burst, with that burst's own delivery.
+  const paceIndex =
+    row.burstDelivery && row.bursts.length > 1 ? adServingPaceBurstIndex(row.bursts, asOf) : null
+  const paceBurst = paceIndex == null ? null : (row.bursts[paceIndex] ?? null)
+  const burst = paceBurst ?? row.currentBurst
+  const burstDelivered =
+    paceIndex == null ? delivered : counted(row.burstDelivery?.[paceIndex] ?? { impressions: 0, clicks: 0 })
   // P14: a package line with no unit target has no burst target either.
   const burstTarget = row.noUnitTarget ? null : (burst?.calculatedValue ?? null)
+  const burstTimePct = burst ? lineTimePct(burst.startDate, burst.endDate, asOf) : 0
   const burstPct =
     burst && burstTarget != null && burstTarget > 0
-      ? spendVsExpectedPct(delivered, burstTarget, lineTimePct(burst.startDate, burst.endDate, asOf))
+      ? spendVsExpectedPct(burstDelivered, burstTarget, burstTimePct)
       : null
+  const paceTarget = paceBurst ? Math.max(0, burstTarget ?? 0) : planned
+  const paceTimePct = paceBurst ? burstTimePct : timePct
+  const linePct = spendVsExpectedPct(burstDelivered, paceTarget, paceTimePct)
   const hasFactRows = row.impressions > 0 || row.clicks > 0
   const pace = resolveLinePace({
-    timePct,
+    timePct: paceTimePct,
     linePct,
-    spend: delivered,
-    budget: planned,
+    spend: burstDelivered,
+    budget: paceTarget,
     start,
     asOf,
     hasFactRows,
