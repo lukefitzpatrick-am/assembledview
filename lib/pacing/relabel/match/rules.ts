@@ -15,6 +15,7 @@
  *             cent) as an entity already on a line. Never relabel these.
  */
 import { parseClientNameAliases } from "@/lib/clients/clientNameAliases"
+import { lineIdShapeInName, parseLineId, publishedLineIdInName } from "@/lib/mediaplan/lineIdInName"
 import { cardChannelFromPlanLine, cardChannelFromWarehouse } from "../shared/channels"
 import type {
   MatchEntity,
@@ -24,31 +25,12 @@ import type {
   MatchSummary,
 } from "./types"
 
-/** Media codes, longest first so PROD wins over PD. Includes legacy ML. */
-const CODES = "prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in"
-const LINE_ID_RE = new RegExp(`^([a-z]{3,6}\\d{3})(${CODES})(\\d+)$`, "i")
-const NO_CODE_RE = /^([a-z]{3,6}\d{3})(\d{1,3})$/i
-const NAME_TOKEN_RE = new RegExp(`([a-z]{3,6}\\d{3})(${CODES})(\\d+)`, "i")
+export type { ParsedLineId } from "@/lib/mediaplan/lineIdInName"
+/** `hartm001pd1` → { mba: "hartm001", code: "pd", num: 1 }; `hartm0011` → code null. Any MBA length. */
+export const parseMatchLineId = parseLineId
+/** The last plan-style token in a name, lower case. Shape only: use publishedLineIdInName to match. */
+export const lineIdInName = lineIdShapeInName
 const DATE_SLACK_DAYS = 7
-
-export type ParsedLineId = { mba: string; code: string | null; num: number }
-
-/** `hartm001pd1` → { mba: "hartm001", code: "pd", num: 1 }; `hartm0011` → code null. */
-export function parseMatchLineId(raw: string | null | undefined): ParsedLineId | null {
-  const id = String(raw ?? "").trim().toLowerCase()
-  if (!id) return null
-  const coded = id.match(LINE_ID_RE)
-  if (coded) return { mba: coded[1]!, code: coded[2]!.toLowerCase(), num: Number(coded[3]) }
-  const bare = id.match(NO_CODE_RE)
-  if (bare) return { mba: bare[1]!, code: null, num: Number(bare[2]) }
-  return null
-}
-
-/** The first plan-style token in a free-text name, lower case. */
-export function lineIdInName(name: string | null | undefined): string | null {
-  const m = String(name ?? "").toLowerCase().match(NAME_TOKEN_RE)
-  return m ? `${m[1]}${m[2]}${m[3]}` : null
-}
 
 export type ChannelFamily = {
   card: ReturnType<typeof cardChannelFromWarehouse>
@@ -103,8 +85,13 @@ export function entityKey(channel: string, platformEntityId: string): string {
   return `${channel}|${platformEntityId}`
 }
 
-function entityMba(raw: RawMatchEntity): string | null {
-  return parseMatchLineId(raw.lineItemId)?.mba ?? parseMatchLineId(lineIdInName(raw.name))?.mba ?? null
+/** The id's MBA, unless only the name's MBA is the client's (the warehouse id was misread). */
+function entityMba(raw: RawMatchEntity, clientMbas: ReadonlySet<string>): string | null {
+  const fromId = parseMatchLineId(raw.lineItemId)?.mba ?? null
+  const fromName = parseMatchLineId(lineIdInName(raw.name))?.mba ?? null
+  if (fromId && clientMbas.has(fromId)) return fromId
+  if (fromName && clientMbas.has(fromName)) return fromName
+  return fromId ?? fromName
 }
 
 function sameSpend(a: number, b: number): boolean {
@@ -126,7 +113,7 @@ export function classifyMatch(
   const entities: MatchEntity[] = rawEntities.map((raw) => {
     const lineItemId = raw.lineItemId.toLowerCase()
     const line = lineById.get(lineItemId)
-    const mbaNumber = entityMba(raw)
+    const mbaNumber = entityMba(raw, mbas)
     let status: MatchEntityStatus
     if (line) status = outsideLineDates(raw, line) ? "check_dates" : "matched"
     else if (mbaNumber && mbas.has(mbaNumber)) status = "not_on_plan"
@@ -219,20 +206,17 @@ function draftFor(entity: MatchEntity, lines: MatchPlanLine[], lineIds: Set<stri
     }
   }
 
-  if (entity.status === "no_plan_id") {
-    const fromName = lineIdInName(entity.name)
-    if (fromName && lineIds.has(fromName)) {
-      return {
-        kind: "high",
-        targets: [fromName],
-        reason: `The name carries ${fromName}, a published line, but the warehouse line id does not.`,
-        entity,
-      }
+  if (entity.status !== "no_plan_id" && entity.status !== "not_on_plan") return null
+  const fromName = publishedLineIdInName(entity.name, lineIds)
+  if (fromName) {
+    return {
+      kind: "high",
+      targets: [fromName],
+      reason: `The name carries ${fromName}, a published line, but the warehouse line id does not.`,
+      entity,
     }
-    return null
   }
-
-  if (entity.status !== "not_on_plan") return null
+  if (entity.status === "no_plan_id") return null
   const candidates = sameNumberCandidates(entity.channel, entity.lineItemId, lines)
   if (candidates.length === 0) return null
 
