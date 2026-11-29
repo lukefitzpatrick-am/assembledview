@@ -172,12 +172,29 @@ export const tasks = pgTable(
     parentTaskId: bigint("parent_task_id", { mode: "number" }),
     helpRequestedByEmail: text("help_requested_by_email"),
     helpPriorStatus: text("help_prior_status"),
+    /** Codex S1 (0118). The trigger trg_tasks_codex_s1_sync keeps due_on / due_date and completed_at right. */
+    projectId: bigint("project_id", { mode: "number" }),
+    sectionId: bigint("section_id", { mode: "number" }),
+    taskType: text("task_type").$type<CodexTaskType>().notNull().default("task"),
+    assignedByEmail: text("assigned_by_email"),
+    startOn: date("start_on", { mode: "string" }),
+    /** Sydney civil date of due_date (D10). Write one of the two per statement. */
+    dueOn: date("due_on", { mode: "string" }),
+    sortOrder: integer("sort_order"),
+    completedAt: timestamp("completed_at", { withTimezone: true, mode: "string" }),
+    customValues: jsonb("custom_values").notNull().default(sql`'{}'::jsonb`),
+    createdByAutomation: boolean("created_by_automation").notNull().default(false),
   },
   (table) => [
     index("idx_tasks_client_id_status").on(table.clientId, table.status),
     index("idx_tasks_assignee_email_due_date").on(table.assigneeEmail, table.dueDate),
     index("idx_tasks_source_note_id").on(table.sourceNoteId),
     index("idx_tasks_parent_task_id").on(table.parentTaskId),
+    index("idx_tasks_project_section_sort").on(table.projectId, table.sectionId, table.sortOrder),
+    index("idx_tasks_section_id").on(table.sectionId),
+    index("idx_tasks_assignee_email_due_on").on(table.assigneeEmail, table.dueOn),
+    index("idx_tasks_assigned_by_email").on(table.assignedByEmail),
+    index("idx_tasks_due_on").on(table.dueOn),
     uniqueIndex("uq_tasks_ava_auto_key")
       .on(table.avaAutoKey)
       .where(sql`${table.avaAutoKey} IS NOT NULL`),
@@ -195,6 +212,16 @@ export const tasks = pgTable(
       columns: [table.parentTaskId],
       foreignColumns: [table.id],
       name: "tasks_parent_task_id_fkey",
+    }).onDelete("set null"),
+    foreignKey({
+      columns: [table.projectId],
+      foreignColumns: [codexProjects.id],
+      name: "tasks_project_id_fkey",
+    }),
+    foreignKey({
+      columns: [table.sectionId],
+      foreignColumns: [codexSections.id],
+      name: "tasks_section_id_fkey",
     }).onDelete("set null"),
   ],
 )
@@ -230,6 +257,8 @@ export const taskComments = pgTable(
     authorEmail: text("author_email"),
     authorName: text("author_name"),
     authorKind: text("author_kind").notNull().default("user"),
+    /** 0118 (B41): resolved @mentions, [{ email, name, token }]. */
+    mentions: jsonb("mentions").notNull().default(sql`'[]'::jsonb`),
   },
   (table) => [
     index("idx_task_comments_task_id").on(table.taskId),
@@ -404,13 +433,8 @@ export const codexSavedViews = pgTable("codex_saved_views", {
  * Read only once the marker 0118_codex_s1_projects exists
  * (lib/codex/projectsRepo.ts), so these mirrors deploy in any order.
  *
- * NOT mirrored here yet (C-210): the ten new tasks columns (project_id,
- * section_id, task_type, assigned_by_email, start_on, due_on, sort_order,
- * completed_at, custom_values, created_by_automation) and
- * task_comments.mentions. Drizzle lists every mirrored column in
- * db.select().from(tasks) and in inserts, so adding them before 0118 runs
- * would 500 every Codex read (C-76). The repo reads and writes them with raw
- * SQL behind the marker. Mirror them after 0118 is applied.
+ * The ten tasks columns and task_comments.mentions are mirrored on tasks
+ * and taskComments above (0118 applied 29 Nov 2026, C-210).
  */
 export type CodexProjectKind = "campaign" | "retainer" | "onboarding" | "pitch" | "internal" | "ops"
 export type CodexProjectStatus = "active" | "on_hold" | "closed"

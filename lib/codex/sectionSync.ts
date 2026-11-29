@@ -26,7 +26,7 @@
  * is tried with NOWAIT in a savepoint: when it is busy the parent keeps its
  * section (as before C-220) rather than risk a deadlock.
  *
- * Raw SQL only (the 0118 columns are not mirrored, C-210), and no import of
+ * No import of
  * repo.ts or projectsRepo.ts, so repo.ts can call it without a cycle.
  */
 import "server-only"

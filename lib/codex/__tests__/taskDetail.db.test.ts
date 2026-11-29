@@ -57,8 +57,6 @@ function detailUrl(url: string, suffix = "_detail_codex_test"): string | null {
 }
 
 const DETAIL_URL = detailUrl(RAW_URL)
-/** B40fix (F1): a second sibling database that never gets 0118, as live is today. */
-const PRE_URL = detailUrl(RAW_URL, "_pre0118_codex_test")
 const skip = DETAIL_URL ? false : "set CODEX_PROJECTS_TEST_DATABASE_URL to a local database named *_codex_test"
 
 export const BASE_SQL = `
@@ -573,85 +571,5 @@ describe("codex task detail store on Postgres (0118 applied)", { skip }, () => {
 
   it("project fixture exists", () => {
     assert.ok(projectId > 0 && sec["Done"] > 0)
-  })
-})
-
-/**
- * B40fix (F1): live has no 0118 today, and the help paths in repo.ts run
- * with codex_projects off. Before 0118 they must send nothing that names a
- * 0118 column: the help request, Waiting on, done, reopen and delete of a
- * help child, a tracked assignee change and a parent delete. Every query is
- * recorded; a 0118 column would also fail here with 42703.
- */
-const S1_COLUMNS = /\b(task_type|assigned_by_email|start_on|due_on|custom_values|project_id|section_id|sort_order|completed_at)\b/
-
-describe("codex help flows before 0118 (live today): no 0118 column is named", { skip: PRE_URL ? false : skip }, () => {
-  let client: ReturnType<typeof postgres>
-  let database: Db
-  const queries: string[] = []
-
-  async function statusOf(id: number): Promise<string> {
-    const [row] = await client`SELECT status FROM public.tasks WHERE id = ${id}`
-    return String(row.status)
-  }
-
-  before(async () => {
-    await siblingDatabase(PRE_URL!)
-    const setup = postgres(PRE_URL!, { max: 1, onnotice: () => {} })
-    await setup.unsafe(BASE_SQL)
-    await setup.unsafe(`CREATE TABLE public.team_members (id bigint generated always as identity primary key, email text not null unique,
-      name text not null, role_title text, active boolean not null default true, capacity_notes text, working_style text,
-      default_client_ids bigint[] not null default '{}', created_at timestamptz not null default now(),
-      updated_at timestamptz not null default now(), email_aliases jsonb not null default '[]'::jsonb, auth0_user_id text unique,
-      roster_source text default 'manual', last_login_at timestamptz);
-      INSERT INTO public.team_members (email, name) VALUES ('${MIA}', 'Mia');`)
-    await setup.end({ timeout: 5 })
-    client = postgres(PRE_URL!, { max: 2, onnotice: () => {}, debug: (_conn, query) => void queries.push(query) })
-    database = drizzle(client, { schema }) as unknown as Db
-    setMarkerReaderForTests(null)
-  })
-
-  after(async () => {
-    setMarkerReaderForTests(null)
-    await client?.end({ timeout: 5 })
-  })
-
-  it("help request, Waiting on, done, reopen, delete, assignee change and parent delete", async () => {
-    queries.length = 0
-    const parent = await createTask(
-      { title: "Book radio", clientId: 42, status: "in_progress", assigneeEmail: MIA, createdByEmail: OWNER, trackAssignedBy: true },
-      OWNER,
-      database
-    )
-    const parentId = Number(parent.id)
-    assert.equal(parent.assigned_by_email ?? null, null, "nothing to record before 0118")
-    const asked = await requestHelp(parentId, { assigneeEmail: MIA, ask: "Can you check the spots?" }, { email: OWNER }, database)
-    const helpId = Number(asked.child.id)
-    assert.equal(await statusOf(parentId), "waiting")
-    assert.deepEqual(asked.parent.children?.map((c) => Number(c.id)), [helpId], "Waiting on lists the help child")
-    assert.equal(Number(asked.child.parent?.id), parentId, "the help child shows its parent")
-    assert.deepEqual((await getTask(parentId, database))?.children?.map((c) => Number(c.id)), [helpId])
-    assert.equal(Number((await getTask(helpId, database))?.parent?.id), parentId)
-    const listed = await listTasks({ q: "Book radio" }, database)
-    assert.equal(listed.items.find((t) => Number(t.id) === helpId)?.parent_title, "Book radio", "the list names the help parent")
-    assert.equal(listed.items.find((t) => Number(t.id) === helpId)?.task_type ?? null, null)
-
-
-    await updateTask(helpId, { status: "done" }, MIA, database)
-    assert.equal(await statusOf(parentId), "in_progress", "the last help child done restores the parent")
-    await updateTask(helpId, { status: "todo" }, MIA, database)
-    assert.equal(await statusOf(parentId), "waiting", "reopening it puts the parent back in waiting")
-    assert.equal(await softDeleteTask(helpId, OWNER, database), true)
-    assert.equal(await statusOf(parentId), "in_progress", "deleting the open help child restores the parent")
-
-    const reassigned = await updateTask(parentId, { assigneeEmail: OWNER, trackAssignedBy: true }, MIA, database)
-    assert.equal(reassigned?.assignee_email, OWNER)
-    assert.equal(reassigned?.assigned_by_email ?? null, null)
-    assert.equal(await softDeleteTask(parentId, OWNER, database), true)
-
-    assert.ok(queries.length > 10, `queries were recorded (${queries.length})`)
-    const named = queries.filter((q) => S1_COLUMNS.test(q))
-    assert.deepEqual(named, [], "no query names a 0118 column")
-    assert.ok(queries.some((q) => /migration_markers/.test(q)), "the marker was asked")
   })
 })
