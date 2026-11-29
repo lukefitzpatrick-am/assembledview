@@ -47,6 +47,7 @@ if (supportsMockModule()) {
       listTimeEntryProposalsForWeek,
       loadTimeEntryProposal: async () => null,
       updateTimeEntryProposal: async () => undefined,
+      claimTimeEntryProposal: async () => ({ takeover: false }),
       loadTimeEntryProposalContext: async () => null,
       listMyHoursLinks: async () => [],
       saveMyHoursLink: async () => undefined,
@@ -64,6 +65,7 @@ if (supportsMockModule()) {
       MyHoursClient: class {
         listUsers = async () => []
         createTimeLog = async () => ({ id: 1 })
+        listActivity = async () => []
       },
     },
   })

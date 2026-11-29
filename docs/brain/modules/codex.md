@@ -134,7 +134,7 @@ Routes under `app/api/codex/`:
 | GET | `/api/codex/time/summary` | `getMbaTimeSummary` — `?mba=` hours-to-date + by-member + 4-week sparkline (admin-gated; not for client roles) |
 | GET | `/api/codex/time/team-week` | `getTeamWeekTimeSummary` — Sydney-week hours per roster member + Est. open hours + open/overdue + `unmapped_count` |
 | GET | `/api/codex/time/proposals` | `listTimeEntryProposalsForWeek` — `?week_start=` Monday YMD (defaults to current Sydney week), with client/campaign display fields |
-| POST | `/api/codex/time/proposals/[id]/confirm` | `confirmTimeEntryProposal` — overlap/structure guards, then the sole intentional MyHours time-log write |
+| POST | `/api/codex/time/proposals/[id]/confirm` | `confirmTimeEntryProposal` — claims the row (C-48, `claimTimeEntryProposal`; a second Confirm is refused while the claim is under 15 minutes old), overlap/structure guards, then the sole intentional MyHours time-log write. A stale-claim takeover records an existing log found by `listActivity` (same user, day and note) instead of writing |
 | POST | `/api/codex/time/proposals/[id]/skip` | `skipTimeEntryProposal` — records the human terminal decision without a MyHours write |
 | GET, PATCH, DELETE | `/api/codex/tasks/[id]` | `getTask`, `updateTask`, `softDeleteTask`. Marking the last open help child done, or soft-deleting it while the parent is still `waiting`, restores `help_prior_status` (fallback `in_progress`). Reopening a done help child puts the parent back to `waiting` |
 | POST | `/api/codex/tasks/[id]/help` | `requestHelp` — `{ assignee_email, ask }` creates a child assigned to the helper and moves the parent to `waiting` |

@@ -64,7 +64,31 @@ export type ConfirmDeps = SkipDeps & {
   createTimeLog: (
     input: CreateMyHoursTimeLogInput
   ) => Promise<MyHoursTimeLog>
+  /**
+   * C-48: claim the row before the MyHours write (conditional update of
+   * `confirmed_at` on a non-terminal row). Null: another confirm holds a live
+   * claim. `takeover`: a stale claim was taken, so an earlier confirm may
+   * have created the log.
+   */
+  claimProposal: (
+    proposalId: number,
+    actorEmail: string,
+    nowIso: string,
+    staleBeforeIso: string
+  ) => Promise<{ takeover: boolean } | null>
+  /** C-48: the id of this user's MyHours log on that day with this note, or null. */
+  findExistingLog: (input: {
+    userId: number
+    date: string
+    note: string
+  }) => Promise<string | null>
 }
+
+/**
+ * A claim older than this is stale and can be taken over (C-48). It is longer
+ * than any Vercel function can run, so a live confirm is never taken over.
+ */
+export const CONFIRM_CLAIM_STALE_MS = 15 * 60 * 1000
 
 export type ConfirmProposalResult = {
   status: string
@@ -100,6 +124,9 @@ async function persistBlock(
   await deps.updateProposal(proposal.id, {
     status,
     blockReason,
+    // Releases the confirm claim: nothing was written to MyHours.
+    confirmedByEmail: null,
+    confirmedAt: null,
     ...(structure
       ? {
           myhoursProjectId: structure.projectId,
@@ -117,6 +144,49 @@ export async function confirmTimeEntryProposal(
   deps: ConfirmDeps
 ): Promise<ConfirmProposalResult> {
   const proposal = await loadDecidableProposal(proposalId, deps)
+  const clock = deps.now ?? (() => new Date().toISOString())
+  const claimedAt = clock()
+  const claim = await deps.claimProposal(
+    proposal.id,
+    normaliseEmail(actorEmail),
+    claimedAt,
+    new Date(Date.parse(claimedAt) - CONFIRM_CLAIM_STALE_MS).toISOString()
+  )
+  if (!claim) {
+    throw new Error(
+      `time-entry proposal ${proposalId} is being confirmed; try again in a few minutes`
+    )
+  }
+  // A taken-over claim may sit on a log an earlier confirm created: keep it.
+  const state = { mayHaveWritten: claim.takeover }
+  try {
+    return await confirmClaimed(proposal, actorEmail, state, deps)
+  } catch (error) {
+    if (!state.mayHaveWritten) {
+      await deps
+        .updateProposal(proposal.id, {
+          status: proposal.status,
+          confirmedByEmail: null,
+          confirmedAt: null,
+          updatedAt: clock(),
+        })
+        .catch((releaseError) =>
+          console.error(
+            `time-entry proposal ${proposal.id}: claim release failed`,
+            releaseError
+          )
+        )
+    }
+    throw error
+  }
+}
+
+async function confirmClaimed(
+  proposal: TimeEntryProposal,
+  actorEmail: string,
+  state: { mayHaveWritten: boolean },
+  deps: ConfirmDeps
+): Promise<ConfirmProposalResult> {
   const memberEmail = normaliseEmail(proposal.memberEmail)
   const users = await deps.listUsers()
   const user = users.find(
@@ -132,6 +202,27 @@ export async function confirmTimeEntryProposal(
       `no MyHours user for ${proposal.memberEmail}`,
       deps
     )
+  }
+
+  if (state.mayHaveWritten) {
+    const existing = await deps.findExistingLog({
+      userId: user.id,
+      date: proposal.entryDate,
+      note: proposal.note,
+    })
+    if (existing) {
+      const now = (deps.now ?? (() => new Date().toISOString()))()
+      await deps.updateProposal(proposal.id, {
+        status: "confirmed",
+        blockReason: null,
+        myhoursLogId: existing,
+        confirmedByEmail: normaliseEmail(actorEmail),
+        confirmedAt: now,
+        updatedAt: now,
+      })
+      return { status: "confirmed", myhoursLogId: existing }
+    }
+    state.mayHaveWritten = false
   }
 
   const structure = await deps.ensureStructure(proposal)
@@ -188,6 +279,7 @@ export async function confirmTimeEntryProposal(
     )
   }
 
+  state.mayHaveWritten = true
   const created = await deps.createTimeLog({
     date: proposal.entryDate,
     duration: proposal.durationMinutes * 60,

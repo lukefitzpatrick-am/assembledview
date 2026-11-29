@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { MyHoursClient } from "@/lib/myhours/client"
 import { ensureClientCampaignStructure } from "@/lib/myhours/ensureOneStructure"
 import {
+  claimTimeEntryProposal,
   listMyHoursLinks,
   listSameDayTimeEntries,
   loadTimeEntryProposal,
@@ -72,16 +73,30 @@ export async function POST(request: Request, context: RouteContext) {
       },
       listSameDayEntries: listSameDayTimeEntries,
       createTimeLog: (input) => client.createTimeLog(input),
+      claimProposal: (id, actor, nowIso, staleBeforeIso) =>
+        claimTimeEntryProposal(id, actor, nowIso, staleBeforeIso),
+      // C-48: on a stale claim, an earlier confirm's log is found live, not via the 6-hourly mirror.
+      findExistingLog: async ({ userId, date, note }) => {
+        const rows = await client.listActivity(date, date)
+        const hit = rows.find(
+          (row) =>
+            Number(row.userId) === userId &&
+            (row.note ?? "").trim() === note.trim()
+        )
+        return hit ? String(hit.logId) : null
+      },
     })
     return NextResponse.json(result)
   } catch (error) {
     console.error("Failed to confirm time-entry proposal:", error)
+    const message = error instanceof Error ? error.message : String(error)
     return NextResponse.json(
       {
         error: "Failed to confirm time-entry proposal",
-        message: error instanceof Error ? error.message : String(error),
+        message,
       },
-      { status: 500 }
+      // C-48: another confirm holds the claim, so this is a conflict, not a fault.
+      { status: message.includes("is being confirmed") ? 409 : 500 }
     )
   }
 }
