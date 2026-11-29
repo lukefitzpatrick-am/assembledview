@@ -95,6 +95,7 @@ describe("client name aliases on Postgres (S5b)", { skip }, () => {
 
   it("refuses a generic name, another client's alias, a plan with no client and a blank campaign", async () => {
     assert.match((await loadClientAliasOffer(preview("pgaaus015"), warehouse("Prospecting"), db)).refusal ?? "", /no digit or separator/)
+    assert.match((await loadClientAliasOffer(preview("pgaaus015"), warehouse("Always-On"), db)).refusal ?? "", /generic campaign words/)
     assert.match(
       (await loadClientAliasOffer(preview("pgaaus015"), warehouse("hart-wines 2026"), db)).refusal ?? "",
       /another client's name or alias/,
@@ -110,27 +111,27 @@ describe("client name aliases on Postgres (S5b)", { skip }, () => {
     }
     // A client in the same MBA identifier group shares Fireflies phrases, so its words are not "another client's".
     assert.equal((await loadClientAliasOffer(preview("pgaaus015"), warehouse("PGA-Victoria-2026"), db)).refusal, null)
-    for (const name of ["Always-On", "FY26_Brand", "Brand-Awareness"]) {
+    for (const name of ["Tour-Always-On", "FY26_Tour_Brand", "Tour-Brand-Awareness"]) {
       const offer = await loadClientAliasOffer(preview("pgaaus015"), warehouse(name, ["hartm001sm1", "pgaaus015sm1"]), db)
       assert.equal(offer.refusal, `"${name}" has delivery on hartm001, another client's plan, in the last 30 days.`, name)
     }
     // Delivery only on this client's own plans is fine.
-    assert.equal((await loadClientAliasOffer(preview("pgaaus015"), warehouse("Always-On", ["pgaaus016sm2", ""]), db)).refusal, null)
+    assert.equal((await loadClientAliasOffer(preview("pgaaus015"), warehouse("Tour-Always-On", ["pgaaus016sm2", ""]), db)).refusal, null)
   })
 
   it("refuses delivery on a plan with no client: that is not this client's plan either", async () => {
-    const offer = await loadClientAliasOffer(preview("pgaaus015"), warehouse("Brand-Q3-2026", ["noclient001sm1"]), db)
-    assert.equal(offer.refusal, '"Brand-Q3-2026" has delivery on noclient001, another client\'s plan, in the last 30 days.')
+    const offer = await loadClientAliasOffer(preview("pgaaus015"), warehouse("Tour-Q3-2026", ["noclient001sm1"]), db)
+    assert.equal(offer.refusal, '"Tour-Q3-2026" has delivery on noclient001, another client\'s plan, in the last 30 days.')
   })
 
   it("fails closed when the delivery check passes its deadline", async () => {
     const hang = async (sqlText: string): Promise<Record<string, unknown>[]> =>
-      sqlText.includes("REGEXP_REPLACE") ? new Promise(() => {}) : [{ CAMPAIGN_NAME: "Always-On" }]
+      sqlText.includes("REGEXP_REPLACE") ? new Promise(() => {}) : [{ CAMPAIGN_NAME: "Tour-Always-On" }]
     await assert.rejects(loadClientAliasOffer(preview("pgaaus015"), hang, db, 50), /passed 50 ms/)
   })
 
   it("fails closed: a warehouse read that fails throws, so the handlers refuse", async () => {
-    await assert.rejects(loadClientAliasOffer(preview("pgaaus015"), warehouse("Always-On", new Error("snowflake down")), db), /snowflake down/)
+    await assert.rejects(loadClientAliasOffer(preview("pgaaus015"), warehouse("Tour-Always-On", new Error("snowflake down")), db), /snowflake down/)
   })
 
   it("saves once; never a second time, and never for another client", async () => {
