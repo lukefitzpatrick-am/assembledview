@@ -54,6 +54,7 @@ import { formatRate } from "@/lib/format/money"
 import { roundMoney2 } from "@/lib/money"
 import { formatBurstDateLocal, parseBurstDateLocal } from "./burstDate"
 import { burstWindowForWeekColumn } from "./expertSpanDates"
+import { projectedLumpSpans } from "./cardExpertBudgetSync"
 import { parseBurstMoney } from "./formatBurstsForPersist"
 import type { WeeklyGanttWeekColumn } from "../utils/weeklyGanttColumns"
 
@@ -333,9 +334,9 @@ export function attachExpertCarry<R extends ExpertCarryRow>(
     const first = weekKeys[0]
     const lumpSpan = (row.mergedWeekSpans ?? []).find((sp) => first != null && sp.startWeekKey <= first && first <= sp.endWeekKey)
     const lumpKeys = lumpSpan ? weekKeys.filter((k) => lumpSpan.startWeekKey <= k && k <= lumpSpan.endWeekKey) : weekKeys.slice(0, 1)
-    // A 0-deliverable burst over the span never reaches the grid itself, so the span's
-    // quantity can only be the projected lump.
-    const projectedOnly = lumpSpan != null && seen.length > 0 && seen.every((x) => x.noCell || !reachesGrid(x.b, lineBuyType))
+    // Only a span the card's lump was projected into (never a saved quantity that
+    // happens not to reach the grid, such as a $0 fixed cost burst).
+    const projectedOnly = lumpSpan != null && projectedLumpSpans.has(lumpSpan)
     const lump =
       (opened || projectedOnly) && weekKeys.every((k) => holdsQuantity(row, [k], weekKeys) === lumpKeys.includes(k))
     if (lump) {
