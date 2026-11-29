@@ -8,7 +8,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { MediaPlanProvider } from "@/contexts/MediaPlanContext"
 import { Toaster } from "@/components/ui/toaster"
 import { Announcer } from "@/components/ui/announcer"
-import { ChatWidget } from "@/components/ChatWidget"
+import dynamic from "next/dynamic"
 import { SessionExpiredBanner } from "@/components/auth/SessionExpiredBanner"
 import { usePathname } from "next/navigation"
 import { AuthWrapper } from "@/components/AuthWrapper"
@@ -24,6 +24,9 @@ import { HelpPanel } from "@/components/help/Help"
 import { cn } from "@/lib/utils"
 import type { ChatMode } from "@/src/ava/modes"
 import type { PageContext } from "@/lib/ava/types"
+
+// AVA loads only when shown (admins), so client users and first paint never download the chat code.
+const ChatWidget = dynamic(() => import("@/components/ChatWidget").then((m) => m.ChatWidget), { ssr: false })
 
 export function ClientLayout({
   children,
