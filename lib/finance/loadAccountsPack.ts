@@ -63,7 +63,12 @@ export async function loadAccountsPack(
   )
   // S14: the one choke point to Xero. Preview and send both read the pack from here.
   const { rows, held } = (await isFeatureOn("billing_above_plan_hold"))
-    ? await splitAbovePlanHolds(db, { rows: packRows, records: loaded.records, versions: loaded.versions })
+    ? await splitAbovePlanHolds(db, {
+        rows: packRows,
+        records: loaded.records,
+        versions: loaded.versions,
+        attributeByClientMonth: await isFeatureOn("billed_xero_by_client_month"),
+      })
     : { rows: packRows, held: [] }
   const keys = new Set(rows.map((row) => row.invoiceKey))
   return {

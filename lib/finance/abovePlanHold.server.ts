@@ -30,7 +30,13 @@ const mbaKey = (v: unknown) => String(v ?? "").trim().toLowerCase()
  */
 export async function splitAbovePlanHolds(
   exec: AbovePlanExec,
-  input: { rows: AccountsPackRow[]; records: BillingRecord[]; versions: Record<string, unknown>[] },
+  input: {
+    rows: AccountsPackRow[]
+    records: BillingRecord[]
+    versions: Record<string, unknown>[]
+    /** C-405, switch `billed_xero_by_client_month` (see `billedSentSql`). */
+    attributeByClientMonth?: boolean
+  },
 ): Promise<{ rows: AccountsPackRow[]; held: AbovePlanHold[] }> {
   const media = input.rows.filter((r) => r.billingType === "media")
   if (media.length === 0) return { rows: input.rows, held: [] }
@@ -42,7 +48,7 @@ export async function splitAbovePlanHolds(
       FROM (${billedSentSql(sql`lower(btrim(finance_billing_records.mba_number)) IN (${sql.join(
         mbas.map((m) => sql`${m}`),
         sql`, `,
-      )})`)}) b
+      )})`, { attributeByClientMonth: input.attributeByClientMonth })}) b
       GROUP BY 1, 2`),
   )
   const reasons = rowsOf<{ record_id: string | number; reason: string; covers_cents: string | number; by_name: string | null; at: string }>(

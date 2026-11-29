@@ -408,6 +408,18 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "billed_xero_by_client_month",
+    label: "Xero invoices with no MBA matched by client and month",
+    description:
+      "A media Xero invoice imported with no MBA number counts for no MBA, so per-MBA billed misses it (C-405, Luke 29 Nov 2026: match by client by month). On: such an invoice counts for an MBA when exactly one MBA of the same client has a billing record in the invoice's billing month. None or several: it stays with no MBA (never a guess, never a split). An invoice an app record is matched to is left alone, so it never counts twice. Changes billed per MBA in the above-plan hold and Ava's finance summary. Nothing is stored or changed. Off: as before.",
+    area: "finance",
+    defaultOn: false,
+    clientVisible: false,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "export_sheet_visibility",
     label: "Export sheets by audience",
     description:
