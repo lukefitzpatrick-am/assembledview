@@ -92,10 +92,11 @@ async function upsertAdminFromAuth0(
   }
 
   const patch: { auth0UserId?: string; lastLoginAt?: string } = { lastLoginAt }
-  if (existing.auth0UserId == null && auth0UserId) {
+  // An alias is not a proven mailbox (auto short forms), so only a primary match binds the Auth0 id (C-291).
+  if (existing.auth0UserId == null && auth0UserId && existing.email.trim().toLowerCase() === email) {
     patch.auth0UserId = auth0UserId
   }
-  await store.updateOnSync(email, patch)
+  await store.updateOnSync(existing.email, patch)
   return "updated"
 }
 

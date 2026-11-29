@@ -1,11 +1,12 @@
-import { eq } from "drizzle-orm"
+import { eq, or, sql } from "drizzle-orm"
 
 import { db, schema } from "@/db"
 
-import type {
-  RosterLoginStore,
-  RosterSource,
-  StoredRosterRow,
+import {
+  pickRosterRowByAddress,
+  type RosterLoginStore,
+  type RosterSource,
+  type StoredRosterRow,
 } from "./auth0LoginUpsert"
 import type { RosterSyncStore } from "./auth0RosterSync"
 
@@ -33,13 +34,19 @@ function mapRow(row: typeof schema.teamMembers.$inferSelect): StoredRosterRow {
   }
 }
 
+/** By primary, else by an alias one row holds (C-291, `pickRosterRowByAddress`). */
 async function findByEmail(email: string): Promise<StoredRosterRow | null> {
-  const [row] = await db
+  const t = schema.teamMembers
+  const rows = await db
     .select()
-    .from(schema.teamMembers)
-    .where(eq(schema.teamMembers.email, email))
-    .limit(1)
-  return row ? mapRow(row) : null
+    .from(t)
+    .where(
+      or(
+        eq(t.email, email),
+        sql`EXISTS (SELECT 1 FROM jsonb_array_elements_text(${t.emailAliases}) AS a(alias) WHERE lower(trim(a.alias)) = ${email})`,
+      ),
+    )
+  return pickRosterRowByAddress(email, rows.map(mapRow))
 }
 
 async function insert(row: StoredRosterRow): Promise<void> {
