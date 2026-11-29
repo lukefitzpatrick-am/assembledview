@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import { getCurrentUser } from "@/lib/auth/getCurrentUser"
+import { requireFinanceAdmin } from "@/lib/requireRole"
 import {
   BillingOverrideWriteError,
   replaceBillingOverrideLine,
@@ -15,6 +16,10 @@ export const dynamic = "force-dynamic"
  */
 export async function POST(request: NextRequest) {
   try {
+    // Clients never write billing: staff only, before anything is read or written.
+    const gate = await requireFinanceAdmin(request)
+    if ("response" in gate) return gate.response
+
     const user = await getCurrentUser(request)
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
