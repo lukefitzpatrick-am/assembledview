@@ -1,7 +1,9 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { addMonths, format, startOfMonth } from "date-fns"
+import { format } from "date-fns"
+import { addMonthsISO } from "@/lib/dates/civil"
+import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 import type { FinanceCampaignData } from "@/lib/finance/utils"
 import {
   aggregateMediaLineItemsByType,
@@ -32,9 +34,10 @@ type MonthBlock = {
   loading: boolean
 }
 
-function threeMonthKeysFromNow(): string[] {
-  const s = startOfMonth(new Date())
-  return [0, 1, 2].map((i) => format(addMonths(s, i), "yyyy-MM"))
+/** This Melbourne month and the next two as `YYYY-MM` (C-357: not the viewer's month). */
+export function threeMonthKeysFromNow(now: Date = new Date()): string[] {
+  const current = getMelbourneMonthISO(now)
+  return [0, 1, 2].map((i) => addMonthsISO(current, i))
 }
 
 function SectionHeader({ title }: { title: string }) {

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { saveAs } from "file-saver"
-import { addMonths, format, startOfMonth } from "date-fns"
+import { format } from "date-fns"
 import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from "@/components/ui/label"
 import { LoadingDots } from "@/components/ui/loading-dots"
 import { useConfirm } from "@/hooks/use-confirm"
+import { addMonthsISO } from "@/lib/dates/civil"
+import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 import type { FinanceCampaignData } from "@/lib/finance/utils"
 import { formatInvoiceDate } from "@/lib/finance/utils"
 import { retainerInvoiceDescription } from "@/lib/finance/invoiceLineDescription"
@@ -61,15 +63,17 @@ function safeFileStem(name: string): string {
   return s.slice(0, 80) || "Client"
 }
 
-export function buildMonthYearOptions() {
-  const currentDate = startOfMonth(new Date())
+/** 12 months either side of this Melbourne month, which is index 12 (C-357: not the viewer's month). */
+export function buildMonthYearOptions(now: Date = new Date()) {
+  const current = getMelbourneMonthISO(now)
   return Array.from({ length: 25 }, (_, i) => {
-    const date = addMonths(currentDate, i - 12)
+    const value = addMonthsISO(current, i - 12)
+    const [year, month] = value.split("-").map(Number)
     return {
-      label: format(date, "MMMM yyyy"),
-      value: format(date, "yyyy-MM"),
-      year: date.getFullYear(),
-      month: date.getMonth() + 1,
+      label: format(new Date(year, month - 1, 1), "MMMM yyyy"),
+      value,
+      year,
+      month,
     }
   })
 }
@@ -86,14 +90,8 @@ export function ClientFinanceExcelExportDialog({
   clientRecord: Record<string, unknown> | null
 }) {
   const monthYearOptions = buildMonthYearOptions()
-  const currentDate = startOfMonth(new Date())
 
-  const [selectedMonthYear, setSelectedMonthYear] = useState(
-    () =>
-      monthYearOptions.find(
-        (opt) => opt.year === currentDate.getFullYear() && opt.month === currentDate.getMonth() + 1
-      )?.value ?? monthYearOptions[12].value
-  )
+  const [selectedMonthYear, setSelectedMonthYear] = useState(() => monthYearOptions[12].value)
   const [includeMedia, setIncludeMedia] = useState(true)
   const [includeRetainer, setIncludeRetainer] = useState(true)
   const [includeSow, setIncludeSow] = useState(true)
