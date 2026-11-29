@@ -54,8 +54,13 @@ two keys), and every JOIN onto that CTE matches on both channel and platform id.
   raw map. They are on the test's pending list until their repo files are
   compared with `GET_DDL` as ACCOUNTADMIN (CLAUDE_RW cannot see the tasks). The
   pending list is held to these two entries.
-- `views/vw_platform_spend_line_month.sql` joins `label_map_one`. Deploy with
-  `migrations/2026-11-09_LM1_platform_spend_label_map_one_row_ACCOUNTADMIN.sql`.
+- `views/vw_platform_spend_line_month.sql` joins `label_map_one` (LM1, live).
+  Its current text, with the day view, `VW_PACING_DV360` and
+  `VW_PACING_TABOOLA`, is in
+  `migrations/2026-11-29_NR2_line_id_lookup_ACCOUNTADMIN.sql` (C-447, not
+  applied): the line id is looked up against published ids, any MBA length.
+  Size it first with `2026-11-29_NR2_line_id_before_after_SELECT.sql`;
+  `2026-11-29_NR2b_pacing_fact_history_ACCOUNTADMIN.sql` moves older history.
 - `views/vw_pacing_fact_cm360_drift.sql` (`VW_PACING_FACT_CM360_DRIFT`) lists
   every CM360 placement and day where `PACING_FACT` differs from its source:
   `CM_360_PACING` plus `CM360_MANUAL_ROWS`, where a manual file for a line and
