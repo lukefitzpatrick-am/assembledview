@@ -1,4 +1,11 @@
 -- ASSEMBLEDVIEW.MART.SP_REFRESH_FIXED_COST_REPORTED_DAILY
+-- Rev 2026-11-29 (FC10): delivery buy types (cpm, cpc, cpv, cpa and any other
+-- non time-based type) use the blended rule in blendedDeliverySpends: even
+-- daily budget steered by a damped rolling delivery pace (k 0.5), the day's
+-- rate flexing up to 20% either way, $0 on no-delivery days, never ahead of
+-- the even spread, end of flight at budget x damped pace (capped at budget).
+-- Replaces the 50%..130% per-day caps and the all-or-nothing square-up.
+-- fixed_cost, package (net basis), assumed spend and FIXED_COST_FROM unchanged.
 -- Rev 2026-11-03 (B23). Signature unchanged (VARCHAR DEFAULT NULL, BOOLEAN DEFAULT FALSE).
 -- B23 adds, per line, only when the snapshot carries FIXED_COST_BURSTS_JSON
 -- (the fixed_cost_report_net switch; null = the 2026-09-16 behaviour exactly):
@@ -35,8 +42,6 @@ LANGUAGE JAVASCRIPT
 EXECUTE AS OWNER
 AS '
 
-const CAP_LOW = 0.5;
-const CAP_HIGH = 1.3;
 const ROLLING_WINDOW_DAYS = 3;
 const DAILY_FACT_BATCH_SIZE = 500;
 
@@ -80,10 +85,6 @@ function factTableForSource(sourceTable) {
         sourceTable === ''media_plan_digi_display'' ||
         sourceTable === ''media_plan_digi_audio'') return ''ASSEMBLEDVIEW.MART.PACING_FACT'';
     return null;
-}
-
-function clamp(v, lo, hi) {
-    return Math.max(lo, Math.min(hi, v));
 }
 
 function parseMoney(s) {
@@ -594,89 +595,92 @@ if (fixedCost) {
     return reported;
 }
 
-    // ---------- delivery-shaped logic for cpm/cpc/cpv/cpa ----------
-    const expectedDaily = safeDiv(burst.calculatedValue, burst.durationDays);
-    const capLowAmount = CAP_LOW * evenDailyRate;
-    const capHighAmount = CAP_HIGH * evenDailyRate;
+    return blendedDeliverySpends(burst, deliveryByDate, evenDailyRate);
+}
 
+// ---------- FC10 blended rule for cpm/cpc/cpv/cpa (delivery buy types) ----------
+// The plan budget spread evenly by day, steered by a rolling, damped delivery
+// pace; $0 on a day with no delivery. For burst B over D days, U planned units:
+//   R = B/D, E = U/D, r = B/U, S_t = units to date / (E * t),
+//   T_t = min(B, R * t * max(0, 1 + K * (S_t - 1)))   (130% pace -> 115% of R)
+//   spend_t = clamp(T_t - C_{t-1}, (1 - FLEX) * u_t * r, (1 + FLEX) * u_t * r),
+//             then never above R * t - C_{t-1} (even-spread guard) or B - C_{t-1}.
+// End of flight: the last delivering day squares the burst up to
+// min(B, B * (1 + K * (units / U - 1))). U = 0 (no plan units): R on delivering
+// days, under the guard, and no square-up. CAP_APPLIED: none, flex_up (the +FLEX
+// bound held spend down), flex_down (the -FLEX bound held it up), guard, squareup.
+const BLEND_DAMPING = 0.5;
+const BLEND_RATE_FLEX = 0.2;
+
+function blendedDeliverySpends(burst, deliveryByDate, evenDailyRate) {
+    const B = burst.budget;
+    const U = burst.calculatedValue;
+    const expectedDaily = safeDiv(U, burst.durationDays);
+    const rate = safeDiv(B, U);
     const dates = dateRange(burst.startDate, burst.endDate);
     const reported = {};
     let runningReported = 0;
+    let unitsToDate = 0;
+    let lastDeliveryDay = null;
 
     for (let i = 0; i < dates.length; i++) {
         const day = dates[i];
-        const daysCompleted = i + 1;
+        const t = i + 1;
         const delivery = deliveryByDate[day] || { actualSpend: 0, actualDeliverables: 0 };
+        const u = delivery.actualDeliverables > 0 ? delivery.actualDeliverables : 0;
+        unitsToDate += u;
 
-        if (delivery.actualDeliverables === 0) {
+        if (u === 0) {
             reported[day] = {
                 reportedSpend: 0,
                 actualSpend: delivery.actualSpend,
-                actualDeliverables: 0,
+                actualDeliverables: delivery.actualDeliverables,
                 shareToday: 0,
                 capApplied: ''none'',
                 isSquareup: false
             };
             continue;
         }
+        lastDeliveryDay = day;
 
-        // safeDiv guards against expectedDaily=0 (calculatedValue=0 data-entry case)
-        const shareTodayRaw = safeDiv(delivery.actualDeliverables, expectedDaily);
         // Bound stored shareToday to fit NUMBER(8,4) regardless of plan-shape edge cases
-        const shareToday = Math.min(shareTodayRaw, 9999.9999);
-        const shareCapped = clamp(shareToday, CAP_LOW, CAP_HIGH);
-        const initialReported = evenDailyRate * shareCapped;
-
-        let adjustedReported;
+        const shareToday = Math.min(safeDiv(u, expectedDaily), 9999.9999);
+        const guardRoom = Math.min(evenDailyRate * t, B) - runningReported;
+        let spend;
         let capApplied = ''none'';
 
-        if (shareToday < 1.0) {
-            adjustedReported = initialReported;
-            if (shareToday < CAP_LOW) capApplied = ''low'';
+        if (U > 0) {
+            const pace = safeDiv(unitsToDate, expectedDaily * t);
+            const target = Math.min(B, evenDailyRate * t * Math.max(0, 1 + BLEND_DAMPING * (pace - 1)));
+            const lo = (1 - BLEND_RATE_FLEX) * u * rate;
+            const hi = (1 + BLEND_RATE_FLEX) * u * rate;
+            spend = target - runningReported;
+            if (spend < lo) { spend = lo; capApplied = ''flex_down''; }
+            if (spend > hi) { spend = hi; capApplied = ''flex_up''; }
         } else {
-            const paceTarget = burst.budget * (daysCompleted / burst.durationDays);
-            const idealToday = paceTarget - runningReported;
-            adjustedReported = clamp(idealToday, capLowAmount, capHighAmount);
-            adjustedReported = Math.min(adjustedReported, initialReported);
-            if (shareToday > CAP_HIGH) capApplied = ''high'';
+            spend = evenDailyRate;
         }
-
-        adjustedReported = clamp(adjustedReported, capLowAmount, capHighAmount);
+        if (spend > guardRoom) { spend = guardRoom; capApplied = ''guard''; }
+        if (spend < 0) spend = 0;
 
         reported[day] = {
-            reportedSpend: adjustedReported,
+            reportedSpend: spend,
             actualSpend: delivery.actualSpend,
             actualDeliverables: delivery.actualDeliverables,
             shareToday: shareToday,
             capApplied: capApplied,
             isSquareup: false
         };
-        runningReported += adjustedReported;
-    }
-
-    let lastDeliveryDay = null;
-    for (let i = dates.length - 1; i >= 0; i--) {
-        if (reported[dates[i]].actualDeliverables > 0) {
-            lastDeliveryDay = dates[i];
-            break;
-        }
+        runningReported += spend;
     }
 
     const today = new Date().toISOString().slice(0, 10);
-    const burstHasCompleted = today > burst.endDate;
-
-    if (burstHasCompleted && lastDeliveryDay) {
-        const totalActualDeliverables = Object.values(reported)
-            .reduce(function(s, r) { return s + r.actualDeliverables; }, 0);
-        const deliveryRatio = safeDiv(totalActualDeliverables, burst.calculatedValue);
-
-        if (deliveryRatio >= 1.0) {
-            const runningWithoutLast = runningReported - reported[lastDeliveryDay].reportedSpend;
-            const squareupAmount = burst.budget - runningWithoutLast;
-            reported[lastDeliveryDay].reportedSpend = squareupAmount;
-            reported[lastDeliveryDay].isSquareup = true;
-            reported[lastDeliveryDay].capApplied = ''squareup'';
-        }
+    if (today > burst.endDate && lastDeliveryDay && U > 0) {
+        const endTarget = Math.min(B, Math.max(0, B * (1 + BLEND_DAMPING * (unitsToDate / U - 1))));
+        const runningWithoutLast = runningReported - reported[lastDeliveryDay].reportedSpend;
+        reported[lastDeliveryDay].reportedSpend = Math.max(0, endTarget - runningWithoutLast);
+        reported[lastDeliveryDay].isSquareup = true;
+        reported[lastDeliveryDay].capApplied = ''squareup'';
     }
 
     return reported;

@@ -4,7 +4,8 @@
  *
  * 1. Differential: with FIXED_COST_BURSTS_JSON null (fixed_cost_report_net
  *    off) the B23 procedure writes exactly what the 2026-09-16 version wrote
- *    (the copy at 9c64b9d2, in __tests__/fixtures), on random lines.
+ *    (the copy at 9c64b9d2, in __tests__/fixtures, with its delivery-shaped
+ *    rule swapped for the FC10 blended rule), on random lines.
  * 2. Net mode: net media (FC4), Melbourne days, the date (FC2), the FC6
  *    remainder in cents with its floor at 0, the CM360 estimate before the
  *    date, package time based (P14), the backfill clean-up, the applied basis
@@ -197,7 +198,26 @@ function runProcedure(
 }
 
 const NEW = procedureBody(join(repo, "sql/snowflake/mart/procedures/sp_refresh_fixed_cost_reported_daily.sql"))
-const OLD = procedureBody(join(here, "fixtures/sp_refresh_fixed_cost_reported_daily.2026-09-16.sql"))
+/**
+ * The 2026-09-16 procedure with its delivery-shaped rule swapped for the FC10
+ * blended rule from the repo file, so the differential pins everything else.
+ */
+function withBlendedRule(oldBody: string, newBody: string): string {
+  const cut = (body: string, from: string) => {
+    const a = body.indexOf(from)
+    const b = body.indexOf("\nfunction isLockedDay")
+    assert.ok(a > 0 && b > a, `no splice point ${from}`)
+    return [body.slice(0, a), body.slice(a, b), body.slice(b)] as const
+  }
+  const [head, , tail] = cut(oldBody, "    // ---------- delivery-shaped logic for cpm/cpc/cpv/cpa ----------")
+  const [, rule] = cut(newBody, "    return blendedDeliverySpends(")
+  return head + rule + tail
+}
+
+const OLD = withBlendedRule(
+  procedureBody(join(here, "fixtures/sp_refresh_fixed_cost_reported_daily.2026-09-16.sql")),
+  NEW,
+)
 
 // ---------- 1. Differential, switch off ----------
 
@@ -261,7 +281,7 @@ function randomCase(seed: number) {
   return { lines, facts, now, backfill: r() < 0.5 }
 }
 
-describe("differential: net basis off is the 2026-09-16 procedure", () => {
+describe("differential: net basis off is the 2026-09-16 procedure (with the FC10 delivery rule)", () => {
   it("200 random cases write the same daily rows, burst facts and line facts", () => {
     for (let seed = 1; seed <= 200; seed++) {
       const c = randomCase(seed)
