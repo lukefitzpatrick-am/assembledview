@@ -8,6 +8,7 @@ import { getAssistantContext, subscribeAvaChatOpen } from "@/lib/assistantBridge
 import { coerceChatFileAttachments } from "@/lib/ava/chatFileAttachment"
 import { newConversationId, shouldResetConversationOnRouteChange } from "@/lib/ava/conversationScope"
 import { historyHasTaintNotice } from "@/lib/ava/taintRules"
+import { readChatTurn, toolStepLabel } from "@/lib/ava/readChatTurn"
 import {
   coerceChatInterviewQuestions,
   displayMiAnswerText,
@@ -307,6 +308,9 @@ export function ChatWidget({
   const [isOpen, setIsOpen] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [isSending, setIsSending] = useState(false)
+  // ava_streaming: the running tool's label, and Stop for the turn in flight.
+  const [toolStep, setToolStep] = useState<string | null>(null)
+  const stopRef = useRef<AbortController | null>(null)
   const [input, setInput] = useState("")
   const [messages, setMessages] = useState<ChatUiMessage[]>(() => toUiMessages(initialMessages))
   /** This conversation's id; a new chat gets a new one (F14). */
@@ -540,22 +544,22 @@ export function ChatWidget({
         ...(currentLineItems ? { currentLineItems } : {}),
       }
 
+      const stop = new AbortController()
+      stopRef.current = stop
       const response = await fetch("/api/chat-v2", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        // stream: tool steps arrive as they run when ava_streaming is on; otherwise plain JSON.
+        body: JSON.stringify({ ...payload, stream: true }),
+        signal: stop.signal,
       })
 
-      let data: any
-      try {
-        data = await response.json()
-      } catch {
-        throw new Error("Sorry — I couldn’t understand that response. Please try again.")
-      }
+      const turn = await readChatTurn(response, (name) => setToolStep(toolStepLabel(name)))
+      const data = turn.data
       // The chat was reset (route left /tasks) while this turn ran: drop it.
       if (conversationIdRef.current !== sentConversationId) return
-      if (!response.ok) {
-        if (response.status === 403) {
+      if (!turn.ok) {
+        if (turn.status === 403) {
           throw new Error(data?.error || "AVA is available to Admin users only.")
         }
         throw new Error(data?.error || "Chat failed")
@@ -616,6 +620,10 @@ export function ChatWidget({
       }
     } catch (err) {
       if (conversationIdRef.current !== sentConversationId) return
+      if (err instanceof DOMException && err.name === "AbortError") {
+        appendAssistantNote("Stopped. A step that was already running may have finished, so check the page.")
+        return
+      }
       const message = err instanceof Error ? err.message : "Failed to send message"
       setError(message)
       setMessages((prev) => [
@@ -627,6 +635,8 @@ export function ChatWidget({
         },
       ])
     } finally {
+      stopRef.current = null
+      setToolStep(null)
       setIsSending(false)
     }
   }
@@ -967,7 +977,16 @@ export function ChatWidget({
                 </div>
               ))}
 
-              {isSending && <ChatThinkingIndicator />}
+              {isSending && (
+                <div className="flex items-center justify-between gap-2">
+                  <ChatThinkingIndicator label={toolStep ?? undefined} />
+                  {toolStep !== null && (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => stopRef.current?.abort()}>
+                      Stop
+                    </Button>
+                  )}
+                </div>
+              )}
               {ingestUploadProposal ? (
                 <div className="mr-auto flex w-full min-w-0 max-w-full flex-col gap-3 rounded-lg border border-border bg-card px-3 py-3 shadow-e1">
                   <p className="text-sm text-foreground">{ingestUploadProposal.text}</p>

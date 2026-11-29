@@ -1,7 +1,8 @@
 /**
  * Canonical AVA chat API — Anthropic Claude agent loop only.
  * Optional kill-switch: AVA_ENGINE=off → 503.
- * The HTTP response stays JSON. Report-profile turns stream the Claude call.
+ * The HTTP response is JSON, or NDJSON tool steps then the same JSON body when
+ * the client asks for `stream` and `ava_streaming` is on. Report-profile turns stream the Claude call.
  */
 
 import { NextRequest, NextResponse } from "next/server"
@@ -24,6 +25,8 @@ import type { AvaToolContext, PendingIngest, PendingParsedPlan } from "@/lib/ava
 import { normaliseConversationId, normaliseRoutePath } from "@/lib/ava/conversationScope"
 import { finaliseTaintedReply, resolveConversationTaint } from "@/lib/ava/taintRules"
 import { signTaintMarker, verifyTaintMarker } from "@/lib/ava/taintMarker"
+import { isFeatureOn } from "@/lib/features/server"
+import { streamTurn } from "@/lib/ava/streamTurn"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -111,6 +114,8 @@ type ChatRequestBody = {
   route?: unknown
   /** Widget conversation id; a new chat gets a new id (F14). */
   conversationId?: unknown
+  /** Ask for NDJSON tool steps (honoured only with `ava_streaming` on). */
+  stream?: unknown
   /** Signed taint marker from an earlier reply in this conversation (F14). */
   taintMarker?: unknown
 }
@@ -211,7 +216,7 @@ export async function POST(req: NextRequest) {
       currentLineItems: coerceCurrentLineItems(currentLineItems),
     }
 
-    const result = await runAvaAgent({
+    const agentInput = {
       systemPrompt,
       messages: anthropicMessages,
       context,
@@ -220,39 +225,16 @@ export async function POST(req: NextRequest) {
       // No usable route: the server cannot tell whether this chat was on /tasks (F14 L1).
       routeUnknown: clientRoute === undefined,
       tainted: incomingTaint.tainted,
-    })
-
-    // A tainted reply loses its links and images. The notice rides on the turn
-    // that tainted the conversation, and on any tainted turn whose history
-    // lacks it, so the history alone carries the taint from then on.
-    const replyText = result.tainted
-      ? finaliseTaintedReply(result.replyText, {
-          addNotice: result.taintedThisTurn || incomingTaint.reason !== "history_notice",
-        })
-      : result.replyText
-    const taintMarker = result.tainted
-      ? signTaintMarker({ sub: taintSubject, conversationId })
-      : null
-    if (result.taintedThisTurn) {
-      console.warn("[AVA v2] conversation tainted by a capture tool", { markerIssued: taintMarker != null })
     }
+    const finish = (result: Awaited<ReturnType<typeof runAvaAgent>>) =>
+      turnBody(result, incomingTaint.reason, taintSubject, conversationId)
 
-    return NextResponse.json({
-      replyText,
-      patch: result.patch,
-      lineItemsLoad: result.lineItemsLoad,
-      attachments: result.attachments,
-      questions: result.questions,
-      meta: {
-        engine: "claude",
-        model: result.model,
-        toolCalls: result.toolCalls.map((tc) => ({ name: tc.name })),
-        usage: result.usage,
-        ...(result.ingestStageMissing ? { ingestStageMissing: true } : {}),
-        ...(result.tainted ? { tainted: true } : {}),
-        ...(taintMarker ? { taintMarker } : {}),
-      },
-    })
+    if (body.stream === true && (await isFeatureOn("ava_streaming"))) {
+      return streamTurn(req.signal, (signal, onToolStart) =>
+        runAvaAgent({ ...agentInput, signal, onToolStart }).then(finish),
+      )
+    }
+    return NextResponse.json(finish(await runAvaAgent({ ...agentInput, signal: req.signal })))
   } catch (error) {
     console.error("[AVA v2]", error)
     if (error instanceof ValidationError) {
@@ -435,5 +417,42 @@ function coerceCurrentLineItems(
   return {
     ...(radio ? { radio } : {}),
     ...(ooh ? { ooh } : {}),
+  }
+}
+
+/** The turn's JSON body: the same shape whether it is sent whole or as the stream's last line. */
+function turnBody(
+  result: Awaited<ReturnType<typeof runAvaAgent>>,
+  incomingReason: string,
+  taintSubject: string,
+  conversationId: string,
+) {
+  // A tainted reply loses its links and images. The notice rides on the turn
+  // that tainted the conversation, and on any tainted turn whose history
+  // lacks it, so the history alone carries the taint from then on.
+  const replyText = result.tainted
+    ? finaliseTaintedReply(result.replyText, {
+        addNotice: result.taintedThisTurn || incomingReason !== "history_notice",
+      })
+    : result.replyText
+  const taintMarker = result.tainted ? signTaintMarker({ sub: taintSubject, conversationId }) : null
+  if (result.taintedThisTurn) {
+    console.warn("[AVA v2] conversation tainted by a capture tool", { markerIssued: taintMarker != null })
+  }
+  return {
+    replyText,
+    patch: result.patch,
+    lineItemsLoad: result.lineItemsLoad,
+    attachments: result.attachments,
+    questions: result.questions,
+    meta: {
+      engine: "claude",
+      model: result.model,
+      toolCalls: result.toolCalls.map((tc) => ({ name: tc.name })),
+      usage: result.usage,
+      ...(result.ingestStageMissing ? { ingestStageMissing: true } : {}),
+      ...(result.tainted ? { tainted: true } : {}),
+      ...(taintMarker ? { taintMarker } : {}),
+    },
   }
 }

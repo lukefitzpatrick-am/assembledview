@@ -60,6 +60,10 @@ export type AvaAgentInput = {
   profile?: AvaModelProfileName;
   /** Tests inject a client. Production uses {@link getAnthropicClient}. */
   client?: Anthropic;
+  /** Stop: aborts the Claude call and runs no further tool. A tool already running finishes. */
+  signal?: AbortSignal;
+  /** Called as each offered client tool starts (the chat's status line). */
+  onToolStart?: (name: string) => void;
 };
 
 /** The tools a turn can offer and run, with their access tags. */
@@ -299,13 +303,15 @@ export async function runAvaAgent(
     let offeredNames = namesOf(tools);
 
     for (let iter = 0; iter < AVA_MAX_TOOL_ITERATIONS; iter++) {
+      input.signal?.throwIfAborted();
       const profile = resolveTurnProfile(messages, input.profile);
       const params = anthropicParamsFor(profile);
-      const response = await completeClaudeMessage(client, profile, {
-        system,
-        tools,
-        messages,
-      });
+      const response = await completeClaudeMessage(
+        client,
+        profile,
+        { system, tools, messages },
+        input.signal ? { signal: input.signal } : undefined,
+      );
       call = {
         profile,
         model: response.model,
@@ -403,6 +409,8 @@ export async function runAvaAgent(
             );
             resultIsError = true;
           } else {
+            input.signal?.throwIfAborted();
+            input.onToolStart?.(name);
             try {
               const executed = await tool.execute(toolInput, input.context);
               resultContent = executed.content;

@@ -624,6 +624,18 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "ava_streaming",
+    label: "Ava: live steps and Stop",
+    description:
+      "Ava's chat shows one status line per tool as it runs (\"Checking pacing attention\") and a Stop button that ends the turn. The reply still arrives whole, so a tainted reply is cleaned before it is shown. A tool already running when Stop is pressed finishes. Off: the chat waits for the whole reply with no steps or Stop.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: false,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "codex_v2",
     label: "Tasks (Codex)",
     description:
