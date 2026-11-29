@@ -33,7 +33,7 @@ Nearly everything (read tools): media-containers API, pacing caches + maths, del
 ## Gotchas
 
 - Create `getPageContext` publishes `entities.mediaTypes` as labels and `entities.enabledMediaTypes` as fetch keys (`ooh`, `radio`, … from `mediaKeyMap`) so `load_ingest_into_form` can compare case-insensitively to the tool channel. Omit `enabledMediaTypes` when none are on — the tool then does not claim a switch-on. Edit already publishes fetch keys.
-- Edit ingest load must dual-write hydration + media setters. `useStableHydration` (`hooks/useStableHydration.ts`) skips `length === 0 && lastHydratedRef.current == null`, then `handleOohMediaLineItemsChange` always `setIfChanged`s media state — a media-only load into an unmounted OOH container is wiped on first hydrate from empty `oohLineItems`.
+- Edit ingest load must dual-write hydration + media setters. `useStableHydration` (`hooks/useStableHydration.ts`) skips `length === 0 && lastHydratedRef.current == null`, then `channels.ooh.onMediaLineItemsChange` (`usePlanChannels`) writes media state whenever it differs by content — a media-only load into an unmounted OOH container is wiped on first hydrate from empty `oohLineItems`.
 - `attachments`/`questions` are display-only — never round-trip into Anthropic message history (corrupts turns).
 - Assistant turns go through `react-markdown` (already in the tree; no `rehype-raw`, no extra markdown lib). GFM tables are split in `lib/ava/chatTurnBlocks.ts` and horizontally scrolled inside the turn. User turns stay `whitespace-pre-line` plain text.
 - `deriveAvaIdentifiers` regex-parses the route string for slug/MBA — adding a reserved first segment under `/dashboard/*` mis-derives clientSlug.

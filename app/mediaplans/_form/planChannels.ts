@@ -7,7 +7,7 @@ import { findLinesWithOverlappingBursts, type BurstOverlapLineInput } from "@/li
  * on (B52, S33 A). Both plan pages map their channel state through this, so a
  * record of channel state is complete by type.
  */
-const PLAN_CHANNEL_FORM_FLAG = {
+export const PLAN_CHANNEL_FORM_FLAG = {
   television: "mp_television",
   radio: "mp_radio",
   newspaper: "mp_newspaper",
@@ -30,7 +30,10 @@ const PLAN_CHANNEL_FORM_FLAG = {
   influencers: "mp_influencers",
 } as const
 
-type PlanChannelKey = keyof typeof PLAN_CHANNEL_FORM_FLAG
+export type PlanChannelKey = keyof typeof PLAN_CHANNEL_FORM_FLAG
+
+/** Every channel's billing key, in form order. */
+export const PLAN_CHANNEL_KEYS = Object.keys(PLAN_CHANNEL_FORM_FLAG) as PlanChannelKey[]
 
 /** Form flag (`mp_tv`) to billing key, the inverse of the map above. */
 export const mediaKeyMap: Readonly<Record<string, string>> = Object.fromEntries(
@@ -106,7 +109,7 @@ export function planFeeSeedConfigs(
   burstsByKey: PlanChannelRecord<BillingBurst[]>,
   flagOn: (flag: string) => boolean
 ): SeedLineFeesMediaConfig[] {
-  return (Object.keys(PLAN_CHANNEL_FORM_FLAG) as PlanChannelKey[])
+  return PLAN_CHANNEL_KEYS
     .map((billingKey) => ({ billingKey, lineItems: lineItemsByKey[billingKey], containerBursts: burstsByKey[billingKey] }))
     .filter((c) => flagOn(PLAN_CHANNEL_FORM_FLAG[c.billingKey]) && c.lineItems.length > 0)
 }
