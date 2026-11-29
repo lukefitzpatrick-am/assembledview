@@ -1,6 +1,6 @@
 # S11 Adjust with a credit (C-321, C-163, S14 Q2)
 
-Status: DISCOVERY, not built. Read only. Needs Luke's pick of an option and the finance check with Andrew's team (N6) before any build. Written 29 Nov 2026 from `main` at e86a93b.
+Status: DISCOVERY, not built. Luke chose option B (a credit as its own finance record) on 29 Nov 2026. The build waits on the finance check with Andrew's team (N6): the money questions below shape it. Written 29 Nov 2026 from `main` at e86a93b.
 
 ## The problem in plain words
 
