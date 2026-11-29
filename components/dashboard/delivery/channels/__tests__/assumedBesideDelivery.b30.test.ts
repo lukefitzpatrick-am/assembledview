@@ -287,8 +287,8 @@ test("B30: a CM360 Digital Display section with an assumed line and no priced de
 // ---- Unchanged outside a mixed section (JSON pinned at 9bc95017, production main; the two CM360 pins carry the C-159 ratio chart units) ----
 
 const PINNED: Record<string, [number, string]> = {
-  // HF2 C-183: the assumed-only rows carry basis "assumed" (+18 chars); without it the 1345 / 40b1d59c pin holds (assumedOnlyGlance.hf2.test.ts).
-  "assumed only (no delivery in the section)": [1363, "e59ab729fe5924a81c331bf644b2665c10747764825e464c7e22475e7a40f602"],
+  // HF2 C-183: the assumed-only rows carry basis "assumed" (+18 chars). C-445: Delivery media fills to assumed ÷ media (+16 chars), pin 1361 / 26d94685 in assumedOnlyGlance.hf2.test.ts.
+  "assumed only (no delivery in the section)": [1379, "4a3eda2c1dbcdadcba06fa4092e410e671a94d40857588d6a10029846cb40274"],
   "CM360 section with a plan-only line that does not qualify": [4829, "32293f763bb9be259a7112cec0e3b742b82d5aaffed1b8a60fd0255206433d24"],
   "CM360 section whose no_adserving line has a delivery source": [4829, "7ca194e45b5a6725d086218e1406a142d434eb958d61819f26135a27dc560c18"],
 }

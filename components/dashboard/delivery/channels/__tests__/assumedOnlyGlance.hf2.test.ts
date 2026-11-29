@@ -118,9 +118,9 @@ test("HF2 C-183: an assumed-only section only gains the basis tag (9bc95017 outp
   assert.deepEqual(s.lineItems.map((l) => l.basis), ["assumed"])
   const stripped = { ...s, lineItems: s.lineItems.map(({ basis: _basis, ...row }) => row) }
   const json = JSON.stringify(stripped)
-  // Same pin as the B30 "assumed only" scenario before the tag.
-  assert.equal(json.length, 1345)
-  assert.equal(createHash("sha256").update(json).digest("hex"), "40b1d59c318c7475b8eca55ec12ea45943f91a3e0bcaef21f56bb569e09b2b35")
+  // Same pin as the B30 "assumed only" scenario before the tag (C-445: Delivery media fills to assumed ÷ media).
+  assert.equal(json.length, 1361)
+  assert.equal(createHash("sha256").update(json).digest("hex"), "26d94685778247fa357b8d4a90c3956fa61a761a9c52ccf262c9352fec70c063")
 })
 
 test("HF2 C-183: with a schedule slice the glance counts the assumed-only section once", () => {
