@@ -101,6 +101,13 @@ import {
   unprebillLineMonths,
 } from "@/app/mediaplans/_form/manualBilling"
 import { buildPlanBillingScheduleExcel } from "@/app/mediaplans/_form/billingScheduleExcel"
+import {
+  downloadNamingConventions,
+  downloadPublishedMediaPlan,
+  downloadStoredOrDraftPlanFile,
+} from "@/app/mediaplans/_form/planFileDownloads"
+import { buildPlanPageContext } from "@/app/mediaplans/_form/planPageContext"
+import { persistPlanKpis } from "@/app/mediaplans/_form/planKpis"
 import { SavingModal, type SaveStatusItem } from "@/components/ui/saving-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { MediaPlanLoadModal } from "@/components/mediaplans/MediaPlanLoadModal"
@@ -215,7 +222,6 @@ import {
 } from "@/lib/mediaplan/planWizardSaveBar"
 import { planDocumentFileName } from "@/lib/docs/planDocumentFileName"
 import {
-  NotApprovedError,
   NotSavedError,
   downloadRenderedPublishedAa,
   downloadStoredPlanFile,
@@ -715,30 +721,6 @@ const MEDIA_TYPE_KEYS = [
 ] as const;
 
 type MediaTypeKey = typeof MEDIA_TYPE_KEYS[number];
-
-/** Media flag to container fetchKey. */
-const MEDIA_FLAG_TO_FETCH_KEY: Partial<Record<MediaTypeKey, string>> = {
-  mp_television: "television",
-  mp_radio: "radio",
-  mp_newspaper: "newspaper",
-  mp_magazines: "magazines",
-  mp_ooh: "ooh",
-  mp_cinema: "cinema",
-  mp_digidisplay: "digitalDisplay",
-  mp_digiaudio: "digitalAudio",
-  mp_digivideo: "digitalVideo",
-  mp_bvod: "bvod",
-  mp_integration: "integration",
-  mp_search: "search",
-  mp_socialmedia: "socialMedia",
-  mp_progdisplay: "progDisplay",
-  mp_progvideo: "progVideo",
-  mp_progbvod: "progBvod",
-  mp_progaudio: "progAudio",
-  mp_progooh: "progOoh",
-  mp_influencers: "influencers",
-  mp_production: "production",
-}
 
 // Create a type for the media fields
 type MediaFields = {
@@ -6025,69 +6007,19 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     // from publisher/client tables only
   }, [])
 
-  const persistMediaPlanKpis = async (
-    rows: ResolvedKPIRow[],
-  ): Promise<CampaignKpiSaveResult> => {
+  const persistMediaPlanKpis = (rows: ResolvedKPIRow[]): Promise<CampaignKpiSaveResult> => {
     const fv = form.getValues()
-    const version =
-      selectedVersionNumber ??
-      parseInt(String(fv.mp_plannumber ?? "1"), 10)
-    if (!mbaNumber?.trim() || !Number.isFinite(version)) {
-      const result: CampaignKpiSaveResult = {
-        status: "error",
-        message:
-          "Could not match KPI rows to line items. Save line items first, then retry.",
-      }
-      toast({
-        variant: "destructive",
-        title: "Could not save KPIs",
-        description: result.message,
-      })
-      return result
-    }
-    const kpiPayload = buildCampaignKpiSavePayload({
-      kpiRows: rows,
-      identity: {
-        mp_client_name: fv.mp_clientname,
-        mba_number: mbaNumber,
-        version_number: version,
-        campaign_name: fv.mp_campaignname,
-      },
-      mediaPairs: {
-        search: { media: channels.search.mediaLineItems, export: channels.search.items },
-        socialMedia: { media: channels.socialMedia.mediaLineItems, export: channels.socialMedia.items },
-        progDisplay: { media: channels.progDisplay.mediaLineItems, export: channels.progDisplay.items },
-        progVideo: { media: channels.progVideo.mediaLineItems, export: channels.progVideo.items },
-        progBvod: { media: channels.progBvod.mediaLineItems, export: channels.progBvod.items },
-        progAudio: { media: channels.progAudio.mediaLineItems, export: channels.progAudio.items },
-        progOoh: { media: channels.progOoh.mediaLineItems, export: channels.progOoh.items },
-        digiDisplay: { media: channels.digiDisplay.mediaLineItems, export: channels.digiDisplay.items },
-        digiAudio: { media: channels.digiAudio.mediaLineItems, export: channels.digiAudio.items },
-        digiVideo: { media: channels.digiVideo.mediaLineItems, export: channels.digiVideo.items },
-        bvod: { media: channels.bvod.mediaLineItems, export: channels.bvod.items },
-        integration: { media: channels.integration.mediaLineItems, export: channels.integration.items },
-        television: { media: channels.television.mediaLineItems, export: channels.television.items },
-        radio: { media: channels.radio.mediaLineItems, export: channels.radio.items },
-        newspaper: { media: channels.newspaper.mediaLineItems, export: channels.newspaper.items },
-        magazines: { media: channels.magazines.mediaLineItems, export: channels.magazines.items },
-        ooh: { media: channels.ooh.mediaLineItems, export: channels.ooh.items },
-        cinema: { media: channels.cinema.mediaLineItems, export: channels.cinema.items },
-        influencers: { media: channels.influencers.mediaLineItems, export: channels.influencers.items },
-        production: { media: channels.production.mediaLineItems, export: channels.production.items },
-      },
+    const version = selectedVersionNumber ?? parseInt(String(fv.mp_plannumber ?? "1"), 10)
+    return persistPlanKpis({
+      rows,
+      identity:
+        mbaNumber?.trim() && Number.isFinite(version)
+          ? { mp_client_name: fv.mp_clientname, mba_number: mbaNumber, version_number: version, campaign_name: fv.mp_campaignname }
+          : null,
+      channels,
+      toast,
+      onSaved: setSavedCampaignKPIs,
     })
-    const result = await saveCampaignKpisFromRows(rows, kpiPayload)
-    if (result.status === "success") {
-      setSavedCampaignKPIs(kpiPayload)
-      toast({ title: "KPIs saved" })
-    } else if (result.status === "error") {
-      toast({
-        variant: "destructive",
-        title: "Could not save KPIs",
-        description: result.message,
-      })
-    }
-    return result
   }
 
   const handleSaveAll = async (opts?: {
@@ -7476,186 +7408,69 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     versionId?: number
   }): Promise<boolean> => {
     const quiet = opts?.fromPublish === true
-    // Publish downloads use the version id from this turn's save response.
-    // publishedVersionId and the dirty flag have not re-rendered yet.
     if (opts?.fromPublish === true) {
-      const versionId = opts.versionId
-      if (typeof versionId !== "number" || !(versionId > 0)) {
-        toast({
-          title: "File not ready",
-          description: "Regenerate documents from the plan list.",
-        })
-        return false
-      }
-      setIsDownloading(true)
-      const fetchStored = async () => {
-        try {
-          return await downloadStoredPlanFile({ versionId, kind: "media_plan" })
-        } catch (error) {
-          if (!(error instanceof NotSavedError)) throw error
-          await new Promise((resolve) => setTimeout(resolve, 2000))
-          return downloadStoredPlanFile({ versionId, kind: "media_plan" })
-        }
-      }
-      try {
-        const { blob, fileName } = await fetchStored()
-        saveAs(blob, fileName)
-        return true
-      } catch (error: unknown) {
-        if (error instanceof NotSavedError) {
-          toast({
-            title: "File not ready",
-            description: "Regenerate documents from the plan list.",
-          })
-          return false
-        }
-        console.error(error)
-        if (!quiet) {
-          toast({
-            title: "Error",
-            description: error instanceof Error ? error.message : "Failed to download media plan",
-            variant: "destructive",
-          })
-        }
-        return false
-      } finally {
-        setIsDownloading(false)
-      }
+      return downloadPublishedMediaPlan({ versionId: opts.versionId, quiet, toast, save: saveAs, setBusy: setIsDownloading })
     }
-    // Published Media Plan (vN) is the stored file, even when the form is dirty.
-    // Unpublished (no published version) still falls through to the draft handler.
-    const publishedVersionReady =
-      isPublished &&
-      typeof publishedVersionId === "number" &&
-      publishedVersionId > 0
-
-    if (!publishedVersionReady) {
-      return handleDraftMediaPlan({ quiet })
-    }
-
-    setIsDownloading(true)
-    try {
-      const { blob, fileName } = await downloadStoredPlanFile({
-        versionId: publishedVersionId,
-        kind: "media_plan",
-      })
-      saveAs(blob, fileName)
-      if (!quiet) {
-        toast({ title: "Success", description: "Media plan downloaded" })
-      }
-      return true
-    } catch (error: unknown) {
-      if (error instanceof NotApprovedError) {
-        return await handleDraftMediaPlan({ quiet })
-      }
-      if (error instanceof NotSavedError) {
-        toast({
-          title: "File not ready",
-          description: "Regenerate documents from the plan list.",
-        })
-        return false
-      }
-      console.error(error)
-      if (!quiet) {
-        toast({
-          title: "Error",
-          description: error instanceof Error ? error.message : "Failed to download media plan",
-          variant: "destructive",
-        })
-      }
-      return false
-    } finally {
-      setIsDownloading(false)
-    }
+    return downloadStoredOrDraftPlanFile({
+      kind: "media_plan",
+      publishedVersionId: publishedVersionReadyId(),
+      draft: () => handleDraftMediaPlan({ quiet }),
+      successDescription: "Media plan downloaded",
+      quiet,
+      toast,
+      save: saveAs,
+      setBusy: setIsDownloading,
+    })
   }
+
+  /**
+   * The published version's stored file serves even when the form is dirty;
+   * with no published version the draft handler runs.
+   */
+  const publishedVersionReadyId = (): number | null =>
+    isPublished && typeof publishedVersionId === "number" && publishedVersionId > 0 ? publishedVersionId : null
 
   const handleDownloadAdvertisingAssociatesMediaPlan = async () => {
     if (!hasAdvertisingAssociatesBilling) return
-    // Published Media Plan (AA) (vN) is the stored file, even when the form is dirty.
-    // Unpublished (no published version) still falls through to the draft handler.
-    const publishedVersionReady =
-      isPublished &&
-      typeof publishedVersionId === "number" &&
-      publishedVersionId > 0
-
-    if (!publishedVersionReady) {
-      await handleDraftAa()
-      return
-    }
-
-    setIsDownloadingAa(true)
-    try {
-      const { blob, fileName } = await downloadStoredPlanFile({
-        versionId: publishedVersionId,
-        kind: "aa_media_plan",
-      })
-      saveAs(blob, fileName)
-      toast({
-        title: "Success",
-        description: "Advertising Associates media plan downloaded",
-      })
-    } catch (error: unknown) {
-      if (error instanceof NotApprovedError) {
+    await downloadStoredOrDraftPlanFile({
+      kind: "aa_media_plan",
+      publishedVersionId: publishedVersionReadyId(),
+      draft: async () => {
         await handleDraftAa()
-        return
-      }
-      if (error instanceof NotSavedError) {
+        return true
+      },
+      // No stored AA file: build it from the published version's saved rows.
+      notSaved: async (versionId) => {
         try {
-          const rendered = await downloadRenderedPublishedAa({
-            versionId: publishedVersionId,
-          })
+          const rendered = await downloadRenderedPublishedAa({ versionId })
           saveAs(rendered.blob, rendered.fileName)
-          toast({
-            title: "Success",
-            description: "Advertising Associates media plan downloaded",
-          })
+          toast({ title: "Success", description: "Advertising Associates media plan downloaded" })
+          return true
         } catch (renderError: unknown) {
           console.error(renderError)
           toast({
             title: "Error",
-            description:
-              renderError instanceof Error
-                ? renderError.message
-                : "Failed to download media plan",
+            description: renderError instanceof Error ? renderError.message : "Failed to download media plan",
             variant: "destructive",
           })
+          return false
         }
-        return
-      }
-      console.error(error)
-      toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to download media plan",
-        variant: "destructive",
-      })
-    } finally {
-      setIsDownloadingAa(false)
-    }
+      },
+      successDescription: "Advertising Associates media plan downloaded",
+      quiet: false,
+      toast,
+      save: saveAs,
+      setBusy: setIsDownloadingAa,
+    })
   }
 
-  const handleDownloadNamingConventions = async () => {
-    setIsNamingDownloading(true);
-    try {
-      const { blob, fileName, tokenPath } = await generateNamingConventionsXlsxBlob();
-      saveAs(blob, fileName);
-      toast({
-        title: "Success",
-        description:
-          tokenPath === "ai"
-            ? "Naming conventions downloaded (AI-cleaned tokens)"
-            : "Naming conventions downloaded (auto slugs)",
-      });
-    } catch (error: any) {
-      console.error("Naming download error:", error);
-      toast({
-        title: "Error",
-        description: error?.message || "Failed to download naming conventions",
-        variant: "destructive",
-      });
-    } finally {
-      setIsNamingDownloading(false);
-    }
-  };
+  const handleDownloadNamingConventions = () =>
+    downloadNamingConventions({
+      generate: () => generateNamingConventionsXlsxBlob(),
+      toast,
+      save: saveAs,
+      setBusy: setIsNamingDownloading,
+    })
 
   const generateNamingConventionsXlsxBlob = async (opts?: { planVersion?: string }) => {
     const fv = form.getValues();
@@ -8844,137 +8659,23 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   }, []);
 
   const getPageContext = useCallback((): PageContext => {
-    const values = form.getValues();
-    const clientSlug = values.mp_clientname ? clientNameToSlug(values.mp_clientname) : undefined;
-    const enabledMediaLabels = mediaTypes
-      .filter((medium) => Boolean(values[medium.name as keyof MediaPlanFormValues]))
-      .map((medium) => medium.label);
-    const enabledMediaTypes = MEDIA_TYPE_KEYS
-      .filter((key) => Boolean(values[key]))
-      .map((key) => MEDIA_FLAG_TO_FETCH_KEY[key])
-      .filter((key): key is string => Boolean(key));
+    const values = form.getValues()
     const contextVersion =
       selectedVersionNumber ??
       (versionNumber != null && String(versionNumber).trim() !== ""
         ? parseInt(String(versionNumber), 10)
-        : undefined);
-    const versionForContext =
-      contextVersion !== undefined && Number.isFinite(contextVersion) ? contextVersion : undefined;
-
-    const baseFields: PageField[] = [
-      {
-        id: "mp_campaignname",
-        label: "Campaign Name",
-        type: "string",
-        value: values.mp_campaignname,
-        editable: true,
-        semanticType: "campaign_name",
-        group: "campaign",
-        source: "ui",
-        validation: { required: true },
-      },
-      {
-        id: "mp_brand",
-        label: "Brand",
-        type: "string",
-        value: values.mp_brand,
-        editable: true,
-        semanticType: "brand",
-        group: "campaign",
-        source: "ui",
-      },
-      {
-        id: "mp_campaigndates_start",
-        label: "Campaign Start Date",
-        type: "date",
-        value: values.mp_campaigndates_start,
-        editable: true,
-        semanticType: "date",
-        group: "campaign",
-        source: "ui",
-        validation: { required: true },
-      },
-      {
-        id: "mp_campaigndates_end",
-        label: "Campaign End Date",
-        type: "date",
-        value: values.mp_campaigndates_end,
-        editable: true,
-        semanticType: "date",
-        group: "campaign",
-        source: "ui",
-        validation: { required: true },
-      },
-      {
-        id: "mp_clientcontact",
-        label: "Client Contact",
-        type: "string",
-        value: values.mp_clientcontact,
-        editable: true,
-        semanticType: "client_contact",
-        group: "client",
-        source: "ui",
-        validation: { required: true },
-      },
-      {
-        id: "mp_ponumber",
-        label: "PO Number",
-        type: "string",
-        value: values.mp_ponumber,
-        editable: true,
-        semanticType: "po_number",
-        group: "campaign",
-        source: "ui",
-      },
-      {
-        id: "mp_campaignbudget",
-        label: "Campaign Budget",
-        type: "number",
-        value: values.mp_campaignbudget,
-        editable: true,
-        semanticType: "budget",
-        group: "campaign",
-        source: "ui",
-      },
-    ];
-
-    const toggleFields: PageField[] = mediaTypes.map((medium) => ({
-      id: medium.name,
-      label: medium.label,
-      type: "boolean",
-      value: values[medium.name as keyof MediaPlanFormValues],
-      editable: true,
-      semanticType: "boolean_toggle",
-      group: "media_types",
-      source: "ui",
-    }));
-
-    return {
-      route: { pathname: pathname ?? "", clientSlug, mbaSlug: mbaNumber },
-      fields: [...baseFields, ...toggleFields],
-      generatedAt: new Date().toISOString(),
-      entities: {
-        clientSlug,
-        clientName: values.mp_clientname,
-        mbaNumber,
-        campaignName: values.mp_campaignname,
-        mediaTypes: enabledMediaLabels,
-        ...(versionForContext !== undefined ? { versionNumber: versionForContext } : {}),
-        ...(enabledMediaTypes.length ? { enabledMediaTypes } : {}),
-      },
-      pageText: {
-        title: values.mp_campaignname?.trim()
-          ? `Edit ${values.mp_campaignname.trim()}.`
-          : "Edit.",
-        headings: [
-          values.mp_campaignname?.trim()
-            ? `Edit ${values.mp_campaignname.trim()}.`
-            : "Edit.",
-        ],
-        breadcrumbs: ["Media Plans", "Edit"],
-      },
-    };
-  }, [clientNameToSlug, form, mbaNumber, pathname, selectedVersionNumber, versionNumber]);
+        : undefined)
+    return buildPlanPageContext({
+      mode: "edit",
+      values,
+      clientName: values.mp_clientname,
+      clientSlug: values.mp_clientname ? clientNameToSlug(values.mp_clientname) : undefined,
+      toggles: mediaTypes,
+      pathname,
+      mbaNumber,
+      versionNumber: contextVersion !== undefined && Number.isFinite(contextVersion) ? contextVersion : undefined,
+    })
+  }, [clientNameToSlug, form, mbaNumber, pathname, selectedVersionNumber, versionNumber])
 
   const handleSetLineItems = useCallback(
     async ({
