@@ -40,7 +40,6 @@
   "exports:components/dashboard/ClientInvoicesSection.tsx readClientInvoicesPayload",
   "exports:components/dashboard/ClientOverdueNotice.tsx formatSydneyCivilDate",
   "exports:components/dashboard/WebSearchHubLink.tsx WebSearchStatusChip",
-  "exports:components/dashboard/campaign/CampaignSummaryRow.tsx default",
   "exports:components/dashboard/campaign/LineCreativePanel.tsx LineCreativePanel",
   "exports:components/dashboard/campaign/mediaPlanChartReshape.ts MEDIA_PLAN_CHANNEL_ORDER",
   "exports:components/dashboard/campaign/mediaPlanChartReshape.ts burstGross",

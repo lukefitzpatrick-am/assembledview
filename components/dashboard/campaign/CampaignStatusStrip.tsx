@@ -10,7 +10,7 @@ export type CampaignStatusStripProps = {
   daysElapsed: number
   daysInCampaign: number
   daysRemaining: number
-  /** 0–100 campaign elapsed (same basis as CampaignSummaryRow). */
+  /** 0–100 campaign elapsed. */
   timeElapsedPct: number
   startDate: string
   endDate: string
