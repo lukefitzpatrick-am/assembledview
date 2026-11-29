@@ -15,6 +15,7 @@ import type {
   TimeEntryProposalPatch,
 } from "@/lib/myhours/timeEntryProposals"
 import { addDaysISO } from "@/lib/dates/civil"
+import { rowsOf } from "@/lib/xero/dbRows"
 
 type Db = ReturnType<typeof getDb>
 
@@ -225,6 +226,33 @@ export async function updateTimeEntryProposal(
     .update(schema.avaTimeEntryProposals)
     .set(patch)
     .where(eq(schema.avaTimeEntryProposals.id, proposalId))
+}
+
+/**
+ * C-48: claim a non-terminal proposal for confirm by stamping
+ * `confirmed_by_email` / `confirmed_at` (a non-terminal row with
+ * `confirmed_at` set is mid-confirm). Refuses (null) while another claim is
+ * newer than `staleBeforeIso`. `takeover` is true when a stale claim was taken.
+ */
+export async function claimTimeEntryProposal(
+  proposalId: number,
+  actorEmail: string,
+  nowIso: string,
+  staleBeforeIso: string,
+  database: Db = getDb()
+): Promise<{ takeover: boolean } | null> {
+  const rows = rowsOf<{ takeover: boolean }>(
+    await database.execute(sql`
+      UPDATE ava_time_entry_proposals p
+      SET confirmed_by_email = ${actorEmail}, confirmed_at = ${nowIso}::timestamptz, updated_at = ${nowIso}::timestamptz
+      FROM (SELECT id, confirmed_at AS prev FROM ava_time_entry_proposals WHERE id = ${proposalId} FOR UPDATE) o
+      WHERE p.id = o.id
+        AND p.status NOT IN ('confirmed', 'skipped')
+        AND (p.confirmed_at IS NULL OR p.confirmed_at < ${staleBeforeIso}::timestamptz)
+      RETURNING (o.prev IS NOT NULL) AS takeover
+    `)
+  )
+  return rows[0] ? { takeover: Boolean(rows[0].takeover) } : null
 }
 
 /**
