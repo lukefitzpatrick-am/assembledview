@@ -57,10 +57,13 @@ two keys), and every JOIN onto that CTE matches on both channel and platform id.
 - `views/vw_platform_spend_line_month.sql` joins `label_map_one`. Deploy with
   `migrations/2026-11-09_LM1_platform_spend_label_map_one_row_ACCOUNTADMIN.sql`.
 - `views/vw_pacing_fact_cm360_drift.sql` (`VW_PACING_FACT_CM360_DRIFT`) lists
-  every CM360 placement and day where `PACING_FACT` differs from
-  `CM_360_PACING`. A manual key and day is left out only when CM360 has no
-  row for it, so a raw and manual overlap shows as drift. Deploy with
-  `migrations/2026-11-09_CD1_pacing_fact_cm360_drift_view_ACCOUNTADMIN.sql`.
+  every CM360 placement and day where `PACING_FACT` differs from its source:
+  `CM_360_PACING` plus `CM360_MANUAL_ROWS`, where a manual file for a line and
+  day replaces raw CM360 on that line and day (SD2, C-438). A fact holding raw
+  and manual both still shows as drift. First deployed by
+  `migrations/2026-11-09_CD1_pacing_fact_cm360_drift_view_ACCOUNTADMIN.sql`;
+  the current text is
+  `migrations/2026-11-29_CD2_drift_view_manual_replaces_raw_ACCOUNTADMIN.sql`.
   The pacing digest (Tue and Fri 09:30 AEDT, 08:30 AEST) counts it (`lib/ops/digest/dataChecks.ts`, switch
   `pacing_digest_data_checks`, B34) and fails soft until it exists.
 - `migrations/2026-11-09_BV7_bic_7plus_label_map_fanout_ACCOUNTADMIN.sql` records

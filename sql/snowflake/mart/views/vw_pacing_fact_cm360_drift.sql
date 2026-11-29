@@ -1,7 +1,8 @@
 -- ASSEMBLEDVIEW.MART.VW_PACING_FACT_CM360_DRIFT
 -- Read-only check (C-180, B29). One row per CM360 placement and day where
--- MART.PACING_FACT (channel 'Ad Serving - CM360') does not equal
--- DOUBLE_CLICK_CAMPAIGN_MANAGER.CM_360_PACING summed per placement and day.
+-- MART.PACING_FACT (channel 'Ad Serving - CM360') does not equal its source
+-- (DOUBLE_CLICK_CAMPAIGN_MANAGER.CM_360_PACING with the manual rows below)
+-- summed per placement and day.
 -- No rows means the fact matches its source.
 --
 -- Key: LOWER(TRIM(PLACEMENT)), the value VW_PACING_CM360 writes as ENTITY_ID
@@ -11,17 +12,17 @@
 --                      fact has more than one row for it (FACT_ROWS)
 --   missing_in_fact    CM360 has the key and PACING_FACT does not
 --   missing_in_source  PACING_FACT has the key and CM360 does not
--- Keys loaded by hand into MART.CM360_MANUAL_ROWS (VW_PACING_CM360 unions
--- them in) are left out only when CM360 has no row for that key and day
--- (they would be missing_in_source). A key and day in both raw CM360 and
--- the manual table makes VW_PACING_CM360 double count, so it stays in as
--- drift.
+-- Rows loaded by hand into MART.CM360_MANUAL_ROWS (VW_PACING_CM360 unions
+-- them in) are part of the source. A manual file for a line and day replaces
+-- raw CM360 on that line and day (SD2, C-438): raw rows on that line and day
+-- leave the source, so a fact that still holds them (raw and manual both
+-- written) shows as drift, and a replaced raw placement does not.
 -- IN_REFRESH_WINDOW: the day is inside the task's 14-day MERGE window, so the
 -- next 06:30 run rewrites it. Drift outside the window stays until fixed.
 -- IMPRESSIONS_RATIO 4.0 on a values_differ row is the C-180 label map fan-out.
 --
--- Authored 2026-11-09, not applied. Deploy:
--- migrations/2026-11-09_CD1_pacing_fact_cm360_drift_view_ACCOUNTADMIN.sql
+-- Authored 2026-11-09 (CD1), manual replacement 2026-11-29 (CD2), not applied.
+-- Deploy: migrations/2026-11-29_CD2_drift_view_manual_replaces_raw_ACCOUNTADMIN.sql
 -- (same text, with checks). Read by the pacing digest data checks (Tue and Fri)
 -- (lib/ops/digest/dataChecks.ts, switch pacing_digest_data_checks, B34).
 USE SCHEMA ASSEMBLEDVIEW.MART;
@@ -44,30 +45,58 @@ CREATE OR REPLACE VIEW ASSEMBLEDVIEW.MART.VW_PACING_FACT_CM360_DRIFT COPY GRANTS
   SOURCE_RESULTS,
   FACT_UPDATED_AT
 ) AS
-WITH src AS (
+WITH manual AS (
+  -- Hand-loaded rows (MART.CM360_MANUAL_ROWS), keyed like raw CM360. LINE_KEY
+  -- is the line id VW_PACING_CM360 derives from the placement.
+  SELECT
+    m.date AS date_day,
+    LOWER(TRIM(m.placement)) AS entity_key,
+    LOWER(TRIM(COALESCE(NULLIF(REGEXP_SUBSTR(m.placement, '[^-]+$'), ''), m.placement))) AS line_key,
+    m.impressions,
+    m.clicks,
+    m.video_completions,
+    m.total_conversions
+  FROM ASSEMBLEDVIEW.MART.CM360_MANUAL_ROWS m
+),
+raw AS (
   -- CM360 as Fivetran lands it, keyed the way VW_PACING_CM360 keys ENTITY_ID.
   SELECT
     p.date::date AS date_day,
     LOWER(TRIM(p.placement)) AS entity_key,
-    SUM(p.impressions) AS impressions,
-    SUM(p.clicks) AS clicks,
-    SUM(p.video_completions) AS video_completions,
-    SUM(p.total_conversions) AS results
+    LOWER(TRIM(COALESCE(NULLIF(REGEXP_SUBSTR(p.placement, '[^-]+$'), ''), p.placement))) AS line_key,
+    p.impressions,
+    p.clicks,
+    p.video_completions,
+    p.total_conversions
   FROM ASSEMBLEDVIEW.DOUBLE_CLICK_CAMPAIGN_MANAGER.CM_360_PACING p
   WHERE p.date IS NOT NULL
     AND p.placement IS NOT NULL
     AND TRIM(p.placement) <> ''
-  GROUP BY 1, 2
 ),
-manual AS (
-  -- Hand-loaded rows (one row per key here, so the LEFT JOIN below cannot
-  -- multiply). A manual key/day is left out only when raw CM360 has no row
-  -- for it. If raw also has it, VW_PACING_CM360 double counts it, and that
-  -- shows here as drift.
-  SELECT DISTINCT
-    m.date AS date_day,
-    LOWER(TRIM(m.placement)) AS entity_key
-  FROM ASSEMBLEDVIEW.MART.CM360_MANUAL_ROWS m
+src AS (
+  -- What PACING_FACT should hold: a manual file for a line and day replaces
+  -- raw CM360 on that line and day (SD2, C-438), so raw rows there leave the
+  -- source and the manual rows stand in. A fact still holding the raw rows
+  -- as well (VW_PACING_CM360 unions both) shows as drift.
+  SELECT
+    u.date_day,
+    u.entity_key,
+    SUM(u.impressions) AS impressions,
+    SUM(u.clicks) AS clicks,
+    SUM(u.video_completions) AS video_completions,
+    SUM(u.total_conversions) AS results
+  FROM (
+    SELECT r.date_day, r.entity_key, r.impressions, r.clicks, r.video_completions, r.total_conversions
+    FROM raw r
+    WHERE NOT EXISTS (
+      SELECT 1 FROM manual m
+      WHERE m.date_day = r.date_day AND m.line_key = r.line_key
+    )
+    UNION ALL
+    SELECT m.date_day, m.entity_key, m.impressions, m.clicks, m.video_completions, m.total_conversions
+    FROM manual m
+  ) u
+  GROUP BY 1, 2
 ),
 fact AS (
   SELECT
@@ -127,11 +156,7 @@ SELECT
   j.source_results,
   j.fact_updated_at
 FROM joined j
-LEFT JOIN manual m
-  ON m.date_day = j.date_day
- AND m.entity_key = j.entity_key
-WHERE NOT (j.drift_kind = 'missing_in_source' AND m.entity_key IS NOT NULL)
-  AND (
+WHERE (
     j.drift_kind <> 'values_differ'
     OR j.fact_rows <> 1
     OR j.fact_impressions IS DISTINCT FROM j.source_impressions
