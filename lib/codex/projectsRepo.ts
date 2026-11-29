@@ -4,9 +4,9 @@
  * exists (registry `requiresMarker`, B48), so nothing here checks the marker
  * or keeps a pre-0118 path (C-76 holds through the switch).
  *
- * The new tasks columns (project_id, section_id, sort_order) are not in the
- * Drizzle tasks mirror until 0118 is applied (C-210), so this file reads and
- * writes them with raw SQL.
+ * The 0118 tasks columns are in the Drizzle mirror (C-210): single-row reads
+ * and writes go through it. The board counts, card placement reads and the
+ * section renumber stay raw SQL (window, FILTER, correlated counts, VALUES).
  *
  * Access (plan section 13, after the route's switch, session and staff
  * gates): a private project is visible to its owner, creator and members
@@ -16,7 +16,7 @@
  */
 import "server-only"
 
-import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull, ne, sql, type SQL } from "drizzle-orm"
 
 import { db, schema, type Db } from "@/db"
 import { codexClientExists } from "@/lib/codex/clientExists"
@@ -81,7 +81,7 @@ import {
 } from "@/lib/codex/repo"
 import type { CodexTask } from "@/lib/codex/types"
 
-const { codexProjects, codexProjectMembers, codexSections, codexActivity, codexBoardConfigs, codexCustomFields } = schema
+const { codexProjects, codexProjectMembers, codexSections, codexActivity, codexBoardConfigs, codexCustomFields, tasks } = schema
 
 import { loadProgressRule, markProgressDone } from "@/lib/codex/progressRule"
 import { isUniqueViolation } from "@/lib/db/pgError"
@@ -591,12 +591,11 @@ export async function updateSection(
 }
 
 async function countLiveTasksInSection(database: DbExecutor, sectionId: number): Promise<number> {
-  const rows = executeRows(
-    await database.execute(sql`
-      SELECT count(*)::int AS n FROM public.tasks WHERE section_id = ${sectionId} AND deleted_at IS NULL
-    `)
-  )
-  return Number(rows[0]?.n ?? 0) || 0
+  const [row] = await database
+    .select({ n: sql<number>`count(*)::int` })
+    .from(tasks)
+    .where(and(eq(tasks.sectionId, sectionId), isNull(tasks.deletedAt)))
+  return Number(row?.n ?? 0) || 0
 }
 
 /** Only with no live tasks, and never the last done section. */
@@ -670,29 +669,34 @@ type TaskPlacementRow = {
 }
 
 async function lockLiveTask(database: DbExecutor, taskId: number): Promise<TaskPlacementRow | null> {
-  const rows = executeRows(
-    await database.execute(sql`
-      SELECT id, status, project_id, section_id, sort_order, task_type,
-             start_on::text AS start_on, due_on::text AS due_on, custom_values, parent_task_id
-        FROM public.tasks
-       WHERE id = ${taskId} AND deleted_at IS NULL
-       FOR UPDATE
-    `)
-  )
-  const r = rows[0]
+  const [r] = await database
+    .select({
+      id: tasks.id,
+      status: tasks.status,
+      projectId: tasks.projectId,
+      sectionId: tasks.sectionId,
+      sortOrder: tasks.sortOrder,
+      taskType: tasks.taskType,
+      startOn: tasks.startOn,
+      dueOn: tasks.dueOn,
+      customValues: tasks.customValues,
+      parentTaskId: tasks.parentTaskId,
+    })
+    .from(tasks)
+    .where(and(eq(tasks.id, taskId), isNull(tasks.deletedAt)))
+    .for("update")
   if (!r) return null
-  const num = (v: unknown) => (v == null ? null : Number(v))
   return {
     id: Number(r.id),
-    status: String(r.status),
-    project_id: num(r.project_id),
-    section_id: num(r.section_id),
-    sort_order: num(r.sort_order),
-    task_type: typeof r.task_type === "string" ? r.task_type : "task",
-    start_on: r.start_on == null ? null : String(r.start_on),
-    due_on: r.due_on == null ? null : String(r.due_on),
-    custom_values: readStoredValues(r.custom_values),
-    parent_task_id: num(r.parent_task_id),
+    status: r.status,
+    project_id: r.projectId ?? null,
+    section_id: r.sectionId ?? null,
+    sort_order: r.sortOrder ?? null,
+    task_type: r.taskType ?? "task",
+    start_on: r.startOn ?? null,
+    due_on: r.dueOn ?? null,
+    custom_values: readStoredValues(r.customValues),
+    parent_task_id: r.parentTaskId ?? null,
   }
 }
 
@@ -703,14 +707,11 @@ const SUBTASK_NOT_ON_BOARD: ProjectFailure = {
 }
 
 async function nextSortOrderInSection(database: DbExecutor, sectionId: number, taskId: number): Promise<number> {
-  const rows = executeRows(
-    await database.execute(sql`
-      SELECT coalesce(max(sort_order), -1) + 1 AS n
-        FROM public.tasks
-       WHERE section_id = ${sectionId} AND deleted_at IS NULL AND id <> ${taskId}
-    `)
-  )
-  return Number(rows[0]?.n ?? 0) || 0
+  const [row] = await database
+    .select({ n: sql<number>`coalesce(max(${tasks.sortOrder}), -1) + 1` })
+    .from(tasks)
+    .where(and(eq(tasks.sectionId, sectionId), isNull(tasks.deletedAt), ne(tasks.id, taskId)))
+  return Number(row?.n ?? 0) || 0
 }
 
 export type TaskPlacementResult = {
@@ -720,13 +721,11 @@ export type TaskPlacementResult = {
 
 /** Live task ids in a section, in board order (sort_order, then id). */
 async function sectionTaskIds(database: DbExecutor, sectionId: number): Promise<number[]> {
-  const rows = executeRows(
-    await database.execute(sql`
-      SELECT id FROM public.tasks
-       WHERE section_id = ${sectionId} AND deleted_at IS NULL
-       ORDER BY sort_order ASC NULLS LAST, id ASC
-    `)
-  )
+  const rows = await database
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(and(eq(tasks.sectionId, sectionId), isNull(tasks.deletedAt)))
+    .orderBy(sql`${tasks.sortOrder} ASC NULLS LAST`, asc(tasks.id))
   return rows.map((r) => Number(r.id))
 }
 
@@ -810,29 +809,25 @@ async function placeTask(
           ? task.sort_order
           : await nextSortOrderInSection(tx, plan.section_id, task.id)
   if (anchored != null) await writeSectionOrder(tx, anchored, task.id)
-  await tx.execute(sql`
-    UPDATE public.tasks
-       SET project_id = ${plan.project_id},
-           section_id = ${plan.section_id},
-           sort_order = ${order},
-           updated_at = now()
-     WHERE id = ${task.id} AND deleted_at IS NULL
-  `)
+  await tx
+    .update(tasks)
+    .set({ projectId: plan.project_id, sectionId: plan.section_id, sortOrder: order, updatedAt: sql`now()` })
+    .where(and(eq(tasks.id, task.id), isNull(tasks.deletedAt)))
   if (task.project_id !== plan.project_id) {
     // B40: a subtask lives in its parent's project.
-    await tx.execute(sql`
-      UPDATE public.tasks SET project_id = ${plan.project_id}
-       WHERE parent_task_id = ${task.id} AND task_type = 'subtask' AND deleted_at IS NULL
-    `)
+    await tx
+      .update(tasks)
+      .set({ projectId: plan.project_id })
+      .where(and(eq(tasks.parentTaskId, task.id), eq(tasks.taskType, "subtask"), isNull(tasks.deletedAt)))
     // F1 (B42fix): so does a help task in no project (its title and ask copy the
     // parent's), placed by the section rule for its status.
-    const helpers = executeRows(
-      await tx.execute(sql`
-        UPDATE public.tasks SET project_id = ${plan.project_id}, updated_at = now()
-         WHERE parent_task_id = ${task.id} AND task_type <> 'subtask' AND deleted_at IS NULL AND project_id IS NULL
-        RETURNING id, status
-      `)
-    )
+    const helpers = await tx
+      .update(tasks)
+      .set({ projectId: plan.project_id, updatedAt: sql`now()` })
+      .where(
+        and(eq(tasks.parentTaskId, task.id), ne(tasks.taskType, "subtask"), isNull(tasks.deletedAt), isNull(tasks.projectId))
+      )
+      .returning({ id: tasks.id, status: tasks.status })
     for (const h of helpers) await followSectionRule(tx, Number(h.id), String(h.status), viewerEmail || null)
   }
   const sectionName = (id: number | null) => sections.find((s) => s.id === id)?.name ?? null
@@ -1003,8 +998,7 @@ function s1FieldsFromRow(r: Record<string, unknown> | undefined) {
 
 /**
  * B40: the S1 fields (project, section, order, type, dates, assigned by,
- * values) for tasks read through the Drizzle mirror, which does not carry
- * them yet (C-210). Tasks list rows with codex_projects on.
+ * values) and the attachment count for Tasks list rows with codex_projects on.
  */
 export async function attachTaskS1Fields(items: CodexTask[], database: Db = db): Promise<CodexTask[]> {
   const ids = items.map((t) => Number(t.id)).filter((id) => Number.isSafeInteger(id) && id > 0)
@@ -1211,21 +1205,25 @@ export async function createTasksInSection(
     const creator = normaliseEmail(viewerEmail)
     const status = statusForSectionCategory(section.status_category)
     const start = await nextSortOrderInSection(tx, sectionId, 0)
-    const values = sql.join(
-      titles.map(
-        (title, i) => sql`(${title}, ${p.row.clientId ?? null}::bigint, ${p.row.mbaNumber ?? null}, ${status}, 'normal',
-          ${creator}, 'manual', ${projectId}::bigint, ${sectionId}::bigint, ${start + i}::int, now(), now())`
-      ),
-      sql`, `
-    )
-    const inserted = executeRows(
-      await tx.execute(sql`
-        INSERT INTO public.tasks (title, client_id, mba_number, status, priority, created_by_email, source,
-                                  project_id, section_id, sort_order, created_at, updated_at)
-        VALUES ${values}
-        RETURNING id
-      `)
-    )
+    const inserted = await tx
+      .insert(tasks)
+      .values(
+        titles.map((title, i) => ({
+          title,
+          clientId: p.row.clientId ?? null,
+          mbaNumber: p.row.mbaNumber ?? null,
+          status,
+          priority: "normal",
+          createdByEmail: creator,
+          source: "manual",
+          projectId,
+          sectionId,
+          sortOrder: start + i,
+          createdAt: sql`now()`,
+          updatedAt: sql`now()`,
+        }))
+      )
+      .returning({ id: tasks.id })
     const ids = inserted.map((r) => Number(r.id))
     // B42: pasted straight into a done section counts as completing them (the progress field).
     if (status === "done") for (const tid of ids) await markProgressDone(tx, tid, viewerEmail)
@@ -1298,7 +1296,7 @@ function hasDetails(details: TaskDetailPatch): boolean {
   return Object.values(details).some((v) => v !== undefined)
 }
 
-/** Write the B40 columns sent (raw SQL until C-210) and record them as one activity row. */
+/** Write the B40 columns sent and record them as one activity row. */
 async function writeTaskDetails(
   tx: DbExecutor,
   task: TaskPlacementRow,
@@ -1306,33 +1304,35 @@ async function writeTaskDetails(
   values: CustomValues | null,
   actorEmail: string | null
 ): Promise<void> {
-  const sets: SQL[] = []
+  const set: Partial<typeof tasks.$inferInsert> = {}
   const before: Record<string, unknown> = {}
   const after: Record<string, unknown> = {}
   if (details.start_on !== undefined) {
-    sets.push(sql`start_on = ${details.start_on}::date`)
+    set.startOn = details.start_on
     before.start_on = task.start_on
     after.start_on = details.start_on
   }
   if (details.due_on !== undefined) {
     // One due column per write: the 0118 trigger sets due_date from it (stack review L4).
-    sets.push(sql`due_on = ${details.due_on}::date`)
+    set.dueOn = details.due_on
     before.due_on = task.due_on
     after.due_on = details.due_on
   }
   if (details.task_type !== undefined) {
-    sets.push(sql`task_type = ${details.task_type}`)
+    set.taskType = details.task_type
     before.task_type = task.task_type
     after.task_type = details.task_type
   }
   if (values != null) {
-    sets.push(sql`custom_values = ${JSON.stringify(values)}::jsonb`)
+    set.customValues = values
     before.custom_values = task.custom_values
     after.custom_values = values
   }
-  if (sets.length === 0) return
-  sets.push(sql`updated_at = now()`)
-  await tx.execute(sql`UPDATE public.tasks SET ${sql.join(sets, sql`, `)} WHERE id = ${task.id} AND deleted_at IS NULL`)
+  if (Object.keys(set).length === 0) return
+  await tx
+    .update(tasks)
+    .set({ ...set, updatedAt: sql`now()` })
+    .where(and(eq(tasks.id, task.id), isNull(tasks.deletedAt)))
   await appendActivity(tx, { entityType: "task", entityId: task.id, actorEmail: actorEmail ?? "", action: "update", before, after })
 }
 
@@ -1361,11 +1361,12 @@ async function writeTaskInTx(
    */
   batchLocked?: ReadonlySet<number>
 ): Promise<StatusChangeOutcome> {
-  const peek = executeRows(
-    await tx.execute(sql`SELECT project_id FROM public.tasks WHERE id = ${id} AND deleted_at IS NULL`)
-  )[0]
+  const [peek] = await tx
+    .select({ projectId: tasks.projectId })
+    .from(tasks)
+    .where(and(eq(tasks.id, id), isNull(tasks.deletedAt)))
   if (!peek) return { ok: true, task: null }
-  const projectId = peek.project_id == null ? null : Number(peek.project_id)
+  const projectId = peek.projectId ?? null
   if (batchLocked && projectId != null && !batchLocked.has(projectId)) return TASK_JOINED_PROJECT
   let isPrivate = false
   if (projectId != null) {

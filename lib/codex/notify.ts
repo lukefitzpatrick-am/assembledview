@@ -68,7 +68,7 @@ function idList(ids: readonly number[]): SQL {
   )
 }
 
-/** Raw read (the 0118 tasks columns are not mirrored, C-210). Only after the marker. */
+/** Raw read of the 0118 tasks columns. Only after the marker. */
 export async function loadTaskFactsMany(database: DbExecutor, ids: readonly number[], lock = false): Promise<Map<number, TaskFacts>> {
   const out = new Map<number, TaskFacts>()
   const clean = [...new Set(ids.filter((id) => Number.isSafeInteger(id) && id > 0))]

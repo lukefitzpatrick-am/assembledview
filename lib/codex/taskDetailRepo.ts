@@ -5,7 +5,7 @@
  * ordinary task PATCH and DELETE on the subtask's id.
  *
  * Behind codex_projects (routes), which needs the 0118 marker, so nothing
- * here checks it (B48). The new tasks columns are raw SQL until mirrored (C-210).
+ * here checks it (B48).
  *
  * Lock order is the projects one: the project row, then the task row.
  */

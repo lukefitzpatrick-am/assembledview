@@ -118,7 +118,7 @@ export type DbExecutor = Db | Parameters<Parameters<Db["transaction"]>[0]>[0]
  * or reopening it never moves the parent, and it never holds a help parent
  * in waiting. Before 0118 there are no subtasks, so nothing is read. This
  * holds with codex_projects off too (subtasks made while it was on stay
- * subtasks). task_type is not in the Drizzle mirror yet (C-210): raw SQL.
+ * subtasks).
  */
 async function helpChildCondition(database: DbExecutor): Promise<SQL | undefined> {
   if (!(await isMarkerApplied(PROJECTS_MARKER, database))) return undefined
@@ -3111,7 +3111,7 @@ export async function createGeneratedRecurringTask(
       .returning()
 
     if (seed.projectId != null) {
-      // Raw SQL: project_id is not mirrored (C-210). In no section, then the section rule for to do.
+      // In no section, then the section rule for to do.
       await tx.execute(sql`UPDATE public.tasks SET project_id = ${seed.projectId} WHERE id = ${row.id}`)
       await followSectionRule(tx, row.id, "todo", SYSTEM_ACTORS.recurring)
     }

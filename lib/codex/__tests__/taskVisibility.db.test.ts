@@ -2,8 +2,7 @@
  * B42 (C-211): a task in a private project never appears to someone who
  * cannot see the project, on any read surface, against a real Postgres
  * with migration 0118 applied. Also pins that the SQL rule
- * (`taskVisibleSql`) and the TS rule (`canSeeProject`) agree, and that
- * nothing is filtered before 0118.
+ * (`taskVisibleSql`) and the TS rule (`canSeeProject`) agree.
  *
  * Surfaces: the Tasks list (rows and parent titles), status counts, MBA
  * counts, the single-task read (help parent and children), the hidden-id
@@ -42,7 +41,6 @@ import { listClientMeetings } from "../../clients/listClientMeetings.js"
 
 
 const URL_ = siblingUrl(RAW_URL, "visibility")
-const PRE_URL = siblingUrl(RAW_URL, "visibility_pre0118")
 const skip = URL_ ? false : "set CODEX_PROJECTS_TEST_DATABASE_URL to a local database named *_codex_test"
 
 const CREATOR = "olive.owner@assembledmedia.com.au"
@@ -260,30 +258,5 @@ describe("private projects stay private on every read surface (Postgres, 0118 ap
       if (prior === undefined) delete process.env.DATABASE_URL
       else process.env.DATABASE_URL = prior
     }
-  })
-})
-
-describe("before 0118 nothing is filtered and no 0118 column is named", { skip: PRE_URL ? false : skip }, () => {
-  let client: ReturnType<typeof postgres>
-  let database: Db
-  before(async () => {
-    client = await createDatabase(PRE_URL!)
-    setMarkerReaderForTests(null)
-    database = drizzle(client, { schema }) as unknown as Db
-    await client`INSERT INTO public.tasks (title, mba_number, created_by_email) VALUES ('plain', ${MBA}, ${CREATOR})`
-  })
-  after(async () => {
-    setMarkerReaderForTests(null)
-    await client?.end({ timeout: 5 })
-  })
-  it("list, counts, hidden ids and search work on the pre-0118 table", async () => {
-    assert.equal((await listTasks({ viewerEmail: OUT }, database)).itemsTotal, 1)
-    assert.equal((await countTasksByStatus({}, database)).todo, 1)
-    assert.deepEqual(await countTasksByMba([MBA], database, NOW, OUT), [{ mba_number: MBA, open: 1, overdue: 0 }])
-    const [{ id }] = await client`SELECT id FROM public.tasks`
-    assert.equal((await hiddenTaskIds(database, [Number(id)], OUT)).size, 0)
-    assert.equal((await searchCodex("plain", 5, database, OUT)).tasks.items.length, 1)
-    assert.equal((await listTasks({ myWork: "assigned_by", myWorkEmail: CREATOR }, database)).itemsTotal, 0, "My Work before 0118: nothing, no error")
-    assert.equal((await listTasks({ myWork: "following", myWorkEmail: CREATOR }, database)).itemsTotal, 0)
   })
 })

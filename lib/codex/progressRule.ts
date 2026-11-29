@@ -12,7 +12,7 @@
  *   already done (`markDoneTasksOnLink`, C-263, B43), in the link's
  *   transaction.
  *
- * Raw SQL only (C-210) and no import of repo.ts or projectsRepo.ts, so
+ * No import of repo.ts or projectsRepo.ts, so
  * sectionSync.ts can use it. The pure parts are in `customFields.ts`.
  */
 import "server-only"
