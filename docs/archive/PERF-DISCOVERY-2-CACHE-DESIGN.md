@@ -1,5 +1,7 @@
 # PERF-DISCOVERY-2 — Cache Design Inputs
 
+> **Archived, out of date (D-10).** A snapshot of the code on 2026-07-06. Its "zero `unstable_cache` usages" no longer holds: the app uses `unstable_cache` now. Read the code, not this file.
+
 Read-only discovery gathered 2026-07-06. PowerShell `Select-String` only.
 
 ---
