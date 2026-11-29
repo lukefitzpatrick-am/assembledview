@@ -10,7 +10,7 @@ export type RelevantVersionsResult = {
   relevantVersions: any[]
 }
 
-export type MbaVersionInfo = { masterId?: number; versionNumber: number }
+export type MbaVersionInfo = { masterId?: number; versionNumber: number; publishedVersionId?: number }
 
 const CACHE_TTL_MS = 30_000
 
@@ -29,8 +29,9 @@ export function clearRelevantPlanVersionsCache(): void {
 }
 
 /**
- * Latest published version per MBA from `media_plan_master` rows.
- * Trust master.version_number only — never raise the map from version rows.
+ * Version per MBA from `media_plan_master` rows: the published pointer
+ * (`published_version_id`, C-400), else master.version_number (the highest
+ * version, for an unpublished plan). Never raise the map from version rows.
  * Staged-but-unpublished rows (vn > master) must not become "relevant".
  */
 export function buildMbaToLatestVersionMap(masters: any[]): Map<string, MbaVersionInfo> {
@@ -43,9 +44,13 @@ export function buildMbaToLatestVersionMap(masters: any[]): Map<string, MbaVersi
       const versionNumber = Number(master.version_number) || 0
       const existing = mbaToVersionMap.get(key)
       if (!existing || versionNumber > existing.versionNumber) {
+        const publishedVersionId = Number(master.published_version_id)
         mbaToVersionMap.set(key, {
           masterId: master.id,
           versionNumber,
+          ...(master.published_version_id != null && Number.isFinite(publishedVersionId)
+            ? { publishedVersionId }
+            : {}),
         })
       }
     }
@@ -64,19 +69,27 @@ export function selectRelevantVersionsForMonth(
   year: number,
   month: number
 ): any[] {
+  // Pointer AND stamp: a pointer to an unstamped version counts as no pointer.
+  const stampedIds = new Set(
+    allVersions.filter((v: any) => v.published_at != null).map((v: any) => Number(v.id))
+  )
   return allVersions.filter((version: any) => {
     const key = mbaJoinKey(version.mba_number)
     if (!key) return false
     const versionInfo = mbaToVersionMap.get(key)
     if (!versionInfo) return false
 
-    const isLatestVersionNumber = Number(version.version_number) === Number(versionInfo.versionNumber)
-    const masterIdMatches =
-      !version.media_plan_master_id ||
-      !versionInfo.masterId ||
-      version.media_plan_master_id === versionInfo.masterId
-
-    if (!isLatestVersionNumber || !masterIdMatches) return false
+    const pointer = versionInfo.publishedVersionId
+    if (pointer != null && stampedIds.has(pointer)) {
+      if (Number(version.id) !== pointer) return false
+    } else {
+      const isLatestVersionNumber = Number(version.version_number) === Number(versionInfo.versionNumber)
+      const masterIdMatches =
+        !version.media_plan_master_id ||
+        !versionInfo.masterId ||
+        version.media_plan_master_id === versionInfo.masterId
+      if (!isLatestVersionNumber || !masterIdMatches) return false
+    }
 
     if (version.campaign_start_date && version.campaign_end_date) {
       return campaignOverlapsMonth(version.campaign_start_date, version.campaign_end_date, year, month)
