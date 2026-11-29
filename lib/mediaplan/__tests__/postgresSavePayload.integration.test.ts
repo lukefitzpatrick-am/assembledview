@@ -634,14 +634,8 @@ describe("create + edit assembly twins (shared helpers)", () => {
       assert.match(src, /id="builder-section-campaign"/)
       assert.equal(src.includes(innerCard), true)
       assert.equal(src.includes(fieldGrid), true)
-      assert.match(
-        src,
-        /<p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step 01<\/p>/,
-      )
-      assert.match(
-        src,
-        /<h2 className="text-xl font-semibold text-foreground">Campaign setup<\/h2>/,
-      )
+      // S3 batch 7a: the heading is PlanStepHeading (behaviour in _form/__tests__/planStepHeading).
+      assert.match(src, /<PlanStepHeading step="campaign-setup" /)
     }
     const editCampaignSetup = editSrc.slice(
       editSrc.indexOf('id="campaign-setup"'),
