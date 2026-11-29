@@ -94,7 +94,6 @@ import { computeBillingAndDeliveryMonths } from "@/lib/billing/computeSchedule"
 import { createAdServingRateResolver } from "@/lib/billing/adServingRateResolver"
 import { MEDIA_TYPE_ID_CODES } from "@/lib/mediaplan/lineItemIds"
 import {
-  emptyLinesRemovedNotice,
   removedEmptyLineUpdates,
 } from "@/lib/mediaplan/stripEmptyLineItems"
 import { generateBillingLineItems } from "@/lib/billing/generateBillingLineItems"
@@ -278,7 +277,6 @@ import {
   publishedBillingTimingLockedMessage,
 } from "@/lib/docs/isApprovedOrBeyond"
 import {
-  applyPublishDocumentsStep,
   skipUnrunPostgresSaveSteps,
 } from "@/lib/docs/saveDocSteps"
 import {
@@ -289,7 +287,6 @@ import {
   postPlansSave,
 } from "@/lib/mediaplan/buildPostgresSavePayload"
 import {
-  MISSING_BURST_DATES,
   formatMissingBurstDatesMessage,
 } from "@/lib/mediaplan/missingBurstDatesGate"
 import {
@@ -299,27 +296,21 @@ import {
 } from "@/lib/mediaplan/dateOrder"
 import { useCampaignDateOrderError } from "@/lib/mediaplan/useCampaignDateOrderError"
 import {
-  MISSING_BUY_TYPE,
   formatMissingBuyTypeMessage,
 } from "@/lib/mediaplan/missingBuyTypeGate"
 import {
-  PUBLISHER_NOT_IN_PUBLISHERS,
   clearResolvedPublisherFindings,
   type PublisherGuardFinding,
 } from "@/lib/mediaplan/publisherGuard"
 import {
   publisherGuardBlockedToast,
   publisherGuardPreflight,
-  publisherWarningsToast,
 } from "@/lib/mediaplan/publisherGuardClient"
 import type { PublisherIdentityRow } from "@/lib/publisher/publisherUniqueness"
-import { PUBLISH_VALIDATION_REFUSED } from "@/lib/mediaplan/publishValidation"
 import {
   SESSION_EXPIRED_SAVE_MESSAGE,
   SESSION_EXPIRED_TITLE,
   WriteSessionExpiredError,
-  applySessionExpiredToSaveItems,
-  isUnauthorizedStatus,
   isWriteSessionExpiredError,
 } from "@/lib/auth/writeSessionExpiry"
 import { usePlanDraftSession } from "@/hooks/usePlanDraftSession"
@@ -351,7 +342,6 @@ import {
 } from "@/lib/mediaplan/mbaNumberRequestGate"
 import {
   CREATE_CLIENT_LOCKED_NOTE,
-  MASTER_ID_MISMATCH,
   heldMasterIdentityFixes,
   isAbortError,
   MBA_NUMBER_FETCH_TIMEOUT_MS,
@@ -359,7 +349,6 @@ import {
   MBA_NUMBER_TAKEN_REFETCH_MESSAGE,
   MBA_NUMBER_TIMEOUT_MESSAGE,
   MBA_NUMBER_TIMEOUT_TITLE,
-  masterIdMismatchMessage,
   mayApplyMbaNumberResponse,
   mbaNumberClientProblem,
   type HeldMasterIdentity,
@@ -369,7 +358,6 @@ import { planSavePreflight, showSaveStop } from "@/app/mediaplans/_form/savePref
 import { buildPlanBuilderIssues } from "@/app/mediaplans/_form/builderIssues"
 import {
   NO_PUBLISH_CHECK,
-  publishCheckFromRefusal,
   publishRefusedToast,
   publishValidationPreflight,
   type PlanPublishCheck,
@@ -400,6 +388,13 @@ import {
   downloadStoredOrDraftPlanFile,
 } from "@/app/mediaplans/_form/planFileDownloads"
 import { buildPlanPageContext } from "@/app/mediaplans/_form/planPageContext"
+import {
+  announcePlanSaved,
+  finishPlanSaveNotices,
+  handlePlanSaveRefusal,
+  removedLineChannels,
+  billingKeyForRemovedLineKey,
+} from "@/app/mediaplans/_form/savePlanResponse"
 import { persistPlanKpis, planKpiMediaPairs } from "@/app/mediaplans/_form/planKpis"
 import type { SeedLineFeesMediaConfig } from "@/lib/billing/seedLineFees"
 import { clientFeatureOn } from "@/lib/features/client"
@@ -4475,176 +4470,45 @@ function CreateMediaPlan() {
       )
 
       if (!saveResult.ok) {
-        skipUnrunPostgresSaveSteps(updateSaveStatus)
-        if (isUnauthorizedStatus(saveResult.status)) {
-          setSaveStatus((prev) =>
-            applySessionExpiredToSaveItems(prev, "Save plan (transactional)")
-          )
-          toast({
-            variant: "destructive",
-            title: SESSION_EXPIRED_TITLE,
-            description: SESSION_EXPIRED_SAVE_MESSAGE,
-          })
-          throw new WriteSessionExpiredError()
-        }
-        if (saveResult.data.code === "STALE_BASE_VERSION" && saveResult.data.compare) {
-          planDraft.setStaleCompare(saveResult.data.compare)
-          updateSaveStatus(
-            "Save plan (transactional)",
-            "error",
-            "Someone published a new version — compare and re-apply"
-          )
-          toast({
-            variant: "destructive",
-            title: "Someone published this plan while you were editing",
-            description: "Your draft is kept. Compare the two, then re-apply what you need.",
-          })
-          return "failed"
-        }
-        if (saveResult.data.code === MISSING_BUY_TYPE) {
-          const ids = saveResult.data.lineItemIds ?? []
-          setMissingBuyTypeLineIds(ids)
-          const human = formatMissingBuyTypeMessage(ids)
-          updateSaveStatus("Save plan (transactional)", "error", human)
-          toast({
-            variant: "destructive",
-            title: "Buy type required",
-            description: human,
-          })
-          return "failed"
-        }
-        if (saveResult.data.code === MISSING_BURST_DATES) {
-          const ids = saveResult.data.lineItemIds ?? []
-          setMissingBurstDateLineIds(ids)
-          const human = formatMissingBurstDatesMessage(ids)
-          updateSaveStatus("Save plan (transactional)", "error", human)
-          toast({
-            variant: "destructive",
-            title: "Burst dates required",
-            description: human,
-          })
-          return "failed"
-        }
-        if (saveResult.data.code === PUBLISHER_NOT_IN_PUBLISHERS) {
-          const issues = saveResult.data.publisherIssues ?? []
-          setPublisherGuardBlocked(issues)
-          const human = saveResult.data.error || publisherGuardBlockedToast(issues).description
-          updateSaveStatus("Save plan (transactional)", "error", human)
-          toast({ variant: "destructive", title: publisherGuardBlockedToast(issues).title, description: human })
-          return "failed"
-        }
-        if (saveResult.data.code === PUBLISH_VALIDATION_REFUSED) {
-          setPublishCheck(publishCheckFromRefusal(saveResult.data.publishProblems))
-          updateSaveStatus("Save plan (transactional)", "error", publishRefusedToast(saveResult.data).description)
-          toast({ variant: "destructive", ...publishRefusedToast(saveResult.data) })
-          return "failed"
-        }
-        const human =
-          saveResult.data.code === MASTER_ID_MISMATCH
-            ? masterIdMismatchMessage("create")
-          : saveResult.data.code === "BOSS006_EMPTY_PUBLISH"
-            ? "Cannot publish version with 0 line items (BOSS006)"
-            : saveResult.data.code === "DUPLICATE_LINE_ITEM_ID"
-              ? `Duplicate line_item_id rejected: ${saveResult.data.lineItemId ?? "(unknown)"}`
-              : saveResult.data.code === "VERSION_ALREADY_EXISTS"
-                ? saveResult.data.error || "That version number already exists"
-                : saveResult.data.code === "MISSING_CAMPAIGN_STATUS"
-                  ? "Campaign status is required on publish"
-                  : saveResult.data.error || "Postgres save failed"
-        updateSaveStatus("Save plan (transactional)", "error", human)
-        toast({ variant: "destructive", title: "Save failed", description: human })
+        const refusal = handlePlanSaveRefusal(saveResult, {
+          mode: "create",
+          updateSaveStatus,
+          setSaveStatus,
+          toast,
+          setStaleCompare: planDraft.setStaleCompare,
+          setMissingBuyTypeLineIds,
+          setMissingBurstDateLineIds,
+          setPublisherGuardBlocked,
+          setPublishCheck,
+        })
+        if (refusal === "session_expired") throw new WriteSessionExpiredError()
         return "failed"
       }
 
-      updateSaveStatus("Save plan (transactional)", "success")
-      applyPublishDocumentsStep(updateSaveStatus, saveResult.data.documents)
-      if (saveResult.data.documents?.status === "error") {
-        toast({
-          variant: "destructive",
-          title: "Plan saved without documents",
-          description: saveResult.data.documents.error || "Document generation failed",
-        })
-      }
-      for (const warning of saveResult.data.deliverableWarnings ?? []) {
-        toast({ title: "Check the rate", description: warning.message })
-      }
-      {
-        const warnings = saveResult.data.publisherWarnings ?? []
-        setPublisherGuardWarnings(warnings)
-        const warningToast = publisherWarningsToast(warnings)
-        if (warningToast) toast(warningToast)
-      }
+      announcePlanSaved(saveResult.data, { updateSaveStatus, toast, setPublisherGuardWarnings })
       const { updates, removedCount } = removedEmptyLineUpdates(
-        [
-          { key: "television", lines: channels.television.mediaLineItems },
-          { key: "radio", lines: channels.radio.mediaLineItems },
-          { key: "newspaper", lines: channels.newspaper.mediaLineItems },
-          { key: "magazines", lines: channels.magazines.mediaLineItems },
-          { key: "ooh", lines: channels.ooh.mediaLineItems },
-          { key: "cinema", lines: channels.cinema.mediaLineItems },
-          { key: "digiDisplay", lines: channels.digiDisplay.mediaLineItems },
-          { key: "digiAudio", lines: channels.digiAudio.mediaLineItems },
-          { key: "digiVideo", lines: channels.digiVideo.mediaLineItems },
-          { key: "bvod", lines: channels.bvod.mediaLineItems },
-          { key: "integration", lines: channels.integration.mediaLineItems },
-          { key: "production", lines: channels.production.mediaLineItems, channel: "production" },
-          { key: "search", lines: channels.search.mediaLineItems },
-          { key: "social", lines: channels.socialMedia.mediaLineItems },
-          { key: "progDisplay", lines: channels.progDisplay.mediaLineItems },
-          { key: "progVideo", lines: channels.progVideo.mediaLineItems },
-          { key: "progBvod", lines: channels.progBvod.mediaLineItems },
-          { key: "progAudio", lines: channels.progAudio.mediaLineItems },
-          { key: "progOoh", lines: channels.progOoh.mediaLineItems },
-          { key: "influencers", lines: channels.influencers.mediaLineItems },
-        ],
+        removedLineChannels(channels),
         saveResult.data.removedIds ?? [],
       )
       if (updates.length > 0) {
         const byKey = new Map(updates.map((update) => [update.key, update.lines]))
-        const write = (key: string, setLines: (lines: any[]) => void) => {
-          const next = byKey.get(key)
-          if (next) setLines(next)
+        for (const [key, lines] of byKey) {
+          const billingKey = billingKeyForRemovedLineKey(key)
+          if (billingKey) channels[billingKey].setMediaLineItems(lines)
         }
-        write("television", channels.television.setMediaLineItems)
-        write("radio", channels.radio.setMediaLineItems)
-        write("newspaper", channels.newspaper.setMediaLineItems)
-        write("magazines", channels.magazines.setMediaLineItems)
-        write("ooh", channels.ooh.setMediaLineItems)
-        write("cinema", channels.cinema.setMediaLineItems)
-        write("digiDisplay", channels.digiDisplay.setMediaLineItems)
-        write("digiAudio", channels.digiAudio.setMediaLineItems)
-        write("digiVideo", channels.digiVideo.setMediaLineItems)
-        write("bvod", channels.bvod.setMediaLineItems)
-        write("integration", channels.integration.setMediaLineItems)
-        write("production", channels.production.setMediaLineItems)
-        write("search", channels.search.setMediaLineItems)
-        write("social", channels.socialMedia.setMediaLineItems)
-        write("progDisplay", channels.progDisplay.setMediaLineItems)
-        write("progVideo", channels.progVideo.setMediaLineItems)
-        write("progBvod", channels.progBvod.setMediaLineItems)
-        write("progAudio", channels.progAudio.setMediaLineItems)
-        write("progOoh", channels.progOoh.setMediaLineItems)
-        write("influencers", channels.influencers.setMediaLineItems)
         setEmptyLineResume((prev) => {
           const next = { ...prev }
           for (const update of updates) next[update.key] = update.lines
           return next
         })
       }
-      if (removedCount > 0) {
-        toast({ title: emptyLinesRemovedNotice(removedCount) })
-      }
-      if (saveResult.data.ingestStageRetained) {
-        ingestStageIdRef.current = null
-      }
-      if (saveResult.data.ingestPanelError) {
-        toast({
-          variant: "destructive",
-          title: "Plan saved without panels",
-          description: saveResult.data.ingestPanelError,
-        })
-      }
-      catchPlanDraftAction(planDraft.clearAfterPublish(), toast)
+      finishPlanSaveNotices(saveResult.data, removedCount, {
+        toast,
+        clearIngestStage: () => {
+          ingestStageIdRef.current = null
+        },
+        clearDraftAfterPublish: () => planDraft.clearAfterPublish(),
+      })
 
       setMediaPlanVersionId(saveResult.data.versionId)
       if (modeResolved.mode === "publish" && saveResult.data.published) {
