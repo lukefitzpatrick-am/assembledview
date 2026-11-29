@@ -249,7 +249,7 @@ describe("diffDraftAgainstBase", () => {
     assert.equal(grouped.channels[0]!.lines.length, 1)
     assert.equal(grouped.channels[0]!.lines[0]!.label, "Google")
     assert.equal(grouped.channels[1]!.channel, "socialMedia")
-    assert.equal(grouped.channels[1]!.channelLabel, "Social")
+    assert.equal(grouped.channels[1]!.channelLabel, "Social Media")
     assert.equal(grouped.channels[1]!.lines.length, 1)
     assert.equal(grouped.channels[1]!.lines[0]!.label, "Meta")
   })

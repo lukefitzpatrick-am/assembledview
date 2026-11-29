@@ -705,8 +705,8 @@ function CreateMediaPlan() {
 
   //Social Media
   const [feesocial, setFeeSocial] = useState<number | null>(null)
-  const [socialmediaTotal, setSocialMediaTotal] = useState<number>(0)
-  const socialmediaTotalRef = useRef(0)
+  const [socialMediaTotal, setSocialMediaTotal] = useState<number>(0)
+  const socialMediaTotalRef = useRef(0)
   const [socialMediaBursts, setSocialMediaBursts] = useState<BillingBurst[]>([])
   const [socialMediaItems, setSocialMediaItems] = useState<LineItem[]>([]);
   const [socialMediaFeeTotal, setSocialMediaFeeTotal] = useState(0);
@@ -871,13 +871,13 @@ function CreateMediaPlan() {
 
   // ─ Magazines
   const [feeMagazines, setFeeMagazines] = useState<number | null>(null)
-  const [magazineItems, setMagazineItems] = useState<LineItem[]>([])
-  const [magazineBursts, setMagazineBursts] = useState<BillingBurst[]>([])
-  const [magazineTotal, setMagazineTotal] = useState(0)
-  const magazineTotalRef = useRef(0)
-  const [magazineFeeTotal, setMagazineFeeTotal] = useState(0)
-  const magazineFeeTotalRef = useRef(0)
-  const [magazineMediaLineItems, setMagazineMediaLineItems] = useState<any[]>([])
+  const [magazinesItems, setMagazinesItems] = useState<LineItem[]>([])
+  const [magazinesBursts, setMagazinesBursts] = useState<BillingBurst[]>([])
+  const [magazinesTotal, setMagazinesTotal] = useState(0)
+  const magazinesTotalRef = useRef(0)
+  const [magazinesFeeTotal, setMagazinesFeeTotal] = useState(0)
+  const magazinesFeeTotalRef = useRef(0)
+  const [magazinesMediaLineItems, setMagazinesMediaLineItems] = useState<any[]>([])
 
   // ─ OOH
   const [feeOoh, setFeeOoh] = useState<number | null>(null)
@@ -1087,7 +1087,7 @@ function CreateMediaPlan() {
         televisionMediaLineItems,
         radioMediaLineItems,
         newspaperMediaLineItems,
-        magazineMediaLineItems,
+        magazinesMediaLineItems,
         oohMediaLineItems,
         cinemaMediaLineItems,
         digiDisplayMediaLineItems,
@@ -1109,7 +1109,7 @@ function CreateMediaPlan() {
       televisionMediaLineItems,
       radioMediaLineItems,
       newspaperMediaLineItems,
-      magazineMediaLineItems,
+      magazinesMediaLineItems,
       oohMediaLineItems,
       cinemaMediaLineItems,
       digiDisplayMediaLineItems,
@@ -1158,7 +1158,7 @@ function CreateMediaPlan() {
       televisionMediaLineItems.length +
       radioMediaLineItems.length +
       newspaperMediaLineItems.length +
-      magazineMediaLineItems.length +
+      magazinesMediaLineItems.length +
       oohMediaLineItems.length +
       cinemaMediaLineItems.length +
       productionMediaLineItems.length +
@@ -1180,7 +1180,7 @@ function CreateMediaPlan() {
     televisionMediaLineItems,
     radioMediaLineItems,
     newspaperMediaLineItems,
-    magazineMediaLineItems,
+    magazinesMediaLineItems,
     oohMediaLineItems,
     cinemaMediaLineItems,
     productionMediaLineItems,
@@ -1214,7 +1214,7 @@ function CreateMediaPlan() {
       progOoh: progOohItems,
       progAudio: progAudioItems,
       newspaper: newspaperItems,
-      magazines: magazineItems,
+      magazines: magazinesItems,
       television: televisionItems,
       radio: radioItems,
       ooh: oohItems,
@@ -1237,7 +1237,7 @@ function CreateMediaPlan() {
     progOohItems,
     progAudioItems,
     newspaperItems,
-    magazineItems,
+    magazinesItems,
     televisionItems,
     radioItems,
     oohItems,
@@ -1277,7 +1277,7 @@ function CreateMediaPlan() {
           television: { media: televisionMediaLineItems, export: televisionItems },
           radio: { media: radioMediaLineItems, export: radioItems },
           newspaper: { media: newspaperMediaLineItems, export: newspaperItems },
-          magazines: { media: magazineMediaLineItems, export: magazineItems },
+          magazines: { media: magazinesMediaLineItems, export: magazinesItems },
           ooh: { media: oohMediaLineItems, export: oohItems },
           cinema: { media: cinemaMediaLineItems, export: cinemaItems },
           influencers: { media: influencersMediaLineItems, export: influencersItems },
@@ -1329,8 +1329,8 @@ function CreateMediaPlan() {
     radioItems,
     newspaperMediaLineItems,
     newspaperItems,
-    magazineMediaLineItems,
-    magazineItems,
+    magazinesMediaLineItems,
+    magazinesItems,
     oohMediaLineItems,
     oohItems,
     cinemaMediaLineItems,
@@ -1505,7 +1505,7 @@ function CreateMediaPlan() {
           television: televisionBursts,
           radio: radioBursts,
           newspaper: newspaperBursts,
-          magazines: magazineBursts,
+          magazines: magazinesBursts,
           ooh: oohBursts,
           bvod: bvodBursts,
           integration: integrationBursts,
@@ -1550,7 +1550,7 @@ function CreateMediaPlan() {
     televisionBursts,
     radioBursts,
     newspaperBursts,
-    magazineBursts,
+    magazinesBursts,
     oohBursts,
     bvodBursts,
     integrationBursts,
@@ -1572,7 +1572,7 @@ function CreateMediaPlan() {
         televisionMediaLineItems,
         radioMediaLineItems,
         newspaperMediaLineItems,
-        magazineMediaLineItems,
+        magazineMediaLineItems: magazinesMediaLineItems,
         oohMediaLineItems,
         cinemaMediaLineItems,
         digiDisplayMediaLineItems,
@@ -1598,7 +1598,7 @@ function CreateMediaPlan() {
     televisionMediaLineItems,
     radioMediaLineItems,
     newspaperMediaLineItems,
-    magazineMediaLineItems,
+    magazinesMediaLineItems,
     oohMediaLineItems,
     cinemaMediaLineItems,
     digiDisplayMediaLineItems,
@@ -1626,7 +1626,7 @@ function CreateMediaPlan() {
       television: televisionMediaLineItems,
       radio: radioMediaLineItems,
       newspaper: newspaperMediaLineItems,
-      magazines: magazineMediaLineItems,
+      magazines: magazinesMediaLineItems,
       ooh: oohMediaLineItems,
       cinema: cinemaMediaLineItems,
       digiDisplay: digiDisplayMediaLineItems,
@@ -1648,7 +1648,7 @@ function CreateMediaPlan() {
       televisionMediaLineItems,
       radioMediaLineItems,
       newspaperMediaLineItems,
-      magazineMediaLineItems,
+      magazinesMediaLineItems,
       oohMediaLineItems,
       cinemaMediaLineItems,
       digiDisplayMediaLineItems,
@@ -1672,7 +1672,7 @@ function CreateMediaPlan() {
       television: televisionBursts,
       radio: radioBursts,
       newspaper: newspaperBursts,
-      magazines: magazineBursts,
+      magazines: magazinesBursts,
       ooh: oohBursts,
       cinema: cinemaBursts,
       digiDisplay: digiDisplayBursts,
@@ -1694,7 +1694,7 @@ function CreateMediaPlan() {
       televisionBursts,
       radioBursts,
       newspaperBursts,
-      magazineBursts,
+      magazinesBursts,
       oohBursts,
       cinemaBursts,
       digiDisplayBursts,
@@ -1743,7 +1743,7 @@ function CreateMediaPlan() {
         television: { bursts: televisionBursts, setter: setTelevisionBursts },
         radio: { bursts: radioBursts, setter: setRadioBursts },
         newspaper: { bursts: newspaperBursts, setter: setNewspaperBursts },
-        magazines: { bursts: magazineBursts, setter: setMagazineBursts },
+        magazines: { bursts: magazinesBursts, setter: setMagazinesBursts },
         ooh: { bursts: oohBursts, setter: setOohBursts },
         bvod: { bursts: bvodBursts, setter: setBvodBursts },
         integration: { bursts: integrationBursts, setter: setIntegrationBursts },
@@ -1784,7 +1784,7 @@ function CreateMediaPlan() {
       digiVideoBursts,
       influencersBursts,
       integrationBursts,
-      magazineBursts,
+      magazinesBursts,
       newspaperBursts,
       oohBursts,
       progAudioBursts,
@@ -1888,7 +1888,7 @@ function CreateMediaPlan() {
         television: summarizeBurstsForAssistant(televisionBursts),
         radio: summarizeBurstsForAssistant(radioBursts),
         newspaper: summarizeBurstsForAssistant(newspaperBursts),
-        magazines: summarizeBurstsForAssistant(magazineBursts),
+        magazines: summarizeBurstsForAssistant(magazinesBursts),
         ooh: summarizeBurstsForAssistant(oohBursts),
         bvod: summarizeBurstsForAssistant(bvodBursts),
         integration: summarizeBurstsForAssistant(integrationBursts),
@@ -1917,7 +1917,7 @@ function CreateMediaPlan() {
     digiVideoBursts,
     influencersBursts,
     integrationBursts,
-    magazineBursts,
+    magazinesBursts,
     newspaperBursts,
     oohBursts,
     progAudioBursts,
@@ -2237,7 +2237,7 @@ function CreateMediaPlan() {
 
   const handleSocialMediaTotalChange = (totalMedia: number, totalFee: number) => {
     applyChannelTotalPair({
-      mediaRef: socialmediaTotalRef,
+      mediaRef: socialMediaTotalRef,
       feeRef: socialMediaFeeTotalRef,
       setMedia: setSocialMediaTotal,
       setFee: setSocialMediaFeeTotal,
@@ -2419,10 +2419,10 @@ function CreateMediaPlan() {
 
   const handleMagazinesTotalChange = (totalMedia: number, totalFee: number) => {
     applyChannelTotalPair({
-      mediaRef: magazineTotalRef,
-      feeRef: magazineFeeTotalRef,
-      setMedia: setMagazineTotal,
-      setFee: setMagazineFeeTotal,
+      mediaRef: magazinesTotalRef,
+      feeRef: magazinesFeeTotalRef,
+      setMedia: setMagazinesTotal,
+      setFee: setMagazinesFeeTotal,
       totalMedia,
       totalFee,
       markDirty: markUnsavedChanges,
@@ -2490,9 +2490,9 @@ function CreateMediaPlan() {
     setNewspaperMediaLineItems(lineItems);
   }, [markUnsavedChanges]);
 
-  const handleMagazineMediaLineItemsChange = useCallback((lineItems: any[]) => {
+  const handleMagazinesMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
-    setMagazineMediaLineItems(lineItems);
+    setMagazinesMediaLineItems(lineItems);
   }, [markUnsavedChanges]);
 
   const handleOohMediaLineItemsChange = useCallback((lineItems: any[]) => {
@@ -2662,7 +2662,7 @@ function CreateMediaPlan() {
 
   const handleMagazinesItemsChange = useCallback((items: LineItem[]) => {
     markUnsavedChanges();
-    setMagazineItems(items);
+    setMagazinesItems(items);
   }, [markUnsavedChanges]);
 
   const handleOohItemsChange = useCallback((items: LineItem[]) => {
@@ -2680,9 +2680,9 @@ function CreateMediaPlan() {
     setSocialMediaLineItems(items);
   }, [markUnsavedChanges]);
 
-  const handleMagazineLineItemsStateChange = useCallback((items: LineItem[]) => {
+  const handleMagazinesLineItemsStateChange = useCallback((items: LineItem[]) => {
     markUnsavedChanges();
-    setMagazineItems(items);
+    setMagazinesItems(items);
   }, [markUnsavedChanges]);
 
   useEffect(() => {
@@ -2698,7 +2698,7 @@ function CreateMediaPlan() {
   searchFeeTotal,
   searchBursts,
  
-  socialmediaTotal,
+  socialMediaTotal,
   socialMediaFeeTotal,
   socialMediaBursts,
 
@@ -2756,9 +2756,9 @@ function CreateMediaPlan() {
   newspaperFeeTotal,
   newspaperBursts,
 
-  magazineTotal,
-  magazineFeeTotal,
-  magazineBursts,
+  magazinesTotal,
+  magazinesFeeTotal,
+  magazinesBursts,
 
   oohTotal,
   oohFeeTotal,
@@ -2849,7 +2849,7 @@ function CreateMediaPlan() {
         feeLoadingForSave
       ),
       magazines: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(magazineMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.magazines),
+        assignStableLineItemNumbers(magazinesMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.magazines),
         "magazines",
         feeLoadingForSave
       ),
@@ -3621,8 +3621,8 @@ function CreateMediaPlan() {
     })
   }
 
-  const handleMagazineBurstsChange = (bursts: BillingBurst[]) => {
-    setMagazineBursts((prev) => {
+  const handleMagazinesBurstsChange = (bursts: BillingBurst[]) => {
+    setMagazinesBursts((prev) => {
       const next = normalizeBursts(bursts)
       if (prev === next) return prev
       if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
@@ -3763,7 +3763,7 @@ function CreateMediaPlan() {
       mp_television: { lineItems: televisionMediaLineItems, key: "television" },
       mp_radio: { lineItems: radioMediaLineItems, key: "radio" },
       mp_newspaper: { lineItems: newspaperMediaLineItems, key: "newspaper" },
-      mp_magazines: { lineItems: magazineMediaLineItems, key: "magazines" },
+      mp_magazines: { lineItems: magazinesMediaLineItems, key: "magazines" },
       mp_ooh: { lineItems: oohMediaLineItems, key: "ooh" },
       mp_cinema: { lineItems: cinemaMediaLineItems, key: "cinema" },
       mp_digidisplay: { lineItems: digiDisplayMediaLineItems, key: "digiDisplay" },
@@ -4567,7 +4567,7 @@ function CreateMediaPlan() {
           mp_television: { lineItems: televisionMediaLineItems, key: "television" },
           mp_radio: { lineItems: radioMediaLineItems, key: "radio" },
           mp_newspaper: { lineItems: newspaperMediaLineItems, key: "newspaper" },
-          mp_magazines: { lineItems: magazineMediaLineItems, key: "magazines" },
+          mp_magazines: { lineItems: magazinesMediaLineItems, key: "magazines" },
           mp_ooh: { lineItems: oohMediaLineItems, key: "ooh" },
           mp_cinema: { lineItems: cinemaMediaLineItems, key: "cinema" },
           mp_digidisplay: { lineItems: digiDisplayMediaLineItems, key: "digiDisplay" },
@@ -4599,7 +4599,7 @@ function CreateMediaPlan() {
           televisionMediaLineItems,
           radioMediaLineItems,
           newspaperMediaLineItems,
-          magazineMediaLineItems,
+          magazinesMediaLineItems,
           oohMediaLineItems,
           cinemaMediaLineItems,
           digiDisplayMediaLineItems,
@@ -4677,7 +4677,7 @@ function CreateMediaPlan() {
         television: televisionMediaLineItems,
         radio: radioMediaLineItems,
         newspaper: newspaperMediaLineItems,
-        magazines: magazineMediaLineItems,
+        magazines: magazinesMediaLineItems,
         ooh: oohMediaLineItems,
         cinema: cinemaMediaLineItems,
         digiDisplay: digiDisplayMediaLineItems,
@@ -4743,7 +4743,7 @@ function CreateMediaPlan() {
         television: setTelevisionMediaLineItems,
         radio: setRadioMediaLineItems,
         newspaper: setNewspaperMediaLineItems,
-        magazines: setMagazineMediaLineItems,
+        magazines: setMagazinesMediaLineItems,
         ooh: setOohMediaLineItems,
         cinema: setCinemaMediaLineItems,
         digiDisplay: setDigiDisplayMediaLineItems,
@@ -4774,7 +4774,7 @@ function CreateMediaPlan() {
         television: setTelevisionMediaLineItems,
         radio: setRadioMediaLineItems,
         newspaper: setNewspaperMediaLineItems,
-        magazines: setMagazineMediaLineItems,
+        magazines: setMagazinesMediaLineItems,
         ooh: setOohMediaLineItems,
         cinema: setCinemaMediaLineItems,
         digiDisplay: setDigiDisplayMediaLineItems,
@@ -5064,7 +5064,7 @@ function CreateMediaPlan() {
         television: { media: televisionMediaLineItems, export: televisionItems },
         radio: { media: radioMediaLineItems, export: radioItems },
         newspaper: { media: newspaperMediaLineItems, export: newspaperItems },
-        magazines: { media: magazineMediaLineItems, export: magazineItems },
+        magazines: { media: magazinesMediaLineItems, export: magazinesItems },
         ooh: { media: oohMediaLineItems, export: oohItems },
         cinema: { media: cinemaMediaLineItems, export: cinemaItems },
         influencers: { media: influencersMediaLineItems, export: influencersItems },
@@ -5170,7 +5170,7 @@ function CreateMediaPlan() {
           feeLoadingForSave
         ),
         magazines: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(magazineMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.magazines),
+          assignStableLineItemNumbers(magazinesMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.magazines),
           "magazines",
           feeLoadingForSave
         ),
@@ -5555,7 +5555,7 @@ function CreateMediaPlan() {
           { key: "television", lines: televisionMediaLineItems },
           { key: "radio", lines: radioMediaLineItems },
           { key: "newspaper", lines: newspaperMediaLineItems },
-          { key: "magazines", lines: magazineMediaLineItems },
+          { key: "magazines", lines: magazinesMediaLineItems },
           { key: "ooh", lines: oohMediaLineItems },
           { key: "cinema", lines: cinemaMediaLineItems },
           { key: "digiDisplay", lines: digiDisplayMediaLineItems },
@@ -5584,7 +5584,7 @@ function CreateMediaPlan() {
         write("television", setTelevisionMediaLineItems)
         write("radio", setRadioMediaLineItems)
         write("newspaper", setNewspaperMediaLineItems)
-        write("magazines", setMagazineMediaLineItems)
+        write("magazines", setMagazinesMediaLineItems)
         write("ooh", setOohMediaLineItems)
         write("cinema", setCinemaMediaLineItems)
         write("digiDisplay", setDigiDisplayMediaLineItems)
@@ -5659,7 +5659,7 @@ function CreateMediaPlan() {
             television: { media: snapshots.television, export: televisionItems },
             radio: { media: snapshots.radio, export: radioItems },
             newspaper: { media: snapshots.newspaper, export: newspaperItems },
-            magazines: { media: snapshots.magazines, export: magazineItems },
+            magazines: { media: snapshots.magazines, export: magazinesItems },
             ooh: { media: snapshots.ooh, export: oohItems },
             cinema: { media: snapshots.cinema, export: cinemaItems },
             influencers: { media: snapshots.influencers, export: influencersItems },
@@ -7802,7 +7802,7 @@ const handleSaveAll = async (opts?: {
                   ...(medium.name === "mp_magazines" && {
                   feeMagazines,
                   onTotalMediaChange: handleMagazinesTotalChange,
-                  onBurstsChange: handleMagazineBurstsChange,
+                  onBurstsChange: handleMagazinesBurstsChange,
                   onInvestmentChange: (rows) => handleInvestmentChange("magazines", rows),
                   }),
                   ...(medium.name === "mp_ooh" && {
@@ -7829,7 +7829,7 @@ const handleSaveAll = async (opts?: {
                   <div key={medium.name} id={`media-section-${medium.name}`} className="mt-6 scroll-mt-24">
                     <Suspense fallback={<MediaContainerSuspenseFallback label={medium.label} />}>
                       {medium.name === "mp_search" && (
-                        <Suspense fallback={<MediaContainerSuspenseFallback label="search container" />}>
+                        <Suspense fallback={<MediaContainerSuspenseFallback label={medium.label} />}>
                           <SearchContainer
                             clientId={selectedClientId}
                             feesearch={feesearch || 0}
@@ -7943,7 +7943,7 @@ const handleSaveAll = async (opts?: {
                         </Suspense>
                       )}
                       {medium.name === "mp_progaudio" && (
-                        <Suspense fallback={<MediaContainerSuspenseFallback label="Prog Audio" />}>
+                        <Suspense fallback={<MediaContainerSuspenseFallback label={medium.label} />}>
                           <ProgAudioContainer
                             clientId={selectedClientId}
                             feeprogaudio={feeprogaudio || 0}
@@ -7962,7 +7962,7 @@ const handleSaveAll = async (opts?: {
                         </Suspense>
                       )}
                       {medium.name === "mp_progbvod" && (
-                        <Suspense fallback={<MediaContainerSuspenseFallback label="Prog BVOD" />}>
+                        <Suspense fallback={<MediaContainerSuspenseFallback label={medium.label} />}>
                           <ProgBVODContainer
                             clientId={selectedClientId}
                             feeprogbvod={feeprogbvod || 0}
@@ -7981,7 +7981,7 @@ const handleSaveAll = async (opts?: {
                         </Suspense>
                       )}
                       {medium.name === "mp_progooh" && (
-                        <Suspense fallback={<MediaContainerSuspenseFallback label="Prog OOH" />}>
+                        <Suspense fallback={<MediaContainerSuspenseFallback label={medium.label} />}>
                           <ProgOOHContainer
                             clientId={selectedClientId}
                             feeprogooh={feeprogooh || 0}
@@ -8001,7 +8001,7 @@ const handleSaveAll = async (opts?: {
                       )}
                     </Suspense>
                     {medium.name === "mp_digiaudio" && (
-                      <Suspense fallback={<MediaContainerSuspenseFallback label="Digi Audio" />}>
+                      <Suspense fallback={<MediaContainerSuspenseFallback label={medium.label} />}>
                         <DigitalAudioContainer
                           clientId={selectedClientId}
                           feedigiaudio={feedigiaudio || 0}
@@ -8020,7 +8020,7 @@ const handleSaveAll = async (opts?: {
                       </Suspense>
                     )}
                     {medium.name === "mp_digidisplay" && (
-                      <Suspense fallback={<MediaContainerSuspenseFallback label="Digi Display" />}>
+                      <Suspense fallback={<MediaContainerSuspenseFallback label={medium.label} />}>
                         <DigitalDisplayContainer
                           clientId={selectedClientId}
                           feedigidisplay={feedigidisplay || 0}
@@ -8039,7 +8039,7 @@ const handleSaveAll = async (opts?: {
                       </Suspense>
                     )}
                     {medium.name === "mp_digivideo" && (
-                      <Suspense fallback={<MediaContainerSuspenseFallback label="Digi Video" />}>
+                      <Suspense fallback={<MediaContainerSuspenseFallback label={medium.label} />}>
                         <DigitalVideoContainer
                           clientId={selectedClientId}
                           feedigivideo={feedigivideo || 0}
@@ -8058,7 +8058,7 @@ const handleSaveAll = async (opts?: {
                       </Suspense>
                     )}
                     {medium.name === "mp_progdisplay" && (
-                      <Suspense fallback={<MediaContainerSuspenseFallback label="Prog Display" />}>
+                      <Suspense fallback={<MediaContainerSuspenseFallback label={medium.label} />}>
                         <ProgDisplayContainer
                           clientId={selectedClientId}
                           feeprogdisplay={feeprogdisplay || 0}
@@ -8077,7 +8077,7 @@ const handleSaveAll = async (opts?: {
                       </Suspense>
                     )}
                     {medium.name === "mp_progvideo" && (
-                      <Suspense fallback={<MediaContainerSuspenseFallback label="Prog Video" />}>
+                      <Suspense fallback={<MediaContainerSuspenseFallback label={medium.label} />}>
                         <ProgVideoContainer
                           clientId={selectedClientId}
                           feeprogvideo={feeprogvideo || 0}
@@ -8139,7 +8139,7 @@ const handleSaveAll = async (opts?: {
                       </Suspense>
                     )}
                     { medium.name === "mp_newspaper" && (
-                        <Suspense fallback={<MediaContainerSuspenseFallback label="Newspapers" />}>
+                        <Suspense fallback={<MediaContainerSuspenseFallback label={medium.label} />}>
                           <NewspaperContainer
                             clientId={selectedClientId}
                             feenewspapers={feeNewspapers || 0}
@@ -8163,10 +8163,10 @@ const handleSaveAll = async (opts?: {
                             clientId={selectedClientId}
                             feemagazines={feeMagazines || 0}
                             onTotalMediaChange={handleMagazinesTotalChange}
-                            onBurstsChange={handleMagazineBurstsChange}
+                            onBurstsChange={handleMagazinesBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("magazines", rows)}
-                            onLineItemsChange={setMagazineItems}
-                            onMediaLineItemsChange={handleMagazineMediaLineItemsChange}
+                            onLineItemsChange={setMagazinesItems}
+                            onMediaLineItemsChange={handleMagazinesMediaLineItemsChange}
                             initialLineItems={emptyLineResume.magazines}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}

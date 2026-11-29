@@ -675,7 +675,7 @@ export const PROGDISPLAY_CONTAINER_CONFIG: ContainerChannelConfig = {
   },
   deliverableRoundingPolicy: "raw" as const,
   shell: {
-    title: "Prog Display Media",
+    title: "Programmatic Display Media",
     themeKey: "progdisplay",
     timelineMediaTypeKey: "progDisplay",
     loadLabel: "Programmatic Display",
@@ -856,7 +856,7 @@ export const PROGVIDEO_CONTAINER_CONFIG: ContainerChannelConfig = {
   },
   deliverableRoundingPolicy: "raw" as const,
   shell: {
-    title: "Prog Video Media",
+    title: "Programmatic Video Media",
     themeKey: "progvideo",
     timelineMediaTypeKey: "progVideo",
     loadLabel: "Programmatic Video",
@@ -1018,7 +1018,7 @@ export const PROGBVOD_CONTAINER_CONFIG: ContainerChannelConfig = {
   },
   deliverableRoundingPolicy: "raw" as const,
   shell: {
-    title: "Prog BVOD Media",
+    title: "Programmatic BVOD Media",
     themeKey: "progbvod",
     timelineMediaTypeKey: "progBvod",
     loadLabel: "Programmatic BVOD",
@@ -1162,7 +1162,7 @@ export const PROGAUDIO_CONTAINER_CONFIG: ContainerChannelConfig = {
   },
   deliverableRoundingPolicy: "raw" as const,
   shell: {
-    title: "Prog Audio Media",
+    title: "Programmatic Audio Media",
     themeKey: "progaudio",
     timelineMediaTypeKey: "progAudio",
     loadLabel: "Programmatic Audio",
@@ -1333,7 +1333,7 @@ export const PROGOOH_CONTAINER_CONFIG: ContainerChannelConfig = {
   },
   deliverableRoundingPolicy: "raw" as const,
   shell: {
-    title: "Prog OOH Media",
+    title: "Programmatic OOH Media",
     themeKey: "progooh",
     timelineMediaTypeKey: "progOoh",
     loadLabel: "Programmatic OOH",
@@ -1726,7 +1726,7 @@ export const DIGITALVIDEO_CONTAINER_CONFIG: ContainerChannelConfig = {
   },
   deliverableRoundingPolicy: "raw" as const,
   shell: {
-    title: "Digi Video Media",
+    title: "Digital Video Media",
     themeKey: "digivideo",
     timelineMediaTypeKey: "digitalVideo",
     loadLabel: "Digital Video",
@@ -3707,7 +3707,7 @@ export const NEWSPAPER_CONTAINER_CONFIG: ContainerChannelConfig = {
   },
   adSizes: { fetch: getNewspapersAdSizes, create: createNewspaperAdSize },
   shell: {
-    title: "Newspapers Media",
+    title: "Newspaper Media",
     themeKey: "newspaper",
     timelineMediaTypeKey: "newspaper",
     loadLabel: "Newspaper",

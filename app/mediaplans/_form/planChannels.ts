@@ -51,9 +51,9 @@ type LoadedLineStates<T> = {
   magazinesLineItems: T
   oohLineItems: T
   cinemaLineItems: T
-  digitalDisplayLineItems: T
-  digitalAudioLineItems: T
-  digitalVideoLineItems: T
+  digiDisplayLineItems: T
+  digiAudioLineItems: T
+  digiVideoLineItems: T
   bvodLineItems: T
   integrationLineItems: T
   searchLineItems: T
@@ -80,9 +80,9 @@ export function loadedLinesByBillingKey<T>(s: LoadedLineStates<T>): PlanChannelR
     magazines: s.magazinesLineItems,
     ooh: s.oohLineItems,
     cinema: s.cinemaLineItems,
-    digiDisplay: s.digitalDisplayLineItems,
-    digiAudio: s.digitalAudioLineItems,
-    digiVideo: s.digitalVideoLineItems,
+    digiDisplay: s.digiDisplayLineItems,
+    digiAudio: s.digiAudioLineItems,
+    digiVideo: s.digiVideoLineItems,
     bvod: s.bvodLineItems,
     integration: s.integrationLineItems,
     search: s.searchLineItems,
