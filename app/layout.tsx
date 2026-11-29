@@ -3,6 +3,7 @@ import { GeistMono } from "geist/font";
 import { Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
 
 import ServerAuthScope from "@/components/ServerAuthScope";
+import { WebVitals } from "@/components/vitals/WebVitals";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${jakarta.variable} ${instrumentSerif.variable} ${GeistMono.variable}`}
     >
       <body className={`${jakarta.className} antialiased`}>
+        <WebVitals />
         <ServerAuthScope>{children}</ServerAuthScope>
       </body>
     </html>

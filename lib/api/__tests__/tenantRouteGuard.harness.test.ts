@@ -44,6 +44,10 @@ export const API_ROUTE_GUARD_ALLOWLIST: {
     file: "app/api/me/route.ts",
     reason: "session-ref: returns caller identity/roles only",
   },
+  {
+    file: "app/api/vitals/route.ts",
+    reason: "session-ref: any signed-in user posts a Core Web Vitals sample (H4); logs only, no tenant data, nothing returned",
+  },
 
   // --- admin-only by path, session-only AuthZ (should be requireFinanceAdmin) ---
   {
