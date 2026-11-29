@@ -61,6 +61,8 @@ const versions = [version(101, "AC-001", 1000), version(102, "AC-002", 400)]
 
 let switchOn = false
 let executed = 0
+/** C-402: record id -> Xero invoice number the in-Xero query returns. */
+let inXeroRows: Array<{ id: number; invoice_number: string }> = []
 
 if (typeof mock.module === "function") {
   const realDb = await import("@/db/schema")
@@ -78,6 +80,7 @@ if (typeof mock.module === "function") {
         execute: async (q: unknown) => {
           executed++
           const text = JSON.stringify(q)
+          if (text.includes("SELECT r.id, x.invoice_number")) return inXeroRows
           return text.includes("billing_above_plan_reasons") ? [] : [{ mba: "ac-001", billing_month: "2026-05", cents: 100000 }]
         },
       }),
@@ -87,14 +90,16 @@ if (typeof mock.module === "function") {
 
 const { loadAccountsPack } = await import("../loadAccountsPack")
 
-test("switch off: every approved row is in the pack and nothing more is read", { skip }, async () => {
+test("switch off: every approved row is in the pack; only the in-Xero check is read", { skip }, async () => {
   switchOn = false
   executed = 0
+  inXeroRows = []
   const out = await loadAccountsPack("2026-05")
   assert.ok(!("ok" in out))
   assert.deepEqual(out.rows.map((r) => r.invoiceKey), ["media:AC-001:2026-05", "media:AC-002:2026-05", "retainer:R1:2026-05"])
   assert.deepEqual(out.held, [])
-  assert.equal(executed, 0)
+  assert.deepEqual(out.inXero, [])
+  assert.equal(executed, 1)
 })
 
 test("switch on: the record above plan is held, out of the rows and the records the pack is built from", { skip }, async () => {
@@ -107,4 +112,20 @@ test("switch on: the record above plan is held, out of the rows and the records 
     out.held.map((h) => [h.invoiceKey, h.abovePlanCents]),
     [["media:AC-001:2026-05", 100000]],
   )
+})
+
+test("C-402: a row matched to a live Xero invoice is left out of the pack, switch on or off", { skip }, async () => {
+  for (const on of [false, true]) {
+    switchOn = on
+    inXeroRows = [{ id: 12, invoice_number: "INV-0042" }]
+    const out = await loadAccountsPack("2026-05")
+    assert.ok(!("ok" in out))
+    assert.ok(!out.rows.some((r) => r.invoiceKey === "media:AC-002:2026-05"))
+    assert.ok(!out.records.some((r) => r.invoice_key === "media:AC-002:2026-05"))
+    assert.deepEqual(
+      out.inXero.map((r) => [r.invoiceKey, r.xeroInvoiceNumber, r.total]),
+      [["media:AC-002:2026-05", "INV-0042", 400]],
+    )
+  }
+  inXeroRows = []
 })

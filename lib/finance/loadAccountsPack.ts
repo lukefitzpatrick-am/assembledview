@@ -8,10 +8,12 @@ import {
 import type { AbovePlanHold } from "@/lib/finance/abovePlan"
 import { splitAbovePlanHolds } from "@/lib/finance/abovePlanHold.server"
 import { loadComposedBillingRecordsForMonth } from "@/lib/finance/loadComposedBillingMonth"
+import { leaveOutRowsInXero } from "@/lib/finance/packInXero.server"
 import { isFeatureOn } from "@/lib/features/server"
 import {
   packRowsFromBillingRecords,
   type AccountsPackRow,
+  type PackInXero,
 } from "@/lib/finance/sendToAccounts"
 import type { BillingRecord } from "@/lib/types/financeBilling"
 
@@ -19,6 +21,8 @@ export type LoadedAccountsPack = {
   rows: AccountsPackRow[]
   /** S14: media rows above plan with no reason covering them. Never in `rows`. */
   held: AbovePlanHold[]
+  /** C-402: approved rows already matched to a live Xero invoice. Never in `rows`. */
+  inXero: PackInXero[]
   records: BillingRecord[]
   metaByClientId: Map<number, FinanceExcelClientMeta>
 }
@@ -53,10 +57,10 @@ export async function loadAccountsPack(
     if (link.clientId != null) linkedClientIds.add(Number(link.clientId))
   }
 
-  const packRows = packRowsFromBillingRecords(loaded.records, month, {
-    linkedClientIds,
-    legalNameByClientId,
-  })
+  const { rows: packRows, inXero } = await leaveOutRowsInXero(
+    db,
+    packRowsFromBillingRecords(loaded.records, month, { linkedClientIds, legalNameByClientId }),
+  )
   // S14: the one choke point to Xero. Preview and send both read the pack from here.
   const { rows, held } = (await isFeatureOn("billing_above_plan_hold"))
     ? await splitAbovePlanHolds(db, { rows: packRows, records: loaded.records, versions: loaded.versions })
@@ -65,6 +69,7 @@ export async function loadAccountsPack(
   return {
     rows,
     held,
+    inXero,
     records: loaded.records.filter((record) => keys.has(record.invoice_key?.trim() ?? "")),
     metaByClientId,
   }

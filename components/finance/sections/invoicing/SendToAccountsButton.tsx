@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { formatAUD } from "@/lib/format/money"
 import type { AbovePlanHold } from "@/lib/finance/abovePlan"
-import type { AccountsPackPreview } from "@/lib/finance/sendToAccounts"
+import type { AccountsPackPreview, PackInXero } from "@/lib/finance/sendToAccounts"
 import { fromCents } from "@/lib/money"
 
 type Props = {
@@ -35,7 +35,7 @@ const TYPE_LABEL: Record<string, string> = {
   retainer: "Retainers",
 }
 
-type PackPreview = AccountsPackPreview & { held?: AbovePlanHold[] }
+type PackPreview = AccountsPackPreview & { held?: AbovePlanHold[]; inXero?: PackInXero[] }
 
 const REASON_MAX = 2000
 
@@ -225,6 +225,22 @@ export function SendToAccountsButton({ fy, month, monthLabel, disabled, onSent }
                   <ul className="max-h-64 space-y-2 overflow-y-auto text-sm">
                     {preview.held.map((hold) => (
                       <HeldAbovePlanItem key={hold.invoiceKey} hold={hold} month={month} onReleased={() => void loadPreview()} />
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+              {preview.inXero?.length ? (
+                <section aria-labelledby="already-in-xero" className="space-y-1">
+                  <h3 id="already-in-xero" className="text-sm font-medium text-foreground">
+                    Already invoiced in Xero · {preview.inXero.length} not in this pack
+                  </h3>
+                  <ul className="max-h-40 space-y-0.5 overflow-y-auto text-[12px] text-muted-foreground">
+                    {preview.inXero.map((row) => (
+                      <li key={row.invoiceKey} className="num">
+                        {row.clientName || "Client"}
+                        {row.mbaNumber ? ` (${row.mbaNumber})` : ""} · {formatAUD(row.total)}
+                        {row.xeroInvoiceNumber ? ` · ${row.xeroInvoiceNumber}` : ""}
+                      </li>
                     ))}
                   </ul>
                 </section>

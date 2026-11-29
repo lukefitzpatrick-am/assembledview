@@ -43,6 +43,11 @@ export type AccountsPackRow = {
   blockers: string[]
 }
 
+/** C-402: an approved row left out because it is already matched to a live Xero invoice. */
+export type PackInXero = Pick<AccountsPackRow, "invoiceKey" | "clientName" | "mbaNumber" | "total"> & {
+  xeroInvoiceNumber: string
+}
+
 export type AccountsPackTotals = Record<PackBillingType, { count: number; total: number }>
 
 export type AccountsPackPreview = {
