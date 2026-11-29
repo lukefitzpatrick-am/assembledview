@@ -103,7 +103,7 @@ export const ROUTE_MANIFEST_EXCLUSIONS: ReadonlyArray<{
 export type AdminSidebarGroupTone = "default" | "muted"
 
 export type AdminSidebarGroup = {
-  id: "top" | "plan" | "deliver" | "finance" | "admin"
+  id: "top" | "plan" | "deliver" | "finance" | "work" | "admin"
   /** Null = ungrouped top cluster (no section heading). */
   label: string | null
   tone?: AdminSidebarGroupTone
@@ -136,18 +136,20 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
     ],
   },
   {
+    // H5 A: day-to-day work tools out of Admin; Admin keeps only admin tools.
+    id: "work",
+    label: "Work",
+    paths: ["/tasks", "/client", "/publishers", "/pacing/admin/relabels"],
+  },
+  {
     id: "admin",
     label: "Admin",
     tone: "muted",
     paths: [
-      "/tasks",
       "/insights",
-      "/client",
-      "/publishers",
       "/admin/users",
       "/admin/m365-reconciliation",
       "/admin/myhours-mapping",
-      "/pacing/admin/relabels",
       "/admin/fireflies-unattributed",
       "/admin/schedule-ingest",
       "/admin/reports",

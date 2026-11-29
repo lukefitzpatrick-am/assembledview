@@ -125,7 +125,7 @@ test("Home / Clients / Users labels and Create Campaign is palette-only", () => 
   assert.equal(getRouteByExactPath("/tasks")!.label, "Codex")
 })
 
-test("sidebar groups match Plan / Deliver / Finance / Admin IA (FIN-1)", async () => {
+test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5)", async () => {
   const { ADMIN_SIDEBAR_GROUPS, getAdminSidebarGroups } = await import("../routeManifest.js")
   assert.deepEqual(
     ADMIN_SIDEBAR_GROUPS.map((g) => ({ id: g.id, label: g.label, paths: [...g.paths] })),
@@ -150,18 +150,15 @@ test("sidebar groups match Plan / Deliver / Finance / Admin IA (FIN-1)", async (
           "/finance/reports/plan-reconciliation",
         ],
       },
+      { id: "work", label: "Work", paths: ["/tasks", "/client", "/publishers", "/pacing/admin/relabels"] },
       {
         id: "admin",
         label: "Admin",
         paths: [
-          "/tasks",
           "/insights",
-          "/client",
-          "/publishers",
           "/admin/users",
           "/admin/m365-reconciliation",
           "/admin/myhours-mapping",
-          "/pacing/admin/relabels",
           "/admin/fireflies-unattributed",
           "/admin/schedule-ingest",
           "/admin/reports",
