@@ -51,6 +51,7 @@ import {
   buildWeeklyGanttColumnsFromCampaign,
 } from "@/lib/utils/weeklyGanttColumns"
 import {
+  cardTypesPackageQuantity,
   coerceBuyTypeWithDevWarn,
   computeDeliverableFromMedia,
   computeLoadedDeliverables,
@@ -765,7 +766,7 @@ export function useMediaChannelContainer(
       if (
         buyTypeLower === "bonus" ||
         buyTypeLower === "package_inclusions" ||
-        (buyTypeLower === "package" && !config.cardDerivesPackage)
+        (buyTypeLower === "package" && (!config.cardDerivesPackage || cardTypesPackageQuantity()))
       ) {
         return
       }

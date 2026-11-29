@@ -10,6 +10,7 @@ import { useWatch } from "react-hook-form"
 import { FormControl, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import {
+  cardTypesPackageQuantity,
   coerceBuyTypeWithDevWarn,
   computeDeliverableFromMedia,
   roundDeliverables,
@@ -39,6 +40,8 @@ type CpcFamilyProps<T extends FieldValues> = {
   variant?: CpcFamilyVariant
   inputClassName?: string
   bonusInputClassName?: string
+  /** S3: package takes a typed quantity. Unset reads switch `card_package_quantity`. */
+  packageQuantityTyped?: boolean
 }
 
 function displayCalculated(calculatedValue: string | number): string {
@@ -218,7 +221,9 @@ export function CpcFamilyBurstCalculatedField<T extends FieldValues>({
   variant = "cpcCpvCpm",
   inputClassName = "w-full min-w-[8rem] h-10 text-sm bg-muted/30 border-border/40 text-muted-foreground",
   bonusInputClassName,
+  packageQuantityTyped,
 }: CpcFamilyProps<T>) {
+  const packageTyped = packageQuantityTyped ?? cardTypesPackageQuantity()
   const buyType = useWatch({
     control: form.control,
     name: `${itemsKey}.${lineItemIndex}.buyType` as never,
@@ -290,7 +295,8 @@ export function CpcFamilyBurstCalculatedField<T extends FieldValues>({
   // Named as the card's Budget field is: the column header, burst, line.
   const name = `${getCpcFamilyBurstCalculatedColumnLabel(variant, buyType || "")}, burst ${burstIndex + 1}, line ${lineItemIndex + 1}`
 
-  if (buyType === "bonus" || buyType === "package_inclusions") {
+  // S3: a typed package quantity is the burst's deliverables, entered as bonus is.
+  if (buyType === "bonus" || buyType === "package_inclusions" || (packageTyped && buyType === "package")) {
     return (
       <FormItem>
         <FormControl>
