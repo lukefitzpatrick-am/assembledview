@@ -245,7 +245,7 @@ Path is under `/api/`. Gate column is the **effective** AuthZ (shared helpers co
 | `mi/exports/download` | GET | tenant-scoped | `checkClientMbaAccess` | **OK** |
 | `naming/exports/download` | GET | tenant-scoped | `checkClientMbaAccess` | **OK** |
 | `naming/generate` | POST | admin-only | `requireRole(admin)` | — |
-| `naming/summarise-tokens` | POST | admin-only | `requireRole(admin)` | — |
+| `naming/summarise-tokens` | POST | deleted 29 Nov 2026 (D-12 V6, no caller) | — | — |
 
 ### Creative
 
