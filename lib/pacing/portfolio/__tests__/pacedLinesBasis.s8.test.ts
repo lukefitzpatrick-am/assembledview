@@ -5,7 +5,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
-import { socialFixture } from "@/lib/pacing/channel/__tests__/fixtures"
+import { directGroupFixture, directLineFixture, socialFixture } from "@/lib/pacing/channel/__tests__/fixtures"
 import { assembleCampaignPacingRows } from "@/lib/pacing/portfolio/assembleCampaignPacingRows"
 import { toCents } from "@/lib/money/cents"
 
@@ -21,7 +21,7 @@ const deliverySchedule = [
   },
 ]
 
-function row(args: { pacedLinesBasis?: boolean }) {
+function row(args: { pacedLinesBasis?: boolean; direct?: ReturnType<typeof directGroupFixture>[] }) {
   const [out] = assembleCampaignPacingRows({
     asOfDate: AS_OF,
     allowedClientSlugs: null,
@@ -42,7 +42,7 @@ function row(args: { pacedLinesBasis?: boolean }) {
     ],
     programmatic: [],
     adServing: [],
-    direct: [],
+    direct: args.direct ?? [],
     schedulesByMba: new Map([
       [
         "golf025",
@@ -79,5 +79,22 @@ describe("S8 paced lines basis", () => {
     assert.equal(on.spendToDate, 1_000)
     const off = row({})
     assert.ok(on.spendPct > off.spendPct * 1.9)
+  })
+  it("on: a channel that reports spend with no schedule slice keeps a budget share of expected", () => {
+    const direct = directGroupFixture({
+      mbaNumber: "golf025",
+      clientName: "Golf",
+      campaignName: "Australian Open",
+      campaignStartDate: "2026-10-01",
+      campaignEndDate: "2026-10-31",
+      lineItems: [directLineFixture({ lineItemId: "golf025zz1", mbaNumber: "golf025", totalReported: 500, totalBudget: 3_100 })],
+    })
+    const on = row({ pacedLinesBasis: true, direct: [direct] })
+    const orphan = on.channels.find((ch) => ch.lineItemIds.includes("golf025zz1"))
+    assert.ok(orphan)
+    assert.ok(orphan.expectedToDate > 0)
+    const off = row({ direct: [direct] })
+    const offOrphan = off.channels.find((ch) => ch.lineItemIds.includes("golf025zz1"))
+    assert.equal(offOrphan?.expectedToDate, 0)
   })
 })
