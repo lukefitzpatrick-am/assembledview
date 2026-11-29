@@ -1,5 +1,5 @@
 /**
- * Live switch values for Ava's gated tools (billing revisions, true-up, query_data, SharePoint),
+ * Live switch values for Ava's gated tools (billing revisions, true-up, query_data, SharePoint, phase 1 helpers),
  * read once per chat turn from lib/features/server.
  */
 import "server-only"
@@ -10,11 +10,12 @@ import { isFeatureOn } from "@/lib/features/server"
 import type { AvaToolFlags } from "./pageToolOffer"
 
 export async function readAvaToolFlags(): Promise<AvaToolFlags> {
-  const [billingRevisions, trueUp, dataQuery, sharepoint] = await Promise.all([
+  const [billingRevisions, trueUp, dataQuery, sharepoint, helpers] = await Promise.all([
     isBillingRevisionsEnabled(),
     isFeatureOn("true_up"),
     isFeatureOn("ava_data_query"),
     isFeatureOn("ava_sharepoint"),
+    isFeatureOn("ava_helpers"),
   ])
-  return { billingRevisions, trueUp, dataQuery, sharepoint }
+  return { billingRevisions, trueUp, dataQuery, sharepoint, helpers }
 }

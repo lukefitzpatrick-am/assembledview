@@ -612,6 +612,18 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "ava_helpers",
+    label: "Ava: decision helpers",
+    description:
+      "Ava gets read-only decision helpers: get_pacing_attention (lines behind and over-pacing, from the Pacing Overview) and get_my_data_quality_items (a person's open Data quality items; needs data_quality_queue on and migration 0130). Each answer lists its evidence: the figure, the app function it came from, the date and a link. Never on /tasks. Off: Ava has neither tool.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: false,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "codex_v2",
     label: "Tasks (Codex)",
     description:

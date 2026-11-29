@@ -46,6 +46,8 @@ import { runScenarioTool } from "./runScenario";
 import { previewBillingRevisionTool } from "./previewBillingRevision";
 import { applyBillingRevisionTool } from "./applyBillingRevision";
 import { queryTrueUpTool } from "./queryTrueUp";
+import { getPacingAttentionTool } from "./getPacingAttention";
+import { getMyDataQualityItemsTool } from "./getMyDataQualityItems";
 import { queryDataTool } from "./queryData";
 import { searchClientFilesTool } from "./searchClientFiles";
 
@@ -89,6 +91,8 @@ const AVA_TOOLS: AvaTool[] = [
   queryTrueUpTool,
   queryDataTool,
   searchClientFilesTool,
+  getPacingAttentionTool,
+  getMyDataQualityItemsTool,
 ];
 
 const registeredNames = AVA_TOOLS.map((t) => t.definition.name);

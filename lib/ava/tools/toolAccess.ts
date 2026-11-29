@@ -79,6 +79,8 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   // Free text (notes, names, client briefs): reading it drops write tools for the rest of the chat (C-372).
   query_data: { access: "read", taints: true },
   search_client_files: { access: "read", taints: true },
+  get_pacing_attention: { access: "read" },
+  get_my_data_quality_items: { access: "read" },
 }
 
 /** The registry's tags. Unknown names return undefined (treated as write). */
