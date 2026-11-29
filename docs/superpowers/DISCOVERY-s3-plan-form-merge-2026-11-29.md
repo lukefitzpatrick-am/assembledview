@@ -1,6 +1,6 @@
 # S3: finish merging the plan forms (29 Nov 2026)
 
-Status: approved by Luke (29 Nov 2026: go on all batches, D1 to D4 as option A). Batches 1 and 2 packed (`plan-form-merge/S3-1`), waiting on his smoke. Batches 3 to 8 in build.
+Status: approved by Luke (29 Nov 2026: go on all batches, D1 to D4 as option A). Built: batches 1 to 6, 7a (step headings) and 8. Batch 6 was cut to the shared save steps (Luke, 29 Nov: shared steps now, one save later). The rest of batch 7 and the single save are re-planned in `DISCOVERY-s3-phase2-one-save-one-form-2026-11-29.md`.
 
 Decisions already made: S33 A (one plan form), V19 A (billing names everywhere), V36 A (`expert_package_quantity` on and `publish_validation` off until S3). Base: `main` at `e86a93b`. Built on a session branch because the cloud session can push only there; the pack applies to `localhost` with `git am`.
 
