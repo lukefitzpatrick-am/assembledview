@@ -63,7 +63,8 @@ export function shapeDataQualityItems(rows: DqRow[], who: string, overdueOnly: b
 function isMissingGrant(err: unknown): boolean {
   const code = (err as { code?: unknown })?.code
   const msg = err instanceof Error ? err.message : String(err)
-  return code === "42501" || code === "42P01" || /permission denied|does not exist/i.test(msg)
+  // Only a missing grant or table, never a column drift (that should surface as itself).
+  return code === "42501" || /permission denied for (table|relation) data_quality_items|relation "data_quality_items" does not exist/i.test(msg)
 }
 
 export const getMyDataQualityItemsTool: AvaTool = {
@@ -103,6 +104,8 @@ export const getMyDataQualityItemsTool: AvaTool = {
           FROM data_quality_items i
           LEFT JOIN clients c ON c.id = i.client_id
           WHERE i.status = 'open' AND ${ownerSql} ${mba ? sql`AND lower(i.mba_number) = ${mba}` : sql``}
+          ORDER BY i.first_seen_at ASC
+          LIMIT 500
         `),
       )
       const who = owner === "me" ? (me as string) : owner

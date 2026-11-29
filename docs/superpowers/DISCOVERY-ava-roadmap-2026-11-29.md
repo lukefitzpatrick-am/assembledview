@@ -1,6 +1,6 @@
 # AVA roadmap: prominent, evidence-backed, acting on natural language
 
-Status: Proposed. Waiting on Luke's gates R1 to R10. Nothing below is built except the scanned-PDF note (phase 1, item 1.1).
+Status: Phase 1 approved (R1) and partly built behind switches that stay off: 1.1, 1.2, 1.3 (evidence lists), 1.4 (tool steps and Stop; reply text not streamed), 1.5 (docked panel, header button, Ask Ava in the palette, helper starter prompts), 1.7, 1.8. 1.6, 1.9 and 1.10 wait on the read-function decision. Gates R2 to R10 still open.
 Date: 29 Nov 2026
 Builds on: `AVA Documents and Decisions` research page (29 Nov) and the usability and sync review (29 Nov, items 7 and AVA rows).
 Repo read at `060811a` (head of the pending release branch).

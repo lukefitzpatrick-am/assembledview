@@ -1007,7 +1007,7 @@ export function ChatWidget({
               {isSending && (
                 <div className="flex items-center justify-between gap-2">
                   <ChatThinkingIndicator label={toolStep ?? undefined} />
-                  {toolStep !== null && (
+                  {clientFeatureOn("ava_streaming") && (
                     <Button type="button" size="sm" variant="ghost" onClick={() => stopRef.current?.abort()}>
                       Stop
                     </Button>
