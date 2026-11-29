@@ -283,7 +283,10 @@ export function CampaignDetailModal({
               <span>
                 {row?.startDate ?? "—"} – {row?.endDate ?? "—"}
               </span>
-              <span className="num">{money(row?.budget)}</span>
+              <span className="num">
+                {money(row?.budget)}
+                {row?.planBudget != null ? ` paced, plan ${money(row.planBudget)}` : null}
+              </span>
               <span className="num">{formatPercent(row?.timePct ?? 0, { decimals: 0 })} elapsed</span>
               <span className="num">{row?.daysLeft ?? "—"} days left</span>
               <time dateTime={asOf}>Updated {asOf}</time>

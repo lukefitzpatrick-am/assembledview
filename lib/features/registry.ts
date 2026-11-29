@@ -926,6 +926,18 @@ export const FEATURE_DEFINITIONS = [
     source: "switch",
     owner: "Luke",
   },
+  {
+    key: "pacing_paced_lines_basis",
+    label: "Pacing percent on paced lines only",
+    description:
+      "S8 (Luke: paced lines only). The portfolio card and campaign detail count delivered, expected and budget over the same lines: the channels that report spend (platform, ad server, supplier, fixed cost or assumed). Expected is the sum of those channels' expected to date, so a channel with no reader (an ATL line with no data, influencers, production) and a Not tracked line's plan (with Pacing reads each line's tracking type) no longer pull the percent down. The card reads \"$X of $Y paced\" with the plan budget beside it, and the detail header shows both. A campaign with no delivery schedule keeps the whole-campaign expected (there is no per-channel split to scope it). The client dashboard strip, Ava's delivery snapshot and the campaign report still use the whole-campaign expected (next batch, C-439). The stored portfolio snapshot changes at its next cron build. Off: whole-campaign expected and the plan budget, as before.",
+    area: "reporting",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
 ] as const satisfies readonly FeatureDefinition[]
 
 export type FeatureKey = (typeof FEATURE_DEFINITIONS)[number]["key"]

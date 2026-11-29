@@ -14,6 +14,8 @@
  *   through `computeBurstAmounts` (`netFromGross`).
  * - pacingReadsTrackingType: `pacing_reads_tracking_type` (S7 part 2, C-390):
  *   a line's own tracking type decides what pacing reads for it.
+ * - pacedLinesBasis: `pacing_paced_lines_basis` (S8): campaign pacing counts
+ *   budget and expected over the lines it reads, the same scope as delivered.
  *
  * The registry's `requires` is resolved by `isFeatureOn` and the browser
  * snapshot, so each flag is one switch read.
@@ -28,6 +30,7 @@ export type DeliveryFlags = {
   fixedCostFromDate: boolean
   oneNetMedia: boolean
   pacingReadsTrackingType: boolean
+  pacedLinesBasis: boolean
 }
 
 export const DELIVERY_FLAGS_OFF: DeliveryFlags = Object.freeze({
@@ -36,6 +39,7 @@ export const DELIVERY_FLAGS_OFF: DeliveryFlags = Object.freeze({
   fixedCostFromDate: false,
   oneNetMedia: false,
   pacingReadsTrackingType: false,
+  pacedLinesBasis: false,
 })
 
 /** Browser read (the root layout's switch snapshot). On the server it is the default (off). */
@@ -46,5 +50,6 @@ export function deliveryFlagsFromClient(): DeliveryFlags {
     fixedCostFromDate: clientFeatureOn("fixed_cost_from_date"),
     oneNetMedia: clientFeatureOn("one_net_media"),
     pacingReadsTrackingType: clientFeatureOn("pacing_reads_tracking_type"),
+    pacedLinesBasis: clientFeatureOn("pacing_paced_lines_basis"),
   }
 }

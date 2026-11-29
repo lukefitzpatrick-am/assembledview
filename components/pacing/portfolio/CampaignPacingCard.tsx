@@ -139,6 +139,7 @@ export function CampaignPacingCard({
           <b className="num font-semibold text-foreground">{formatWhole(row.spendToDate)}</b>
           {" of "}
           {formatWhole(row.budget)}
+          {row.planBudget != null ? ` paced (plan ${formatWhole(row.planBudget)})` : null}
         </span>
         <span>
           {finishLabel}{" "}

@@ -19,6 +19,7 @@ if (supportsMockModule()) {
         fixedCostFromDate: false,
         oneNetMedia: false,
         pacingReadsTrackingType: false,
+        pacedLinesBasis: false,
       }),
     },
   })
@@ -67,6 +68,7 @@ const flags = (on: boolean) => ({
   fixedCostFromDate: false,
   oneNetMedia: false,
   pacingReadsTrackingType: on,
+  pacedLinesBasis: false,
 })
 
 async function snapshot(on: boolean, own: Record<string, string>) {
