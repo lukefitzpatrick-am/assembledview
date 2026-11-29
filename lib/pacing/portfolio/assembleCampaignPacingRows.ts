@@ -545,9 +545,10 @@ function deliveryPresenceIds(input: AssembleCampaignPacingRowsInput): Set<string
       add(row.lineItemId)
     }
   }
+  const notTracked = notTrackedLineIds(input)
   for (const group of input.direct) {
     for (const line of group.lineItems) {
-      if (lineIsAssumedSpend(line)) continue
+      if (lineIsAssumedSpend(line) || notTracked.has(line.lineItemId.trim().toLowerCase())) continue
       const dailySpend = line.daily.some(
         (day) => positiveMetric(day.reportedSpend) || positiveMetric(day.actualPlatformSpend),
       )
@@ -571,6 +572,15 @@ function assumedLinesWithoutDelivery(
   presence: ReadonlySet<string>,
 ): AssumedExpectedLine[] {
   return (lines ?? []).filter((line) => !presence.has(line.id.trim().toLowerCase()))
+}
+
+/** S7 part 2: lines marked Not tracked, lowercase. The Direct composer reads Snowflake, not plan attrs, so it is cut here. */
+function notTrackedLineIds(input: Pick<AssembleCampaignPacingRowsInput, "schedulesByMba">): Set<string> {
+  const ids = new Set<string>()
+  for (const schedule of input.schedulesByMba.values()) {
+    for (const line of schedule.notTrackedLines ?? []) ids.add(line.id.trim().toLowerCase())
+  }
+  return ids
 }
 
 function expectedForCampaign(
@@ -675,6 +685,7 @@ function channelExpectedDollars(
   asOfISO: string,
   campaignExpected: number,
   spendBudget: number,
+  pacedBasis = false,
 ): Map<string, number> {
   const slices = slicesByKey(
     channelExpectedToDate({
@@ -703,7 +714,10 @@ function channelExpectedDollars(
   for (const channel of channels) {
     const key = scheduleKeyForPortfolioChannel(channel.channelKey, channel.label)
     if (!key || !slices.has(key)) {
-      out.set(channel.channelKey, 0)
+      // S8: a channel that reports spend with no schedule slice keeps a budget share, so its spend
+      // has expected against it. shortcut: share of the whole-campaign expected, until the schedule carries every type.
+      const share = pacedBasis && channel.contributesSpend && spendBudget > 0 ? channel.budget / spendBudget : 0
+      out.set(channel.channelKey, campaignExpected * share)
       continue
     }
     const list = groups.get(key) ?? []
@@ -741,6 +755,7 @@ export function assembleCampaignPacingRows(input: AssembleCampaignPacingRowsInpu
   const bag = new Map<string, DraftCampaign>()
   const platformLineIds = new Set<string>()
   const deliveryIds = deliveryPresenceIds(input)
+  const notTrackedIds = notTrackedLineIds(input)
 
   function notePlatformLine(lineItemId: string): void {
     const key = lineItemId.trim().toLowerCase()
@@ -953,6 +968,7 @@ export function assembleCampaignPacingRows(input: AssembleCampaignPacingRowsInpu
     const assumed = new Map<string, { label: string; lines: DirectLineItemRow[] }>()
 
     for (const li of group.lineItems) {
+      if (notTrackedIds.has(li.lineItemId.trim().toLowerCase())) continue
       if (lineIsAssumedSpend(li)) {
         if (platformLineIds.has(li.lineItemId.trim().toLowerCase())) continue
         const media = mediaTypeFromLineItemId(li.lineItemId)
@@ -1067,6 +1083,7 @@ export function assembleCampaignPacingRows(input: AssembleCampaignPacingRowsInpu
       countTo,
       campaignExpected,
       spendBudget,
+      pacedBasis,
     )
     // S8: expected over the channels that report spend, the same scope as delivered.
     const expectedToDate = pacedBasis

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
-import { socialFixture } from "@/lib/pacing/channel/__tests__/fixtures"
+import { directGroupFixture, directLineFixture, socialFixture } from "@/lib/pacing/channel/__tests__/fixtures"
 import { assembleCampaignPacingRows } from "@/lib/pacing/portfolio/assembleCampaignPacingRows"
 import { toCents } from "@/lib/money/cents"
 import { assumedLineToDateCents, type AssumedExpectedLine } from "@/lib/spend/assumedSpend"
@@ -40,7 +40,7 @@ const notTrackedSocial: AssumedExpectedLine = {
   ],
 }
 
-function row(args: { notTrackedLines?: AssumedExpectedLine[] }) {
+function row(args: { notTrackedLines?: AssumedExpectedLine[]; direct?: ReturnType<typeof directGroupFixture>[] }) {
   const [out] = assembleCampaignPacingRows({
     asOfDate: AS_OF,
     allowedClientSlugs: null,
@@ -61,7 +61,7 @@ function row(args: { notTrackedLines?: AssumedExpectedLine[] }) {
     ],
     programmatic: [],
     adServing: [],
-    direct: [],
+    direct: args.direct ?? [],
     schedulesByMba: new Map([
       [
         "golf025",
@@ -87,5 +87,20 @@ describe("S7 part 2 Not tracked line", () => {
     const lineCents = assumedLineToDateCents(notTrackedSocial, AS_OF)
     assert.ok(lineCents > 0)
     assert.equal(toCents(after.expectedToDate), toCents(before.expectedToDate) - lineCents)
+  })
+  it("drops its reported spend from the Direct composer", () => {
+    const direct = directGroupFixture({
+      mbaNumber: "golf025",
+      clientName: "Golf",
+      campaignName: "Australian Open",
+      campaignStartDate: "2026-10-01",
+      campaignEndDate: "2026-10-31",
+      lineItems: [directLineFixture({ lineItemId: "golf025sm2", mbaNumber: "golf025", totalReported: 700 })],
+    })
+    const kept = row({ direct: [direct] })
+    const cut = row({ direct: [direct], notTrackedLines: [notTrackedSocial] })
+    assert.equal(kept.spendToDate, 1_700)
+    assert.equal(cut.spendToDate, 1_000)
+    assert.equal(cut.channels.some((ch) => ch.lineItemIds.some((id) => id.toLowerCase() === "golf025sm2")), false)
   })
 })
