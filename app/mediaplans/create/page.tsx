@@ -92,7 +92,6 @@ import { OutcomeModal } from "@/components/outcome-modal"
 import type { BillingBurst, BillingMonth, BillingLineItem } from "@/lib/billing/types" // adjust path if needed
 import { computeBillingAndDeliveryMonths } from "@/lib/billing/computeSchedule"
 import { createAdServingRateResolver } from "@/lib/billing/adServingRateResolver"
-import { billingMonthsHaveDetailedLineItems } from "@/lib/mediaplan/partialMba"
 import { MEDIA_TYPE_ID_CODES } from "@/lib/mediaplan/lineItemIds"
 import {
   emptyLinesRemovedNotice,
@@ -123,15 +122,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { prepareBillingMonthsForLineItemExport } from "@/lib/billing/prepareBillingMonthsForLineItemExport"
-import {
-  billingScheduleFileStem,
-  buildBillingScheduleExcelBlob,
-} from "@/lib/billing/exportBillingScheduleExcel"
-import {
-  billingLinesById,
-  relabelPlaceholderHeaders,
-} from "@/lib/billing/relabelPlaceholderHeaders"
 import { syncLineItemMonthlyAmountAcrossAllMonthRows } from "@/lib/billing/syncLineItemAmountAcrossMonthRows"
 import {
   applyBillingLineMode,
@@ -149,17 +139,13 @@ import {
 } from "@/lib/billing/rebalanceLineOnSchedule"
 import { getMediaTypeHeadersForSchedule } from "@/lib/billing/mediaTypeHeaders"
 import {
-  applyLineFeePrebillToMonths,
-  applyLinePrebillToMonths,
   billingOverrideLineIdsMatch,
   clearLineOverrideMeta,
   extractOverrideMonthsFromSchedule,
   listManualOverrideLineIds,
-  restoreLinePrebillSnapshot,
   sumLineFeeAcrossMonths,
   sumLineMediaAcrossMonths,
   toBillingOverrideLineItemId,
-  upsertLineOverrideMeta,
   validateManualMediaMonthsSum,
   type LineOverrideMeta,
 } from "@/lib/finance/manualBillingOverridesUi"
@@ -178,7 +164,6 @@ import {
 import {
   monthsForMbaBillingGates,
   resolveMbaBillingModalState,
-  syncBillingMonthHeadersFromLineItems,
 } from "@/lib/finance/resolveMbaBillingModalState"
 import { validateAgencyFeeMonthTotalDrift } from "@/lib/billing/validateAgencyFeeMonthTotalDrift"
 import {
@@ -401,6 +386,15 @@ import {
 } from "@/app/mediaplans/_form/planFormChrome"
 import { mediaKeyMap, planBurstOverlapLines, planFeeSeedConfigs, type PlanChannelRecord } from "@/app/mediaplans/_form/planChannels"
 import { cloneBillingMonths } from "@/app/mediaplans/_form/billingMonths"
+import {
+  applyPrebillMeta,
+  clearPrebillMeta,
+  costPrebillMonths,
+  prebillLineMonths,
+  recalculateManualBillingTotals,
+  unprebillLineMonths,
+} from "@/app/mediaplans/_form/manualBilling"
+import { buildPlanBillingScheduleExcel } from "@/app/mediaplans/_form/billingScheduleExcel"
 import type { SeedLineFeesMediaConfig } from "@/lib/billing/seedLineFees"
 import { clientFeatureOn } from "@/lib/features/client"
 import type { ClientFeeField } from "@/lib/finance/clientFeeChannels"
@@ -3281,29 +3275,6 @@ function CreateMediaPlan() {
     setLineBillingMode: setManualBillingLineMode,
   })
 
-  const recalculateManualBillingTotals = (months: BillingMonth[], formatter: Intl.NumberFormat) => {
-    months.forEach((m) => {
-      const mediaTotalNumber = Object.entries(m.mediaCosts || {}).reduce((sum, [key, current]) => {
-        if (key === "production") return sum
-        return sum + (parseFloat(String(current).replace(/[^0-9.-]/g, "")) || 0)
-      }, 0)
-      const feeTotal = parseFloat(String(m.feeTotal || "$0").replace(/[^0-9.-]/g, "")) || 0
-      const adServingTotal =
-        parseFloat(String(m.adservingTechFees || "$0").replace(/[^0-9.-]/g, "")) || 0
-      const productionTotal =
-        parseFloat(String(m.production || "$0").replace(/[^0-9.-]/g, "")) || 0
-      m.mediaTotal = formatter.format(mediaTotalNumber)
-      m.totalAmount = formatter.format(
-        mediaTotalNumber + feeTotal + adServingTotal + productionTotal
-      )
-    })
-    return months.reduce(
-      (acc, m) =>
-        acc + (parseFloat(String(m.totalAmount || "$0").replace(/[^0-9.-]/g, "")) || 0),
-      0
-    )
-  }
-
   function handleManualBillingLineItemPrebill(mediaKey: string, lineItemId: string) {
     const blocked = manualBillingLineIdBlockReason(mbaNumber, [lineItemId])
     if (blocked) {
@@ -3368,53 +3339,17 @@ function CreateMediaPlan() {
       toast({ variant: "destructive", title: "Cannot prebill", description: blocked })
       return
     }
-
     rememberPrebillScope(prebillScopeMemoryRef.current, lineItemId, scope)
-
-    const copy = cloneBillingMonths(base)
-    const autoMonths =
-      manualBillingAutoReferenceMonths.length > 0 ? manualBillingAutoReferenceMonths : copy
-    const lineMediaTotal = sumLineMediaAcrossMonths(autoMonths, lineItemId)
-    const lineFeeTotal = sumLineFeeAcrossMonths(autoMonths, lineItemId)
-
-    for (const month of copy) {
-      const list = month.lineItems?.[mediaKey as keyof typeof month.lineItems] as
-        | BillingLineItem[]
-        | undefined
-      const li = list?.find((x) => billingOverrideLineIdsMatch(String(x.id ?? ""), lineItemId))
-      if (!li) continue
-      li.preBillSnapshot = li.preBillSnapshot ?? { ...(li.monthlyAmounts ?? {}) }
-    }
-
-    applyLinePrebillToMonths(copy, mediaKey, lineItemId, lineMediaTotal)
-    if (scope === "media_and_fee" && lineFeeTotal > 0.005) {
-      applyLineFeePrebillToMonths(copy, mediaKey, lineItemId, lineFeeTotal)
-    }
-
-    syncBillingMonthHeadersFromLineItems(copy)
-    const next = applyBillingLineMode(copy, lineItemId, "manual")
-    const formatter = mbaCurrencyFormatter
-    const grandTotalNumber = recalculateManualBillingTotals(next, formatter)
-    setManualBillingTotal(formatter.format(grandTotalNumber))
-    setManualBillingMonths(next)
-
-    upsertLineOverrideMeta(manualBillingOverrideMetaRef.current, lineItemId, {
-      mode: "manual",
-      reason: "prepayment",
-      dateBasis: "",
-      component: "media",
+    const { months, total, feeMoved } = prebillLineMonths({
+      months: base,
+      autoReferenceMonths: manualBillingAutoReferenceMonths,
+      mediaKey,
+      lineItemId,
+      scope,
     })
-    if (scope === "media_and_fee" && lineFeeTotal > 0.005) {
-      upsertLineOverrideMeta(manualBillingOverrideMetaRef.current, lineItemId, {
-        mode: "manual",
-        reason: "prepayment",
-        dateBasis: "",
-        component: "fee",
-      })
-    } else {
-      clearLineOverrideMeta(manualBillingOverrideMetaRef.current, lineItemId, "fee")
-    }
-
+    setManualBillingTotal(mbaCurrencyFormatter.format(total))
+    setManualBillingMonths(months)
+    applyPrebillMeta(manualBillingOverrideMetaRef.current, lineItemId, feeMoved)
     // B2a (M7, MB-24 port): Prebill changes the draft months and meta only. The
     // modal shows the draft; the pending rows the save sends change on Apply.
   }
@@ -3428,36 +3363,11 @@ function CreateMediaPlan() {
       handleManualBillingLineItemPrebill(mediaKey, lineItemId)
       return
     }
-
-    const copy = cloneBillingMonths(manualBillingMonths)
-    if (copy.length === 0) return
-    const formatter = mbaCurrencyFormatter
-    if (!restoreLinePrebillSnapshot(copy, mediaKey, lineItemId)) return
-
-    copy.forEach((month) => {
-      const monthLineItems = month?.lineItems?.[mediaKey as keyof typeof month.lineItems] as
-        | BillingLineItem[]
-        | undefined
-      if (!monthLineItems) return
-      const mediaTypeTotal = monthLineItems.reduce(
-        (sum, li) => sum + (li.monthlyAmounts?.[month.monthYear] || 0),
-        0
-      )
-      ;(month.mediaCosts as Record<string, string>)[mediaKey] = formatter.format(mediaTypeTotal)
-    })
-
-    const next = applyBillingLineMode(copy, lineItemId, "manual")
-    const grandTotalNumber = recalculateManualBillingTotals(next, formatter)
-    setManualBillingTotal(formatter.format(grandTotalNumber))
-    setManualBillingMonths(next)
-    clearLineOverrideMeta(manualBillingOverrideMetaRef.current, lineItemId, "media")
-    clearLineOverrideMeta(manualBillingOverrideMetaRef.current, lineItemId, "fee")
-    upsertLineOverrideMeta(manualBillingOverrideMetaRef.current, lineItemId, {
-      mode: "manual",
-      reason: "manual",
-      dateBasis: "",
-      component: "media",
-    })
+    const undone = unprebillLineMonths({ months: manualBillingMonths, mediaKey, lineItemId })
+    if (!undone) return
+    setManualBillingTotal(mbaCurrencyFormatter.format(undone.total))
+    setManualBillingMonths(undone.months)
+    clearPrebillMeta(manualBillingOverrideMetaRef.current, lineItemId)
     // B2a (M7): unchecking Prebill changes the draft and meta only, like edit.
   }
 
@@ -3519,41 +3429,16 @@ function CreateMediaPlan() {
     costKey: "fee" | "adServing" | "production",
     nextChecked: boolean
   ) {
-    const copy = [...manualBillingMonths]
-    if (copy.length === 0) return
-    const formatter = mbaCurrencyFormatter
-    const getValue = (m: BillingMonth) => {
-      if (costKey === "fee") return m.feeTotal || "$0.00"
-      if (costKey === "adServing") return m.adservingTechFees || "$0.00"
-      return m.production || "$0.00"
-    }
-    const setValue = (m: BillingMonth, v: string) => {
-      if (costKey === "fee") m.feeTotal = v
-      else if (costKey === "adServing") m.adservingTechFees = v
-      else {
-        m.production = v
-        if (m.mediaCosts?.production !== undefined) {
-          m.mediaCosts.production = v
-        }
-      }
-    }
-    if (nextChecked) {
-      manualBillingCostPreBillSnapshotRef.current[costKey] = copy.map((m) => getValue(m))
-      const total = copy.reduce(
-        (acc, m) => acc + (parseFloat(getValue(m).replace(/[^0-9.-]/g, "")) || 0),
-        0
-      )
-      copy.forEach((m, idx) => setValue(m, formatter.format(idx === 0 ? total : 0)))
-    } else {
-      const snapshot = manualBillingCostPreBillSnapshotRef.current[costKey]
-      if (snapshot && snapshot.length === copy.length) {
-        copy.forEach((m, idx) => setValue(m, snapshot[idx] ?? formatter.format(0)))
-      }
-      manualBillingCostPreBillSnapshotRef.current[costKey] = undefined
-    }
-    const grandTotalNumber = recalculateManualBillingTotals(copy, formatter)
-    setManualBillingTotal(formatter.format(grandTotalNumber))
-    setManualBillingMonths(copy)
+    if (manualBillingMonths.length === 0) return
+    const { months, total, snapshot } = costPrebillMonths({
+      months: manualBillingMonths,
+      costKey,
+      checked: nextChecked,
+      snapshot: manualBillingCostPreBillSnapshotRef.current[costKey],
+    })
+    manualBillingCostPreBillSnapshotRef.current[costKey] = snapshot
+    setManualBillingTotal(mbaCurrencyFormatter.format(total))
+    setManualBillingMonths(months)
     setManualBillingCostPreBill((prev) => ({ ...prev, [costKey]: nextChecked }))
   }
 
@@ -3795,74 +3680,20 @@ function CreateMediaPlan() {
       return
     }
     try {
-      let monthsForExport = billingMonths
-      if (!billingMonthsHaveDetailedLineItems(billingMonths)) {
-        const fv = form.getValues()
-        const mediaTypeMap = {
-          mp_television: { lineItems: channels.television.mediaLineItems, key: "television" },
-          mp_radio: { lineItems: channels.radio.mediaLineItems, key: "radio" },
-          mp_newspaper: { lineItems: channels.newspaper.mediaLineItems, key: "newspaper" },
-          mp_magazines: { lineItems: channels.magazines.mediaLineItems, key: "magazines" },
-          mp_ooh: { lineItems: channels.ooh.mediaLineItems, key: "ooh" },
-          mp_cinema: { lineItems: channels.cinema.mediaLineItems, key: "cinema" },
-          mp_digidisplay: { lineItems: channels.digiDisplay.mediaLineItems, key: "digiDisplay" },
-          mp_digiaudio: { lineItems: channels.digiAudio.mediaLineItems, key: "digiAudio" },
-          mp_digivideo: { lineItems: channels.digiVideo.mediaLineItems, key: "digiVideo" },
-          mp_bvod: { lineItems: channels.bvod.mediaLineItems, key: "bvod" },
-          mp_search: { lineItems: channels.search.mediaLineItems, key: "search" },
-          mp_socialmedia: { lineItems: channels.socialMedia.mediaLineItems, key: "socialMedia" },
-          mp_progdisplay: { lineItems: channels.progDisplay.mediaLineItems, key: "progDisplay" },
-          mp_progvideo: { lineItems: channels.progVideo.mediaLineItems, key: "progVideo" },
-          mp_progbvod: { lineItems: channels.progBvod.mediaLineItems, key: "progBvod" },
-          mp_progaudio: { lineItems: channels.progAudio.mediaLineItems, key: "progAudio" },
-          mp_progooh: { lineItems: channels.progOoh.mediaLineItems, key: "progOoh" },
-          mp_influencers: { lineItems: channels.influencers.mediaLineItems, key: "influencers" },
-          mp_integration: { lineItems: channels.integration.mediaLineItems, key: "integration" },
-        }
-        monthsForExport = prepareBillingMonthsForLineItemExport(
-          billingMonths,
-          mediaTypeMap,
-          (mpKey) => Boolean(fv[mpKey as keyof typeof fv])
-        )
-      }
       const fv = form.getValues()
-      const start = fv.mp_campaigndates_start
-      const end = fv.mp_campaigndates_end
-      monthsForExport = relabelPlaceholderHeaders(
-        monthsForExport,
-        billingLinesById([
-          channels.television.mediaLineItems,
-          channels.radio.mediaLineItems,
-          channels.newspaper.mediaLineItems,
-          channels.magazines.mediaLineItems,
-          channels.ooh.mediaLineItems,
-          channels.cinema.mediaLineItems,
-          channels.digiDisplay.mediaLineItems,
-          channels.digiAudio.mediaLineItems,
-          channels.digiVideo.mediaLineItems,
-          channels.bvod.mediaLineItems,
-          channels.search.mediaLineItems,
-          channels.socialMedia.mediaLineItems,
-          channels.progDisplay.mediaLineItems,
-          channels.progVideo.mediaLineItems,
-          channels.progBvod.mediaLineItems,
-          channels.progAudio.mediaLineItems,
-          channels.progOoh.mediaLineItems,
-          channels.influencers.mediaLineItems,
-          channels.integration.mediaLineItems,
-        ])
-      )
-      const blob = await buildBillingScheduleExcelBlob(monthsForExport, {
+      const { blob, fileName } = await buildPlanBillingScheduleExcel({
+        months: billingMonths,
+        channels,
+        isChannelOn: (flag) => Boolean(fv[flag as keyof typeof fv]),
         client: fv.mp_client_name || "",
         brand: fv.mp_brand || "",
         campaignName: fv.mp_campaignname || "",
         mbaNumber: fv.mba_number || "",
         planVersion: fv.mp_plannumber || "",
-        campaignStartLabel: start ? format(start, "dd/MM/yyyy") : "",
-        campaignEndLabel: end ? format(end, "dd/MM/yyyy") : "",
+        start: fv.mp_campaigndates_start,
+        end: fv.mp_campaigndates_end,
       })
-      const stem = billingScheduleFileStem(fv.mp_client_name, fv.mba_number || "Draft")
-      saveAs(blob, `${stem}.xlsx`)
+      saveAs(blob, fileName)
       toast({ title: "Downloaded", description: "Billing schedule Excel export is ready." })
     } catch (e: any) {
       toast({
