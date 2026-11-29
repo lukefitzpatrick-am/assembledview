@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:gate": "node --max-old-space-size=6144 node_modules/next/dist/bin/next build",
+    "build:gate": "node --max-old-space-size=4096 node_modules/next/dist/bin/next build",
+    "check:build-memory": "node scripts/check-build-memory.mjs",
     "start": "next start",
     "lint": "next lint",
     "check:billing-line-id-equality": "node scripts/check-billing-line-id-equality.mjs",
