@@ -77,8 +77,8 @@ function row(ch: Channel, buyType: string, cells: Record<string, number | "">, e
   }
 }
 
-function apply(ch: Channel, r: any, packageKeepsEnteredQty: boolean): any[] {
-  const [line] = ch.toStandard([r], cols, CS, CE, { packageKeepsEnteredQty })
+function apply(ch: Channel, r: any, packageKeepsEnteredQty: boolean, packageInclusionsKeepEnteredQty?: boolean): any[] {
+  const [line] = ch.toStandard([r], cols, CS, CE, { packageKeepsEnteredQty, packageInclusionsKeepEnteredQty })
   return line.bursts
 }
 
@@ -205,7 +205,7 @@ test("non-package buy types: the digital and press grids give the old results", 
   assert.equal(cpc[0].calculatedValue, cpcOff[0].calculatedValue)
   // cpcv: still 0 on the digital grid (a separate defect, not D1).
   assert.equal(num(apply(ch, row(ch, "cpcv", { [W2]: 10 }), true)[0].calculatedValue), 0)
-  // fixed_cost and package_inclusions: 1. bonus: the quantity.
+  // fixed_cost: 1. package_inclusions: 1 with its switch off (C-168 (c), pinned below). bonus: the quantity.
   assert.equal(num(apply(ch, row(ch, "fixed_cost", { [W2]: 1 }), true)[0].calculatedValue), 1)
   assert.equal(num(apply(ch, row(ch, "package_inclusions", { [W2]: 7 }), true)[0].calculatedValue), 1)
   assert.equal(num(apply(press, row(press, "package_inclusions", { [W2]: 7 }), true)[0].calculatedValue), 1)
@@ -215,8 +215,51 @@ test("non-package buy types: the digital and press grids give the old results", 
   assert.equal(num(apply(ch, row(ch, "insertions", { [W2]: 4 }), true)[0].calculatedValue), 0)
 })
 
+test("C-168 (c): the package inclusions switch is registered for /admin/features, client visible, default off, no requires", () => {
+  const def = featureDefinition("expert_package_inclusions_quantity")
+  assert.ok(def, "registered")
+  assert.equal(def!.defaultOn, false)
+  assert.equal(def!.clientVisible, true)
+  assert.equal(def!.source, "switch")
+  assert.equal("requires" in def!, false)
+})
+
+for (const ch of CHANNELS) {
+  test(`C-168 (c) ${ch.name}: a package inclusions week of 7 (and a 4-week span) applies the quantity with the switch on, $0 either way`, () => {
+    const r = row(ch, "package_inclusions", { [W2]: 7.4 })
+    const on = apply(ch, r, false, true)
+    const off = apply(ch, r, false, false)
+    assert.equal(num(on[0].calculatedValue), 7, "on: the quantity entered, rounded")
+    const offExpected = ch.off === "qty" ? 7 : 1
+    assert.equal(num(off[0].calculatedValue), offExpected, "off: the old result")
+    assert.equal(num(on[0].budget), 0)
+    assert.equal(on[0].budget, off[0].budget)
+    assert.equal(on[0].buyAmount, off[0].buyAmount)
+    const span = row(ch, "package_inclusions", {}, {
+      mergedWeekSpans: [{ id: "s1", startWeekKey: W2, endWeekKey: W3, totalQty: 4 }],
+    })
+    assert.equal(num(apply(ch, span, false, true)[0].calculatedValue), 4, "span, on")
+    assert.equal(num(apply(ch, span, false, false)[0].calculatedValue), ch.off === "qty" ? 4 : 1, "span, off")
+  })
+}
+
+test("C-168 (c) round trip, switch on: a digital card package inclusions of 5,000 opens as 5,000 and applies back as 5,000", () => {
+  const std: any = {
+    platform: "P", site: "S", publisher: "Pub", bidStrategy: "", buyType: "package_inclusions",
+    creativeTargeting: "", creative: "", buyingDemo: "", market: "", fixedCostMedia: false,
+    clientPaysForMedia: false, budgetIncludesFees: false, noadserving: false, placement: "",
+    size: "", targetingAttribute: "", lineItemId: "L1", line_item_id: "L1", line_item: 1, lineItem: 1,
+    bursts: [{ budget: "0", buyAmount: "0", startDate: new Date(2026, 0, 11), endDate: new Date(2026, 0, 17), calculatedValue: 5000 }],
+  }
+  const rows = maps.mapStandardDigiVideoLineItemsToExpertRows([std], cols, CS, CE)
+  const on = maps.mapDigiVideoExpertRowsToStandardLineItems(rows, cols, CS, CE, { packageInclusionsKeepEnteredQty: true })
+  assert.equal(num(on[0].bursts[0].calculatedValue), 5000)
+  assert.equal(num(on[0].bursts[0].budget), 0)
+  // Off, a no-edit Apply also gives the saved burst back (the expert carry); an edited week saves 1 (above).
+})
+
 test("expertGridDeliverables: the rule table, both profiles", () => {
-  const base = { netBudget: 1000, unitRate: 4, enteredQty: 9, packageKeepsEnteredQty: false }
+  const base = { netBudget: 1000, unitRate: 4, enteredQty: 9, packageKeepsEnteredQty: false, packageInclusionsKeepEnteredQty: false }
   for (const profile of ["digital", "press"] as const) {
     const d = (buyType: string, over: Partial<typeof base> = {}) =>
       expertGridDeliverables({ profile, buyType, ...base, ...over })
@@ -226,7 +269,10 @@ test("expertGridDeliverables: the rule table, both profiles", () => {
     assert.equal(d("cpc", { unitRate: 0 }), 0)
     assert.equal(d("cpm", { unitRate: 0 }), 0)
     assert.equal(d("fixed_cost"), 1)
-    assert.equal(d("package_inclusions"), 1)
+    assert.equal(d("package_inclusions"), 1, "switch off: old result")
+    assert.equal(d("package_inclusions", { packageInclusionsKeepEnteredQty: true }), 9, "switch on: the quantity")
+    assert.equal(d("package_inclusions", { packageInclusionsKeepEnteredQty: true, enteredQty: 8.5 }), 9, "rounded")
+    assert.equal(d("package_inclusions", { packageInclusionsKeepEnteredQty: true, enteredQty: Number.NaN }), 0, "blank is 0")
     assert.equal(d("bonus"), 9)
     assert.equal(d("cpcv"), 0)
     assert.equal(d("guaranteed_leads"), 0)
