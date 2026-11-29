@@ -118,6 +118,13 @@ export function BarChart({
     <YAxis tickFormatter={layout === 'expand' ? (v) => fmt.percent(v) : vf}
       width={horizontal ? undefined : 44} {...axisProps} />
   );
+  // 100% stacked: the tooltip shows each series' share of its stack, not the raw value.
+  const tooltipFormat = (v: unknown, _name: unknown, _item: unknown, _i: number, row: unknown) => {
+    if (layout !== 'expand') return vf(Number(v));
+    const r = (row ?? {}) as Datum;
+    const total = series.reduce((sum, s) => sum + (Number(r[s.key]) || 0), 0);
+    return fmt.percent(total > 0 ? Number(v) / total : 0);
+  };
   const legendItems = series.map((s, i) => ({
     key: s.key,
     label: s.label,
@@ -136,7 +143,7 @@ export function BarChart({
         <CartesianGrid vertical={false} horizontal={!horizontal} />
         {horizontal ? <XAxis type="number" tickFormatter={vf} {...axisProps} /> : cat}
         {horizontal ? <YAxis dataKey={xKey} type="category" width={84} {...axisProps} /> : num}
-        <ChartTooltip content={<ChartTooltipContent formatter={(v) => vf(Number(v))} />} />
+        <ChartTooltip content={<ChartTooltipContent formatter={tooltipFormat} />} />
         {filterLegend ? (
           <Legend
             verticalAlign={legendVerticalAlign}
