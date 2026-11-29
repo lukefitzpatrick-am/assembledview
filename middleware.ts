@@ -21,6 +21,20 @@ const DEBUG_AUTH_ENABLED = process.env.NEXT_PUBLIC_DEBUG_AUTH === 'true';
 
 const normalizePath = (p: string) => (p !== '/' && p.endsWith('/') ? p.slice(0, -1) : p);
 
+// C-310: the screenshot provider loads the signed creative frame with no session.
+// The route refuses a missing, bad or expired signature before any read.
+const SIGNED_FRAME_PATH = /^\/api\/creative-assets\/[1-9]\d*\/frame$/;
+
+function isSignedFrameRequest(request: NextRequest, pathname: string): boolean {
+  const params = request.nextUrl.searchParams;
+  return (
+    request.method === 'GET' &&
+    SIGNED_FRAME_PATH.test(pathname) &&
+    params.has('exp') &&
+    params.has('sig')
+  );
+}
+
 function isFinanceSectionsApiPath(pathname: string): boolean {
   return pathname === '/api/finance/sections' || pathname.startsWith('/api/finance/sections/');
 }
@@ -111,6 +125,7 @@ async function authGate(request: NextRequest, event?: NextFetchEvent): Promise<N
     // Browsers send violation reports without a session; the route rate-limits and logs only.
     // Open only while the policy is sent: switched off, it is gated like any API route.
     (pathname === CSP_REPORT_PATH && featureEnvValue('security_headers')) ||
+    isSignedFrameRequest(request, pathname) ||
     STATIC_PATHS.includes(pathname)
   ) {
     return continueResponse;

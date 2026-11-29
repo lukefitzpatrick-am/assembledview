@@ -257,7 +257,7 @@ Path is under `/api/`. Gate column is the **effective** AuthZ (shared helpers co
 | `creative-assets/[id]` | DELETE | admin-only* | blocks client only | soft-spot |
 | `creative-assets/[id]/download` | GET | tenant-scoped | `checkClientMbaAccess` | **OK** |
 | `creative-assets/[id]/preview/[[...path]]` | GET | tenant-scoped | `checkClientMbaAccess` | **OK** |
-| `creative-assets/[id]/frame` | GET | public | `verifyFrameToken` | — |
+| `creative-assets/[id]/frame` | GET | public | `verifyFrameToken`; no session in middleware for GET with `exp` and `sig` (C-310) | — |
 | `creative-assets/{ad-copy,live-mockup,search-copy}` | POST | admin-only | `requireRole(admin)` | — |
 
 ### Finance (staff book)
