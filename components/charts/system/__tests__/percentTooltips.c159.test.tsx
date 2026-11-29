@@ -42,7 +42,7 @@ vi.mock("recharts", async (importOriginal) => {
   }
 })
 
-import { DonutChart, RadialBarsChart } from "../index"
+import { DonutChart, PercentStackedBarChart, RadialBarsChart } from "../index"
 import { DeliveryDailyChart, type DeliveryDailyChartSeries } from "@/components/dashboard/delivery/common/DeliveryDailyChart"
 
 /** Text of the HTML tooltip (outside the SVG). */
@@ -130,5 +130,26 @@ describe("RadialBarsChart tooltip", () => {
       expect(text).not.toContain("7300%")
       expect(text).not.toContain("50%")
     }
+  })
+})
+
+describe("PercentStackedBarChart tooltip (C-178)", () => {
+  it("shows each series' share of the stack, not the raw value", () => {
+    const row = { month: "Jan", spend: 300, clicks: 100 }
+    tip.label = "Jan"
+    tip.payload = [
+      { dataKey: "spend", name: "spend", value: 300, payload: row },
+      { dataKey: "clicks", name: "clicks", value: 100, payload: row },
+    ]
+    const html = renderToStaticMarkup(
+      <PercentStackedBarChart
+        data={[row]}
+        xKey="month"
+        series={[{ key: "spend", label: "Spend" }, { key: "clicks", label: "Clicks" }]}
+      />,
+    )
+    const text = tooltipText(html)
+    expect(text).toContain("Spend 75%")
+    expect(text).toContain("Clicks 25%")
   })
 })
