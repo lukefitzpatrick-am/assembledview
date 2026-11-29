@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label"
 import { LoadingDots } from "@/components/ui/loading-dots"
 import { useConfirm } from "@/hooks/use-confirm"
 import { addMonthsISO } from "@/lib/dates/civil"
+import { clientFeatureOn } from "@/lib/features/client"
 import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 import type { FinanceCampaignData } from "@/lib/finance/utils"
 import { formatInvoiceDate } from "@/lib/finance/utils"
@@ -169,7 +170,9 @@ export function ClientFinanceExcelExportDialog({
 
       if (mediaCombined) {
         const sheetName = multiSection ? "Media" : "Finance Report"
-        await writeMediaFinanceWorksheet(workbook, sheetName, mediaCombined, clientExcelMeta)
+        await writeMediaFinanceWorksheet(workbook, sheetName, mediaCombined, clientExcelMeta, {
+          splitByTargeting: clientFeatureOn("invoice_lines_by_targeting"),
+        })
       }
 
       if (sowCombined) {

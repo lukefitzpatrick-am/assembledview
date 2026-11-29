@@ -62,6 +62,7 @@ function financeMediaLineToBillingLine(
     ...extras,
     ...(li.supplier != null ? { invoice_supplier: li.supplier } : {}),
     ...(li.detail != null ? { invoice_detail: li.detail } : {}),
+    ...(li.targeting ? { invoice_targeting: li.targeting } : {}),
   }
 }
 

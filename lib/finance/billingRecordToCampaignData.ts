@@ -42,6 +42,7 @@ function lineItemsFromBillingLineItems(items: BillingLineItem[]): {
         planLineItemId: li.schedule_line_item_id ?? null,
         ...(li.invoice_supplier != null ? { supplier: li.invoice_supplier } : {}),
         ...(li.invoice_detail != null ? { detail: li.invoice_detail } : {}),
+        ...(li.invoice_targeting ? { targeting: li.invoice_targeting } : {}),
       })
     } else if (li.line_type === "service" || li.line_type === "fee") {
       serviceRows.push({

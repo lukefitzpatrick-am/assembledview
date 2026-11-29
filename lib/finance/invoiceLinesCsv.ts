@@ -13,7 +13,7 @@
  */
 
 import { billingRecordsToFinanceCampaigns } from "@/lib/finance/billingRecordToCampaignData"
-import { groupInvoiceMediaRows } from "@/lib/finance/groupInvoiceMediaRows"
+import { groupInvoiceMediaRows, type GroupInvoiceMediaRowsOptions } from "@/lib/finance/groupInvoiceMediaRows"
 import { toCents } from "@/lib/money"
 import type { BillingRecord } from "@/lib/types/financeBilling"
 
@@ -39,7 +39,10 @@ function csvMoney(cents: number): string {
   return (cents / 100).toFixed(2)
 }
 
-export function buildInvoiceLinesCsv(records: BillingRecord[]): string {
+export function buildInvoiceLinesCsv(
+  records: BillingRecord[],
+  groupOptions: GroupInvoiceMediaRowsOptions = {}
+): string {
   const campaigns = billingRecordsToFinanceCampaigns(records, undefined, {
     statusLabel: (r) => (r.held_above_plan ? "Held above plan" : r.status || ""),
   })
@@ -59,7 +62,7 @@ export function buildInvoiceLinesCsv(records: BillingRecord[]): string {
       )
     const lineRows =
       c.billingType === "media"
-        ? groupInvoiceMediaRows(c.lineItems)
+        ? groupInvoiceMediaRows(c.lineItems, groupOptions)
         : c.lineItems.map((li) => ({
             rowType: "line" as const,
             itemCode: li.itemCode,

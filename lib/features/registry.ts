@@ -383,6 +383,18 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "invoice_lines_by_targeting",
+    label: "Invoice rows split by targeting",
+    description:
+      "Search, social, programmatic and integration lines that share a platform and bid strategy keep their own invoice row when their targeting differs (C-446, Luke 29 Nov 2026). On: the finance downloads (Clients billing review Excel and CSV, Send to accounts workbook and CSV, client hub Excel export) add the line's targeting to its description, for example \"Google Ads - AM - Maximize conversions - Pre approved keywords - Men\". Lines with the same targeting still merge, and invoice totals don't change. Nothing needs to be in place first. Off: those lines merge into one row per platform and bid strategy, as before.",
+    area: "finance",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "billing_compute_on_read",
     label: "Billing amounts worked out when read",
     description:

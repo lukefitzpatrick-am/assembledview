@@ -29,6 +29,8 @@ export interface FinanceLineItem {
   supplier?: string | null
   /** FB-2 invoice detail (bid strategy, panel type, masthead, station, site). */
   detail?: string | null
+  /** C-446: the plan line's targeting, platform and bid strategy channels only. Split applies with `invoice_lines_by_targeting`. */
+  targeting?: string | null
 }
 
 export interface FinanceServiceRow {
