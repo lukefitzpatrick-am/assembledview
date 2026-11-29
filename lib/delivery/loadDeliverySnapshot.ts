@@ -60,7 +60,7 @@ import {
 import type { AssumedExpectedLine } from "@/lib/spend/assumedSpend"
 import type { DeliveryFlags } from "@/lib/delivery/deliveryFlags"
 import { ownTrackingType, type TrackingType } from "@/lib/delivery/trackingType"
-import type { PackageUnitTargetOptions } from "@/lib/delivery/packageUnitTarget"
+import { packageHasNoUnitTarget, type PackageUnitTargetOptions } from "@/lib/delivery/packageUnitTarget"
 import { mergedSpendInWindow } from "@/lib/delivery/programmatic/applyReportedSpend"
 import { effectiveFixedCostFrom } from "@/lib/mediaplan/fixedCostFrom"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
@@ -387,10 +387,14 @@ type ModelledProgrammaticPlan = {
   firstDay: string | null
 }
 
-/** Programmatic lines the dashboard models from plan rate. Fixed-cost lines keep reported spend. */
+/**
+ * Programmatic lines the dashboard models from plan rate. Fixed-cost lines keep reported spend.
+ * C-171: with P14 on, a package line has no unit target, so it is not modelled (as the dashboard).
+ */
 function modelledProgrammaticPlans(
   groups: Map<string, Map<string, PlanLineMeta>>,
   fixedCostIds: ReadonlySet<string>,
+  packageOptions?: PackageUnitTargetOptions,
 ): ModelledProgrammaticPlan[] {
   const out: ModelledProgrammaticPlan[] = []
   for (const { group, dspChannel, family } of MODELLED_PROGRAMMATIC_GROUPS) {
@@ -398,6 +402,7 @@ function modelledProgrammaticPlans(
     if (!planMap) continue
     for (const [id, plan] of planMap) {
       if (fixedCostIds.has(id)) continue
+      if (packageHasNoUnitTarget(plan.buyType, packageOptions)) continue
       const mapRow = lookupActiveDeliverySource(deliverySourceLookupKey(plan.publisher, plan.platform))
       if (mapRow?.derive_spend_from_plan !== true) continue
       const bursts = parseProgrammaticBursts(plan.bursts)
@@ -1172,7 +1177,7 @@ export async function loadDeliverySnapshot(
   // REP-1: modelled programmatic spend is capped from the line start, so a
   // window that starts after a line does needs that line's earlier rows.
   const modelled = input.modelProgrammaticSpend
-    ? modelledProgrammaticPlans(groups, new Set(wholeLineFixedCostIds))
+    ? modelledProgrammaticPlans(groups, new Set(wholeLineFixedCostIds), packageOptions)
     : []
   let historyStart: string | undefined
   for (const m of modelled) {

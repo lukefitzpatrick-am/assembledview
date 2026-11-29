@@ -641,7 +641,11 @@ export function buildProgrammaticLineItemMetrics(
     })
 
     const isFixedCostMedia = item.fixedCostMedia === true || item.fixed_cost_media === true
-    let spendModelledFromPlanRate = item.deliverySourceMap?.derive_spend_from_plan === true
+    // C-171 (Luke, 29 Nov 2026): with P14 on, a package line (card or expert grid)
+    // has no unit target, so spend is not modelled per delivery.
+    let spendModelledFromPlanRate =
+      item.deliverySourceMap?.derive_spend_from_plan === true &&
+      !packageHasNoUnitTarget(item.buy_type, packageOptions)
     let spendFromFixedCostReport = false
     const fixedCostFrom = effectiveFixedCostFrom(item as Record<string, unknown>, fixedCostFromOn)
     if (isFixedCostMedia && fixedCostFrom) {
