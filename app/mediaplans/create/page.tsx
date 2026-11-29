@@ -270,7 +270,6 @@ import {
   catchPlanDraftAction,
   describePublishSuccessToast,
   runSaveSuccessSideEffects,
-  showPlanDraftSaveButton,
   wizardPrimarySaveLabel,
 } from "@/lib/mediaplan/planWizardSaveBar"
 import { planDocumentFileName } from "@/lib/docs/planDocumentFileName"
@@ -6546,11 +6545,8 @@ const handleSaveAll = async (opts?: {
           onExplicitPublishAndExit={() =>
             void handleSaveAll({ intent: "publish", exitAfter: true })
           }
-          showSaveDraft={showPlanDraftSaveButton({
-            enabled: planDraft.enabled,
-            savePublishesImmediately: SAVE_PUBLISHES_IMMEDIATELY,
-            isPublished,
-          })}
+          // H3 A: create keeps drafts in this browser only (C-118), so no dead Save draft button; the status says where it is.
+          showSaveDraft={false}
           onSaveDraft={() =>
             catchPlanDraftAction(
               planDraft.saveDraftNow(),
@@ -6564,7 +6560,9 @@ const handleSaveAll = async (opts?: {
           autosaveStatus={
             planDraft.pill?.secondary
               ? `${planDraft.pill.secondary} · this browser only`
-              : null
+              : planDraft.enabled
+                ? "Saved in this browser"
+                : null
           }
           onPublishMba={handleGenerateMBA}
           onDraftMba={() => void handleDraftMba()}

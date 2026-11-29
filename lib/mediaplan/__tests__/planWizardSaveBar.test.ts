@@ -405,7 +405,8 @@ describe("SM-30: create bar is the edit bar", () => {
       assert.match(bar, /onPublishAndExit/)
       assert.match(bar, /onSaveDraftAndExit/)
       assert.match(bar, /showExplicitPublishButton\(/)
-      assert.match(bar, /showPlanDraftSaveButton\(/)
+      // H3: create shows no Save draft (drafts live in the browser); edit keeps the rule.
+      if (src === editSrc) assert.match(bar, /showPlanDraftSaveButton\(/)
       assert.match(bar, /onPublishMba=\{handleGenerateMBA\}/)
       assert.match(bar, /onDraftMba=/)
       const publish = bar.indexOf("download: true")
@@ -463,6 +464,12 @@ describe("SM-30: create bar is the edit bar", () => {
       "Drafts save to this browser until the plan is published"
     )
     assert.doesNotMatch(bar, /void planDraft\.saveDraftNow/)
+  })
+
+  it("H3: create shows no Save draft button, and the status says the draft is in this browser", () => {
+    const bar = sliceBottomBar(readFileSync(CREATE_PAGE, "utf8"))
+    assert.match(bar, /showSaveDraft=\{false\}/)
+    assert.match(bar, /"Saved in this browser"/)
   })
 
   it("SD-1: edit saveDraftNow is caught and toasted", () => {

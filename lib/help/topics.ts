@@ -74,6 +74,7 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     steps: PLAN_STEPS,
     tips: [
       "Draft downloads are watermarked DRAFT and are not for the client.",
+      "Until you publish, your work is saved in this browser only. Publish to keep it for everyone.",
       "Unallocated in the bottom bar turns amber when lines add up to more than the budget.",
       "Ask AVA (bottom right, admins) can load a publisher schedule into the form for you to check.",
     ],
