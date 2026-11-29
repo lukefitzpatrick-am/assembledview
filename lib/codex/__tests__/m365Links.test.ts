@@ -74,7 +74,7 @@ test("email without consent or connection: 409 with a connect link for mail", { 
 
 test("client site file: app-only token, cli-* sites only; label is the file name", { skip }, async () => {
   const { prepareM365Link } = await import("../m365Links.js")
-  const item = { id: "01ITEM", name: "IO <final>.pdf", webUrl: "https://x", parentReference: { driveId: "b!DRIVE" } }
+  const item = { id: "01ITEM", name: "IO <final>.pdf", webUrl: "https://x", parentReference: { driveId: "b!DRIVE" }, sharepointIds: { siteUrl: `https://${HOST}/sites/cli-golf` } }
   const d = deps({ table: [[/\/shares\//, 200, item]] })
   const r = await prepareM365Link(request, "m365_file", `https://${HOST}/sites/cli-golf/Shared%20Documents/IO.pdf`, null, d.deps)
   assert.deepEqual(r, { ok: true, kind: "m365_file", ref: "site:b!DRIVE/01ITEM", label: "IO final.pdf" })
@@ -85,6 +85,15 @@ test("client site file: app-only token, cli-* sites only; label is the file name
   assert.equal(!other.ok && other.error, "invalid_ref")
   const offsite = await prepareM365Link(request, "m365_file", "https://dropbox.example/x.pdf", null, deps().deps)
   assert.equal(!offsite.ok && offsite.error, "invalid_ref")
+  const root = await prepareM365Link(request, "m365_file", `https://${HOST}/Shared%20Documents/x.docx`, null, deps().deps)
+  assert.equal(!root.ok && root.error, "invalid_ref", "a root-site address is not a client site")
+  const groupLink = await prepareM365Link(request, "m365_file", `https://${HOST}/:w:/g/Eabc`, null, deps().deps)
+  assert.equal(!groupLink.ok && groupLink.error, "invalid_ref")
+  const elsewhere = deps({ table: [[/\/shares\//, 200, { ...item, sharepointIds: { siteUrl: `https://${HOST}/sites/Finance` } }]] })
+  const moved = await prepareM365Link(request, "m365_file", `https://${HOST}/:b:/s/cli-golf/Eabc`, null, elsewhere.deps)
+  assert.equal(!moved.ok && moved.error, "invalid_ref", "the resolved item must itself sit on a cli-* site")
+  const malformed = await prepareM365Link(request, "m365_message", "https://teams.microsoft.com/l/message/%E0%A4%A/1", null, deps().deps)
+  assert.equal(!malformed.ok && malformed.status, 400, "a broken % sequence is a 400, not a 500")
   const noApp = await prepareM365Link(request, "m365_file", `https://${HOST}/sites/cli-golf/a.pdf`, null, deps({ sites: null }).deps)
   assert.equal(!noApp.ok && noApp.status, 503)
 })

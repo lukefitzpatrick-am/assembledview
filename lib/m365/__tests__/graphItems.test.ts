@@ -99,7 +99,7 @@ test("share id is u! and unpadded base64url", () => {
 test("resolve: a share first, then site, library and path for a plain site address; folders refused", async () => {
   const item = { id: "01ITEM", name: "IO.pdf", webUrl: "https://x/IO.pdf", parentReference: { driveId: "b!DRIVE" } }
   const place = classifyFileUrl(`https://${HOST}/sites/cli-golf/Shared%20Documents/Deals/IO.pdf`, HOST)!
-  assert.deepEqual(await resolveFileUrl(routes([[/\/shares\/u!/, 200, item]]), "t", place), { driveId: "b!DRIVE", itemId: "01ITEM", name: "IO.pdf", webUrl: "https://x/IO.pdf" })
+  assert.deepEqual(await resolveFileUrl(routes([[/\/shares\/u!/, 200, item]]), "t", place), { driveId: "b!DRIVE", itemId: "01ITEM", name: "IO.pdf", webUrl: "https://x/IO.pdf", siteUrl: null })
 
   const seen: GraphTransportRequest[] = []
   const viaPath = await resolveFileUrl(
@@ -126,4 +126,18 @@ test("file refs round-trip and say whose they are; web URL read by drive and ite
   assert.equal(parseFileRef("site:../x"), null)
   assert.equal(await driveItemWebUrl(routes([[/\/drives\/b!D\/items\/01I/, 200, { webUrl: "https://x/new-name.pdf" }]]), "t", "b!D", "01I"), "https://x/new-name.pdf")
   assert.equal(await driveItemWebUrl(routes([]), "t", "b!D", "01I"), null)
+})
+
+test("a malformed percent sequence is refused, not thrown", async () => {
+  assert.equal(parseTeamsMessageLink("https://teams.microsoft.com/l/message/%E0%A4%A/1"), null)
+  const place = { kind: "site" as const, url: `https://${HOST}/sites/cli-golf/Shared%20Documents/%E0%A4%A.pdf`, sitePath: "/sites/cli-golf" }
+  const r = await resolveFileUrl(
+    routes([
+      [/\/sites\/assembledmedia/, 200, { id: "site-1" }],
+      [/\/sites\/site-1\/drives/, 200, { value: [{ id: "b!D", webUrl: `https://${HOST}/sites/cli-golf/Shared%20Documents` }] }],
+    ]),
+    "t",
+    place,
+  )
+  assert.equal(r, null)
 })

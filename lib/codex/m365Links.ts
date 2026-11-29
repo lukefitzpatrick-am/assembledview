@@ -108,7 +108,7 @@ export async function prepareM365Link(
     if (!place) return { ok: false, status: 400, error: "invalid_ref", message: `Paste a file address or sharing link from ${deps.sharepointHost} or your OneDrive.` }
     let accessToken: string
     if (place.kind === "site") {
-      if (place.sitePath && !/^\/sites\/cli-/i.test(place.sitePath)) {
+      if (!place.sitePath || !/^\/sites\/cli-/i.test(place.sitePath)) {
         return { ok: false, status: 400, error: "invalid_ref", message: "Only files on client sites (cli-…) can be linked for everyone. Use a web link for other sites." }
       }
       const t = await deps.sitesToken()
@@ -121,6 +121,10 @@ export async function prepareM365Link(
     }
     const item = await resolveFileUrl(deps.transport, accessToken, place)
     if (!item) return notFound("file")
+    // The item itself must sit on a client site, not only the pasted address (a share can point elsewhere).
+    if (place.kind === "site" && !(item.siteUrl && /\/sites\/cli-[^/]+\/?$/i.test(item.siteUrl))) {
+      return { ok: false, status: 400, error: "invalid_ref", message: "Only files on client sites (cli-…) can be linked for everyone. Use a web link for other sites." }
+    }
     return { ok: true, kind, ref: fileRef(place.kind, item), label: label ?? item.name.replace(/[<>]/g, "").slice(0, 300) }
   } catch (error) {
     if (error instanceof M365AuthError) {

@@ -42,6 +42,25 @@ function code(res: GraphTransportResponse): string {
   return "unknown_error"
 }
 
+/** JSON from a Graph body, or {} when it isn't JSON (the body is never thrown or logged). */
+function json(text: string): Record<string, unknown> {
+  try {
+    const v = JSON.parse(text)
+    return v && typeof v === "object" ? (v as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** decodeURIComponent / decodeURI that answers null for a malformed % sequence. */
+function safeDecode(text: string, whole = false): string | null {
+  try {
+    return whole ? decodeURI(text) : decodeURIComponent(text)
+  } catch {
+    return null
+  }
+}
+
 async function graphGet(transport: GraphTransport, token: string, path: string, extra: Record<string, string> = {}) {
   return transport({ method: "GET", url: `${MS_GRAPH_BASE_URL}${path}`, headers: { Authorization: `Bearer ${token}`, ...extra } })
 }
@@ -73,7 +92,7 @@ export async function searchMail(transport: GraphTransport, token: string, query
   const params = new URLSearchParams({ $search: `"${query}"`, $select: MAIL_SELECT, $top: String(MAIL_SEARCH_MAX) })
   const res = await graphGet(transport, token, `/me/messages?${params.toString()}`, IMMUTABLE)
   if (res.status < 200 || res.status >= 300) throw new M365AuthError(code(res), res.status)
-  const body = JSON.parse(res.bodyText) as { value?: unknown[] }
+  const body = json(res.bodyText) as { value?: unknown[] }
   return (Array.isArray(body.value) ? body.value : [])
     .map((m) => toSummary(m as Record<string, unknown>))
     .filter((m): m is MailSummary => m != null)
@@ -85,7 +104,7 @@ export async function readMail(transport: GraphTransport, token: string, id: str
   const res = await graphGet(transport, token, `/me/messages/${encodeURIComponent(id)}?$select=${MAIL_SELECT},webLink`, IMMUTABLE)
   if (res.status === 404 || res.status === 400) return null
   if (res.status < 200 || res.status >= 300) throw new M365AuthError(code(res), res.status)
-  const m = JSON.parse(res.bodyText) as Record<string, unknown>
+  const m = json(res.bodyText)
   const summary = toSummary(m)
   if (!summary) return null
   const link = typeof m.webLink === "string" && /^https:\/\//.test(m.webLink) ? m.webLink : null
@@ -124,8 +143,8 @@ export function parseTeamsMessageLink(raw: unknown): string | null {
   if (url.protocol !== "https:" || !TEAMS_HOSTS.has(url.hostname) || url.username || url.password) return null
   const m = url.pathname.match(/^\/l\/message\/([^/]+)\/(\d{1,20})\/?$/)
   if (!m) return null
-  const thread = decodeURIComponent(m[1])
-  if (!/^19:[A-Za-z0-9._@:-]{1,200}$/.test(thread)) return null
+  const thread = safeDecode(m[1])
+  if (!thread || !/^19:[A-Za-z0-9._@:-]{1,200}$/.test(thread)) return null
   const keep = new URLSearchParams()
   for (const key of ["tenantId", "groupId", "parentMessageId"]) {
     const v = url.searchParams.get(key)
@@ -167,7 +186,7 @@ export function shareIdFor(url: string): string {
   return `u!${Buffer.from(url, "utf8").toString("base64url")}`
 }
 
-export type DriveItemRef = { driveId: string; itemId: string; name: string; webUrl: string | null }
+export type DriveItemRef = { driveId: string; itemId: string; name: string; webUrl: string | null; siteUrl: string | null }
 
 const ITEM_ID_RE = /^[A-Za-z0-9!_-]{1,200}$/
 
@@ -175,15 +194,17 @@ function toItem(j: Record<string, unknown>): DriveItemRef | null {
   const driveId = (j.parentReference as { driveId?: unknown } | undefined)?.driveId
   if (typeof j.id !== "string" || !ITEM_ID_RE.test(j.id) || typeof driveId !== "string" || !ITEM_ID_RE.test(driveId)) return null
   if (j.folder) return null
+  const sp = j.sharepointIds as { siteUrl?: unknown } | undefined
   return {
     driveId,
     itemId: j.id,
     name: typeof j.name === "string" && j.name.trim() ? j.name.trim() : "File",
     webUrl: typeof j.webUrl === "string" && /^https:\/\//.test(j.webUrl) ? j.webUrl : null,
+    siteUrl: typeof sp?.siteUrl === "string" ? sp.siteUrl : null,
   }
 }
 
-const ITEM_SELECT = "id,name,webUrl,parentReference,folder"
+const ITEM_SELECT = "id,name,webUrl,parentReference,folder,sharepointIds"
 
 /**
  * The file a pasted address points at: first as a share (works for sharing
@@ -193,30 +214,33 @@ const ITEM_SELECT = "id,name,webUrl,parentReference,folder"
  */
 export async function resolveFileUrl(transport: GraphTransport, token: string, place: FilePlace): Promise<DriveItemRef | null> {
   const shared = await graphGet(transport, token, `/shares/${shareIdFor(place.url)}/driveItem?$select=${ITEM_SELECT}`)
-  if (shared.status >= 200 && shared.status < 300) return toItem(JSON.parse(shared.bodyText))
+  if (shared.status >= 200 && shared.status < 300) return toItem(json(shared.bodyText))
   if (place.kind !== "site" || !place.sitePath) return null
   const url = new URL(place.url)
   if (url.pathname.startsWith("/:")) return null
   const host = url.hostname
-  const site = await graphGet(transport, token, `/sites/${host}:${encodeURI(place.sitePath)}?$select=id`)
+  // sitePath comes from the URL's pathname, so it is already percent-encoded.
+  const site = await graphGet(transport, token, `/sites/${host}:${place.sitePath}?$select=id`)
   if (site.status < 200 || site.status >= 300) return null
-  const siteId = (JSON.parse(site.bodyText) as { id?: unknown }).id
+  const siteId = json(site.bodyText).id
   if (typeof siteId !== "string") return null
   const drives = await graphGet(transport, token, `/sites/${encodeURIComponent(siteId)}/drives?$select=id,webUrl`)
   if (drives.status < 200 || drives.status >= 300) return null
-  const fileUrl = decodeURI(`${url.origin}${url.pathname}`).toLowerCase()
-  const list = (JSON.parse(drives.bodyText) as { value?: Array<{ id?: unknown; webUrl?: unknown }> }).value ?? []
+  const decoded = safeDecode(`${url.origin}${url.pathname}`, true)
+  if (!decoded) return null
+  const fileUrl = decoded.toLowerCase()
+  const list = (json(drives.bodyText) as { value?: Array<{ id?: unknown; webUrl?: unknown }> }).value ?? []
   for (const d of list) {
     if (typeof d.id !== "string" || typeof d.webUrl !== "string") continue
-    const root = decodeURI(d.webUrl).toLowerCase().replace(/\/+$/, "")
-    if (!fileUrl.startsWith(`${root}/`)) continue
-    const rest = decodeURI(`${url.origin}${url.pathname}`).slice(root.length + 1)
+    const root = safeDecode(d.webUrl, true)?.toLowerCase().replace(/\/+$/, "")
+    if (!root || !fileUrl.startsWith(`${root}/`)) continue
+    const rest = decoded.slice(root.length + 1)
     const item = await graphGet(
       transport,
       token,
       `/drives/${encodeURIComponent(d.id)}/root:/${rest.split("/").map(encodeURIComponent).join("/")}?$select=${ITEM_SELECT}`,
     )
-    return item.status >= 200 && item.status < 300 ? toItem(JSON.parse(item.bodyText)) : null
+    return item.status >= 200 && item.status < 300 ? toItem(json(item.bodyText)) : null
   }
   return null
 }
@@ -226,7 +250,7 @@ export async function driveItemWebUrl(transport: GraphTransport, token: string, 
   if (!ITEM_ID_RE.test(driveId) || !ITEM_ID_RE.test(itemId)) return null
   const res = await graphGet(transport, token, `/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(itemId)}?$select=webUrl`)
   if (res.status < 200 || res.status >= 300) return null
-  const u = (JSON.parse(res.bodyText) as { webUrl?: unknown }).webUrl
+  const u = json(res.bodyText).webUrl
   return typeof u === "string" && /^https:\/\//.test(u) ? u : null
 }
 

@@ -2,6 +2,21 @@
 
 Status: approved by Luke as recommended (decision card, 30 Nov 2026 Sydney): Mail.ReadBasic, link-only Teams, versioned key from APP_SIGNING_SECRET. Build on claude/project-thread-8i5mps.
 
+## Build state (30 Nov 2026)
+
+Built on `claude/project-thread-8i5mps`, behind `codex_m365` (off):
+
+- `ca11bc7`: migration 0128, token sealing, delegated sign-in, `getGraphAccessToken(request, scopes)`, connect, callback, status and disconnect routes.
+- `1569f4e`: link an email, a SharePoint or OneDrive file or a Teams message; open route; Links panel.
+- `1f3697f`: Microsoft 365 button on Tasks with New task from an email.
+
+Differences from the plan above:
+
+- There is no separate `POST /api/codex/m365/files/resolve` route. The links POST resolves a pasted file address itself.
+- The redirect URI is the host the person is using plus `/api/codex/m365/callback`, so each host (production and localhost) must be registered on the Entra app.
+- Client SharePoint files link only on `cli-*` sites. Other sites are refused with a hint to use a web link.
+
+
 Roadmap: https://claude.ai/artifact/Gqq7pRQWyUawSJxe7Cczhp (phase 2 of 5). Phase 1 discovery: `DISCOVERY-codex-phase1-foundation-2026-11-29.md`. Luke, 29 Nov: "Anything we can do to bring in our Microsoft 365 account into codex with SharePoint and teams emails etc will be super helpful." Clean-room as phase 1. Behind a switch that stays off until his rollout.
 
 ## Goal
