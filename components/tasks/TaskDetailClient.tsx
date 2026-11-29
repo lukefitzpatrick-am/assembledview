@@ -60,6 +60,7 @@ import { TaskMbaSelect } from "@/components/tasks/TaskMbaSelect"
 import { TaskProjectPanel } from "@/components/tasks/TaskProjectPanel"
 import { asapOffered } from "@/lib/codex/taskDetail"
 import { TaskCollabPanel } from "@/components/tasks/TaskCollabPanel"
+import { TaskLinksPanel } from "@/components/tasks/TaskLinksPanel"
 import { CommentBody } from "@/components/tasks/CommentBody"
 import { clientFeatureOn } from "@/lib/features/client"
 
@@ -136,6 +137,7 @@ export function TaskDetailClient({ taskId }: Props) {
   const meEmail = (user?.email ?? "").trim().toLowerCase() || null
   /** Project details, subtasks, fields and ASAP (B40): codex_projects on. */
   const projectsOn = clientFeatureOn("codex_projects")
+  const linksOn = clientFeatureOn("codex_links")
 
   const [task, setTask] = useState<CodexTask | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -1149,6 +1151,8 @@ export function TaskDetailClient({ taskId }: Props) {
           </p>
         </div>
       </div>
+
+      {linksOn ? <TaskLinksPanel taskId={Number(task.id)} reloadKey={task.updated_at} /> : null}
 
       {projectsOn ? (
         <TaskCollabPanel taskId={Number(task.id)} members={teamMembers} reloadKey={task.updated_at} />
