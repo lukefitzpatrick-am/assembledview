@@ -36,6 +36,11 @@ import {
   type MbaScopeBody,
 } from "@/lib/mediaplan/mbaScopeForSave"
 import { readDeliveryFlags } from "@/lib/delivery/deliveryFlags.server"
+import { listClientFeeRateChanges } from "@/lib/data/clientFeeRates"
+import { billedMonthsGate } from "@/lib/finance/billedMonths/server"
+import { CLIENT_FEE_RATE_CHANGES_KEY, clientFeeStateFromRow } from "@/lib/finance/clientFeeChannels"
+import { getCachedClients } from "@/lib/finance/xanoReferenceCache"
+import { isFeatureOn } from "@/lib/features/server"
 import type {
   FeeLoading,
   LineItemInput,
@@ -74,7 +79,8 @@ export class BillingOverrideWriteError extends Error {
       | "BAD_REQUEST"
       | "SUM_VIOLATION"
       | "VERSION_PUBLISHED_IMMUTABLE"
-      | "TRUE_UP_LOCKED",
+      | "TRUE_UP_LOCKED"
+      | "BILLED_MONTHS_CHANGED",
     message: string,
     public readonly delta?: number,
     public readonly expected?: number,
@@ -135,6 +141,33 @@ function clientRate(value: string | null | undefined): number | undefined {
 }
 
 /**
+ * C-423 (M3 Q2 A): a version with no fee snapshot (a draft) prices on the
+ * client's fee rates on the plan start date, as the editor does
+ * (planClientFeeState). No client row: no fees, as before.
+ */
+async function clientFeeLoadingAtPlanStart(
+  clientId: number | null | undefined,
+  planStart: string | null | undefined,
+): Promise<FeeLoading> {
+  if (clientId == null) return {}
+  const clients = (await getCachedClients()) as Record<string, unknown>[]
+  const client = clients.find((c) => Number(c.id) === Number(clientId))
+  if (!client) return {}
+  const row = (await isFeatureOn("client_fee_rate_history"))
+    ? { ...client, [CLIENT_FEE_RATE_CHANGES_KEY]: (await listClientFeeRateChanges([Number(clientId)])).get(Number(clientId)) ?? [] }
+    : client
+  const state = clientFeeStateFromRow(row, {
+    channelFees: await isFeatureOn("channel_client_fees"),
+    onDate: planStart ? String(planStart).slice(0, 10) : null,
+  })
+  const out: FeeLoading = {}
+  for (const [field, pct] of Object.entries(state)) {
+    if (typeof pct === "number") out[field as keyof FeeLoading] = pct
+  }
+  return out
+}
+
+/**
  * Hydrate LineItemInput[] + feeLoading for a version, without billing_overrides,
  * plus the compute options savePlanVersion passes (C-421): the client's ad
  * serving rates, `one_net_media`, and the stored MBA scope.
@@ -157,6 +190,8 @@ async function loadVersionLineInputsForCompute(versionId: number): Promise<{
   const [plan] = await db
     .select({
       mbaScope: schema.mediaPlanVersions.mbaScope,
+      clientId: schema.mediaPlanMasters.clientId,
+      campaignStartDate: schema.mediaPlanVersions.campaignStartDate,
       adservvideo: schema.clients.adservvideo,
       adservaudio: schema.clients.adservaudio,
       adservdisplay: schema.clients.adservdisplay,
@@ -176,7 +211,7 @@ async function loadVersionLineInputsForCompute(versionId: number): Promise<{
   const feeLoading =
     snap?.fees && typeof snap.fees === "object"
       ? (snap.fees as FeeLoading)
-      : {}
+      : await clientFeeLoadingAtPlanStart(plan?.clientId, plan?.campaignStartDate)
 
   const lineInputs: LineItemInput[] = lines.map((row) => {
     const attrs = (row.attrs ?? {}) as Record<string, unknown>
@@ -252,10 +287,17 @@ async function computeAutoBillingMonthsForLine(args: {
   lineItemId: string
   component: BillingOverrideComponent
 }): Promise<{ months: MonthAmount[]; lineComponentTotal: number }> {
-  const { lineInputs, feeLoading, computeOpts } = await loadVersionLineInputsForCompute(
+  const { lineInputs, feeLoading, computeOpts, mbaScope } = await loadVersionLineInputsForCompute(
     args.versionId
   )
-  const financials = computeCampaignFinancials(lineInputs, { feeLoading }, computeOpts)
+  // C-426 (M3 Q5 A): the gate checks months against the stored scope, as the save does.
+  const scope = resolveMbaScopeInput({ mbaScope })
+  const scopedInputs =
+    scope.source === "mbaScope" ? applyMbaScopeLineApprovals(lineInputs, scope.scope.lineItemIds) : lineInputs
+  const financials = computeCampaignFinancials(scopedInputs, { feeLoading }, {
+    ...computeOpts,
+    selectedMonthYears: selectedMonthYearsForFinancials(scope),
+  })
   const pl = financials.perLine.find(
     (p) => String(p.lineItemId).trim() === args.lineItemId
   )
@@ -540,6 +582,7 @@ async function reaffirmLegacySchedulesAfterOverrideChange(
     ...computeOpts,
     selectedMonthYears: selectedMonthYearsForFinancials(scope),
   })
+  await refuseInvoicedMonthChangeOnTip(versionId, financials.billingSchedule, db)
   await db
     .update(schema.mediaPlanVersions)
     .set({
@@ -549,6 +592,34 @@ async function reaffirmLegacySchedulesAfterOverrideChange(
       },
     })
     .where(eq(schema.mediaPlanVersions.id, versionId))
+}
+
+/**
+ * C-424 (M3 Q3 A): an override write or reset on the published tip may not
+ * change an invoiced month, the same S2 rule a publish follows (no keep or
+ * credit here: that choice is made by publishing from the plan page). A
+ * draft that is not the tip is checked when it is published.
+ */
+async function refuseInvoicedMonthChangeOnTip(
+  versionId: number,
+  candidateSchedule: unknown,
+  db: ReturnType<typeof getDb>,
+): Promise<void> {
+  const [tip] = await db
+    .select({ mbaNumber: schema.mediaPlanVersions.mbaNumber, publishedVersionId: schema.mediaPlanMasters.publishedVersionId })
+    .from(schema.mediaPlanVersions)
+    .innerJoin(schema.mediaPlanMasters, eq(schema.mediaPlanMasters.id, schema.mediaPlanVersions.masterId))
+    .where(eq(schema.mediaPlanVersions.id, versionId))
+    .limit(1)
+  if (!tip || Number(tip.publishedVersionId) !== versionId || !tip.mbaNumber) return
+  const { decision } = await billedMonthsGate(db, {
+    on: true,
+    mbaNumber: tip.mbaNumber,
+    candidateSchedule,
+    choice: null,
+    choiceAllowed: false,
+  })
+  if (decision.kind === "refuse") throw new BillingOverrideWriteError("BILLED_MONTHS_CHANGED", decision.message)
 }
 
 /** Defence-in-depth: version row must exist and match mba_number. */
