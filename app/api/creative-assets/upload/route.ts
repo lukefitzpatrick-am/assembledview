@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client"
 import { auth0 } from "@/lib/auth0"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
-import { creativePathPrefix } from "@/lib/creative/blobOwnership"
+import { creativePathPrefix, isCreativeBlobForMba } from "@/lib/creative/blobOwnership"
 import { getUserRoles } from "@/lib/rbac"
 import { createIdempotent, XanoCreativeAssetError } from "@/lib/creative/xanoCreativeAssets"
 import { parseUploadTokenPayload } from "@/lib/creative/types"
@@ -151,8 +151,9 @@ export async function POST(request: NextRequest) {
         }
 
         const prefix = creativePathPrefix(mba_number)
-        if (!pathname.startsWith(prefix)) {
-          throw new Error(`Pathname must start with ${prefix}`)
+        // Same fence as register and download: inside the folder, no dot segments.
+        if (!isCreativeBlobForMba({ blob_pathname: pathname, blob_url: pathname }, mba_number)) {
+          throw new Error(`Pathname must be a file inside ${prefix}`)
         }
 
         const email = resolveUploadedByEmail(session.user as { [key: string]: unknown })

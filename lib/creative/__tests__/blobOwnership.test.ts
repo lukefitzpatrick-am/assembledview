@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   creativePathPrefix,
@@ -52,6 +52,24 @@ describe("creative blob ownership", () => {
     ]) {
       expect(isCreativeBlobForMba({ blob_pathname, blob_url }, "acme001")).toBe(false)
     }
+  })
+
+  describe("with the app's store token set", () => {
+    afterEach(() => vi.unstubAllEnvs())
+
+    it("accepts only the app's own store host", () => {
+      vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_ABC123_secret")
+      const blob_pathname = "creative/acme001/a.png"
+      expect(isCreativeBlobForMba({ blob_pathname, blob_url: `${HOST}/${blob_pathname}` }, "acme001")).toBe(true)
+      expect(isCreativeBlobForMba({ blob_pathname, blob_url: blob_pathname }, "acme001")).toBe(true)
+      for (const blob_url of [
+        `https://other999.private.blob.vercel-storage.com/${blob_pathname}`,
+        `https://other999.public.blob.vercel-storage.com/${blob_pathname}`,
+        `https://abc123.x.private.blob.vercel-storage.com/${blob_pathname}`,
+      ]) {
+        expect(isCreativeBlobForMba({ blob_pathname, blob_url }, "acme001")).toBe(false)
+      }
+    })
   })
 
   it("refuses an empty or malformed campaign number", () => {
