@@ -630,3 +630,26 @@ test("C-405: billed_xero_by_client_month is off by default, a server-only financ
   assert.equal(def.owner, "Luke")
   assert.match(def.description, /Off: as before\.$/)
 })
+
+test("C-187: ad_serving_current_burst_pace is off by default, a server-only reporting switch admins toggle, no env, no marker, owned by Luke", async () => {
+  const key = "ad_serving_current_burst_pace"
+  const def = featureDefinition(key)!
+  assert.ok(def)
+  assert.equal(def.defaultOn, false)
+  assert.equal(def.envName, undefined)
+  assert.equal(def.source, "switch")
+  assert.equal(def.toggleRole, "admin")
+  assert.equal(def.area, "reporting")
+  assert.equal(def.clientVisible, false)
+  assert.equal(def.requires, undefined)
+  assert.equal(def.requiresMarker, undefined)
+  assert.equal(def.owner, "Luke")
+  try {
+    setFeatureRowReaderForTests(async () => new Map())
+    assert.equal(await isFeatureOn(key, {}), false)
+    setFeatureRowReaderForTests(async () => new Map([[key, row(key, true)]]))
+    assert.equal(await isFeatureOn(key, {}), true)
+  } finally {
+    setFeatureRowReaderForTests(null)
+  }
+})
