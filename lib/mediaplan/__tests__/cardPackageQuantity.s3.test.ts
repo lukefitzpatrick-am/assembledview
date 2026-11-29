@@ -10,6 +10,8 @@ import { setClientFeatureSnapshot } from "@/lib/features/client"
 import { featureDefinition } from "@/lib/features/registry"
 import { cinemaCardDeliverables } from "@/lib/mediaplan/cinemaLine"
 import { cardTypesPackageQuantity } from "@/lib/mediaplan/deliverableBudget"
+import { mapStandardOohLineItemsToExpertRows } from "@/lib/mediaplan/expertChannelMappings"
+import { buildWeeklyGanttColumnsFromCampaign } from "@/lib/utils/weeklyGanttColumns"
 
 afterEach(() => setClientFeatureSnapshot(null))
 
@@ -34,4 +36,28 @@ test("on: Cinema's card keeps the typed package quantity; other buy types still 
   setClientFeatureSnapshot({ card_package_quantity: true })
   assert.equal(cinemaCardDeliverables(burst, "package", false, 0), 8)
   assert.equal(cinemaCardDeliverables(burst, "spots", false, 0), 20)
+})
+
+test("a typed quantity (a number) opens in the expert grid as that quantity, not budget over rate", () => {
+  const start = new Date("2026-01-05")
+  const end = new Date("2026-02-01")
+  const cols = buildWeeklyGanttColumnsFromCampaign(start, end) as any
+  const rows = mapStandardOohLineItemsToExpertRows(
+    [{ buyType: "package", market: "x", bursts: [{ budget: "5000", buyAmount: "250", startDate: "2026-01-05", endDate: "2026-01-25", calculatedValue: 12 }] } as any],
+    cols,
+    start,
+    end,
+  )
+  const text = JSON.stringify(rows[0])
+  assert.match(text, /"totalQty":12\b/)
+  assert.doesNotMatch(text, /:20\b/)
+})
+
+test("a change of buy type to package clears the old deliverables only with the switch on, never on Television", async () => {
+  const { readFileSync } = await import("node:fs")
+  const src = readFileSync(new URL("../useMediaChannelContainer.ts", import.meta.url), "utf8")
+  assert.match(
+    src,
+    /if \(value === "package" && !tv && cardTypesPackageQuantity\(\)\) \{[\s\S]{0,300}calculatedValue: 0/,
+  )
 })

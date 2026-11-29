@@ -18,9 +18,10 @@ const isManualQuantity = (buyType: string) => buyType === "bonus" || buyType ===
 
 /**
  * The card's deliverables for one burst. Bonus and package inclusions keep the
- * quantity entered. Every other buy type, package included (Cinema works it
- * out from budget and rate, `packageDeliverableChannelSplit`), is the budget
- * over the rate, rounded; a blank rate is 0 (the shared rule reads it as 1).
+ * quantity entered, and so does package with `card_package_quantity` on. Every
+ * other buy type, package included when the switch is off (Cinema works it out
+ * from budget and rate, `packageDeliverableChannelSplit`), is the budget over
+ * the rate, rounded; a blank rate is 0 (the shared rule reads it as 1).
  */
 export function cinemaCardDeliverables(
   burst: CinemaBurst,
