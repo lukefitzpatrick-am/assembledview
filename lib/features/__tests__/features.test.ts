@@ -615,3 +615,18 @@ test("C-434: fireflies_anchor_name_words is off by default, a server-only client
     setFeatureRowReaderForTests(null)
   }
 })
+
+test("C-405: billed_xero_by_client_month is off by default, a server-only finance switch admins toggle, no env, no marker, owned by Luke", () => {
+  const def = featureDefinition("billed_xero_by_client_month")!
+  assert.ok(def)
+  assert.equal(def.defaultOn, false)
+  assert.equal(def.envName, undefined)
+  assert.equal(def.source, "switch")
+  assert.equal(def.toggleRole, "admin")
+  assert.equal(def.area, "finance")
+  assert.equal(def.clientVisible, false)
+  assert.equal(def.requires, undefined)
+  assert.equal(def.requiresMarker, undefined)
+  assert.equal(def.owner, "Luke")
+  assert.match(def.description, /Off: as before\.$/)
+})

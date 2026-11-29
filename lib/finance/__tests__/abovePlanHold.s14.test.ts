@@ -81,6 +81,8 @@ test("a record within plan goes; a sow row goes and is never looked up", async (
   assert.deepEqual(out.held, [])
   // The billed query is the shared billed rule, scoped to the pack's media MBAs, lower-cased.
   assert.match(sent[0]!.sql, /lower\(btrim\(finance_billing_records\.mba_number\)\) IN \(\$1\)/)
+  // C-405 switch off: billed reads no client-and-month attribution.
+  assert.doesNotMatch(sent[0]!.sql, /finance_billing_records AS \(/)
   assert.deepEqual(sent[0]!.params, ["ac-001"])
   assert.deepEqual(sent[1]!.params, [11])
   // The latest reason per record stands (R2; run on Postgres in abovePlanHold.s14.db).
@@ -171,4 +173,11 @@ test("insertAbovePlanReason appends one row with who and the amount covered", as
   await insertAbovePlanReason(exec, { recordId: 11, reason: "Agreed overage", coversCents: 101, by: 7, byName: "Luke" })
   assert.match(sent[0]!.sql, /^\s*INSERT INTO billing_above_plan_reasons/)
   assert.deepEqual(sent[0]!.params, [11, "Agreed overage", 101, 7, "Luke"])
+})
+
+test("C-405: attributeByClientMonth reads billed with no-MBA Xero invoices given their client and month's MBA", async () => {
+  const { exec, sent } = fakeExec([])
+  await splitAbovePlanHolds(exec, { rows: [row({})], records, versions: [version], attributeByClientMonth: true })
+  // The scope runs on the attributed MBA (rule run on Postgres in billedSent.c405.db).
+  assert.match(sent[0]!.sql, /^\s*SELECT[\s\S]*FROM \(WITH finance_billing_records AS \([\s\S]*\),\s*scoped AS \(/)
 })
