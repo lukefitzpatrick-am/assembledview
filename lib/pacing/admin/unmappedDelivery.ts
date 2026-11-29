@@ -26,6 +26,7 @@ import {
   parseMatchLineId,
   sameNumberCandidates,
 } from "@/lib/pacing/relabel/match/rules"
+import { lineIdTokensInName, mbaTokensInText, publishedLineIdInName } from "@/lib/mediaplan/lineIdInName"
 import { isCm360Channel } from "@/lib/pacing/relabel/shared/channels"
 import { suggestedMbaFromCampaignName } from "./suggestedMbaFromCampaignName"
 import {
@@ -196,18 +197,8 @@ export function platformNameLabel(channel: string): string {
   return "line item"
 }
 
-/** MBA-shaped tokens in free text (e.g. PGAAUS015), lower case, in order. */
-export function mbaTokensInText(text: string | null | undefined): string[] {
-  const out: string[] = []
-  const re = /(?:^|[^a-z0-9])([a-z]{3,6}\d{3})(?=$|[^0-9])/gi
-  const s = String(text ?? "")
-  let m: RegExpExecArray | null
-  while ((m = re.exec(s))) {
-    const tok = m[1]!.toLowerCase()
-    if (!out.includes(tok)) out.push(tok)
-  }
-  return out
-}
+/** MBA-shaped tokens in free text (e.g. PGAAUS015), lower case, in order. Any MBA length. */
+export { mbaTokensInText }
 
 export type PublishedLookup = {
   /** Published line ids, lower case. */
@@ -224,9 +215,10 @@ export type PublishedLookup = {
 export function suggestUnmappedFix(row: RawRow, published: PublishedLookup): UnmappedSuggestion {
   const label = platformNameLabel(row.channel)
   const current = row.currentLineItemId
-  const nameId = lineIdInName(row.name) ?? lineIdInName(row.campaignName)
+  const publishedInName = publishedLineIdInName(row.name, published.lineIds) ?? publishedLineIdInName(row.campaignName, published.lineIds)
+  const nameId = publishedInName ?? lineIdInName(row.name) ?? lineIdInName(row.campaignName)
 
-  if (nameId && nameId !== current && published.lineIds.has(nameId)) {
+  if (publishedInName && publishedInName !== current) {
     return {
       kind: "relabel",
       mba: parseMatchLineId(nameId)?.mba ?? null,
@@ -307,7 +299,7 @@ export function lookupCandidates(rows: readonly RawRow[]): { lineIds: string[]; 
   const legacyMbas = new Set<string>()
   for (const row of rows) {
     const nameId = lineIdInName(row.name) ?? lineIdInName(row.campaignName)
-    if (nameId) lineIds.add(nameId)
+    for (const id of [...lineIdTokensInName(row.name), ...lineIdTokensInName(row.campaignName)]) lineIds.add(id)
     for (const t of [...mbaTokensInText(row.name), ...mbaTokensInText(row.campaignName)]) mbas.add(t)
     for (const id of [row.currentLineItemId, nameId]) {
       if (id && legacyLineIdReason(id)) legacyMbas.add(parseMatchLineId(id)!.mba)

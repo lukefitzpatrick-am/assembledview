@@ -8,7 +8,7 @@ import { roundMoney2 } from "@/lib/money/cents"
 import { normalizeDailyFactDate } from "@/lib/snowflake/normalizeDate"
 import { querySnowflake } from "@/lib/snowflake/query"
 import { PACING_FACT, SEARCH_PACING_FACT, SOCIAL_PACING_FACT } from "../shared/types"
-import { buildMatchSuggestions, classifyMatch, clientMatchTerms, parseMatchLineId, summariseMatch, type RawMatchEntity } from "./rules"
+import { buildMatchSuggestions, classifyMatch, clientMatchTerms, lineIdInName, parseMatchLineId, summariseMatch, type RawMatchEntity } from "./rules"
 import type { MatchCampaignOption, MatchClientOption, MatchPayload, MatchPlanLine } from "./types"
 import { normalizeDateToMelbourneISO } from "@/lib/dates/normalizeCampaignDateISO"
 
@@ -244,8 +244,9 @@ export function warehouseRowsToEntities(rows: WarehouseRow[], clientMbas: string
   for (const row of rows) {
     const lineItemId = String(row.LINE_ITEM_ID ?? "").trim().toLowerCase()
     const tokenMba = parseMatchLineId(lineItemId)?.mba ?? null
-    // Pulled in by campaign name, but the id says it belongs to another client's plan.
-    if (tokenMba && !own.has(tokenMba)) continue
+    const nameMba = parseMatchLineId(lineIdInName(String(row.NAME ?? "")))?.mba ?? null
+    // Pulled in by campaign name, but the id (and the name) say it belongs to another client's plan.
+    if (tokenMba && !own.has(tokenMba) && !(nameMba && own.has(nameMba))) continue
     out.push({
       channel: String(row.CHANNEL ?? ""),
       platformEntityId: String(row.PLATFORM_LINE_ITEM_ID ?? ""),
