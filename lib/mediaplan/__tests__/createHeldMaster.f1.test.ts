@@ -102,10 +102,13 @@ test("F1 create: draft restore keeps the held master's MBA number and client; th
 })
 
 test("F1: both pages map a 422 MASTER_ID_MISMATCH to the clear message, ahead of the generic text", () => {
+  // S3 batch 6: the mapping is shared (handlePlanSaveRefusal); each page passes its mode.
+  const shared = readFileSync(join(process.cwd(), "app/mediaplans/_form/savePlanResponse.ts"), "utf8")
+  const at = shared.indexOf("data.code === MASTER_ID_MISMATCH\n      ? masterIdMismatchMessage(ctx.mode)")
+  assert.ok(at >= 0, "mapping present")
+  assert.ok(at < shared.indexOf('"Postgres save failed"', at), "before the generic fallback")
   for (const [src, page] of [[create, "create"], [edit, "edit"]] as const) {
-    const at = src.indexOf(`saveResult.data.code === MASTER_ID_MISMATCH\n            ? masterIdMismatchMessage("${page}")`)
-    assert.ok(at >= 0, `${page}: mapping present`)
-    assert.ok(at < src.indexOf('"Postgres save failed"', at), `${page}: before the generic fallback`)
+    assert.match(src, new RegExp(`handlePlanSaveRefusal\\(saveResult, \\{\\n\\s+mode: "${page}"`), `${page}: passes its mode`)
   }
 })
 

@@ -228,11 +228,13 @@ describe("server publish intent + twin-page 422 wiring", () => {
   it("create and edit surface 422 MISSING_BUY_TYPE (toast + Issues panel)", () => {
     const createSrc = readFileSync(CREATE_PAGE, "utf8")
     const editSrc = readFileSync(EDIT_PAGE, "utf8")
+    assert.match(readFileSync(join(process.cwd(), "app/mediaplans/_form/savePlanResponse.ts"), "utf8"), /data\.code === MISSING_BUY_TYPE\b/)
     for (const [label, src] of [
       ["create", createSrc],
       ["edit", editSrc],
     ] as const) {
-      assert.match(src, /MISSING_BUY_TYPE/, `${label} must handle MISSING_BUY_TYPE`)
+      // S3 batch 6: the 422 is handled by the shared handlePlanSaveRefusal (savePlanResponse.ts).
+      assert.match(src, /handlePlanSaveRefusal\(saveResult, /, `${label} must handle MISSING_BUY_TYPE`)
       assert.match(src, /setMissingBuyTypeLineIds/, `${label} must mark Issues panel rows`)
       // B52: the fold is buildPlanBuilderIssues (behaviour in app/mediaplans/_form/__tests__/builderIssues).
       assert.match(src, /buildPlanBuilderIssues\(/, `${label} must build builderIssues in the shared form`)
