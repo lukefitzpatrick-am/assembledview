@@ -706,6 +706,19 @@ export const FEATURE_DEFINITIONS = [
     requires: ["codex_v2"],
   },
   {
+    key: "codex_work_views",
+    label: "Tasks: client and MBA work view",
+    description:
+      "Codex roadmap phase 1: when the Tasks list is filtered to one client or one MBA, a card above it shows that client's or MBA's recent meetings with their open actions, its plans live now or next with open task counts, and (with task links on) the tasks linked to it. Read only; counts only tasks you can see (GET /api/codex/work). Needs Tasks (Codex) on. Off: no card and the route is 404.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["codex_v2"],
+  },
+  {
     key: "codex_triage",
     label: "Tasks: triage meeting actions",
     description:

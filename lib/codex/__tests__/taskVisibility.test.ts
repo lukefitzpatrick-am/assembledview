@@ -50,6 +50,7 @@ const READERS: Record<string, ReaderEntry> = {
   "lib/codex/repo.ts#countTasksByMba": { rule: "shared", reason: "MBA counts" },
   "lib/codex/linksRepo.ts#listTasksLinkedTo": { rule: "shared", reason: "tasks linked to a client, MBA or other target (backlinks)" },
   "lib/codex/triageRepo.ts#readTriage": { rule: "shared", reason: "the Triage view of open meeting actions" },
+  "lib/codex/workViewRepo.ts#readWorkView": { rule: "shared", reason: "open action and task counts on the client and MBA work view" },
   "lib/codex/repo.ts#attachHelpGraph": { rule: "shared", reason: "a task's help parent, read only when not hidden" },
   "lib/codex/repo.ts#attachParentTitles": { rule: "shared", reason: "help parent titles on list rows, hidden parents never read" },
   "lib/codex/searchRepo.ts#buildTaskSearchSql": { rule: "shared", via: ["visible"], reason: "search; searchCodex passes taskVisibilityCondition as `visible`" },
@@ -157,11 +158,11 @@ test("every task-table read is classified, per function, and every shared read a
   assert.deepEqual(checkReaders(reads, READERS, source), [])
 })
 
-test("the allowlist: 86 readers (20 shared, 12 project, 54 exempt), and no view or function over task tables yet", () => {
+test("the allowlist: 87 readers (21 shared, 12 project, 54 exempt), and no view or function over task tables yet", () => {
   const count = (rule: string) => Object.values(READERS).filter((e) => e.rule === rule).length
   assert.deepEqual(
     { all: Object.keys(READERS).length, shared: count("shared"), project: count("project"), exempt: count("exempt") },
-    { all: 86, shared: 20, project: 12, exempt: 54 }
+    { all: 87, shared: 21, project: 12, exempt: 54 }
   )
   // A new view or set-returning function over a task table joins RELATIONS and its readers must be listed.
   assert.deepEqual(RELATIONS, [])

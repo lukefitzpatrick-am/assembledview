@@ -45,6 +45,9 @@ const InboxV2Panel = dynamic(() => import("@/components/tasks/InboxV2Panel"), {
   loading: () => <p className="text-sm text-muted-foreground">Loading…</p>,
 })
 
+/** Work view (roadmap phase 1, codex_work_views): loaded only when shown. */
+const WorkViewCard = dynamic(() => import("@/components/tasks/WorkViewCard"), { ssr: false })
+
 /** Triage tab (roadmap phase 1, codex_triage): loaded only when shown. */
 const TriagePanel = dynamic(() => import("@/components/tasks/TriagePanel"), {
   ssr: false,
@@ -507,6 +510,9 @@ export function TasksPageClient({
   const triageOn = clientFeatureOn("codex_triage")
   /** Inbox v2 (roadmap phase 1, P1-6): the For you list at the top of Inbox. */
   const inboxV2On = clientFeatureOn("codex_inbox_v2")
+  /** Work view (roadmap phase 1, P1-7): above the list when filtered to one client or MBA. */
+  const workViewsOn = clientFeatureOn("codex_work_views")
+  const workLinksOn = clientFeatureOn("codex_links")
   const [mainTab, setMainTab] = useState<
     "tasks" | "team" | "templates" | "inbox" | "projects" | "workload" | "triage"
   >(() => {
@@ -3019,6 +3025,19 @@ export function TasksPageClient({
 
         <TabsContent value="tasks" className="mt-6 space-y-6">
           <div className="mx-auto max-w-6xl space-y-6">
+          {workViewsOn && mbaFilter.trim() ? (
+            <WorkViewCard kind="mba" refValue={mbaFilter.trim()} label={mbaFilter.trim()} linksOn={workLinksOn} />
+          ) : workViewsOn && /^[1-9]\d*$/.test(clientId.trim()) ? (
+            <WorkViewCard
+              kind="client"
+              refValue={clientId.trim()}
+              label={(() => {
+                const c = clients.find((x) => String(x.id) === clientId.trim())
+                return (c ? getClientDisplayName(c) : "") || `Client ${clientId.trim()}`
+              })()}
+              linksOn={workLinksOn}
+            />
+          ) : null}
           <TaskQuickAdd
             team={teamMembers
               .filter((member) => member.active)
