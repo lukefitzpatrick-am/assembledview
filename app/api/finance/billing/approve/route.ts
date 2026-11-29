@@ -23,6 +23,8 @@ import {
   reapproveAuditOldValue,
 } from "@/lib/data/writeFinance"
 import { dollarsToCents } from "@/lib/xero/money"
+import { isMarkerApplied } from "@/lib/db/markers"
+import { APPROVED_LINES_MARKER } from "@/lib/finance/approvedPackLines"
 
 export const maxDuration = 60
 
@@ -108,6 +110,11 @@ export async function POST(request: NextRequest) {
       )
     )
     const approvedByName = currentUser.name ?? currentUser.email ?? String(currentUser.id)
+    // C-403: store the lines the hash is computed from (the first record per key, as
+    // resolveApproveGrains picks), once 0126 has run. Before it, as today.
+    const linesByKey = (await isMarkerApplied(APPROVED_LINES_MARKER))
+      ? new Map(loaded.records.toReversed().map((r) => [r.invoice_key?.trim() ?? "", r.line_items ?? []]))
+      : null
 
     let stamped: Record<string, unknown>[] = []
     if (grains.length > 0) {
@@ -133,6 +140,7 @@ export async function POST(request: NextRequest) {
                 approvedByName,
                 approvedAmountCents,
                 approvedLinesHash,
+                approvedLines: linesByKey?.get(grain.invoice_key),
                 reapprove,
               },
               tx

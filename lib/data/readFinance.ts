@@ -34,6 +34,8 @@ export function mapFinanceBillingRecordFromPostgres(
   // Compare/serve on Xano field name; keep cents for postgresKeysOnly skip of reverse.
   delete api.billed_amount_cents
   delete api.approved_amount_cents
+  // C-403: the approved line set is read only by Send to accounts (`approvedPackLines`), never served.
+  delete api.approved_lines
   return api
 }
 

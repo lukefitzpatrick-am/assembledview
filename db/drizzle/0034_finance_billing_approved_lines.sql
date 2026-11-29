@@ -1,0 +1,1 @@
+ALTER TABLE "finance_billing_records" ADD COLUMN "approved_lines" jsonb;

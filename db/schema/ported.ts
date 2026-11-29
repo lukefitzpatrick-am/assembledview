@@ -342,6 +342,8 @@ export const financeBillingRecords = pgTable(
   /** Integer cents snapshotted at approval. */
   approvedAmountCents: bigint('approved_amount_cents', { mode: "number" }),
   approvedLinesHash: text('approved_lines_hash'),
+  /** C-403 (0126): the billing lines at approval, the set the hash is computed from. NULL before 0126. */
+  approvedLines: jsonb('approved_lines'),
   /** xero_ar_invoices.xero_invoice_id of the settling invoice. Text, no FK. */
   matchedXeroInvoiceId: text('matched_xero_invoice_id'),
   matchedAt: timestamp('matched_at', { withTimezone: true, mode: "string" }),

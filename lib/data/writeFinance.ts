@@ -218,6 +218,12 @@ export type SetFinanceBillingRecordApprovedInput = {
   approvedByName: string
   approvedAmountCents: number
   approvedLinesHash: string
+  /**
+   * C-403: the line set the hash is computed from. Pass it only once the
+   * marker 0126_finance_billing_approved_lines exists; omitted, the column is
+   * not touched (before 0126 it does not exist).
+   */
+  approvedLines?: unknown[]
   reapprove?: boolean
 }
 
@@ -565,6 +571,7 @@ export async function setFinanceBillingRecordApproved(
         approved_by_name = ${input.approvedByName},
         approved_amount_cents = ${input.approvedAmountCents},
         approved_lines_hash = ${input.approvedLinesHash},
+        ${input.approvedLines ? sql`approved_lines = ${JSON.stringify(input.approvedLines)}::jsonb,` : sql``}
         updated_at = now()
       WHERE invoice_key = ${input.invoiceKey}
         AND invoice_key NOT LIKE 'xero:%'
@@ -962,6 +969,7 @@ export async function materialiseAndApproveFinanceBillingRecord(
     approvedByName: string
     approvedAmountCents: number
     approvedLinesHash: string
+    approvedLines?: unknown[]
     reapprove?: boolean
   },
   executor?: FinanceExecutor
@@ -975,6 +983,7 @@ export async function materialiseAndApproveFinanceBillingRecord(
         approvedByName: input.approvedByName,
         approvedAmountCents: input.approvedAmountCents,
         approvedLinesHash: input.approvedLinesHash,
+        approvedLines: input.approvedLines,
         reapprove: input.reapprove,
       },
       tx
