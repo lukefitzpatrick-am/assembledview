@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label"
 import { SlideOver } from "@/components/ui/SlideOver"
 import { useToast } from "@/components/ui/use-toast"
 import { openAvaChat } from "@/lib/assistantBridge"
+import { useCloseOnAvaOpen } from "@/hooks/useCloseOnAvaOpen"
 import { getClientDisplayName } from "@/lib/clients/slug"
 import type { TeamMember } from "@/lib/codex/types"
 import { cn } from "@/lib/utils"
@@ -159,6 +160,8 @@ export function CreativeAdminLanding({ codexEnabled, containedWrites = false }: 
   const { toast } = useToast()
   const [panel, setPanel] = useState<TileId | null>(null)
   const [showUpload, setShowUpload] = useState(false)
+  // C-349: Open Ask Ava closes the search slide-over before AVA opens.
+  useCloseOnAvaOpen(panel != null, () => setPanel(null))
 
   const [clients, setClients] = useState<ClientRow[]>([])
   const [plans, setPlans] = useState<MediaPlanRow[]>([])
@@ -319,7 +322,6 @@ export function CreativeAdminLanding({ codexEnabled, containedWrites = false }: 
     openAvaChat({
       message: buildSearchAdPrompt(clientName, selectedCampaignLabel, mbaNumber),
     })
-    setPanel(null)
   }
 
   const handleOpenCodexTask = () => {

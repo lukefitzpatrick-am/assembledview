@@ -12,6 +12,7 @@ import {
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { openAvaChat, setAssistantContext } from "@/lib/assistantBridge"
+import { useCloseOnAvaOpen } from "@/hooks/useCloseOnAvaOpen"
 import type { CampaignDetailPayload } from "@/lib/pacing/detail/types"
 import { scenarioLinesFromDetail } from "@/lib/pacing/scenario/fromLineCard"
 import type { SavedScenario } from "@/lib/pacing/scenario/savedScenarios"
@@ -86,6 +87,8 @@ export function ScenarioPlannerProvider({ children }: { children: ReactNode }) {
     setError(null)
     setPreset(null)
   }, [])
+  // C-349: Draft a note closes the planner before AVA opens.
+  useCloseOnAvaOpen(mba != null, close)
 
   const open = useCallback((nextMba: string, opts?: ScenarioPlannerOpenOptions) => {
     const mbaNumber = nextMba.trim()

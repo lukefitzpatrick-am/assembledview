@@ -40,6 +40,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { CampaignAskHelpDialog } from "./CampaignAskHelpDialog"
+import { useCloseOnAvaOpen } from "@/hooks/useCloseOnAvaOpen"
 import { clientFeatureOn } from "@/lib/features/client"
 import { buildTasksComposeHref } from "@/lib/codex/composeLink"
 import { CampaignBurstsTab } from "./CampaignBurstsTab"
@@ -167,6 +168,8 @@ export function CampaignDetailModal({
   canRelabel?: boolean
 }) {
   const planner = useScenarioPlanner()
+  // C-349: Write commentary / Ask AVA close this window first (AVA sits under windows).
+  useCloseOnAvaOpen(true, onClose)
   const [tab, setTab] = useState<TabKey>("overview")
   const [metric, setMetric] = useState<CampaignDetailMetric>("spend")
   const [lineFilter, setLineFilter] = useState("all")

@@ -3,6 +3,7 @@
 import { ClientMark } from "@/components/brand/EntityMark"
 import { ClientBrainPanel } from "@/components/dashboard/ClientBrainPanel"
 import { SlideOver } from "@/components/ui/SlideOver"
+import { useCloseOnAvaOpen } from "@/hooks/useCloseOnAvaOpen"
 
 export interface ClientBrainSlideOverProps {
   open: boolean
@@ -20,6 +21,8 @@ export function ClientBrainSlideOver({
   clientRecord,
   brandColour,
 }: ClientBrainSlideOverProps) {
+  // C-349: Create Client Brain closes this slide-over before AVA opens.
+  useCloseOnAvaOpen(open, () => onOpenChange(false))
   return (
     <SlideOver
       open={open}

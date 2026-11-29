@@ -92,14 +92,32 @@ export function clearAssistantContext() {
   delete (window as any)[GLOBAL_KEY]
 }
 
+/** Close callbacks of open windows that hold an "open AVA" button (C-349). */
+const avaHostWindowClosers = new Set<() => void>()
+
+/**
+ * C-349: AVA (`z-assistant` 50) sits under windows (`z-modal` 60 and up), so a
+ * dialog, sheet or slide-over that holds an "open AVA" button registers its
+ * close while open. `openAvaChat` closes every registered window first.
+ * Returns the unregister function. Use `useCloseOnAvaOpen` from components.
+ */
+export function registerAvaHostWindow(close: () => void): () => void {
+  avaHostWindowClosers.add(close)
+  return () => {
+    avaHostWindowClosers.delete(close)
+  }
+}
+
 /**
  * Open the Ava chat widget and send a visible first user message.
+ * Closes any registered host window first (C-349).
  * ChatWidget subscribes via `subscribeAvaChatOpen`.
  */
 export function openAvaChat(detail: OpenAvaChatDetail) {
   if (typeof window === "undefined") return
   const message = detail?.message?.trim()
   if (!message) return
+  for (const close of [...avaHostWindowClosers]) close()
   window.dispatchEvent(
     new CustomEvent(OPEN_CHAT_EVENT, {
       detail: { message } satisfies OpenAvaChatDetail,
