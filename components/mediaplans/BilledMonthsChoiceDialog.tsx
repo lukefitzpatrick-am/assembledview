@@ -99,8 +99,8 @@ export function BilledMonthsChoiceHost() {
             <span>
               <span className="font-medium">Keep billed rows</span>
               <span id="billed-months-keep-help" className="block text-muted-foreground">
-                The invoiced months stay exactly as billed. This version&apos;s changes to them do not reach billing.
-                Other months follow this version.
+                The invoiced months stay exactly as billed. The difference to each line&apos;s total moves to its next
+                open month, so every line still bills its total once.
               </span>
             </span>
           </label>

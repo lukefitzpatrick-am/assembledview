@@ -9,7 +9,10 @@ import { isFinancePeriodsLockEnforced } from "@/lib/finance/periods/flag"
 import { RECORD_XERO_STATUS_SQL } from "@/lib/finance/revisions/loadRevisionContext"
 import { rowsOf } from "@/lib/xero/dbRows"
 
-import { invoicedMonths, type BillingCell, type InvoicedMonth } from "./billedMonths"
+import { monthLockReasons } from "@/lib/finance/revisions/resolveMonthLocks"
+import type { MonthKey } from "@/lib/finance/revisions/types"
+
+import { invoicedMonthsFromLocks, type BillingCell, type InvoicedMonth } from "./billedMonths"
 
 export type BilledMonthsExec = { execute: (q: SQL) => Promise<unknown> }
 
@@ -25,11 +28,15 @@ export type BilledMonthsBase = {
 type Rec = Record<string, unknown>
 const str = (v: unknown) => (v == null ? null : String(v))
 
-/** The published tip (pointer and stamp), its billing rows, and the MBA's invoiced months. */
+/**
+ * The published tip (pointer and stamp), its billing rows, the MBA's invoiced
+ * months, and every month a finance record or closed period locks (approved
+ * included): a V48 carry never lands in those.
+ */
 export async function loadBilledMonthsBase(
   exec: BilledMonthsExec,
   args: { mbaNumber: string },
-): Promise<{ base: BilledMonthsBase | null; invoiced: InvoicedMonth[] }> {
+): Promise<{ base: BilledMonthsBase | null; invoiced: InvoicedMonth[]; lockedMonths: MonthKey[] }> {
   const mba = String(args.mbaNumber ?? "").trim()
   const tip = rowsOf<Rec>(
     await exec.execute(sql`
@@ -40,7 +47,7 @@ export async function loadBilledMonthsBase(
       LIMIT 1
     `),
   )[0]
-  if (!tip) return { base: null, invoiced: [] }
+  if (!tip) return { base: null, invoiced: [], lockedMonths: [] }
 
   const records = rowsOf<Rec>(
     await exec.execute(sql`
@@ -68,8 +75,10 @@ export async function loadBilledMonthsBase(
         status: String(p.status),
       }))
     : []
-  const invoiced = invoicedMonths({ mbaNumber: mba, records, periods, financePeriodsLockEnforced: enforced })
-  if (invoiced.length === 0) return { base: null, invoiced }
+  const locks = monthLockReasons({ mbaNumber: mba, records, periods, financePeriodsLockEnforced: enforced })
+  const invoiced = invoicedMonthsFromLocks([...locks].map(([month, reasons]) => ({ month, reasons })))
+  const lockedMonths = [...locks.keys()].sort()
+  if (invoiced.length === 0) return { base: null, invoiced, lockedMonths }
 
   const versionId = Number(tip.id)
   const rows = rowsOf<Rec>(
@@ -85,5 +94,5 @@ export async function loadBilledMonthsBase(
     amountCents: Number(r.amount_cents) || 0,
     source: r.source === "override" ? ("override" as const) : ("computed" as const),
   }))
-  return { base: { versionId, schedule: tip.schedule ?? null, rows }, invoiced }
+  return { base: { versionId, schedule: tip.schedule ?? null, rows }, invoiced, lockedMonths }
 }

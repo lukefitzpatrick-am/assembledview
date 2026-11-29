@@ -1,6 +1,6 @@
 # V48 keep as a true-up carry, and M3 Q1 override rewrites
 
-Status: DESIGN, not built. Luke accepted V48 A and M3 Q1 A on 29 Nov 2026. Both wait on a scratch Postgres for the database-backed tests (`BILLED_MONTHS_IT_DATABASE_URL`, `DATABASE_URL`) and, for V48, the finance check with Andrew's team (N6).
+Status: BUILT (29 Nov 2026), tested on a local scratch Postgres (schema pushed from `db/schema`). V48 waits on the finance check with Andrew's team (N6) before `billed_months_choice` goes on. Built differences from this design: open months are campaign months that are not invoiced, not locked by any finance record (approved included) and not past; a change to ad serving in an invoiced month is refused (C-439); an invoiced month billed as one campaign row is refused; on a partial MBA a changed invoiced month outside the selection, or a carried line that also bills outside it, is refused (C-324); an existing override keeps its reason; the carry is checked against true-up locks; M3 Q1 rewrites rows only when fees are known (snapshot or client row).
 
 ## V48 A: keep works like the true-up carry
 

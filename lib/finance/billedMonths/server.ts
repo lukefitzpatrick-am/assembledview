@@ -10,11 +10,13 @@ import { sql } from "drizzle-orm"
 import { rowsOf } from "@/lib/xero/dbRows"
 
 import { billingCellsOf, checkBilledMonths, type BillingCell } from "./billedMonths"
-import { decideBilledMonths, type BilledMonthsChoice, type BilledMonthsDecision } from "./choice"
+import type { MonthKey } from "@/lib/finance/revisions/types"
+
+import { decideBilledMonths, type BilledMonthsCheck, type BilledMonthsChoice, type BilledMonthsDecision } from "./choice"
 import { loadBilledMonthsBase, type BilledMonthsBase, type BilledMonthsExec } from "./load"
 
 /** What the tip bills: its blob read back, else (no readable blob rows) its stored rows. */
-function baseCells(base: BilledMonthsBase): BillingCell[] {
+export function baseCells(base: BilledMonthsBase): BillingCell[] {
   const fromBlob = billingCellsOf(base.schedule)
   return fromBlob && fromBlob.length > 0 ? fromBlob : base.rows
 }
@@ -32,10 +34,10 @@ export async function billedMonthsGate(
     choice: BilledMonthsChoice | null | undefined
     choiceAllowed: boolean
   },
-): Promise<{ decision: BilledMonthsDecision; base: BilledMonthsBase | null }> {
-  if (!args.on) return { decision: { kind: "go" }, base: null }
-  const { base, invoiced } = await loadBilledMonthsBase(exec, { mbaNumber: args.mbaNumber })
-  if (!base) return { decision: { kind: "go" }, base: null }
+): Promise<{ decision: BilledMonthsDecision; base: BilledMonthsBase | null; check: BilledMonthsCheck | null; lockedMonths: MonthKey[] }> {
+  if (!args.on) return { decision: { kind: "go" }, base: null, check: null, lockedMonths: [] }
+  const { base, invoiced, lockedMonths } = await loadBilledMonthsBase(exec, { mbaNumber: args.mbaNumber })
+  if (!base) return { decision: { kind: "go" }, base: null, check: null, lockedMonths }
   const check = checkBilledMonths({
     invoiced,
     base: baseCells(base),
@@ -44,6 +46,8 @@ export async function billedMonthsGate(
   return {
     decision: decideBilledMonths({ on: true, check, choice: args.choice, choiceAllowed: args.choiceAllowed }),
     base,
+    check,
+    lockedMonths,
   }
 }
 
