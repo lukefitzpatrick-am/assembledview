@@ -223,7 +223,9 @@ export class MyHoursClient {
   async createTimeLog(
     input: CreateMyHoursTimeLogInput
   ): Promise<MyHoursTimeLog> {
-    const raw = await this.requestJson("POST", "/TimeLogs", input)
+    // C-48: a 5xx can come after MyHours created the log, so a retry could
+    // write it twice. Only a 429 (not processed) is retried here.
+    const raw = await this.requestJson("POST", "/TimeLogs", input, false)
     return raw as MyHoursTimeLog
   }
 
@@ -258,7 +260,8 @@ export class MyHoursClient {
   private async requestJson(
     method: string,
     path: string,
-    body?: unknown
+    body?: unknown,
+    retryServerErrors = true
   ): Promise<unknown> {
     const url = path.startsWith("http")
       ? path
@@ -293,7 +296,7 @@ export class MyHoursClient {
       }
 
       const bodyText = await res.text().catch(() => "")
-      const retryable = res.status === 429 || res.status >= 500
+      const retryable = res.status === 429 || (retryServerErrors && res.status >= 500)
       if (!retryable || attempt > this.maxRetries) {
         throw new MyHoursHttpError(
           `MyHours ${method} ${path} failed: ${res.status}`,
