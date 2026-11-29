@@ -273,6 +273,18 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "card_package_quantity",
+    label: "Package quantity on the card",
+    description:
+      "S3 (C-168 (a), C-301). A package line's card shows its quantity as a box the planner types into, on every channel except Television (which keeps its TARPs field), and saves it as the burst's deliverables (bursts[].calculatedValue, no change to the saved shape). OOH and Cinema then keep the typed quantity when the card's budget, rate or fee changes, instead of working package out as budget over rate. The publish check's package rule reads the same value, so a package burst with a budget and no quantity can now be fixed on the card. Off: the card shows the quantity read-only, and OOH and Cinema work package out from budget and rate, as before. Nothing needs to be true first.",
+    area: "planning",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "publisher_guard",
     label: "Publisher guard on publish",
     description:
