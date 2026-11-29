@@ -91,6 +91,7 @@ import { Table, TableBody, TableCell, TableHeader, TableRow, TableHead, TableFoo
 import { toast } from "@/components/ui/use-toast"
 import { useConfirm } from "@/hooks/use-confirm"
 import { overBudgetQuestion } from "@/app/mediaplans/_form/overBudgetQuestion"
+import { usePlanChannels } from "@/app/mediaplans/_form/usePlanChannels"
 import { SavingModal, type SaveStatusItem } from "@/components/ui/saving-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { MediaPlanLoadModal } from "@/components/mediaplans/MediaPlanLoadModal"
@@ -508,6 +509,7 @@ import {
 } from "@/app/mediaplans/_form/planFormChrome"
 import {
   loadedLinesByBillingKey,
+  PLAN_CHANNEL_FORM_FLAG,
   mediaKeyMap,
   planBurstOverlapLines,
   planFeeSeedConfigs,
@@ -939,30 +941,6 @@ type MediaLineItemSaveSnapshots = {
 
 // Media key map for billing schedule
 
-function setIfChanged<T>(setter: Dispatch<SetStateAction<T>>, next: T): boolean {
-  let didChange = false
-  setter((prev) => {
-    if (Object.is(prev, next)) return prev
-    // Primitives / null: strict equality is enough.
-    if (prev === null || next === null || typeof prev !== "object" || typeof next !== "object") {
-      if (prev === next) return prev
-      didChange = true
-      return next
-    }
-    // Deep compare once (avoid the old double-stringify on every call path
-    // when references already match via Object.is above).
-    try {
-      if (JSON.stringify(prev) === JSON.stringify(next)) return prev
-    } catch {
-      didChange = true
-      return next
-    }
-    didChange = true
-    return next
-  })
-  return didChange
-}
-
 // Budgets sized to measured Xano fan-out (HAR: healthy channel GETs land at 22–35s).
 const LINE_ITEM_TIMEOUT_INITIAL_MS = 45_000
 const LINE_ITEM_TIMEOUT_AUTO_RETRY_MS = 90_000
@@ -1127,27 +1105,18 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     setIfDefined(clientData.adservaudio, setAdServAudio)
   }, [])
 
-  const [searchTotal, setSearchTotal] = useState(0)
-  const [socialMediaTotal, setSocialMediaTotal] = useState<number>(0)
+  // Per-channel totals, bursts and line items (S3 batch 3, shared with create).
+  const channels = usePlanChannels({
+    totalChanged: () => markPassiveChannelChange(),
+    itemsChanged: (key) => (key === "production" ? markPassiveChannelChange() : markUnsavedChanges()),
+    mediaLinesReported: (key, changed) => {
+      const flag = PLAN_CHANNEL_FORM_FLAG[key]
+      const alreadySettled = channelHydrationSettledRef.current[flag] === true
+      markChannelHydrationSettled(flag)
+      if (changed && alreadySettled) markPassiveChannelChange()
+    },
+  })
   // Total state variables for all media types (matching create page pattern)
-  const [televisionTotal, setTelevisionTotal] = useState(0)
-  const [radioTotal, setRadioTotal] = useState(0)
-  const [newspaperTotal, setNewspaperTotal] = useState(0)
-  const [magazinesTotal, setMagazinesTotal] = useState(0)
-  const [oohTotal, setOohTotal] = useState(0)
-  const [cinemaTotal, setCinemaTotal] = useState(0)
-  const [digiDisplayTotal, setDigiDisplayTotal] = useState(0)
-  const [digiAudioTotal, setDigiAudioTotal] = useState(0)
-  const [digiVideoTotal, setDigiVideoTotal] = useState(0)
-  const [bvodTotal, setBvodTotal] = useState(0)
-  const [integrationTotal, setIntegrationTotal] = useState(0)
-  const [productionTotal, setProductionTotal] = useState(0)
-  const [progDisplayTotal, setProgDisplayTotal] = useState(0)
-  const [progVideoTotal, setProgVideoTotal] = useState(0)
-  const [progBvodTotal, setProgBvodTotal] = useState(0)
-  const [progAudioTotal, setProgAudioTotal] = useState(0)
-  const [progOohTotal, setProgOohTotal] = useState(0)
-  const [influencersTotal, setInfluencersTotal] = useState(0)
 
   /**
    * Billing preserved-state model:
@@ -1170,27 +1139,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const [burstsData, setBurstsData] = useState<any[]>([])
   const [investmentPerMonthByChannel, setInvestmentPerMonthByChannel] = useState<Record<string, any[]>>({})
   const investmentPerMonthByChannelRef = useRef(investmentPerMonthByChannel)
-  const [searchBursts, setSearchBursts] = useState<any[]>([])
-  const [socialMediaBursts, setSocialMediaBursts] = useState<any[]>([])
   // Burst state variables for all media types (matching create page pattern)
-  const [televisionBursts, setTelevisionBursts] = useState<any[]>([])
-  const [radioBursts, setRadioBursts] = useState<any[]>([])
-  const [newspaperBursts, setNewspaperBursts] = useState<any[]>([])
-  const [magazinesBursts, setMagazinesBursts] = useState<any[]>([])
-  const [oohBursts, setOohBursts] = useState<any[]>([])
-  const [cinemaBursts, setCinemaBursts] = useState<any[]>([])
-  const [digiDisplayBursts, setDigiDisplayBursts] = useState<any[]>([])
-  const [digiAudioBursts, setDigiAudioBursts] = useState<any[]>([])
-  const [digiVideoBursts, setDigiVideoBursts] = useState<any[]>([])
-  const [bvodBursts, setBvodBursts] = useState<any[]>([])
-  const [integrationBursts, setIntegrationBursts] = useState<any[]>([])
-  const [productionBursts, setProductionBursts] = useState<any[]>([])
-  const [progDisplayBursts, setProgDisplayBursts] = useState<any[]>([])
-  const [progVideoBursts, setProgVideoBursts] = useState<any[]>([])
-  const [progBvodBursts, setProgBvodBursts] = useState<any[]>([])
-  const [progAudioBursts, setProgAudioBursts] = useState<any[]>([])
-  const [progOohBursts, setProgOohBursts] = useState<any[]>([])
-  const [influencersBursts, setInfluencersBursts] = useState<any[]>([])
   const [isManualBilling, setIsManualBilling] = useState(false)
   /** Synchronous read inside `calculateBillingSchedule` / billing append timeouts (state can lag one frame). */
   const isManualBillingRef = useRef(false)
@@ -1405,27 +1354,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const [modalTitle, setModalTitle] = useState("")
   const [modalOutcome, setModalOutcome] = useState("")
   const [modalLoading, setModalLoading] = useState(false)
-  const [searchFeeTotal, setSearchFeeTotal] = useState(0)
-  const [socialMediaFeeTotal, setSocialMediaFeeTotal] = useState(0)
   // Fee total state variables for all media types (matching create page pattern)
-  const [televisionFeeTotal, setTelevisionFeeTotal] = useState(0)
-  const [radioFeeTotal, setRadioFeeTotal] = useState(0)
-  const [newspaperFeeTotal, setNewspaperFeeTotal] = useState(0)
-  const [magazinesFeeTotal, setMagazinesFeeTotal] = useState(0)
-  const [oohFeeTotal, setOohFeeTotal] = useState(0)
-  const [cinemaFeeTotal, setCinemaFeeTotal] = useState(0)
-  const [digiDisplayFeeTotal, setDigiDisplayFeeTotal] = useState(0)
-  const [digiAudioFeeTotal, setDigiAudioFeeTotal] = useState(0)
-  const [digiVideoFeeTotal, setDigiVideoFeeTotal] = useState(0)
-  const [bvodFeeTotal, setBvodFeeTotal] = useState(0)
-  const [integrationFeeTotal, setIntegrationFeeTotal] = useState(0)
-  const [productionFeeTotal, setProductionFeeTotal] = useState(0)
-  const [progDisplayFeeTotal, setProgDisplayFeeTotal] = useState(0)
-  const [progVideoFeeTotal, setProgVideoFeeTotal] = useState(0)
-  const [progBvodFeeTotal, setProgBvodFeeTotal] = useState(0)
-  const [progAudioFeeTotal, setProgAudioFeeTotal] = useState(0)
-  const [progOohFeeTotal, setProgOohFeeTotal] = useState(0)
-  const [influencersFeeTotal, setInfluencersFeeTotal] = useState(0)
   const [totalInvestment, setTotalInvestment] = useState(0)
   const mbaCurrencyFormatter = useMemo(
     () =>
@@ -1492,25 +1421,6 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const [influencersLineItems, setInfluencersLineItems] = useState<any[]>([])
 
   // State for LineItem[] arrays (for Excel generation)
-  const [searchItems, setSearchItems] = useState<LineItem[]>([])
-  const [socialMediaItems, setSocialMediaItems] = useState<LineItem[]>([])
-  const [televisionItems, setTelevisionItems] = useState<LineItem[]>([])
-  const [radioItems, setRadioItems] = useState<LineItem[]>([])
-  const [newspaperItems, setNewspaperItems] = useState<LineItem[]>([])
-  const [magazinesItems, setMagazinesItems] = useState<LineItem[]>([])
-  const [oohItems, setOohItems] = useState<LineItem[]>([])
-  const [cinemaItems, setCinemaItems] = useState<LineItem[]>([])
-  const [digiDisplayItems, setDigiDisplayItems] = useState<LineItem[]>([])
-  const [digiAudioItems, setDigiAudioItems] = useState<LineItem[]>([])
-  const [digiVideoItems, setDigiVideoItems] = useState<LineItem[]>([])
-  const [bvodItems, setBvodItems] = useState<LineItem[]>([])
-  const [integrationItems, setIntegrationItems] = useState<LineItem[]>([])
-  const [influencersItems, setInfluencersItems] = useState<LineItem[]>([])
-  const [progDisplayItems, setProgDisplayItems] = useState<LineItem[]>([])
-  const [progVideoItems, setProgVideoItems] = useState<LineItem[]>([])
-  const [progBvodItems, setProgBvodItems] = useState<LineItem[]>([])
-  const [progAudioItems, setProgAudioItems] = useState<LineItem[]>([])
-  const [progOohItems, setProgOohItems] = useState<LineItem[]>([])
 
   // --- KPI state (Stage 2) ---
   const [kpiRows, setKpiRows] = useState<ResolvedKPIRow[]>([])
@@ -1524,19 +1434,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const kpiRowsRef = useRef<ResolvedKPIRow[]>([])
 
   // State for transformed line items (for onMediaLineItemsChange callbacks)
-  const [televisionMediaLineItems, setTelevisionMediaLineItems] = useState<any[]>([])
-  const [radioMediaLineItems, setRadioMediaLineItems] = useState<any[]>([])
-  const [newspaperMediaLineItems, setNewspaperMediaLineItems] = useState<any[]>([])
-  const [magazinesMediaLineItems, setMagazinesMediaLineItems] = useState<any[]>([])
-  const [oohMediaLineItems, setOohMediaLineItems] = useState<any[]>([])
-  const [cinemaMediaLineItems, setCinemaMediaLineItems] = useState<any[]>([])
-  const [digiDisplayMediaLineItems, setDigiDisplayMediaLineItems] = useState<any[]>([])
-  const [digiAudioMediaLineItems, setDigiAudioMediaLineItems] = useState<any[]>([])
-  const [digiVideoMediaLineItems, setDigiVideoMediaLineItems] = useState<any[]>([])
-  const [bvodMediaLineItems, setBvodMediaLineItems] = useState<any[]>([])
-  const [integrationMediaLineItems, setIntegrationMediaLineItems] = useState<any[]>([])
   const [productionLineItems, setProductionLineItems] = useState<any[]>([])
-  const [productionMediaLineItems, setProductionMediaLineItems] = useState<any[]>([])
   // B35 (MB-40): the lines as loaded, before the editor renumbers them, so an old
   // no-code or production billing id pairs with a current id only when they prove
   // its number. Read through a ref so the billing merges don't re-run on it.
@@ -1605,15 +1503,6 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     }),
     []
   )
-  const [productionItems, setProductionItems] = useState<LineItem[]>([])
-  const [searchMediaLineItems, setSearchMediaLineItems] = useState<any[]>([])
-  const [socialMediaMediaLineItems, setSocialMediaMediaLineItems] = useState<any[]>([])
-  const [progDisplayMediaLineItems, setProgDisplayMediaLineItems] = useState<any[]>([])
-  const [progVideoMediaLineItems, setProgVideoMediaLineItems] = useState<any[]>([])
-  const [progBvodMediaLineItems, setProgBvodMediaLineItems] = useState<any[]>([])
-  const [progAudioMediaLineItems, setProgAudioMediaLineItems] = useState<any[]>([])
-  const [progOohMediaLineItems, setProgOohMediaLineItems] = useState<any[]>([])
-  const [influencersMediaLineItems, setInfluencersMediaLineItems] = useState<any[]>([])
   const [dateWarning, setDateWarning] = useState<{
     hasViolation: boolean
     offendingCount: number
@@ -1632,7 +1521,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       digiVideoLineItems.length +
       bvodLineItems.length +
       integrationLineItems.length +
-      productionMediaLineItems.length +
+      channels.production.mediaLineItems.length +
       searchLineItems.length +
       socialMediaLineItems.length +
       progDisplayLineItems.length +
@@ -1654,7 +1543,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     digiVideoLineItems,
     bvodLineItems,
     integrationLineItems,
-    productionMediaLineItems,
+    channels.production.mediaLineItems,
     searchLineItems,
     socialMediaLineItems,
     progDisplayLineItems,
@@ -1716,26 +1605,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   /** True when any included line item maps to a publisher billing via Advertising Associates (same inputs as save-time AA upload check). */
   const hasAdvertisingAssociatesBilling = useMemo(() => {
     const mediaItems: MediaItems = {
-      search: searchItems,
-      socialMedia: socialMediaItems,
-      digiAudio: digiAudioItems,
-      digiDisplay: digiDisplayItems,
-      digiVideo: digiVideoItems,
-      bvod: bvodItems,
-      progDisplay: progDisplayItems,
-      progVideo: progVideoItems,
-      progBvod: progBvodItems,
-      progOoh: progOohItems,
-      progAudio: progAudioItems,
-      newspaper: newspaperItems,
-      magazines: magazinesItems,
-      television: televisionItems,
-      radio: radioItems,
-      ooh: oohItems,
-      cinema: cinemaItems,
-      integration: integrationItems,
-      influencers: influencersItems,
-      production: productionItems,
+      search: channels.search.items,
+      socialMedia: channels.socialMedia.items,
+      digiAudio: channels.digiAudio.items,
+      digiDisplay: channels.digiDisplay.items,
+      digiVideo: channels.digiVideo.items,
+      bvod: channels.bvod.items,
+      progDisplay: channels.progDisplay.items,
+      progVideo: channels.progVideo.items,
+      progBvod: channels.progBvod.items,
+      progOoh: channels.progOoh.items,
+      progAudio: channels.progAudio.items,
+      newspaper: channels.newspaper.items,
+      magazines: channels.magazines.items,
+      television: channels.television.items,
+      radio: channels.radio.items,
+      ooh: channels.ooh.items,
+      cinema: channels.cinema.items,
+      integration: channels.integration.items,
+      influencers: channels.influencers.items,
+      production: channels.production.items,
     }
     return planHasAdvertisingAssociatesLineItem(
       mediaItems,
@@ -1743,26 +1632,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       shouldIncludeMediaPlanLineItem,
     )
   }, [
-    searchItems,
-    socialMediaItems,
-    digiAudioItems,
-    digiDisplayItems,
-    digiVideoItems,
-    bvodItems,
-    progDisplayItems,
-    progVideoItems,
-    progBvodItems,
-    progOohItems,
-    progAudioItems,
-    newspaperItems,
-    magazinesItems,
-    televisionItems,
-    radioItems,
-    oohItems,
-    cinemaItems,
-    integrationItems,
-    influencersItems,
-    productionItems,
+    channels.search.items,
+    channels.socialMedia.items,
+    channels.digiAudio.items,
+    channels.digiDisplay.items,
+    channels.digiVideo.items,
+    channels.bvod.items,
+    channels.progDisplay.items,
+    channels.progVideo.items,
+    channels.progBvod.items,
+    channels.progOoh.items,
+    channels.progAudio.items,
+    channels.newspaper.items,
+    channels.magazines.items,
+    channels.television.items,
+    channels.radio.items,
+    channels.ooh.items,
+    channels.cinema.items,
+    channels.integration.items,
+    channels.influencers.items,
+    channels.production.items,
     billingPublishers,
   ])
 
@@ -1938,26 +1827,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
 
       const resolved = resolveAllKPIs({
         mediaItemsByType: buildKpiLineItemsByMediaType({
-          search: { media: searchMediaLineItems, export: searchItems },
-          socialMedia: { media: socialMediaMediaLineItems, export: socialMediaItems },
-          progDisplay: { media: progDisplayMediaLineItems, export: progDisplayItems },
-          progVideo: { media: progVideoMediaLineItems, export: progVideoItems },
-          progBvod: { media: progBvodMediaLineItems, export: progBvodItems },
-          progAudio: { media: progAudioMediaLineItems, export: progAudioItems },
-          progOoh: { media: progOohMediaLineItems, export: progOohItems },
-          digiDisplay: { media: digiDisplayMediaLineItems, export: digiDisplayItems },
-          digiAudio: { media: digiAudioMediaLineItems, export: digiAudioItems },
-          digiVideo: { media: digiVideoMediaLineItems, export: digiVideoItems },
-          bvod: { media: bvodMediaLineItems, export: bvodItems },
-          integration: { media: integrationMediaLineItems, export: integrationItems },
-          television: { media: televisionMediaLineItems, export: televisionItems },
-          radio: { media: radioMediaLineItems, export: radioItems },
-          newspaper: { media: newspaperMediaLineItems, export: newspaperItems },
-          magazines: { media: magazinesMediaLineItems, export: magazinesItems },
-          ooh: { media: oohMediaLineItems, export: oohItems },
-          cinema: { media: cinemaMediaLineItems, export: cinemaItems },
-          influencers: { media: influencersMediaLineItems, export: influencersItems },
-          production: { media: productionMediaLineItems, export: productionItems },
+          search: { media: channels.search.mediaLineItems, export: channels.search.items },
+          socialMedia: { media: channels.socialMedia.mediaLineItems, export: channels.socialMedia.items },
+          progDisplay: { media: channels.progDisplay.mediaLineItems, export: channels.progDisplay.items },
+          progVideo: { media: channels.progVideo.mediaLineItems, export: channels.progVideo.items },
+          progBvod: { media: channels.progBvod.mediaLineItems, export: channels.progBvod.items },
+          progAudio: { media: channels.progAudio.mediaLineItems, export: channels.progAudio.items },
+          progOoh: { media: channels.progOoh.mediaLineItems, export: channels.progOoh.items },
+          digiDisplay: { media: channels.digiDisplay.mediaLineItems, export: channels.digiDisplay.items },
+          digiAudio: { media: channels.digiAudio.mediaLineItems, export: channels.digiAudio.items },
+          digiVideo: { media: channels.digiVideo.mediaLineItems, export: channels.digiVideo.items },
+          bvod: { media: channels.bvod.mediaLineItems, export: channels.bvod.items },
+          integration: { media: channels.integration.mediaLineItems, export: channels.integration.items },
+          television: { media: channels.television.mediaLineItems, export: channels.television.items },
+          radio: { media: channels.radio.mediaLineItems, export: channels.radio.items },
+          newspaper: { media: channels.newspaper.mediaLineItems, export: channels.newspaper.items },
+          magazines: { media: channels.magazines.mediaLineItems, export: channels.magazines.items },
+          ooh: { media: channels.ooh.mediaLineItems, export: channels.ooh.items },
+          cinema: { media: channels.cinema.mediaLineItems, export: channels.cinema.items },
+          influencers: { media: channels.influencers.mediaLineItems, export: channels.influencers.items },
+          production: { media: channels.production.mediaLineItems, export: channels.production.items },
         }),
         clientName: fv.mp_clientname,
         mbaNumber: fv.mbanumber ?? mbaNumber ?? "",
@@ -1975,46 +1864,46 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       if (kpiRebuildTimerRef.current) clearTimeout(kpiRebuildTimerRef.current)
     }
   }, [
-    searchMediaLineItems,
-    searchItems,
-    socialMediaMediaLineItems,
-    socialMediaItems,
-    progDisplayMediaLineItems,
-    progDisplayItems,
-    progVideoMediaLineItems,
-    progVideoItems,
-    progBvodMediaLineItems,
-    progBvodItems,
-    progAudioMediaLineItems,
-    progAudioItems,
-    progOohMediaLineItems,
-    progOohItems,
-    digiDisplayMediaLineItems,
-    digiDisplayItems,
-    digiAudioMediaLineItems,
-    digiAudioItems,
-    digiVideoMediaLineItems,
-    digiVideoItems,
-    bvodMediaLineItems,
-    bvodItems,
-    integrationMediaLineItems,
-    integrationItems,
-    televisionMediaLineItems,
-    televisionItems,
-    radioMediaLineItems,
-    radioItems,
-    newspaperMediaLineItems,
-    newspaperItems,
-    magazinesMediaLineItems,
-    magazinesItems,
-    oohMediaLineItems,
-    oohItems,
-    cinemaMediaLineItems,
-    cinemaItems,
-    influencersMediaLineItems,
-    influencersItems,
-    productionMediaLineItems,
-    productionItems,
+    channels.search.mediaLineItems,
+    channels.search.items,
+    channels.socialMedia.mediaLineItems,
+    channels.socialMedia.items,
+    channels.progDisplay.mediaLineItems,
+    channels.progDisplay.items,
+    channels.progVideo.mediaLineItems,
+    channels.progVideo.items,
+    channels.progBvod.mediaLineItems,
+    channels.progBvod.items,
+    channels.progAudio.mediaLineItems,
+    channels.progAudio.items,
+    channels.progOoh.mediaLineItems,
+    channels.progOoh.items,
+    channels.digiDisplay.mediaLineItems,
+    channels.digiDisplay.items,
+    channels.digiAudio.mediaLineItems,
+    channels.digiAudio.items,
+    channels.digiVideo.mediaLineItems,
+    channels.digiVideo.items,
+    channels.bvod.mediaLineItems,
+    channels.bvod.items,
+    channels.integration.mediaLineItems,
+    channels.integration.items,
+    channels.television.mediaLineItems,
+    channels.television.items,
+    channels.radio.mediaLineItems,
+    channels.radio.items,
+    channels.newspaper.mediaLineItems,
+    channels.newspaper.items,
+    channels.magazines.mediaLineItems,
+    channels.magazines.items,
+    channels.ooh.mediaLineItems,
+    channels.ooh.items,
+    channels.cinema.mediaLineItems,
+    channels.cinema.items,
+    channels.influencers.mediaLineItems,
+    channels.influencers.items,
+    channels.production.mediaLineItems,
+    channels.production.items,
     publisherKPIs,
     clientKPIs,
     savedCampaignKPIs,
@@ -2064,87 +1953,87 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     () =>
       lineGroupsHaveEndBeforeStart([
         televisionLineItems,
-        televisionMediaLineItems,
+        channels.television.mediaLineItems,
         radioLineItems,
-        radioMediaLineItems,
+        channels.radio.mediaLineItems,
         newspaperLineItems,
-        newspaperMediaLineItems,
+        channels.newspaper.mediaLineItems,
         magazinesLineItems,
-        magazinesMediaLineItems,
+        channels.magazines.mediaLineItems,
         oohLineItems,
-        oohMediaLineItems,
+        channels.ooh.mediaLineItems,
         cinemaLineItems,
-        cinemaMediaLineItems,
+        channels.cinema.mediaLineItems,
         digiDisplayLineItems,
-        digiDisplayMediaLineItems,
+        channels.digiDisplay.mediaLineItems,
         digiAudioLineItems,
-        digiAudioMediaLineItems,
+        channels.digiAudio.mediaLineItems,
         digiVideoLineItems,
-        digiVideoMediaLineItems,
+        channels.digiVideo.mediaLineItems,
         bvodLineItems,
-        bvodMediaLineItems,
+        channels.bvod.mediaLineItems,
         integrationLineItems,
-        integrationMediaLineItems,
+        channels.integration.mediaLineItems,
         searchLineItems,
-        searchMediaLineItems,
+        channels.search.mediaLineItems,
         socialMediaLineItems,
-        socialMediaMediaLineItems,
+        channels.socialMedia.mediaLineItems,
         progDisplayLineItems,
-        progDisplayMediaLineItems,
+        channels.progDisplay.mediaLineItems,
         progVideoLineItems,
-        progVideoMediaLineItems,
+        channels.progVideo.mediaLineItems,
         progBvodLineItems,
-        progBvodMediaLineItems,
+        channels.progBvod.mediaLineItems,
         progAudioLineItems,
-        progAudioMediaLineItems,
+        channels.progAudio.mediaLineItems,
         progOohLineItems,
-        progOohMediaLineItems,
+        channels.progOoh.mediaLineItems,
         influencersLineItems,
-        influencersMediaLineItems,
+        channels.influencers.mediaLineItems,
         productionLineItems,
-        productionMediaLineItems,
+        channels.production.mediaLineItems,
       ]),
     [
       televisionLineItems,
-      televisionMediaLineItems,
+      channels.television.mediaLineItems,
       radioLineItems,
-      radioMediaLineItems,
+      channels.radio.mediaLineItems,
       newspaperLineItems,
-      newspaperMediaLineItems,
+      channels.newspaper.mediaLineItems,
       magazinesLineItems,
-      magazinesMediaLineItems,
+      channels.magazines.mediaLineItems,
       oohLineItems,
-      oohMediaLineItems,
+      channels.ooh.mediaLineItems,
       cinemaLineItems,
-      cinemaMediaLineItems,
+      channels.cinema.mediaLineItems,
       digiDisplayLineItems,
-      digiDisplayMediaLineItems,
+      channels.digiDisplay.mediaLineItems,
       digiAudioLineItems,
-      digiAudioMediaLineItems,
+      channels.digiAudio.mediaLineItems,
       digiVideoLineItems,
-      digiVideoMediaLineItems,
+      channels.digiVideo.mediaLineItems,
       bvodLineItems,
-      bvodMediaLineItems,
+      channels.bvod.mediaLineItems,
       integrationLineItems,
-      integrationMediaLineItems,
+      channels.integration.mediaLineItems,
       searchLineItems,
-      searchMediaLineItems,
+      channels.search.mediaLineItems,
       socialMediaLineItems,
-      socialMediaMediaLineItems,
+      channels.socialMedia.mediaLineItems,
       progDisplayLineItems,
-      progDisplayMediaLineItems,
+      channels.progDisplay.mediaLineItems,
       progVideoLineItems,
-      progVideoMediaLineItems,
+      channels.progVideo.mediaLineItems,
       progBvodLineItems,
-      progBvodMediaLineItems,
+      channels.progBvod.mediaLineItems,
       progAudioLineItems,
-      progAudioMediaLineItems,
+      channels.progAudio.mediaLineItems,
       progOohLineItems,
-      progOohMediaLineItems,
+      channels.progOoh.mediaLineItems,
       influencersLineItems,
-      influencersMediaLineItems,
+      channels.influencers.mediaLineItems,
       productionLineItems,
-      productionMediaLineItems,
+      channels.production.mediaLineItems,
     ],
   )
   const datesOutOfOrder = campaignDatesOutOfOrder || burstsEndBeforeStart
@@ -2447,52 +2336,52 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       campaignStart: campaignStartDate,
       campaignEnd: campaignEndDate,
       mediaLineItems: {
-        televisionMediaLineItems,
-        radioMediaLineItems,
-        newspaperMediaLineItems,
-        magazineMediaLineItems: magazinesMediaLineItems,
-        oohMediaLineItems,
-        cinemaMediaLineItems,
-        digiDisplayMediaLineItems: digiDisplayMediaLineItems,
-        digiAudioMediaLineItems: digiAudioMediaLineItems,
-        digiVideoMediaLineItems: digiVideoMediaLineItems,
-        bvodMediaLineItems,
-        integrationMediaLineItems,
-        searchMediaLineItems,
-        socialMediaMediaLineItems,
-        progDisplayMediaLineItems,
-        progVideoMediaLineItems,
-        progBvodMediaLineItems,
-        progAudioMediaLineItems,
-        progOohMediaLineItems,
-        influencersMediaLineItems,
+        televisionMediaLineItems: channels.television.mediaLineItems,
+        radioMediaLineItems: channels.radio.mediaLineItems,
+        newspaperMediaLineItems: channels.newspaper.mediaLineItems,
+        magazineMediaLineItems: channels.magazines.mediaLineItems,
+        oohMediaLineItems: channels.ooh.mediaLineItems,
+        cinemaMediaLineItems: channels.cinema.mediaLineItems,
+        digiDisplayMediaLineItems: channels.digiDisplay.mediaLineItems,
+        digiAudioMediaLineItems: channels.digiAudio.mediaLineItems,
+        digiVideoMediaLineItems: channels.digiVideo.mediaLineItems,
+        bvodMediaLineItems: channels.bvod.mediaLineItems,
+        integrationMediaLineItems: channels.integration.mediaLineItems,
+        searchMediaLineItems: channels.search.mediaLineItems,
+        socialMediaMediaLineItems: channels.socialMedia.mediaLineItems,
+        progDisplayMediaLineItems: channels.progDisplay.mediaLineItems,
+        progVideoMediaLineItems: channels.progVideo.mediaLineItems,
+        progBvodMediaLineItems: channels.progBvod.mediaLineItems,
+        progAudioMediaLineItems: channels.progAudio.mediaLineItems,
+        progOohMediaLineItems: channels.progOoh.mediaLineItems,
+        influencersMediaLineItems: channels.influencers.mediaLineItems,
       },
-      productionLineItems: productionMediaLineItems,
+      productionLineItems: channels.production.mediaLineItems,
     })
     setDateWarning(result)
   }, [
     campaignStartDate,
     campaignEndDate,
-    televisionMediaLineItems,
-    radioMediaLineItems,
-    newspaperMediaLineItems,
-    magazinesMediaLineItems,
-    oohMediaLineItems,
-    cinemaMediaLineItems,
-    digiDisplayMediaLineItems,
-    digiAudioMediaLineItems,
-    digiVideoMediaLineItems,
-    bvodMediaLineItems,
-    integrationMediaLineItems,
-    searchMediaLineItems,
-    socialMediaMediaLineItems,
-    progDisplayMediaLineItems,
-    progVideoMediaLineItems,
-    progBvodMediaLineItems,
-    progAudioMediaLineItems,
-    progOohMediaLineItems,
-    influencersMediaLineItems,
-    productionMediaLineItems,
+    channels.television.mediaLineItems,
+    channels.radio.mediaLineItems,
+    channels.newspaper.mediaLineItems,
+    channels.magazines.mediaLineItems,
+    channels.ooh.mediaLineItems,
+    channels.cinema.mediaLineItems,
+    channels.digiDisplay.mediaLineItems,
+    channels.digiAudio.mediaLineItems,
+    channels.digiVideo.mediaLineItems,
+    channels.bvod.mediaLineItems,
+    channels.integration.mediaLineItems,
+    channels.search.mediaLineItems,
+    channels.socialMedia.mediaLineItems,
+    channels.progDisplay.mediaLineItems,
+    channels.progVideo.mediaLineItems,
+    channels.progBvod.mediaLineItems,
+    channels.progAudio.mediaLineItems,
+    channels.progOoh.mediaLineItems,
+    channels.influencers.mediaLineItems,
+    channels.production.mediaLineItems,
   ])
 
   // B35 (DQ-5, switch burst_overlap_warning): lines with two bursts whose dates overlap,
@@ -2501,94 +2390,94 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   // B52: the channel state by billing key, once. Complete by type (PlanChannelRecord).
   const mediaLineItemsByKey = useMemo(
     (): PlanChannelRecord<SeedLineFeesMediaConfig["lineItems"]> => ({
-      television: televisionMediaLineItems,
-      radio: radioMediaLineItems,
-      newspaper: newspaperMediaLineItems,
-      magazines: magazinesMediaLineItems,
-      ooh: oohMediaLineItems,
-      cinema: cinemaMediaLineItems,
-      digiDisplay: digiDisplayMediaLineItems,
-      digiAudio: digiAudioMediaLineItems,
-      digiVideo: digiVideoMediaLineItems,
-      bvod: bvodMediaLineItems,
-      integration: integrationMediaLineItems,
-      production: productionMediaLineItems,
-      search: searchMediaLineItems,
-      socialMedia: socialMediaMediaLineItems,
-      progDisplay: progDisplayMediaLineItems,
-      progVideo: progVideoMediaLineItems,
-      progBvod: progBvodMediaLineItems,
-      progAudio: progAudioMediaLineItems,
-      progOoh: progOohMediaLineItems,
-      influencers: influencersMediaLineItems,
+      television: channels.television.mediaLineItems,
+      radio: channels.radio.mediaLineItems,
+      newspaper: channels.newspaper.mediaLineItems,
+      magazines: channels.magazines.mediaLineItems,
+      ooh: channels.ooh.mediaLineItems,
+      cinema: channels.cinema.mediaLineItems,
+      digiDisplay: channels.digiDisplay.mediaLineItems,
+      digiAudio: channels.digiAudio.mediaLineItems,
+      digiVideo: channels.digiVideo.mediaLineItems,
+      bvod: channels.bvod.mediaLineItems,
+      integration: channels.integration.mediaLineItems,
+      production: channels.production.mediaLineItems,
+      search: channels.search.mediaLineItems,
+      socialMedia: channels.socialMedia.mediaLineItems,
+      progDisplay: channels.progDisplay.mediaLineItems,
+      progVideo: channels.progVideo.mediaLineItems,
+      progBvod: channels.progBvod.mediaLineItems,
+      progAudio: channels.progAudio.mediaLineItems,
+      progOoh: channels.progOoh.mediaLineItems,
+      influencers: channels.influencers.mediaLineItems,
     }),
     [
-      televisionMediaLineItems,
-      radioMediaLineItems,
-      newspaperMediaLineItems,
-      magazinesMediaLineItems,
-      oohMediaLineItems,
-      cinemaMediaLineItems,
-      digiDisplayMediaLineItems,
-      digiAudioMediaLineItems,
-      digiVideoMediaLineItems,
-      bvodMediaLineItems,
-      integrationMediaLineItems,
-      productionMediaLineItems,
-      searchMediaLineItems,
-      socialMediaMediaLineItems,
-      progDisplayMediaLineItems,
-      progVideoMediaLineItems,
-      progBvodMediaLineItems,
-      progAudioMediaLineItems,
-      progOohMediaLineItems,
-      influencersMediaLineItems,
+      channels.television.mediaLineItems,
+      channels.radio.mediaLineItems,
+      channels.newspaper.mediaLineItems,
+      channels.magazines.mediaLineItems,
+      channels.ooh.mediaLineItems,
+      channels.cinema.mediaLineItems,
+      channels.digiDisplay.mediaLineItems,
+      channels.digiAudio.mediaLineItems,
+      channels.digiVideo.mediaLineItems,
+      channels.bvod.mediaLineItems,
+      channels.integration.mediaLineItems,
+      channels.production.mediaLineItems,
+      channels.search.mediaLineItems,
+      channels.socialMedia.mediaLineItems,
+      channels.progDisplay.mediaLineItems,
+      channels.progVideo.mediaLineItems,
+      channels.progBvod.mediaLineItems,
+      channels.progAudio.mediaLineItems,
+      channels.progOoh.mediaLineItems,
+      channels.influencers.mediaLineItems,
     ]
   )
   const burstsByKey = useMemo(
     (): PlanChannelRecord<BillingBurst[]> => ({
-      television: televisionBursts,
-      radio: radioBursts,
-      newspaper: newspaperBursts,
-      magazines: magazinesBursts,
-      ooh: oohBursts,
-      cinema: cinemaBursts,
-      digiDisplay: digiDisplayBursts,
-      digiAudio: digiAudioBursts,
-      digiVideo: digiVideoBursts,
-      bvod: bvodBursts,
-      integration: integrationBursts,
-      production: productionBursts,
-      search: searchBursts,
-      socialMedia: socialMediaBursts,
-      progDisplay: progDisplayBursts,
-      progVideo: progVideoBursts,
-      progBvod: progBvodBursts,
-      progAudio: progAudioBursts,
-      progOoh: progOohBursts,
-      influencers: influencersBursts,
+      television: channels.television.bursts,
+      radio: channels.radio.bursts,
+      newspaper: channels.newspaper.bursts,
+      magazines: channels.magazines.bursts,
+      ooh: channels.ooh.bursts,
+      cinema: channels.cinema.bursts,
+      digiDisplay: channels.digiDisplay.bursts,
+      digiAudio: channels.digiAudio.bursts,
+      digiVideo: channels.digiVideo.bursts,
+      bvod: channels.bvod.bursts,
+      integration: channels.integration.bursts,
+      production: channels.production.bursts,
+      search: channels.search.bursts,
+      socialMedia: channels.socialMedia.bursts,
+      progDisplay: channels.progDisplay.bursts,
+      progVideo: channels.progVideo.bursts,
+      progBvod: channels.progBvod.bursts,
+      progAudio: channels.progAudio.bursts,
+      progOoh: channels.progOoh.bursts,
+      influencers: channels.influencers.bursts,
     }),
     [
-      televisionBursts,
-      radioBursts,
-      newspaperBursts,
-      magazinesBursts,
-      oohBursts,
-      cinemaBursts,
-      digiDisplayBursts,
-      digiAudioBursts,
-      digiVideoBursts,
-      bvodBursts,
-      integrationBursts,
-      productionBursts,
-      searchBursts,
-      socialMediaBursts,
-      progDisplayBursts,
-      progVideoBursts,
-      progBvodBursts,
-      progAudioBursts,
-      progOohBursts,
-      influencersBursts,
+      channels.television.bursts,
+      channels.radio.bursts,
+      channels.newspaper.bursts,
+      channels.magazines.bursts,
+      channels.ooh.bursts,
+      channels.cinema.bursts,
+      channels.digiDisplay.bursts,
+      channels.digiAudio.bursts,
+      channels.digiVideo.bursts,
+      channels.bvod.bursts,
+      channels.integration.bursts,
+      channels.production.bursts,
+      channels.search.bursts,
+      channels.socialMedia.bursts,
+      channels.progDisplay.bursts,
+      channels.progVideo.bursts,
+      channels.progBvod.bursts,
+      channels.progAudio.bursts,
+      channels.progOoh.bursts,
+      channels.influencers.bursts,
     ]
   )
   const burstOverlapLines = useMemo(
@@ -2637,26 +2526,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         campaignStart: start,
         campaignEnd: end,
         burstsByMediaType: {
-          search: searchBursts,
-          socialMedia: socialMediaBursts,
-          progAudio: progAudioBursts,
-          cinema: cinemaBursts,
-          digiAudio: digiAudioBursts,
-          digiDisplay: digiDisplayBursts,
-          digiVideo: digiVideoBursts,
-          progDisplay: progDisplayBursts,
-          progVideo: progVideoBursts,
-          progBvod: progBvodBursts,
-          progOoh: progOohBursts,
-          television: televisionBursts,
-          radio: radioBursts,
-          newspaper: newspaperBursts,
-          magazines: magazinesBursts,
-          ooh: oohBursts,
-          bvod: bvodBursts,
-          integration: integrationBursts,
-          influencers: influencersBursts,
-          production: productionBursts,
+          search: channels.search.bursts,
+          socialMedia: channels.socialMedia.bursts,
+          progAudio: channels.progAudio.bursts,
+          cinema: channels.cinema.bursts,
+          digiAudio: channels.digiAudio.bursts,
+          digiDisplay: channels.digiDisplay.bursts,
+          digiVideo: channels.digiVideo.bursts,
+          progDisplay: channels.progDisplay.bursts,
+          progVideo: channels.progVideo.bursts,
+          progBvod: channels.progBvod.bursts,
+          progOoh: channels.progOoh.bursts,
+          television: channels.television.bursts,
+          radio: channels.radio.bursts,
+          newspaper: channels.newspaper.bursts,
+          magazines: channels.magazines.bursts,
+          ooh: channels.ooh.bursts,
+          bvod: channels.bvod.bursts,
+          integration: channels.integration.bursts,
+          influencers: channels.influencers.bursts,
+          production: channels.production.bursts,
         },
         getRateForMediaType,
         adservaudio: adservaudio ?? 0,
@@ -2711,26 +2600,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     }
   }, [
     billingAliasIdentity,
-    searchBursts,
-    socialMediaBursts,
-    progAudioBursts,
-    cinemaBursts,
-    digiAudioBursts,
-    digiDisplayBursts,
-    digiVideoBursts,
-    bvodBursts,
-    integrationBursts,
-    progDisplayBursts,
-    progVideoBursts,
-    progBvodBursts,
-    progOohBursts,
-    televisionBursts,
-    radioBursts,
-    newspaperBursts,
-    magazinesBursts,
-    oohBursts,
-    productionBursts,
-    influencersBursts,
+    channels.search.bursts,
+    channels.socialMedia.bursts,
+    channels.progAudio.bursts,
+    channels.cinema.bursts,
+    channels.digiAudio.bursts,
+    channels.digiDisplay.bursts,
+    channels.digiVideo.bursts,
+    channels.bvod.bursts,
+    channels.integration.bursts,
+    channels.progDisplay.bursts,
+    channels.progVideo.bursts,
+    channels.progBvod.bursts,
+    channels.progOoh.bursts,
+    channels.television.bursts,
+    channels.radio.bursts,
+    channels.newspaper.bursts,
+    channels.magazines.bursts,
+    channels.ooh.bursts,
+    channels.production.bursts,
+    channels.influencers.bursts,
     adservaudio,
     getRateForMediaType,
     isManualBilling,
@@ -2773,8 +2662,8 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       setBvodLineItems([])
       setIntegrationLineItems([])
       setProductionLineItems([])
-      setProductionMediaLineItems([])
-      setProductionItems([])
+      channels.production.setMediaLineItems([])
+      channels.production.setItems([])
       setProgDisplayLineItems([])
       setProgVideoLineItems([])
       setProgBvodLineItems([])
@@ -2783,26 +2672,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       setInfluencersLineItems([])
       
       // Reset burst data to prevent stale burst information
-      setSearchBursts([])
-      setSocialMediaBursts([])
-      setTelevisionBursts([])
-      setRadioBursts([])
-      setNewspaperBursts([])
-      setMagazinesBursts([])
-      setOohBursts([])
-      setCinemaBursts([])
-      setDigiDisplayBursts([])
-      setDigiAudioBursts([])
-      setDigiVideoBursts([])
-      setBvodBursts([])
-      setIntegrationBursts([])
-      setProductionBursts([])
-      setProgDisplayBursts([])
-      setProgVideoBursts([])
-      setProgBvodBursts([])
-      setProgAudioBursts([])
-      setProgOohBursts([])
-      setInfluencersBursts([])
+      channels.search.setBursts([])
+      channels.socialMedia.setBursts([])
+      channels.television.setBursts([])
+      channels.radio.setBursts([])
+      channels.newspaper.setBursts([])
+      channels.magazines.setBursts([])
+      channels.ooh.setBursts([])
+      channels.cinema.setBursts([])
+      channels.digiDisplay.setBursts([])
+      channels.digiAudio.setBursts([])
+      channels.digiVideo.setBursts([])
+      channels.bvod.setBursts([])
+      channels.integration.setBursts([])
+      channels.production.setBursts([])
+      channels.progDisplay.setBursts([])
+      channels.progVideo.setBursts([])
+      channels.progBvod.setBursts([])
+      channels.progAudio.setBursts([])
+      channels.progOoh.setBursts([])
+      channels.influencers.setBursts([])
       setSavedBillingMonths([])
       savedBillingMonthsRef.current = []
       setSavedBillingOverrideRows([])
@@ -3215,6 +3104,8 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     }
     // clearDirtyForHydration/closeGate: stable via ctrlRef in useMediaPlanDirtyController.
     // form (RHF), applyClientFees, updateLoadStatus: useCallback([]) / stable — safe to list.
+    // channels.*.set*: stable setters from usePlanChannels; listing the channel objects would refetch on every edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     mbaNumber,
     versionNumber,
@@ -3686,87 +3577,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     }
   };
 
-  const handleSearchBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setSearchBursts, bursts)
-  }, [])
-
-  const handleSocialMediaBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setSocialMediaBursts, bursts)
-  }, [])
-
   // Burst change handlers for all media types (matching create page pattern)
-  const handleTelevisionBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setTelevisionBursts, bursts)
-  }, [])
-
-  const handleRadioBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setRadioBursts, bursts)
-  }, [])
-
-  const handleNewspaperBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setNewspaperBursts, bursts)
-  }, [])
-
-  const handleMagazinesBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setMagazinesBursts, bursts)
-  }, [])
-
-  const handleOohBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setOohBursts, bursts)
-  }, [])
-
-  const handleCinemaBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setCinemaBursts, bursts)
-  }, [])
-
-  const handleDigiDisplayBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setDigiDisplayBursts, bursts)
-  }, [])
-
-  const handleDigiAudioBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setDigiAudioBursts, bursts)
-  }, [])
-
-  const handleDigiVideoBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setDigiVideoBursts, bursts)
-  }, [])
-
-  const handleBvodBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setBvodBursts, bursts)
-  }, [])
-
-  const handleIntegrationBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setIntegrationBursts, bursts)
-  }, [])
-
-  const handleProductionBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setProductionBursts, bursts)
-  }, [])
-
-  const handleProgDisplayBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setProgDisplayBursts, bursts)
-  }, [])
-
-  const handleProgVideoBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setProgVideoBursts, bursts)
-  }, [])
-
-  const handleProgBvodBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setProgBvodBursts, bursts)
-  }, [])
-
-  const handleProgAudioBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setProgAudioBursts, bursts)
-  }, [])
-
-  const handleProgOohBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setProgOohBursts, bursts)
-  }, [])
-
-  const handleInfluencersBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setInfluencersBursts, bursts)
-  }, [])
-
   const handleInvestmentChange = useCallback((channel: string, rows: any[]) => {
     const prev = investmentPerMonthByChannelRef.current
     if (JSON.stringify(prev[channel] ?? []) === JSON.stringify(rows)) return
@@ -3914,26 +3725,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
 
     // Generate line items for each media type
     const mediaTypeMap: Record<string, { lineItems: any[], key: string }> = {
-      'mp_television': { lineItems: televisionMediaLineItems, key: 'television' },
-      'mp_radio': { lineItems: radioMediaLineItems, key: 'radio' },
-      'mp_newspaper': { lineItems: newspaperMediaLineItems, key: 'newspaper' },
-      'mp_magazines': { lineItems: magazinesMediaLineItems, key: 'magazines' },
-      'mp_ooh': { lineItems: oohMediaLineItems, key: 'ooh' },
-      'mp_cinema': { lineItems: cinemaMediaLineItems, key: 'cinema' },
-      'mp_digidisplay': { lineItems: digiDisplayMediaLineItems, key: 'digiDisplay' },
-      'mp_digiaudio': { lineItems: digiAudioMediaLineItems, key: 'digiAudio' },
-      'mp_digivideo': { lineItems: digiVideoMediaLineItems, key: 'digiVideo' },
-      'mp_bvod': { lineItems: bvodMediaLineItems, key: 'bvod' },
-      'mp_search': { lineItems: searchMediaLineItems, key: 'search' },
-      'mp_socialmedia': { lineItems: socialMediaMediaLineItems, key: 'socialMedia' },
-      'mp_progdisplay': { lineItems: progDisplayMediaLineItems, key: 'progDisplay' },
-      'mp_progvideo': { lineItems: progVideoMediaLineItems, key: 'progVideo' },
-      'mp_progbvod': { lineItems: progBvodMediaLineItems, key: 'progBvod' },
-      'mp_progaudio': { lineItems: progAudioMediaLineItems, key: 'progAudio' },
-      'mp_progooh': { lineItems: progOohMediaLineItems, key: 'progOoh' },
-      'mp_influencers': { lineItems: influencersMediaLineItems, key: 'influencers' },
-      'mp_integration': { lineItems: integrationMediaLineItems, key: 'integration' },
-      'mp_production': { lineItems: productionMediaLineItems, key: 'production' },
+      'mp_television': { lineItems: channels.television.mediaLineItems, key: 'television' },
+      'mp_radio': { lineItems: channels.radio.mediaLineItems, key: 'radio' },
+      'mp_newspaper': { lineItems: channels.newspaper.mediaLineItems, key: 'newspaper' },
+      'mp_magazines': { lineItems: channels.magazines.mediaLineItems, key: 'magazines' },
+      'mp_ooh': { lineItems: channels.ooh.mediaLineItems, key: 'ooh' },
+      'mp_cinema': { lineItems: channels.cinema.mediaLineItems, key: 'cinema' },
+      'mp_digidisplay': { lineItems: channels.digiDisplay.mediaLineItems, key: 'digiDisplay' },
+      'mp_digiaudio': { lineItems: channels.digiAudio.mediaLineItems, key: 'digiAudio' },
+      'mp_digivideo': { lineItems: channels.digiVideo.mediaLineItems, key: 'digiVideo' },
+      'mp_bvod': { lineItems: channels.bvod.mediaLineItems, key: 'bvod' },
+      'mp_search': { lineItems: channels.search.mediaLineItems, key: 'search' },
+      'mp_socialmedia': { lineItems: channels.socialMedia.mediaLineItems, key: 'socialMedia' },
+      'mp_progdisplay': { lineItems: channels.progDisplay.mediaLineItems, key: 'progDisplay' },
+      'mp_progvideo': { lineItems: channels.progVideo.mediaLineItems, key: 'progVideo' },
+      'mp_progbvod': { lineItems: channels.progBvod.mediaLineItems, key: 'progBvod' },
+      'mp_progaudio': { lineItems: channels.progAudio.mediaLineItems, key: 'progAudio' },
+      'mp_progooh': { lineItems: channels.progOoh.mediaLineItems, key: 'progOoh' },
+      'mp_influencers': { lineItems: channels.influencers.mediaLineItems, key: 'influencers' },
+      'mp_integration': { lineItems: channels.integration.mediaLineItems, key: 'integration' },
+      'mp_production': { lineItems: channels.production.mediaLineItems, key: 'production' },
     };
 
     // Generate line items once and attach to all months (per–line-item reset uses `autoReferenceBillingMonths` + attach, not modal-open snapshots).
@@ -4171,26 +3982,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       if (!billingMonthsHaveDetailedLineItems(workingBillingMonths)) {
         const fv = form.getValues()
         const mediaTypeMap = {
-          mp_television: { lineItems: televisionMediaLineItems, key: "television" },
-          mp_radio: { lineItems: radioMediaLineItems, key: "radio" },
-          mp_newspaper: { lineItems: newspaperMediaLineItems, key: "newspaper" },
-          mp_magazines: { lineItems: magazinesMediaLineItems, key: "magazines" },
-          mp_ooh: { lineItems: oohMediaLineItems, key: "ooh" },
-          mp_cinema: { lineItems: cinemaMediaLineItems, key: "cinema" },
-          mp_digidisplay: { lineItems: digiDisplayMediaLineItems, key: "digiDisplay" },
-          mp_digiaudio: { lineItems: digiAudioMediaLineItems, key: "digiAudio" },
-          mp_digivideo: { lineItems: digiVideoMediaLineItems, key: "digiVideo" },
-          mp_bvod: { lineItems: bvodMediaLineItems, key: "bvod" },
-          mp_search: { lineItems: searchMediaLineItems, key: "search" },
-          mp_socialmedia: { lineItems: socialMediaMediaLineItems, key: "socialMedia" },
-          mp_progdisplay: { lineItems: progDisplayMediaLineItems, key: "progDisplay" },
-          mp_progvideo: { lineItems: progVideoMediaLineItems, key: "progVideo" },
-          mp_progbvod: { lineItems: progBvodMediaLineItems, key: "progBvod" },
-          mp_progaudio: { lineItems: progAudioMediaLineItems, key: "progAudio" },
-          mp_progooh: { lineItems: progOohMediaLineItems, key: "progOoh" },
-          mp_influencers: { lineItems: influencersMediaLineItems, key: "influencers" },
-          mp_integration: { lineItems: integrationMediaLineItems, key: "integration" },
-          mp_production: { lineItems: productionMediaLineItems, key: "production" },
+          mp_television: { lineItems: channels.television.mediaLineItems, key: "television" },
+          mp_radio: { lineItems: channels.radio.mediaLineItems, key: "radio" },
+          mp_newspaper: { lineItems: channels.newspaper.mediaLineItems, key: "newspaper" },
+          mp_magazines: { lineItems: channels.magazines.mediaLineItems, key: "magazines" },
+          mp_ooh: { lineItems: channels.ooh.mediaLineItems, key: "ooh" },
+          mp_cinema: { lineItems: channels.cinema.mediaLineItems, key: "cinema" },
+          mp_digidisplay: { lineItems: channels.digiDisplay.mediaLineItems, key: "digiDisplay" },
+          mp_digiaudio: { lineItems: channels.digiAudio.mediaLineItems, key: "digiAudio" },
+          mp_digivideo: { lineItems: channels.digiVideo.mediaLineItems, key: "digiVideo" },
+          mp_bvod: { lineItems: channels.bvod.mediaLineItems, key: "bvod" },
+          mp_search: { lineItems: channels.search.mediaLineItems, key: "search" },
+          mp_socialmedia: { lineItems: channels.socialMedia.mediaLineItems, key: "socialMedia" },
+          mp_progdisplay: { lineItems: channels.progDisplay.mediaLineItems, key: "progDisplay" },
+          mp_progvideo: { lineItems: channels.progVideo.mediaLineItems, key: "progVideo" },
+          mp_progbvod: { lineItems: channels.progBvod.mediaLineItems, key: "progBvod" },
+          mp_progaudio: { lineItems: channels.progAudio.mediaLineItems, key: "progAudio" },
+          mp_progooh: { lineItems: channels.progOoh.mediaLineItems, key: "progOoh" },
+          mp_influencers: { lineItems: channels.influencers.mediaLineItems, key: "influencers" },
+          mp_integration: { lineItems: channels.integration.mediaLineItems, key: "integration" },
+          mp_production: { lineItems: channels.production.mediaLineItems, key: "production" },
         }
         monthsForExport = prepareBillingMonthsForLineItemExport(
           workingBillingMonths,
@@ -4204,26 +4015,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       monthsForExport = relabelPlaceholderHeaders(
         monthsForExport,
         billingLinesById([
-          televisionMediaLineItems,
-          radioMediaLineItems,
-          newspaperMediaLineItems,
-          magazinesMediaLineItems,
-          oohMediaLineItems,
-          cinemaMediaLineItems,
-          digiDisplayMediaLineItems,
-          digiAudioMediaLineItems,
-          digiVideoMediaLineItems,
-          bvodMediaLineItems,
-          searchMediaLineItems,
-          socialMediaMediaLineItems,
-          progDisplayMediaLineItems,
-          progVideoMediaLineItems,
-          progBvodMediaLineItems,
-          progAudioMediaLineItems,
-          progOohMediaLineItems,
-          influencersMediaLineItems,
-          integrationMediaLineItems,
-          productionMediaLineItems,
+          channels.television.mediaLineItems,
+          channels.radio.mediaLineItems,
+          channels.newspaper.mediaLineItems,
+          channels.magazines.mediaLineItems,
+          channels.ooh.mediaLineItems,
+          channels.cinema.mediaLineItems,
+          channels.digiDisplay.mediaLineItems,
+          channels.digiAudio.mediaLineItems,
+          channels.digiVideo.mediaLineItems,
+          channels.bvod.mediaLineItems,
+          channels.search.mediaLineItems,
+          channels.socialMedia.mediaLineItems,
+          channels.progDisplay.mediaLineItems,
+          channels.progVideo.mediaLineItems,
+          channels.progBvod.mediaLineItems,
+          channels.progAudio.mediaLineItems,
+          channels.progOoh.mediaLineItems,
+          channels.influencers.mediaLineItems,
+          channels.integration.mediaLineItems,
+          channels.production.mediaLineItems,
         ])
       )
       const blob = await buildBillingScheduleExcelBlob(monthsForExport, {
@@ -4787,26 +4598,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     let monthsWithLineItems = [...months];
 
     const mediaTypeMap: Record<string, { lineItems: any[], key: string }> = {
-      'mp_television': { lineItems: lineItemSnapshots?.television ?? televisionMediaLineItems, key: 'television' },
-      'mp_radio': { lineItems: lineItemSnapshots?.radio ?? radioMediaLineItems, key: 'radio' },
-      'mp_newspaper': { lineItems: lineItemSnapshots?.newspaper ?? newspaperMediaLineItems, key: 'newspaper' },
-      'mp_magazines': { lineItems: lineItemSnapshots?.magazines ?? magazinesMediaLineItems, key: 'magazines' },
-      'mp_ooh': { lineItems: lineItemSnapshots?.ooh ?? oohMediaLineItems, key: 'ooh' },
-      'mp_cinema': { lineItems: lineItemSnapshots?.cinema ?? cinemaMediaLineItems, key: 'cinema' },
-      'mp_digidisplay': { lineItems: lineItemSnapshots?.digitalDisplay ?? digiDisplayMediaLineItems, key: 'digiDisplay' },
-      'mp_digiaudio': { lineItems: lineItemSnapshots?.digitalAudio ?? digiAudioMediaLineItems, key: 'digiAudio' },
-      'mp_digivideo': { lineItems: lineItemSnapshots?.digitalVideo ?? digiVideoMediaLineItems, key: 'digiVideo' },
-      'mp_bvod': { lineItems: lineItemSnapshots?.bvod ?? bvodMediaLineItems, key: 'bvod' },
-      'mp_integration': { lineItems: lineItemSnapshots?.integration ?? integrationMediaLineItems, key: 'integration' },
-      'mp_production': { lineItems: lineItemSnapshots?.production ?? productionMediaLineItems, key: 'production' },
-      'mp_search': { lineItems: lineItemSnapshots?.search ?? searchMediaLineItems, key: 'search' },
-      'mp_socialmedia': { lineItems: lineItemSnapshots?.socialMedia ?? socialMediaMediaLineItems, key: 'socialMedia' },
-      'mp_progdisplay': { lineItems: lineItemSnapshots?.progDisplay ?? progDisplayMediaLineItems, key: 'progDisplay' },
-      'mp_progvideo': { lineItems: lineItemSnapshots?.progVideo ?? progVideoMediaLineItems, key: 'progVideo' },
-      'mp_progbvod': { lineItems: lineItemSnapshots?.progBvod ?? progBvodMediaLineItems, key: 'progBvod' },
-      'mp_progaudio': { lineItems: lineItemSnapshots?.progAudio ?? progAudioMediaLineItems, key: 'progAudio' },
-      'mp_progooh': { lineItems: lineItemSnapshots?.progOoh ?? progOohMediaLineItems, key: 'progOoh' },
-      'mp_influencers': { lineItems: lineItemSnapshots?.influencers ?? influencersMediaLineItems, key: 'influencers' },
+      'mp_television': { lineItems: lineItemSnapshots?.television ?? channels.television.mediaLineItems, key: 'television' },
+      'mp_radio': { lineItems: lineItemSnapshots?.radio ?? channels.radio.mediaLineItems, key: 'radio' },
+      'mp_newspaper': { lineItems: lineItemSnapshots?.newspaper ?? channels.newspaper.mediaLineItems, key: 'newspaper' },
+      'mp_magazines': { lineItems: lineItemSnapshots?.magazines ?? channels.magazines.mediaLineItems, key: 'magazines' },
+      'mp_ooh': { lineItems: lineItemSnapshots?.ooh ?? channels.ooh.mediaLineItems, key: 'ooh' },
+      'mp_cinema': { lineItems: lineItemSnapshots?.cinema ?? channels.cinema.mediaLineItems, key: 'cinema' },
+      'mp_digidisplay': { lineItems: lineItemSnapshots?.digitalDisplay ?? channels.digiDisplay.mediaLineItems, key: 'digiDisplay' },
+      'mp_digiaudio': { lineItems: lineItemSnapshots?.digitalAudio ?? channels.digiAudio.mediaLineItems, key: 'digiAudio' },
+      'mp_digivideo': { lineItems: lineItemSnapshots?.digitalVideo ?? channels.digiVideo.mediaLineItems, key: 'digiVideo' },
+      'mp_bvod': { lineItems: lineItemSnapshots?.bvod ?? channels.bvod.mediaLineItems, key: 'bvod' },
+      'mp_integration': { lineItems: lineItemSnapshots?.integration ?? channels.integration.mediaLineItems, key: 'integration' },
+      'mp_production': { lineItems: lineItemSnapshots?.production ?? channels.production.mediaLineItems, key: 'production' },
+      'mp_search': { lineItems: lineItemSnapshots?.search ?? channels.search.mediaLineItems, key: 'search' },
+      'mp_socialmedia': { lineItems: lineItemSnapshots?.socialMedia ?? channels.socialMedia.mediaLineItems, key: 'socialMedia' },
+      'mp_progdisplay': { lineItems: lineItemSnapshots?.progDisplay ?? channels.progDisplay.mediaLineItems, key: 'progDisplay' },
+      'mp_progvideo': { lineItems: lineItemSnapshots?.progVideo ?? channels.progVideo.mediaLineItems, key: 'progVideo' },
+      'mp_progbvod': { lineItems: lineItemSnapshots?.progBvod ?? channels.progBvod.mediaLineItems, key: 'progBvod' },
+      'mp_progaudio': { lineItems: lineItemSnapshots?.progAudio ?? channels.progAudio.mediaLineItems, key: 'progAudio' },
+      'mp_progooh': { lineItems: lineItemSnapshots?.progOoh ?? channels.progOoh.mediaLineItems, key: 'progOoh' },
+      'mp_influencers': { lineItems: lineItemSnapshots?.influencers ?? channels.influencers.mediaLineItems, key: 'influencers' },
     };
 
     const allLineItems: Record<string, BillingLineItemType[]> = {};
@@ -4856,26 +4667,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   }, [
     billingAliasIdentity,
     form,
-    televisionMediaLineItems,
-    radioMediaLineItems,
-    newspaperMediaLineItems,
-    magazinesMediaLineItems,
-    oohMediaLineItems,
-    cinemaMediaLineItems,
-    digiDisplayMediaLineItems,
-    digiAudioMediaLineItems,
-    digiVideoMediaLineItems,
-    bvodMediaLineItems,
-    integrationMediaLineItems,
-    searchMediaLineItems,
-    socialMediaMediaLineItems,
-    progDisplayMediaLineItems,
-    progVideoMediaLineItems,
-    progBvodMediaLineItems,
-    progAudioMediaLineItems,
-    progOohMediaLineItems,
-    influencersMediaLineItems,
-    productionMediaLineItems,
+    channels.television.mediaLineItems,
+    channels.radio.mediaLineItems,
+    channels.newspaper.mediaLineItems,
+    channels.magazines.mediaLineItems,
+    channels.ooh.mediaLineItems,
+    channels.cinema.mediaLineItems,
+    channels.digiDisplay.mediaLineItems,
+    channels.digiAudio.mediaLineItems,
+    channels.digiVideo.mediaLineItems,
+    channels.bvod.mediaLineItems,
+    channels.integration.mediaLineItems,
+    channels.search.mediaLineItems,
+    channels.socialMedia.mediaLineItems,
+    channels.progDisplay.mediaLineItems,
+    channels.progVideo.mediaLineItems,
+    channels.progBvod.mediaLineItems,
+    channels.progAudio.mediaLineItems,
+    channels.progOoh.mediaLineItems,
+    channels.influencers.mediaLineItems,
+    channels.production.mediaLineItems,
     getRateForMediaType,
     adservaudio,
   ]);
@@ -4992,97 +4803,97 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         .sort()
       parts.push(`${flag}#${ids.join(",")}`)
     }
-    seg("mp_television", "television", televisionMediaLineItems)
-    seg("mp_radio", "radio", radioMediaLineItems)
-    seg("mp_newspaper", "newspaper", newspaperMediaLineItems)
-    seg("mp_magazines", "magazines", magazinesMediaLineItems)
-    seg("mp_ooh", "ooh", oohMediaLineItems)
-    seg("mp_cinema", "cinema", cinemaMediaLineItems)
-    seg("mp_digidisplay", "digiDisplay", digiDisplayMediaLineItems)
-    seg("mp_digiaudio", "digiAudio", digiAudioMediaLineItems)
-    seg("mp_digivideo", "digiVideo", digiVideoMediaLineItems)
-    seg("mp_bvod", "bvod", bvodMediaLineItems)
-    seg("mp_integration", "integration", integrationMediaLineItems)
-    seg("mp_production", "production", productionMediaLineItems)
-    seg("mp_search", "search", searchMediaLineItems)
-    seg("mp_socialmedia", "socialMedia", socialMediaMediaLineItems)
-    seg("mp_progdisplay", "progDisplay", progDisplayMediaLineItems)
-    seg("mp_progvideo", "progVideo", progVideoMediaLineItems)
-    seg("mp_progbvod", "progBvod", progBvodMediaLineItems)
-    seg("mp_progaudio", "progAudio", progAudioMediaLineItems)
-    seg("mp_progooh", "progOoh", progOohMediaLineItems)
-    seg("mp_influencers", "influencers", influencersMediaLineItems)
+    seg("mp_television", "television", channels.television.mediaLineItems)
+    seg("mp_radio", "radio", channels.radio.mediaLineItems)
+    seg("mp_newspaper", "newspaper", channels.newspaper.mediaLineItems)
+    seg("mp_magazines", "magazines", channels.magazines.mediaLineItems)
+    seg("mp_ooh", "ooh", channels.ooh.mediaLineItems)
+    seg("mp_cinema", "cinema", channels.cinema.mediaLineItems)
+    seg("mp_digidisplay", "digiDisplay", channels.digiDisplay.mediaLineItems)
+    seg("mp_digiaudio", "digiAudio", channels.digiAudio.mediaLineItems)
+    seg("mp_digivideo", "digiVideo", channels.digiVideo.mediaLineItems)
+    seg("mp_bvod", "bvod", channels.bvod.mediaLineItems)
+    seg("mp_integration", "integration", channels.integration.mediaLineItems)
+    seg("mp_production", "production", channels.production.mediaLineItems)
+    seg("mp_search", "search", channels.search.mediaLineItems)
+    seg("mp_socialmedia", "socialMedia", channels.socialMedia.mediaLineItems)
+    seg("mp_progdisplay", "progDisplay", channels.progDisplay.mediaLineItems)
+    seg("mp_progvideo", "progVideo", channels.progVideo.mediaLineItems)
+    seg("mp_progbvod", "progBvod", channels.progBvod.mediaLineItems)
+    seg("mp_progaudio", "progAudio", channels.progAudio.mediaLineItems)
+    seg("mp_progooh", "progOoh", channels.progOoh.mediaLineItems)
+    seg("mp_influencers", "influencers", channels.influencers.mediaLineItems)
     return parts.join("|")
   }, [
     mediaFlagMap,
-    televisionMediaLineItems,
-    radioMediaLineItems,
-    newspaperMediaLineItems,
-    magazinesMediaLineItems,
-    oohMediaLineItems,
-    cinemaMediaLineItems,
-    digiDisplayMediaLineItems,
-    digiAudioMediaLineItems,
-    digiVideoMediaLineItems,
-    bvodMediaLineItems,
-    integrationMediaLineItems,
-    productionMediaLineItems,
-    searchMediaLineItems,
-    socialMediaMediaLineItems,
-    progDisplayMediaLineItems,
-    progVideoMediaLineItems,
-    progBvodMediaLineItems,
-    progAudioMediaLineItems,
-    progOohMediaLineItems,
-    influencersMediaLineItems,
+    channels.television.mediaLineItems,
+    channels.radio.mediaLineItems,
+    channels.newspaper.mediaLineItems,
+    channels.magazines.mediaLineItems,
+    channels.ooh.mediaLineItems,
+    channels.cinema.mediaLineItems,
+    channels.digiDisplay.mediaLineItems,
+    channels.digiAudio.mediaLineItems,
+    channels.digiVideo.mediaLineItems,
+    channels.bvod.mediaLineItems,
+    channels.integration.mediaLineItems,
+    channels.production.mediaLineItems,
+    channels.search.mediaLineItems,
+    channels.socialMedia.mediaLineItems,
+    channels.progDisplay.mediaLineItems,
+    channels.progVideo.mediaLineItems,
+    channels.progBvod.mediaLineItems,
+    channels.progAudio.mediaLineItems,
+    channels.progOoh.mediaLineItems,
+    channels.influencers.mediaLineItems,
   ])
 
   /** Changes when any *MediaLineItems array gains/loses rows so append re-runs after containers/API hydrate (not only id/burst edits). */
   const billingLineItemsLengthFingerprint = useMemo(() => {
     const n = (a: any[] | undefined) => (Array.isArray(a) ? a.length : 0)
     return [
-      n(televisionMediaLineItems),
-      n(radioMediaLineItems),
-      n(newspaperMediaLineItems),
-      n(magazinesMediaLineItems),
-      n(oohMediaLineItems),
-      n(cinemaMediaLineItems),
-      n(digiDisplayMediaLineItems),
-      n(digiAudioMediaLineItems),
-      n(digiVideoMediaLineItems),
-      n(bvodMediaLineItems),
-      n(integrationMediaLineItems),
-      n(productionMediaLineItems),
-      n(searchMediaLineItems),
-      n(socialMediaMediaLineItems),
-      n(progDisplayMediaLineItems),
-      n(progVideoMediaLineItems),
-      n(progBvodMediaLineItems),
-      n(progAudioMediaLineItems),
-      n(progOohMediaLineItems),
-      n(influencersMediaLineItems),
+      n(channels.television.mediaLineItems),
+      n(channels.radio.mediaLineItems),
+      n(channels.newspaper.mediaLineItems),
+      n(channels.magazines.mediaLineItems),
+      n(channels.ooh.mediaLineItems),
+      n(channels.cinema.mediaLineItems),
+      n(channels.digiDisplay.mediaLineItems),
+      n(channels.digiAudio.mediaLineItems),
+      n(channels.digiVideo.mediaLineItems),
+      n(channels.bvod.mediaLineItems),
+      n(channels.integration.mediaLineItems),
+      n(channels.production.mediaLineItems),
+      n(channels.search.mediaLineItems),
+      n(channels.socialMedia.mediaLineItems),
+      n(channels.progDisplay.mediaLineItems),
+      n(channels.progVideo.mediaLineItems),
+      n(channels.progBvod.mediaLineItems),
+      n(channels.progAudio.mediaLineItems),
+      n(channels.progOoh.mediaLineItems),
+      n(channels.influencers.mediaLineItems),
     ].join(",")
   }, [
-    televisionMediaLineItems,
-    radioMediaLineItems,
-    newspaperMediaLineItems,
-    magazinesMediaLineItems,
-    oohMediaLineItems,
-    cinemaMediaLineItems,
-    digiDisplayMediaLineItems,
-    digiAudioMediaLineItems,
-    digiVideoMediaLineItems,
-    bvodMediaLineItems,
-    integrationMediaLineItems,
-    productionMediaLineItems,
-    searchMediaLineItems,
-    socialMediaMediaLineItems,
-    progDisplayMediaLineItems,
-    progVideoMediaLineItems,
-    progBvodMediaLineItems,
-    progAudioMediaLineItems,
-    progOohMediaLineItems,
-    influencersMediaLineItems,
+    channels.television.mediaLineItems,
+    channels.radio.mediaLineItems,
+    channels.newspaper.mediaLineItems,
+    channels.magazines.mediaLineItems,
+    channels.ooh.mediaLineItems,
+    channels.cinema.mediaLineItems,
+    channels.digiDisplay.mediaLineItems,
+    channels.digiAudio.mediaLineItems,
+    channels.digiVideo.mediaLineItems,
+    channels.bvod.mediaLineItems,
+    channels.integration.mediaLineItems,
+    channels.production.mediaLineItems,
+    channels.search.mediaLineItems,
+    channels.socialMedia.mediaLineItems,
+    channels.progDisplay.mediaLineItems,
+    channels.progVideo.mediaLineItems,
+    channels.progBvod.mediaLineItems,
+    channels.progAudio.mediaLineItems,
+    channels.progOoh.mediaLineItems,
+    channels.influencers.mediaLineItems,
   ])
 
   useEffect(() => {
@@ -5129,28 +4940,28 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         feecontentcreator,
       })
       const feeGuardConfigs: { flag: MediaTypeKey; billingKey: string; items: any[] }[] = [
-        { flag: "mp_television", billingKey: "television", items: televisionMediaLineItems },
-        { flag: "mp_radio", billingKey: "radio", items: radioMediaLineItems },
-        { flag: "mp_newspaper", billingKey: "newspaper", items: newspaperMediaLineItems },
-        { flag: "mp_magazines", billingKey: "magazines", items: magazinesMediaLineItems },
-        { flag: "mp_ooh", billingKey: "ooh", items: oohMediaLineItems },
-        { flag: "mp_cinema", billingKey: "cinema", items: cinemaMediaLineItems },
-        { flag: "mp_digidisplay", billingKey: "digiDisplay", items: digiDisplayMediaLineItems },
-        { flag: "mp_digiaudio", billingKey: "digiAudio", items: digiAudioMediaLineItems },
-        { flag: "mp_digivideo", billingKey: "digiVideo", items: digiVideoMediaLineItems },
-        { flag: "mp_bvod", billingKey: "bvod", items: bvodMediaLineItems },
-        { flag: "mp_integration", billingKey: "integration", items: integrationMediaLineItems },
-        { flag: "mp_search", billingKey: "search", items: searchMediaLineItems },
-        { flag: "mp_socialmedia", billingKey: "socialMedia", items: socialMediaMediaLineItems },
-        { flag: "mp_progdisplay", billingKey: "progDisplay", items: progDisplayMediaLineItems },
-        { flag: "mp_progvideo", billingKey: "progVideo", items: progVideoMediaLineItems },
-        { flag: "mp_progbvod", billingKey: "progBvod", items: progBvodMediaLineItems },
-        { flag: "mp_progaudio", billingKey: "progAudio", items: progAudioMediaLineItems },
-        { flag: "mp_progooh", billingKey: "progOoh", items: progOohMediaLineItems },
-        { flag: "mp_influencers", billingKey: "influencers", items: influencersMediaLineItems },
+        { flag: "mp_television", billingKey: "television", items: channels.television.mediaLineItems },
+        { flag: "mp_radio", billingKey: "radio", items: channels.radio.mediaLineItems },
+        { flag: "mp_newspaper", billingKey: "newspaper", items: channels.newspaper.mediaLineItems },
+        { flag: "mp_magazines", billingKey: "magazines", items: channels.magazines.mediaLineItems },
+        { flag: "mp_ooh", billingKey: "ooh", items: channels.ooh.mediaLineItems },
+        { flag: "mp_cinema", billingKey: "cinema", items: channels.cinema.mediaLineItems },
+        { flag: "mp_digidisplay", billingKey: "digiDisplay", items: channels.digiDisplay.mediaLineItems },
+        { flag: "mp_digiaudio", billingKey: "digiAudio", items: channels.digiAudio.mediaLineItems },
+        { flag: "mp_digivideo", billingKey: "digiVideo", items: channels.digiVideo.mediaLineItems },
+        { flag: "mp_bvod", billingKey: "bvod", items: channels.bvod.mediaLineItems },
+        { flag: "mp_integration", billingKey: "integration", items: channels.integration.mediaLineItems },
+        { flag: "mp_search", billingKey: "search", items: channels.search.mediaLineItems },
+        { flag: "mp_socialmedia", billingKey: "socialMedia", items: channels.socialMedia.mediaLineItems },
+        { flag: "mp_progdisplay", billingKey: "progDisplay", items: channels.progDisplay.mediaLineItems },
+        { flag: "mp_progvideo", billingKey: "progVideo", items: channels.progVideo.mediaLineItems },
+        { flag: "mp_progbvod", billingKey: "progBvod", items: channels.progBvod.mediaLineItems },
+        { flag: "mp_progaudio", billingKey: "progAudio", items: channels.progAudio.mediaLineItems },
+        { flag: "mp_progooh", billingKey: "progOoh", items: channels.progOoh.mediaLineItems },
+        { flag: "mp_influencers", billingKey: "influencers", items: channels.influencers.mediaLineItems },
         // REVIEW: production bursts use formatProductionBurstForPersist (no feeAmount);
         // agency fee for production is 0 in resolveFeePctFromFeeLoading.
-        { flag: "mp_production", billingKey: "production", items: productionMediaLineItems },
+        { flag: "mp_production", billingKey: "production", items: channels.production.mediaLineItems },
       ]
       for (const { flag, billingKey, items } of feeGuardConfigs) {
         if (!form.getValues(flag as any) || !items?.length) continue
@@ -5178,26 +4989,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       }
 
       const mediaTypeMap: Record<string, { lineItems: any[]; key: string }> = {
-        mp_television: { lineItems: televisionMediaLineItems, key: "television" },
-        mp_radio: { lineItems: radioMediaLineItems, key: "radio" },
-        mp_newspaper: { lineItems: newspaperMediaLineItems, key: "newspaper" },
-        mp_magazines: { lineItems: magazinesMediaLineItems, key: "magazines" },
-        mp_ooh: { lineItems: oohMediaLineItems, key: "ooh" },
-        mp_cinema: { lineItems: cinemaMediaLineItems, key: "cinema" },
-        mp_digidisplay: { lineItems: digiDisplayMediaLineItems, key: "digiDisplay" },
-        mp_digiaudio: { lineItems: digiAudioMediaLineItems, key: "digiAudio" },
-        mp_digivideo: { lineItems: digiVideoMediaLineItems, key: "digiVideo" },
-        mp_bvod: { lineItems: bvodMediaLineItems, key: "bvod" },
-        mp_integration: { lineItems: integrationMediaLineItems, key: "integration" },
-        mp_production: { lineItems: productionMediaLineItems, key: "production" },
-        mp_search: { lineItems: searchMediaLineItems, key: "search" },
-        mp_socialmedia: { lineItems: socialMediaMediaLineItems, key: "socialMedia" },
-        mp_progdisplay: { lineItems: progDisplayMediaLineItems, key: "progDisplay" },
-        mp_progvideo: { lineItems: progVideoMediaLineItems, key: "progVideo" },
-        mp_progbvod: { lineItems: progBvodMediaLineItems, key: "progBvod" },
-        mp_progaudio: { lineItems: progAudioMediaLineItems, key: "progAudio" },
-        mp_progooh: { lineItems: progOohMediaLineItems, key: "progOoh" },
-        mp_influencers: { lineItems: influencersMediaLineItems, key: "influencers" },
+        mp_television: { lineItems: channels.television.mediaLineItems, key: "television" },
+        mp_radio: { lineItems: channels.radio.mediaLineItems, key: "radio" },
+        mp_newspaper: { lineItems: channels.newspaper.mediaLineItems, key: "newspaper" },
+        mp_magazines: { lineItems: channels.magazines.mediaLineItems, key: "magazines" },
+        mp_ooh: { lineItems: channels.ooh.mediaLineItems, key: "ooh" },
+        mp_cinema: { lineItems: channels.cinema.mediaLineItems, key: "cinema" },
+        mp_digidisplay: { lineItems: channels.digiDisplay.mediaLineItems, key: "digiDisplay" },
+        mp_digiaudio: { lineItems: channels.digiAudio.mediaLineItems, key: "digiAudio" },
+        mp_digivideo: { lineItems: channels.digiVideo.mediaLineItems, key: "digiVideo" },
+        mp_bvod: { lineItems: channels.bvod.mediaLineItems, key: "bvod" },
+        mp_integration: { lineItems: channels.integration.mediaLineItems, key: "integration" },
+        mp_production: { lineItems: channels.production.mediaLineItems, key: "production" },
+        mp_search: { lineItems: channels.search.mediaLineItems, key: "search" },
+        mp_socialmedia: { lineItems: channels.socialMedia.mediaLineItems, key: "socialMedia" },
+        mp_progdisplay: { lineItems: channels.progDisplay.mediaLineItems, key: "progDisplay" },
+        mp_progvideo: { lineItems: channels.progVideo.mediaLineItems, key: "progVideo" },
+        mp_progbvod: { lineItems: channels.progBvod.mediaLineItems, key: "progBvod" },
+        mp_progaudio: { lineItems: channels.progAudio.mediaLineItems, key: "progAudio" },
+        mp_progooh: { lineItems: channels.progOoh.mediaLineItems, key: "progOoh" },
+        mp_influencers: { lineItems: channels.influencers.mediaLineItems, key: "influencers" },
       }
 
       Object.entries(mediaTypeMap).forEach(([formKey, { lineItems, key }]) => {
@@ -5270,26 +5081,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       form,
       getRateForMediaType,
       adservaudio,
-      televisionMediaLineItems,
-      radioMediaLineItems,
-      newspaperMediaLineItems,
-      magazinesMediaLineItems,
-      oohMediaLineItems,
-      cinemaMediaLineItems,
-      digiDisplayMediaLineItems,
-      digiAudioMediaLineItems,
-      digiVideoMediaLineItems,
-      bvodMediaLineItems,
-      integrationMediaLineItems,
-      productionMediaLineItems,
-      searchMediaLineItems,
-      socialMediaMediaLineItems,
-      progDisplayMediaLineItems,
-      progVideoMediaLineItems,
-      progBvodMediaLineItems,
-      progAudioMediaLineItems,
-      progOohMediaLineItems,
-      influencersMediaLineItems,
+      channels.television.mediaLineItems,
+      channels.radio.mediaLineItems,
+      channels.newspaper.mediaLineItems,
+      channels.magazines.mediaLineItems,
+      channels.ooh.mediaLineItems,
+      channels.cinema.mediaLineItems,
+      channels.digiDisplay.mediaLineItems,
+      channels.digiAudio.mediaLineItems,
+      channels.digiVideo.mediaLineItems,
+      channels.bvod.mediaLineItems,
+      channels.integration.mediaLineItems,
+      channels.production.mediaLineItems,
+      channels.search.mediaLineItems,
+      channels.socialMedia.mediaLineItems,
+      channels.progDisplay.mediaLineItems,
+      channels.progVideo.mediaLineItems,
+      channels.progBvod.mediaLineItems,
+      channels.progAudio.mediaLineItems,
+      channels.progOoh.mediaLineItems,
+      channels.influencers.mediaLineItems,
       feeTelevision,
       feeRadio,
       feeNewspapers,
@@ -5720,48 +5531,48 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const liveChannelDuplicateSummary = useMemo(
     () =>
       computeChannelDuplicateStats({
-        television: televisionMediaLineItems,
-        radio: radioMediaLineItems,
-        newspaper: newspaperMediaLineItems,
-        magazines: magazinesMediaLineItems,
-        ooh: oohMediaLineItems,
-        cinema: cinemaMediaLineItems,
-        digitalDisplay: digiDisplayMediaLineItems,
-        digitalAudio: digiAudioMediaLineItems,
-        digitalVideo: digiVideoMediaLineItems,
-        bvod: bvodMediaLineItems,
-        integration: integrationMediaLineItems,
-        production: productionMediaLineItems,
-        search: searchMediaLineItems,
-        socialMedia: socialMediaMediaLineItems,
-        progDisplay: progDisplayMediaLineItems,
-        progVideo: progVideoMediaLineItems,
-        progBvod: progBvodMediaLineItems,
-        progAudio: progAudioMediaLineItems,
-        progOoh: progOohMediaLineItems,
-        influencers: influencersMediaLineItems,
+        television: channels.television.mediaLineItems,
+        radio: channels.radio.mediaLineItems,
+        newspaper: channels.newspaper.mediaLineItems,
+        magazines: channels.magazines.mediaLineItems,
+        ooh: channels.ooh.mediaLineItems,
+        cinema: channels.cinema.mediaLineItems,
+        digitalDisplay: channels.digiDisplay.mediaLineItems,
+        digitalAudio: channels.digiAudio.mediaLineItems,
+        digitalVideo: channels.digiVideo.mediaLineItems,
+        bvod: channels.bvod.mediaLineItems,
+        integration: channels.integration.mediaLineItems,
+        production: channels.production.mediaLineItems,
+        search: channels.search.mediaLineItems,
+        socialMedia: channels.socialMedia.mediaLineItems,
+        progDisplay: channels.progDisplay.mediaLineItems,
+        progVideo: channels.progVideo.mediaLineItems,
+        progBvod: channels.progBvod.mediaLineItems,
+        progAudio: channels.progAudio.mediaLineItems,
+        progOoh: channels.progOoh.mediaLineItems,
+        influencers: channels.influencers.mediaLineItems,
       }),
     [
-      televisionMediaLineItems,
-      radioMediaLineItems,
-      newspaperMediaLineItems,
-      magazinesMediaLineItems,
-      oohMediaLineItems,
-      cinemaMediaLineItems,
-      digiDisplayMediaLineItems,
-      digiAudioMediaLineItems,
-      digiVideoMediaLineItems,
-      bvodMediaLineItems,
-      integrationMediaLineItems,
-      productionMediaLineItems,
-      searchMediaLineItems,
-      socialMediaMediaLineItems,
-      progDisplayMediaLineItems,
-      progVideoMediaLineItems,
-      progBvodMediaLineItems,
-      progAudioMediaLineItems,
-      progOohMediaLineItems,
-      influencersMediaLineItems,
+      channels.television.mediaLineItems,
+      channels.radio.mediaLineItems,
+      channels.newspaper.mediaLineItems,
+      channels.magazines.mediaLineItems,
+      channels.ooh.mediaLineItems,
+      channels.cinema.mediaLineItems,
+      channels.digiDisplay.mediaLineItems,
+      channels.digiAudio.mediaLineItems,
+      channels.digiVideo.mediaLineItems,
+      channels.bvod.mediaLineItems,
+      channels.integration.mediaLineItems,
+      channels.production.mediaLineItems,
+      channels.search.mediaLineItems,
+      channels.socialMedia.mediaLineItems,
+      channels.progDisplay.mediaLineItems,
+      channels.progVideo.mediaLineItems,
+      channels.progBvod.mediaLineItems,
+      channels.progAudio.mediaLineItems,
+      channels.progOoh.mediaLineItems,
+      channels.influencers.mediaLineItems,
     ]
   )
 
@@ -5932,26 +5743,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         baseVersionId: draftBaseVersionId,
         formValues: form.getValues() as Record<string, unknown>,
         channels: {
-          television: televisionMediaLineItems,
-          radio: radioMediaLineItems,
-          newspaper: newspaperMediaLineItems,
-          magazines: magazinesMediaLineItems,
-          ooh: oohMediaLineItems,
-          cinema: cinemaMediaLineItems,
-          digiDisplay: digiDisplayMediaLineItems,
-          digiAudio: digiAudioMediaLineItems,
-          digiVideo: digiVideoMediaLineItems,
-          bvod: bvodMediaLineItems,
-          integration: integrationMediaLineItems,
-          production: productionMediaLineItems,
-          search: searchMediaLineItems,
-          socialMedia: socialMediaMediaLineItems,
-          progDisplay: progDisplayMediaLineItems,
-          progVideo: progVideoMediaLineItems,
-          progBvod: progBvodMediaLineItems,
-          progAudio: progAudioMediaLineItems,
-          progOoh: progOohMediaLineItems,
-          influencers: influencersMediaLineItems,
+          television: channels.television.mediaLineItems,
+          radio: channels.radio.mediaLineItems,
+          newspaper: channels.newspaper.mediaLineItems,
+          magazines: channels.magazines.mediaLineItems,
+          ooh: channels.ooh.mediaLineItems,
+          cinema: channels.cinema.mediaLineItems,
+          digiDisplay: channels.digiDisplay.mediaLineItems,
+          digiAudio: channels.digiAudio.mediaLineItems,
+          digiVideo: channels.digiVideo.mediaLineItems,
+          bvod: channels.bvod.mediaLineItems,
+          integration: channels.integration.mediaLineItems,
+          production: channels.production.mediaLineItems,
+          search: channels.search.mediaLineItems,
+          socialMedia: channels.socialMedia.mediaLineItems,
+          progDisplay: channels.progDisplay.mediaLineItems,
+          progVideo: channels.progVideo.mediaLineItems,
+          progBvod: channels.progBvod.mediaLineItems,
+          progAudio: channels.progAudio.mediaLineItems,
+          progOoh: channels.progOoh.mediaLineItems,
+          influencers: channels.influencers.mediaLineItems,
         },
         tipBudgetCents: Math.round(Number(mediaPlan?.campaign_budget ?? mediaPlan?.mp_campaignbudget ?? 0) * 100) || 0,
       }),
@@ -5982,26 +5793,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         influencers: setInfluencersLineItems,
       }
       const mediaSetters: Record<string, Dispatch<SetStateAction<any[]>>> = {
-        television: setTelevisionMediaLineItems,
-        radio: setRadioMediaLineItems,
-        newspaper: setNewspaperMediaLineItems,
-        magazines: setMagazinesMediaLineItems,
-        ooh: setOohMediaLineItems,
-        cinema: setCinemaMediaLineItems,
-        digiDisplay: setDigiDisplayMediaLineItems,
-        digiAudio: setDigiAudioMediaLineItems,
-        digiVideo: setDigiVideoMediaLineItems,
-        bvod: setBvodMediaLineItems,
-        integration: setIntegrationMediaLineItems,
-        production: setProductionMediaLineItems,
-        search: setSearchMediaLineItems,
-        socialMedia: setSocialMediaMediaLineItems,
-        progDisplay: setProgDisplayMediaLineItems,
-        progVideo: setProgVideoMediaLineItems,
-        progBvod: setProgBvodMediaLineItems,
-        progAudio: setProgAudioMediaLineItems,
-        progOoh: setProgOohMediaLineItems,
-        influencers: setInfluencersMediaLineItems,
+        television: channels.television.setMediaLineItems,
+        radio: channels.radio.setMediaLineItems,
+        newspaper: channels.newspaper.setMediaLineItems,
+        magazines: channels.magazines.setMediaLineItems,
+        ooh: channels.ooh.setMediaLineItems,
+        cinema: channels.cinema.setMediaLineItems,
+        digiDisplay: channels.digiDisplay.setMediaLineItems,
+        digiAudio: channels.digiAudio.setMediaLineItems,
+        digiVideo: channels.digiVideo.setMediaLineItems,
+        bvod: channels.bvod.setMediaLineItems,
+        integration: channels.integration.setMediaLineItems,
+        production: channels.production.setMediaLineItems,
+        search: channels.search.setMediaLineItems,
+        socialMedia: channels.socialMedia.setMediaLineItems,
+        progDisplay: channels.progDisplay.setMediaLineItems,
+        progVideo: channels.progVideo.setMediaLineItems,
+        progBvod: channels.progBvod.setMediaLineItems,
+        progAudio: channels.progAudio.setMediaLineItems,
+        progOoh: channels.progOoh.setMediaLineItems,
+        influencers: channels.influencers.setMediaLineItems,
       }
       for (const [key, rows] of Object.entries(hydration)) {
         hydrateSetters[key]?.(rows)
@@ -6038,26 +5849,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         influencers: setInfluencersLineItems,
       }
       const mediaSetters: Record<string, Dispatch<SetStateAction<any[]>>> = {
-        television: setTelevisionMediaLineItems,
-        radio: setRadioMediaLineItems,
-        newspaper: setNewspaperMediaLineItems,
-        magazines: setMagazinesMediaLineItems,
-        ooh: setOohMediaLineItems,
-        cinema: setCinemaMediaLineItems,
-        digiDisplay: setDigiDisplayMediaLineItems,
-        digiAudio: setDigiAudioMediaLineItems,
-        digiVideo: setDigiVideoMediaLineItems,
-        bvod: setBvodMediaLineItems,
-        integration: setIntegrationMediaLineItems,
-        production: setProductionMediaLineItems,
-        search: setSearchMediaLineItems,
-        socialMedia: setSocialMediaMediaLineItems,
-        progDisplay: setProgDisplayMediaLineItems,
-        progVideo: setProgVideoMediaLineItems,
-        progBvod: setProgBvodMediaLineItems,
-        progAudio: setProgAudioMediaLineItems,
-        progOoh: setProgOohMediaLineItems,
-        influencers: setInfluencersMediaLineItems,
+        television: channels.television.setMediaLineItems,
+        radio: channels.radio.setMediaLineItems,
+        newspaper: channels.newspaper.setMediaLineItems,
+        magazines: channels.magazines.setMediaLineItems,
+        ooh: channels.ooh.setMediaLineItems,
+        cinema: channels.cinema.setMediaLineItems,
+        digiDisplay: channels.digiDisplay.setMediaLineItems,
+        digiAudio: channels.digiAudio.setMediaLineItems,
+        digiVideo: channels.digiVideo.setMediaLineItems,
+        bvod: channels.bvod.setMediaLineItems,
+        integration: channels.integration.setMediaLineItems,
+        production: channels.production.setMediaLineItems,
+        search: channels.search.setMediaLineItems,
+        socialMedia: channels.socialMedia.setMediaLineItems,
+        progDisplay: channels.progDisplay.setMediaLineItems,
+        progVideo: channels.progVideo.setMediaLineItems,
+        progBvod: channels.progBvod.setMediaLineItems,
+        progAudio: channels.progAudio.setMediaLineItems,
+        progOoh: channels.progOoh.setMediaLineItems,
+        influencers: channels.influencers.setMediaLineItems,
       }
       for (const [key, rows] of Object.entries(hydration)) {
         hydrateSetters[key]?.(rows)
@@ -6413,26 +6224,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         campaign_name: fv.mp_campaignname,
       },
       mediaPairs: {
-        search: { media: searchMediaLineItems, export: searchItems },
-        socialMedia: { media: socialMediaMediaLineItems, export: socialMediaItems },
-        progDisplay: { media: progDisplayMediaLineItems, export: progDisplayItems },
-        progVideo: { media: progVideoMediaLineItems, export: progVideoItems },
-        progBvod: { media: progBvodMediaLineItems, export: progBvodItems },
-        progAudio: { media: progAudioMediaLineItems, export: progAudioItems },
-        progOoh: { media: progOohMediaLineItems, export: progOohItems },
-        digiDisplay: { media: digiDisplayMediaLineItems, export: digiDisplayItems },
-        digiAudio: { media: digiAudioMediaLineItems, export: digiAudioItems },
-        digiVideo: { media: digiVideoMediaLineItems, export: digiVideoItems },
-        bvod: { media: bvodMediaLineItems, export: bvodItems },
-        integration: { media: integrationMediaLineItems, export: integrationItems },
-        television: { media: televisionMediaLineItems, export: televisionItems },
-        radio: { media: radioMediaLineItems, export: radioItems },
-        newspaper: { media: newspaperMediaLineItems, export: newspaperItems },
-        magazines: { media: magazinesMediaLineItems, export: magazinesItems },
-        ooh: { media: oohMediaLineItems, export: oohItems },
-        cinema: { media: cinemaMediaLineItems, export: cinemaItems },
-        influencers: { media: influencersMediaLineItems, export: influencersItems },
-        production: { media: productionMediaLineItems, export: productionItems },
+        search: { media: channels.search.mediaLineItems, export: channels.search.items },
+        socialMedia: { media: channels.socialMedia.mediaLineItems, export: channels.socialMedia.items },
+        progDisplay: { media: channels.progDisplay.mediaLineItems, export: channels.progDisplay.items },
+        progVideo: { media: channels.progVideo.mediaLineItems, export: channels.progVideo.items },
+        progBvod: { media: channels.progBvod.mediaLineItems, export: channels.progBvod.items },
+        progAudio: { media: channels.progAudio.mediaLineItems, export: channels.progAudio.items },
+        progOoh: { media: channels.progOoh.mediaLineItems, export: channels.progOoh.items },
+        digiDisplay: { media: channels.digiDisplay.mediaLineItems, export: channels.digiDisplay.items },
+        digiAudio: { media: channels.digiAudio.mediaLineItems, export: channels.digiAudio.items },
+        digiVideo: { media: channels.digiVideo.mediaLineItems, export: channels.digiVideo.items },
+        bvod: { media: channels.bvod.mediaLineItems, export: channels.bvod.items },
+        integration: { media: channels.integration.mediaLineItems, export: channels.integration.items },
+        television: { media: channels.television.mediaLineItems, export: channels.television.items },
+        radio: { media: channels.radio.mediaLineItems, export: channels.radio.items },
+        newspaper: { media: channels.newspaper.mediaLineItems, export: channels.newspaper.items },
+        magazines: { media: channels.magazines.mediaLineItems, export: channels.magazines.items },
+        ooh: { media: channels.ooh.mediaLineItems, export: channels.ooh.items },
+        cinema: { media: channels.cinema.mediaLineItems, export: channels.cinema.items },
+        influencers: { media: channels.influencers.mediaLineItems, export: channels.influencers.items },
+        production: { media: channels.production.mediaLineItems, export: channels.production.items },
       },
     })
     const result = await saveCampaignKpisFromRows(rows, kpiPayload)
@@ -6580,102 +6391,102 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
 
       const feeLoadingForSave = billingSaveInputs.feeLoading
       const televisionMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(televisionMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.television),
+        assignStableLineItemNumbers(channels.television.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.television),
         "television",
         feeLoadingForSave
       )
       const radioMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(radioMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.radio),
+        assignStableLineItemNumbers(channels.radio.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.radio),
         "radio",
         feeLoadingForSave
       )
       const newspaperMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(newspaperMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.newspaper),
+        assignStableLineItemNumbers(channels.newspaper.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.newspaper),
         "newspaper",
         feeLoadingForSave
       )
       const magazinesMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(magazinesMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.magazines),
+        assignStableLineItemNumbers(channels.magazines.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.magazines),
         "magazines",
         feeLoadingForSave
       )
       const oohMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(oohMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.ooh),
+        assignStableLineItemNumbers(channels.ooh.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.ooh),
         "ooh",
         feeLoadingForSave
       )
       const cinemaMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(cinemaMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.cinema),
+        assignStableLineItemNumbers(channels.cinema.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.cinema),
         "cinema",
         feeLoadingForSave
       )
       const digiDisplayMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digiDisplayMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalDisplay),
+        assignStableLineItemNumbers(channels.digiDisplay.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalDisplay),
         "digiDisplay",
         feeLoadingForSave
       )
       const digiAudioMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digiAudioMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalAudio),
+        assignStableLineItemNumbers(channels.digiAudio.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalAudio),
         "digiAudio",
         feeLoadingForSave
       )
       const digiVideoMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digiVideoMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalVideo),
+        assignStableLineItemNumbers(channels.digiVideo.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalVideo),
         "digiVideo",
         feeLoadingForSave
       )
       const bvodMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(bvodMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.bvod),
+        assignStableLineItemNumbers(channels.bvod.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.bvod),
         "bvod",
         feeLoadingForSave
       )
       const integrationMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(integrationMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.integration),
+        assignStableLineItemNumbers(channels.integration.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.integration),
         "integration",
         feeLoadingForSave
       )
       const productionMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(productionMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.production),
+        assignStableLineItemNumbers(channels.production.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.production),
         "production",
         feeLoadingForSave
       )
       const searchMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(searchMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.search),
+        assignStableLineItemNumbers(channels.search.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.search),
         "search",
         feeLoadingForSave
       )
       const socialMediaMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(socialMediaMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.socialMedia),
+        assignStableLineItemNumbers(channels.socialMedia.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.socialMedia),
         "socialMedia",
         feeLoadingForSave
       )
       const progDisplayMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progDisplayMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progDisplay),
+        assignStableLineItemNumbers(channels.progDisplay.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progDisplay),
         "progDisplay",
         feeLoadingForSave
       )
       const progVideoMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progVideoMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progVideo),
+        assignStableLineItemNumbers(channels.progVideo.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progVideo),
         "progVideo",
         feeLoadingForSave
       )
       const progBvodMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progBvodMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progBVOD),
+        assignStableLineItemNumbers(channels.progBvod.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progBVOD),
         "progBvod",
         feeLoadingForSave
       )
       const progAudioMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progAudioMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progAudio),
+        assignStableLineItemNumbers(channels.progAudio.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progAudio),
         "progAudio",
         feeLoadingForSave
       )
       const progOohMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progOohMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progOOH),
+        assignStableLineItemNumbers(channels.progOoh.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progOOH),
         "progOoh",
         feeLoadingForSave
       )
       const influencersMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(influencersMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.influencers),
+        assignStableLineItemNumbers(channels.influencers.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.influencers),
         "influencers",
         feeLoadingForSave
       )
@@ -7262,26 +7073,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       }
       const { updates, removedCount } = removedEmptyLineUpdates(
         [
-          { key: "television", lines: televisionMediaLineItems },
-          { key: "radio", lines: radioMediaLineItems },
-          { key: "newspaper", lines: newspaperMediaLineItems },
-          { key: "magazines", lines: magazinesMediaLineItems },
-          { key: "ooh", lines: oohMediaLineItems },
-          { key: "cinema", lines: cinemaMediaLineItems },
-          { key: "digiDisplay", lines: digiDisplayMediaLineItems },
-          { key: "digiAudio", lines: digiAudioMediaLineItems },
-          { key: "digiVideo", lines: digiVideoMediaLineItems },
-          { key: "bvod", lines: bvodMediaLineItems },
-          { key: "integration", lines: integrationMediaLineItems },
-          { key: "production", lines: productionMediaLineItems, channel: "production" },
-          { key: "search", lines: searchMediaLineItems },
-          { key: "social", lines: socialMediaMediaLineItems },
-          { key: "progDisplay", lines: progDisplayMediaLineItems },
-          { key: "progVideo", lines: progVideoMediaLineItems },
-          { key: "progBvod", lines: progBvodMediaLineItems },
-          { key: "progAudio", lines: progAudioMediaLineItems },
-          { key: "progOoh", lines: progOohMediaLineItems },
-          { key: "influencers", lines: influencersMediaLineItems },
+          { key: "television", lines: channels.television.mediaLineItems },
+          { key: "radio", lines: channels.radio.mediaLineItems },
+          { key: "newspaper", lines: channels.newspaper.mediaLineItems },
+          { key: "magazines", lines: channels.magazines.mediaLineItems },
+          { key: "ooh", lines: channels.ooh.mediaLineItems },
+          { key: "cinema", lines: channels.cinema.mediaLineItems },
+          { key: "digiDisplay", lines: channels.digiDisplay.mediaLineItems },
+          { key: "digiAudio", lines: channels.digiAudio.mediaLineItems },
+          { key: "digiVideo", lines: channels.digiVideo.mediaLineItems },
+          { key: "bvod", lines: channels.bvod.mediaLineItems },
+          { key: "integration", lines: channels.integration.mediaLineItems },
+          { key: "production", lines: channels.production.mediaLineItems, channel: "production" },
+          { key: "search", lines: channels.search.mediaLineItems },
+          { key: "social", lines: channels.socialMedia.mediaLineItems },
+          { key: "progDisplay", lines: channels.progDisplay.mediaLineItems },
+          { key: "progVideo", lines: channels.progVideo.mediaLineItems },
+          { key: "progBvod", lines: channels.progBvod.mediaLineItems },
+          { key: "progAudio", lines: channels.progAudio.mediaLineItems },
+          { key: "progOoh", lines: channels.progOoh.mediaLineItems },
+          { key: "influencers", lines: channels.influencers.mediaLineItems },
         ],
         saveResult.data.removedIds ?? [],
       )
@@ -7290,26 +7101,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           string,
           { media: (lines: any[]) => void; initial?: (lines: any[]) => void }
         > = {
-          television: { media: setTelevisionMediaLineItems, initial: setTelevisionLineItems },
-          radio: { media: setRadioMediaLineItems, initial: setRadioLineItems },
-          newspaper: { media: setNewspaperMediaLineItems, initial: setNewspaperLineItems },
-          magazines: { media: setMagazinesMediaLineItems, initial: setMagazinesLineItems },
-          ooh: { media: setOohMediaLineItems, initial: setOohLineItems },
-          cinema: { media: setCinemaMediaLineItems, initial: setCinemaLineItems },
-          digiDisplay: { media: setDigiDisplayMediaLineItems, initial: setDigiDisplayLineItems },
-          digiAudio: { media: setDigiAudioMediaLineItems, initial: setDigiAudioLineItems },
-          digiVideo: { media: setDigiVideoMediaLineItems, initial: setDigiVideoLineItems },
-          bvod: { media: setBvodMediaLineItems, initial: setBvodLineItems },
-          integration: { media: setIntegrationMediaLineItems, initial: setIntegrationLineItems },
-          production: { media: setProductionMediaLineItems, initial: setProductionLineItems },
-          search: { media: setSearchMediaLineItems, initial: setSearchLineItems },
-          social: { media: setSocialMediaMediaLineItems, initial: setSocialMediaLineItems },
-          progDisplay: { media: setProgDisplayMediaLineItems, initial: setProgDisplayLineItems },
-          progVideo: { media: setProgVideoMediaLineItems, initial: setProgVideoLineItems },
-          progBvod: { media: setProgBvodMediaLineItems, initial: setProgBvodLineItems },
-          progAudio: { media: setProgAudioMediaLineItems, initial: setProgAudioLineItems },
-          progOoh: { media: setProgOohMediaLineItems, initial: setProgOohLineItems },
-          influencers: { media: setInfluencersMediaLineItems, initial: setInfluencersLineItems },
+          television: { media: channels.television.setMediaLineItems, initial: setTelevisionLineItems },
+          radio: { media: channels.radio.setMediaLineItems, initial: setRadioLineItems },
+          newspaper: { media: channels.newspaper.setMediaLineItems, initial: setNewspaperLineItems },
+          magazines: { media: channels.magazines.setMediaLineItems, initial: setMagazinesLineItems },
+          ooh: { media: channels.ooh.setMediaLineItems, initial: setOohLineItems },
+          cinema: { media: channels.cinema.setMediaLineItems, initial: setCinemaLineItems },
+          digiDisplay: { media: channels.digiDisplay.setMediaLineItems, initial: setDigiDisplayLineItems },
+          digiAudio: { media: channels.digiAudio.setMediaLineItems, initial: setDigiAudioLineItems },
+          digiVideo: { media: channels.digiVideo.setMediaLineItems, initial: setDigiVideoLineItems },
+          bvod: { media: channels.bvod.setMediaLineItems, initial: setBvodLineItems },
+          integration: { media: channels.integration.setMediaLineItems, initial: setIntegrationLineItems },
+          production: { media: channels.production.setMediaLineItems, initial: setProductionLineItems },
+          search: { media: channels.search.setMediaLineItems, initial: setSearchLineItems },
+          social: { media: channels.socialMedia.setMediaLineItems, initial: setSocialMediaLineItems },
+          progDisplay: { media: channels.progDisplay.setMediaLineItems, initial: setProgDisplayLineItems },
+          progVideo: { media: channels.progVideo.setMediaLineItems, initial: setProgVideoLineItems },
+          progBvod: { media: channels.progBvod.setMediaLineItems, initial: setProgBvodLineItems },
+          progAudio: { media: channels.progAudio.setMediaLineItems, initial: setProgAudioLineItems },
+          progOoh: { media: channels.progOoh.setMediaLineItems, initial: setProgOohLineItems },
+          influencers: { media: channels.influencers.setMediaLineItems, initial: setInfluencersLineItems },
         }
         for (const update of updates) {
           const writer = writers[update.key]
@@ -7423,26 +7234,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
             campaign_name: formValues.mp_campaignname,
           },
           mediaPairs: {
-            search: { media: searchMediaLineItemsForSave, export: searchItems },
-            socialMedia: { media: socialMediaMediaLineItemsForSave, export: socialMediaItems },
-            progDisplay: { media: progDisplayMediaLineItemsForSave, export: progDisplayItems },
-            progVideo: { media: progVideoMediaLineItemsForSave, export: progVideoItems },
-            progBvod: { media: progBvodMediaLineItemsForSave, export: progBvodItems },
-            progAudio: { media: progAudioMediaLineItemsForSave, export: progAudioItems },
-            progOoh: { media: progOohMediaLineItemsForSave, export: progOohItems },
-            digiDisplay: { media: digiDisplayMediaLineItemsForSave, export: digiDisplayItems },
-            digiAudio: { media: digiAudioMediaLineItemsForSave, export: digiAudioItems },
-            digiVideo: { media: digiVideoMediaLineItemsForSave, export: digiVideoItems },
-            bvod: { media: bvodMediaLineItemsForSave, export: bvodItems },
-            integration: { media: integrationMediaLineItemsForSave, export: integrationItems },
-            television: { media: televisionMediaLineItemsForSave, export: televisionItems },
-            radio: { media: radioMediaLineItemsForSave, export: radioItems },
-            newspaper: { media: newspaperMediaLineItemsForSave, export: newspaperItems },
-            magazines: { media: magazinesMediaLineItemsForSave, export: magazinesItems },
-            ooh: { media: oohMediaLineItemsForSave, export: oohItems },
-            cinema: { media: cinemaMediaLineItemsForSave, export: cinemaItems },
-            influencers: { media: influencersMediaLineItemsForSave, export: influencersItems },
-            production: { media: productionMediaLineItemsForSave, export: productionItems },
+            search: { media: searchMediaLineItemsForSave, export: channels.search.items },
+            socialMedia: { media: socialMediaMediaLineItemsForSave, export: channels.socialMedia.items },
+            progDisplay: { media: progDisplayMediaLineItemsForSave, export: channels.progDisplay.items },
+            progVideo: { media: progVideoMediaLineItemsForSave, export: channels.progVideo.items },
+            progBvod: { media: progBvodMediaLineItemsForSave, export: channels.progBvod.items },
+            progAudio: { media: progAudioMediaLineItemsForSave, export: channels.progAudio.items },
+            progOoh: { media: progOohMediaLineItemsForSave, export: channels.progOoh.items },
+            digiDisplay: { media: digiDisplayMediaLineItemsForSave, export: channels.digiDisplay.items },
+            digiAudio: { media: digiAudioMediaLineItemsForSave, export: channels.digiAudio.items },
+            digiVideo: { media: digiVideoMediaLineItemsForSave, export: channels.digiVideo.items },
+            bvod: { media: bvodMediaLineItemsForSave, export: channels.bvod.items },
+            integration: { media: integrationMediaLineItemsForSave, export: channels.integration.items },
+            television: { media: televisionMediaLineItemsForSave, export: channels.television.items },
+            radio: { media: radioMediaLineItemsForSave, export: channels.radio.items },
+            newspaper: { media: newspaperMediaLineItemsForSave, export: channels.newspaper.items },
+            magazines: { media: magazinesMediaLineItemsForSave, export: channels.magazines.items },
+            ooh: { media: oohMediaLineItemsForSave, export: channels.ooh.items },
+            cinema: { media: cinemaMediaLineItemsForSave, export: channels.cinema.items },
+            influencers: { media: influencersMediaLineItemsForSave, export: channels.influencers.items },
+            production: { media: productionMediaLineItemsForSave, export: channels.production.items },
           },
         })
         const kpiResult = await saveCampaignKpisFromRows(kpiRows, kpiPayload)
@@ -7573,107 +7384,107 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       throw new Error("Cannot resolve media_plan_masters id for draft download")
     }
     const shouldEnableProduction = Boolean(
-      formValues.mp_production || (productionMediaLineItems?.length ?? 0) > 0
+      formValues.mp_production || (channels.production.mediaLineItems?.length ?? 0) > 0
     )
     const feeLoadingForSave = billingSaveInputs.feeLoading
     const snapshots = {
       television: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(televisionMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.television),
+        assignStableLineItemNumbers(channels.television.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.television),
         "television",
         feeLoadingForSave
       ),
       radio: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(radioMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.radio),
+        assignStableLineItemNumbers(channels.radio.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.radio),
         "radio",
         feeLoadingForSave
       ),
       newspaper: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(newspaperMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.newspaper),
+        assignStableLineItemNumbers(channels.newspaper.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.newspaper),
         "newspaper",
         feeLoadingForSave
       ),
       magazines: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(magazinesMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.magazines),
+        assignStableLineItemNumbers(channels.magazines.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.magazines),
         "magazines",
         feeLoadingForSave
       ),
       ooh: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(oohMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.ooh),
+        assignStableLineItemNumbers(channels.ooh.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.ooh),
         "ooh",
         feeLoadingForSave
       ),
       cinema: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(cinemaMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.cinema),
+        assignStableLineItemNumbers(channels.cinema.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.cinema),
         "cinema",
         feeLoadingForSave
       ),
       digiDisplay: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digiDisplayMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalDisplay),
+        assignStableLineItemNumbers(channels.digiDisplay.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalDisplay),
         "digiDisplay",
         feeLoadingForSave
       ),
       digiAudio: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digiAudioMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalAudio),
+        assignStableLineItemNumbers(channels.digiAudio.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalAudio),
         "digiAudio",
         feeLoadingForSave
       ),
       digiVideo: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digiVideoMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalVideo),
+        assignStableLineItemNumbers(channels.digiVideo.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalVideo),
         "digiVideo",
         feeLoadingForSave
       ),
       bvod: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(bvodMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.bvod),
+        assignStableLineItemNumbers(channels.bvod.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.bvod),
         "bvod",
         feeLoadingForSave
       ),
       integration: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(integrationMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.integration),
+        assignStableLineItemNumbers(channels.integration.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.integration),
         "integration",
         feeLoadingForSave
       ),
       production: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(productionMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.production),
+        assignStableLineItemNumbers(channels.production.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.production),
         "production",
         feeLoadingForSave
       ),
       search: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(searchMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.search),
+        assignStableLineItemNumbers(channels.search.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.search),
         "search",
         feeLoadingForSave
       ),
       socialMedia: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(socialMediaMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.socialMedia),
+        assignStableLineItemNumbers(channels.socialMedia.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.socialMedia),
         "socialMedia",
         feeLoadingForSave
       ),
       progDisplay: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progDisplayMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progDisplay),
+        assignStableLineItemNumbers(channels.progDisplay.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progDisplay),
         "progDisplay",
         feeLoadingForSave
       ),
       progVideo: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progVideoMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progVideo),
+        assignStableLineItemNumbers(channels.progVideo.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progVideo),
         "progVideo",
         feeLoadingForSave
       ),
       progBvod: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progBvodMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progBVOD),
+        assignStableLineItemNumbers(channels.progBvod.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progBVOD),
         "progBvod",
         feeLoadingForSave
       ),
       progAudio: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progAudioMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progAudio),
+        assignStableLineItemNumbers(channels.progAudio.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progAudio),
         "progAudio",
         feeLoadingForSave
       ),
       progOoh: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progOohMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progOOH),
+        assignStableLineItemNumbers(channels.progOoh.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progOOH),
         "progOoh",
         feeLoadingForSave
       ),
       influencers: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(influencersMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.influencers),
+        assignStableLineItemNumbers(channels.influencers.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.influencers),
         "influencers",
         feeLoadingForSave
       ),
@@ -8042,18 +7853,18 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     const { blob, fileName, tokenPath } = await fetchNamingWorkbook({
       globals,
       lineItems: {
-        search: searchItems,
-        socialMedia: socialMediaItems,
-        digiAudio: digiAudioItems,
-        digiDisplay: digiDisplayItems,
-        digiVideo: digiVideoItems,
-        bvod: bvodItems,
-        integration: integrationItems,
-        progDisplay: progDisplayItems,
-        progVideo: progVideoItems,
-        progBvod: progBvodItems,
-        progAudio: progAudioItems,
-        progOoh: progOohItems,
+        search: channels.search.items,
+        socialMedia: channels.socialMedia.items,
+        digiAudio: channels.digiAudio.items,
+        digiDisplay: channels.digiDisplay.items,
+        digiVideo: channels.digiVideo.items,
+        bvod: channels.bvod.items,
+        integration: channels.integration.items,
+        progDisplay: channels.progDisplay.items,
+        progVideo: channels.progVideo.items,
+        progBvod: channels.progBvod.items,
+        progAudio: channels.progAudio.items,
+        progOoh: channels.progOoh.items,
       },
       version: String(namingVersion ?? "1"),
       options: { useAva: true },
@@ -8167,409 +7978,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     }
   }
 
-  const handleSearchTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setSearchTotal, totalMedia)
-    const c2 = setIfChanged(setSearchFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleSocialMediaTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setSocialMediaTotal, totalMedia)
-    const c2 = setIfChanged(setSocialMediaFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
   // Callback handlers for all media type totals (matching create page pattern)
-  const handleTelevisionTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setTelevisionTotal, totalMedia)
-    const c2 = setIfChanged(setTelevisionFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleRadioTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setRadioTotal, totalMedia)
-    const c2 = setIfChanged(setRadioFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleNewspaperTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setNewspaperTotal, totalMedia)
-    const c2 = setIfChanged(setNewspaperFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleMagazinesTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setMagazinesTotal, totalMedia)
-    const c2 = setIfChanged(setMagazinesFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleOohTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setOohTotal, totalMedia)
-    const c2 = setIfChanged(setOohFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleCinemaTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setCinemaTotal, totalMedia)
-    const c2 = setIfChanged(setCinemaFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleDigiDisplayTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setDigiDisplayTotal, totalMedia)
-    const c2 = setIfChanged(setDigiDisplayFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleDigiAudioTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setDigiAudioTotal, totalMedia)
-    const c2 = setIfChanged(setDigiAudioFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleDigiVideoTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setDigiVideoTotal, totalMedia)
-    const c2 = setIfChanged(setDigiVideoFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleBvodTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setBvodTotal, totalMedia)
-    const c2 = setIfChanged(setBvodFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleIntegrationTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setIntegrationTotal, totalMedia)
-    const c2 = setIfChanged(setIntegrationFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleProductionTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setProductionTotal, totalMedia)
-    const c2 = setIfChanged(setProductionFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleProgDisplayTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setProgDisplayTotal, totalMedia)
-    const c2 = setIfChanged(setProgDisplayFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleProgVideoTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setProgVideoTotal, totalMedia)
-    const c2 = setIfChanged(setProgVideoFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleProgBvodTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setProgBvodTotal, totalMedia)
-    const c2 = setIfChanged(setProgBvodFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleProgAudioTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setProgAudioTotal, totalMedia)
-    const c2 = setIfChanged(setProgAudioFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleProgOohTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setProgOohTotal, totalMedia)
-    const c2 = setIfChanged(setProgOohFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
-  const handleInfluencersTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setInfluencersTotal, totalMedia)
-    const c2 = setIfChanged(setInfluencersFeeTotal, totalFee)
-    if (c1 || c2) markPassiveChannelChange()
-  }, [markPassiveChannelChange])
-
   // Callback handlers for media line items
-  const handleTelevisionMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_television === true
-    markChannelHydrationSettled("mp_television")
-    if (setIfChanged(setTelevisionMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleRadioMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_radio === true
-    markChannelHydrationSettled("mp_radio")
-    if (setIfChanged(setRadioMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleNewspaperMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_newspaper === true
-    markChannelHydrationSettled("mp_newspaper")
-    if (setIfChanged(setNewspaperMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleMagazinesMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_magazines === true
-    markChannelHydrationSettled("mp_magazines")
-    if (setIfChanged(setMagazinesMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleOohMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_ooh === true
-    markChannelHydrationSettled("mp_ooh")
-    if (setIfChanged(setOohMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleCinemaMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_cinema === true
-    markChannelHydrationSettled("mp_cinema")
-    if (setIfChanged(setCinemaMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleDigiDisplayMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_digidisplay === true
-    markChannelHydrationSettled("mp_digidisplay")
-    if (setIfChanged(setDigiDisplayMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleDigiAudioMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_digiaudio === true
-    markChannelHydrationSettled("mp_digiaudio")
-    if (setIfChanged(setDigiAudioMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleDigiVideoMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_digivideo === true
-    markChannelHydrationSettled("mp_digivideo")
-    if (setIfChanged(setDigiVideoMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleBvodMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_bvod === true
-    markChannelHydrationSettled("mp_bvod")
-    if (setIfChanged(setBvodMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleIntegrationMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_integration === true
-    markChannelHydrationSettled("mp_integration")
-    if (setIfChanged(setIntegrationMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleProductionMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_production === true
-    markChannelHydrationSettled("mp_production")
-    if (setIfChanged(setProductionMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleProductionItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setProductionItems, items)) {
-      markPassiveChannelChange()
-    }
-  }, [markPassiveChannelChange])
-
-  const handleSearchMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_search === true
-    markChannelHydrationSettled("mp_search")
-    if (setIfChanged(setSearchMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleSocialMediaMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_socialmedia === true
-    markChannelHydrationSettled("mp_socialmedia")
-    if (setIfChanged(setSocialMediaMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleProgDisplayMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_progdisplay === true
-    markChannelHydrationSettled("mp_progdisplay")
-    if (setIfChanged(setProgDisplayMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleProgVideoMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_progvideo === true
-    markChannelHydrationSettled("mp_progvideo")
-    if (setIfChanged(setProgVideoMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleProgBvodMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_progbvod === true
-    markChannelHydrationSettled("mp_progbvod")
-    if (setIfChanged(setProgBvodMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleProgAudioMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_progaudio === true
-    markChannelHydrationSettled("mp_progaudio")
-    if (setIfChanged(setProgAudioMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleProgOohMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_progooh === true
-    markChannelHydrationSettled("mp_progooh")
-    if (setIfChanged(setProgOohMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
-  const handleInfluencersMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    const alreadySettled = channelHydrationSettledRef.current.mp_influencers === true
-    markChannelHydrationSettled("mp_influencers")
-    if (setIfChanged(setInfluencersMediaLineItems, lineItems) && alreadySettled) {
-      markPassiveChannelChange()
-    }
-  }, [markChannelHydrationSettled, markPassiveChannelChange])
-
   // Callback handlers for LineItem[] arrays (for Excel generation)
-  const handleSearchItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setSearchItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleSocialMediaItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setSocialMediaItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleTelevisionItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setTelevisionItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleRadioItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setRadioItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleNewspaperItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setNewspaperItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleMagazinesItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setMagazinesItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleOohItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setOohItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleCinemaItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setCinemaItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleDigiDisplayItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setDigiDisplayItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleDigiAudioItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setDigiAudioItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleDigiVideoItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setDigiVideoItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleBvodItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setBvodItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleIntegrationItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setIntegrationItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleInfluencersItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setInfluencersItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleProgDisplayItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setProgDisplayItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleProgVideoItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setProgVideoItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleProgBvodItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setProgBvodItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleProgAudioItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setProgAudioItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
-  const handleProgOohItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setProgOohItems, items)) {
-      markUnsavedChanges()
-    }
-  }, [markUnsavedChanges])
-
   // --- Partial MBA Handlers ---
 
   // The month sources and their order (M8, B21) are app/mediaplans/_form/partialMba.ts.
@@ -9155,26 +8566,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
 
       const fv = form.getValues() as Record<string, unknown>
       const mediaRows: { flag: string; billingKey: string; items: any[] }[] = [
-        { flag: "mp_television", billingKey: "television", items: televisionMediaLineItems },
-        { flag: "mp_radio", billingKey: "radio", items: radioMediaLineItems },
-        { flag: "mp_newspaper", billingKey: "newspaper", items: newspaperMediaLineItems },
-        { flag: "mp_magazines", billingKey: "magazines", items: magazinesMediaLineItems },
-        { flag: "mp_ooh", billingKey: "ooh", items: oohMediaLineItems },
-        { flag: "mp_cinema", billingKey: "cinema", items: cinemaMediaLineItems },
-        { flag: "mp_digidisplay", billingKey: "digiDisplay", items: digiDisplayMediaLineItems },
-        { flag: "mp_digiaudio", billingKey: "digiAudio", items: digiAudioMediaLineItems },
-        { flag: "mp_digivideo", billingKey: "digiVideo", items: digiVideoMediaLineItems },
-        { flag: "mp_bvod", billingKey: "bvod", items: bvodMediaLineItems },
-        { flag: "mp_integration", billingKey: "integration", items: integrationMediaLineItems },
-        { flag: "mp_production", billingKey: "production", items: productionMediaLineItems },
-        { flag: "mp_search", billingKey: "search", items: searchMediaLineItems },
-        { flag: "mp_socialmedia", billingKey: "socialMedia", items: socialMediaMediaLineItems },
-        { flag: "mp_progdisplay", billingKey: "progDisplay", items: progDisplayMediaLineItems },
-        { flag: "mp_progvideo", billingKey: "progVideo", items: progVideoMediaLineItems },
-        { flag: "mp_progbvod", billingKey: "progBvod", items: progBvodMediaLineItems },
-        { flag: "mp_progaudio", billingKey: "progAudio", items: progAudioMediaLineItems },
-        { flag: "mp_progooh", billingKey: "progOoh", items: progOohMediaLineItems },
-        { flag: "mp_influencers", billingKey: "influencers", items: influencersMediaLineItems },
+        { flag: "mp_television", billingKey: "television", items: channels.television.mediaLineItems },
+        { flag: "mp_radio", billingKey: "radio", items: channels.radio.mediaLineItems },
+        { flag: "mp_newspaper", billingKey: "newspaper", items: channels.newspaper.mediaLineItems },
+        { flag: "mp_magazines", billingKey: "magazines", items: channels.magazines.mediaLineItems },
+        { flag: "mp_ooh", billingKey: "ooh", items: channels.ooh.mediaLineItems },
+        { flag: "mp_cinema", billingKey: "cinema", items: channels.cinema.mediaLineItems },
+        { flag: "mp_digidisplay", billingKey: "digiDisplay", items: channels.digiDisplay.mediaLineItems },
+        { flag: "mp_digiaudio", billingKey: "digiAudio", items: channels.digiAudio.mediaLineItems },
+        { flag: "mp_digivideo", billingKey: "digiVideo", items: channels.digiVideo.mediaLineItems },
+        { flag: "mp_bvod", billingKey: "bvod", items: channels.bvod.mediaLineItems },
+        { flag: "mp_integration", billingKey: "integration", items: channels.integration.mediaLineItems },
+        { flag: "mp_production", billingKey: "production", items: channels.production.mediaLineItems },
+        { flag: "mp_search", billingKey: "search", items: channels.search.mediaLineItems },
+        { flag: "mp_socialmedia", billingKey: "socialMedia", items: channels.socialMedia.mediaLineItems },
+        { flag: "mp_progdisplay", billingKey: "progDisplay", items: channels.progDisplay.mediaLineItems },
+        { flag: "mp_progvideo", billingKey: "progVideo", items: channels.progVideo.mediaLineItems },
+        { flag: "mp_progbvod", billingKey: "progBvod", items: channels.progBvod.mediaLineItems },
+        { flag: "mp_progaudio", billingKey: "progAudio", items: channels.progAudio.mediaLineItems },
+        { flag: "mp_progooh", billingKey: "progOoh", items: channels.progOoh.mediaLineItems },
+        { flag: "mp_influencers", billingKey: "influencers", items: channels.influencers.mediaLineItems },
       ]
 
       const enabledFlags = mediaRows.filter((r) => fv[r.flag]).map((r) => r.flag)
@@ -9256,26 +8667,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     autoReferenceBillingMonths.length,
     attachLineItemsToMonths,
     calculateBillingSchedule,
-    televisionMediaLineItems,
-    radioMediaLineItems,
-    newspaperMediaLineItems,
-    magazinesMediaLineItems,
-    oohMediaLineItems,
-    cinemaMediaLineItems,
-    digiDisplayMediaLineItems,
-    digiAudioMediaLineItems,
-    digiVideoMediaLineItems,
-    bvodMediaLineItems,
-    integrationMediaLineItems,
-    productionMediaLineItems,
-    searchMediaLineItems,
-    socialMediaMediaLineItems,
-    progDisplayMediaLineItems,
-    progVideoMediaLineItems,
-    progBvodMediaLineItems,
-    progAudioMediaLineItems,
-    progOohMediaLineItems,
-    influencersMediaLineItems,
+    channels.television.mediaLineItems,
+    channels.radio.mediaLineItems,
+    channels.newspaper.mediaLineItems,
+    channels.magazines.mediaLineItems,
+    channels.ooh.mediaLineItems,
+    channels.cinema.mediaLineItems,
+    channels.digiDisplay.mediaLineItems,
+    channels.digiAudio.mediaLineItems,
+    channels.digiVideo.mediaLineItems,
+    channels.bvod.mediaLineItems,
+    channels.integration.mediaLineItems,
+    channels.production.mediaLineItems,
+    channels.search.mediaLineItems,
+    channels.socialMedia.mediaLineItems,
+    channels.progDisplay.mediaLineItems,
+    channels.progVideo.mediaLineItems,
+    channels.progBvod.mediaLineItems,
+    channels.progAudio.mediaLineItems,
+    channels.progOoh.mediaLineItems,
+    channels.influencers.mediaLineItems,
     form,
   ])
 
@@ -9289,26 +8700,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
 
     const fv = form.getValues() as Record<string, unknown>
     const seedConfigs: SeedLineFeesMediaConfig[] = [
-      { billingKey: "television", lineItems: televisionMediaLineItems, containerBursts: televisionBursts },
-      { billingKey: "radio", lineItems: radioMediaLineItems, containerBursts: radioBursts },
-      { billingKey: "newspaper", lineItems: newspaperMediaLineItems, containerBursts: newspaperBursts },
-      { billingKey: "magazines", lineItems: magazinesMediaLineItems, containerBursts: magazinesBursts },
-      { billingKey: "ooh", lineItems: oohMediaLineItems, containerBursts: oohBursts },
-      { billingKey: "cinema", lineItems: cinemaMediaLineItems, containerBursts: cinemaBursts },
-      { billingKey: "digiDisplay", lineItems: digiDisplayMediaLineItems, containerBursts: digiDisplayBursts },
-      { billingKey: "digiAudio", lineItems: digiAudioMediaLineItems, containerBursts: digiAudioBursts },
-      { billingKey: "digiVideo", lineItems: digiVideoMediaLineItems, containerBursts: digiVideoBursts },
-      { billingKey: "bvod", lineItems: bvodMediaLineItems, containerBursts: bvodBursts },
-      { billingKey: "integration", lineItems: integrationMediaLineItems, containerBursts: integrationBursts },
-      { billingKey: "production", lineItems: productionMediaLineItems, containerBursts: productionBursts },
-      { billingKey: "search", lineItems: searchMediaLineItems, containerBursts: searchBursts },
-      { billingKey: "socialMedia", lineItems: socialMediaMediaLineItems, containerBursts: socialMediaBursts },
-      { billingKey: "progDisplay", lineItems: progDisplayMediaLineItems, containerBursts: progDisplayBursts },
-      { billingKey: "progVideo", lineItems: progVideoMediaLineItems, containerBursts: progVideoBursts },
-      { billingKey: "progBvod", lineItems: progBvodMediaLineItems, containerBursts: progBvodBursts },
-      { billingKey: "progAudio", lineItems: progAudioMediaLineItems, containerBursts: progAudioBursts },
-      { billingKey: "progOoh", lineItems: progOohMediaLineItems, containerBursts: progOohBursts },
-      { billingKey: "influencers", lineItems: influencersMediaLineItems, containerBursts: influencersBursts },
+      { billingKey: "television", lineItems: channels.television.mediaLineItems, containerBursts: channels.television.bursts },
+      { billingKey: "radio", lineItems: channels.radio.mediaLineItems, containerBursts: channels.radio.bursts },
+      { billingKey: "newspaper", lineItems: channels.newspaper.mediaLineItems, containerBursts: channels.newspaper.bursts },
+      { billingKey: "magazines", lineItems: channels.magazines.mediaLineItems, containerBursts: channels.magazines.bursts },
+      { billingKey: "ooh", lineItems: channels.ooh.mediaLineItems, containerBursts: channels.ooh.bursts },
+      { billingKey: "cinema", lineItems: channels.cinema.mediaLineItems, containerBursts: channels.cinema.bursts },
+      { billingKey: "digiDisplay", lineItems: channels.digiDisplay.mediaLineItems, containerBursts: channels.digiDisplay.bursts },
+      { billingKey: "digiAudio", lineItems: channels.digiAudio.mediaLineItems, containerBursts: channels.digiAudio.bursts },
+      { billingKey: "digiVideo", lineItems: channels.digiVideo.mediaLineItems, containerBursts: channels.digiVideo.bursts },
+      { billingKey: "bvod", lineItems: channels.bvod.mediaLineItems, containerBursts: channels.bvod.bursts },
+      { billingKey: "integration", lineItems: channels.integration.mediaLineItems, containerBursts: channels.integration.bursts },
+      { billingKey: "production", lineItems: channels.production.mediaLineItems, containerBursts: channels.production.bursts },
+      { billingKey: "search", lineItems: channels.search.mediaLineItems, containerBursts: channels.search.bursts },
+      { billingKey: "socialMedia", lineItems: channels.socialMedia.mediaLineItems, containerBursts: channels.socialMedia.bursts },
+      { billingKey: "progDisplay", lineItems: channels.progDisplay.mediaLineItems, containerBursts: channels.progDisplay.bursts },
+      { billingKey: "progVideo", lineItems: channels.progVideo.mediaLineItems, containerBursts: channels.progVideo.bursts },
+      { billingKey: "progBvod", lineItems: channels.progBvod.mediaLineItems, containerBursts: channels.progBvod.bursts },
+      { billingKey: "progAudio", lineItems: channels.progAudio.mediaLineItems, containerBursts: channels.progAudio.bursts },
+      { billingKey: "progOoh", lineItems: channels.progOoh.mediaLineItems, containerBursts: channels.progOoh.bursts },
+      { billingKey: "influencers", lineItems: channels.influencers.mediaLineItems, containerBursts: channels.influencers.bursts },
     ]
 
     const formFlagByKey: Record<string, string> = {
@@ -9371,46 +8782,46 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     workingBillingMonths,
     savedBillingMonths,
     billingLineItemsLengthFingerprint,
-    televisionMediaLineItems,
-    radioMediaLineItems,
-    newspaperMediaLineItems,
-    magazinesMediaLineItems,
-    oohMediaLineItems,
-    cinemaMediaLineItems,
-    digiDisplayMediaLineItems,
-    digiAudioMediaLineItems,
-    digiVideoMediaLineItems,
-    bvodMediaLineItems,
-    integrationMediaLineItems,
-    productionMediaLineItems,
-    searchMediaLineItems,
-    socialMediaMediaLineItems,
-    progDisplayMediaLineItems,
-    progVideoMediaLineItems,
-    progBvodMediaLineItems,
-    progAudioMediaLineItems,
-    progOohMediaLineItems,
-    influencersMediaLineItems,
-    televisionBursts,
-    radioBursts,
-    newspaperBursts,
-    magazinesBursts,
-    oohBursts,
-    cinemaBursts,
-    digiDisplayBursts,
-    digiAudioBursts,
-    digiVideoBursts,
-    bvodBursts,
-    integrationBursts,
-    productionBursts,
-    searchBursts,
-    socialMediaBursts,
-    progDisplayBursts,
-    progVideoBursts,
-    progBvodBursts,
-    progAudioBursts,
-    progOohBursts,
-    influencersBursts,
+    channels.television.mediaLineItems,
+    channels.radio.mediaLineItems,
+    channels.newspaper.mediaLineItems,
+    channels.magazines.mediaLineItems,
+    channels.ooh.mediaLineItems,
+    channels.cinema.mediaLineItems,
+    channels.digiDisplay.mediaLineItems,
+    channels.digiAudio.mediaLineItems,
+    channels.digiVideo.mediaLineItems,
+    channels.bvod.mediaLineItems,
+    channels.integration.mediaLineItems,
+    channels.production.mediaLineItems,
+    channels.search.mediaLineItems,
+    channels.socialMedia.mediaLineItems,
+    channels.progDisplay.mediaLineItems,
+    channels.progVideo.mediaLineItems,
+    channels.progBvod.mediaLineItems,
+    channels.progAudio.mediaLineItems,
+    channels.progOoh.mediaLineItems,
+    channels.influencers.mediaLineItems,
+    channels.television.bursts,
+    channels.radio.bursts,
+    channels.newspaper.bursts,
+    channels.magazines.bursts,
+    channels.ooh.bursts,
+    channels.cinema.bursts,
+    channels.digiDisplay.bursts,
+    channels.digiAudio.bursts,
+    channels.digiVideo.bursts,
+    channels.bvod.bursts,
+    channels.integration.bursts,
+    channels.production.bursts,
+    channels.search.bursts,
+    channels.socialMedia.bursts,
+    channels.progDisplay.bursts,
+    channels.progVideo.bursts,
+    channels.progBvod.bursts,
+    channels.progAudio.bursts,
+    channels.progOoh.bursts,
+    channels.influencers.bursts,
     form,
   ])
 
@@ -9423,64 +8834,64 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     campaignStartDate,
     campaignEndDate,
     // Digital Media
-    searchTotal,
-    searchFeeTotal,
-    searchBursts,
-    socialMediaTotal,
-    socialMediaFeeTotal,
-    socialMediaBursts,
-    integrationTotal,
-    integrationFeeTotal,
-    integrationBursts,
-    digiAudioTotal,
-    digiAudioBursts,
-    digiAudioFeeTotal,
-    digiDisplayTotal,
-    digiDisplayBursts,
-    digiDisplayFeeTotal,
-    digiVideoTotal,
-    digiVideoBursts,
-    digiVideoFeeTotal,
-    bvodTotal,
-    bvodFeeTotal,
-    bvodBursts,
-    progAudioTotal,
-    progAudioFeeTotal,
-    progAudioBursts,
-    progDisplayTotal,
-    progDisplayBursts,
-    progDisplayFeeTotal,
-    progVideoTotal,
-    progVideoFeeTotal,
-    progVideoBursts,
-    progBvodTotal,
-    progBvodBursts,
-    progBvodFeeTotal,
-    progOohTotal,
-    progOohBursts,
-    progOohFeeTotal,
+    channels.search.total,
+    channels.search.feeTotal,
+    channels.search.bursts,
+    channels.socialMedia.total,
+    channels.socialMedia.feeTotal,
+    channels.socialMedia.bursts,
+    channels.integration.total,
+    channels.integration.feeTotal,
+    channels.integration.bursts,
+    channels.digiAudio.total,
+    channels.digiAudio.bursts,
+    channels.digiAudio.feeTotal,
+    channels.digiDisplay.total,
+    channels.digiDisplay.bursts,
+    channels.digiDisplay.feeTotal,
+    channels.digiVideo.total,
+    channels.digiVideo.bursts,
+    channels.digiVideo.feeTotal,
+    channels.bvod.total,
+    channels.bvod.feeTotal,
+    channels.bvod.bursts,
+    channels.progAudio.total,
+    channels.progAudio.feeTotal,
+    channels.progAudio.bursts,
+    channels.progDisplay.total,
+    channels.progDisplay.bursts,
+    channels.progDisplay.feeTotal,
+    channels.progVideo.total,
+    channels.progVideo.feeTotal,
+    channels.progVideo.bursts,
+    channels.progBvod.total,
+    channels.progBvod.bursts,
+    channels.progBvod.feeTotal,
+    channels.progOoh.total,
+    channels.progOoh.bursts,
+    channels.progOoh.feeTotal,
     // Offline Media
-    cinemaTotal,
-    cinemaFeeTotal,
-    cinemaBursts,
-    televisionTotal,
-    televisionFeeTotal,
-    televisionBursts,
-    radioTotal,
-    radioFeeTotal,
-    radioBursts,
-    newspaperTotal,
-    newspaperFeeTotal,
-    newspaperBursts,
-    magazinesTotal,
-    magazinesFeeTotal,
-    magazinesBursts,
-    oohTotal,
-    oohFeeTotal,
-    oohBursts,
-    influencersTotal,
-    influencersFeeTotal,
-    influencersBursts,
+    channels.cinema.total,
+    channels.cinema.feeTotal,
+    channels.cinema.bursts,
+    channels.television.total,
+    channels.television.feeTotal,
+    channels.television.bursts,
+    channels.radio.total,
+    channels.radio.feeTotal,
+    channels.radio.bursts,
+    channels.newspaper.total,
+    channels.newspaper.feeTotal,
+    channels.newspaper.bursts,
+    channels.magazines.total,
+    channels.magazines.feeTotal,
+    channels.magazines.bursts,
+    channels.ooh.total,
+    channels.ooh.feeTotal,
+    channels.ooh.bursts,
+    channels.influencers.total,
+    channels.influencers.feeTotal,
+    channels.influencers.bursts,
     // Ad Serving
     adservimp,
     adservaudio,
@@ -9763,14 +9174,14 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         setHydrationItems:
           channel === "ooh" ? setOohLineItems : setRadioLineItems,
         setMediaItems:
-          channel === "ooh" ? setOohMediaLineItems : setRadioMediaLineItems,
+          channel === "ooh" ? channels.ooh.setMediaLineItems : channels.radio.setMediaLineItems,
         markDirty: markUnsavedChanges,
         scrollToSection: queueScrollToMediaSection,
         isPartialMBA,
         setPartialMBASelectedLineItemIds,
       })
     },
-    [form, markUnsavedChanges, isPartialMBA],
+    [form, markUnsavedChanges, isPartialMBA, channels.ooh.setMediaLineItems, channels.radio.setMediaLineItems],
   )
 
   const consumedParseReviewLoad = useRef(false)
@@ -9785,14 +9196,14 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const handleGetLineItems = useCallback(
     async ({ channel }: { channel: "radio" | "ooh" }) => {
       if (channel === "radio") {
-        return { items: radioMediaLineItems as Record<string, unknown>[] }
+        return { items: channels.radio.mediaLineItems as Record<string, unknown>[] }
       }
       if (channel === "ooh") {
-        return { items: oohMediaLineItems as Record<string, unknown>[] }
+        return { items: channels.ooh.mediaLineItems as Record<string, unknown>[] }
       }
       throw new Error(`Unsupported channel: ${channel}`)
     },
-    [radioMediaLineItems, oohMediaLineItems],
+    [channels.radio.mediaLineItems, channels.ooh.mediaLineItems],
   )
 
   useEffect(() => {
@@ -10979,11 +10390,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <TelevisionContainer
                           clientId={selectedClientId}
                           feetelevision={feeTelevision || 0}
-                          onTotalMediaChange={handleTelevisionTotalChange}
-                          onBurstsChange={handleTelevisionBurstsChange}
+                          onTotalMediaChange={channels.television.onTotalChange}
+                          onBurstsChange={channels.television.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("television", rows)}
-                          onLineItemsChange={handleTelevisionItemsChange}
-                          onMediaLineItemsChange={handleTelevisionMediaLineItemsChange}
+                          onLineItemsChange={channels.television.onItemsChange}
+                          onMediaLineItemsChange={channels.television.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -10996,11 +10407,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <RadioContainer
                           clientId={selectedClientId}
                           feeradio={feeRadio || 0}
-                          onTotalMediaChange={handleRadioTotalChange}
-                          onBurstsChange={handleRadioBurstsChange}
+                          onTotalMediaChange={channels.radio.onTotalChange}
+                          onBurstsChange={channels.radio.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("radio", rows)}
-                          onLineItemsChange={handleRadioItemsChange}
-                          onMediaLineItemsChange={handleRadioMediaLineItemsChange}
+                          onLineItemsChange={channels.radio.onItemsChange}
+                          onMediaLineItemsChange={channels.radio.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11013,11 +10424,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <NewspaperContainer
                           clientId={selectedClientId}
                           feenewspapers={feeNewspapers || 0}
-                          onTotalMediaChange={handleNewspaperTotalChange}
-                          onBurstsChange={handleNewspaperBurstsChange}
+                          onTotalMediaChange={channels.newspaper.onTotalChange}
+                          onBurstsChange={channels.newspaper.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("newspaper", rows)}
-                          onLineItemsChange={handleNewspaperItemsChange}
-                          onMediaLineItemsChange={handleNewspaperMediaLineItemsChange}
+                          onLineItemsChange={channels.newspaper.onItemsChange}
+                          onMediaLineItemsChange={channels.newspaper.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11030,11 +10441,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <MagazinesContainer
                           clientId={selectedClientId}
                           feemagazines={feeMagazines || 0}
-                          onTotalMediaChange={handleMagazinesTotalChange}
-                          onBurstsChange={handleMagazinesBurstsChange}
+                          onTotalMediaChange={channels.magazines.onTotalChange}
+                          onBurstsChange={channels.magazines.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("magazines", rows)}
-                          onLineItemsChange={handleMagazinesItemsChange}
-                          onMediaLineItemsChange={handleMagazinesMediaLineItemsChange}
+                          onLineItemsChange={channels.magazines.onItemsChange}
+                          onMediaLineItemsChange={channels.magazines.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11047,11 +10458,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <OOHContainer
                           clientId={selectedClientId}
                           feeooh={feeOoh || 0}
-                          onTotalMediaChange={handleOohTotalChange}
-                          onBurstsChange={handleOohBurstsChange}
+                          onTotalMediaChange={channels.ooh.onTotalChange}
+                          onBurstsChange={channels.ooh.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("ooh", rows)}
-                          onLineItemsChange={handleOohItemsChange}
-                          onMediaLineItemsChange={handleOohMediaLineItemsChange}
+                          onLineItemsChange={channels.ooh.onItemsChange}
+                          onMediaLineItemsChange={channels.ooh.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11064,11 +10475,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <CinemaContainer
                           clientId={selectedClientId}
                           feecinema={feeCinema || 0}
-                          onTotalMediaChange={handleCinemaTotalChange}
-                          onBurstsChange={handleCinemaBurstsChange}
+                          onTotalMediaChange={channels.cinema.onTotalChange}
+                          onBurstsChange={channels.cinema.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("cinema", rows)}
-                          onLineItemsChange={handleCinemaItemsChange}
-                          onMediaLineItemsChange={handleCinemaMediaLineItemsChange}
+                          onLineItemsChange={channels.cinema.onItemsChange}
+                          onMediaLineItemsChange={channels.cinema.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11081,11 +10492,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <DigitalDisplayContainer
                           clientId={selectedClientId}
                           feedigidisplay={feeDigiDisplay || 0}
-                          onTotalMediaChange={handleDigiDisplayTotalChange}
-                          onBurstsChange={handleDigiDisplayBurstsChange}
+                          onTotalMediaChange={channels.digiDisplay.onTotalChange}
+                          onBurstsChange={channels.digiDisplay.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("digidisplay", rows)}
-                          onLineItemsChange={handleDigiDisplayItemsChange}
-                          onMediaLineItemsChange={handleDigiDisplayMediaLineItemsChange}
+                          onLineItemsChange={channels.digiDisplay.onItemsChange}
+                          onMediaLineItemsChange={channels.digiDisplay.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11098,11 +10509,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <DigitalAudioContainer
                           clientId={selectedClientId}
                           feedigiaudio={feeDigiAudio || 0}
-                          onTotalMediaChange={handleDigiAudioTotalChange}
-                          onBurstsChange={handleDigiAudioBurstsChange}
+                          onTotalMediaChange={channels.digiAudio.onTotalChange}
+                          onBurstsChange={channels.digiAudio.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("digiaudio", rows)}
-                          onLineItemsChange={handleDigiAudioItemsChange}
-                          onMediaLineItemsChange={handleDigiAudioMediaLineItemsChange}
+                          onLineItemsChange={channels.digiAudio.onItemsChange}
+                          onMediaLineItemsChange={channels.digiAudio.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11115,11 +10526,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <DigitalVideoContainer
                           clientId={selectedClientId}
                           feedigivideo={feeDigiVideo || 0}
-                          onTotalMediaChange={handleDigiVideoTotalChange}
-                          onBurstsChange={handleDigiVideoBurstsChange}
+                          onTotalMediaChange={channels.digiVideo.onTotalChange}
+                          onBurstsChange={channels.digiVideo.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("digivideo", rows)}
-                          onLineItemsChange={handleDigiVideoItemsChange}
-                          onMediaLineItemsChange={handleDigiVideoMediaLineItemsChange}
+                          onLineItemsChange={channels.digiVideo.onItemsChange}
+                          onMediaLineItemsChange={channels.digiVideo.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11132,11 +10543,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <BVODContainer
                           clientId={selectedClientId}
                           feebvod={feeBvod || 0}
-                          onTotalMediaChange={handleBvodTotalChange}
-                          onBurstsChange={handleBvodBurstsChange}
+                          onTotalMediaChange={channels.bvod.onTotalChange}
+                          onBurstsChange={channels.bvod.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("bvod", rows)}
-                          onLineItemsChange={handleBvodItemsChange}
-                          onMediaLineItemsChange={handleBvodMediaLineItemsChange}
+                          onLineItemsChange={channels.bvod.onItemsChange}
+                          onMediaLineItemsChange={channels.bvod.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11149,11 +10560,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <IntegrationContainer
                           clientId={selectedClientId}
                           feeintegration={feeIntegration || 0}
-                          onTotalMediaChange={handleIntegrationTotalChange}
-                          onBurstsChange={handleIntegrationBurstsChange}
+                          onTotalMediaChange={channels.integration.onTotalChange}
+                          onBurstsChange={channels.integration.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("integration", rows)}
-                          onLineItemsChange={handleIntegrationItemsChange}
-                          onMediaLineItemsChange={handleIntegrationMediaLineItemsChange}
+                          onLineItemsChange={channels.integration.onItemsChange}
+                          onMediaLineItemsChange={channels.integration.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11166,11 +10577,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <Suspense fallback={<MediaContainerSuspenseFallback label="Production" />}>
                           <ProductionContainer
                             clientId={selectedClientId}
-                            onTotalMediaChange={handleProductionTotalChange}
-                            onBurstsChange={handleProductionBurstsChange}
+                            onTotalMediaChange={channels.production.onTotalChange}
+                            onBurstsChange={channels.production.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("production", rows)}
-                            onLineItemsChange={handleProductionItemsChange}
-                            onMediaLineItemsChange={handleProductionMediaLineItemsChange}
+                            onLineItemsChange={channels.production.onItemsChange}
+                            onMediaLineItemsChange={channels.production.onMediaLineItemsChange}
                             campaignStartDate={campaignStartDate}
                             campaignEndDate={campaignEndDate}
                             campaignBudget={campaignBudget}
@@ -11184,11 +10595,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <SearchContainer
                           clientId={selectedClientId}
                           feesearch={feesearch || 0}
-                          onTotalMediaChange={handleSearchTotalChange}
-                          onBurstsChange={handleSearchBurstsChange}
+                          onTotalMediaChange={channels.search.onTotalChange}
+                          onBurstsChange={channels.search.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("search", rows)}
-                          onLineItemsChange={handleSearchItemsChange}
-                          onMediaLineItemsChange={handleSearchMediaLineItemsChange}
+                          onLineItemsChange={channels.search.onItemsChange}
+                          onMediaLineItemsChange={channels.search.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11201,12 +10612,12 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <SocialMediaContainer
                           clientId={selectedClientId}
                           feesocial={feesocial || 0}
-                          onTotalMediaChange={handleSocialMediaTotalChange}
-                          onBurstsChange={handleSocialMediaBurstsChange}
+                          onTotalMediaChange={channels.socialMedia.onTotalChange}
+                          onBurstsChange={channels.socialMedia.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("socialmedia", rows)}
-                          onLineItemsChange={handleSocialMediaItemsChange}
+                          onLineItemsChange={channels.socialMedia.onItemsChange}
                           onSocialMediaLineItemsChange={() => {}}
-                          onMediaLineItemsChange={handleSocialMediaMediaLineItemsChange}
+                          onMediaLineItemsChange={channels.socialMedia.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11219,11 +10630,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <ProgDisplayContainer
                           clientId={selectedClientId}
                           feeprogdisplay={feeprogdisplay || 0}
-                          onTotalMediaChange={handleProgDisplayTotalChange}
-                          onBurstsChange={handleProgDisplayBurstsChange}
+                          onTotalMediaChange={channels.progDisplay.onTotalChange}
+                          onBurstsChange={channels.progDisplay.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("progdisplay", rows)}
-                          onLineItemsChange={handleProgDisplayItemsChange}
-                          onMediaLineItemsChange={handleProgDisplayMediaLineItemsChange}
+                          onLineItemsChange={channels.progDisplay.onItemsChange}
+                          onMediaLineItemsChange={channels.progDisplay.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11236,11 +10647,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <ProgVideoContainer
                           clientId={selectedClientId}
                           feeprogvideo={feeprogvideo || 0}
-                          onTotalMediaChange={handleProgVideoTotalChange}
-                          onBurstsChange={handleProgVideoBurstsChange}
+                          onTotalMediaChange={channels.progVideo.onTotalChange}
+                          onBurstsChange={channels.progVideo.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("progvideo", rows)}
-                          onLineItemsChange={handleProgVideoItemsChange}
-                          onMediaLineItemsChange={handleProgVideoMediaLineItemsChange}
+                          onLineItemsChange={channels.progVideo.onItemsChange}
+                          onMediaLineItemsChange={channels.progVideo.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11253,11 +10664,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <ProgBVODContainer
                           clientId={selectedClientId}
                           feeprogbvod={feeprogbvod || 0}
-                          onTotalMediaChange={handleProgBvodTotalChange}
-                          onBurstsChange={handleProgBvodBurstsChange}
+                          onTotalMediaChange={channels.progBvod.onTotalChange}
+                          onBurstsChange={channels.progBvod.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("progbvod", rows)}
-                          onLineItemsChange={handleProgBvodItemsChange}
-                          onMediaLineItemsChange={handleProgBvodMediaLineItemsChange}
+                          onLineItemsChange={channels.progBvod.onItemsChange}
+                          onMediaLineItemsChange={channels.progBvod.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11270,11 +10681,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <ProgAudioContainer
                           clientId={selectedClientId}
                           feeprogaudio={feeprogaudio || 0}
-                          onTotalMediaChange={handleProgAudioTotalChange}
-                          onBurstsChange={handleProgAudioBurstsChange}
+                          onTotalMediaChange={channels.progAudio.onTotalChange}
+                          onBurstsChange={channels.progAudio.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("progaudio", rows)}
-                          onLineItemsChange={handleProgAudioItemsChange}
-                          onMediaLineItemsChange={handleProgAudioMediaLineItemsChange}
+                          onLineItemsChange={channels.progAudio.onItemsChange}
+                          onMediaLineItemsChange={channels.progAudio.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11287,11 +10698,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <ProgOOHContainer
                           clientId={selectedClientId}
                           feeprogooh={feeprogooh || 0}
-                          onTotalMediaChange={handleProgOohTotalChange}
-                          onBurstsChange={handleProgOohBurstsChange}
+                          onTotalMediaChange={channels.progOoh.onTotalChange}
+                          onBurstsChange={channels.progOoh.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("progooh", rows)}
-                          onLineItemsChange={handleProgOohItemsChange}
-                          onMediaLineItemsChange={handleProgOohMediaLineItemsChange}
+                          onLineItemsChange={channels.progOoh.onItemsChange}
+                          onMediaLineItemsChange={channels.progOoh.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
@@ -11304,11 +10715,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <InfluencersContainer
                           clientId={selectedClientId}
                           feeinfluencers={feeInfluencers ?? feecontentcreator ?? 0}
-                          onTotalMediaChange={handleInfluencersTotalChange}
-                          onBurstsChange={handleInfluencersBurstsChange}
+                          onTotalMediaChange={channels.influencers.onTotalChange}
+                          onBurstsChange={channels.influencers.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("influencers", rows)}
-                          onLineItemsChange={handleInfluencersItemsChange}
-                          onMediaLineItemsChange={handleInfluencersMediaLineItemsChange}
+                          onLineItemsChange={channels.influencers.onItemsChange}
+                          onMediaLineItemsChange={channels.influencers.onMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}

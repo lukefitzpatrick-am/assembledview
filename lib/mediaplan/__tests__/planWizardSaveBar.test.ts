@@ -647,7 +647,7 @@ describe("DD-3 draft downloads", () => {
     const zipAll = editSrc.indexOf("const handleSaveAndDownloadAll")
     const zipBody = editSrc.slice(
       zipAll,
-      editSrc.indexOf("const handleSearchTotalChange", zipAll)
+      editSrc.indexOf("\n  const ", zipAll + 10)
     )
     assert.match(zipBody, /handleSaveAll\(\{ intent: "publish", zipAfter: true \}\)/)
     assert.doesNotMatch(zipBody, /draftBlocksDownloadMessage/)
