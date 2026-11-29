@@ -221,6 +221,30 @@ describe("buildMediaItemsFromPlanDetail", () => {
     assert.deepEqual(storedFeeMonths(undefined).serviceMonthWeights.fee, { "August 2026": 1000 })
   })
 
+  it("C-386: with no billing rows the Ad Serving months follow the stored billing blob when the switch is on, delivery when off", () => {
+    const build = (feeMonthsFollowBilling: boolean) =>
+      buildMediaItemsFromPlanDetail({
+        versionData: versionMapped({
+          legacySchedules: {
+            billingSchedule: [{ monthYear: "July 2026", adservingTechFees: "$235.00" }],
+            deliverySchedule: [{ monthYear: "August 2026", adservingTechFees: "$235.00" }],
+          },
+        }),
+        clientName: dump.master.mpClientName,
+        lineItems: groupedLines(),
+        feeSnapshot: dump.feeSnapshot,
+        publishers: [],
+        logoBase64: LOGO,
+        // Ad serving total from the slice; its line is not on the plan, so no slice shape.
+        approvedSlice: { lines: [{ lineItemId: "not-on-plan", adservingCents: 23_500 }] },
+        feeMonthsFollowBilling,
+      })
+    const on = build(true)
+    assert.equal(on.mbaData.totals.adserving, 235)
+    assert.deepEqual(on.serviceMonthWeights.adServing, { "July 2026": 235 })
+    assert.deepEqual(build(false).serviceMonthWeights.adServing, { "August 2026": 235 })
+  })
+
   it("S4 switch on: with snapshot rates, a fee override billed in September puts the Service Fee in September only", () => {
     const build = (feeMonthsFollowBilling: boolean) =>
       buildMediaItemsFromPlanDetail({

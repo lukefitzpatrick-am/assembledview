@@ -219,8 +219,9 @@ export type BuildMediaItemsFromPlanDetailArgs = {
    */
   billingScheduleServiceRows?: BillingScheduleServiceRow[]
   /**
-   * S4, switch client_fee_rate_history: the fallback Service Fee months follow
-   * the billing schedule. Off or absent: the delivery schedule (22 Oct 2026).
+   * S4, switch client_fee_rate_history: the fallback Service Fee and Ad Serving
+   * months follow the billing schedule (C-386). Off or absent: the delivery
+   * schedule (22 Oct 2026).
    */
   feeMonthsFollowBilling?: boolean
   /** `one_net_media` for planned deliverables (C-417). Unset reads the switch snapshot (off on the server). */
@@ -391,8 +392,8 @@ export function buildMediaItemsFromPlanDetail(
 
   // Service Fee and Ad Serving month cells: the billing schedule (DOC-1,
   // serviceMonthAmounts below). The delivery-month weights are the fallback
-  // for a component the billing schedule has no rows for (fee months follow
-  // billing instead with client_fee_rate_history on, S4).
+  // for a component the billing schedule has no rows for (fee and ad serving
+  // months follow billing instead with client_fee_rate_history on, S4, C-386).
   const excludedLineIds = new Set(
     financials.perLine
       .filter((line) => line.flags.excluded)
@@ -402,17 +403,17 @@ export function buildMediaItemsFromPlanDetail(
   const scopeMonths = persistedScope?.monthYears ?? null
   const storedDelivery =
     args.versionData.deliverySchedule ?? args.versionData.delivery_schedule ?? null
-  // S4 (switch on): the fallback fee months follow billing. Off: delivery.
+  // S4 (switch on): the fallback fee and ad serving months follow billing. Off: delivery.
   const followBilling = args.feeMonthsFollowBilling === true
+  const storedBilling =
+    args.versionData.billingSchedule ?? args.versionData.billing_schedule ?? null
   const computedFeeWeights = feeMonthWeightsFromSchedule({
     schedule: followBilling ? financials.billingSchedule : financials.deliverySchedule,
     includeLine,
     selectedMonthYears: scopeMonths,
   })
   const storedFeeWeights = monthTotalsFromStoredSchedule(
-    followBilling
-      ? (args.versionData.billingSchedule ?? args.versionData.billing_schedule ?? null)
-      : storedDelivery,
+    followBilling ? storedBilling : storedDelivery,
     "feeTotal",
   )
   const feeWeights =
@@ -437,7 +438,7 @@ export function buildMediaItemsFromPlanDetail(
       })
       adServingWeights = firstUsableWeights(
         adServingMonthWeightsFromDeliverySchedule({
-          deliverySchedule: shape.deliverySchedule,
+          deliverySchedule: followBilling ? shape.billingSchedule : shape.deliverySchedule,
           includeLine,
           targetDollarsByLine: sliceAdServing,
           selectedMonthYears: scopeMonths,
@@ -446,7 +447,10 @@ export function buildMediaItemsFromPlanDetail(
     }
     if (!adServingWeights) {
       adServingWeights = firstUsableWeights(
-        monthTotalsFromStoredSchedule(storedDelivery, "adservingTechFees"),
+        monthTotalsFromStoredSchedule(
+          followBilling ? storedBilling : storedDelivery,
+          "adservingTechFees",
+        ),
       )
     }
   }
