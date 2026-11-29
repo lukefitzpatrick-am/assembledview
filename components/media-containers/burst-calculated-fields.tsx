@@ -309,7 +309,9 @@ export function CpcFamilyBurstCalculatedField<T extends FieldValues>({
             value={field.value ?? ""}
             onChange={(e) => {
               const value = e.target.value.replace(/[^0-9]/g, "")
-              field.onChange(value)
+              // A typed package quantity is a number, as a saved one loads: the
+              // expert grid import reads only numbers (blank stays blank).
+              field.onChange(buyType === "package" && value !== "" ? Number(value) : value)
             }}
           />
         </FormControl>
