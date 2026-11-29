@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { BlobNotFoundError } from "@vercel/blob"
 import { auth0 } from "@/lib/auth0"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
-import { getUserRoles } from "@/lib/rbac"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { parseMiExportPath } from "@/lib/specs/parseMiExportPath"
 
@@ -39,11 +38,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Invalid path" }, { status: 400 })
     }
 
-    const roles = getUserRoles(session.user)
-    if (roles.includes("client")) {
-      const access = await checkClientMbaAccess(request, parsed.mba)
-      if (!access.ok) return access.response
-    }
+    // Every caller: admin passes unscoped, anyone else needs this MBA (C-413).
+    const access = await checkClientMbaAccess(request, parsed.mba)
+    if (!access.ok) return access.response
 
     // Authenticated server-side read (fresh each click) — stream as attachment
     // so the chat UI can download without navigating the edit page away.
