@@ -110,7 +110,7 @@ describe("AppSidebar relabels entry", () => {
     })
   }
 
-  it("renders Relabels for a staff session after MyHours and lights prefix paths", async () => {
+  it("renders Relabels for a staff session last in the Work group (H5) and lights prefix paths", async () => {
     nav.pathname = "/pacing/admin/relabels"
     renderNav()
     await settle()
@@ -121,12 +121,12 @@ describe("AppSidebar relabels entry", () => {
     expect(link?.getAttribute("data-active")).toBe("true")
 
     const hrefs = [...container.querySelectorAll("a")].map((el) => el.getAttribute("href"))
-    const myHours = hrefs.indexOf("/admin/myhours-mapping")
+    const publishers = hrefs.indexOf("/publishers")
     const relabels = hrefs.indexOf("/pacing/admin/relabels")
-    const fireflies = hrefs.indexOf("/admin/fireflies-unattributed")
-    expect(myHours).toBeGreaterThan(-1)
-    expect(relabels).toBe(myHours + 1)
-    expect(fireflies).toBe(relabels + 1)
+    const insights = hrefs.indexOf("/insights")
+    expect(publishers).toBeGreaterThan(-1)
+    expect(relabels).toBe(publishers + 1)
+    expect(insights).toBe(relabels + 1)
 
     nav.pathname = "/pacing/admin/relabels/extra"
     renderNav()
