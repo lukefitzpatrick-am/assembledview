@@ -1,5 +1,7 @@
 # Finance hub remaining stages — current state map
 
+> **Archived, out of date (D-10).** A snapshot of the code on 2026-07-11. `components/finance/tabs/` and the classic hub it maps are deleted; finance runs on the sections. Read `docs/brain/modules/` and the code, not this file.
+
 **Date:** 2026-07-11  
 **Scope:** Read-only discovery for queued builds S5 (inline schedule amount edits), S9 (hub-tab surface migration), S3+ (notes writes), SEC Wave 3 (staff gates), and Xero exceptions-queue UI.  
 **Method:** Repo inventory of `app/finance/**`, `components/finance/**`, `app/api/finance/**`, related mediaplans write paths, `next.config.mjs` redirects, and Select-String sweeps for notes / xero tables / role literals.  
