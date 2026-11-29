@@ -760,6 +760,19 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "data_quality_owner_emails",
+    requires: ["data_quality_queue"],
+    label: "Data quality: owner emails",
+    description:
+      "S17 Q1. On Monday mornings (the 07:15 Melbourne relabel-drift run) each plan owner with overdue Data quality items gets one email listing them, oldest first, with a link to each fix when APP_BASE_URL is set. Unassigned items are not emailed; they stay on the queue and the digest. One send per week (recorded in report_digest_sends). Off: no owner emails, the queue and digest as before.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: false,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "line_tracking_type",
     label: "Tracking type per line",
     description:

@@ -37,6 +37,8 @@ const BEFORE: Record<string, (on: On) => boolean> = {
   unmatched_delivery_queue: (r) => r.unmapped_delivery && r.unmatched_delivery_queue,
   // S5c: the alias tick rides on the unmatched delivery queue.
   client_alias_on_relabel: (r) => r.unmapped_delivery && r.unmatched_delivery_queue && r.client_alias_on_relabel,
+  // S17 Q1 (29 Nov 2026): new switch, born with its requires; no old rule to keep.
+  data_quality_owner_emails: (r) => r.data_quality_queue && r.data_quality_owner_emails,
 }
 
 function closure(key: string, out = new Set<string>()): Set<string> {

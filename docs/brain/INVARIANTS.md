@@ -429,6 +429,7 @@ pct === 100 → fee = 0 (division guard)
 - One Data quality sweep runs at a time (a transaction-scoped advisory lock).
 - A finding with no plan names its own owner. Unmatched delivery with no plan goes to the ops list (Luke); with a plan, to the plan owner.
 - A warehouse read that fails writes no Data quality findings, so it never resolves open items.
+- Owner overdue emails (`data_quality_owner_emails`) go Monday mornings only, once per week per the `report_digest_sends` claim, to owners with an address; unassigned items are never emailed.
 
 ## Workflow
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { assertCronSecret } from "@/lib/auth/assertCronSecret"
+import { runOwnerOverdueEmails } from "@/lib/dataQuality/ownerEmails.server"
 import { runDataQualitySweep } from "@/lib/dataQuality/sources.server"
 import { runRelabelDriftCheck } from "@/lib/pacing/relabel/listRelabelDrift"
 import { logJob } from "@/lib/log"
@@ -40,6 +41,12 @@ export async function GET(request: Request) {
     return null
   })
   if (dataQuality) logJob(JSON.stringify({ event: "data_quality_sweep", asOfDate, ...dataQuality }))
+  // S17 Q1: Monday owner emails, after the sweep has refreshed the queue.
+  const ownerEmails = await runOwnerOverdueEmails().catch((err: unknown) => {
+    console.error("[cron/relabel-drift] data quality owner emails failed", err)
+    return null
+  })
+  if (ownerEmails) logJob(JSON.stringify({ event: "data_quality_owner_emails", asOfDate, ...ownerEmails }))
 
   if (!snapshot) {
     console.error("[cron/relabel-drift] fatal", failure)

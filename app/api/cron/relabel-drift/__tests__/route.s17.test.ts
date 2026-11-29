@@ -38,6 +38,9 @@ if (supportsMockModule()) {
   await mock.module!("@/lib/pacing/relabel/listRelabelDrift", {
     namedExports: { runRelabelDriftCheck: () => driftImpl() },
   })
+  await mock.module!("@/lib/dataQuality/ownerEmails.server", {
+    namedExports: { runOwnerOverdueEmails: async () => null },
+  })
   await mock.module!("@/lib/dataQuality/sources.server", {
     namedExports: { runDataQualitySweep: sweepMock },
   })
