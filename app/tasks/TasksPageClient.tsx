@@ -10,7 +10,8 @@ import {
   useReactTable,
   type ColumnDef,
 } from "@tanstack/react-table"
-import { ArrowDown, ArrowUp, FolderKanban, Inbox, ListTodo, PlusCircle, Trash2, Users, LayoutTemplate, CalendarRange } from "lucide-react"
+import { ArrowDown, ArrowUp, FolderKanban, Inbox, ListTodo, PlusCircle, Trash2, Users, LayoutTemplate, CalendarRange, ClipboardList } from "lucide-react"
+import dynamic from "next/dynamic"
 import { isValid, parseISO } from "date-fns"
 import { formatDueYmd, isOverdueYmd, toSydneyCivilYmd } from "@/lib/codex/dueDate"
 import { MediaPlanEditorHero } from "@/components/mediaplans/MediaPlanEditorHero"
@@ -37,6 +38,12 @@ import { CodexSearchDialog } from "@/components/tasks/CodexSearchDialog"
 import { NotificationBell } from "@/components/tasks/NotificationBell"
 import { MyWorkTabs } from "@/components/tasks/MyWorkTabs"
 import { WorkloadPanel } from "@/components/tasks/WorkloadPanel"
+
+/** Triage tab (roadmap phase 1, codex_triage): loaded only when shown. */
+const TriagePanel = dynamic(() => import("@/components/tasks/TriagePanel"), {
+  ssr: false,
+  loading: () => <p className="text-sm text-muted-foreground">Loading…</p>,
+})
 import { SavedViewsMenu } from "@/components/tasks/SavedViewsMenu"
 import {
   filtersFromQueryString,
@@ -490,10 +497,13 @@ export function TasksPageClient({
   const urlFilters = parseTasksFilterParams(seededSearchParams)
   /** Projects tab (B39): only with codex_projects on; `?tab=projects` opens it. */
   const projectsOn = clientFeatureOn("codex_projects")
+  /** Triage tab (roadmap phase 1, P1-5): only with codex_triage on; `?tab=triage` opens it. */
+  const triageOn = clientFeatureOn("codex_triage")
   const [mainTab, setMainTab] = useState<
-    "tasks" | "team" | "templates" | "inbox" | "projects" | "workload"
+    "tasks" | "team" | "templates" | "inbox" | "projects" | "workload" | "triage"
   >(() => {
     const tab = seededSearchParams.get("tab")
+    if (triageOn && tab === "triage") return "triage"
     return projectsOn && (tab === "projects" || tab === "workload") ? tab : "tasks"
   })
 
@@ -2936,7 +2946,8 @@ export function TasksPageClient({
             v === "team" ||
             v === "templates" ||
             v === "inbox" ||
-            ((v === "projects" || v === "workload") && projectsOn)
+            ((v === "projects" || v === "workload") && projectsOn) ||
+            (v === "triage" && triageOn)
           ) {
             setMainTab(v)
           }
@@ -2960,6 +2971,14 @@ export function TasksPageClient({
               ) : null}
             </span>
           </TabsTrigger>
+          {triageOn ? (
+            <TabsTrigger value="triage">
+              <span className="inline-flex items-center gap-1.5">
+                <ClipboardList className="h-3.5 w-3.5" aria-hidden />
+                Triage
+              </span>
+            </TabsTrigger>
+          ) : null}
           {projectsOn ? (
             <TabsTrigger value="projects">
               <span className="inline-flex items-center gap-1.5">
@@ -3541,6 +3560,18 @@ export function TasksPageClient({
               meEmail={meEmail}
               clients={clients.map((c) => ({ id: c.id, name: getClientDisplayName(c) || `Client ${c.id}` }))}
             />
+          </TabsContent>
+        ) : null}
+
+        {triageOn ? (
+          <TabsContent value="triage" className="mt-6 space-y-6">
+            <div className="mx-auto max-w-6xl">
+              <TriagePanel
+                active={mainTab === "triage"}
+                people={teamMembers.filter((m) => m.active).map((m) => ({ email: m.email, name: m.name }))}
+                onChanged={() => void fetchTasks()}
+              />
+            </div>
           </TabsContent>
         ) : null}
 

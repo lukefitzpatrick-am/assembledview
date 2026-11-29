@@ -49,6 +49,7 @@ const READERS: Record<string, ReaderEntry> = {
   "lib/codex/repo.ts#countTasksByStatus": { rule: "shared", via: ["taskListWhereVisible"], reason: "status counts" },
   "lib/codex/repo.ts#countTasksByMba": { rule: "shared", reason: "MBA counts" },
   "lib/codex/linksRepo.ts#listTasksLinkedTo": { rule: "shared", reason: "tasks linked to a client, MBA or other target (backlinks)" },
+  "lib/codex/triageRepo.ts#readTriage": { rule: "shared", reason: "the Triage view of open meeting actions" },
   "lib/codex/repo.ts#attachHelpGraph": { rule: "shared", reason: "a task's help parent, read only when not hidden" },
   "lib/codex/repo.ts#attachParentTitles": { rule: "shared", reason: "help parent titles on list rows, hidden parents never read" },
   "lib/codex/searchRepo.ts#buildTaskSearchSql": { rule: "shared", via: ["visible"], reason: "search; searchCodex passes taskVisibilityCondition as `visible`" },
@@ -81,6 +82,7 @@ const READERS: Record<string, ReaderEntry> = {
 
   // Exempt: not a person's read, or given visible ids by its caller
   "lib/codex/repo.ts#getTask": { rule: "exempt", reason: ROUTE_GUARDED },
+  "lib/codex/triageRepo.ts#checkBulkMba": { rule: "exempt", reason: WRITER },
   "lib/codex/repo.ts#getLiveTaskRow": { rule: "exempt", reason: ROUTE_GUARDED },
   "lib/codex/repo.ts#listTaskActivity": { rule: "exempt", reason: ROUTE_GUARDED },
   "lib/codex/repo.ts#listComments": { rule: "exempt", reason: ROUTE_GUARDED },
@@ -155,11 +157,11 @@ test("every task-table read is classified, per function, and every shared read a
   assert.deepEqual(checkReaders(reads, READERS, source), [])
 })
 
-test("the allowlist: 84 readers (19 shared, 12 project, 53 exempt), and no view or function over task tables yet", () => {
+test("the allowlist: 86 readers (20 shared, 12 project, 54 exempt), and no view or function over task tables yet", () => {
   const count = (rule: string) => Object.values(READERS).filter((e) => e.rule === rule).length
   assert.deepEqual(
     { all: Object.keys(READERS).length, shared: count("shared"), project: count("project"), exempt: count("exempt") },
-    { all: 84, shared: 19, project: 12, exempt: 53 }
+    { all: 86, shared: 20, project: 12, exempt: 54 }
   )
   // A new view or set-returning function over a task table joins RELATIONS and its readers must be listed.
   assert.deepEqual(RELATIONS, [])

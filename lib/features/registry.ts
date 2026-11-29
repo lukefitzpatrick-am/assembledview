@@ -693,6 +693,19 @@ export const FEATURE_DEFINITIONS = [
     requires: ["codex_v2"],
   },
   {
+    key: "codex_triage",
+    label: "Tasks: triage meeting actions",
+    description:
+      "Codex roadmap phase 1: a Triage view on Tasks for open meeting actions (tasks AVA made from Fireflies meetings), grouped by person and meeting. Select the ones with no activity for N days (the count shows first), then close, reassign or set the MBA in bulk through the bulk route; each meeting suggests the client's plans that were live on the meeting date, applied only when someone picks one. Setting the MBA refuses any task for another client. Needs Tasks (Codex) on. Off: no Triage view, /api/codex/triage is 404 and the bulk route refuses mba_number.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["codex_v2"],
+  },
+  {
     key: "codex_projects",
     requiresMarker: "0118_codex_s1_projects",
     label: "Tasks: projects and sections",
