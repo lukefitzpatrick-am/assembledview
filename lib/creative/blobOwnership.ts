@@ -5,7 +5,8 @@
  * the private Blob store also holds other clients' files and staff-only files.
  *
  * The check mirrors what `@vercel/blob` will actually fetch: a full URL must be
- * https on a `*.blob.vercel-storage.com` host; anything else is a pathname the
+ * https on the app's own store host (from `BLOB_READ_WRITE_TOKEN`; any
+ * `*.blob.vercel-storage.com` host when the token is unset); anything else is a pathname the
  * SDK resolves against the store. The URL parser resolves `.` / `..` (and their
  * `%2e` forms), so the resolved, decoded path is what is compared.
  */
@@ -16,6 +17,23 @@ const RESOLVE_BASE = "https://store.private.blob.vercel-storage.com/"
 /** Upload tokens and registrations use this prefix. */
 export function creativePathPrefix(mbaNumber: string): string {
   return `creative/${mbaNumber}/`
+}
+
+/** The app's own store id from `BLOB_READ_WRITE_TOKEN`, parsed as `@vercel/blob` does; null when unset. */
+function appStoreId(): string | null {
+  const token = process.env.BLOB_READ_WRITE_TOKEN?.trim()
+  if (!token) return null
+  const id = token.split("_")[3] ?? ""
+  return id ? id.toLowerCase() : null
+}
+
+/** A store host, and when the app's store is known, that store only. */
+function isAllowedBlobHost(hostname: string): boolean {
+  const host = hostname.toLowerCase()
+  if (!host.endsWith(BLOB_HOST_SUFFIX)) return false
+  const store = appStoreId()
+  if (!store) return true
+  return host === `${store}.private${BLOB_HOST_SUFFIX}` || host === `${store}.public${BLOB_HOST_SUFFIX}`
 }
 
 function isUrlLike(value: string): boolean {
@@ -32,7 +50,7 @@ function resolvedBlobPath(urlOrPathname: string): string | null {
       url = new URL(urlOrPathname)
       if (
         url.protocol !== "https:" ||
-        !url.hostname.endsWith(BLOB_HOST_SUFFIX) ||
+        !isAllowedBlobHost(url.hostname) ||
         url.username ||
         url.password ||
         url.port

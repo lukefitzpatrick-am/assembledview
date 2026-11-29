@@ -42,8 +42,17 @@ vi.mock("@/lib/creative/xanoCreativeAssets", () => ({
 }))
 vi.mock("@/lib/creative/getPrivateBlob", () => ({ getPrivateBlob: m.getPrivateBlob }))
 vi.mock("@vercel/blob", () => ({ del: m.del }))
+vi.mock("@vercel/blob/client", () => ({
+  handleUpload: vi.fn(
+    async (o: { body: { pathname: string; payload: string }; onBeforeGenerateToken: (p: string, c: string) => Promise<unknown> }) => {
+      await o.onBeforeGenerateToken(o.body.pathname, o.body.payload)
+      return { type: "blob.generate-client-token", clientToken: "t" }
+    },
+  ),
+}))
 
 import { POST } from "../route"
+import { POST as upload } from "../upload/route"
 import { GET as download } from "../[id]/download/route"
 import { DELETE } from "../[id]/route"
 
@@ -178,5 +187,20 @@ describe("SEC-A creative blob fence", () => {
     m.row = row()
     expect((await del()).status).toBe(200)
     expect(m.del).toHaveBeenCalledWith(`${HOST}/${OWN}`)
+  })
+
+  it("issues upload tokens only for a file inside the campaign folder", async () => {
+    const ask = (pathname: string) =>
+      upload(
+        new NextRequest("http://localhost/api/creative-assets/upload", {
+          method: "POST",
+          body: JSON.stringify({ pathname, payload: JSON.stringify({ mba_number: "acme001" }) }),
+          headers: { "content-type": "application/json" },
+        }),
+      )
+    expect((await ask("creative/acme001/banner.png")).status).toBe(200)
+    for (const pathname of ["creative/acme001/../other001/x.png", "creative/acme001/%2e%2e/other001/x.png", "creative/other001/x.png"]) {
+      expect((await ask(pathname)).status, pathname).toBe(400)
+    }
   })
 })
