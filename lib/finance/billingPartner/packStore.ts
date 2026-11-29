@@ -5,7 +5,7 @@
  */
 import "server-only"
 
-import { and, desc, eq, inArray } from "drizzle-orm"
+import { and, desc, eq, inArray, sql } from "drizzle-orm"
 
 import { getDb } from "@/db"
 import {
@@ -14,6 +14,7 @@ import {
 } from "@/db/schema"
 import type { BillingPartnerPackRow } from "@/lib/finance/billingPartner/cycle"
 import { BillingPartnerPackError } from "@/lib/finance/billingPartner/errors"
+import { isFeatureOn } from "@/lib/features/server"
 
 export type DraftPackItemWrite = {
   mbaNumber: string
@@ -86,7 +87,23 @@ export async function listPacksForMonth(billingMonth: string): Promise<BillingPa
 
 export async function insertDraftPack(row: DraftPackWrite): Promise<{ id: string }> {
   const db = getDb()
+  const oneDraft = await isFeatureOn("billing_partner_pack_one_draft")
   return db.transaction(async (tx) => {
+    if (oneDraft) {
+      // C-412 (S15 Q6): one waiting draft per month; the lock serialises two builds racing.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"billing_partner_pack:" + row.billingMonth}))`)
+      const [waiting] = await tx
+        .select({ id: billingPartnerPacks.id })
+        .from(billingPartnerPacks)
+        .where(and(eq(billingPartnerPacks.billingMonth, row.billingMonth), eq(billingPartnerPacks.status, "draft")))
+        .limit(1)
+      if (waiting) {
+        throw new BillingPartnerPackError(
+          "A draft pack for this month is still waiting. Mark it sent before building another.",
+          409,
+        )
+      }
+    }
     const [pack] = await tx
       .insert(billingPartnerPacks)
       .values({

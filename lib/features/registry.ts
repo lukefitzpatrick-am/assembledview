@@ -432,6 +432,18 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "billing_partner_pack_one_draft",
+    label: "One AA draft pack a month",
+    description:
+      "Build pack refuses a second draft Advertising Associates pack for a month while one is still waiting (C-412, decision S15 Q6). The job already skips a waiting draft; this stops a hand build after the job's draft, or two hand builds, making two drafts that could both be marked sent. Mark the waiting draft sent first, then build again. Off: a second draft can be built, as before.",
+    area: "finance",
+    defaultOn: false,
+    clientVisible: false,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "fixed_cost_from_date",
     label: "Fixed cost from a date",
     description:
