@@ -245,8 +245,9 @@ export function warehouseRowsToEntities(rows: WarehouseRow[], clientMbas: string
     const lineItemId = String(row.LINE_ITEM_ID ?? "").trim().toLowerCase()
     const tokenMba = parseMatchLineId(lineItemId)?.mba ?? null
     const nameMba = parseMatchLineId(lineIdInName(String(row.NAME ?? "")))?.mba ?? null
-    // Pulled in by campaign name, but the id (and the name) say it belongs to another client's plan.
-    if (tokenMba && !own.has(tokenMba) && !(nameMba && own.has(nameMba))) continue
+    // Pulled in by campaign name, but the id says another client's plan (unless it is
+    // this client's long MBA with the front cut off: enfold020 for penfold020).
+    if (tokenMba && !own.has(tokenMba) && !(nameMba && own.has(nameMba) && nameMba.endsWith(tokenMba))) continue
     out.push({
       channel: String(row.CHANNEL ?? ""),
       platformEntityId: String(row.PLATFORM_LINE_ITEM_ID ?? ""),

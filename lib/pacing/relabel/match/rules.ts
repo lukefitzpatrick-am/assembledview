@@ -85,12 +85,16 @@ export function entityKey(channel: string, platformEntityId: string): string {
   return `${channel}|${platformEntityId}`
 }
 
-/** The id's MBA, unless only the name's MBA is the client's (the warehouse id was misread). */
+/**
+ * The id's MBA, unless the warehouse cut the front off a long MBA (enfold020 for
+ * penfold020) and the name's whole MBA is the client's. A deliberate relabel to
+ * another client's line keeps that client's MBA.
+ */
 function entityMba(raw: RawMatchEntity, clientMbas: ReadonlySet<string>): string | null {
   const fromId = parseMatchLineId(raw.lineItemId)?.mba ?? null
   const fromName = parseMatchLineId(lineIdInName(raw.name))?.mba ?? null
   if (fromId && clientMbas.has(fromId)) return fromId
-  if (fromName && clientMbas.has(fromName)) return fromName
+  if (fromName && clientMbas.has(fromName) && (!fromId || fromName.endsWith(fromId))) return fromName
   return fromId ?? fromName
 }
 

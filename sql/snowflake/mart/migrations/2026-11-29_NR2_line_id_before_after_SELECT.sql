@@ -7,7 +7,8 @@
 -- old_id = the id the live view gives today (3 to 6 letter rule).
 -- new_id = the NR2 rule on the same name: the one published line id among the
 --          name's whole segments; two or more = ambiguous (the entity key,
---          unmatched); none = old_id unchanged.
+--          unmatched); none = the views' fallback (old style, then a whole
+--          id-shaped segment, then the entity key), as the new views do.
 -- An entity with an active LINE_ITEM_LABEL_MAP row does not move in pacing
 -- (the map wins); it is listed with has_map = TRUE so you can see it.
 -- Expect: Penfolds (penfold...), Challen, Curatif, Locshed, Mitchwin, M1traf,
@@ -20,21 +21,27 @@ USE SCHEMA ASSEMBLEDVIEW.MART;
 WITH published AS (
   SELECT LOWER(TRIM(line_item_id)) AS id, ANY_VALUE(LOWER(TRIM(mba_number))) AS mba,
          BOOLOR_AGG(COALESCE(fixed_cost_media, FALSE)) AS fixed_cost
-  FROM ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT GROUP BY 1
+  FROM ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT WHERE TRIM(line_item_id) <> '' GROUP BY 1
 ),
 src AS (
   SELECT 'DV360' AS source, channel, date_day, LOWER(TRIM(entity_id)) AS pid,
-         LOWER(TRIM(line_item_name)) AS nm, LOWER(TRIM(line_item_id)) AS old_id, amount_spent
+         LOWER(TRIM(line_item_name)) AS nm, LOWER(TRIM(line_item_id)) AS old_id, amount_spent,
+         LOWER(TRIM(COALESCE(NULLIF(REGEXP_SUBSTR(UPPER(line_item_name), '[A-Z]{3}AU[0-9]{3,}[A-Z0-9]+'), ''),
+           NULLIF(REGEXP_SUBSTR(LOWER(TRIM(line_item_name)), '(^|[^a-z0-9])([a-z][a-z0-9]*[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+)($|[^a-z0-9])', 1, 1, 'e', 2), ''), entity_id))) AS fb
   FROM ASSEMBLEDVIEW.MART.VW_PACING_DV360
   UNION ALL
   SELECT 'Taboola', channel, date_day, LOWER(TRIM(entity_id::string)),
-         LOWER(TRIM(line_item_name)), LOWER(TRIM(line_item_id)), amount_spent
+         LOWER(TRIM(line_item_name)), LOWER(TRIM(line_item_id)), amount_spent,
+         LOWER(TRIM(COALESCE(NULLIF(REGEXP_SUBSTR(line_item_name, '[A-Z]{3}AU[0-9]{3,}[A-Z0-9]+'), ''),
+           NULLIF(REGEXP_SUBSTR(LOWER(line_item_name), '(^|[^a-z0-9])([a-z][a-z0-9]*[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+)($|[^a-z0-9])', 1, 1, 'e', 2), ''), entity_id::string)))
   FROM ASSEMBLEDVIEW.MART.VW_PACING_TABOOLA
 ),
 name_seg AS (
-  SELECT n.nm, t.value::string AS seg
+  SELECT n.nm,
+         COALESCE(REGEXP_SUBSTR(t.value::string, '^([a-z][a-z0-9]*[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+)[a-z]', 1, 1, 'e', 1), t.value::string) AS seg
   FROM (SELECT DISTINCT nm FROM src WHERE nm IS NOT NULL) n,
        LATERAL SPLIT_TO_TABLE(REGEXP_REPLACE(n.nm, '[^a-z0-9]+', ' '), ' ') t
+  WHERE t.value <> ''
 ),
 name_hit AS (
   SELECT g.nm, COUNT(DISTINCT p.id) AS n, MIN(p.id) AS id
@@ -46,7 +53,7 @@ map_one AS (
 ),
 cmp AS (
   SELECT s.*,
-         CASE WHEN h.n = 1 THEN h.id WHEN h.n > 1 THEN s.pid ELSE s.old_id END AS new_id,
+         CASE WHEN h.n = 1 THEN h.id WHEN h.n > 1 THEN s.pid ELSE s.fb END AS new_id,
          m.pid IS NOT NULL AS has_map
   FROM src s
   LEFT JOIN name_hit h ON h.nm = s.nm
@@ -82,7 +89,7 @@ ORDER BY spend_all_time DESC;
 WITH published AS (
   SELECT LOWER(TRIM(line_item_id)) AS id, ANY_VALUE(LOWER(TRIM(mba_number))) AS mba,
          BOOLOR_AGG(COALESCE(fixed_cost_media, FALSE)) AS fixed_cost
-  FROM ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT GROUP BY 1
+  FROM ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT WHERE TRIM(line_item_id) <> '' GROUP BY 1
 ),
 src AS (
   SELECT channel, date_day, LOWER(TRIM(entity_id)) AS pid, LOWER(TRIM(line_item_name)) AS nm,
@@ -94,9 +101,11 @@ src AS (
   FROM ASSEMBLEDVIEW.MART.VW_PACING_TABOOLA
 ),
 name_seg AS (
-  SELECT n.nm, t.value::string AS seg
+  SELECT n.nm,
+         COALESCE(REGEXP_SUBSTR(t.value::string, '^([a-z][a-z0-9]*[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+)[a-z]', 1, 1, 'e', 1), t.value::string) AS seg
   FROM (SELECT DISTINCT nm FROM src WHERE nm IS NOT NULL) n,
        LATERAL SPLIT_TO_TABLE(REGEXP_REPLACE(n.nm, '[^a-z0-9]+', ' '), ' ') t
+  WHERE t.value <> ''
 ),
 name_hit AS (
   SELECT g.nm, COUNT(DISTINCT p.id) AS n, MIN(p.id) AS id

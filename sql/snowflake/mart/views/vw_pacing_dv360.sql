@@ -46,12 +46,14 @@ with src as (
 -- segment wins, two different ones (n > 1) is ambiguous and stays unmatched.
 -- Same rule as lib/mediaplan/lineIdInName.ts.
 published_ids as (
-  select distinct lower(trim(line_item_id)) as id from ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT
+  select distinct lower(trim(line_item_id)) as id from ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT where trim(line_item_id) <> ''
 ),
 name_seg as (
-  select n.nm, t.value::string as seg
+  select n.nm,
+         coalesce(regexp_substr(t.value::string, '^([a-z][a-z0-9]*[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+)[a-z]', 1, 1, 'e', 1), t.value::string) as seg
   from (select distinct nm from src where nm is not null) n,
        lateral split_to_table(regexp_replace(n.nm, '[^a-z0-9]+', ' '), ' ') t
+  where t.value <> ''
 ),
 name_hit as (
   select g.nm, count(distinct p.id) as n, min(p.id) as id

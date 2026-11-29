@@ -31,6 +31,12 @@ describe("a misread long-MBA id", () => {
     assert.deepEqual(s?.targetLineIds, ["penfold020pv1"])
   })
 
+  it("a deliberate relabel to another client's line stays with that client", () => {
+    const relabelled = { ...misread, lineItemId: "boss010dd1" }
+    const { entities } = classifyMatch([relabelled], [LINE], ["penfold020"])
+    assert.equal(entities[0]!.mbaNumber, "boss010")
+  })
+
   it("is offered as a relabel on the Unmapped list", () => {
     const s = suggestUnmappedFix(
       { ...misread, account: null, currentLineItemId: "enfold020pv1" },
