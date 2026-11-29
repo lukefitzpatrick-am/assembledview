@@ -165,7 +165,7 @@ test("listOutstandingHydrationChannels: names the unsettled channel", () => {
     mediaLoadStatus: { mp_search: "ready", mp_socialmedia: "loading" },
     settledFlags: { mp_search: true },
   })
-  assert.deepEqual(outstanding, ["Social"])
+  assert.deepEqual(outstanding, ["Social Media"])
 })
 
 test("formatSaveHydrationHoldReason: single channel vs count", () => {
@@ -275,14 +275,14 @@ test("hydration toast header names outstanding hangers", () => {
   const hangLabels = items
     .filter((item) => item.status === "pending")
     .map((item) => item.name)
-  assert.deepEqual(hangLabels, ["Social"])
+  assert.deepEqual(hangLabels, ["Social Media"])
   assert.equal(
     formatHydrationToastHeader({
       readyCount: hydrationToastReadyCount(items),
       totalCount: items.length,
       hangLabels,
     }),
-    "1 of 2 containers ready — still waiting on Social"
+    "1 of 2 containers ready — still waiting on Social Media"
   )
 })
 

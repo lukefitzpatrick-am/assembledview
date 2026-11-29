@@ -1128,7 +1128,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   }, [])
 
   const [searchTotal, setSearchTotal] = useState(0)
-  const [socialmediaTotal, setSocialMediaTotal] = useState<number>(0)
+  const [socialMediaTotal, setSocialMediaTotal] = useState<number>(0)
   // Total state variables for all media types (matching create page pattern)
   const [televisionTotal, setTelevisionTotal] = useState(0)
   const [radioTotal, setRadioTotal] = useState(0)
@@ -1136,9 +1136,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const [magazinesTotal, setMagazinesTotal] = useState(0)
   const [oohTotal, setOohTotal] = useState(0)
   const [cinemaTotal, setCinemaTotal] = useState(0)
-  const [digitalDisplayTotal, setDigitalDisplayTotal] = useState(0)
-  const [digitalAudioTotal, setDigitalAudioTotal] = useState(0)
-  const [digitalVideoTotal, setDigitalVideoTotal] = useState(0)
+  const [digiDisplayTotal, setDigiDisplayTotal] = useState(0)
+  const [digiAudioTotal, setDigiAudioTotal] = useState(0)
+  const [digiVideoTotal, setDigiVideoTotal] = useState(0)
   const [bvodTotal, setBvodTotal] = useState(0)
   const [integrationTotal, setIntegrationTotal] = useState(0)
   const [productionTotal, setProductionTotal] = useState(0)
@@ -1179,9 +1179,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const [magazinesBursts, setMagazinesBursts] = useState<any[]>([])
   const [oohBursts, setOohBursts] = useState<any[]>([])
   const [cinemaBursts, setCinemaBursts] = useState<any[]>([])
-  const [digitalDisplayBursts, setDigitalDisplayBursts] = useState<any[]>([])
-  const [digitalAudioBursts, setDigitalAudioBursts] = useState<any[]>([])
-  const [digitalVideoBursts, setDigitalVideoBursts] = useState<any[]>([])
+  const [digiDisplayBursts, setDigiDisplayBursts] = useState<any[]>([])
+  const [digiAudioBursts, setDigiAudioBursts] = useState<any[]>([])
+  const [digiVideoBursts, setDigiVideoBursts] = useState<any[]>([])
   const [bvodBursts, setBvodBursts] = useState<any[]>([])
   const [integrationBursts, setIntegrationBursts] = useState<any[]>([])
   const [productionBursts, setProductionBursts] = useState<any[]>([])
@@ -1414,9 +1414,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const [magazinesFeeTotal, setMagazinesFeeTotal] = useState(0)
   const [oohFeeTotal, setOohFeeTotal] = useState(0)
   const [cinemaFeeTotal, setCinemaFeeTotal] = useState(0)
-  const [digitalDisplayFeeTotal, setDigitalDisplayFeeTotal] = useState(0)
-  const [digitalAudioFeeTotal, setDigitalAudioFeeTotal] = useState(0)
-  const [digitalVideoFeeTotal, setDigitalVideoFeeTotal] = useState(0)
+  const [digiDisplayFeeTotal, setDigiDisplayFeeTotal] = useState(0)
+  const [digiAudioFeeTotal, setDigiAudioFeeTotal] = useState(0)
+  const [digiVideoFeeTotal, setDigiVideoFeeTotal] = useState(0)
   const [bvodFeeTotal, setBvodFeeTotal] = useState(0)
   const [integrationFeeTotal, setIntegrationFeeTotal] = useState(0)
   const [productionFeeTotal, setProductionFeeTotal] = useState(0)
@@ -1479,9 +1479,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const [magazinesLineItems, setMagazinesLineItems] = useState<any[]>([])
   const [oohLineItems, setOohLineItems] = useState<any[]>([])
   const [cinemaLineItems, setCinemaLineItems] = useState<any[]>([])
-  const [digitalDisplayLineItems, setDigitalDisplayLineItems] = useState<any[]>([])
-  const [digitalAudioLineItems, setDigitalAudioLineItems] = useState<any[]>([])
-  const [digitalVideoLineItems, setDigitalVideoLineItems] = useState<any[]>([])
+  const [digiDisplayLineItems, setDigiDisplayLineItems] = useState<any[]>([])
+  const [digiAudioLineItems, setDigiAudioLineItems] = useState<any[]>([])
+  const [digiVideoLineItems, setDigiVideoLineItems] = useState<any[]>([])
   const [bvodLineItems, setBvodLineItems] = useState<any[]>([])
   const [integrationLineItems, setIntegrationLineItems] = useState<any[]>([])
   const [progDisplayLineItems, setProgDisplayLineItems] = useState<any[]>([])
@@ -1500,9 +1500,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const [magazinesItems, setMagazinesItems] = useState<LineItem[]>([])
   const [oohItems, setOohItems] = useState<LineItem[]>([])
   const [cinemaItems, setCinemaItems] = useState<LineItem[]>([])
-  const [digitalDisplayItems, setDigitalDisplayItems] = useState<LineItem[]>([])
-  const [digitalAudioItems, setDigitalAudioItems] = useState<LineItem[]>([])
-  const [digitalVideoItems, setDigitalVideoItems] = useState<LineItem[]>([])
+  const [digiDisplayItems, setDigiDisplayItems] = useState<LineItem[]>([])
+  const [digiAudioItems, setDigiAudioItems] = useState<LineItem[]>([])
+  const [digiVideoItems, setDigiVideoItems] = useState<LineItem[]>([])
   const [bvodItems, setBvodItems] = useState<LineItem[]>([])
   const [integrationItems, setIntegrationItems] = useState<LineItem[]>([])
   const [influencersItems, setInfluencersItems] = useState<LineItem[]>([])
@@ -1530,9 +1530,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const [magazinesMediaLineItems, setMagazinesMediaLineItems] = useState<any[]>([])
   const [oohMediaLineItems, setOohMediaLineItems] = useState<any[]>([])
   const [cinemaMediaLineItems, setCinemaMediaLineItems] = useState<any[]>([])
-  const [digitalDisplayMediaLineItems, setDigitalDisplayMediaLineItems] = useState<any[]>([])
-  const [digitalAudioMediaLineItems, setDigitalAudioMediaLineItems] = useState<any[]>([])
-  const [digitalVideoMediaLineItems, setDigitalVideoMediaLineItems] = useState<any[]>([])
+  const [digiDisplayMediaLineItems, setDigiDisplayMediaLineItems] = useState<any[]>([])
+  const [digiAudioMediaLineItems, setDigiAudioMediaLineItems] = useState<any[]>([])
+  const [digiVideoMediaLineItems, setDigiVideoMediaLineItems] = useState<any[]>([])
   const [bvodMediaLineItems, setBvodMediaLineItems] = useState<any[]>([])
   const [integrationMediaLineItems, setIntegrationMediaLineItems] = useState<any[]>([])
   const [productionLineItems, setProductionLineItems] = useState<any[]>([])
@@ -1552,9 +1552,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         magazinesLineItems,
         oohLineItems,
         cinemaLineItems,
-        digitalDisplayLineItems,
-        digitalAudioLineItems,
-        digitalVideoLineItems,
+        digiDisplayLineItems,
+        digiAudioLineItems,
+        digiVideoLineItems,
         bvodLineItems,
         integrationLineItems,
         searchLineItems,
@@ -1574,9 +1574,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       magazinesLineItems,
       oohLineItems,
       cinemaLineItems,
-      digitalDisplayLineItems,
-      digitalAudioLineItems,
-      digitalVideoLineItems,
+      digiDisplayLineItems,
+      digiAudioLineItems,
+      digiVideoLineItems,
       bvodLineItems,
       integrationLineItems,
       searchLineItems,
@@ -1627,9 +1627,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       magazinesLineItems.length +
       oohLineItems.length +
       cinemaLineItems.length +
-      digitalDisplayLineItems.length +
-      digitalAudioLineItems.length +
-      digitalVideoLineItems.length +
+      digiDisplayLineItems.length +
+      digiAudioLineItems.length +
+      digiVideoLineItems.length +
       bvodLineItems.length +
       integrationLineItems.length +
       productionMediaLineItems.length +
@@ -1649,9 +1649,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     magazinesLineItems,
     oohLineItems,
     cinemaLineItems,
-    digitalDisplayLineItems,
-    digitalAudioLineItems,
-    digitalVideoLineItems,
+    digiDisplayLineItems,
+    digiAudioLineItems,
+    digiVideoLineItems,
     bvodLineItems,
     integrationLineItems,
     productionMediaLineItems,
@@ -1718,9 +1718,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     const mediaItems: MediaItems = {
       search: searchItems,
       socialMedia: socialMediaItems,
-      digiAudio: digitalAudioItems,
-      digiDisplay: digitalDisplayItems,
-      digiVideo: digitalVideoItems,
+      digiAudio: digiAudioItems,
+      digiDisplay: digiDisplayItems,
+      digiVideo: digiVideoItems,
       bvod: bvodItems,
       progDisplay: progDisplayItems,
       progVideo: progVideoItems,
@@ -1745,9 +1745,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   }, [
     searchItems,
     socialMediaItems,
-    digitalAudioItems,
-    digitalDisplayItems,
-    digitalVideoItems,
+    digiAudioItems,
+    digiDisplayItems,
+    digiVideoItems,
     bvodItems,
     progDisplayItems,
     progVideoItems,
@@ -1945,9 +1945,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           progBvod: { media: progBvodMediaLineItems, export: progBvodItems },
           progAudio: { media: progAudioMediaLineItems, export: progAudioItems },
           progOoh: { media: progOohMediaLineItems, export: progOohItems },
-          digiDisplay: { media: digitalDisplayMediaLineItems, export: digitalDisplayItems },
-          digiAudio: { media: digitalAudioMediaLineItems, export: digitalAudioItems },
-          digiVideo: { media: digitalVideoMediaLineItems, export: digitalVideoItems },
+          digiDisplay: { media: digiDisplayMediaLineItems, export: digiDisplayItems },
+          digiAudio: { media: digiAudioMediaLineItems, export: digiAudioItems },
+          digiVideo: { media: digiVideoMediaLineItems, export: digiVideoItems },
           bvod: { media: bvodMediaLineItems, export: bvodItems },
           integration: { media: integrationMediaLineItems, export: integrationItems },
           television: { media: televisionMediaLineItems, export: televisionItems },
@@ -1989,12 +1989,12 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     progAudioItems,
     progOohMediaLineItems,
     progOohItems,
-    digitalDisplayMediaLineItems,
-    digitalDisplayItems,
-    digitalAudioMediaLineItems,
-    digitalAudioItems,
-    digitalVideoMediaLineItems,
-    digitalVideoItems,
+    digiDisplayMediaLineItems,
+    digiDisplayItems,
+    digiAudioMediaLineItems,
+    digiAudioItems,
+    digiVideoMediaLineItems,
+    digiVideoItems,
     bvodMediaLineItems,
     bvodItems,
     integrationMediaLineItems,
@@ -2075,12 +2075,12 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         oohMediaLineItems,
         cinemaLineItems,
         cinemaMediaLineItems,
-        digitalDisplayLineItems,
-        digitalDisplayMediaLineItems,
-        digitalAudioLineItems,
-        digitalAudioMediaLineItems,
-        digitalVideoLineItems,
-        digitalVideoMediaLineItems,
+        digiDisplayLineItems,
+        digiDisplayMediaLineItems,
+        digiAudioLineItems,
+        digiAudioMediaLineItems,
+        digiVideoLineItems,
+        digiVideoMediaLineItems,
         bvodLineItems,
         bvodMediaLineItems,
         integrationLineItems,
@@ -2117,12 +2117,12 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       oohMediaLineItems,
       cinemaLineItems,
       cinemaMediaLineItems,
-      digitalDisplayLineItems,
-      digitalDisplayMediaLineItems,
-      digitalAudioLineItems,
-      digitalAudioMediaLineItems,
-      digitalVideoLineItems,
-      digitalVideoMediaLineItems,
+      digiDisplayLineItems,
+      digiDisplayMediaLineItems,
+      digiAudioLineItems,
+      digiAudioMediaLineItems,
+      digiVideoLineItems,
+      digiVideoMediaLineItems,
       bvodLineItems,
       bvodMediaLineItems,
       integrationLineItems,
@@ -2453,9 +2453,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         magazineMediaLineItems: magazinesMediaLineItems,
         oohMediaLineItems,
         cinemaMediaLineItems,
-        digiDisplayMediaLineItems: digitalDisplayMediaLineItems,
-        digiAudioMediaLineItems: digitalAudioMediaLineItems,
-        digiVideoMediaLineItems: digitalVideoMediaLineItems,
+        digiDisplayMediaLineItems: digiDisplayMediaLineItems,
+        digiAudioMediaLineItems: digiAudioMediaLineItems,
+        digiVideoMediaLineItems: digiVideoMediaLineItems,
         bvodMediaLineItems,
         integrationMediaLineItems,
         searchMediaLineItems,
@@ -2479,9 +2479,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     magazinesMediaLineItems,
     oohMediaLineItems,
     cinemaMediaLineItems,
-    digitalDisplayMediaLineItems,
-    digitalAudioMediaLineItems,
-    digitalVideoMediaLineItems,
+    digiDisplayMediaLineItems,
+    digiAudioMediaLineItems,
+    digiVideoMediaLineItems,
     bvodMediaLineItems,
     integrationMediaLineItems,
     searchMediaLineItems,
@@ -2507,9 +2507,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       magazines: magazinesMediaLineItems,
       ooh: oohMediaLineItems,
       cinema: cinemaMediaLineItems,
-      digiDisplay: digitalDisplayMediaLineItems,
-      digiAudio: digitalAudioMediaLineItems,
-      digiVideo: digitalVideoMediaLineItems,
+      digiDisplay: digiDisplayMediaLineItems,
+      digiAudio: digiAudioMediaLineItems,
+      digiVideo: digiVideoMediaLineItems,
       bvod: bvodMediaLineItems,
       integration: integrationMediaLineItems,
       production: productionMediaLineItems,
@@ -2529,9 +2529,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       magazinesMediaLineItems,
       oohMediaLineItems,
       cinemaMediaLineItems,
-      digitalDisplayMediaLineItems,
-      digitalAudioMediaLineItems,
-      digitalVideoMediaLineItems,
+      digiDisplayMediaLineItems,
+      digiAudioMediaLineItems,
+      digiVideoMediaLineItems,
       bvodMediaLineItems,
       integrationMediaLineItems,
       productionMediaLineItems,
@@ -2553,9 +2553,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       magazines: magazinesBursts,
       ooh: oohBursts,
       cinema: cinemaBursts,
-      digiDisplay: digitalDisplayBursts,
-      digiAudio: digitalAudioBursts,
-      digiVideo: digitalVideoBursts,
+      digiDisplay: digiDisplayBursts,
+      digiAudio: digiAudioBursts,
+      digiVideo: digiVideoBursts,
       bvod: bvodBursts,
       integration: integrationBursts,
       production: productionBursts,
@@ -2575,9 +2575,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       magazinesBursts,
       oohBursts,
       cinemaBursts,
-      digitalDisplayBursts,
-      digitalAudioBursts,
-      digitalVideoBursts,
+      digiDisplayBursts,
+      digiAudioBursts,
+      digiVideoBursts,
       bvodBursts,
       integrationBursts,
       productionBursts,
@@ -2641,9 +2641,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           socialMedia: socialMediaBursts,
           progAudio: progAudioBursts,
           cinema: cinemaBursts,
-          digiAudio: digitalAudioBursts,
-          digiDisplay: digitalDisplayBursts,
-          digiVideo: digitalVideoBursts,
+          digiAudio: digiAudioBursts,
+          digiDisplay: digiDisplayBursts,
+          digiVideo: digiVideoBursts,
           progDisplay: progDisplayBursts,
           progVideo: progVideoBursts,
           progBvod: progBvodBursts,
@@ -2715,9 +2715,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     socialMediaBursts,
     progAudioBursts,
     cinemaBursts,
-    digitalAudioBursts,
-    digitalDisplayBursts,
-    digitalVideoBursts,
+    digiAudioBursts,
+    digiDisplayBursts,
+    digiVideoBursts,
     bvodBursts,
     integrationBursts,
     progDisplayBursts,
@@ -2767,9 +2767,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       setMagazinesLineItems([])
       setOohLineItems([])
       setCinemaLineItems([])
-      setDigitalDisplayLineItems([])
-      setDigitalAudioLineItems([])
-      setDigitalVideoLineItems([])
+      setDigiDisplayLineItems([])
+      setDigiAudioLineItems([])
+      setDigiVideoLineItems([])
       setBvodLineItems([])
       setIntegrationLineItems([])
       setProductionLineItems([])
@@ -2791,9 +2791,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       setMagazinesBursts([])
       setOohBursts([])
       setCinemaBursts([])
-      setDigitalDisplayBursts([])
-      setDigitalAudioBursts([])
-      setDigitalVideoBursts([])
+      setDigiDisplayBursts([])
+      setDigiAudioBursts([])
+      setDigiVideoBursts([])
       setBvodBursts([])
       setIntegrationBursts([])
       setProductionBursts([])
@@ -3321,9 +3321,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         mp_magazines: { fetchFn: getMagazinesLineItemsByMBA, setter: setMagazinesLineItems },
         mp_ooh: { fetchFn: getOOHLineItemsByMBA, setter: setOohLineItems },
         mp_cinema: { fetchFn: getCinemaLineItemsByMBA, setter: setCinemaLineItems },
-        mp_digidisplay: { fetchFn: getDigitalDisplayLineItemsByMBA, setter: setDigitalDisplayLineItems },
-        mp_digiaudio: { fetchFn: getDigitalAudioLineItemsByMBA, setter: setDigitalAudioLineItems },
-        mp_digivideo: { fetchFn: getDigitalVideoLineItemsByMBA, setter: setDigitalVideoLineItems },
+        mp_digidisplay: { fetchFn: getDigitalDisplayLineItemsByMBA, setter: setDigiDisplayLineItems },
+        mp_digiaudio: { fetchFn: getDigitalAudioLineItemsByMBA, setter: setDigiAudioLineItems },
+        mp_digivideo: { fetchFn: getDigitalVideoLineItemsByMBA, setter: setDigiVideoLineItems },
         mp_bvod: { fetchFn: getBVODLineItemsByMBA, setter: setBvodLineItems },
         mp_integration: { fetchFn: getIntegrationLineItemsByMBA, setter: setIntegrationLineItems },
         mp_production: { fetchFn: getProductionLineItemsByMBA, setter: setProductionLineItems },
@@ -3719,16 +3719,16 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     setIfChanged(setCinemaBursts, bursts)
   }, [])
 
-  const handleDigitalDisplayBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setDigitalDisplayBursts, bursts)
+  const handleDigiDisplayBurstsChange = useCallback((bursts: any[]) => {
+    setIfChanged(setDigiDisplayBursts, bursts)
   }, [])
 
-  const handleDigitalAudioBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setDigitalAudioBursts, bursts)
+  const handleDigiAudioBurstsChange = useCallback((bursts: any[]) => {
+    setIfChanged(setDigiAudioBursts, bursts)
   }, [])
 
-  const handleDigitalVideoBurstsChange = useCallback((bursts: any[]) => {
-    setIfChanged(setDigitalVideoBursts, bursts)
+  const handleDigiVideoBurstsChange = useCallback((bursts: any[]) => {
+    setIfChanged(setDigiVideoBursts, bursts)
   }, [])
 
   const handleBvodBurstsChange = useCallback((bursts: any[]) => {
@@ -3920,9 +3920,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       'mp_magazines': { lineItems: magazinesMediaLineItems, key: 'magazines' },
       'mp_ooh': { lineItems: oohMediaLineItems, key: 'ooh' },
       'mp_cinema': { lineItems: cinemaMediaLineItems, key: 'cinema' },
-      'mp_digidisplay': { lineItems: digitalDisplayMediaLineItems, key: 'digiDisplay' },
-      'mp_digiaudio': { lineItems: digitalAudioMediaLineItems, key: 'digiAudio' },
-      'mp_digivideo': { lineItems: digitalVideoMediaLineItems, key: 'digiVideo' },
+      'mp_digidisplay': { lineItems: digiDisplayMediaLineItems, key: 'digiDisplay' },
+      'mp_digiaudio': { lineItems: digiAudioMediaLineItems, key: 'digiAudio' },
+      'mp_digivideo': { lineItems: digiVideoMediaLineItems, key: 'digiVideo' },
       'mp_bvod': { lineItems: bvodMediaLineItems, key: 'bvod' },
       'mp_search': { lineItems: searchMediaLineItems, key: 'search' },
       'mp_socialmedia': { lineItems: socialMediaMediaLineItems, key: 'socialMedia' },
@@ -4177,9 +4177,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           mp_magazines: { lineItems: magazinesMediaLineItems, key: "magazines" },
           mp_ooh: { lineItems: oohMediaLineItems, key: "ooh" },
           mp_cinema: { lineItems: cinemaMediaLineItems, key: "cinema" },
-          mp_digidisplay: { lineItems: digitalDisplayMediaLineItems, key: "digiDisplay" },
-          mp_digiaudio: { lineItems: digitalAudioMediaLineItems, key: "digiAudio" },
-          mp_digivideo: { lineItems: digitalVideoMediaLineItems, key: "digiVideo" },
+          mp_digidisplay: { lineItems: digiDisplayMediaLineItems, key: "digiDisplay" },
+          mp_digiaudio: { lineItems: digiAudioMediaLineItems, key: "digiAudio" },
+          mp_digivideo: { lineItems: digiVideoMediaLineItems, key: "digiVideo" },
           mp_bvod: { lineItems: bvodMediaLineItems, key: "bvod" },
           mp_search: { lineItems: searchMediaLineItems, key: "search" },
           mp_socialmedia: { lineItems: socialMediaMediaLineItems, key: "socialMedia" },
@@ -4210,9 +4210,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           magazinesMediaLineItems,
           oohMediaLineItems,
           cinemaMediaLineItems,
-          digitalDisplayMediaLineItems,
-          digitalAudioMediaLineItems,
-          digitalVideoMediaLineItems,
+          digiDisplayMediaLineItems,
+          digiAudioMediaLineItems,
+          digiVideoMediaLineItems,
           bvodMediaLineItems,
           searchMediaLineItems,
           socialMediaMediaLineItems,
@@ -4793,9 +4793,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       'mp_magazines': { lineItems: lineItemSnapshots?.magazines ?? magazinesMediaLineItems, key: 'magazines' },
       'mp_ooh': { lineItems: lineItemSnapshots?.ooh ?? oohMediaLineItems, key: 'ooh' },
       'mp_cinema': { lineItems: lineItemSnapshots?.cinema ?? cinemaMediaLineItems, key: 'cinema' },
-      'mp_digidisplay': { lineItems: lineItemSnapshots?.digitalDisplay ?? digitalDisplayMediaLineItems, key: 'digiDisplay' },
-      'mp_digiaudio': { lineItems: lineItemSnapshots?.digitalAudio ?? digitalAudioMediaLineItems, key: 'digiAudio' },
-      'mp_digivideo': { lineItems: lineItemSnapshots?.digitalVideo ?? digitalVideoMediaLineItems, key: 'digiVideo' },
+      'mp_digidisplay': { lineItems: lineItemSnapshots?.digitalDisplay ?? digiDisplayMediaLineItems, key: 'digiDisplay' },
+      'mp_digiaudio': { lineItems: lineItemSnapshots?.digitalAudio ?? digiAudioMediaLineItems, key: 'digiAudio' },
+      'mp_digivideo': { lineItems: lineItemSnapshots?.digitalVideo ?? digiVideoMediaLineItems, key: 'digiVideo' },
       'mp_bvod': { lineItems: lineItemSnapshots?.bvod ?? bvodMediaLineItems, key: 'bvod' },
       'mp_integration': { lineItems: lineItemSnapshots?.integration ?? integrationMediaLineItems, key: 'integration' },
       'mp_production': { lineItems: lineItemSnapshots?.production ?? productionMediaLineItems, key: 'production' },
@@ -4862,9 +4862,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     magazinesMediaLineItems,
     oohMediaLineItems,
     cinemaMediaLineItems,
-    digitalDisplayMediaLineItems,
-    digitalAudioMediaLineItems,
-    digitalVideoMediaLineItems,
+    digiDisplayMediaLineItems,
+    digiAudioMediaLineItems,
+    digiVideoMediaLineItems,
     bvodMediaLineItems,
     integrationMediaLineItems,
     searchMediaLineItems,
@@ -4998,9 +4998,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     seg("mp_magazines", "magazines", magazinesMediaLineItems)
     seg("mp_ooh", "ooh", oohMediaLineItems)
     seg("mp_cinema", "cinema", cinemaMediaLineItems)
-    seg("mp_digidisplay", "digiDisplay", digitalDisplayMediaLineItems)
-    seg("mp_digiaudio", "digiAudio", digitalAudioMediaLineItems)
-    seg("mp_digivideo", "digiVideo", digitalVideoMediaLineItems)
+    seg("mp_digidisplay", "digiDisplay", digiDisplayMediaLineItems)
+    seg("mp_digiaudio", "digiAudio", digiAudioMediaLineItems)
+    seg("mp_digivideo", "digiVideo", digiVideoMediaLineItems)
     seg("mp_bvod", "bvod", bvodMediaLineItems)
     seg("mp_integration", "integration", integrationMediaLineItems)
     seg("mp_production", "production", productionMediaLineItems)
@@ -5021,9 +5021,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     magazinesMediaLineItems,
     oohMediaLineItems,
     cinemaMediaLineItems,
-    digitalDisplayMediaLineItems,
-    digitalAudioMediaLineItems,
-    digitalVideoMediaLineItems,
+    digiDisplayMediaLineItems,
+    digiAudioMediaLineItems,
+    digiVideoMediaLineItems,
     bvodMediaLineItems,
     integrationMediaLineItems,
     productionMediaLineItems,
@@ -5047,9 +5047,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       n(magazinesMediaLineItems),
       n(oohMediaLineItems),
       n(cinemaMediaLineItems),
-      n(digitalDisplayMediaLineItems),
-      n(digitalAudioMediaLineItems),
-      n(digitalVideoMediaLineItems),
+      n(digiDisplayMediaLineItems),
+      n(digiAudioMediaLineItems),
+      n(digiVideoMediaLineItems),
       n(bvodMediaLineItems),
       n(integrationMediaLineItems),
       n(productionMediaLineItems),
@@ -5069,9 +5069,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     magazinesMediaLineItems,
     oohMediaLineItems,
     cinemaMediaLineItems,
-    digitalDisplayMediaLineItems,
-    digitalAudioMediaLineItems,
-    digitalVideoMediaLineItems,
+    digiDisplayMediaLineItems,
+    digiAudioMediaLineItems,
+    digiVideoMediaLineItems,
     bvodMediaLineItems,
     integrationMediaLineItems,
     productionMediaLineItems,
@@ -5135,9 +5135,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         { flag: "mp_magazines", billingKey: "magazines", items: magazinesMediaLineItems },
         { flag: "mp_ooh", billingKey: "ooh", items: oohMediaLineItems },
         { flag: "mp_cinema", billingKey: "cinema", items: cinemaMediaLineItems },
-        { flag: "mp_digidisplay", billingKey: "digiDisplay", items: digitalDisplayMediaLineItems },
-        { flag: "mp_digiaudio", billingKey: "digiAudio", items: digitalAudioMediaLineItems },
-        { flag: "mp_digivideo", billingKey: "digiVideo", items: digitalVideoMediaLineItems },
+        { flag: "mp_digidisplay", billingKey: "digiDisplay", items: digiDisplayMediaLineItems },
+        { flag: "mp_digiaudio", billingKey: "digiAudio", items: digiAudioMediaLineItems },
+        { flag: "mp_digivideo", billingKey: "digiVideo", items: digiVideoMediaLineItems },
         { flag: "mp_bvod", billingKey: "bvod", items: bvodMediaLineItems },
         { flag: "mp_integration", billingKey: "integration", items: integrationMediaLineItems },
         { flag: "mp_search", billingKey: "search", items: searchMediaLineItems },
@@ -5184,9 +5184,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         mp_magazines: { lineItems: magazinesMediaLineItems, key: "magazines" },
         mp_ooh: { lineItems: oohMediaLineItems, key: "ooh" },
         mp_cinema: { lineItems: cinemaMediaLineItems, key: "cinema" },
-        mp_digidisplay: { lineItems: digitalDisplayMediaLineItems, key: "digiDisplay" },
-        mp_digiaudio: { lineItems: digitalAudioMediaLineItems, key: "digiAudio" },
-        mp_digivideo: { lineItems: digitalVideoMediaLineItems, key: "digiVideo" },
+        mp_digidisplay: { lineItems: digiDisplayMediaLineItems, key: "digiDisplay" },
+        mp_digiaudio: { lineItems: digiAudioMediaLineItems, key: "digiAudio" },
+        mp_digivideo: { lineItems: digiVideoMediaLineItems, key: "digiVideo" },
         mp_bvod: { lineItems: bvodMediaLineItems, key: "bvod" },
         mp_integration: { lineItems: integrationMediaLineItems, key: "integration" },
         mp_production: { lineItems: productionMediaLineItems, key: "production" },
@@ -5276,9 +5276,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       magazinesMediaLineItems,
       oohMediaLineItems,
       cinemaMediaLineItems,
-      digitalDisplayMediaLineItems,
-      digitalAudioMediaLineItems,
-      digitalVideoMediaLineItems,
+      digiDisplayMediaLineItems,
+      digiAudioMediaLineItems,
+      digiVideoMediaLineItems,
       bvodMediaLineItems,
       integrationMediaLineItems,
       productionMediaLineItems,
@@ -5726,9 +5726,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         magazines: magazinesMediaLineItems,
         ooh: oohMediaLineItems,
         cinema: cinemaMediaLineItems,
-        digitalDisplay: digitalDisplayMediaLineItems,
-        digitalAudio: digitalAudioMediaLineItems,
-        digitalVideo: digitalVideoMediaLineItems,
+        digitalDisplay: digiDisplayMediaLineItems,
+        digitalAudio: digiAudioMediaLineItems,
+        digitalVideo: digiVideoMediaLineItems,
         bvod: bvodMediaLineItems,
         integration: integrationMediaLineItems,
         production: productionMediaLineItems,
@@ -5748,9 +5748,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       magazinesMediaLineItems,
       oohMediaLineItems,
       cinemaMediaLineItems,
-      digitalDisplayMediaLineItems,
-      digitalAudioMediaLineItems,
-      digitalVideoMediaLineItems,
+      digiDisplayMediaLineItems,
+      digiAudioMediaLineItems,
+      digiVideoMediaLineItems,
       bvodMediaLineItems,
       integrationMediaLineItems,
       productionMediaLineItems,
@@ -5938,9 +5938,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           magazines: magazinesMediaLineItems,
           ooh: oohMediaLineItems,
           cinema: cinemaMediaLineItems,
-          digiDisplay: digitalDisplayMediaLineItems,
-          digiAudio: digitalAudioMediaLineItems,
-          digiVideo: digitalVideoMediaLineItems,
+          digiDisplay: digiDisplayMediaLineItems,
+          digiAudio: digiAudioMediaLineItems,
+          digiVideo: digiVideoMediaLineItems,
           bvod: bvodMediaLineItems,
           integration: integrationMediaLineItems,
           production: productionMediaLineItems,
@@ -5966,9 +5966,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         magazines: setMagazinesLineItems,
         ooh: setOohLineItems,
         cinema: setCinemaLineItems,
-        digiDisplay: setDigitalDisplayLineItems,
-        digiAudio: setDigitalAudioLineItems,
-        digiVideo: setDigitalVideoLineItems,
+        digiDisplay: setDigiDisplayLineItems,
+        digiAudio: setDigiAudioLineItems,
+        digiVideo: setDigiVideoLineItems,
         bvod: setBvodLineItems,
         integration: setIntegrationLineItems,
         production: setProductionLineItems,
@@ -5988,9 +5988,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         magazines: setMagazinesMediaLineItems,
         ooh: setOohMediaLineItems,
         cinema: setCinemaMediaLineItems,
-        digiDisplay: setDigitalDisplayMediaLineItems,
-        digiAudio: setDigitalAudioMediaLineItems,
-        digiVideo: setDigitalVideoMediaLineItems,
+        digiDisplay: setDigiDisplayMediaLineItems,
+        digiAudio: setDigiAudioMediaLineItems,
+        digiVideo: setDigiVideoMediaLineItems,
         bvod: setBvodMediaLineItems,
         integration: setIntegrationMediaLineItems,
         production: setProductionMediaLineItems,
@@ -6022,9 +6022,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         magazines: setMagazinesLineItems,
         ooh: setOohLineItems,
         cinema: setCinemaLineItems,
-        digiDisplay: setDigitalDisplayLineItems,
-        digiAudio: setDigitalAudioLineItems,
-        digiVideo: setDigitalVideoLineItems,
+        digiDisplay: setDigiDisplayLineItems,
+        digiAudio: setDigiAudioLineItems,
+        digiVideo: setDigiVideoLineItems,
         bvod: setBvodLineItems,
         integration: setIntegrationLineItems,
         production: setProductionLineItems,
@@ -6044,9 +6044,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         magazines: setMagazinesMediaLineItems,
         ooh: setOohMediaLineItems,
         cinema: setCinemaMediaLineItems,
-        digiDisplay: setDigitalDisplayMediaLineItems,
-        digiAudio: setDigitalAudioMediaLineItems,
-        digiVideo: setDigitalVideoMediaLineItems,
+        digiDisplay: setDigiDisplayMediaLineItems,
+        digiAudio: setDigiAudioMediaLineItems,
+        digiVideo: setDigiVideoMediaLineItems,
         bvod: setBvodMediaLineItems,
         integration: setIntegrationMediaLineItems,
         production: setProductionMediaLineItems,
@@ -6420,9 +6420,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         progBvod: { media: progBvodMediaLineItems, export: progBvodItems },
         progAudio: { media: progAudioMediaLineItems, export: progAudioItems },
         progOoh: { media: progOohMediaLineItems, export: progOohItems },
-        digiDisplay: { media: digitalDisplayMediaLineItems, export: digitalDisplayItems },
-        digiAudio: { media: digitalAudioMediaLineItems, export: digitalAudioItems },
-        digiVideo: { media: digitalVideoMediaLineItems, export: digitalVideoItems },
+        digiDisplay: { media: digiDisplayMediaLineItems, export: digiDisplayItems },
+        digiAudio: { media: digiAudioMediaLineItems, export: digiAudioItems },
+        digiVideo: { media: digiVideoMediaLineItems, export: digiVideoItems },
         bvod: { media: bvodMediaLineItems, export: bvodItems },
         integration: { media: integrationMediaLineItems, export: integrationItems },
         television: { media: televisionMediaLineItems, export: televisionItems },
@@ -6608,18 +6608,18 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         "cinema",
         feeLoadingForSave
       )
-      const digitalDisplayMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digitalDisplayMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalDisplay),
+      const digiDisplayMediaLineItemsForSave = stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(digiDisplayMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalDisplay),
         "digiDisplay",
         feeLoadingForSave
       )
-      const digitalAudioMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digitalAudioMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalAudio),
+      const digiAudioMediaLineItemsForSave = stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(digiAudioMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalAudio),
         "digiAudio",
         feeLoadingForSave
       )
-      const digitalVideoMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digitalVideoMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalVideo),
+      const digiVideoMediaLineItemsForSave = stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(digiVideoMediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalVideo),
         "digiVideo",
         feeLoadingForSave
       )
@@ -6685,9 +6685,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         magazines: magazinesMediaLineItemsForSave,
         ooh: oohMediaLineItemsForSave,
         cinema: cinemaMediaLineItemsForSave,
-        digitalDisplay: digitalDisplayMediaLineItemsForSave,
-        digitalAudio: digitalAudioMediaLineItemsForSave,
-        digitalVideo: digitalVideoMediaLineItemsForSave,
+        digitalDisplay: digiDisplayMediaLineItemsForSave,
+        digitalAudio: digiAudioMediaLineItemsForSave,
+        digitalVideo: digiVideoMediaLineItemsForSave,
         bvod: bvodMediaLineItemsForSave,
         integration: integrationMediaLineItemsForSave,
         production: productionMediaLineItemsForSave,
@@ -6771,9 +6771,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
               magazines: magazinesMediaLineItemsForSave,
               ooh: oohMediaLineItemsForSave,
               cinema: cinemaMediaLineItemsForSave,
-              digiDisplay: digitalDisplayMediaLineItemsForSave,
-              digiAudio: digitalAudioMediaLineItemsForSave,
-              digiVideo: digitalVideoMediaLineItemsForSave,
+              digiDisplay: digiDisplayMediaLineItemsForSave,
+              digiAudio: digiAudioMediaLineItemsForSave,
+              digiVideo: digiVideoMediaLineItemsForSave,
               bvod: bvodMediaLineItemsForSave,
               integration: integrationMediaLineItemsForSave,
               production: productionMediaLineItemsForSave,
@@ -7267,9 +7267,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           { key: "magazines", lines: magazinesMediaLineItems },
           { key: "ooh", lines: oohMediaLineItems },
           { key: "cinema", lines: cinemaMediaLineItems },
-          { key: "digiDisplay", lines: digitalDisplayMediaLineItems },
-          { key: "digiAudio", lines: digitalAudioMediaLineItems },
-          { key: "digiVideo", lines: digitalVideoMediaLineItems },
+          { key: "digiDisplay", lines: digiDisplayMediaLineItems },
+          { key: "digiAudio", lines: digiAudioMediaLineItems },
+          { key: "digiVideo", lines: digiVideoMediaLineItems },
           { key: "bvod", lines: bvodMediaLineItems },
           { key: "integration", lines: integrationMediaLineItems },
           { key: "production", lines: productionMediaLineItems, channel: "production" },
@@ -7295,9 +7295,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           magazines: { media: setMagazinesMediaLineItems, initial: setMagazinesLineItems },
           ooh: { media: setOohMediaLineItems, initial: setOohLineItems },
           cinema: { media: setCinemaMediaLineItems, initial: setCinemaLineItems },
-          digiDisplay: { media: setDigitalDisplayMediaLineItems, initial: setDigitalDisplayLineItems },
-          digiAudio: { media: setDigitalAudioMediaLineItems, initial: setDigitalAudioLineItems },
-          digiVideo: { media: setDigitalVideoMediaLineItems, initial: setDigitalVideoLineItems },
+          digiDisplay: { media: setDigiDisplayMediaLineItems, initial: setDigiDisplayLineItems },
+          digiAudio: { media: setDigiAudioMediaLineItems, initial: setDigiAudioLineItems },
+          digiVideo: { media: setDigiVideoMediaLineItems, initial: setDigiVideoLineItems },
           bvod: { media: setBvodMediaLineItems, initial: setBvodLineItems },
           integration: { media: setIntegrationMediaLineItems, initial: setIntegrationLineItems },
           production: { media: setProductionMediaLineItems, initial: setProductionLineItems },
@@ -7429,9 +7429,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
             progBvod: { media: progBvodMediaLineItemsForSave, export: progBvodItems },
             progAudio: { media: progAudioMediaLineItemsForSave, export: progAudioItems },
             progOoh: { media: progOohMediaLineItemsForSave, export: progOohItems },
-            digiDisplay: { media: digitalDisplayMediaLineItemsForSave, export: digitalDisplayItems },
-            digiAudio: { media: digitalAudioMediaLineItemsForSave, export: digitalAudioItems },
-            digiVideo: { media: digitalVideoMediaLineItemsForSave, export: digitalVideoItems },
+            digiDisplay: { media: digiDisplayMediaLineItemsForSave, export: digiDisplayItems },
+            digiAudio: { media: digiAudioMediaLineItemsForSave, export: digiAudioItems },
+            digiVideo: { media: digiVideoMediaLineItemsForSave, export: digiVideoItems },
             bvod: { media: bvodMediaLineItemsForSave, export: bvodItems },
             integration: { media: integrationMediaLineItemsForSave, export: integrationItems },
             television: { media: televisionMediaLineItemsForSave, export: televisionItems },
@@ -7607,17 +7607,17 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         feeLoadingForSave
       ),
       digiDisplay: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digitalDisplayMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalDisplay),
+        assignStableLineItemNumbers(digiDisplayMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalDisplay),
         "digiDisplay",
         feeLoadingForSave
       ),
       digiAudio: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digitalAudioMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalAudio),
+        assignStableLineItemNumbers(digiAudioMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalAudio),
         "digiAudio",
         feeLoadingForSave
       ),
       digiVideo: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digitalVideoMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalVideo),
+        assignStableLineItemNumbers(digiVideoMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalVideo),
         "digiVideo",
         feeLoadingForSave
       ),
@@ -8043,9 +8043,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       lineItems: {
         search: searchItems,
         socialMedia: socialMediaItems,
-        digiAudio: digitalAudioItems,
-        digiDisplay: digitalDisplayItems,
-        digiVideo: digitalVideoItems,
+        digiAudio: digiAudioItems,
+        digiDisplay: digiDisplayItems,
+        digiVideo: digiVideoItems,
         bvod: bvodItems,
         integration: integrationItems,
         progDisplay: progDisplayItems,
@@ -8215,21 +8215,21 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     if (c1 || c2) markPassiveChannelChange()
   }, [markPassiveChannelChange])
 
-  const handleDigitalDisplayTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setDigitalDisplayTotal, totalMedia)
-    const c2 = setIfChanged(setDigitalDisplayFeeTotal, totalFee)
+  const handleDigiDisplayTotalChange = useCallback((totalMedia: number, totalFee: number) => {
+    const c1 = setIfChanged(setDigiDisplayTotal, totalMedia)
+    const c2 = setIfChanged(setDigiDisplayFeeTotal, totalFee)
     if (c1 || c2) markPassiveChannelChange()
   }, [markPassiveChannelChange])
 
-  const handleDigitalAudioTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setDigitalAudioTotal, totalMedia)
-    const c2 = setIfChanged(setDigitalAudioFeeTotal, totalFee)
+  const handleDigiAudioTotalChange = useCallback((totalMedia: number, totalFee: number) => {
+    const c1 = setIfChanged(setDigiAudioTotal, totalMedia)
+    const c2 = setIfChanged(setDigiAudioFeeTotal, totalFee)
     if (c1 || c2) markPassiveChannelChange()
   }, [markPassiveChannelChange])
 
-  const handleDigitalVideoTotalChange = useCallback((totalMedia: number, totalFee: number) => {
-    const c1 = setIfChanged(setDigitalVideoTotal, totalMedia)
-    const c2 = setIfChanged(setDigitalVideoFeeTotal, totalFee)
+  const handleDigiVideoTotalChange = useCallback((totalMedia: number, totalFee: number) => {
+    const c1 = setIfChanged(setDigiVideoTotal, totalMedia)
+    const c2 = setIfChanged(setDigiVideoFeeTotal, totalFee)
     if (c1 || c2) markPassiveChannelChange()
   }, [markPassiveChannelChange])
 
@@ -8336,26 +8336,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     }
   }, [markChannelHydrationSettled, markPassiveChannelChange])
 
-  const handleDigitalDisplayMediaLineItemsChange = useCallback((lineItems: any[]) => {
+  const handleDigiDisplayMediaLineItemsChange = useCallback((lineItems: any[]) => {
     const alreadySettled = channelHydrationSettledRef.current.mp_digidisplay === true
     markChannelHydrationSettled("mp_digidisplay")
-    if (setIfChanged(setDigitalDisplayMediaLineItems, lineItems) && alreadySettled) {
+    if (setIfChanged(setDigiDisplayMediaLineItems, lineItems) && alreadySettled) {
       markPassiveChannelChange()
     }
   }, [markChannelHydrationSettled, markPassiveChannelChange])
 
-  const handleDigitalAudioMediaLineItemsChange = useCallback((lineItems: any[]) => {
+  const handleDigiAudioMediaLineItemsChange = useCallback((lineItems: any[]) => {
     const alreadySettled = channelHydrationSettledRef.current.mp_digiaudio === true
     markChannelHydrationSettled("mp_digiaudio")
-    if (setIfChanged(setDigitalAudioMediaLineItems, lineItems) && alreadySettled) {
+    if (setIfChanged(setDigiAudioMediaLineItems, lineItems) && alreadySettled) {
       markPassiveChannelChange()
     }
   }, [markChannelHydrationSettled, markPassiveChannelChange])
 
-  const handleDigitalVideoMediaLineItemsChange = useCallback((lineItems: any[]) => {
+  const handleDigiVideoMediaLineItemsChange = useCallback((lineItems: any[]) => {
     const alreadySettled = channelHydrationSettledRef.current.mp_digivideo === true
     markChannelHydrationSettled("mp_digivideo")
-    if (setIfChanged(setDigitalVideoMediaLineItems, lineItems) && alreadySettled) {
+    if (setIfChanged(setDigiVideoMediaLineItems, lineItems) && alreadySettled) {
       markPassiveChannelChange()
     }
   }, [markChannelHydrationSettled, markPassiveChannelChange])
@@ -8503,20 +8503,20 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     }
   }, [markUnsavedChanges])
 
-  const handleDigitalDisplayItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setDigitalDisplayItems, items)) {
+  const handleDigiDisplayItemsChange = useCallback((items: LineItem[]) => {
+    if (setIfChanged(setDigiDisplayItems, items)) {
       markUnsavedChanges()
     }
   }, [markUnsavedChanges])
 
-  const handleDigitalAudioItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setDigitalAudioItems, items)) {
+  const handleDigiAudioItemsChange = useCallback((items: LineItem[]) => {
+    if (setIfChanged(setDigiAudioItems, items)) {
       markUnsavedChanges()
     }
   }, [markUnsavedChanges])
 
-  const handleDigitalVideoItemsChange = useCallback((items: LineItem[]) => {
-    if (setIfChanged(setDigitalVideoItems, items)) {
+  const handleDigiVideoItemsChange = useCallback((items: LineItem[]) => {
+    if (setIfChanged(setDigiVideoItems, items)) {
       markUnsavedChanges()
     }
   }, [markUnsavedChanges])
@@ -9160,9 +9160,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         { flag: "mp_magazines", billingKey: "magazines", items: magazinesMediaLineItems },
         { flag: "mp_ooh", billingKey: "ooh", items: oohMediaLineItems },
         { flag: "mp_cinema", billingKey: "cinema", items: cinemaMediaLineItems },
-        { flag: "mp_digidisplay", billingKey: "digiDisplay", items: digitalDisplayMediaLineItems },
-        { flag: "mp_digiaudio", billingKey: "digiAudio", items: digitalAudioMediaLineItems },
-        { flag: "mp_digivideo", billingKey: "digiVideo", items: digitalVideoMediaLineItems },
+        { flag: "mp_digidisplay", billingKey: "digiDisplay", items: digiDisplayMediaLineItems },
+        { flag: "mp_digiaudio", billingKey: "digiAudio", items: digiAudioMediaLineItems },
+        { flag: "mp_digivideo", billingKey: "digiVideo", items: digiVideoMediaLineItems },
         { flag: "mp_bvod", billingKey: "bvod", items: bvodMediaLineItems },
         { flag: "mp_integration", billingKey: "integration", items: integrationMediaLineItems },
         { flag: "mp_production", billingKey: "production", items: productionMediaLineItems },
@@ -9261,9 +9261,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     magazinesMediaLineItems,
     oohMediaLineItems,
     cinemaMediaLineItems,
-    digitalDisplayMediaLineItems,
-    digitalAudioMediaLineItems,
-    digitalVideoMediaLineItems,
+    digiDisplayMediaLineItems,
+    digiAudioMediaLineItems,
+    digiVideoMediaLineItems,
     bvodMediaLineItems,
     integrationMediaLineItems,
     productionMediaLineItems,
@@ -9294,9 +9294,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       { billingKey: "magazines", lineItems: magazinesMediaLineItems, containerBursts: magazinesBursts },
       { billingKey: "ooh", lineItems: oohMediaLineItems, containerBursts: oohBursts },
       { billingKey: "cinema", lineItems: cinemaMediaLineItems, containerBursts: cinemaBursts },
-      { billingKey: "digiDisplay", lineItems: digitalDisplayMediaLineItems, containerBursts: digitalDisplayBursts },
-      { billingKey: "digiAudio", lineItems: digitalAudioMediaLineItems, containerBursts: digitalAudioBursts },
-      { billingKey: "digiVideo", lineItems: digitalVideoMediaLineItems, containerBursts: digitalVideoBursts },
+      { billingKey: "digiDisplay", lineItems: digiDisplayMediaLineItems, containerBursts: digiDisplayBursts },
+      { billingKey: "digiAudio", lineItems: digiAudioMediaLineItems, containerBursts: digiAudioBursts },
+      { billingKey: "digiVideo", lineItems: digiVideoMediaLineItems, containerBursts: digiVideoBursts },
       { billingKey: "bvod", lineItems: bvodMediaLineItems, containerBursts: bvodBursts },
       { billingKey: "integration", lineItems: integrationMediaLineItems, containerBursts: integrationBursts },
       { billingKey: "production", lineItems: productionMediaLineItems, containerBursts: productionBursts },
@@ -9376,9 +9376,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     magazinesMediaLineItems,
     oohMediaLineItems,
     cinemaMediaLineItems,
-    digitalDisplayMediaLineItems,
-    digitalAudioMediaLineItems,
-    digitalVideoMediaLineItems,
+    digiDisplayMediaLineItems,
+    digiAudioMediaLineItems,
+    digiVideoMediaLineItems,
     bvodMediaLineItems,
     integrationMediaLineItems,
     productionMediaLineItems,
@@ -9396,9 +9396,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     magazinesBursts,
     oohBursts,
     cinemaBursts,
-    digitalDisplayBursts,
-    digitalAudioBursts,
-    digitalVideoBursts,
+    digiDisplayBursts,
+    digiAudioBursts,
+    digiVideoBursts,
     bvodBursts,
     integrationBursts,
     productionBursts,
@@ -9425,21 +9425,21 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     searchTotal,
     searchFeeTotal,
     searchBursts,
-    socialmediaTotal,
+    socialMediaTotal,
     socialMediaFeeTotal,
     socialMediaBursts,
     integrationTotal,
     integrationFeeTotal,
     integrationBursts,
-    digitalAudioTotal,
-    digitalAudioBursts,
-    digitalAudioFeeTotal,
-    digitalDisplayTotal,
-    digitalDisplayBursts,
-    digitalDisplayFeeTotal,
-    digitalVideoTotal,
-    digitalVideoBursts,
-    digitalVideoFeeTotal,
+    digiAudioTotal,
+    digiAudioBursts,
+    digiAudioFeeTotal,
+    digiDisplayTotal,
+    digiDisplayBursts,
+    digiDisplayFeeTotal,
+    digiVideoTotal,
+    digiVideoBursts,
+    digiVideoFeeTotal,
     bvodTotal,
     bvodFeeTotal,
     bvodBursts,
@@ -11080,51 +11080,51 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                         <DigitalDisplayContainer
                           clientId={selectedClientId}
                           feedigidisplay={feeDigiDisplay || 0}
-                          onTotalMediaChange={handleDigitalDisplayTotalChange}
-                          onBurstsChange={handleDigitalDisplayBurstsChange}
+                          onTotalMediaChange={handleDigiDisplayTotalChange}
+                          onBurstsChange={handleDigiDisplayBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("digidisplay", rows)}
-                          onLineItemsChange={handleDigitalDisplayItemsChange}
-                          onMediaLineItemsChange={handleDigitalDisplayMediaLineItemsChange}
+                          onLineItemsChange={handleDigiDisplayItemsChange}
+                          onMediaLineItemsChange={handleDigiDisplayMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
                           campaignId={mbaNumber}
                           mediaTypes={["digidisplay"]}
-                          initialLineItems={digitalDisplayLineItems}
+                          initialLineItems={digiDisplayLineItems}
                         />
                       )}
                       {medium.name === "mp_digiaudio" && (
                         <DigitalAudioContainer
                           clientId={selectedClientId}
                           feedigiaudio={feeDigiAudio || 0}
-                          onTotalMediaChange={handleDigitalAudioTotalChange}
-                          onBurstsChange={handleDigitalAudioBurstsChange}
+                          onTotalMediaChange={handleDigiAudioTotalChange}
+                          onBurstsChange={handleDigiAudioBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("digiaudio", rows)}
-                          onLineItemsChange={handleDigitalAudioItemsChange}
-                          onMediaLineItemsChange={handleDigitalAudioMediaLineItemsChange}
+                          onLineItemsChange={handleDigiAudioItemsChange}
+                          onMediaLineItemsChange={handleDigiAudioMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
                           campaignId={mbaNumber}
                           mediaTypes={["digiaudio"]}
-                          initialLineItems={digitalAudioLineItems}
+                          initialLineItems={digiAudioLineItems}
                         />
                       )}
                       {medium.name === "mp_digivideo" && (
                         <DigitalVideoContainer
                           clientId={selectedClientId}
                           feedigivideo={feeDigiVideo || 0}
-                          onTotalMediaChange={handleDigitalVideoTotalChange}
-                          onBurstsChange={handleDigitalVideoBurstsChange}
+                          onTotalMediaChange={handleDigiVideoTotalChange}
+                          onBurstsChange={handleDigiVideoBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("digivideo", rows)}
-                          onLineItemsChange={handleDigitalVideoItemsChange}
-                          onMediaLineItemsChange={handleDigitalVideoMediaLineItemsChange}
+                          onLineItemsChange={handleDigiVideoItemsChange}
+                          onMediaLineItemsChange={handleDigiVideoMediaLineItemsChange}
                           campaignStartDate={campaignStartDate}
                           campaignEndDate={campaignEndDate}
                           campaignBudget={campaignBudget}
                           campaignId={mbaNumber}
                           mediaTypes={["digivideo"]}
-                          initialLineItems={digitalVideoLineItems}
+                          initialLineItems={digiVideoLineItems}
                         />
                       )}
                       {medium.name === "mp_bvod" && (

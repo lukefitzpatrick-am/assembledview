@@ -459,7 +459,7 @@ export function createEmptyProgVideoExpertRow(
 export const PROGVIDEO_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<ProgVideoExpertScheduleRow> =
   {
     mediaTypeKey: "progvideo",
-    channelLabel: "Prog Video",
+    channelLabel: "Programmatic Video",
     rowLabelKey: "creativeTargeting",
     publisherField: "platform",
     optionFlags: [
@@ -604,7 +604,7 @@ export function createEmptyProgDisplayExpertRow(
 export const PROGDISPLAY_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<ProgDisplayExpertScheduleRow> =
   {
     mediaTypeKey: "progdisplay",
-    channelLabel: "Prog Display",
+    channelLabel: "Programmatic Display",
     rowLabelKey: "creativeTargeting",
     publisherField: "platform",
     optionFlags: [
@@ -749,7 +749,7 @@ export function createEmptyProgAudioExpertRow(
 export const PROGAUDIO_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<ProgAudioExpertScheduleRow> =
   {
     mediaTypeKey: "progaudio",
-    channelLabel: "Prog Audio",
+    channelLabel: "Programmatic Audio",
     rowLabelKey: "creativeTargeting",
     publisherField: "platform",
     optionFlags: [
@@ -894,7 +894,7 @@ export function createEmptyProgBvodExpertRow(
 export const PROGBVOD_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<ProgBvodExpertScheduleRow> =
   {
     mediaTypeKey: "progbvod",
-    channelLabel: "Prog BVOD",
+    channelLabel: "Programmatic BVOD",
     rowLabelKey: "creativeTargeting",
     publisherField: "platform",
     optionFlags: [
@@ -1038,7 +1038,7 @@ export function createEmptyProgOohExpertRow(
 export const PROGOOH_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<ProgOohExpertScheduleRow> =
   {
     mediaTypeKey: "progooh",
-    channelLabel: "Prog OOH",
+    channelLabel: "Programmatic OOH",
     rowLabelKey: "creativeTargeting",
     publisherField: "platform",
     optionFlags: [
@@ -1838,7 +1838,7 @@ export function createEmptyDigiVideoExpertRow(
 export const DIGIVIDEO_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<DigiVideoExpertScheduleRow> =
   {
     mediaTypeKey: "digivideo",
-    channelLabel: "Digi Video",
+    channelLabel: "Digital Video",
     rowLabelKey: "site",
     publisherField: "publisher",
     optionFlags: [
