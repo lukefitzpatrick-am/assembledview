@@ -2,6 +2,11 @@ import type AvaTool from "./types"
 import { getCachedClients } from "@/lib/finance/xanoReferenceCache"
 import { getClientDisplayName, slugifyClientNameForUrl } from "@/lib/clients/slug"
 import { listActivePlatformAccounts } from "@/lib/clients/platformAccountsRepo"
+import { getAvaDb, isAvaDbConfigured } from "@/db/avaClient"
+import { listClientFeeRateChanges } from "@/lib/data/clientFeeRates"
+import { isMarkerApplied } from "@/lib/db/markers"
+import { isFeatureOn } from "@/lib/features/server"
+import { CLIENT_FEE_RATE_CHANGES_KEY, type ClientFeeRateChange } from "@/lib/finance/clientFeeChannels"
 import { summariseClientDetails, type ClientSummaryPlatformAccount } from "./summaries"
 import {
   asRecord,
@@ -12,6 +17,22 @@ import {
 } from "./helpers"
 
 export { summariseClientDetails } from "./summaries"
+
+/** Migration 0125: ava_readonly SELECT plus an ava_read policy on client_fee_rates. */
+export const AVA_CLIENT_FEE_RATES_MARKER = "0125_ava_client_fee_rates_read"
+
+/**
+ * C-384: the client's dated fee rate changes, read as ava_readonly, when the
+ * switch client_fee_rate_history is on, migration 0125 has run and the Ava
+ * connection is set. Otherwise null: Ava quotes the clients columns, as before.
+ * A failed read throws (the tool fails): never a stale rate.
+ */
+export async function avaClientFeeRateChanges(clientId: number): Promise<ClientFeeRateChange[] | null> {
+  if (!isAvaDbConfigured()) return null
+  if (!(await isFeatureOn("client_fee_rate_history"))) return null
+  if (!(await isMarkerApplied(AVA_CLIENT_FEE_RATES_MARKER))) return null
+  return (await listClientFeeRateChanges([clientId], getAvaDb())).get(clientId) ?? []
+}
 
 export const getClientDetailsTool: AvaTool = {
   definition: {
@@ -60,9 +81,14 @@ export const getClientDetailsTool: AvaTool = {
           accounts = null
         }
       }
+      let row = match as Record<string, unknown>
+      if (Number.isInteger(clientId) && clientId > 0) {
+        const changes = await avaClientFeeRateChanges(clientId)
+        if (changes) row = { ...row, [CLIENT_FEE_RATE_CHANGES_KEY]: changes }
+      }
       return {
         content: jsonContent({
-          client: summariseClientDetails(match as Record<string, unknown>, accounts),
+          client: summariseClientDetails(row, accounts),
           note: truncateText(
             "Fee values are percentages where set; platformIdsPopulated is y/n per platform account type, from the client's platform accounts.",
           ),

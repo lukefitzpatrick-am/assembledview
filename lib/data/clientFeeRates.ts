@@ -2,7 +2,7 @@ import "server-only"
 
 import { and, asc, eq, inArray } from "drizzle-orm"
 
-import { getDb, schema } from "@/db"
+import { getDb, schema, type Db } from "@/db"
 import { parseDateOnlyString, toDateOnlyString } from "@/lib/dates/civil"
 import { CLIENT_FEE_FIELDS, type ClientFeeField, type ClientFeeRateChange } from "@/lib/finance/clientFeeChannels"
 
@@ -26,14 +26,18 @@ function toChange(row: Row): StoredClientFeeRateChange {
   }
 }
 
-/** Dated changes per client id, oldest first. All clients when `clientIds` is not given. */
+/**
+ * Dated changes per client id, oldest first. All clients when `clientIds` is not given.
+ * `database`: the connection to read through (default the app database; Ava passes `getAvaDb()`, C-384).
+ */
 export async function listClientFeeRateChanges(
   clientIds?: readonly number[],
+  database: Pick<Db, "select"> = getDb(),
 ): Promise<Map<number, StoredClientFeeRateChange[]>> {
   const out = new Map<number, StoredClientFeeRateChange[]>()
   if (clientIds && clientIds.length === 0) return out
   const t = schema.clientFeeRates
-  const rows = await getDb()
+  const rows = await database
     .select()
     .from(t)
     .where(clientIds ? inArray(t.clientId, [...clientIds]) : undefined)
