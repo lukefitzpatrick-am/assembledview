@@ -47,6 +47,8 @@ const InboxV2Panel = dynamic(() => import("@/components/tasks/InboxV2Panel"), {
 
 /** Work view (roadmap phase 1, codex_work_views): loaded only when shown. */
 const WorkViewCard = dynamic(() => import("@/components/tasks/WorkViewCard"), { ssr: false })
+/** Microsoft 365 connection and new task from email (phase 2, codex_m365): loaded only with the switch on. */
+const M365Panel = dynamic(() => import("@/components/tasks/M365Panel"), { ssr: false })
 
 /** Triage tab (roadmap phase 1, codex_triage): loaded only when shown. */
 const TriagePanel = dynamic(() => import("@/components/tasks/TriagePanel"), {
@@ -513,6 +515,9 @@ export function TasksPageClient({
   /** Work view (roadmap phase 1, P1-7): above the list when filtered to one client or MBA. */
   const workViewsOn = clientFeatureOn("codex_work_views")
   const workLinksOn = clientFeatureOn("codex_links")
+  const m365On = clientFeatureOn("codex_m365")
+  /** The email a new task is being made from (title from its subject; linked once the task is saved). */
+  const [emailTask, setEmailTask] = useState<{ id: string; subject: string } | null>(null)
   const [mainTab, setMainTab] = useState<
     "tasks" | "team" | "templates" | "inbox" | "projects" | "workload" | "triage"
   >(() => {
@@ -2937,6 +2942,7 @@ export function TasksPageClient({
           <span className="inline-flex flex-wrap items-center gap-2">
             {/* Codex bell (B41): only with codex_notifications and codex_projects on. */}
             <NotificationBell />
+            {m365On ? <M365Panel onNewTaskFromEmail={(hit) => setEmailTask({ id: hit.id, subject: hit.subject })} /> : null}
             {/* Codex search (F8): only when codex_search is on. */}
             {clientFeatureOn("codex_search") ? (
               <CodexSearchDialog
@@ -3857,6 +3863,36 @@ export function TasksPageClient({
           void fetchTasks()
         }}
       />
+
+      {m365On ? (
+        <TaskFormDialog
+          open={emailTask != null}
+          onOpenChange={(open) => {
+            if (!open) setEmailTask(null)
+          }}
+          task={null}
+          clients={clients}
+          teamMembers={teamMembers}
+          templates={templates}
+          createPrefill={emailTask ? { title: emailTask.subject.slice(0, 200) } : null}
+          onCreated={async (taskId) => {
+            if (!emailTask) return
+            const res = await fetch(`/api/codex/tasks/${taskId}/links`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ kind: "m365_mail", ref: emailTask.id }),
+            }).catch(() => null)
+            if (!res?.ok) {
+              const body = (await res?.json().catch(() => null)) as { message?: string } | null
+              toast({ title: "Task created, email not linked", description: body?.message || "Link it from the task's Links.", variant: "destructive" })
+            }
+          }}
+          onSaved={() => {
+            setEmailTask(null)
+            void fetchTasks()
+          }}
+        />
+      ) : null}
 
       {composeParams ? (
         <TasksComposeFromLink
