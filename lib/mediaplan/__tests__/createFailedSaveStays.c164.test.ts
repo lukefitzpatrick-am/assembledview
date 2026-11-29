@@ -70,16 +70,14 @@ test("C-164: each refusal the version save handles returns failed (and never cle
   // wider match let any "failed" satisfy every kind).
   const kinds: Array<[string, (cond: string) => boolean]> = [
     ["publish with 0 line items (BOSS006)", (c) => /lineItemsForSave\.length === 0/.test(c)],
-    ["stale base (someone published)", (c) => /saveResult\.data\.code === "STALE_BASE_VERSION"/.test(c)],
-    ["missing buy type", (c) => /saveResult\.data\.code === MISSING_BUY_TYPE\b/.test(c)],
-    ["missing burst dates", (c) => /saveResult\.data\.code === MISSING_BURST_DATES\b/.test(c)],
-    // B19 Q4 publisher guard: the pre-flight and the server's 422.
+    // B19 Q4 publisher guard and B54 S1 publish validation pre-flights.
     ["publisher guard pre-flight", (c) => /^publisherPreflight\.reject$/.test(c.trim())],
-    ["publisher not in Publishers", (c) => /saveResult\.data\.code === PUBLISHER_NOT_IN_PUBLISHERS\b/.test(c)],
-    // B54 S1 publish validation: the pre-flight and the server's 422.
     ["publish validation pre-flight", (c) => /^publishPreflight\.stop$/.test(c.trim())],
-    ["publish validation refused", (c) => /saveResult\.data\.code === PUBLISH_VALIDATION_REFUSED\b/.test(c)],
-    ["any other save error", (c) => c.replace(/\s+/g, "") === "!saveResult.ok"],
+    // S3 batch 6: every server refusal (stale base, missing buy type or burst
+    // dates, publisher not in Publishers, publish validation, the rest) is
+    // handled by handlePlanSaveRefusal and returns here; its kinds are
+    // behaviour tests in app/mediaplans/_form/__tests__/savePlanResponse.test.ts.
+    ["any server refusal", (c) => c.replace(/\s+/g, "") === "!saveResult.ok"],
   ]
   const seen = new Map<string, number>()
   for (const r of failed) {
@@ -97,8 +95,9 @@ test("C-164: each refusal the version save handles returns failed (and never cle
   // The missing buy type / burst date highlights are set on failure and only
   // cleared when the next save starts, so they stay visible on the page.
   const body = versionSave.getText(sf)
-  assert.match(body, /setMissingBuyTypeLineIds\(ids\)/)
-  assert.match(body, /setMissingBurstDateLineIds\(ids\)/)
+  const refusal = body.slice(body.indexOf("handlePlanSaveRefusal(saveResult, "))
+  assert.match(refusal, /setMissingBuyTypeLineIds,[\s\S]{0,80}setMissingBurstDateLineIds,/)
+  assert.match(refusal, /if \(refusal === "session_expired"\) throw new WriteSessionExpiredError\(\)\n\s+return "failed"/)
   assert.equal((src.match(/setMissingBuyTypeLineIds\(\[\]\)/g) ?? []).length, 1, "cleared only at save start")
 })
 

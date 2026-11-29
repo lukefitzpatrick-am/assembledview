@@ -198,8 +198,8 @@ test("S1: the publish check gets the posted mode, plan dates and lines, stops be
   assert.ok(page.slice(call, stop).includes("setPublishCheck(publishPreflight.check)"))
   const body = callText(page, "assemblePlansSaveRequestBody(", 0)
   assert.ok(body.includes("campaignStartDate: toDateOnlyString(formValues.mp_campaigndates_start)"), "same dates as posted")
-  assert.deepEqual(entries(callText(page, "setPublishCheck(publishCheckFromRefusal(")), ["saveResult.data.publishProblems"])
-  assert.match(page, /if \(saveResult\.data\.code === PUBLISH_VALIDATION_REFUSED\) \{\n\s+setPublishCheck\(publishCheckFromRefusal/)
+  // S3 batch 6: the refusal marks live in handlePlanSaveRefusal (behaviour in savePlanResponse.test.ts).
+  assert.ok(callText(page, "handlePlanSaveRefusal(").includes("setPublishCheck"), "the server refusal reaches the issues list")
 })
 
 test("X2: every client publish refusal stops before the PC4 collision worksheet writes billing overrides", () => {

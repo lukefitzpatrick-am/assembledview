@@ -16,27 +16,25 @@ const SAVING_MODAL = join(process.cwd(), "components/ui/saving-modal.tsx")
 const CLIENT_LAYOUT = join(process.cwd(), "components/ClientLayout.tsx")
 
 describe("create + edit 401 save wiring", () => {
-  it("both pages import the session-expiry helper and check saveResult.status", () => {
-    const createSrc = readFileSync(CREATE_PAGE, "utf8")
-    const editSrc = readFileSync(EDIT_PAGE, "utf8")
-    for (const src of [createSrc, editSrc]) {
-      assert.match(src, /from "@\/lib\/auth\/writeSessionExpiry"/)
-      assert.match(src, /isUnauthorizedStatus\s*\(\s*saveResult\.status/)
-      assert.match(src, /applySessionExpiredToSaveItems/)
-      assert.match(src, /SESSION_EXPIRED_SAVE_MESSAGE/)
-      assert.doesNotMatch(
-        src,
-        /isUnauthorizedStatus\s*\(\s*saveResult\.status[\s\S]{0,400}clearDirtyOnSaveSuccess/
-      )
+  // S3 batch 6: the 401 check lives in handlePlanSaveRefusal (app/mediaplans/_form/savePlanResponse.ts).
+  const SHARED = join(process.cwd(), "app/mediaplans/_form/savePlanResponse.ts")
+
+  it("both pages hand a refused save to the shared 401 check", () => {
+    const shared = readFileSync(SHARED, "utf8")
+    assert.match(shared, /from "@\/lib\/auth\/writeSessionExpiry"/)
+    assert.match(shared, /isUnauthorizedStatus\s*\(\s*result\.status/)
+    assert.match(shared, /applySessionExpiredToSaveItems/)
+    assert.match(shared, /SESSION_EXPIRED_SAVE_MESSAGE/)
+    assert.match(shared, /return "session_expired"/)
+    for (const src of [readFileSync(CREATE_PAGE, "utf8"), readFileSync(EDIT_PAGE, "utf8")]) {
+      assert.match(src, /if \(!saveResult\.ok\) \{\n\s+[\s\S]{0,80}handlePlanSaveRefusal\(saveResult, /)
+      assert.doesNotMatch(src, /handlePlanSaveRefusal\(saveResult, [\s\S]{0,600}clearDirtyOnSaveSuccess/)
     }
   })
 
   it("create throws WriteSessionExpiredError on postgres 401 so handleSaveAll does not navigate", () => {
     const createSrc = readFileSync(CREATE_PAGE, "utf8")
-    assert.match(
-      createSrc,
-      /isUnauthorizedStatus\s*\(\s*saveResult\.status[\s\S]{0,800}throw new WriteSessionExpiredError/
-    )
+    assert.match(createSrc, /if \(refusal === "session_expired"\) throw new WriteSessionExpiredError\(\)/)
     assert.match(
       createSrc,
       /if \(isWriteSessionExpiredError\(err\)\) \{\s*throw err/
