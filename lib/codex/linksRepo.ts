@@ -135,7 +135,18 @@ export async function listTaskLinks(
     .from(codexLinks)
     .where(and(eq(codexLinks.fromKind, "task"), eq(codexLinks.fromId, taskId)))
     .orderBy(asc(codexLinks.createdAt), asc(codexLinks.id))
-  return rows.filter((r) => !r.toKind.startsWith("m365_")).map(rowToApi)
+  const shown = rows.filter((r) => !r.toKind.startsWith("m365_"))
+  // A task target in a private project the viewer can't see is left out (checked on read, not only on add).
+  const taskTargets = shown.filter((r) => r.toKind === "task").map((r) => Number(r.toRef))
+  const hidden = taskTargets.length ? await hiddenTaskIds(database, taskTargets, viewerEmail) : new Set<number>()
+  return shown.filter((r) => !(r.toKind === "task" && hidden.has(Number(r.toRef)))).map(rowToApi)
+}
+
+/** True when `kind`/`ref` is a task the viewer can't see (private project), so its backlinks stay hidden. */
+export async function isHiddenTaskTarget(kind: string, ref: string, viewerEmail: string, database: Db = db): Promise<boolean> {
+  if (kind !== "task") return false
+  const id = Number(ref)
+  return (await hiddenTaskIds(database, [id], normaliseEmail(viewerEmail))).has(id)
 }
 
 /** Add a link from a task. An existing identical link is returned, not duplicated. */
@@ -166,7 +177,18 @@ export async function addTaskLink(
     const [row] = await tx
       .insert(codexLinks)
       .values({ fromKind: "task", fromId: taskId, toKind: input.kind, toRef: ref, label: input.label, createdByEmail: actor })
+      .onConflictDoNothing()
       .returning()
+    if (!row) {
+      // The same link was added at the same moment (another tab): answer with that one.
+      const [same] = await tx
+        .select()
+        .from(codexLinks)
+        .where(and(mine, eq(codexLinks.toKind, input.kind), eq(codexLinks.toRef, ref)))
+        .limit(1)
+      if (same) return { ok: true, link: rowToApi(same), created: false }
+      throw new Error("codex link insert conflicted without a matching row")
+    }
     const link = rowToApi(row)
     await appendActivity(tx, {
       entityType: "task",

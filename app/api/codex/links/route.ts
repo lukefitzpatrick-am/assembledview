@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { parseLinkTarget } from "@/lib/codex/links"
-import { listTasksLinkedTo } from "@/lib/codex/linksRepo"
+import { isHiddenTaskTarget, listTasksLinkedTo } from "@/lib/codex/linksRepo"
 import { isFeatureOn } from "@/lib/features/server"
 import { codexFlagGuard, jsonError, requireCodexInternalAccess, sessionEmail } from "../_shared"
 import { linksErrorResponse } from "./_gate"
@@ -24,6 +24,8 @@ export async function GET(request: Request) {
   const target = parseLinkTarget(params.get("kind"), params.get("ref"))
   if (!target || target.kind === "url") return jsonError(400, "invalid_target", "Give a kind and ref to look up.")
   try {
+    // A task you can't see is answered as having no links (no hint that it exists).
+    if (await isHiddenTaskTarget(target.kind, target.ref, email)) return NextResponse.json({ items: [] })
     const items = await listTasksLinkedTo(target.kind, target.ref, email)
     return NextResponse.json({ items })
   } catch (error) {

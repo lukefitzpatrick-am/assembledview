@@ -23,7 +23,7 @@ test("merges the three sources newest first with unique keys", () => {
   assert.equal(merged[1].href, null)
 })
 
-test("keys: j/k move; e done except proposals; a and x only on proposals; modifiers ignored", () => {
+test("keys: j/k move (arrows are left to the page); e done except proposals; a and x only on proposals; modifiers ignored", () => {
   assert.equal(inboxKeyAction("j", null), "next")
   assert.equal(inboxKeyAction("k", "proposal"), "prev")
   assert.equal(inboxKeyAction("e", "notification"), "done")
@@ -36,6 +36,7 @@ test("keys: j/k move; e done except proposals; a and x only on proposals; modifi
   assert.equal(inboxKeyAction("Enter", "proposal"), null)
   assert.equal(inboxKeyAction("e", "notification", { ctrl: true }), null)
   assert.equal(inboxKeyAction("q", "notification"), null)
+  assert.equal(inboxKeyAction("ArrowDown", "notification"), null)
 })
 
 test("moveCursor stays inside the list", () => {
@@ -46,10 +47,14 @@ test("moveCursor stays inside the list", () => {
   assert.equal(moveCursor(1, 0, 0), -1)
 })
 
-test("typing in a field is never a shortcut", () => {
+test("typing in a field, or Enter on a button, link or tab, is never a shortcut", () => {
   assert.equal(isTypingTarget({ tagName: "input" }), true)
   assert.equal(isTypingTarget({ tagName: "TEXTAREA" }), true)
   assert.equal(isTypingTarget({ tagName: "DIV", isContentEditable: true }), true)
+  assert.equal(isTypingTarget({ tagName: "BUTTON" }), true)
+  assert.equal(isTypingTarget({ tagName: "a" }), true)
+  assert.equal(isTypingTarget({ tagName: "DIV", getAttribute: (n) => (n === "role" ? "tab" : null) }), true)
+  assert.equal(isTypingTarget({ tagName: "LI", getAttribute: () => "option" }), false)
   assert.equal(isTypingTarget({ tagName: "BODY" }), false)
   assert.equal(isTypingTarget(null), false)
 })

@@ -319,8 +319,12 @@ export function TriagePanel({
         setState({ kind: "error", message: `Triage did not load (${res.status}).` })
         return
       }
+      const data = (await res.json()) as TriageData
+      const listed = new Set(allTasks(data.groups).map((t) => t.id))
+      // Keep only selected tasks still listed (a closed or reassigned one is never acted on again unseen).
+      setSelected((prev) => new Set([...prev].filter((id) => listed.has(id))))
       setNow(new Date())
-      setState({ kind: "ready", data: (await res.json()) as TriageData })
+      setState({ kind: "ready", data })
     } catch {
       setState({ kind: "error", message: "Could not reach the server." })
     }

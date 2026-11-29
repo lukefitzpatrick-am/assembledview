@@ -60,7 +60,10 @@ import { TaskMbaSelect } from "@/components/tasks/TaskMbaSelect"
 import { TaskProjectPanel } from "@/components/tasks/TaskProjectPanel"
 import { asapOffered } from "@/lib/codex/taskDetail"
 import { TaskCollabPanel } from "@/components/tasks/TaskCollabPanel"
-import { TaskLinksPanel } from "@/components/tasks/TaskLinksPanel"
+import dynamic from "next/dynamic"
+
+/** Links (roadmap phase 1, codex_links): loaded only with the switch on. */
+const TaskLinksPanel = dynamic(() => import("@/components/tasks/TaskLinksPanel").then((m) => m.TaskLinksPanel), { ssr: false })
 import { CommentBody } from "@/components/tasks/CommentBody"
 import { clientFeatureOn } from "@/lib/features/client"
 

@@ -7,7 +7,7 @@
  * opens, e done, a accept, x dismiss). Rules in lib/codex/inboxV2.ts.
  * `InboxV2View` draws; `InboxV2Panel` loads and acts. Lazy-loaded by Tasks.
  */
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Check, Inbox, X } from "lucide-react"
 
@@ -122,8 +122,10 @@ export function InboxV2Panel({ active, onChanged }: { active: boolean; onChanged
   const [state, setState] = useState<LoadState>({ kind: "loading" })
   const [cursor, setCursor] = useState(-1)
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const loadSeq = useRef(0)
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current
     setState({ kind: "loading" })
     try {
       const [proposals, bell, mine] = await Promise.all([
@@ -131,6 +133,7 @@ export function InboxV2Panel({ active, onChanged }: { active: boolean; onChanged
         bellOn ? getJson<{ items?: InboxBellInput[] }>("/api/codex/notifications?limit=100") : Promise.resolve(null),
         getJson<{ items?: InboxTaskInput[] }>("/api/codex/tasks?mine=1&source=ava&status=backlog,todo,in_progress,waiting&per_page=100"),
       ])
+      if (seq !== loadSeq.current) return
       if (!proposals && !mine) {
         setState({ kind: "error", message: "Your inbox did not load." })
         return
@@ -144,7 +147,7 @@ export function InboxV2Panel({ active, onChanged }: { active: boolean; onChanged
       setCursor((c) => (merged.length ? Math.min(Math.max(c, 0), merged.length - 1) : -1))
       setState({ kind: "ready" })
     } catch {
-      setState({ kind: "error", message: "Could not reach the server." })
+      if (seq === loadSeq.current) setState({ kind: "error", message: "Could not reach the server." })
     }
   }, [bellOn])
 
@@ -152,13 +155,17 @@ export function InboxV2Panel({ active, onChanged }: { active: boolean; onChanged
     if (active) void load()
   }, [active, load])
 
-  const drop = useCallback((key: string) => {
-    setEntries((prev) => {
-      const next = prev.filter((e) => e.key !== key)
-      setCursor((c) => moveCursor(Math.min(c, next.length - 1), 0, next.length))
-      return next
-    })
-  }, [])
+  const drop = useCallback(
+    (key: string) => {
+      const at = entries.findIndex((e) => e.key === key)
+      if (at < 0) return
+      const next = entries.filter((e) => e.key !== key)
+      setEntries(next)
+      // Keep the highlight on the same row: a row removed above it moves it up one.
+      setCursor((c) => moveCursor(at < c ? c - 1 : Math.min(c, next.length - 1), 0, next.length))
+    },
+    [entries],
+  )
 
   const post = useCallback(async (url: string, init: RequestInit): Promise<boolean> => {
     try {

@@ -1,6 +1,6 @@
 # Discovery: Codex phase 1, links, capture and inbox triage
 
-Status: proposed, awaiting Luke's approval (29 Nov 2026). No build ships before approval.
+Status: approved by Luke (decision card, 29 Nov 2026). Built on claude/project-thread-8i5mps except P1-3 live chips, which wait on his choice of reads.
 
 Roadmap: https://claude.ai/artifact/Gqq7pRQWyUawSJxe7Cczhp (phase 1 of 5). Direction from Luke, 29 Nov: build Codex out inside AssembledView to match Macro's features, clean-room (no Macro code, text, assets or schema; AGPLv3), behind Codex switches that stay off until his rollout.
 

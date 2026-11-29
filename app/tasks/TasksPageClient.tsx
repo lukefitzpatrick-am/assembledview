@@ -520,6 +520,23 @@ export function TasksPageClient({
     if (triageOn && tab === "triage") return "triage"
     return projectsOn && (tab === "projects" || tab === "workload") ? tab : "tasks"
   })
+  /** Capture (roadmap phase 1, P1-4): `c` on the Tasks tab puts the cursor in quick add. */
+  useEffect(() => {
+    if (!workLinksOn && !triageOn && !inboxV2On && !workViewsOn) return
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== "c" || ev.ctrlKey || ev.metaKey || ev.altKey || mainTab !== "tasks") return
+      const t = ev.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName))) return
+      if (document.querySelector('[role="dialog"]')) return
+      const input = document.getElementById("task-quick-add")
+      if (input instanceof HTMLInputElement) {
+        ev.preventDefault()
+        input.focus()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [mainTab, workLinksOn, triageOn, inboxV2On, workViewsOn])
 
   type InboxProposalRow = {
     id: number

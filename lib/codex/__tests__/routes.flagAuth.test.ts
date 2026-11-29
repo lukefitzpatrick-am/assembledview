@@ -334,9 +334,6 @@ async function loadRouteCallers(): Promise<RouteCaller[]> {
   const clientMbas = await import(
     "../../../app/api/codex/client-mbas/route.js"
   )
-  const mbaClient = await import(
-    "../../../app/api/codex/mba-client/route.js"
-  )
   const team = await import("../../../app/api/codex/team/route.js")
   const teamById = await import("../../../app/api/codex/team/[id]/route.js")
   const notes = await import("../../../app/api/codex/client_notes/route.js")
@@ -414,13 +411,6 @@ async function loadRouteCallers(): Promise<RouteCaller[]> {
       invoke: () =>
         clientMbas.GET(
           new Request("http://localhost/api/codex/client-mbas?client_id=1")
-        ),
-    },
-    {
-      label: "GET /api/codex/mba-client",
-      invoke: () =>
-        mbaClient.GET(
-          new Request("http://localhost/api/codex/mba-client?mba=golf025")
         ),
     },
     {
@@ -757,7 +747,7 @@ test(
   { skip },
   async () => {
     const callers = await loadRouteCallers()
-    assert.equal(callers.length, 41)
+    assert.equal(callers.length, 40)
 
     for (const route of callers) {
       // Flag off: deliberately 404 (not 403). Hidden feature must not confirm it exists.

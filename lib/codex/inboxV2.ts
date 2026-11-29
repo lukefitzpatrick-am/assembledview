@@ -4,7 +4,7 @@
  * AVA proposals waiting for a decision (/api/codex/proposals), your
  * notifications (assignments, mentions and the rest; /api/codex/notifications,
  * only with codex_notifications on) and the open meeting actions assigned to
- * you (/api/codex/tasks?mine=1&source=ava). Keys: j and k move, Enter opens,
+ * you or created by you (/api/codex/tasks?mine=1&source=ava). Keys: j and k move, Enter opens,
  * e is done (a notification is marked read, a meeting action completed),
  * a accepts and x dismisses a proposal.
  */
@@ -121,8 +121,8 @@ export function inboxKeyAction(
   mods: { ctrl?: boolean; meta?: boolean; alt?: boolean } = {},
 ): InboxAction | null {
   if (mods.ctrl || mods.meta || mods.alt) return null
-  if (key === "j" || key === "ArrowDown") return "next"
-  if (key === "k" || key === "ArrowUp") return "prev"
+  if (key === "j") return "next"
+  if (key === "k") return "prev"
   if (!kind) return null
   if (key === "Enter" || key === "o") return kind === "proposal" ? null : "open"
   if (key === "e") return kind === "proposal" ? null : "done"
@@ -138,10 +138,16 @@ export function moveCursor(index: number, delta: number, length: number): number
   return Math.min(length - 1, Math.max(0, index + delta))
 }
 
-/** True when a key event comes from a field the person is typing in. */
-export function isTypingTarget(target: { tagName?: string; isContentEditable?: boolean } | null): boolean {
+/**
+ * True when a key event comes from something that handles keys itself: a
+ * field the person is typing in, or a focused button, link or tab (Enter on
+ * those must keep doing what it does).
+ */
+export function isTypingTarget(target: { tagName?: string; isContentEditable?: boolean; getAttribute?: (n: string) => string | null } | null): boolean {
   if (!target) return false
   if (target.isContentEditable) return true
   const tag = (target.tagName ?? "").toUpperCase()
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT"
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON" || tag === "A") return true
+  const role = target.getAttribute?.("role")
+  return role === "button" || role === "link" || role === "tab" || role === "menuitem" || role === "combobox"
 }
