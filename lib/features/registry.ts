@@ -890,6 +890,18 @@ export const FEATURE_DEFINITIONS = [
     source: "switch",
     owner: "Luke",
   },
+  {
+    key: "fireflies_anchor_name_words",
+    label: "Fireflies title words from group anchor only",
+    description:
+      "C-434. Fireflies matches a meeting title to a client on its full name, MBA identifier, aliases and each name word of 3 or more letters. On: in a client group (same MBA identifier), only the anchor client adds single name words; other members add their full name only, so words such as \"self\", \"run\", \"campaigns\" or \"engineering\" from a sub-client name no longer attribute a meeting. The relabel client alias rule reads the same phrases, so it stops refusing a name over those words too. Changes which meetings the sync attributes by title from then on. Off: every member adds its name words, as before. Nothing needs to be true first.",
+    area: "clients",
+    defaultOn: false,
+    clientVisible: false,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
 ] as const satisfies readonly FeatureDefinition[]
 
 export type FeatureKey = (typeof FEATURE_DEFINITIONS)[number]["key"]

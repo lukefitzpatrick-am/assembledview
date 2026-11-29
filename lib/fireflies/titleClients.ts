@@ -113,16 +113,21 @@ export function aliasesForClient(
   return uniquePhrases([...stored, ...seeded])
 }
 
-function phrasesFromName(displayName: string): string[] {
+function phrasesFromName(displayName: string, withWords: boolean): string[] {
   const full = normaliseAttributionText(displayName)
   if (!full) return []
+  if (!withWords) return [full]
   const words = full
     .split(" ")
     .filter((w) => w.length >= 3 && !TITLE_STOPWORDS.has(w))
   return uniquePhrases([full, ...words])
 }
 
-export function phrasesForClient(source: TitleClientSource): string[] {
+/** `withWords` false: the full name only, no single name words (C-434). */
+export function phrasesForClient(
+  source: TitleClientSource,
+  withWords = true
+): string[] {
   const mba = (source.mbaidentifier ?? "").trim()
   const mbaPhrase = mba ? normaliseAttributionText(mba) : ""
   const aliases = aliasesForClient(
@@ -130,7 +135,7 @@ export function phrasesForClient(source: TitleClientSource): string[] {
     source.mbaidentifier,
     source.aliases
   )
-  const fromName = phrasesFromName(source.displayName)
+  const fromName = phrasesFromName(source.displayName, withWords)
   const mbaKeep =
     mbaPhrase && (mbaPhrase.length >= 2 || aliases.includes(mbaPhrase))
       ? [mbaPhrase]
@@ -138,8 +143,14 @@ export function phrasesForClient(source: TitleClientSource): string[] {
   return uniquePhrases([...fromName, ...mbaKeep, ...aliases])
 }
 
+/**
+ * `anchorNameWords` (switch `fireflies_anchor_name_words`, C-434): only a
+ * group's anchor adds single name words; other members add their full name,
+ * MBA identifier and aliases. Off: every member adds its name words.
+ */
 export function buildTitleClientIndex(
-  sources: TitleClientSource[]
+  sources: TitleClientSource[],
+  options: { anchorNameWords?: boolean } = {}
 ): TitleClientEntry[] {
   const groups = new Map<string, TitleClientSource[]>()
   for (const source of sources) {
@@ -155,7 +166,11 @@ export function buildTitleClientIndex(
     const anchor =
       members.find((m) => m.isAnchor) ??
       members.reduce((a, b) => (a.clientId <= b.clientId ? a : b))
-    const phrases = uniquePhrases(members.flatMap(phrasesForClient))
+    const phrases = uniquePhrases(
+      members.flatMap((m) =>
+        phrasesForClient(m, !options.anchorNameWords || m === anchor)
+      )
+    )
     entries.push({
       clientId: anchor.clientId,
       displayName: anchor.displayName,
