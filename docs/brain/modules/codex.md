@@ -233,7 +233,7 @@ Live rows 13 Nov 2026: `tasks` 502 live (0 with an estimate, 0 recurring seeds, 
 | `assignment_rules` | **Live** (training writes) | Auto-created Dismiss inserts `source=learned` `active=false`; do not auto-assign from these yet |
 | `fireflies_sync_state` | **Live** (cron cursor) | Poll cursor + run log; `GET/POST /api/cron/fireflies-sync` |
 | `ava_time_entry_proposals` | **Live** (Team tab drafts, 0032) | See **Adjacent MyHours proposal table** below |
-| `codex_links` | **Authored** (0127, not applied) | Links from an item to an app entity, URL or (phase 2) Microsoft 365 object. Read only behind `codex_links` (marker `0127_codex_links`) |
+| `codex_links` | **Live** (0127 applied, empty) | Links from an item to an app entity, URL or (phase 2) Microsoft 365 object. Read only behind `codex_links` (marker `0127_codex_links`) |
 | `codex_m365_connections` | **Live** (0128 applied, empty) | One Microsoft 365 connection per person: sealed refresh token, account, granted scopes. Read only behind `codex_m365` (marker `0128_codex_m365`) |
 | `codex_saved_views` | **Authored** (0117, not applied) | Saved views (F8). Read only after marker `0117_codex_saved_views` |
 | `codex_projects`, `codex_project_members`, `codex_sections` | **Authored** (0118, not applied) | Projects, members, sections (S1). Read only after marker `0118_codex_s1_projects` (`projectsRepo.ts`) |
