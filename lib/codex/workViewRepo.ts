@@ -13,35 +13,14 @@ import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm"
 import { db, schema, type Db } from "@/db"
 import { taskVisibilityCondition } from "@/lib/codex/taskVisibility"
 import { normaliseEmail } from "@/lib/email/address"
+import type { WorkView } from "@/lib/codex/workView"
 
 const { tasks, clientNotes, mediaPlanMasters } = schema
 
 export const WORK_MEETINGS_MAX = 10
 export const WORK_PLANS_MAX = 10
 
-export type WorkMeeting = {
-  id: number
-  title: string | null
-  meeting_date: string | null
-  transcript_url: string | null
-  open_actions: number
-}
-
-export type WorkPlan = {
-  mba_number: string
-  campaign_name: string | null
-  start_date: string | null
-  end_date: string | null
-  open_tasks: number
-}
-
-export type WorkView = {
-  kind: "client" | "mba"
-  ref: string
-  client_id: number | null
-  meetings: WorkMeeting[]
-  plans: WorkPlan[]
-}
+export type { WorkMeeting, WorkPlan, WorkView } from "@/lib/codex/workView"
 
 /** Null when the MBA is unknown. `today` is the Sydney civil date (YYYY-MM-DD). */
 export async function readWorkView(
