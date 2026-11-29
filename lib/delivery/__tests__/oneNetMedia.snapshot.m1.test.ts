@@ -94,7 +94,7 @@ async function snapshotLine(oneNetMedia: boolean | undefined, id: string) {
     },
     ...(oneNetMedia === undefined
       ? {}
-      : { deliveryFlags: { packageNoUnitTarget: false, fixedCostReportNet: false, fixedCostFromDate: false, oneNetMedia } }),
+      : { deliveryFlags: { packageNoUnitTarget: false, fixedCostReportNet: false, fixedCostFromDate: false, oneNetMedia, pacingReadsTrackingType: false } }),
     startDate: "2026-10-01",
     endDate: "2026-10-31",
   })

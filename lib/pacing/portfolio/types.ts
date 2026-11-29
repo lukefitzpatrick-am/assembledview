@@ -80,6 +80,8 @@ export type CampaignScheduleInput = {
   campaignBudget?: number
   /** Plan lines paced as assumed spend. Expected and, when Snowflake has no rows, delivered follow their bursts. */
   assumedLines?: AssumedExpectedLine[]
+  /** S7 part 2: lines marked Not tracked (their plan). Their expected leaves the channel's slice. */
+  notTrackedLines?: AssumedExpectedLine[]
   /**
    * Step-3 fallback for `resolveCampaignExpectedSpendToDate`, the same figure
    * the campaign page passes as `metrics.expectedSpendToDate`. Not stored on

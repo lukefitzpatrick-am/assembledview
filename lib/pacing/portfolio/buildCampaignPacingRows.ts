@@ -144,6 +144,7 @@ export function liveCampaignIdsFromVersions(
 export function schedulesByMbaFromVersions(
   versions: Record<string, unknown>[],
   assumedByVersion?: ReadonlyMap<number, AssumedExpectedLine[]>,
+  notTrackedByVersion?: ReadonlyMap<number, AssumedExpectedLine[]>,
 ): Map<string, CampaignScheduleInput> {
   const map = new Map<string, CampaignScheduleInput>()
   for (const row of versions) {
@@ -156,6 +157,8 @@ export function schedulesByMbaFromVersions(
       const lines = assumedByVersion.get(versionId)
       if (lines && lines.length > 0) schedule.assumedLines = lines
     }
+    const notTracked = Number.isInteger(versionId) ? notTrackedByVersion?.get(versionId) : undefined
+    if (notTracked && notTracked.length > 0) schedule.notTrackedLines = notTracked
     if (Number.isFinite(vn)) map.set(`${mba}:${vn}`, schedule)
     if (row.published_at) map.set(mba, schedule)
   }
@@ -262,9 +265,15 @@ export async function buildCampaignPacingRows(
     feeVersionIds,
     args.loadFeePcts,
   )
-  const assumedByVersion = await loadAssumedExpectedLinesByVersion(versionIds, feePctsByVersionId)
-  const oneNetMedia =
-    args.oneNetMedia ?? (await (await import("@/lib/delivery/deliveryFlags.server")).readDeliveryFlags()).oneNetMedia
+  const flags = await (await import("@/lib/delivery/deliveryFlags.server")).readDeliveryFlags()
+  const notTrackedByVersion = new Map<number, AssumedExpectedLine[]>()
+  const assumedByVersion = await loadAssumedExpectedLinesByVersion(
+    versionIds,
+    feePctsByVersionId,
+    flags.pacingReadsTrackingType,
+    notTrackedByVersion,
+  )
+  const oneNetMedia = args.oneNetMedia ?? flags.oneNetMedia
 
   const rows = assembleCampaignPacingRows({
     asOfDate: args.asOfDate,
@@ -272,7 +281,7 @@ export async function buildCampaignPacingRows(
     allowedClientSlugs: args.allowedClientSlugs,
     liveOnly,
     ...sources,
-    schedulesByMba: schedulesByMbaFromVersions(versions, assumedByVersion),
+    schedulesByMba: schedulesByMbaFromVersions(versions, assumedByVersion, notTrackedByVersion),
     feePctsByVersionId,
     oneNetMedia,
   })

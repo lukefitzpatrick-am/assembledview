@@ -59,6 +59,7 @@ import {
 } from "@/lib/spend/assumedExpectedLines"
 import type { AssumedExpectedLine } from "@/lib/spend/assumedSpend"
 import type { DeliveryFlags } from "@/lib/delivery/deliveryFlags"
+import { ownTrackingType, type TrackingType } from "@/lib/delivery/trackingType"
 import type { PackageUnitTargetOptions } from "@/lib/delivery/packageUnitTarget"
 import { mergedSpendInWindow } from "@/lib/delivery/programmatic/applyReportedSpend"
 import { effectiveFixedCostFrom } from "@/lib/mediaplan/fixedCostFrom"
@@ -146,6 +147,8 @@ type PlanLineMeta = {
   clientPaysForMedia: boolean
   /** Client-facing gantt label. `name` stays the line id. */
   label: string | null
+  /** S7 part 2: the line's own tracking type when pacing reads it, else null. */
+  trackingOverride?: TrackingType | null
 }
 
 /** Plan buy rate from the line's bursts (the KPI review's `buyAmount`). */
@@ -780,9 +783,56 @@ function expectedLineFromPlan(plan: PlanLineMeta, feePct: number): AssumedExpect
       clientPaysForMedia: plan.clientPaysForMedia,
       feePct,
       bursts,
+      trackingOverride: plan.trackingOverride ?? null,
     },
     meta.scheduleKey,
   )
+}
+
+/** Plan bucket key → line channel, for lines the planner marked Assumed outside the ATL buckets. */
+const BUCKET_CHANNEL: Readonly<Record<string, string>> = {
+  socialMedia: "social",
+  search: "search",
+  progDisplay: "prog_display",
+  progVideo: "prog_video",
+  progOoh: "prog_ooh",
+  progOOH: "prog_ooh",
+  digitalDisplay: "digi_display",
+  digiDisplay: "digi_display",
+  digitalVideo: "digi_video",
+  digiVideo: "digi_video",
+  digitalAudio: "digi_audio",
+  digiAudio: "digi_audio",
+  bvod: "digi_bvod",
+  digiBvod: "digi_bvod",
+  digi_bvod: "digi_bvod",
+}
+
+type MovedAssumedItem = { item: MediaContainerLineItem; sourceTable: string; mediaTypeLabel: string }
+
+/**
+ * S7 part 2: with the switch on, a Not tracked line leaves every bucket and a
+ * line marked Assumed leaves its platform bucket for the assumed spend path,
+ * so neither reads platform rows. Off: the buckets as given.
+ */
+function applyTrackingOverrides(
+  byChannel: Record<string, MediaContainerLineItem[]>,
+  on: boolean,
+): { byChannel: Record<string, MediaContainerLineItem[]>; movedAssumed: MovedAssumedItem[] } {
+  if (!on) return { byChannel, movedAssumed: [] }
+  const movedAssumed: MovedAssumedItem[] = []
+  const out: Record<string, MediaContainerLineItem[]> = {}
+  for (const [key, items] of Object.entries(byChannel)) {
+    const meta = channelMetaForKey(BUCKET_CHANNEL[key])
+    out[key] = (items ?? []).filter((item) => {
+      const own = ownTrackingType(item as Record<string, unknown>)
+      if (own === "not_tracked") return false
+      if (own !== "assumed" || !meta) return true
+      movedAssumed.push({ item, sourceTable: meta.sourceTable, mediaTypeLabel: meta.mediaLabel })
+      return false
+    })
+  }
+  return { byChannel: out, movedAssumed }
 }
 
 function planHasDeliveryPresence(
@@ -809,6 +859,7 @@ function planCanAssumeSpend(plan: PlanLineMeta, feePct: number, deliveryPresence
       publisher: plan.publisher,
       platform: plan.platform,
       deliveryMediaCents: deliveryMediaCentsForPlan(plan, feePct),
+      trackingOverride: plan.trackingOverride ?? null,
     },
     deliveryPresence,
   )
@@ -879,6 +930,7 @@ function collectChannelPlans(
   byChannel: Record<string, MediaContainerLineItem[]>,
   fallbackVersionId: number | null,
   packageOptions?: PackageUnitTargetOptions,
+  tracking: { on: boolean; movedAssumed: readonly MovedAssumedItem[] } = { on: false, movedAssumed: [] },
 ): {
   groups: Map<string, Map<string, PlanLineMeta>>
   allMetas: PlanLineMeta[]
@@ -892,6 +944,11 @@ function collectChannelPlans(
     return groups.get(group)!
   }
   const allMetas: PlanLineMeta[] = []
+  const toMeta: typeof toPlanLineMeta = (item, group, fallback, origin, options) => {
+    const meta = toPlanLineMeta(item, group, fallback, origin, options)
+    if (meta && tracking.on) meta.trackingOverride = ownTrackingType(item as Record<string, unknown>)
+    return meta
+  }
 
   const social = byChannel.socialMedia ?? []
   for (const item of social) {
@@ -904,28 +961,28 @@ function collectChannelPlans(
           : platform === "reddit"
             ? "social_reddit"
             : "plan_only"
-    const meta = toPlanLineMeta(item, group, fallbackVersionId, undefined, packageOptions)
+    const meta = toMeta(item, group, fallbackVersionId, undefined, packageOptions)
     if (!meta) continue
     allMetas.push(meta)
     ensure(group).set(meta.id, meta)
   }
 
   for (const item of byChannel.progDisplay ?? []) {
-    const meta = toPlanLineMeta(item, "programmatic_display", fallbackVersionId, undefined, packageOptions)
+    const meta = toMeta(item, "programmatic_display", fallbackVersionId, undefined, packageOptions)
     if (!meta) continue
     allMetas.push(meta)
     ensure("programmatic_display").set(meta.id, meta)
   }
 
   for (const item of byChannel.progVideo ?? []) {
-    const meta = toPlanLineMeta(item, "programmatic_video", fallbackVersionId, undefined, packageOptions)
+    const meta = toMeta(item, "programmatic_video", fallbackVersionId, undefined, packageOptions)
     if (!meta) continue
     allMetas.push(meta)
     ensure("programmatic_video").set(meta.id, meta)
   }
 
   for (const item of [...(byChannel.progOoh ?? []), ...(byChannel.progOOH ?? [])]) {
-    const meta = toPlanLineMeta(item, "programmatic_ooh", fallbackVersionId, undefined, packageOptions)
+    const meta = toMeta(item, "programmatic_ooh", fallbackVersionId, undefined, packageOptions)
     if (!meta) continue
     allMetas.push(meta)
     ensure("programmatic_ooh").set(meta.id, meta)
@@ -935,7 +992,7 @@ function collectChannelPlans(
     const origin = DIGITAL_PLAN_ORIGIN[group]
     for (const key of keys) {
       for (const item of byChannel[key] ?? []) {
-        const meta = toPlanLineMeta(item, group, fallbackVersionId, origin, packageOptions)
+        const meta = toMeta(item, group, fallbackVersionId, origin, packageOptions)
         if (!meta) continue
         allMetas.push(meta)
         ensure(group).set(meta.id, meta)
@@ -950,7 +1007,7 @@ function collectChannelPlans(
   const assumedOffline: PlanLineMeta[] = []
   for (const [key, sourceTable, mediaTypeLabel] of ATL_PLAN_KEYS) {
     for (const item of byChannel[key] ?? []) {
-      const meta = toPlanLineMeta(
+      const meta = toMeta(
         item,
         "assumed_spend",
         fallbackVersionId,
@@ -962,9 +1019,15 @@ function collectChannelPlans(
       assumedOffline.push(meta)
     }
   }
+  for (const { item, sourceTable, mediaTypeLabel } of tracking.movedAssumed) {
+    const meta = toMeta(item, "assumed_spend", fallbackVersionId, { sourceTable, mediaTypeLabel }, packageOptions)
+    if (!meta) continue
+    allMetas.push(meta)
+    assumedOffline.push(meta)
+  }
 
   for (const item of byChannel.search ?? []) {
-    const meta = toPlanLineMeta(item, "search", fallbackVersionId, undefined, packageOptions)
+    const meta = toMeta(item, "search", fallbackVersionId, undefined, packageOptions)
     if (!meta) continue
     allMetas.push(meta)
     ensure("search").set(meta.id, meta)
@@ -1022,11 +1085,12 @@ export async function loadDeliverySnapshot(
   }
 
   const versionNumber = input.versionNumber
-  const byChannel = hasProvidedLineItems(input.lineItemsByChannel)
+  const planByChannel = hasProvidedLineItems(input.lineItemsByChannel)
     ? (input.lineItemsByChannel as Record<string, MediaContainerLineItem[]>)
     : await fetchAllPlanLineItemsForDelivery(mba, versionNumber, input.mediaTypeFilter)
   const fallbackVersionId = positiveVersionId(input.estimateVersionId)
   const deliveryFlags = await deliveryFlagsFor(input.deliveryFlags)
+  const { byChannel, movedAssumed } = applyTrackingOverrides(planByChannel, deliveryFlags.pacingReadsTrackingType)
   const packageOptions: PackageUnitTargetOptions = {
     packageNoUnitTarget: deliveryFlags.packageNoUnitTarget,
   }
@@ -1034,6 +1098,7 @@ export async function loadDeliverySnapshot(
     byChannel,
     fallbackVersionId,
     packageOptions,
+    { on: deliveryFlags.pacingReadsTrackingType, movedAssumed },
   )
   const feeVersionIds: number[] = []
   for (const plan of allMetas) {

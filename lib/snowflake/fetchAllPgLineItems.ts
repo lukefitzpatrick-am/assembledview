@@ -12,6 +12,7 @@ import {
   type FixedCostSnapshotFlags,
 } from "@/lib/snowflake/pgLineItemSnapshotMap"
 import { readDeliveryFlags } from "@/lib/delivery/deliveryFlags.server"
+import { pacingTrackingOverride } from "@/lib/delivery/trackingType"
 import type {
   FetchAllXanoLineItemsResult,
   XanoLineItem,
@@ -38,6 +39,8 @@ export type FetchAllPgLineItemsOptions = {
   scope?: PgLineItemSnapshotScope
   /** B23 snapshot switches. Unset reads them (a failed read is off). */
   fixedCostFlags?: FixedCostSnapshotFlags
+  /** `pacing_reads_tracking_type` (S7 part 2). Unset reads it (a failed read is off). */
+  pacingReadsTrackingType?: boolean
 }
 
 /**
@@ -65,6 +68,7 @@ export async function fetchAllPgLineItems(
     noAdserving: schema.lineItems.noAdserving,
     clientPaysForMedia: schema.lineItems.clientPaysForMedia,
     budgetIncludesFees: schema.lineItems.budgetIncludesFees,
+    attrs: schema.lineItems.attrs,
     fees: schema.mbaFeeSnapshots.fees,
     mbaNumber: schema.mediaPlanVersions.mbaNumber,
   }
@@ -105,17 +109,23 @@ function feeLoadingFrom(raw: unknown): FeeLoading {
           )
 
   const asOfDate = getMelbourneTodayISO()
-  const flags =
-    options?.fixedCostFlags ??
-    (await readDeliveryFlags().then((f) => ({
-      fixedCostReportNet: f.fixedCostReportNet,
-      fixedCostFromDate: f.fixedCostFromDate,
-    })))
+  const delivery =
+    options?.fixedCostFlags && options.pacingReadsTrackingType !== undefined ? null : await readDeliveryFlags()
+  const flags = options?.fixedCostFlags ?? {
+    fixedCostReportNet: delivery?.fixedCostReportNet === true,
+    fixedCostFromDate: delivery?.fixedCostFromDate === true,
+  }
+  const trackingOn = options?.pacingReadsTrackingType ?? delivery?.pacingReadsTrackingType === true
   const items: XanoLineItem[] = []
   for (const row of rows) {
+    const { attrs, ...rest } = row
     const mapped = mapPgLineItemToSnapshot(
       {
-        ...row,
+        ...rest,
+        trackingOverride: pacingTrackingOverride(
+          attrs && typeof attrs === "object" && !Array.isArray(attrs) ? (attrs as Record<string, unknown>) : {},
+          trackingOn,
+        ),
         feePct: resolveFeePctFromFeeLoading(row.channel, feeLoadingFrom(row.fees)),
         asOfDate,
       },

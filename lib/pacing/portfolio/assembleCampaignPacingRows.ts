@@ -679,6 +679,12 @@ function channelExpectedDollars(
       assumedLines: schedule?.assumedLines,
     }),
   )
+  // S7 part 2: a Not tracked line's plan leaves its channel's expected.
+  for (const line of schedule?.notTrackedLines ?? []) {
+    const slice = slices.get(line.scheduleKey)
+    if (slice === undefined) continue
+    slices.set(line.scheduleKey, fromCents(Math.max(0, toCents(slice) - assumedLineToDateCents(line, asOfISO))))
+  }
   const out = new Map<string, number>()
   if (slices.size === 0) {
     for (const channel of channels) {

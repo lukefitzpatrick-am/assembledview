@@ -10,8 +10,10 @@ import { parseMoney } from "@/lib/money/parse"
 import {
   assumedExpectedLineFromFields,
   channelMetaForKey,
+  plannedExpectedLineFromFields,
   type AssumedLineFields,
 } from "@/lib/spend/assumedExpectedLines"
+import { pacingTrackingOverride } from "@/lib/delivery/trackingType"
 import type { AssumedExpectedBurst, AssumedExpectedLine } from "@/lib/spend/assumedSpend"
 
 type LineRow = {
@@ -25,6 +27,7 @@ type LineRow = {
   budgetIncludesFees: boolean | null
   noAdserving: boolean | null
   bursts: unknown
+  attrs: unknown
 }
 
 function burstsOf(raw: unknown, fields: Omit<AssumedLineFields, "id" | "bursts" | "sourceTable">): AssumedExpectedBurst[] {
@@ -53,6 +56,10 @@ function burstsOf(raw: unknown, fields: Omit<AssumedLineFields, "id" | "bursts" 
 export async function loadAssumedExpectedLinesByVersion(
   versionIds: readonly number[],
   feePcts: FeePctsByVersionId,
+  /** `pacing_reads_tracking_type` (S7 part 2). */
+  pacingReadsTrackingType = false,
+  /** S7 part 2: filled with each version's Not tracked lines (their plan), so expected can leave them out. */
+  notTrackedOut?: Map<number, AssumedExpectedLine[]>,
 ): Promise<Map<number, AssumedExpectedLine[]>> {
   const ids = [...new Set(versionIds.filter((id) => Number.isInteger(id) && id > 0))]
   const out = new Map<number, AssumedExpectedLine[]>()
@@ -70,6 +77,7 @@ export async function loadAssumedExpectedLinesByVersion(
         budgetIncludesFees: schema.lineItems.budgetIncludesFees,
         noAdserving: schema.lineItems.noAdserving,
         bursts: schema.lineItems.bursts,
+        attrs: schema.lineItems.attrs,
       })
       .from(schema.lineItems)
       .where(inArray(schema.lineItems.versionId, ids)),
@@ -87,15 +95,22 @@ export async function loadAssumedExpectedLinesByVersion(
       clientPaysForMedia: row.clientPaysForMedia === true,
       feePct,
     }
-    const line = assumedExpectedLineFromFields(
-      {
-        id: row.lineItemId,
-        sourceTable: meta.sourceTable,
-        ...fields,
-        bursts: burstsOf(row.bursts, fields),
-      },
-      meta.scheduleKey,
-    )
+    const lineFields: AssumedLineFields = {
+      id: row.lineItemId,
+      sourceTable: meta.sourceTable,
+      ...fields,
+      bursts: burstsOf(row.bursts, fields),
+      trackingOverride: pacingTrackingOverride(
+        row.attrs && typeof row.attrs === "object" ? (row.attrs as Record<string, unknown>) : {},
+        pacingReadsTrackingType,
+      ),
+    }
+    if (lineFields.trackingOverride === "not_tracked") {
+      const planned = notTrackedOut ? plannedExpectedLineFromFields(lineFields, meta.scheduleKey) : null
+      if (planned && notTrackedOut) notTrackedOut.set(row.versionId, [...(notTrackedOut.get(row.versionId) ?? []), planned])
+      continue
+    }
+    const line = assumedExpectedLineFromFields(lineFields, meta.scheduleKey)
     if (!line) continue
     const list = out.get(row.versionId) ?? []
     list.push(line)

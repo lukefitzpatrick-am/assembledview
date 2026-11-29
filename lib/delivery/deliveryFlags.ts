@@ -12,6 +12,8 @@
  *   date and the readers' per-day split.
  * - oneNetMedia: `one_net_media` (M1): net media from a fee-inclusive budget
  *   through `computeBurstAmounts` (`netFromGross`).
+ * - pacingReadsTrackingType: `pacing_reads_tracking_type` (S7 part 2, C-390):
+ *   a line's own tracking type decides what pacing reads for it.
  *
  * The registry's `requires` is resolved by `isFeatureOn` and the browser
  * snapshot, so each flag is one switch read.
@@ -25,6 +27,7 @@ export type DeliveryFlags = {
   fixedCostReportNet: boolean
   fixedCostFromDate: boolean
   oneNetMedia: boolean
+  pacingReadsTrackingType: boolean
 }
 
 export const DELIVERY_FLAGS_OFF: DeliveryFlags = Object.freeze({
@@ -32,6 +35,7 @@ export const DELIVERY_FLAGS_OFF: DeliveryFlags = Object.freeze({
   fixedCostReportNet: false,
   fixedCostFromDate: false,
   oneNetMedia: false,
+  pacingReadsTrackingType: false,
 })
 
 /** Browser read (the root layout's switch snapshot). On the server it is the default (off). */
@@ -41,5 +45,6 @@ export function deliveryFlagsFromClient(): DeliveryFlags {
     fixedCostReportNet: clientFeatureOn("fixed_cost_report_net"),
     fixedCostFromDate: clientFeatureOn("fixed_cost_from_date"),
     oneNetMedia: clientFeatureOn("one_net_media"),
+    pacingReadsTrackingType: clientFeatureOn("pacing_reads_tracking_type"),
   }
 }

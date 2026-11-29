@@ -10,6 +10,7 @@ import { toCents } from "@/lib/money/cents"
 import { parseMoney } from "@/lib/money/parse"
 import { extractPacingLineItemIdFromItem } from "@/lib/pacing/delivery/lineItemIds"
 import { isAssumedSpendLine } from "@/lib/spend/assumeSpendRule"
+import { pacingTrackingOverride, type TrackingType } from "@/lib/delivery/trackingType"
 import { scheduleKeyForLineItemId } from "@/lib/spend/channelExpectedToDate"
 import {
   isAssumedValueAddBuyType,
@@ -33,6 +34,11 @@ const CHANNEL_META: Record<string, { sourceTable: string; scheduleKey: string; m
   prog_audio: { sourceTable: "media_plan_prog_audio", scheduleKey: "programmatic-audio", mediaLabel: "Programmatic Audio" },
   prog_bvod: { sourceTable: "media_plan_prog_bvod", scheduleKey: "programmatic-bvod", mediaLabel: "Programmatic BVOD" },
   prog_ooh: { sourceTable: "media_plan_prog_ooh", scheduleKey: "programmatic-ooh", mediaLabel: "Programmatic OOH" },
+  // S7 part 2: assumed only when the planner marks the line Assumed (`trackingOverride`).
+  social: { sourceTable: "media_plan_social", scheduleKey: "social", mediaLabel: "Social Media" },
+  search: { sourceTable: "media_plan_search", scheduleKey: "search", mediaLabel: "Search" },
+  influencers: { sourceTable: "media_plan_influencers", scheduleKey: "influencers", mediaLabel: "Influencers" },
+  integrations: { sourceTable: "media_plan_integrations", scheduleKey: "integration", mediaLabel: "Integration" },
 }
 
 const BY_SOURCE = new Map(Object.values(CHANNEL_META).map((meta) => [meta.sourceTable, meta]))
@@ -49,6 +55,8 @@ export type AssumedLineFields = {
   clientPaysForMedia: boolean
   feePct: number
   bursts: readonly AssumedExpectedBurst[]
+  /** S7 part 2: `pacingTrackingOverride` of the line, else null. */
+  trackingOverride?: TrackingType | null
 }
 
 export function channelMetaForKey(key: string | null | undefined): {
@@ -108,10 +116,10 @@ function parseBursts(raw: unknown, feePct: number, budgetIncludesFees: boolean, 
   return bursts
 }
 
-export function assumedExpectedLineFromFields(
+/** The line's plan as an expected line, whatever its tracking (value-add lines have none). */
+export function plannedExpectedLineFromFields(
   fields: AssumedLineFields,
   scheduleKey: string,
-  deliveryPresence = false,
 ): AssumedExpectedLine | null {
   if (isAssumedValueAddBuyType(fields.buyType)) return null
   let planned = 0
@@ -125,7 +133,23 @@ export function assumedExpectedLineFromFields(
     })
     if (amounts.deliveryMediaAmount > 0) planned += amounts.deliveryMediaAmount
   }
-  const deliveryMediaCents = toCents(planned)
+  return {
+    id: fields.id,
+    scheduleKey,
+    plannedMedia: planned,
+    buyType: fields.buyType,
+    bursts: fields.bursts,
+  }
+}
+
+export function assumedExpectedLineFromFields(
+  fields: AssumedLineFields,
+  scheduleKey: string,
+  deliveryPresence = false,
+): AssumedExpectedLine | null {
+  const line = plannedExpectedLineFromFields(fields, scheduleKey)
+  if (!line) return null
+  const deliveryMediaCents = toCents(line.plannedMedia)
   if (
     !isAssumedSpendLine(
       {
@@ -135,19 +159,14 @@ export function assumedExpectedLineFromFields(
         publisher: fields.publisher,
         platform: fields.platform,
         deliveryMediaCents,
+        trackingOverride: fields.trackingOverride ?? null,
       },
       deliveryPresence,
     )
   ) {
     return null
   }
-  return {
-    id: fields.id,
-    scheduleKey,
-    plannedMedia: planned,
-    buyType: fields.buyType,
-    bursts: fields.bursts,
-  }
+  return line
 }
 
 export function assumedExpectedLineFromItem(args: {
@@ -158,6 +177,8 @@ export function assumedExpectedLineFromItem(args: {
   feePcts?: FeePctsByVersionId
   fallbackVersionId?: number | null
   deliveryPresence?: boolean
+  /** `pacing_reads_tracking_type`. */
+  pacingReadsTrackingType?: boolean
 }): AssumedExpectedLine | null {
   const rec = asRecord(args.item)
   const id = extractPacingLineItemIdFromItem(rec)
@@ -179,6 +200,7 @@ export function assumedExpectedLineFromItem(args: {
       clientPaysForMedia,
       feePct,
       bursts: parseBursts(rec.bursts_json ?? rec.bursts, feePct, budgetIncludesFees, clientPaysForMedia, buyType),
+      trackingOverride: pacingTrackingOverride(rec, args.pacingReadsTrackingType === true),
     },
     args.scheduleKey,
     args.deliveryPresence === true,
@@ -205,6 +227,7 @@ export function assumedExpectedLinesFromLineItemMap(
   feePcts?: FeePctsByVersionId,
   fallbackVersionId?: number | null,
   deliveryLineIds?: ReadonlySet<string>,
+  pacingReadsTrackingType = false,
 ): AssumedExpectedLine[] {
   const lines: AssumedExpectedLine[] = []
   const seen = new Set<string>()
@@ -223,6 +246,7 @@ export function assumedExpectedLinesFromLineItemMap(
           extractPacingLineItemIdFromItem(item) ?? "",
           deliveryLineIds,
         ),
+        pacingReadsTrackingType,
       })
       if (!line) continue
       const id = line.id.trim().toLowerCase()
@@ -246,6 +270,8 @@ export function assumedExpectedLinesForDelivery(args: {
   feePctsByVersionId?: FeePctsByVersionId
   estimateVersionId?: number | null
   deliveryLineIds?: ReadonlySet<string>
+  /** `pacing_reads_tracking_type` (S7 part 2). */
+  pacingReadsTrackingType?: boolean
 }): AssumedExpectedLine[] {
   const lines: AssumedExpectedLine[] = []
   const seen = new Set<string>()
@@ -269,6 +295,7 @@ export function assumedExpectedLinesForDelivery(args: {
         feePcts: args.feePctsByVersionId,
         fallbackVersionId: args.estimateVersionId,
         deliveryPresence: lineHasDelivery(id ?? "", args.deliveryLineIds),
+        pacingReadsTrackingType: args.pacingReadsTrackingType,
       }),
     )
   }
@@ -291,6 +318,7 @@ export function assumedExpectedLinesForDelivery(args: {
             extractPacingLineItemIdFromItem(item) ?? "",
             args.deliveryLineIds,
           ),
+          pacingReadsTrackingType: args.pacingReadsTrackingType,
         }),
       )
     }

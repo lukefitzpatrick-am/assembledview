@@ -1,6 +1,7 @@
 import "server-only";
 
 import { campaignEndedBefore } from "@/lib/pacing/endedCampaigns";
+import { withoutFactSkippedLines } from "@/lib/delivery/trackingType";
 import { findCurrentBurstIndex } from "@/lib/pacing/burst/currentBurst";
 import { parseBurstsToNormalised } from "@/lib/pacing/burst/parseBursts";
 import { type VersionRow } from "@/lib/pacing/campaigns/fetchSearchPacingCampaignRows";
@@ -27,6 +28,8 @@ export type GetLiveAdServingLineItemsArgs = {
    * Unset reads the switch.
    */
   packageNoUnitTarget?: boolean;
+  /** S7 part 2: `pacing_reads_tracking_type`. Unset reads the switch. */
+  pacingReadsTrackingType?: boolean;
 };
 
 export type LiveAdServingLineItemInput = {
@@ -185,10 +188,17 @@ function mapDigitalRowToCampaignRow(
 export async function resolveLiveAdServingPacingCampaignRows(
   args: GetLiveAdServingLineItemsArgs
 ): Promise<AdServingPacingCampaignRow[]> {
-  const inputs = await resolveLiveAdServingLineItemInputs(args);
-  const packageNoUnitTarget =
-    args.packageNoUnitTarget ??
-    (await (await import("@/lib/delivery/deliveryFlags.server")).readDeliveryFlags()).packageNoUnitTarget;
+  const resolved = await resolveLiveAdServingLineItemInputs(args);
+  const flags =
+    args.packageNoUnitTarget === undefined || args.pacingReadsTrackingType === undefined
+      ? await (await import("@/lib/delivery/deliveryFlags.server")).readDeliveryFlags()
+      : null;
+  const packageNoUnitTarget = args.packageNoUnitTarget ?? flags?.packageNoUnitTarget ?? false;
+  const inputs = withoutFactSkippedLines(
+    resolved,
+    (input) => input.digitalRow,
+    args.pacingReadsTrackingType ?? flags?.pacingReadsTrackingType ?? false,
+  );
   return inputs.map(({ master, versionRow, digitalRow, channelFamily }) =>
     mapDigitalRowToCampaignRow(master, versionRow, digitalRow, args.asOfDate, channelFamily, {
       packageNoUnitTarget,

@@ -914,6 +914,18 @@ export const FEATURE_DEFINITIONS = [
     source: "switch",
     owner: "Luke",
   },
+  {
+    key: "pacing_reads_tracking_type",
+    label: "Pacing reads each line's tracking type",
+    description:
+      "S7 part 2 (C-390). A line's own tracking type (set with Tracking type per line) decides what pacing reads for it: Assumed paces on its plan (even spend to date) and its platform or ad server rows are left out; Not tracked has no delivered spend, no expected spend and no line card, so it is never behind; Tracked or Supplier reported is never assumed and reads the rows its channel reads (an offline line with no rows shows no data). A line with no choice of its own resolves to its default, which is what pacing reads today, so it does not move. Reaches the five channel composers, the portfolio, campaign detail, the delivery snapshot and client dashboards, the digest and Ava (they read those), and the nightly Snowflake line snapshot (assume_spend). Live (29 Nov 2026): no line has a choice of its own, so nothing moves until a planner picks one. Off: every reader acts as before.",
+    area: "reporting",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
 ] as const satisfies readonly FeatureDefinition[]
 
 export type FeatureKey = (typeof FEATURE_DEFINITIONS)[number]["key"]
