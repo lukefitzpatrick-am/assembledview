@@ -75,7 +75,7 @@ const CHANNELS: Channel[] = [
     Component: (await import("@/components/media-containers/DigitalVideoContainer")).default,
     feeProp: "feedigivideo",
     code: "DV",
-    cardLabel: "digi video",
+    cardLabel: "digital video",
     noun: "Video",
     button: "Add a video site",
     pickPublisher: false,
