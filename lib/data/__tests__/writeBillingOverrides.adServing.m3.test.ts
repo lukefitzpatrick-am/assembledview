@@ -12,7 +12,7 @@
  */
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 
 import { closeDb, getDb, schema } from "@/db"
 import { createAdServingRateResolver } from "@/lib/billing/adServingRateResolver.js"
@@ -168,6 +168,19 @@ function adServingTotal(blob: unknown): number {
   return schedule.reduce((sum, m) => sum + Number(String(m.adservingTechFees ?? "0").replace(/[$,]/g, "")), 0)
 }
 
+/** Billing-basis rows as a sorted list, ids and timestamps left out. */
+async function billingRows(versionId: number): Promise<string[]> {
+  const rows = await getDb()
+    .select()
+    .from(schema.scheduleMonths)
+    .where(and(eq(schema.scheduleMonths.versionId, versionId), eq(schema.scheduleMonths.basis, "billing")))
+  return rows.map((r) => [r.lineItemId, r.component, String(r.month).slice(0, 10), r.amountCents, r.source].join(" | ")).sort()
+}
+
+function adServingCents(rows: string[]): number {
+  return rows.filter((r) => r.split(" | ")[1] === "adserving").reduce((s, r) => s + Number(r.split(" | ")[3]), 0)
+}
+
 async function overrideThenResave(plan: Plan, adServing: number, months: Array<{ month: string; amount: number }>) {
   await wipe()
   const db = getDb()
@@ -200,17 +213,22 @@ async function overrideThenResave(plan: Plan, adServing: number, months: Array<{
     dateBasis: "m3-fixture",
   })
   const afterOverride = await storedBlob(saved.versionId)
+  const rowsAfterOverride = await billingRows(saved.versionId)
   assert.equal(adServingTotal(afterOverride), adServing, "override write keeps ad serving")
 
   // Same plan and override rows through savePlan (null envelope keeps the rows).
   await saveDraft(master!.id, plan, null)
   assert.deepEqual(afterOverride, await storedBlob(saved.versionId), "override write stores what a save stores")
+  assert.deepEqual(rowsAfterOverride, await billingRows(saved.versionId), "override write stores the billing rows a save stores (C-422)")
 
   await resetBillingOverrideLine({ versionId: saved.versionId, mbaNumber: MBA, lineItemId: SEARCH, component: "media" })
   const afterReset = await storedBlob(saved.versionId)
+  const rowsAfterReset = await billingRows(saved.versionId)
   assert.equal(adServingTotal(afterReset), adServing, "reset keeps ad serving")
   await saveDraft(master!.id, plan, null)
   assert.deepEqual(afterReset, await storedBlob(saved.versionId), "reset stores what a save stores")
+  assert.deepEqual(rowsAfterReset, await billingRows(saved.versionId), "reset stores the billing rows a save stores (C-422)")
+  return { versionId: saved.versionId, clientId: client!.id }
 }
 
 test("an override write keeps ad serving and stores what a save stores", async (t) => {
@@ -223,6 +241,24 @@ test("an override write keeps ad serving and stores what a save stores", async (
     { month: "2026-06", amount: 1000 },
     { month: "2026-07", amount: 0 },
   ])
+})
+
+test("C-422 (M3 Q1 A): after the client's ad serving rate changes, an override write moves the computed ad serving rows with the blob", async (t) => {
+  if (!hasDb) {
+    t.skip("DATABASE_URL not set")
+    return
+  }
+  t.after(wipe)
+  const months = [
+    { month: "2026-06", amount: 1000 },
+    { month: "2026-07", amount: 0 },
+  ]
+  const { versionId, clientId } = await overrideThenResave({ lines, mbaScope: { lineItemIds: null, monthYears: null } }, 500, months)
+  // Display CPM $5 -> $6 on 100,000 impressions: ad serving $500 -> $600.
+  await getDb().update(schema.clients).set({ adservdisplay: "6" }).where(eq(schema.clients.id, clientId))
+  await replaceBillingOverrideLine({ versionId, mbaNumber: MBA, lineItemId: SEARCH, component: "media", months, dateBasis: "m3-fixture" })
+  assert.equal(adServingTotal(await storedBlob(versionId)), 600)
+  assert.equal(adServingCents(await billingRows(versionId)), 60_000, "rows follow the blob, not the last save")
 })
 
 test("a scoped plan: the override write keeps the stored scope's lines and months", async (t) => {

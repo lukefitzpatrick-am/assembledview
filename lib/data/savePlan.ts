@@ -405,7 +405,7 @@ type ScheduleRow = ScheduleMonthInsert
  * Mark billing schedule months covered by `billing_overrides` as source='override',
  * using override amounts (schema: months jsonb → schedule_months.source='override').
  */
-function reconcileOverrideSources(
+export function reconcileOverrideSources(
   rows: ScheduleMonthInsert[],
   overrides: Array<{
     lineItemId: string

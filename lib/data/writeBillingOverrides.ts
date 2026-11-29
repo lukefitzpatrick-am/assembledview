@@ -51,6 +51,8 @@ import { formatAUD, roundMoney2 } from "@/lib/format/money"
 import { toCents } from "@/lib/money"
 import { loadTrueUpLocks } from "@/lib/finance/trueUp/locks"
 import { overrideLockConflicts, trueUpLockMessage } from "@/lib/finance/trueUp/resetGuard"
+import { reconcileOverrideSources } from "@/lib/data/savePlan"
+import { explodeScheduleToMonthRows } from "@/scripts/migration/_scheduleTransform"
 
 export type BillingOverrideComponent = "media" | "fee"
 
@@ -143,16 +145,16 @@ function clientRate(value: string | null | undefined): number | undefined {
 /**
  * C-423 (M3 Q2 A): a version with no fee snapshot (a draft) prices on the
  * client's fee rates on the plan start date, as the editor does
- * (planClientFeeState). No client row: no fees, as before.
+ * (planClientFeeState). No client row: null (fees unknown).
  */
 async function clientFeeLoadingAtPlanStart(
   clientId: number | null | undefined,
   planStart: string | null | undefined,
-): Promise<FeeLoading> {
-  if (clientId == null) return {}
+): Promise<FeeLoading | null> {
+  if (clientId == null) return null
   const clients = (await getCachedClients()) as Record<string, unknown>[]
   const client = clients.find((c) => Number(c.id) === Number(clientId))
-  if (!client) return {}
+  if (!client) return null
   const row = (await isFeatureOn("client_fee_rate_history"))
     ? { ...client, [CLIENT_FEE_RATE_CHANGES_KEY]: (await listClientFeeRateChanges([Number(clientId)])).get(Number(clientId)) ?? [] }
     : client
@@ -179,6 +181,8 @@ async function loadVersionLineInputsForCompute(versionId: number): Promise<{
   computeOpts: ComputeCampaignFinancialsOpts
   /** `media_plan_versions.mba_scope`, the scope savePlan stored. */
   mbaScope: MbaScopeBody | null
+  /** False when there is no fee snapshot and no client row: fees price at $0, not as the save priced them. */
+  feesKnown: boolean
 }> {
   const db = getDb()
   const lines = await db
@@ -208,10 +212,10 @@ async function loadVersionLineInputsForCompute(versionId: number): Promise<{
     .from(schema.mbaFeeSnapshots)
     .where(eq(schema.mbaFeeSnapshots.versionId, versionId))
     .limit(1)
-  const feeLoading =
-    snap?.fees && typeof snap.fees === "object"
-      ? (snap.fees as FeeLoading)
-      : await clientFeeLoadingAtPlanStart(plan?.clientId, plan?.campaignStartDate)
+  const snapFees = snap?.fees && typeof snap.fees === "object" ? (snap.fees as FeeLoading) : null
+  const known = snapFees ?? (await clientFeeLoadingAtPlanStart(plan?.clientId, plan?.campaignStartDate))
+  const feeLoading = known ?? {}
+  const feesKnown = known != null
 
   const lineInputs: LineItemInput[] = lines.map((row) => {
     const attrs = (row.attrs ?? {}) as Record<string, unknown>
@@ -273,6 +277,7 @@ async function loadVersionLineInputsForCompute(versionId: number): Promise<{
       oneNetMedia: (await readDeliveryFlags()).oneNetMedia,
     },
     mbaScope: (plan?.mbaScope as MbaScopeBody | null | undefined) ?? null,
+    feesKnown,
   }
 }
 
@@ -550,7 +555,7 @@ async function reaffirmLegacySchedulesAfterOverrideChange(
   versionId: number,
   db: ReturnType<typeof getDb>
 ): Promise<void> {
-  const { lineInputs, feeLoading, computeOpts, mbaScope } = await loadVersionLineInputsForCompute(
+  const { lineInputs, feeLoading, computeOpts, mbaScope, feesKnown } = await loadVersionLineInputsForCompute(
     versionId
   )
   // C-421: the stored scope sets approvals and months, as savePlan does.
@@ -583,6 +588,9 @@ async function reaffirmLegacySchedulesAfterOverrideChange(
     selectedMonthYears: selectedMonthYearsForFinancials(scope),
   })
   await refuseInvoicedMonthChangeOnTip(versionId, financials.billingSchedule, db)
+  // shortcut: with fees unknown (no snapshot, no client row) the rows keep the save's fees, as before M3 Q1; upgrade if clientless masters ever take overrides.
+  if (feesKnown) await rewriteBillingRowsFromCompute(versionId, financials.billingSchedule, overrideRows, db)
+  else console.warn("[writeBillingOverrides] fees unknown, computed billing rows left as saved", { versionId })
   await db
     .update(schema.mediaPlanVersions)
     .set({
@@ -592,6 +600,41 @@ async function reaffirmLegacySchedulesAfterOverrideChange(
       },
     })
     .where(eq(schema.mediaPlanVersions.id, versionId))
+}
+
+/**
+ * C-422 (M3 Q1 A): every billing-basis row of the version comes from the same
+ * compute as the blob, as a save writes them, so computed ad serving and the
+ * other components follow the schedule. Delivery-basis rows are untouched.
+ */
+async function rewriteBillingRowsFromCompute(
+  versionId: number,
+  billingSchedule: unknown,
+  overrideRows: Array<{ lineItemId: string; component: string | null; months: unknown }>,
+  db: ReturnType<typeof getDb>,
+): Promise<void> {
+  const exploded = explodeScheduleToMonthRows(versionId, "billing", billingSchedule)
+  if (exploded.failureReason) throw new BillingOverrideWriteError("BAD_REQUEST", exploded.failureReason)
+  const rows = reconcileOverrideSources(
+    exploded.rows,
+    overrideRows.map((r) => ({ lineItemId: r.lineItemId, component: r.component === "fee" ? "fee" : "media", months: r.months })),
+  )
+  await db
+    .delete(schema.scheduleMonths)
+    .where(and(eq(schema.scheduleMonths.versionId, versionId), eq(schema.scheduleMonths.basis, "billing")))
+  if (rows.length > 0) {
+    await db.insert(schema.scheduleMonths).values(
+      rows.map((r) => ({
+        versionId: r.versionId,
+        lineItemId: r.lineItemId,
+        component: r.component,
+        basis: r.basis,
+        month: r.month,
+        amountCents: r.amountCents,
+        source: r.source,
+      })),
+    )
+  }
 }
 
 /**
