@@ -1,7 +1,8 @@
 /**
- * C-441: middleware must run for every API route and page, and skip only real
- * static assets. Compiled with Next's own matcher compiler so the test sees
- * exactly what the edge runtime matches.
+ * C-441: middleware must run for every API route and plain page, and skip
+ * static assets. A page path ending in a static extension still skips (C-451).
+ * Compiled with Next's own matcher compiler so the test sees exactly what the
+ * edge runtime matches.
  */
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -19,7 +20,7 @@ const matcher = new Function(`return ${literal}`)() as string
 const re = new RegExp(getMiddlewareMatchers([matcher], {})[0]!.regexp)
 
 describe("middleware matcher (C-441)", () => {
-  it("runs for API routes and pages, whatever the last segment looks like", () => {
+  it("runs for every API route, whatever the last segment looks like, and for plain pages", () => {
     for (const path of [
       "/",
       "/dashboard/acme",
