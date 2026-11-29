@@ -54,6 +54,9 @@ describe("NR2 line id lookup in the Snowflake views", () => {
       assert.match(block, /split_to_table\(regexp_replace\(n\.nm, '\[\^a-z0-9\]\+', ' '\), ' '\)/i)
       assert.match(block, /when h\.n = 1 then h\.id/i) // one published segment wins
       assert.match(block, /when h\.n > 1 then/i) // ambiguous: the platform key, never a guess
+      assert.match(block, /'\^\(\[a-z\]\[a-z0-9\]\*\[0-9\]\{3\}\(prod\|[a-z|]+\)\[0-9\]\+\)\[a-z\]', 1, 1, 'e', 1\)/i) // glued suffix, as lineIdInName.ts
+      assert.match(block, /where t\.value <> ''/i) // a trailing separator gives no empty segment
+      assert.match(block, /XANO_LINE_ITEMS_SNAPSHOT where trim\(line_item_id\) <> ''/i)
     })
   }
 

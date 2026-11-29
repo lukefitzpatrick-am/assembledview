@@ -99,12 +99,14 @@ with src as (
 -- segment wins, two different ones (n > 1) is ambiguous and stays unmatched.
 -- Same rule as lib/mediaplan/lineIdInName.ts.
 published_ids as (
-  select distinct lower(trim(line_item_id)) as id from ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT
+  select distinct lower(trim(line_item_id)) as id from ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT where trim(line_item_id) <> ''
 ),
 name_seg as (
-  select n.nm, t.value::string as seg
+  select n.nm,
+         coalesce(regexp_substr(t.value::string, '^([a-z][a-z0-9]*[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+)[a-z]', 1, 1, 'e', 1), t.value::string) as seg
   from (select distinct nm from src where nm is not null) n,
        lateral split_to_table(regexp_replace(n.nm, '[^a-z0-9]+', ' '), ' ') t
+  where t.value <> ''
 ),
 name_hit as (
   select g.nm, count(distinct p.id) as n, min(p.id) as id
@@ -201,12 +203,14 @@ daily AS (
 -- segment wins, two different ones (n > 1) is ambiguous and stays unmatched.
 -- Same rule as lib/mediaplan/lineIdInName.ts.
 published_ids AS (
-  SELECT DISTINCT LOWER(TRIM(LINE_ITEM_ID)) AS id FROM ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT
+  SELECT DISTINCT LOWER(TRIM(LINE_ITEM_ID)) AS id FROM ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT WHERE TRIM(LINE_ITEM_ID) <> ''
 ),
 name_seg AS (
-  SELECT n.nm, t.VALUE::string AS seg
+  SELECT n.nm,
+         COALESCE(REGEXP_SUBSTR(t.VALUE::string, '^([a-z][a-z0-9]*[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+)[a-z]', 1, 1, 'e', 1), t.VALUE::string) AS seg
   FROM (SELECT DISTINCT LOWER(TRIM(NAME)) AS nm FROM camp WHERE NAME IS NOT NULL) n,
        LATERAL SPLIT_TO_TABLE(REGEXP_REPLACE(n.nm, '[^a-z0-9]+', ' '), ' ') t
+  WHERE t.VALUE <> ''
 ),
 name_hit AS (
   SELECT g.nm, COUNT(DISTINCT p.id) AS n, MIN(p.id) AS id
@@ -289,12 +293,14 @@ WITH dv360 AS (
 -- segment wins, two different ones (n > 1) is ambiguous and stays unmatched.
 -- Same rule as lib/mediaplan/lineIdInName.ts and VW_PACING_DV360.
 published_ids AS (
-  SELECT DISTINCT LOWER(TRIM(line_item_id)) AS id FROM ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT
+  SELECT DISTINCT LOWER(TRIM(line_item_id)) AS id FROM ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT WHERE TRIM(LINE_ITEM_ID) <> ''
 ),
 name_seg AS (
-  SELECT n.nm, t.value::string AS seg
+  SELECT n.nm,
+         COALESCE(REGEXP_SUBSTR(t.value::string, '^([a-z][a-z0-9]*[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+)[a-z]', 1, 1, 'e', 1), t.value::string) AS seg
   FROM (SELECT DISTINCT nm FROM dv360 WHERE nm IS NOT NULL) n,
        LATERAL SPLIT_TO_TABLE(REGEXP_REPLACE(n.nm, '[^a-z0-9]+', ' '), ' ') t
+  WHERE t.VALUE <> ''
 ),
 name_hit AS (
   SELECT g.nm, COUNT(DISTINCT p.id) AS n, MIN(p.id) AS id
@@ -429,12 +435,14 @@ WITH dv360 AS (
 -- segment wins, two different ones (n > 1) is ambiguous and stays unmatched.
 -- Same rule as lib/mediaplan/lineIdInName.ts and VW_PACING_DV360.
 published_ids AS (
-  SELECT DISTINCT LOWER(TRIM(line_item_id)) AS id FROM ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT
+  SELECT DISTINCT LOWER(TRIM(line_item_id)) AS id FROM ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT WHERE TRIM(LINE_ITEM_ID) <> ''
 ),
 name_seg AS (
-  SELECT n.nm, t.value::string AS seg
+  SELECT n.nm,
+         COALESCE(REGEXP_SUBSTR(t.value::string, '^([a-z][a-z0-9]*[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+)[a-z]', 1, 1, 'e', 1), t.value::string) AS seg
   FROM (SELECT DISTINCT nm FROM dv360 WHERE nm IS NOT NULL) n,
        LATERAL SPLIT_TO_TABLE(REGEXP_REPLACE(n.nm, '[^a-z0-9]+', ' '), ' ') t
+  WHERE t.VALUE <> ''
 ),
 name_hit AS (
   SELECT g.nm, COUNT(DISTINCT p.id) AS n, MIN(p.id) AS id

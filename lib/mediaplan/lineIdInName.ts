@@ -8,7 +8,10 @@
  * rule allowed 3 to 6 letters and read penfold020pv1 as enfold020pv1.
  *
  * A name is split into segments on anything that is not a letter or digit. Only a
- * whole segment can be an id, so a shorter id inside a longer token never matches.
+ * whole segment can be an id, so a shorter id inside a longer token never matches
+ * (golf001pd1 is not read out of gogolf001pd1). One exception: a segment that starts
+ * with an id and runs straight on into letters (hartm001pd2v2, hartm001pd2copy) is
+ * read as that id, as the old rule did.
  */
 
 /** Line codes, longest first so PROD wins over PD. Includes legacy ML. */
@@ -20,6 +23,8 @@ const CODED_RE = new RegExp(`^(${MBA})(${LINE_ID_CODES})(\\d+)$`)
 const NO_CODE_RE = /^([a-z]+\d{3})(\d{1,3})$/
 const MBA_SEGMENT_RE = /^[a-z][a-z0-9]*\d{3}$/
 const MBA_PREFIX_RE = /^([a-z]+\d{3})(?!\d)/
+// Same as the views' name_seg: an id at the start of a segment with letters glued on after it.
+const GLUED_ID_RE = new RegExp(`^([a-z][a-z0-9]*\\d{3}(?:${LINE_ID_CODES})\\d+)[a-z]`)
 
 export type ParsedLineId = { mba: string; code: string | null; num: number }
 
@@ -34,9 +39,13 @@ export function parseLineId(raw: string | null | undefined): ParsedLineId | null
   return null
 }
 
-/** Lower case segments of a name, split on anything but a-z and 0-9. */
+/** Lower case segments of a name, split on anything but a-z and 0-9; a glued id segment gives the id. */
 export function nameSegments(name: string | null | undefined): string[] {
-  return String(name ?? "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+  return String(name ?? "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((s) => s.match(GLUED_ID_RE)?.[1] ?? s)
 }
 
 /** Every coded line id shaped segment in a name, in order, no repeats. */

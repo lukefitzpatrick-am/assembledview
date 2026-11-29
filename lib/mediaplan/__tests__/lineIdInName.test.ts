@@ -65,6 +65,12 @@ describe("publishedLineIdInName finds the id wherever it sits", () => {
     // near miss: golf001pd1 sits inside gogolf001pd1, which must not match golf
     ["gogolf-search-gogolf001pd1", "gogolf001pd1"],
     ["xgolf001pd1-display", null],
+    // letters glued on after the id, no separator (the old rule read these)
+    ["display-boss010dd1v2", "boss010dd1"],
+    ["boss010dd1copy", "boss010dd1"],
+    // glued on before the id is a different token, and more digits is a different id
+    ["jan26boss010dd1", null],
+    ["boss010dd12", null],
     // two different published ids: ambiguous, stays unmatched
     ["golf001pd1-and-gogolf001pd1", null],
     // the same id twice is one hit
