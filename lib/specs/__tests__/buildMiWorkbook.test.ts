@@ -7,6 +7,8 @@ import {
   miWorkbookFilename,
 } from "../buildMiWorkbook"
 import { applyClientPrefill } from "../applyClientPrefill"
+import { MI_SHEET_AUDIENCES } from "../miWorkbookSheets"
+import { filterWorkbookBufferForAudience } from "@/lib/docs/exportSheetVisibility"
 import type { MiResolveResult, MiResolvedSpec } from "../resolve"
 
 const socialRow: MiResolvedSpec = {
@@ -58,6 +60,29 @@ test("builds tabs only for rows and materialises unanswered gaps", async () => {
   const specsColumn = headers.findIndex((header) => header === "Publisher-Specific Notes")
   assert.ok(specsColumn > 0)
   assert.equal(direct.getCell(3, specsColumn).value, "NEEDS_SPEC")
+})
+
+test("C-411: a client keeps every MI sheet through the MI map; the shared map stays closed to MI names", async () => {
+  const { workbook } = await buildMiWorkbook(miPayloadFromResolve(
+    { name: "Winter Launch", client: "Acme" },
+    { resolved: [socialRow], open_questions: [], derived: [], summary: { resolved: 1, open: 0 } },
+  ))
+  workbook.addWorksheet("Margin").getCell(1, 1).value = "internal"
+  workbook.addWorksheet("Media Plan").getCell(1, 1).value = "not an MI sheet"
+  const source = Buffer.from(await workbook.xlsx.writeBuffer())
+  const ExcelJS = (await import("exceljs")).default
+  const names = async (buffer: Buffer) => {
+    const out = new ExcelJS.Workbook()
+    await out.xlsx.load(buffer as unknown as ArrayBuffer)
+    return out.worksheets.map((ws) => ws.name)
+  }
+
+  assert.deepEqual(
+    await names(await filterWorkbookBufferForAudience(source, "client", MI_SHEET_AUDIENCES)),
+    ["Cover", "Social"],
+  )
+  // Without the MI map, Cover and Social stay internal: the generic names leak into no other workbook.
+  assert.deepEqual(await names(await filterWorkbookBufferForAudience(source, "client")), ["Media Plan"])
 })
 
 test("formats a slug-safe material instructions filename", () => {
