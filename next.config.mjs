@@ -96,6 +96,12 @@ const nextConfig = {
     // Low-risk webpack behaviour that cuts peak heap at a small compile-time
     // cost. Needed on the 8 GB Vercel builder; see memory-usage.mdx.
     webpackMemoryOptimizations: true,
+    // Compile server, edge and client each in a child process that exits when
+    // it is done. Next turns this off by itself when next.config has a custom
+    // `webpack` function (ours does), so the compile heap stayed in the main
+    // process (~4.4 GB) through page data and static generation, under the
+    // static workers. See docs/brain/BUILD-MEMORY.md.
+    webpackBuildWorker: true,
   },
   outputFileTracingIncludes: {
     "/api/planning/export-deck": ["./lib/planning/export/assets/**"],
@@ -114,6 +120,14 @@ const nextConfig = {
   },
   webpack: (config, { isServer, dev }) => {
     config.resolve.extensionAlias = { ".js": [".js", ".ts", ".tsx"] }
+
+    // No webpack disk cache for the production server compile. Its pack was
+    // 2.4 GB: writing it pushed a fresh build's compile to 6.3 GB, and reading
+    // it back from the Vercel build cache to 7.2 GB, both past what the 8 GB
+    // builder leaves us. Off, the compile peaks at 2.5 GB and is no slower.
+    // `isServer` covers server and edge; the client keeps its cache.
+    // See docs/brain/BUILD-MEMORY.md.
+    if (!dev && isServer) config.cache = false
 
     if (isServer) {
       config.externals = config.externals || []
