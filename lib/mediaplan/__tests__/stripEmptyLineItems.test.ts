@@ -201,8 +201,9 @@ describe("editor removed ids", () => {
     const editSrc = readFileSync(EDIT_PAGE, "utf8")
     for (const src of [createSrc, editSrc]) {
       assert.match(src, /removedEmptyLineUpdates\(/)
-      assert.match(src, /emptyLinesRemovedNotice\(removedCount\)/)
-      assert.match(src, /saveResult\.data\.removedIds/)
+      // S3 batch 6: the count toast is finishPlanSaveNotices (savePlanResponse.ts).
+      assert.match(src, /finishPlanSaveNotices\(saveResult\.data, removedCount, /)
+      assert.match(src, /removedLineChannels\(channels\),\n\s+saveResult\.data\.removedIds/)
     }
     assert.match(createSrc, /emptyLineResume/)
     assert.match(createSrc, /initialLineItems=\{emptyLineResume\.television\}/)
