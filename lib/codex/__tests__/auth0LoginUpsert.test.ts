@@ -4,6 +4,7 @@ import type { User } from "@auth0/nextjs-auth0/types"
 
 import {
   LOGIN_SYNC_DEBOUNCE_MS,
+  pickRosterRowByAddress,
   resetLoginSyncDebounceForTests,
   syncAdminRosterOnLogin,
   upsertTeamMemberOnAdminLogin,
@@ -48,7 +49,7 @@ function memoryStore(seed: StoredRosterRow[] = []): RosterLoginStore & {
     inserts,
     updates,
     async findByEmail(email) {
-      return rows.get(email) ?? null
+      return pickRosterRowByAddress(email, [...rows.values()])
     },
     async listRoster() {
       return [...rows.values()].map((r) => ({ ...r }))
@@ -256,20 +257,66 @@ describe("B53: the login insert goes through the roster rules", () => {
     assert.deepEqual(store.rows.get("lara.ford@assembledmedia.com.au")?.emailAliases, [])
   })
 
-  it("roster_rules on: a login whose address is someone's alias writes nothing", async () => {
+  it("roster_rules on: a login whose address two rows hold as an alias writes nothing", async () => {
+    const holder = (email: string, name: string): StoredRosterRow => ({
+      email,
+      name,
+      auth0UserId: null,
+      emailAliases: ["shared@assembledmedia.com.au"],
+      roleTitle: null,
+      lastLoginAt: null,
+      rosterSource: "manual",
+    })
     const store = memoryStore([
-      {
-        email: "luke.fitzpatrick@assembledmedia.com.au",
-        name: "Luke Fitzpatrick",
-        auth0UserId: "auth0|luke",
-        emailAliases: ["luke@assembledmedia.com.au"],
-        roleTitle: null,
-        lastLoginAt: null,
-        rosterSource: "auth0_login",
-      },
+      holder("ann.lee@assembledmedia.com.au", "Ann Lee"),
+      holder("bo.ng@assembledmedia.com.au", "Bo Ng"),
     ])
-    const out = await upsertTeamMemberOnAdminLogin(adminUser({ email: "luke@assembledmedia.com.au", sub: "auth0|other" }), store, new Date(), { rules: true })
+    const out = await upsertTeamMemberOnAdminLogin(adminUser({ email: "shared@assembledmedia.com.au", sub: "auth0|other" }), store, new Date(), { rules: true })
     assert.equal(out, "skipped")
     assert.equal(store.inserts.length, 0)
+    assert.equal(store.updates.length, 0)
+  })
+})
+
+describe("C-291: a login by an alias finds the row and updates it by its primary", () => {
+  afterEach(() => {
+    resetLoginSyncDebounceForTests()
+  })
+
+  const luke: StoredRosterRow = {
+    email: "luke.fitzpatrick@assembledmedia.com.au",
+    name: "Luke Fitzpatrick",
+    auth0UserId: null,
+    emailAliases: ["luke@assembledmedia.com.au"],
+    roleTitle: null,
+    lastLoginAt: null,
+    rosterSource: "manual",
+  }
+
+  it("pickRosterRowByAddress: primary first, else a unique alias, never an alias two rows hold", () => {
+    const other = { ...luke, email: "lf@assembledmedia.com.au", emailAliases: ["shared@assembledmedia.com.au"] }
+    // Luke also holds lf@ as an alias (pre-0119 data): the primary still wins.
+    const rows = [{ ...luke, emailAliases: ["luke@assembledmedia.com.au", "shared@assembledmedia.com.au", "lf@assembledmedia.com.au"] }, other]
+    assert.equal(pickRosterRowByAddress("lf@assembledmedia.com.au", rows), other)
+    assert.equal(pickRosterRowByAddress(" Luke@AssembledMedia.com.au ", rows)?.email, luke.email)
+    assert.equal(pickRosterRowByAddress("shared@assembledmedia.com.au", rows), null)
+    assert.equal(pickRosterRowByAddress("nobody@assembledmedia.com.au", rows), null)
+    assert.equal(pickRosterRowByAddress("", rows), null)
+  })
+
+  it("updates the alias holder's row, keyed by its primary, stamps the login only, and inserts nothing", async () => {
+    const store = memoryStore([luke])
+    const out = await upsertTeamMemberOnAdminLogin(
+      adminUser({ email: "luke@assembledmedia.com.au", sub: "auth0|luke" }),
+      store,
+      new Date("2026-08-13T12:00:00.000Z"),
+      { rules: true },
+    )
+    assert.equal(out, "updated")
+    assert.equal(store.inserts.length, 0)
+    assert.deepEqual(store.updates, [
+      // An alias is not a proven mailbox: it never binds the Auth0 id.
+      { email: luke.email, patch: { lastLoginAt: "2026-08-13T12:00:00.000Z" } },
+    ])
   })
 })

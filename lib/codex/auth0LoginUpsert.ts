@@ -1,5 +1,6 @@
 import type { User } from "@auth0/nextjs-auth0/types"
 
+import { normaliseEmail } from "@/lib/email/address"
 import { getUserRoles } from "@/lib/rbac"
 
 import { shortFormEmailAlias } from "./rosterEmailAlias"
@@ -56,6 +57,24 @@ function markWritten(key: string, nowMs: number): void {
   lastWriteByUser.set(key, nowMs)
 }
 
+/**
+ * The roster row an address belongs to (C-291): the row whose primary it is,
+ * else the one row that holds it as an alias. An alias two or more rows hold
+ * matches none (C-58: never pick one of two). Writers update the found row
+ * by its primary.
+ */
+export function pickRosterRowByAddress<T extends Pick<StoredRosterRow, "email" | "emailAliases">>(
+  email: string,
+  rows: readonly T[],
+): T | null {
+  const needle = normaliseEmail(email)
+  if (!needle) return null
+  const primary = rows.find((row) => normaliseEmail(row.email) === needle)
+  if (primary) return primary
+  const holders = rows.filter((row) => row.emailAliases.some((alias) => normaliseEmail(alias) === needle))
+  return holders.length === 1 ? holders[0]! : null
+}
+
 export function aliasesForNewRosterEmail(email: string): string[] {
   const alias = shortFormEmailAlias(email)
   return alias ? [alias] : []
@@ -95,10 +114,11 @@ export async function upsertTeamMemberOnAdminLogin(
   }
 
   const patch: { auth0UserId?: string; lastLoginAt: string } = { lastLoginAt }
-  if (existing.auth0UserId == null && auth0UserId) {
+  // An alias is not a proven mailbox (auto short forms), so only a primary match binds the Auth0 id (C-291).
+  if (existing.auth0UserId == null && auth0UserId && existing.email.trim().toLowerCase() === email) {
     patch.auth0UserId = auth0UserId
   }
-  await store.updateOnLogin(email, patch)
+  await store.updateOnLogin(existing.email, patch)
   markWritten(key, nowMs)
   return "updated"
 }

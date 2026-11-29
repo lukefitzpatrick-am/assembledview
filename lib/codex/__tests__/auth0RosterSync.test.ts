@@ -8,7 +8,7 @@ import {
   type Auth0RosterSyncDeps,
   type RosterSyncStore,
 } from "../auth0RosterSync.js"
-import type { StoredRosterRow } from "../auth0LoginUpsert.js"
+import { pickRosterRowByAddress, type StoredRosterRow } from "../auth0LoginUpsert.js"
 
 function memorySyncStore(seed: StoredRosterRow[] = []): RosterSyncStore & {
   rows: Map<string, StoredRosterRow>
@@ -35,7 +35,7 @@ function memorySyncStore(seed: StoredRosterRow[] = []): RosterSyncStore & {
       }))
     },
     async findByEmail(email) {
-      return rows.get(email) ?? null
+      return pickRosterRowByAddress(email, [...rows.values()])
     },
     async insert(row) {
       rows.set(row.email, { ...row })
@@ -317,7 +317,7 @@ describe("runAuth0RosterSync", () => {
     assert.equal(store.rows.get("brad.easton@assembledmedia.com.au")?.name, "Brad Easton")
   })
 
-  it("B53 roster_rules on: a new row gains its initials alias; a row whose address someone holds is skipped", async () => {
+  it("B53 roster_rules on: a new row gains its initials alias; an address someone holds as an alias updates that row (C-291)", async () => {
     const store = memorySyncStore([
       {
         email: "samantha.murphy@assembledmedia.com.au",
@@ -340,15 +340,18 @@ describe("runAuth0RosterSync", () => {
       }),
     )
     assert.equal(result.created, 1)
-    assert.equal(result.skipped, 1)
+    assert.equal(result.updated, 1)
+    assert.equal(result.skipped, 0)
     assert.deepEqual(store.rows.get("clay.deuna@assembledmedia.com.au")?.emailAliases, [
       "clay@assembledmedia.com.au",
       "cd@assembledmedia.com.au",
     ])
     assert.equal(store.rows.has("samantha@assembledmedia.com.au"), false)
+    assert.equal(store.rows.get("samantha.murphy@assembledmedia.com.au")?.auth0UserId, "auth0|sm")
+    assert.ok(store.rows.get("samantha.murphy@assembledmedia.com.au")?.lastLoginAt)
   })
 
-  it("B53 roster_rules off: the same sync inserts as before (no initials alias, the shared address row created)", async () => {
+  it("B53 roster_rules off: no initials alias; an alias address updates its holder, no second row (C-291)", async () => {
     const store = memorySyncStore([
       {
         email: "samantha.murphy@assembledmedia.com.au",
@@ -370,7 +373,9 @@ describe("runAuth0RosterSync", () => {
         ],
       }),
     )
-    assert.equal(result.created, 2)
+    assert.equal(result.created, 1)
+    assert.equal(result.updated, 1)
+    assert.equal(store.rows.has("samantha@assembledmedia.com.au"), false)
     assert.deepEqual(store.rows.get("clay.deuna@assembledmedia.com.au")?.emailAliases, ["clay@assembledmedia.com.au"])
   })
 })
