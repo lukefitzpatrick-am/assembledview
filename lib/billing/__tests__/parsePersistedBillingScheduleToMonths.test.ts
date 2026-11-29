@@ -151,3 +151,20 @@ test("search and social fee is the saved feeTotal only, never media x fee % (fee
   assert.equal(months![1].feeTotal, "$150.00")
   assert.equal(months![1].totalAmount, "$1,150.00")
 })
+
+test("C-162: mediaTypes Production lines count once, as production not media", () => {
+  const schedule = [
+    {
+      monthYear: "May 2026",
+      feeTotal: "$10.00",
+      mediaTypes: [
+        { mediaType: "Television", lineItems: [{ header1: "Net", header2: "Site", amount: "$100.00" }] },
+        { mediaType: "Production", lineItems: [{ header1: "Prod", header2: "TVC", amount: "$50.00" }] },
+      ],
+    },
+  ]
+  const m = parsePersistedBillingScheduleToMonths(schedule)![0]
+  assert.equal(m.mediaTotal, "$100.00")
+  assert.equal(m.production, "$50.00")
+  assert.equal(m.totalAmount, "$160.00")
+})

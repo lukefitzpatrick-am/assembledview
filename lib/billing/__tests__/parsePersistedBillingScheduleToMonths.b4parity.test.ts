@@ -9,6 +9,8 @@
  * plus row 4: line items with no month media total get it rebuilt from the
  * line items (the old editor got the same header cents by inference: total
  * minus fee, ad serving and production, and dropped the line items).
+ * Row 5 (C-162): old Xano Production lines count once, as production, not
+ * as media too (the old editor counted them twice).
  * The reviewer's probe cases (F3) are documented differences too: the editor
  * now reads them as finance does. Live: 0 of each (2 Nov 2026).
  */
@@ -61,15 +63,6 @@ const SAME: Record<string, unknown> = {
         production: [{ id: "billing-production::aa001PROD1", header1: "Prod", header2: "TVC", monthlyAmounts: { "July 2026": 2500 }, totalAmount: 2500 }],
       } },
   ],
-  "old Xano layout: saved fee, TV and Production lines, two months": [
-    { monthYear: "July 2026", feeTotal: "$1,234.56", adservingTechFees: "$300.00", production: "$500.00", totalAmount: "$12,034.56",
-      mediaTypes: [
-        { mediaType: "Television", lineItems: [{ header1: "Seven", header2: "Sydney", amount: "$10,000.00", lineItemId: "aa001TV1" }] },
-        { mediaType: "Production", lineItems: [{ header1: "Prod", header2: "TVC", amount: "$500.00", lineItemId: "aa001PROD1" }] },
-      ] },
-    { monthYear: "August 2026", feeTotal: "$100.00", adservingTechFees: "$0.00", production: "$0.00", totalAmount: "$2,100.00",
-      mediaTypes: [{ mediaType: "Television", lineItems: [{ header1: "Seven", header2: "Sydney", amount: "$2,000.00", lineItemId: "aa001TV1" }] }] },
-  ],
   "old Xano layout, Search with a saved fee": [
     { monthYear: "July 2026", feeTotal: "$176.47", mediaTypes: [{ mediaType: "Search", lineItems: [{ header1: "Google", header2: "Brand", amount: "$1,000.00", lineItemId: "golf006SE1" }] }] },
   ],
@@ -106,6 +99,28 @@ test("every shape except the decided rows: identical months and cents, total and
   }
   assert.equal(parsePersistedBillingScheduleToMonths([]), null)
   assert.equal(parseSavedBillingForEditor(null), null)
+})
+
+test("row 5 (C-162): old Xano Production lines count once, as production; only media and total move", () => {
+  const schedule = [
+    { monthYear: "July 2026", feeTotal: "$1,234.56", adservingTechFees: "$300.00", production: "$500.00", totalAmount: "$12,034.56",
+      mediaTypes: [
+        { mediaType: "Television", lineItems: [{ header1: "Seven", header2: "Sydney", amount: "$10,000.00", lineItemId: "aa001TV1" }] },
+        { mediaType: "Production", lineItems: [{ header1: "Prod", header2: "TVC", amount: "$500.00", lineItemId: "aa001PROD1" }] },
+      ] },
+    { monthYear: "August 2026", feeTotal: "$100.00", adservingTechFees: "$0.00", production: "$0.00", totalAmount: "$2,100.00",
+      mediaTypes: [{ mediaType: "Television", lineItems: [{ header1: "Seven", header2: "Sydney", amount: "$2,000.00", lineItemId: "aa001TV1" }] }] },
+  ]
+  const legacy = legacyEditorParse(schedule, FEES)!
+  const lib = parsePersistedBillingScheduleToMonths(schedule)!
+  assert.deepEqual(headers(plain(legacy.months))[0], { month: "July 2026", media: 1050000, fee: 123456, adserving: 30000, production: 50000, total: 1253456 }, "the old double count")
+  // The saved total ($12,034.56) agrees with the new read.
+  assert.deepEqual(headers(plain(lib)), [
+    { month: "July 2026", media: 1000000, fee: 123456, adserving: 30000, production: 50000, total: 1203456 },
+    { month: "August 2026", media: 200000, fee: 10000, adserving: 0, production: 0, total: 210000 },
+  ])
+  const strip = (months: unknown) => plain(months).map((m: Record<string, unknown>) => ({ ...m, mediaTotal: null, totalAmount: null }))
+  assert.deepEqual(strip(lib), strip(legacy.months))
 })
 
 test("row 1 (P5): old Xano Search/Social with no saved fee shows the saved fee, no 15% or 12% estimate", () => {

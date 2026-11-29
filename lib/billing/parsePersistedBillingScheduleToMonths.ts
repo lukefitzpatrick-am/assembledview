@@ -324,6 +324,8 @@ export function parsePersistedBillingScheduleToMonths(
     )
     const hasProductionLineItems = productionLineItemsSum > 0
     const reconciledProduction = hasProductionLineItems ? productionLineItemsSum : production
+    // C-162: production lines are the production header, never media too.
+    if (hasProductionLineItems) totalMedia -= productionLineItemsSum
     mediaCosts.production = currencyFormatter.format(reconciledProduction)
     const finalProductionFormatted = currencyFormatter.format(reconciledProduction)
     totalAmountNum = totalMedia + finalFeeTotal + adservingTechFees + reconciledProduction
