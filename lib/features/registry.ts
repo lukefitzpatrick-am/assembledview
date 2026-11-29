@@ -679,6 +679,20 @@ export const FEATURE_DEFINITIONS = [
     requires: ["codex_v2"],
   },
   {
+    key: "codex_links",
+    requiresMarker: "0127_codex_links",
+    label: "Tasks: links to clients, MBAs and plans",
+    description:
+      "Codex roadmap phase 1: a task links to the clients, MBAs, plan lines, billing records, meetings, other tasks and web links it is about, and each of those can list the tasks linked to it (GET /api/codex/links). Links are checked when added (the target must exist and, for a task, be one you can see) and every add and remove is in the task's activity. Needs migration 0127 (codex_links): until it runs this switch reads off and can't be turned on. Needs Tasks (Codex) on. Off: /api/codex/tasks/<id>/links and /api/codex/links are 404 and nothing reads the table.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["codex_v2"],
+  },
+  {
     key: "codex_projects",
     requiresMarker: "0118_codex_s1_projects",
     label: "Tasks: projects and sections",
