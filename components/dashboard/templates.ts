@@ -1,4 +1,5 @@
 import { format } from "date-fns"
+import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 
 /** Mirrors dashboard filter state on the overview (kept here to avoid a circular import). */
 export type DashboardTemplateFilters = {
@@ -41,12 +42,18 @@ export type DashboardTemplate = {
   timeRange: DashboardTimeRangePreset
 }
 
+/** This Melbourne month as `MMMM yyyy` (C-357: not the viewer's month). */
+function melbourneMonthLabel(now: Date): string {
+  const [year, month] = getMelbourneMonthISO(now).split("-").map(Number)
+  return format(new Date(year, month - 1, 1), "MMMM yyyy")
+}
+
 export function describeDashboardTimeRange(preset: DashboardTimeRangePreset, now: Date = new Date()): string {
   switch (preset) {
     case "current_fy":
       return ""
     case "this_calendar_month":
-      return `Time range: this calendar month (${format(now, "MMMM yyyy")}) — month filter applied to tables and billing.`
+      return `Time range: this calendar month (${melbourneMonthLabel(now)}) — month filter applied to tables and billing.`
     case "all_time":
       return "Time range: all periods — no month filter."
   }
@@ -55,7 +62,7 @@ export function describeDashboardTimeRange(preset: DashboardTimeRangePreset, now
 export function buildFiltersForTemplate(template: DashboardTemplate, now: Date = new Date()): DashboardTemplateFilters {
   const base: DashboardTemplateFilters = { ...template.filters }
   if (template.timeRange === "this_calendar_month") {
-    return { ...base, month: format(now, "MMMM yyyy") }
+    return { ...base, month: melbourneMonthLabel(now) }
   }
   return { ...base, month: base.month }
 }
