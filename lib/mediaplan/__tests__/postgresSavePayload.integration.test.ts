@@ -838,21 +838,20 @@ describe("KPI modal persist: campaign_kpi write when the plan has an identity", 
     assert.match(createSrc, /persist:\s*canPersistMediaPlanKpis\s*\?\s*persistMediaPlanKpis\s*:\s*undefined/)
     assert.match(createSrc, /mediaPlanVersionId\s*!=\s*null/)
     for (const src of [createSrc, editSrc]) {
-      assert.match(src, /buildCampaignKpiSavePayload/)
-      assert.match(src, /setSavedCampaignKPIs\(/)
-      assert.match(src, /KPIs saved/)
+      assert.match(src, /persistPlanKpis\(\{[\s\S]{0,400}onSaved: setSavedCampaignKPIs/)
     }
+    // S3 batch 5: the modal persist is shared.
+    const shared = readFileSync(join(process.cwd(), "app/mediaplans/_form/planKpis.ts"), "utf8")
+    assert.match(shared, /buildCampaignKpiSavePayload/)
+    assert.match(shared, /KPIs saved/)
   })
 
   it("plan save still syncs via the shared payload helper (VP-1 increment unchanged)", () => {
     const createSrc = readFileSync(CREATE_PAGE, "utf8")
     const editSrc = readFileSync(EDIT_PAGE, "utf8")
     for (const src of [createSrc, editSrc]) {
-      const helperHits = src.split("buildCampaignKpiSavePayload").length - 1
-      assert.ok(
-        helperHits >= 3,
-        `expected persist + both plan-save KPI paths to call the helper, got ${helperHits}`,
-      )
+      const helperHits = src.split("buildCampaignKpiSavePayload(").length - 1
+      assert.ok(helperHits >= 1, `expected the plan-save KPI path to call the helper, got ${helperHits}`)
       assert.match(src, /saveCampaignKpisFromRows\(kpiRows, kpiPayload\)/)
     }
   })
