@@ -16,7 +16,9 @@ import { AuthContextProvider, useAuthContext, type ViewAsClientInfo } from "@/co
 import { ViewAsBanner } from "@/components/view-as/ViewAsBanner"
 import type { UserRole } from "@/lib/rbac"
 import type React from "react"
-import { getAssistantContext } from "@/lib/assistantBridge"
+import { getAssistantContext, toggleAvaPanel } from "@/lib/assistantBridge"
+import { clientFeatureOn } from "@/lib/features/client"
+import { Button } from "@/components/ui/button"
 import { CommandPalette, CommandPaletteTrigger } from "@/components/CommandPalette"
 import { DocumentTitleFromManifest } from "@/components/DocumentTitleFromManifest"
 import { ThemeToggle } from "@/components/ThemeToggle"
@@ -122,6 +124,7 @@ export function ClientLayout({
                       </div>
                       <div className="ml-auto flex shrink-0 items-center gap-2">
                         <CommandPaletteTrigger />
+                        <AskAvaHeaderButton />
                         <HelpPanel />
                         <ThemeToggle />
                       </div>
@@ -168,6 +171,17 @@ function pageContextMatchesPath(pageContext: PageContext | undefined, pathname: 
     typeof route === "string" ? route : typeof route?.pathname === "string" ? route.pathname : undefined
   if (!routePath) return true
   return routePath === pathname
+}
+
+/** ava_panel: opens or closes the docked Ava panel. Admins only, like Ava. */
+function AskAvaHeaderButton() {
+  const { isAdmin } = useAuthContext()
+  if (!isAdmin || !clientFeatureOn("ava_panel")) return null
+  return (
+    <Button type="button" variant="outline" size="sm" onClick={toggleAvaPanel}>
+      Ask Ava
+    </Button>
+  )
 }
 
 /** AdminAssistantGate — mounts Ask Ava for admins; ignores stale bridge contexts. */

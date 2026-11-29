@@ -138,3 +138,18 @@ export function subscribeAvaChatOpen(
   window.addEventListener(OPEN_CHAT_EVENT, listener)
   return () => window.removeEventListener(OPEN_CHAT_EVENT, listener)
 }
+
+const TOGGLE_PANEL_EVENT = "ava:toggle-panel"
+
+/** `ava_panel`: the header's Ask Ava button opens or closes the docked panel. */
+export function toggleAvaPanel() {
+  if (typeof window === "undefined") return
+  for (const close of [...avaHostWindowClosers]) close()
+  window.dispatchEvent(new Event(TOGGLE_PANEL_EVENT))
+}
+
+export function subscribeAvaPanelToggle(handler: () => void): () => void {
+  if (typeof window === "undefined") return () => {}
+  window.addEventListener(TOGGLE_PANEL_EVENT, handler)
+  return () => window.removeEventListener(TOGGLE_PANEL_EVENT, handler)
+}

@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { getAssistantContext, subscribeAvaChatOpen } from "@/lib/assistantBridge"
+import { getAssistantContext, subscribeAvaChatOpen, subscribeAvaPanelToggle } from "@/lib/assistantBridge"
+import { clientFeatureOn } from "@/lib/features/client"
+import { pageStarterChips } from "@/lib/ava/pageStarterChips"
 import { coerceChatFileAttachments } from "@/lib/ava/chatFileAttachment"
 import { newConversationId, shouldResetConversationOnRouteChange } from "@/lib/ava/conversationScope"
 import { historyHasTaintNotice } from "@/lib/ava/taintRules"
@@ -192,6 +194,8 @@ type ChatWidgetProps = {
   routePath?: string
 }
 
+const PANEL_OPEN_KEY = "ava:panel-open"
+
 const STARTER_CHIPS: Record<ChatMode, string[]> = {
   general: [
     "How is pacing looking for this client?",
@@ -373,6 +377,25 @@ export function ChatWidget({
   }, [routePath])
 
   const toggle = useCallback(() => setIsOpen((v) => !v), [])
+
+  // ava_panel: docked to the right edge, opened from the header or the palette; open state remembered.
+  const docked = clientFeatureOn("ava_panel")
+  useEffect(() => {
+    if (!docked) return
+    try {
+      if (localStorage.getItem(PANEL_OPEN_KEY) === "1") setIsOpen(true)
+    } catch {}
+    return subscribeAvaPanelToggle(() => {
+      setIsCollapsed(false)
+      setIsOpen((v) => !v)
+    })
+  }, [docked])
+  useEffect(() => {
+    if (!docked) return
+    try {
+      localStorage.setItem(PANEL_OPEN_KEY, isOpen ? "1" : "0")
+    } catch {}
+  }, [docked, isOpen])
 
   const sendMessageRef = useRef<(overrideText?: string, baseMessages?: ChatUiMessage[]) => Promise<void>>(
     async () => {},
@@ -716,15 +739,16 @@ export function ChatWidget({
     }
   }
 
-  const starterChips = STARTER_CHIPS[mode] ?? STARTER_CHIPS.general
+  const starterChips =
+    (clientFeatureOn("ava_helpers") ? pageStarterChips(routePath) : null) ?? STARTER_CHIPS[mode] ?? STARTER_CHIPS.general
 
   return (
     <div
       data-ask-ava=""
-      className={cn("fixed bottom-6 right-6 z-assistant", className)}
-      style={{ transform: `translate(${position.x}px, ${position.y}px)` }}
+      className={cn(docked ? "fixed inset-y-0 right-0 z-assistant flex" : "fixed bottom-6 right-6 z-assistant", className)}
+      style={docked ? undefined : { transform: `translate(${position.x}px, ${position.y}px)` }}
     >
-      {!isOpen && (
+      {!isOpen && !docked && (
         <Button
           onMouseDown={startDrag}
           onClick={handleToggleClick}
@@ -742,13 +766,16 @@ export function ChatWidget({
       {isOpen && (
         <div
           className={cn(
-            "relative mt-3 flex min-w-0 flex-col rounded-xl border border-border bg-card shadow-2xl",
-            isCollapsed ? "w-80" : undefined,
+            "relative flex min-w-0 flex-col border border-border bg-card shadow-2xl",
+            docked ? "h-full rounded-none border-y-0 border-r-0" : "mt-3 rounded-xl",
+            isCollapsed && !docked ? "w-80" : undefined,
           )}
           style={
-            isCollapsed
-              ? undefined
-              : { width: panelSize.w, height: panelSize.h }
+            docked
+              ? { width: `min(${panelSize.w}px, 100vw)` }
+              : isCollapsed
+                ? undefined
+                : { width: panelSize.w, height: panelSize.h }
           }
           onDragOver={(e) => {
             if (!e.dataTransfer.types.includes("Files")) return
@@ -768,7 +795,7 @@ export function ChatWidget({
             void handlePlanFileSelected(dropped)
           }}
         >
-          {!isCollapsed && (
+          {!isCollapsed && !docked && (
             <button
               type="button"
               aria-label="Resize Ava chat"
@@ -785,10 +812,10 @@ export function ChatWidget({
           <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
             <div
               className={cn(
-                "cursor-grab select-none",
+                !docked && "cursor-grab select-none",
                 isDragging && "cursor-grabbing"
               )}
-              onMouseDown={startDrag}
+              onMouseDown={docked ? undefined : startDrag}
             >
               <p className="text-sm font-semibold text-foreground">Ava</p>
               <div className="flex flex-wrap items-center gap-2">
@@ -868,7 +895,7 @@ export function ChatWidget({
                   </Button>
                 </>
               )}
-              <Button
+              {!docked && <Button
                 type="button"
                 variant="ghost"
                 size="icon"
@@ -877,7 +904,7 @@ export function ChatWidget({
                 title={isCollapsed ? "Expand" : "Collapse"}
               >
                 {isCollapsed ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-              </Button>
+              </Button>}
               <Button
                 type="button"
                 variant="ghost"

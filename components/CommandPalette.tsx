@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Globe, HelpCircle, Search } from "lucide-react"
+import { Globe, HelpCircle, Search, Sparkles } from "lucide-react"
 
 import { useAuthContext } from "@/contexts/AuthContext"
 import {
@@ -27,6 +27,8 @@ import {
 import { ROUTE_ICON_MAP } from "@/lib/nav/routeIcons"
 import type { AdminWebReportListRow } from "@/lib/webReport/admin/list"
 import { webSearchPaletteEntries } from "@/lib/webReport/admin/search"
+import { openAvaChat } from "@/lib/assistantBridge"
+import { clientFeatureOn } from "@/lib/features/client"
 
 const RECENTS_STORAGE_KEY = "avmediaplan.commandPalette.recents"
 const MAX_RECENTS = 10
@@ -129,6 +131,9 @@ export function CommandPalette() {
   const { isAdmin, userClient, isLoading } = useAuthContext()
   const [open, setOpen] = React.useState(false)
   const [cheatOpen, setCheatOpen] = React.useState(false)
+  // ava_panel: the typed text can go to Ava as a question (admins, like Ava).
+  const [query, setQuery] = React.useState("")
+  const askAva = isAdmin && clientFeatureOn("ava_panel") && query.trim().length > 0
   const [recents, setRecents] = React.useState<RecentEntry[]>([])
   const [webEntries, setWebEntries] = React.useState<ReturnType<typeof webSearchPaletteEntries>>([])
   const webLoadedRef = React.useRef(false)
@@ -209,7 +214,10 @@ export function CommandPalette() {
 
   const onOpenChange = React.useCallback((next: boolean) => {
     setOpen(next)
-    if (!next) setCheatOpen(false)
+    if (!next) {
+      setCheatOpen(false)
+      setQuery("")
+    }
   }, [])
 
   return (
@@ -255,6 +263,8 @@ export function CommandPalette() {
         <>
           <CommandInput
             placeholder="Search pages…"
+            value={query}
+            onValueChange={setQuery}
             onKeyDown={(e) => {
               if (e.key === "?" && e.currentTarget.value === "") {
                 e.preventDefault()
@@ -266,6 +276,21 @@ export function CommandPalette() {
             <CommandEmpty>
               {isLoading ? "Loading…" : "No results found."}
             </CommandEmpty>
+
+            {askAva && (
+              <CommandGroup heading="Ava">
+                <CommandItem
+                  value={`ask ava ${query}`}
+                  onSelect={() => {
+                    onOpenChange(false)
+                    openAvaChat({ message: query })
+                  }}
+                >
+                  <Sparkles className="text-muted-foreground" />
+                  <span className="truncate">Ask Ava: {query.trim()}</span>
+                </CommandItem>
+              </CommandGroup>
+            )}
 
             {recents.length > 0 && (
               <CommandGroup heading="Recent">
