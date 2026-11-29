@@ -18,11 +18,11 @@ const MP_LABELS: Record<string, string> = {
   mp_integration: "Integration",
   mp_search: "Search",
   mp_socialmedia: "Social Media",
-  mp_progdisplay: "Prog Display",
-  mp_progvideo: "Prog Video",
-  mp_progbvod: "Prog BVOD",
-  mp_progaudio: "Prog Audio",
-  mp_progooh: "Prog OOH",
+  mp_progdisplay: "Programmatic Display",
+  mp_progvideo: "Programmatic Video",
+  mp_progbvod: "Programmatic BVOD",
+  mp_progaudio: "Programmatic Audio",
+  mp_progooh: "Programmatic OOH",
   mp_influencers: "Influencers",
 }
 
