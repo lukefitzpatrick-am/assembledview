@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import {
+  aaWorkbookHiddenFrom,
   exportAudienceFor,
   filterWorkbookBufferForAudience,
 } from "@/lib/docs/exportSheetVisibility"
@@ -62,6 +63,9 @@ export async function GET(
     }
 
     const kind = parseDownloadKind(new URL(request.url).searchParams.get("kind"))
+    if (kind === "aa_media_plan" && aaWorkbookHiddenFrom(access) && (await isFeatureOn("export_sheet_visibility"))) {
+      return NextResponse.json({ error: "Not available", code: "NOT_AVAILABLE" }, { status: 404 })
+    }
     const file = fileJsonForKind(kind, version)
     if (!parsePlanFileJson(file, version.publishedAt)) {
       return NextResponse.json(

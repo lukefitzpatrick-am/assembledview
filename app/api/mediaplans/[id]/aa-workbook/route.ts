@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import {
+  aaWorkbookHiddenFrom,
   exportAudienceFor,
   filterWorkbookBufferForAudience,
 } from "@/lib/docs/exportSheetVisibility"
@@ -40,6 +41,9 @@ export async function POST(
 
     const access = await checkClientMbaAccess(request, version.mbaNumber)
     if (!access.ok) return access.response
+    if (aaWorkbookHiddenFrom(access) && (await isFeatureOn("export_sheet_visibility"))) {
+      return NextResponse.json({ error: "Not available", code: "NOT_AVAILABLE" }, { status: 404 })
+    }
 
     if (!isVersionPublished(version)) {
       return NextResponse.json(

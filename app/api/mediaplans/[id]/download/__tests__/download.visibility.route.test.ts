@@ -109,9 +109,20 @@ async function render(): Promise<Response> {
   })
 }
 
-test("switch on: a client download of the AA workbook leaves out Monthly by supplier", { skip }, async () => {
+test("switch on: a client never gets the AA workbook (S15 Q3 B)", { skip }, async () => {
   aaBytes = await buildAa()
   access = { ok: true, isClient: true }
+  switchOn = true
+  servePlanFileAttachmentMock.mock.resetCalls()
+  const res = await download("aa_media_plan")
+  assert.equal(res.status, 404)
+  assert.equal((await res.json()).code, "NOT_AVAILABLE")
+  assert.equal(servePlanFileAttachmentMock.mock.calls.length, 0)
+})
+
+test("switch on: a non-admin staff download of the AA workbook leaves out Monthly by supplier", { skip }, async () => {
+  aaBytes = await buildAa()
+  access = { ok: true, isClient: false }
   switchOn = true
   const res = await download("aa_media_plan")
   assert.equal(res.status, 200)
@@ -159,10 +170,12 @@ test("a denied tenant never reaches the file", { skip }, async () => {
   assert.equal(servePlanFileAttachmentMock.mock.calls.length, 0)
 })
 
-test("AA render route: switch on filters for a client, keeps every sheet for admin and when off", { skip }, async () => {
+test("AA render route: switch on refuses a client, filters for non-admin staff, keeps every sheet for admin and when off", { skip }, async () => {
   aaBytes = await buildAa()
   switchOn = true
   access = { ok: true, isClient: true }
+  assert.equal((await render()).status, 404)
+  access = { ok: true, isClient: false }
   assert.deepEqual(await sheetNames(await render()), CLIENT)
   access = { ok: true, isClient: false, isAdmin: true }
   assert.deepEqual(await sheetNames(await render()), ALL)

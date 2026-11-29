@@ -127,7 +127,7 @@ export function CampaignRowActions({
   const downloadMenu = knownUnpublished
     ? [{ label: "No published version", disabled: true, onSelect: () => {} }]
     : docs && docs.publishedVersionId != null
-      ? FILE_ROWS.map((row) => {
+      ? FILE_ROWS.filter((row) => row.kind in docs.files).map((row) => {
           const file = docs.files[row.kind]
           const missing = file == null
           return {

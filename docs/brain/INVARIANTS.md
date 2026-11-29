@@ -536,6 +536,7 @@ pct === 100 → fee = 0 (division guard)
 ## Export audiences (S15)
 
 - Every plan workbook the server hands to a client or a supplier goes through `filterWorkbookBufferForAudience`. Only admin is the internal audience. A sheet missing from the visibility map is internal only. The billing schedule workbook (built in the browser) and MI exports bypass it (C-411).
+- A client-role caller never gets the AA media plan workbook (S15 Q3 B, `aaWorkbookHiddenFrom`, with `export_sheet_visibility` on): the documents list omits it and the download and render routes return 404 `NOT_AVAILABLE`.
 - A client-pays line in a plan workbook line list is shown and marked `Client pays`, except in the AA layout while `aa_client_pays_lines` is off. Where an AA sheet bills it, it is $0 on Insertions.
 - The AA pack job builds at most one pack per billing month (the `report_digest_sends` claim, taken over only when stale and the job has no pack that month) and never sends outside the app.
 

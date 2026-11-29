@@ -26,7 +26,12 @@ const readPublishedDocumentsByMbaMock = mock.fn(
       | { ok: false; status: 404 },
 )
 
+let visibilityOn = false
+
 if (supportsMockModule()) {
+  await mock.module!("@/lib/features/server", {
+    namedExports: { isFeatureOn: async (key: string) => key === "export_sheet_visibility" && visibilityOn },
+  })
   await mock.module!("@/lib/auth/checkClientMbaAccess", {
     namedExports: {
       checkClientMbaAccess: checkClientMbaAccessMock,
@@ -125,4 +130,19 @@ test("GET documents — client role on another tenant MBA is 403", { skip }, asy
   })
   assert.equal(res.status, 403)
   assert.equal(readPublishedDocumentsByMbaMock.mock.calls.length, 0)
+})
+
+test("GET documents — S15 Q3 B: with export_sheet_visibility on a client gets no AA media plan entry; staff still do", { skip }, async () => {
+  visibilityOn = true
+  readPublishedDocumentsByMbaMock.mock.mockImplementation(async () => ({ ok: true, payload: unpublishedDocumentsPayload() }))
+  const { GET } = await import("../route.js")
+  const call = () => GET(getRequest("glenda008"), { params: Promise.resolve({ mba_number: "glenda008" }) })
+  checkClientMbaAccessMock.mock.mockImplementation(async () => ({ ok: true, isClient: true }))
+  const client = await (await call()).json()
+  assert.equal("aa_media_plan" in client.files, false)
+  assert.equal("media_plan" in client.files, true)
+  checkClientMbaAccessMock.mock.mockImplementation(async () => ({ ok: true, isClient: false }))
+  const staff = await (await call()).json()
+  assert.equal("aa_media_plan" in staff.files, true)
+  visibilityOn = false
 })

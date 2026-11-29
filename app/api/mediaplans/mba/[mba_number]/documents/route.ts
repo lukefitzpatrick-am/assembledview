@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
+import { aaWorkbookHiddenFrom } from "@/lib/docs/exportSheetVisibility"
 import { readPublishedDocumentsByMba } from "@/lib/docs/readPublishedVersionDocuments"
+import { isFeatureOn } from "@/lib/features/server"
 import { invalidMbaNumberResponse, parseMbaNumber } from "@/lib/mediaplan/mbaNumber"
 
 export const dynamic = "force-dynamic"
@@ -28,6 +30,10 @@ export async function GET(
     const result = await readPublishedDocumentsByMba(mba_number)
     if (!result.ok) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
+    }
+    if (aaWorkbookHiddenFrom(access) && (await isFeatureOn("export_sheet_visibility"))) {
+      const { aa_media_plan: _hidden, ...files } = result.payload.files
+      return NextResponse.json({ ...result.payload, files })
     }
     return NextResponse.json(result.payload)
   } catch (error) {

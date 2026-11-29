@@ -49,7 +49,8 @@ export type PublishedDocumentsPayload = {
   files: {
     mba_pdf: { url: string; savedAt: string } | null
     media_plan: { url: string; savedAt: string } | null
-    aa_media_plan: { url: string; savedAt: string } | null
+    /** Absent for a client caller: the AA workbook is internal and supplier only (S15 Q3 B). */
+    aa_media_plan?: { url: string; savedAt: string } | null
   }
 }
 

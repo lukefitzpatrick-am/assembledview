@@ -32,6 +32,11 @@ function rangeSheet(range: string): string {
 }
 
 /** Only admin is internal. Any other caller that passed the tenant check is a client. */
+/** S15 Q3 B: the AA media plan is never served to a client-role caller (with export_sheet_visibility on). */
+export function aaWorkbookHiddenFrom(access: { isClient?: boolean }): boolean {
+  return access.isClient === true
+}
+
 export function exportAudienceFor(access: { isAdmin?: boolean }): ExportAudience {
   return access.isAdmin === true ? "internal" : "client"
 }
