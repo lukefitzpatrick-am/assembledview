@@ -407,10 +407,13 @@ export type ExpertGridDeliverableProfile = "digital" | "press";
  * - `package`: with `packageKeepsEnteredQty` (switch `expert_package_quantity`
  *   on), the quantity entered, via {@link packageDeliverablesFromEnteredQty}.
  *   Off: the old result, `digital` 0 and `press` 1.
+ * - `package_inclusions`: with `packageInclusionsKeepEnteredQty` (switch
+ *   `expert_package_inclusions_quantity` on, C-168 (c)), the quantity entered,
+ *   rounded, as OOH, Radio and Cinema save it. Off: 1, the old result.
  * - Every other buy type gives exactly the old result for its grid, unrounded:
  *   `cpc` and `cpv` (and `insertions` on `press`) are net budget ÷ unit rate,
  *   `cpm` is net budget ÷ unit rate × 1000, each 0 when the rate is 0;
- *   `fixed_cost` and `package_inclusions` are 1; `bonus` is the quantity
+ *   `fixed_cost` is 1; `bonus` is the quantity
  *   entered; anything else is 0. Those differ from
  *   {@link deliverablesFromBudget} (no `cpcv`, `cpi`, `cps` or
  *   `guaranteed_leads`, and no rounding). Lining them up changes saved
@@ -425,6 +428,7 @@ export function expertGridDeliverables(args: {
   /** The week, span or day quantity in the expert row. */
   enteredQty: number;
   packageKeepsEnteredQty: boolean;
+  packageInclusionsKeepEnteredQty?: boolean;
 }): number {
   const bt = String(args.buyType || "").toLowerCase();
   const amt = args.unitRate || 0;
@@ -437,8 +441,10 @@ export function expertGridDeliverables(args: {
       return amt !== 0 ? args.netBudget / amt : 0;
     case "cpm":
       return amt !== 0 ? (args.netBudget / amt) * 1000 : 0;
-    case "fixed_cost":
     case "package_inclusions":
+      if (!args.packageInclusionsKeepEnteredQty) return 1;
+      return Number.isFinite(args.enteredQty) ? roundDeliverables("package_inclusions", args.enteredQty) : 0;
+    case "fixed_cost":
       return 1;
     case "package":
       if (args.packageKeepsEnteredQty) return packageDeliverablesFromEnteredQty(args.enteredQty);

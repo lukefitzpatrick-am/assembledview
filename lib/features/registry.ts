@@ -261,6 +261,18 @@ export const FEATURE_DEFINITIONS = [
     requires: ["fixed_cost_report_net"],
   },
   {
+    key: "expert_package_inclusions_quantity",
+    label: "Expert grid package inclusions quantity",
+    description:
+      "C-168 (c). Applying the Digital Video, Digital Display, Social, Search, Influencers, Integration, programmatic, Newspaper or Magazines expert grid saves a package inclusions line's deliverables as the quantity entered, rounded, as OOH, Radio, Cinema, TV, BVOD and Digital Audio already do. Budgets stay $0 either way. The quantity is then that line's planned deliverables everywhere it is read: pacing, KPI, exports and finance deliverables. Ad serving prices it as impressions, like a bonus line, so an ad served line now bills ad serving on it (today on 1). Lines already saved keep 1 until their grid is applied again. Off: those grids save 1, as before. Nothing needs to be true first.",
+    area: "planning",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "publisher_guard",
     label: "Publisher guard on publish",
     description:

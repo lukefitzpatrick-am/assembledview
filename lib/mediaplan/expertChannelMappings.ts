@@ -274,11 +274,17 @@ export interface ExpertToStandardBurstOptions {
    * `fixed_cost_report_net` on (B23fix; default off: the old 0 or 1).
    */
   packageKeepsEnteredQty?: boolean
+  /** C-168 (c): a package inclusions row keeps the quantity entered. Unset: the `expert_package_inclusions_quantity` switch (default off: 1). */
+  packageInclusionsKeepEnteredQty?: boolean
 }
 
 /** B10: the caller's choice, else the `expert_package_quantity` switch (it requires `fixed_cost_report_net`, B23fix). */
 function packageKeepsEnteredQty(options?: ExpertToStandardBurstOptions): boolean {
   return options?.packageKeepsEnteredQty ?? clientFeatureOn("expert_package_quantity")
+}
+
+function packageInclusionsKeepEnteredQty(options?: ExpertToStandardBurstOptions): boolean {
+  return options?.packageInclusionsKeepEnteredQty ?? clientFeatureOn("expert_package_inclusions_quantity")
 }
 
 type ExpertRowWithSourceLineItemId = {
@@ -3793,6 +3799,7 @@ export function mapDigiVideoExpertRowsToStandardLineItems(
         unitRate,
         enteredQty: qty,
         packageKeepsEnteredQty: packageKeepsEnteredQty(options),
+        packageInclusionsKeepEnteredQty: packageInclusionsKeepEnteredQty(options),
       })
 
       bursts.push({
@@ -4228,6 +4235,7 @@ export function mapDigitalDisplayExpertRowsToStandardLineItems(
         unitRate,
         enteredQty: qty,
         packageKeepsEnteredQty: packageKeepsEnteredQty(options),
+        packageInclusionsKeepEnteredQty: packageInclusionsKeepEnteredQty(options),
       })
 
       bursts.push({
@@ -5090,6 +5098,7 @@ export function mapSocialMediaExpertRowsToStandardLineItems(
         unitRate,
         enteredQty: qty,
         packageKeepsEnteredQty: packageKeepsEnteredQty(options),
+        packageInclusionsKeepEnteredQty: packageInclusionsKeepEnteredQty(options),
       })
 
       bursts.push({
@@ -5511,6 +5520,7 @@ export function mapSearchExpertRowsToStandardLineItems(
         unitRate,
         enteredQty: qty,
         packageKeepsEnteredQty: packageKeepsEnteredQty(options),
+        packageInclusionsKeepEnteredQty: packageInclusionsKeepEnteredQty(options),
       })
 
       bursts.push({
@@ -5935,6 +5945,7 @@ export function mapInfluencersExpertRowsToStandardLineItems(
         unitRate,
         enteredQty: qty,
         packageKeepsEnteredQty: packageKeepsEnteredQty(options),
+        packageInclusionsKeepEnteredQty: packageInclusionsKeepEnteredQty(options),
       })
 
       bursts.push({
@@ -6371,6 +6382,7 @@ export function mapIntegrationExpertRowsToStandardLineItems(
         unitRate,
         enteredQty: qty,
         packageKeepsEnteredQty: packageKeepsEnteredQty(options),
+        packageInclusionsKeepEnteredQty: packageInclusionsKeepEnteredQty(options),
       })
 
       bursts.push({
@@ -6738,6 +6750,7 @@ export function mapNewspaperExpertRowsToStandardLineItems(
         unitRate,
         enteredQty: qty,
         packageKeepsEnteredQty: packageKeepsEnteredQty(options),
+        packageInclusionsKeepEnteredQty: packageInclusionsKeepEnteredQty(options),
       })
 
       bursts.push({
@@ -7095,6 +7108,7 @@ export function mapMagazineExpertRowsToStandardLineItems(
         unitRate,
         enteredQty: qty,
         packageKeepsEnteredQty: packageKeepsEnteredQty(options),
+        packageInclusionsKeepEnteredQty: packageInclusionsKeepEnteredQty(options),
       })
 
       bursts.push({
@@ -7443,6 +7457,7 @@ function buildBurstsFromProgExpertLikeRow(
       unitRate,
       enteredQty: qty,
       packageKeepsEnteredQty: packageKeepsEnteredQty(options),
+      packageInclusionsKeepEnteredQty: packageInclusionsKeepEnteredQty(options),
     })
 
     bursts.push({
