@@ -1,6 +1,7 @@
 /**
  * CS-B — PATCH /api/mediaplans/mba/[mba_number]/status
- * Auth matches sibling MBA mutations: parseMbaNumber + checkClientMbaAccess.
+ * Staff only (SEC-B, C-449): parseMbaNumber + requireRole(["admin"]), like the
+ * sibling plan PATCH (C-302).
  * Requires Node 22+ with `--experimental-test-module-mocks`.
  */
 import assert from "node:assert/strict"
@@ -11,11 +12,11 @@ import { mockModuleSkip, supportsMockModule } from "../../test/mockModuleHarness
 
 const skip = mockModuleSkip()
 
-const checkClientMbaAccessMock = mock.fn(
-  async (_req: unknown, _mba: string) =>
-    ({ ok: true, isClient: false }) as
-      | { ok: true; isClient: boolean }
-      | { ok: false; response: Response }
+let staff = true
+const requireRoleMock = mock.fn(async (_req: unknown, _roles: unknown) =>
+  staff
+    ? { session: { user: {} }, roles: ["admin"], clientSlug: null, grantedByAllowlist: false }
+    : { response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) }
 )
 
 const writeCampaignStatusMock = mock.fn(
@@ -23,9 +24,9 @@ const writeCampaignStatusMock = mock.fn(
 )
 
 if (supportsMockModule()) {
-  await mock.module!("@/lib/auth/checkClientMbaAccess", {
+  await mock.module!("@/lib/requireRole", {
     namedExports: {
-      checkClientMbaAccess: checkClientMbaAccessMock,
+      requireRole: requireRoleMock,
     },
   })
   await mock.module!("@/lib/data/writeCampaignStatus", {
@@ -52,33 +53,27 @@ function patchRequest(mba: string, body: unknown) {
   })
 }
 
-test("PATCH mba status — foreign MBA blocked before write", { skip }, async () => {
-  checkClientMbaAccessMock.mock.resetCalls()
+test("PATCH mba status — a non-staff session is refused before any write", { skip }, async () => {
+  requireRoleMock.mock.resetCalls()
   writeCampaignStatusMock.mock.resetCalls()
-  checkClientMbaAccessMock.mock.mockImplementation(async () => ({
-    ok: false,
-    response: NextResponse.json({ error: "forbidden" }, { status: 403 }),
-  }))
-
-  const { PATCH } = await import(
-    "../../../app/api/mediaplans/mba/[mba_number]/status/route.js"
-  )
-  const res = await PATCH(patchRequest("hema001", { status: "booked" }), {
-    params: Promise.resolve({ mba_number: "hema001" }),
-  })
-  assert.equal(res.status, 403)
-  assert.equal(checkClientMbaAccessMock.mock.calls.length, 1)
-  assert.equal(checkClientMbaAccessMock.mock.calls[0]!.arguments[1], "hema001")
-  assert.equal(writeCampaignStatusMock.mock.calls.length, 0)
+  staff = false
+  try {
+    const { PATCH } = await import(
+      "../../../app/api/mediaplans/mba/[mba_number]/status/route.js"
+    )
+    const res = await PATCH(patchRequest("hema001", { status: "booked" }), {
+      params: Promise.resolve({ mba_number: "hema001" }),
+    })
+    assert.equal(res.status, 403)
+    assert.deepEqual(requireRoleMock.mock.calls[0]!.arguments[1], ["admin"])
+    assert.equal(writeCampaignStatusMock.mock.calls.length, 0)
+  } finally {
+    staff = true
+  }
 })
 
-test("PATCH mba status — own MBA passes local gate then writes", { skip }, async () => {
-  checkClientMbaAccessMock.mock.resetCalls()
+test("PATCH mba status — staff writes", { skip }, async () => {
   writeCampaignStatusMock.mock.resetCalls()
-  checkClientMbaAccessMock.mock.mockImplementation(async () => ({
-    ok: true,
-    isClient: false,
-  }))
   writeCampaignStatusMock.mock.mockImplementation(async (_mba, status) => ({
     mbaNumber: "hema001",
     status,
@@ -91,19 +86,13 @@ test("PATCH mba status — own MBA passes local gate then writes", { skip }, asy
     params: Promise.resolve({ mba_number: "hema001" }),
   })
   assert.equal(res.status, 200)
-  assert.equal(checkClientMbaAccessMock.mock.calls.length, 1)
   assert.equal(writeCampaignStatusMock.mock.calls.length, 1)
   assert.equal(writeCampaignStatusMock.mock.calls[0]!.arguments[0], "hema001")
   assert.equal(writeCampaignStatusMock.mock.calls[0]!.arguments[1], "booked")
 })
 
 test("PATCH mba status — rejects a value outside SELECTABLE_CAMPAIGN_STATUSES", { skip }, async () => {
-  checkClientMbaAccessMock.mock.resetCalls()
   writeCampaignStatusMock.mock.resetCalls()
-  checkClientMbaAccessMock.mock.mockImplementation(async () => ({
-    ok: true,
-    isClient: false,
-  }))
 
   const { PATCH } = await import(
     "../../../app/api/mediaplans/mba/[mba_number]/status/route.js"
