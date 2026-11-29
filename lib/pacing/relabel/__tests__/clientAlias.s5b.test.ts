@@ -194,3 +194,34 @@ test("S5c: the live tick needs client_alias_on_relabel on top of the unmatched d
     setFeatureRowReaderForTests(null)
   }
 })
+
+test("C-431: a saved alias is logged as alias_save once 0124 allows it; before that, nothing extra", async () => {
+  for (const canLog of [true, false]) {
+    const logged: Array<{ action: string; relabelId?: number | null; payload: Record<string, unknown> }> = []
+    const { deps: d } = deps()
+    d.insertLog = (async (row: { action: string; relabelId?: number | null; payload: Record<string, unknown> }) => {
+      logged.push(row)
+    }) as RelabelHandlerDeps["insertLog"]
+    d.clientAlias!.canLog = async () => canLog
+    const res = await runRelabelApply({ ...ARGS, saveClientAlias: true }, STAFF, d)
+    assert.equal(res.status, 200)
+    const alias = logged.filter((r) => r.action === "alias_save")
+    if (canLog) {
+      assert.equal(alias.length, 1)
+      assert.equal(alias[0]!.relabelId, 5)
+      assert.deepEqual(alias[0]!.payload, { clientId: 7, clientName: "PGA", alias: "PGA_AU_2026" })
+    } else {
+      assert.equal(alias.length, 0)
+    }
+  }
+})
+
+test("C-431: a failed alias_save log leaves the alias saved", async () => {
+  const { deps: d } = deps()
+  d.insertLog = (async (row: { action: string }) => {
+    if (row.action === "alias_save") throw new Error("check constraint")
+  }) as RelabelHandlerDeps["insertLog"]
+  d.clientAlias!.canLog = async () => true
+  const body = (await (await runRelabelApply({ ...ARGS, saveClientAlias: true }, STAFF, d)).json()) as { clientAlias: { saved: boolean } }
+  assert.equal(body.clientAlias.saved, true)
+})

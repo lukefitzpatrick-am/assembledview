@@ -9,7 +9,8 @@ import { RelabelRepoError, isMissingRelabelTable, relabelUnavailable } from "./r
 export { RelabelRepoError, isMissingRelabelTable }
 export type { DeliveryRelabelRow }
 
-export type DeliveryRelabelLogAction = "preview" | "apply" | "warn_ack" | "block" | "revert"
+/** `alias_save` needs migration 0124 (C-431). */
+export type DeliveryRelabelLogAction = "preview" | "apply" | "warn_ack" | "block" | "revert" | "alias_save"
 
 export type DeliveryRelabelLogRow = {
   id: number
