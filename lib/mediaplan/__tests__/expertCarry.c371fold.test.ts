@@ -139,11 +139,13 @@ for (const wso of [0, 1] as const) {
 }
 
 for (const wso of [0, 1] as const) {
-  test(`Digital Display, ${wso ? "Monday" : "Sunday"} grid: the card's lump sum in week 1 is not a burst and does not fold into a 0 span; untouched exact (golf007 10735 shape, C-373)`, () => {
+  test(`Digital Display, ${wso ? "Monday" : "Sunday"} grid: the card's lump sum goes in the 0 span over week 1, not a hidden week-1 cell; untouched exact, edited priced from the grid (golf007 10735 shape, C-373 A)`, () => {
     const saved = lineOf("cpc", false, [{ budget: "$7,500.00", buyAmount: "$5.30", calculatedValue: 0, startDate: "2026-03-05", endDate: "2026-03-31" }])
     const { row, applied } = run(GRIDS[5]!, saved, 0, wso)
-    assert.deepEqual(row.mergedWeekSpans.map((sp: any) => sp.totalQty), [0])
-    assert.equal(hidden(row).length, 1)
+    // $7,500 at the saved $5.30 CPC: 1,415 clicks, in the span.
+    assert.deepEqual(row.mergedWeekSpans.map((sp: any) => sp.totalQty), [1415])
+    assert.equal(hidden(row).length, 0)
     assert.deepEqual(read(applied), read(saved))
+    gridEqualsApply(run(GRIDS[5]!, saved, 0, wso, bumpSpan(0)))
   })
 }

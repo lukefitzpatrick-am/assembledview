@@ -100,6 +100,14 @@ function ensureFirstWeekQty(
 ): void {
   if (weekKeys.length === 0 || !(qty > 0)) return
   const first = weekKeys[0]!
+  // C-373 A: a span over week 1 would hide a week-1 cell; the lump goes in the span instead.
+  const spans = row.mergedWeekSpans ?? []
+  const at = spans.findIndex((sp) => sp != null && sp.startWeekKey <= first && first <= sp.endWeekKey)
+  if (at >= 0) {
+    const sp = spans[at]!
+    sp.totalQty = (Number.isFinite(sp.totalQty) ? sp.totalQty : 0) + qty
+    return
+  }
   const existing = row.weeklyValues[first]
   const prev =
     existing === "" || existing === undefined ? 0 : Number(existing)

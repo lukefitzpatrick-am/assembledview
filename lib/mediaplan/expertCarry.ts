@@ -328,9 +328,18 @@ export function attachExpertCarry<R extends ExpertCarryRow>(
     // sum when no dated burst was placed), so the line's saved bursts are one week-1
     // group: untouched they come back as saved; edit week 1, or a week under their
     // dates (C371fix F2), and it is priced from the grid.
-    const lump = opened && weekKeys.every((k, i) => holdsQuantity(row, [k], weekKeys) === (i === 0))
+    // C-373 A: a span over week 1 holds the lump instead of a hidden week-1 cell, so the
+    // lump's weeks are that span's weeks (V105 A's week 1, widened to the span over it).
+    const first = weekKeys[0]
+    const lumpSpan = (row.mergedWeekSpans ?? []).find((sp) => first != null && sp.startWeekKey <= first && first <= sp.endWeekKey)
+    const lumpKeys = lumpSpan ? weekKeys.filter((k) => lumpSpan.startWeekKey <= k && k <= lumpSpan.endWeekKey) : weekKeys.slice(0, 1)
+    // A 0-deliverable burst over the span never reaches the grid itself, so the span's
+    // quantity can only be the projected lump.
+    const projectedOnly = lumpSpan != null && seen.length > 0 && seen.every((x) => x.noCell || !reachesGrid(x.b, lineBuyType))
+    const lump =
+      (opened || projectedOnly) && weekKeys.every((k) => holdsQuantity(row, [k], weekKeys) === lumpKeys.includes(k))
     if (lump) {
-      join([weekKeys[0]!, ...seen.flatMap((x) => x.keys)])
+      join([...lumpKeys, ...seen.flatMap((x) => x.keys)])
       for (const { raw, saved } of seen) placed.push({ key: weekKeys[0]!, burst: { ...saved, asSaved: raw } })
     }
     for (const { raw, b, keys, saved, noCell } of lump ? [] : seen) {
