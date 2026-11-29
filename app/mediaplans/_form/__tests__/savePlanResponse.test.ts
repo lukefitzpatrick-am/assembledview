@@ -37,6 +37,8 @@ test("a lapsed session is its own outcome; the unrun steps are skipped first", (
   assert.equal(handlePlanSaveRefusal({ status: 401, data: {} as any }, t.c as any), "session_expired")
   assert.match(t.log[0]!, /skipped/)
   assert.notEqual(t.items()[0]!.status, "pending")
+  assert.equal(t.toasts.length, 1)
+  assert.match(t.toasts[0]!.title, /session/i)
 })
 
 test("a missing buy type marks its lines and names them", () => {
@@ -51,6 +53,8 @@ test("the billing override sum and unique refusals name themselves on both pages
     const t = ctx(mode)
     handlePlanSaveRefusal({ status: 409, data: { code: "UNIQUE_VIOLATION" } as any }, t.c as any)
     assert.equal(t.toasts.at(-1)!.description, "Unique constraint violated on save")
+    handlePlanSaveRefusal({ status: 422, data: { code: "BILLING_OVERRIDE_SUM_VIOLATION" } as any }, t.c as any)
+    assert.equal(t.toasts.at(-1)!.description, "Manual billing months do not sum to the line total")
   }
 })
 
@@ -86,7 +90,9 @@ test("the last notices clear a retained stage and the draft", async () => {
   })
   await Promise.resolve()
   assert.equal(done.length, 3)
-  assert.ok(done.includes("stage") && done.includes("draft"))
+  // Count toast, then the stage cleared, then the draft cleared.
+  assert.match(done[0]!, /2/)
+  assert.deepEqual(done.slice(1), ["stage", "draft"])
 })
 
 test("C-164: every server refusal ends failed, with its status line set to error", () => {
@@ -100,9 +106,18 @@ test("C-164: every server refusal ends failed, with its status line set to error
     { code: "BOSS006_EMPTY_PUBLISH" },
     { error: "anything else" },
   ]
+  const marks: Record<string, string> = {
+    STALE_BASE_VERSION: "stale",
+    MISSING_BUY_TYPE: "buy:a",
+    MISSING_BURST_DATES: "dates:a",
+    PUBLISHER_NOT_IN_PUBLISHERS: "blocked",
+    PUBLISH_VALIDATION_REFUSED: "check",
+  }
   for (const data of kinds) {
     const t = ctx("create")
     assert.equal(handlePlanSaveRefusal({ status: 422, data: data as any }, t.c as any), "failed", JSON.stringify(data))
+    const mark = marks[(data as { code?: string }).code ?? ""]
+    if (mark) assert.ok(t.log.includes(mark), `${mark} set`)
     assert.match(t.log.at(-1)!, /^Save plan \(transactional\):error:/)
     assert.equal(t.toasts.length, 1)
   }

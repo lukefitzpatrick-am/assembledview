@@ -200,6 +200,9 @@ test("S1: the publish check gets the posted mode, plan dates and lines, stops be
   assert.ok(body.includes("campaignStartDate: toDateOnlyString(formValues.mp_campaigndates_start)"), "same dates as posted")
   // S3 batch 6: the refusal marks live in handlePlanSaveRefusal (behaviour in savePlanResponse.test.ts).
   assert.ok(callText(page, "handlePlanSaveRefusal(").includes("setPublishCheck"), "the server refusal reaches the issues list")
+  // Every refusal, a lapsed session too, stops the save spinner.
+  assert.match(page, /handlePlanSaveRefusal\(saveResult, \{[\s\S]{0,500}?\}\)\n\s+setIsSaving\(false\)\n\s+return\n/)
+  assert.ok(callText(page, "handlePlanSaveRefusal(").includes("setMissingBuyTypeLineIds"), "the buy type marks reach the issues list")
 })
 
 test("X2: every client publish refusal stops before the PC4 collision worksheet writes billing overrides", () => {
