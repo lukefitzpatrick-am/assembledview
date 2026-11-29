@@ -1,6 +1,7 @@
 /**
  * P14 (B10 finding 1): a package line has no unit target, like a fixed-cost
- * buy. Pacing, client dashboards, decks and the CM360 estimate don't read a
+ * buy. Pacing, client dashboards, decks, the CM360 estimate and modelled
+ * programmatic spend (C-171) don't read a
  * package quantity as impressions, clicks or views.
  *
  * Tied to the `expert_package_quantity` switch, which counts only with

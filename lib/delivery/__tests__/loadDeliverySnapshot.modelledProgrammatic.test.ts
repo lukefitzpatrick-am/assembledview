@@ -244,3 +244,58 @@ test("fixed-cost and DSP programmatic lines are never modelled", { skip }, async
   assert.equal(line?.spendToDate, 321)
   assert.equal(line?.spendMode, "actual")
 })
+
+test("C-171: a package line is not modelled with P14 on, whatever quantity the card or expert grid saved", { skip }, async () => {
+  const { loadDeliverySnapshot } = await import("../loadDeliverySnapshot.js")
+  const { buildProgrammaticLineItemMetrics, normalizeProgrammaticLineItems, mapCombinedRowToDv360 } =
+    await import("../programmatic/programmaticCompute.js")
+  const { DELIVERY_FLAGS_OFF } = await import("../deliveryFlags.js")
+  factRows = [row("sinch001pd1", "2026-10-01", 100_000)]
+  // 3: the quantity a planner types on the card, or the expert grid saves with the switch on. 0: the grid with it off.
+  for (const quantity of [3, 0]) {
+    const lines = [
+      {
+        ...sinchLines.progDisplay[0]!,
+        buy_type: "package",
+        bursts: [{ ...sinchLines.progDisplay[0]!.bursts[0]!, calculatedValue: quantity }],
+      },
+    ]
+    for (const packageNoUnitTarget of [true, false]) {
+      const snap = await loadDeliverySnapshot({
+        mbaNumber: "sinch001",
+        versionNumber: 1,
+        lineItemsByChannel: { progDisplay: lines },
+        feePctsByVersionId: {},
+        modelProgrammaticSpend: true,
+        deliveryFlags: { ...DELIVERY_FLAGS_OFF, packageNoUnitTarget },
+      })
+      const metrics = buildProgrammaticLineItemMetrics(
+        normalizeProgrammaticLineItems(lines),
+        factRows.map((r) => mapCombinedRowToDv360(r as never, new Set(["ad-serving"]))),
+        ["2026-10-01"],
+        "2026-10-01",
+        "progdisplay",
+        undefined,
+        { startISO: "2026-10-01", endISO: "2026-10-01" },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { packageNoUnitTarget },
+      )
+      const line = linesById(snap).get("sinch001pd1")
+      const dashboardSpend = metrics[0]!.actualsDaily.reduce((sum, d) => sum + d.spend, 0)
+      if (packageNoUnitTarget) {
+        assert.equal(metrics[0]!.spendModelledFromPlanRate, false, `qty ${quantity}`)
+        assert.equal(dashboardSpend, 0)
+        assert.equal(line?.spendToDate, 0)
+        assert.notEqual(line?.spendMode, "estimated")
+      } else {
+        // Off: as before (qty 3 caps at planned media on day one; qty 0 rates $0).
+        assert.equal(metrics[0]!.spendModelledFromPlanRate, true, `qty ${quantity}`)
+        assert.equal(dashboardSpend, quantity > 0 ? 8000 : 0)
+        assert.equal(line?.spendToDate, quantity > 0 ? 8000 : 0)
+      }
+    }
+  }
+})
