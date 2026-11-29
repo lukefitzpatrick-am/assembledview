@@ -3,6 +3,9 @@ import { BlobNotFoundError } from "@vercel/blob"
 import { auth0 } from "@/lib/auth0"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
+import { exportAudienceFor, filterWorkbookBufferForAudience } from "@/lib/docs/exportSheetVisibility"
+import { isFeatureOn } from "@/lib/features/server"
+import { MI_SHEET_AUDIENCES } from "@/lib/specs/miWorkbookSheets"
 import { parseMiExportPath } from "@/lib/specs/parseMiExportPath"
 
 export const runtime = "nodejs"
@@ -52,12 +55,27 @@ export async function GET(request: NextRequest) {
     const filename = escapeDispositionFilename(filenameFromPathname(parsed.pathname))
     const contentType = blobResult.blob.contentType || XLSX_CONTENT_TYPE
 
-    return new NextResponse(blobResult.stream, {
+    const headers = {
+      "Content-Type": contentType,
+      "Content-Disposition": `attachment; filename="${filename}"`,
+    }
+    const audience = exportAudienceFor(access)
+    if (
+      audience === "internal" ||
+      !parsed.pathname.toLowerCase().endsWith(".xlsx") ||
+      !(await isFeatureOn("export_sheet_visibility"))
+    ) {
+      return new NextResponse(blobResult.stream, { status: 200, headers })
+    }
+    // S15 / C-411: a client gets only the MI sheets in the MI map.
+    const filtered = await filterWorkbookBufferForAudience(
+      Buffer.from(await new Response(blobResult.stream).arrayBuffer()),
+      audience,
+      MI_SHEET_AUDIENCES,
+    )
+    return new NextResponse(new Uint8Array(filtered), {
       status: 200,
-      headers: {
-        "Content-Type": contentType,
-        "Content-Disposition": `attachment; filename="${filename}"`,
-      },
+      headers: { ...headers, "Content-Length": String(filtered.byteLength) },
     })
   } catch (error) {
     if (error instanceof BlobNotFoundError) {

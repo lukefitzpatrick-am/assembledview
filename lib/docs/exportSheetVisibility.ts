@@ -10,7 +10,9 @@ import { AA_INSERTIONS_SHEET, AA_SUPPLIER_SHEET } from "@/lib/docs/aaWorkbookShe
 
 export type ExportAudience = "internal" | "supplier" | "client"
 
-const SHEET_AUDIENCES: Readonly<Record<string, readonly ExportAudience[]>> = {
+export type SheetAudienceMap = Readonly<Record<string, readonly ExportAudience[]>>
+
+const SHEET_AUDIENCES: SheetAudienceMap = {
   "Media Plan": ["internal", "supplier", "client"],
   "Campaign KPIs": ["internal", "client"],
   [AA_SUPPLIER_SHEET]: ["internal", "supplier"],
@@ -19,9 +21,9 @@ const SHEET_AUDIENCES: Readonly<Record<string, readonly ExportAudience[]>> = {
   Summary: ["internal", "supplier"],
 }
 
-function sheetVisibleTo(sheetName: string, audience: ExportAudience): boolean {
+function sheetVisibleTo(sheetName: string, audience: ExportAudience, map: SheetAudienceMap): boolean {
   if (audience === "internal") return true
-  return SHEET_AUDIENCES[sheetName]?.includes(audience) ?? false
+  return map[sheetName]?.includes(audience) ?? false
 }
 
 /** Sheet name of `'Sheet name'!$A$1` or `Sheet!A1`. */
@@ -41,15 +43,20 @@ export function exportAudienceFor(access: { isAdmin?: boolean }): ExportAudience
   return access.isAdmin === true ? "internal" : "client"
 }
 
-/** The workbook with only the sheets `audience` may see. Throws when none is left. */
+/**
+ * The workbook with only the sheets `audience` may see. Throws when none is left.
+ * `sheetAudiences` replaces the shared map for one workbook family (MI exports),
+ * so its generic sheet names never become visible in other workbooks.
+ */
 export async function filterWorkbookBufferForAudience(
   buffer: Buffer,
   audience: ExportAudience,
+  sheetAudiences: SheetAudienceMap = SHEET_AUDIENCES,
 ): Promise<Buffer> {
   if (audience === "internal") return buffer
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(buffer as unknown as ArrayBuffer)
-  const hidden = workbook.worksheets.filter((ws) => !sheetVisibleTo(ws.name, audience))
+  const hidden = workbook.worksheets.filter((ws) => !sheetVisibleTo(ws.name, audience, sheetAudiences))
   if (hidden.length === 0) return buffer
   if (hidden.length === workbook.worksheets.length) {
     throw new Error(`No sheet in this workbook is visible to the ${audience} audience`)

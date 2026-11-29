@@ -4,17 +4,13 @@ import { BRAND, hexToArgb, readableTextOn } from "@/lib/brand"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { excelFont, fillForHex, LINE_BORDER, stampAptos } from "@/lib/excel/brandSheet"
 import { loadTemplateStructure } from "./library.js"
+import { MI_COVER_SHEET, MI_TAB_ORDER } from "./miWorkbookSheets.js"
 import type {
   MiAnswer,
   MiOpenQuestion,
   MiResolveResult,
   MiResolvedSpec,
 } from "./resolve.js"
-
-const TAB_ORDER = [
-  "Search", "Social", "Programmatic", "Direct Digital", "YouTube", "BVOD",
-  "Audio", "OOH", "Print", "Cinema", "Television",
-]
 
 const NEEDS_SPEC = "NEEDS_SPEC"
 
@@ -187,7 +183,7 @@ function styleCell(cell: ExcelJS.Cell, section: MiSection, banded: boolean): voi
 }
 
 function writeCoverSheet(workbook: ExcelJS.Workbook, campaign: MiWorkbookCampaign): void {
-  const sheet = workbook.addWorksheet("Cover")
+  const sheet = workbook.addWorksheet(MI_COVER_SHEET)
   sheet.getColumn(1).width = 28
   sheet.getColumn(2).width = 72
   sheet.mergeCells("A1:B1")
@@ -326,7 +322,7 @@ export async function buildMiWorkbook(input: MiWorkbookInput): Promise<{
       .map(stubForQuestion),
   ]
   let gapCount = 0
-  for (const container of TAB_ORDER) {
+  for (const container of MI_TAB_ORDER) {
     const tabRows = rows.filter((row) => row.container_category === container)
     if (tabRows.length > 0) gapCount += writeContainerSheet(workbook, container, tabRows, input)
   }
