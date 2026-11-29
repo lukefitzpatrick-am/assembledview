@@ -1,8 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
-import { Globe, HelpCircle, Search } from "lucide-react"
+import { usePathname, useRouter } from "next/navigation"
+import { Globe, HelpCircle, ListPlus, Search } from "lucide-react"
 
 import { useAuthContext } from "@/contexts/AuthContext"
 import {
@@ -27,6 +27,28 @@ import {
 import { ROUTE_ICON_MAP } from "@/lib/nav/routeIcons"
 import type { AdminWebReportListRow } from "@/lib/webReport/admin/list"
 import { webSearchPaletteEntries } from "@/lib/webReport/admin/search"
+import { clientFeatureOn } from "@/lib/features/client"
+import { buildTasksComposeHref, mbaFromPath } from "@/lib/codex/composeLink"
+import { codexGet } from "@/lib/codex/readFetch"
+
+type PageTaskContext = { mbaNumber: string; clientId: number; campaignName: string | null }
+
+/**
+ * Codex capture (roadmap phase 1): on a page about one MBA, the MBA, its
+ * client and campaign for the "New task" prefill; null elsewhere or when the
+ * lookup fails (the plain "New task" still works).
+ */
+async function loadPageTaskContext(mba: string): Promise<PageTaskContext | null> {
+  try {
+    const res = await codexGet(`mba-client?mba=${encodeURIComponent(mba)}`, { cache: "no-store" })
+    if (!res.ok) return null
+    const body = (await res.json()) as { mba_number?: string | null; client_id?: number | null; campaign_name?: string | null }
+    if (!body.mba_number || typeof body.client_id !== "number") return null
+    return { mbaNumber: body.mba_number, clientId: body.client_id, campaignName: body.campaign_name ?? null }
+  } catch {
+    return null
+  }
+}
 
 const RECENTS_STORAGE_KEY = "avmediaplan.commandPalette.recents"
 const MAX_RECENTS = 10
@@ -126,7 +148,12 @@ export function CommandPaletteTrigger({ className }: { className?: string }) {
 
 export function CommandPalette() {
   const router = useRouter()
+  const pathname = usePathname()
   const { isAdmin, userClient, isLoading } = useAuthContext()
+  // Capture needs the compose link (codex_contained_writes, which needs codex_v2).
+  const captureOn = isAdmin && clientFeatureOn("codex_contained_writes")
+  const pageMba = captureOn ? mbaFromPath(pathname) : null
+  const [taskContext, setTaskContext] = React.useState<PageTaskContext | null>(null)
   const [open, setOpen] = React.useState(false)
   const [cheatOpen, setCheatOpen] = React.useState(false)
   const [recents, setRecents] = React.useState<RecentEntry[]>([])
@@ -160,6 +187,20 @@ export function CommandPalette() {
       window.removeEventListener("av:open-command-palette", onOpen)
     }
   }, [])
+
+  React.useEffect(() => {
+    if (!open || !pageMba) {
+      setTaskContext(null)
+      return
+    }
+    let cancelled = false
+    void loadPageTaskContext(pageMba).then((ctx) => {
+      if (!cancelled) setTaskContext(ctx)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [open, pageMba])
 
   React.useEffect(() => {
     if (open) {
@@ -201,6 +242,15 @@ export function CommandPalette() {
   const navigate = React.useCallback(
     (href: string, title: string) => {
       recordRecent(href, title)
+      setOpen(false)
+      router.push(href)
+    },
+    [router]
+  )
+
+  /** A compose link opens once; it is not kept in Recent. */
+  const compose = React.useCallback(
+    (href: string) => {
       setOpen(false)
       router.push(href)
     },
@@ -266,6 +316,33 @@ export function CommandPalette() {
             <CommandEmpty>
               {isLoading ? "Loading…" : "No results found."}
             </CommandEmpty>
+
+            {captureOn && (
+              <CommandGroup heading="Create">
+                {taskContext && (
+                  <CommandItem
+                    value={`new task ${taskContext.mbaNumber} ${taskContext.campaignName ?? ""}`}
+                    onSelect={() =>
+                      compose(
+                        buildTasksComposeHref({
+                          compose: "task",
+                          clientId: taskContext.clientId,
+                          mbaNumber: taskContext.mbaNumber,
+                        }),
+                      )
+                    }
+                  >
+                    <ListPlus className="mr-2 h-4 w-4" aria-hidden />
+                    New task for {taskContext.mbaNumber}
+                    {taskContext.campaignName ? ` · ${taskContext.campaignName}` : ""}
+                  </CommandItem>
+                )}
+                <CommandItem value="new task create" onSelect={() => compose(buildTasksComposeHref({ compose: "task" }))}>
+                  <ListPlus className="mr-2 h-4 w-4" aria-hidden />
+                  New task
+                </CommandItem>
+              </CommandGroup>
+            )}
 
             {recents.length > 0 && (
               <CommandGroup heading="Recent">
