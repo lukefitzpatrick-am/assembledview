@@ -19,6 +19,8 @@ const read = (rel: string) => readFileSync(join(MART, rel), "utf8")
 const DAY_VIEW = "views/vw_platform_spend_line_day.sql"
 const MONTH_VIEW = "views/vw_platform_spend_line_month.sql"
 const MIGRATION = "migrations/2026-11-10_FC9_platform_spend_line_day_ACCOUNTADMIN.sql"
+/** The view file's text was last deployed by NR2 (C-459); FC9 holds the earlier text. */
+const LATEST = "migrations/2026-11-29_NR2_line_id_lookup_ACCOUNTADMIN.sql"
 
 function createBlock(sql: string, view: string): string {
   const start = sql.indexOf(`CREATE OR REPLACE VIEW ASSEMBLEDVIEW.MART.${view}`)
@@ -37,9 +39,9 @@ function sharedBody(sql: string): string {
 }
 
 describe("VW_PLATFORM_SPEND_LINE_DAY (FC9)", () => {
-  it("the migration holds the same view text as the views file", () => {
+  it("the latest migration (NR2) holds the same view text as the views file", () => {
     assert.equal(
-      createBlock(read(MIGRATION), "VW_PLATFORM_SPEND_LINE_DAY"),
+      createBlock(read(LATEST), "VW_PLATFORM_SPEND_LINE_DAY"),
       createBlock(read(DAY_VIEW), "VW_PLATFORM_SPEND_LINE_DAY"),
     )
   })

@@ -10,6 +10,9 @@
 -- rows, 68 keys on 2026-11-09) the result is unchanged. Deploy:
 -- migrations/2026-11-09_LM1_platform_spend_label_map_one_row_ACCOUNTADMIN.sql
 -- (same text, with checks). Until Luke runs it, live is the FCM1 body.
+-- 2026-11-29 NR2 (C-459, not applied): the DV360 line id is looked up against
+-- published ids, whole name segments only, any MBA length. Deploy:
+-- migrations/2026-11-29_NR2_line_id_lookup_ACCOUNTADMIN.sql (same text).
 USE SCHEMA ASSEMBLEDVIEW.MART;
 
 CREATE OR REPLACE VIEW ASSEMBLEDVIEW.MART.VW_PLATFORM_SPEND_LINE_MONTH COPY GRANTS (
@@ -32,11 +35,14 @@ WITH dv360 AS (
       ELSE 'Programmatic - DV360'
     END AS channel,
     date::date AS date_day,
+    LOWER(TRIM(line_item)) AS nm,
+    -- Used only when no published id is in the name (NR2): old style, then any MBA
+    -- length + line code + number as a whole segment, else the platform key.
     LOWER(TRIM(COALESCE(
       NULLIF(REGEXP_SUBSTR(UPPER(line_item), '[A-Z]{3}AU[0-9]{3,}[A-Z0-9]+'), ''),
-      NULLIF(REGEXP_SUBSTR(LOWER(line_item), '[a-z]{3,6}[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+'), ''),
+      NULLIF(REGEXP_SUBSTR(LOWER(line_item), '(^|[^a-z0-9])([a-z][a-z0-9]*[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+)($|[^a-z0-9])', 1, 1, 'e', 2), ''),
       MD5(LOWER(TRIM(COALESCE(advertiser, ''))) || '|' || LOWER(TRIM(COALESCE(insertion_order, ''))) || '|' || LOWER(TRIM(COALESCE(line_item, ''))))
-    ))) AS line_item_id,
+    ))) AS fallback_line_item_id,
     MD5(LOWER(TRIM(COALESCE(advertiser, ''))) || '|' || LOWER(TRIM(COALESCE(insertion_order, ''))) || '|' || LOWER(TRIM(COALESCE(line_item, '')))) AS platform_line_item_id,
     COALESCE(cost_adv_currency, 0)::float AS amount_spent,
     COALESCE(total_media_cost_advertiser_currency, 0)::float AS media_cost,
@@ -44,10 +50,30 @@ WITH dv360 AS (
   FROM ASSEMBLEDVIEW.GOOGLE_DISPLAY_AND_VIDEO_360.DV_360_PACING
   WHERE date IS NOT NULL
 ),
+-- NR2 (C-459): the plan line id a name carries, looked up against published ids.
+-- Whole segments only (split on anything but a-z and 0-9); exactly one published
+-- segment wins, two different ones (n > 1) is ambiguous and stays unmatched.
+-- Same rule as lib/mediaplan/lineIdInName.ts and VW_PACING_DV360.
+published_ids AS (
+  SELECT DISTINCT LOWER(TRIM(line_item_id)) AS id FROM ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT
+),
+name_seg AS (
+  SELECT n.nm, t.value::string AS seg
+  FROM (SELECT DISTINCT nm FROM dv360 WHERE nm IS NOT NULL) n,
+       LATERAL SPLIT_TO_TABLE(REGEXP_REPLACE(n.nm, '[^a-z0-9]+', ' '), ' ') t
+),
+name_hit AS (
+  SELECT g.nm, COUNT(DISTINCT p.id) AS n, MIN(p.id) AS id
+  FROM name_seg g
+  JOIN published_ids p ON p.id = g.seg
+  GROUP BY g.nm
+),
 prog AS (
-  SELECT channel, date_day, 'DV360' AS source, platform_line_item_id, line_item_id,
-         amount_spent, media_cost, impressions
-  FROM dv360
+  SELECT d.channel, d.date_day, 'DV360' AS source, d.platform_line_item_id,
+         CASE WHEN h.n = 1 THEN h.id WHEN h.n > 1 THEN d.platform_line_item_id ELSE d.fallback_line_item_id END AS line_item_id,
+         d.amount_spent, d.media_cost, d.impressions
+  FROM dv360 d
+  LEFT JOIN name_hit h ON h.nm = d.nm
   UNION ALL
   SELECT channel, date_day, 'Taboola', LOWER(TRIM(entity_id::string)), line_item_id,
          COALESCE(amount_spent, 0)::float, NULL, COALESCE(impressions, 0)::number

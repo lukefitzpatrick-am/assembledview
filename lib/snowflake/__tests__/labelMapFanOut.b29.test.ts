@@ -322,9 +322,9 @@ describe("LINE_ITEM_LABEL_MAP readers keep one row per key (C-180)", () => {
     }
   })
 
-  it("the LM1 migration holds the same view text as the views file", () => {
+  it("the latest month view migration (NR2, after LM1) holds the same view text as the views file", () => {
     const view = read("views/vw_platform_spend_line_month.sql")
-    const lm1 = read("migrations/2026-11-09_LM1_platform_spend_label_map_one_row_ACCOUNTADMIN.sql")
+    const lm1 = read("migrations/2026-11-29_NR2_line_id_lookup_ACCOUNTADMIN.sql")
     assert.equal(createBlock(lm1, "VW_PLATFORM_SPEND_LINE_MONTH"), createBlock(view, "VW_PLATFORM_SPEND_LINE_MONTH"))
   })
 

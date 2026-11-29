@@ -10,6 +10,9 @@
 -- impressions are now VISIBLE_IMPRESSIONS (viewable), not IMPRESSIONS, at Luke's
 -- request. The live body matches this file apart from the comments in the
 -- line id block, which the live text does not carry.
+-- 2026-11-29 NR2 (C-459): the line id is looked up against published ids,
+-- whole name segments only, any MBA length (same rule as vw_pacing_dv360.sql).
+-- AUTHOR ONLY: run migrations/2026-11-29_NR2_line_id_lookup_ACCOUNTADMIN.sql.
 USE SCHEMA ASSEMBLEDVIEW.MART;
 
 CREATE OR REPLACE VIEW VW_PACING_TABOOLA COPY GRANTS (
@@ -45,19 +48,43 @@ daily AS (
   FROM ASSEMBLEDVIEW.TABOOLA.PLATFORM_REPORT P
   WHERE P.DATE IS NOT NULL AND P.CAMPAIGN_ID IS NOT NULL
   GROUP BY 1, 2
+),
+-- NR2 (C-459): the plan line id a name carries, looked up against published ids.
+-- Whole segments only (split on anything but a-z and 0-9); exactly one published
+-- segment wins, two different ones (n > 1) is ambiguous and stays unmatched.
+-- Same rule as lib/mediaplan/lineIdInName.ts.
+published_ids AS (
+  SELECT DISTINCT LOWER(TRIM(LINE_ITEM_ID)) AS id FROM ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT
+),
+name_seg AS (
+  SELECT n.nm, t.VALUE::string AS seg
+  FROM (SELECT DISTINCT LOWER(TRIM(NAME)) AS nm FROM camp WHERE NAME IS NOT NULL) n,
+       LATERAL SPLIT_TO_TABLE(REGEXP_REPLACE(n.nm, '[^a-z0-9]+', ' '), ' ') t
+),
+name_hit AS (
+  SELECT g.nm, COUNT(DISTINCT p.id) AS n, MIN(p.id) AS id
+  FROM name_seg g
+  JOIN published_ids p ON p.id = g.seg
+  GROUP BY g.nm
 )
 SELECT
   'Programmatic - Display' AS channel,
   d.date_day,
   COALESCE(c.NAME, d.CAMPAIGN_ID::varchar) AS line_item_name,
-  LOWER(TRIM(COALESCE(
-    -- 1. old style: three letters, AU, digits, code (BICAU002PD1)
-    NULLIF(REGEXP_SUBSTR(COALESCE(c.NAME, ''), '[A-Z]{3}AU[0-9]{3,}[A-Z0-9]+'), ''),
-    -- 2. new style: MBA (3 to 6 letters + 3 digits) + line code + number (hartm001PD3)
-    NULLIF(REGEXP_SUBSTR(LOWER(COALESCE(c.NAME, '')), '[a-z]{3,6}[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+'), ''),
-    -- 3. else the campaign id
-    d.CAMPAIGN_ID::varchar
-  ))) AS line_item_id,
+  LOWER(TRIM(CASE
+    -- 1. one published line id among the name's segments (NR2)
+    WHEN h.n = 1 THEN h.id
+    -- 2. two or more: ambiguous, the campaign id (unmatched, never a guess)
+    WHEN h.n > 1 THEN d.CAMPAIGN_ID::varchar
+    ELSE COALESCE(
+      -- 3. none published: old style (BICAU002PD1), then any MBA length + line code
+      --    + number as a whole segment, so the Unmapped list can name it
+      NULLIF(REGEXP_SUBSTR(COALESCE(c.NAME, ''), '[A-Z]{3}AU[0-9]{3,}[A-Z0-9]+'), ''),
+      NULLIF(REGEXP_SUBSTR(LOWER(COALESCE(c.NAME, '')), '(^|[^a-z0-9])([a-z][a-z0-9]*[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+)($|[^a-z0-9])', 1, 1, 'e', 2), ''),
+      -- 4. else the campaign id
+      d.CAMPAIGN_ID::varchar
+    )
+  END)) AS line_item_id,
   COALESCE(c.NAME, d.CAMPAIGN_ID::varchar) AS entity_name,
   LOWER(TRIM(d.CAMPAIGN_ID::varchar)) AS entity_id,
   COALESCE(c.BRANDING_TEXT, c.NAME, d.CAMPAIGN_ID::varchar) AS campaign_name,
@@ -69,7 +96,8 @@ SELECT
   d.max_fivetran_synced_at,
   CURRENT_TIMESTAMP() AS updated_at
 FROM daily d
-LEFT JOIN camp c ON c.ID = d.CAMPAIGN_ID;
+LEFT JOIN camp c ON c.ID = d.CAMPAIGN_ID
+LEFT JOIN name_hit h ON h.nm = LOWER(TRIM(c.NAME));
 
 GRANT SELECT ON VIEW ASSEMBLEDVIEW.MART.VW_PACING_TABOOLA TO ROLE CLAUDE_RW;
 
