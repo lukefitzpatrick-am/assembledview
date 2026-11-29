@@ -77,6 +77,12 @@ export type AssembleCampaignPacingRowsInput = {
   feePctsByVersionId?: FeePctsByVersionId
   /** `one_net_media` (M1), read once by the builder. Unset reads the browser switch snapshot (off on the server). */
   oneNetMedia?: boolean
+  /**
+   * `pacing_paced_lines_basis` (S8, Luke: paced lines only). Campaign expected
+   * and budget count only the channels that report spend, the same scope as
+   * delivered; the plan budget moves to `planBudget`. Unset is off.
+   */
+  pacedLinesBasis?: boolean
 }
 
 type DraftChannel = {
@@ -1043,14 +1049,33 @@ export function assembleCampaignPacingRows(input: AssembleCampaignPacingRowsInpu
     const daysElapsed = computeDaysPassed(draft.startDate, draft.endDate, countTo)
     const daysLeft = computeDaysRemaining(draft.startDate, draft.endDate, countTo)
     const timePct = daysTotal > 0 ? (daysElapsed / daysTotal) * 100 : 0
-    const expectedToDate = expectedForCampaign(pacedSchedule, draft.startDate, draft.endDate, countTo)
+    const campaignExpected = expectedForCampaign(pacedSchedule, draft.startDate, draft.endDate, countTo)
 
     const channelList = [...draft.channels.values()]
     const spendBudget = channelList
       .filter((ch) => ch.contributesSpend)
       .reduce((sum, ch) => sum + ch.budget, 0)
-    const budget =
+    const planBudget =
       schedule?.campaignBudget && schedule.campaignBudget > 0 ? schedule.campaignBudget : spendBudget
+    const pacedBasis = input.pacedLinesBasis === true
+    const budget = pacedBasis ? spendBudget : planBudget
+    const expectedByChannel = channelExpectedDollars(
+      channelList,
+      pacedSchedule,
+      draft.startDate,
+      draft.endDate,
+      countTo,
+      campaignExpected,
+      spendBudget,
+    )
+    // S8: expected over the channels that report spend, the same scope as delivered.
+    const expectedToDate = pacedBasis
+      ? fromCents(
+          channelList
+            .filter((ch) => ch.contributesSpend)
+            .reduce((sum, ch) => sum + toCents(expectedByChannel.get(ch.channelKey) ?? 0), 0),
+        )
+      : campaignExpected
     const spendToDate = channelList
       .filter((ch) => ch.contributesSpend)
       .reduce((sum, ch) => sum + ch.spendToDate, 0)
@@ -1070,15 +1095,6 @@ export function assembleCampaignPacingRows(input: AssembleCampaignPacingRowsInpu
     const kpiTotal = channelList.reduce((sum, ch) => sum + ch.kpiTotal, 0)
     const kpiTracked = channelList.reduce((sum, ch) => sum + ch.kpiTracked, 0)
 
-    const expectedByChannel = channelExpectedDollars(
-      channelList,
-      pacedSchedule,
-      draft.startDate,
-      draft.endDate,
-      countTo,
-      expectedToDate,
-      spendBudget,
-    )
     const assumedByChannel = assumedDollarsByChannel(assumedLines, countTo)
     const channels: ChannelPacingRow[] = channelList.map((ch) => {
       const channelExpected = expectedByChannel.get(ch.channelKey) ?? 0
@@ -1159,6 +1175,7 @@ export function assembleCampaignPacingRows(input: AssembleCampaignPacingRowsInpu
       dailyRatePlan,
       kpi: kpiTotal > 0 ? { tracked: kpiTracked, total: kpiTotal } : null,
       moneyAtRisk: Math.abs(expectedToDate - spendToDate),
+      ...(pacedBasis ? { planBudget } : {}),
       why: "",
       channels,
       ...(stampCountTo ? { countToDate: countTo } : {}),

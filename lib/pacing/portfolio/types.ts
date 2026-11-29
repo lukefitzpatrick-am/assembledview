@@ -39,7 +39,10 @@ export type CampaignPacingRow = {
   daysTotal: number
   daysLeft: number
   timePct: number
+  /** With `pacing_paced_lines_basis` (S8): the budget of the channels that report spend; else the plan budget. */
   budget: number
+  /** S8: the plan budget, set only when `budget` is the paced budget. */
+  planBudget?: number
   spendToDate: number
   expectedToDate: number
   spendPct: number

@@ -284,6 +284,7 @@ export async function buildCampaignPacingRows(
     schedulesByMba: schedulesByMbaFromVersions(versions, assumedByVersion, notTrackedByVersion),
     feePctsByVersionId,
     oneNetMedia,
+    pacedLinesBasis: flags.pacedLinesBasis,
   })
   return {
     rows,

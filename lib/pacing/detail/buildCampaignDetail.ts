@@ -333,6 +333,7 @@ export async function buildCampaignDetail(
     schedulesByMba,
     feePctsByVersionId,
     oneNetMedia,
+    pacedLinesBasis: flags.pacedLinesBasis,
   })
   const freshRow = assembled.find((item) => normMba(item.mbaNumber) === mbaKey) ?? null
   const lines = reconcileDetailLines(builtLines, freshRow?.channels, countTo)

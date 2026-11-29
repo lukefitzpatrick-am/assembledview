@@ -62,6 +62,7 @@ describe("pacingTrackingOverride", () => {
     const def = FEATURE_DEFINITIONS.find((d) => d.key === "pacing_reads_tracking_type")
     assert.ok(def)
     assert.equal(def.defaultOn, false)
+    assert.equal(FEATURE_DEFINITIONS.find((d) => d.key === "pacing_paced_lines_basis")?.defaultOn, false)
   })
 })
 

@@ -32,12 +32,14 @@ export async function readDeliveryFlags(read: Reader = (key) => isFeatureOn(key)
       fixedCostFromDate,
       oneNetMedia,
       pacingReadsTrackingType,
+      pacedLinesBasis,
     ] = await Promise.all([
       read("expert_package_quantity"),
       read("fixed_cost_report_net"),
       read("fixed_cost_from_date"),
       read("one_net_media"),
       read("pacing_reads_tracking_type"),
+      read("pacing_paced_lines_basis"),
     ])
     return {
       packageNoUnitTarget,
@@ -45,6 +47,7 @@ export async function readDeliveryFlags(read: Reader = (key) => isFeatureOn(key)
       fixedCostFromDate,
       oneNetMedia,
       pacingReadsTrackingType,
+      pacedLinesBasis,
     }
   } catch (err) {
     console.warn("[delivery] switch read failed; using defaults (off)", err)
