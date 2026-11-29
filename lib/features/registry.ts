@@ -432,6 +432,19 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "billing_send_approved_lines",
+    requiresMarker: "0126_finance_billing_approved_lines",
+    label: "Send the approved lines to accounts",
+    description:
+      "Send to accounts sends what was approved, not what the plan says now (C-403 option A). On: an approved invoice goes out at its approved amount with the lines stored at approval, and the CSV and workbook show those lines. An invoice approved before migration 0126 has no stored lines: it goes out with today's lines when its plan has not changed since approval, and is left out and listed for re-approval when it has. An invoice whose lines do not add up to the approved amount is also left out and listed. The above plan hold checks the amount sent. Needs migration 0126 (finance_billing_records.approved_lines): until it runs this switch reads off and can't be turned on. Off: Send to accounts sends the plan's amount and lines now, as before.",
+    area: "finance",
+    defaultOn: false,
+    clientVisible: false,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "export_sheet_visibility",
     label: "Export sheets by audience",
     description:

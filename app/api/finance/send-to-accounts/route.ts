@@ -72,6 +72,7 @@ export async function GET(request: NextRequest) {
       ...previewAccountsPack(month, loaded.rows),
       ...(loaded.held.length ? { held: loaded.held } : {}),
       ...(loaded.inXero.length ? { inXero: loaded.inXero } : {}),
+      ...(loaded.reapprove.length ? { reapprove: loaded.reapprove } : {}),
     })
   } catch (error) {
     console.error("GET /api/finance/send-to-accounts:", error)

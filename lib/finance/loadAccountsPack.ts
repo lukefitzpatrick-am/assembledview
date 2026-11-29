@@ -1,6 +1,9 @@
 import "server-only"
 
+import { sql } from "drizzle-orm"
+
 import { getDb, schema } from "@/db"
+import { applyApprovedLines, type PackReapprove } from "@/lib/finance/approvedPackLines"
 import {
   enrichFinanceExcelClientMetaFromApiRow,
   type FinanceExcelClientMeta,
@@ -16,6 +19,7 @@ import {
   type PackInXero,
 } from "@/lib/finance/sendToAccounts"
 import type { BillingRecord } from "@/lib/types/financeBilling"
+import { rowsOf } from "@/lib/xero/dbRows"
 
 export type LoadedAccountsPack = {
   rows: AccountsPackRow[]
@@ -23,6 +27,8 @@ export type LoadedAccountsPack = {
   held: AbovePlanHold[]
   /** C-402: approved rows already matched to a live Xero invoice. Never in `rows`. */
   inXero: PackInXero[]
+  /** C-403: approved rows that must be approved again before they can go. Never in `rows`. */
+  reapprove: PackReapprove[]
   records: BillingRecord[]
   metaByClientId: Map<number, FinanceExcelClientMeta>
 }
@@ -57,15 +63,25 @@ export async function loadAccountsPack(
     if (link.clientId != null) linkedClientIds.add(Number(link.clientId))
   }
 
-  const { rows: packRows, inXero } = await leaveOutRowsInXero(
+  const { rows: xeroRows, inXero } = await leaveOutRowsInXero(
     db,
     packRowsFromBillingRecords(loaded.records, month, { linkedClientIds, legalNameByClientId }),
   )
+  // C-403: send the approved amount and the lines stored at approval.
+  const approved = (await isFeatureOn("billing_send_approved_lines"))
+    ? applyApprovedLines({
+        rows: xeroRows,
+        records: loaded.records,
+        storedById: await loadApprovedLines(db, xeroRows),
+      })
+    : { rows: xeroRows, records: loaded.records, reapprove: [] }
+  const packRows = approved.rows
   // S14: the one choke point to Xero. Preview and send both read the pack from here.
+  // The hold reads the amount sent (`row.total`).
   const { rows, held } = (await isFeatureOn("billing_above_plan_hold"))
     ? await splitAbovePlanHolds(db, {
         rows: packRows,
-        records: loaded.records,
+        records: approved.records,
         versions: loaded.versions,
         attributeByClientMonth: await isFeatureOn("billed_xero_by_client_month"),
       })
@@ -75,7 +91,22 @@ export async function loadAccountsPack(
     rows,
     held,
     inXero,
-    records: loaded.records.filter((record) => keys.has(record.invoice_key?.trim() ?? "")),
+    reapprove: approved.reapprove,
+    records: approved.records.filter((record) => keys.has(record.invoice_key?.trim() ?? "")),
     metaByClientId,
   }
+}
+
+/** Only with `billing_send_approved_lines` on, which needs marker 0126 (the column exists). */
+async function loadApprovedLines(
+  db: ReturnType<typeof getDb>,
+  rows: AccountsPackRow[],
+): Promise<Map<number, unknown>> {
+  if (rows.length === 0) return new Map()
+  const stored = rowsOf<{ id: string | number; approved_lines: unknown }>(
+    await db.execute(sql`
+      SELECT id, approved_lines FROM finance_billing_records
+      WHERE id IN (${sql.join(rows.map((row) => sql`${row.persistedId}`), sql`, `)})`),
+  )
+  return new Map(stored.map((r) => [Number(r.id), r.approved_lines]))
 }

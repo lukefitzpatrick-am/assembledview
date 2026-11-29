@@ -21,7 +21,7 @@ if (typeof mock.module === "function") {
   await mock.module("@/lib/auth/getCurrentUser", { namedExports: { getCurrentUser: async () => null } })
   await mock.module("@/lib/finance/loadAccountsPack", {
     namedExports: {
-      loadAccountsPack: async () => ({ rows: [], held, inXero: [], records: [], metaByClientId: new Map() }),
+      loadAccountsPack: async () => ({ rows: [], held, inXero: [], reapprove: [], records: [], metaByClientId: new Map() }),
     },
   })
 }
@@ -45,6 +45,7 @@ test("nothing held: the preview has no `held` key", { skip }, async () => {
   held = []
   const body = await preview()
   assert.equal("held" in body, false)
+  assert.equal("reapprove" in body, false)
   assert.equal(body.fy, 2026)
 })
 

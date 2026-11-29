@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { formatAUD } from "@/lib/format/money"
 import type { AbovePlanHold } from "@/lib/finance/abovePlan"
+import { PACK_REAPPROVE_LABEL, type PackReapprove } from "@/lib/finance/approvedPackLines"
 import type { AccountsPackPreview, PackInXero } from "@/lib/finance/sendToAccounts"
 import { fromCents } from "@/lib/money"
 
@@ -35,7 +36,7 @@ const TYPE_LABEL: Record<string, string> = {
   retainer: "Retainers",
 }
 
-type PackPreview = AccountsPackPreview & { held?: AbovePlanHold[]; inXero?: PackInXero[] }
+type PackPreview = AccountsPackPreview & { held?: AbovePlanHold[]; inXero?: PackInXero[]; reapprove?: PackReapprove[] }
 
 const REASON_MAX = 2000
 
@@ -225,6 +226,23 @@ export function SendToAccountsButton({ fy, month, monthLabel, disabled, onSent }
                   <ul className="max-h-64 space-y-2 overflow-y-auto text-sm">
                     {preview.held.map((hold) => (
                       <HeldAbovePlanItem key={hold.invoiceKey} hold={hold} month={month} onReleased={() => void loadPreview()} />
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+              {preview.reapprove?.length ? (
+                <section aria-labelledby="needs-reapproval" className="space-y-1">
+                  <h3 id="needs-reapproval" className="text-sm font-medium text-status-critical-fg">
+                    Needs approving again · {preview.reapprove.length} not in this pack
+                  </h3>
+                  <ul className="max-h-40 space-y-0.5 overflow-y-auto text-[12px] text-muted-foreground">
+                    {preview.reapprove.map((row) => (
+                      <li key={row.invoiceKey} className="num">
+                        {row.clientName || "Client"}
+                        {row.mbaNumber ? ` (${row.mbaNumber})` : ""} · approved{" "}
+                        {row.approvedTotal == null ? "no amount" : formatAUD(row.approvedTotal)} · plan now{" "}
+                        {formatAUD(row.total)} · {PACK_REAPPROVE_LABEL[row.reason]}
+                      </li>
                     ))}
                   </ul>
                 </section>
