@@ -592,3 +592,26 @@ test("S15: export_sheet_visibility, aa_client_pays_lines and billing_partner_pac
   assert.match(featureDefinition("billing_partner_pack_job")!.description, /17:00 AEDT \(16:00 AEST\)/)
   assert.match(featureDefinition("billing_partner_pack_job")!.description, /never emails AA/)
 })
+
+test("C-434: fireflies_anchor_name_words is off by default, a server-only clients switch admins toggle, no env, no marker, owned by Luke", async () => {
+  const key = "fireflies_anchor_name_words"
+  const def = featureDefinition(key)!
+  assert.ok(def)
+  assert.equal(def.defaultOn, false)
+  assert.equal(def.envName, undefined)
+  assert.equal(def.source, "switch")
+  assert.equal(def.toggleRole, "admin")
+  assert.equal(def.area, "clients")
+  assert.equal(def.clientVisible, false)
+  assert.equal(def.requires, undefined)
+  assert.equal(def.requiresMarker, undefined)
+  assert.equal(def.owner, "Luke")
+  try {
+    setFeatureRowReaderForTests(async () => new Map())
+    assert.equal(await isFeatureOn(key, {}), false)
+    setFeatureRowReaderForTests(async () => new Map([[key, row(key, true)]]))
+    assert.equal(await isFeatureOn(key, {}), true)
+  } finally {
+    setFeatureRowReaderForTests(null)
+  }
+})

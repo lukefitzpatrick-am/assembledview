@@ -19,6 +19,7 @@ import { clientAliasRefusal, parseClientNameAliases } from "@/lib/clients/client
 import { rowsOf } from "@/lib/xero/dbRows"
 
 import { buildTitleClientIndex } from "@/lib/fireflies/titleClients"
+import { isFeatureOn } from "@/lib/features/server"
 import { parseMbaNumberFromLineItemId } from "@/lib/mediaplan/lineItemIds"
 import { labelMapJoinSql, labelMapOneCteSql, resolvedLineIdSql } from "@/lib/pacing/admin/unmappedPlacements"
 
@@ -45,6 +46,8 @@ async function otherClientPhrases(db: Exec, clientId: number, group: string): Pr
       aliases: parseClientNameAliases(r.aliases),
       isAnchor: Boolean(r.anchor),
     })),
+    // C-434: the same phrases Fireflies matches on, so the switch moves both.
+    { anchorNameWords: await isFeatureOn("fireflies_anchor_name_words") },
   ).flatMap((entry) => entry.phrases)
 }
 
