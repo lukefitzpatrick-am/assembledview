@@ -109,7 +109,7 @@ Template/skill files resolve via `process.cwd()` — serverless bundle tracing m
 
 ## Excel/export gotchas (verified, recurring)
 
-- Excel Column N "Gross Media" contains **net** (C-1); no per-line fee column; export reads `calculateAssembledFee()` totals verbatim, never recomputes per line.
+- Excel Column N is labelled "Net Media" and holds net `mediaAmount` (C-1); no per-line fee column; export reads `calculateAssembledFee()` totals verbatim, never recomputes per line.
 - OOH Buy Type on Excel is the **line** (`excelBuyTypeFromLine`); do not read `bursts[].buyType` (stamped `"bonus"` for inclusions).
 - `groupLineItems` substitutes `deliverablesAmount` when `grossMedia === 0` — inflates section totals for client-pays lines.
 - Partial-MBA: export must read `partialMBAValues` (see INVARIANTS fee section).

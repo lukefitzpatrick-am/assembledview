@@ -889,32 +889,32 @@ export async function generateMediaPlan(
   // Standard headers for data section (B-N)
   const BIDDABLE_DATA_HEADERS = [
       'Market', 'Platform', 'Bid Strategy', 'Targeting', 'Creative', 'Start Date', 'End Date',
-      '', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Gross Media'
+      '', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Net Media'
   ];
 
   const BIDDABLE_WITH_SITE_HEADERS = [
       'Market', 'Platform', 'Site', 'Targeting', 'Creative', 'Start Date', 'End Date',
-      '', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Gross Media'
+      '', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Net Media'
   ];
 
   const TV_DATA_HEADERS = [
-    'Market', 'Network', 'Station', 'Daypart', 'Placement', 'Start Date', 'End Date', 'Length', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Gross Media'
+    'Market', 'Network', 'Station', 'Daypart', 'Placement', 'Start Date', 'End Date', 'Length', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Net Media'
   ];
 
   const PRESS_DATA_HEADERS = [
-    'Market', 'Network', 'Title', 'Placement', '', 'Start Date', 'End Date', 'Ad Size', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Gross Media'
+    'Market', 'Network', 'Title', 'Placement', '', 'Start Date', 'End Date', 'Ad Size', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Net Media'
   ];
 
   const RADIO_DATA_HEADERS = [
-    'Market', 'Network', 'Station', 'Placement', 'Format', 'Start Date', 'End Date', 'Duration', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Gross Media'
+    'Market', 'Network', 'Station', 'Placement', 'Format', 'Start Date', 'End Date', 'Duration', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Net Media'
   ];
 
   const CINEMA_DATA_HEADERS = [
-    'Market', 'Network', 'Station', 'Placement', 'Format', 'Start Date', 'End Date', 'Duration', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Gross Media'
+    'Market', 'Network', 'Station', 'Placement', 'Format', 'Start Date', 'End Date', 'Duration', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Net Media'
   ];
 
   const OOH_DATA_HEADERS = [
-    'Market', 'Network', 'Format', 'Placement', 'Type', 'Start Date', 'End Date', 'Size', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Gross Media'
+    'Market', 'Network', 'Format', 'Placement', 'Type', 'Start Date', 'End Date', 'Size', 'Deliverables', 'Buying Demo', 'Buy Type', 'Avg. Rate', 'Net Media'
   ];
 
   // B Market, C Publisher, D blank, E Description, F blank,
@@ -975,7 +975,7 @@ export async function generateMediaPlan(
     });
     r++;
 
-    // Grey header row (Buy Type, Avg Rate, Gross Media, etc.) - month names in date columns on SAME row
+    // Grey header row (Buy Type, Avg Rate, Net Media, etc.) - month names in date columns on SAME row
     const headerFill: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ARGB_SAND } };
     headersToUse.forEach((h, i) => {
       style(sheet.getCell(r, 2 + i), {
@@ -1214,7 +1214,7 @@ export async function generateMediaPlan(
              cellStyleOptions.numFmt = '#,##0'; cellStyleOptions.align = 'right';
           } else if (i === 11) { // Avg Rate - keep higher precision for rates
              cellStyleOptions.numFmt = '$#,##0.00##'; cellStyleOptions.align = 'right';
-          } else if (i === 12) { // Gross Media - 2 decimals for budgets/media
+          } else if (i === 12) { // Net Media - 2 decimals for budgets/media
              cellStyleOptions.numFmt = '$#,##0.00'; cellStyleOptions.align = 'right';
           } else if ((sectionType === 'Television' || sectionType === 'Radio' || sectionType === 'Cinema') && i === 7) { // Length/Duration column
               cellStyleOptions.align = 'center';

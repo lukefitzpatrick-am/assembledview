@@ -173,6 +173,14 @@ test("gantt burst merges remain on columns >= 15", async () => {
   assert.ok(ganttMerges.length > 0, "expected gantt/date-area merges to remain")
 })
 
+test("C-1: column N header reads Net Media (it holds net mediaAmount)", async () => {
+  const workbook = await generateMediaPlan(HEADER, emptyMedia({ search: [searchLine({ line_item_id: "SE1" })] }))
+  const headers: string[] = []
+  mediaPlanSheet(workbook).eachRow((row) => headers.push(String(row.getCell(14).value ?? "")))
+  assert.ok(headers.includes("Net Media"))
+  assert.ok(!headers.includes("Gross Media"))
+})
+
 function oohBurstLine(overrides: Partial<LineItem>): LineItem {
   return {
     market: "Sydney",
