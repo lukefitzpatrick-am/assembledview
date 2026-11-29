@@ -557,6 +557,7 @@ pct === 100 → fee = 0 (division guard)
 - Browser code never needs `'unsafe-eval'`. zod runs jitless in the browser (`instrumentation-client.ts`); a library that calls `eval` or `new Function` in the browser needs its own off switch or a replacement.
 - Every page renders per request. No page sets `dynamic = "force-static"`, exports `revalidate` or `generateStaticParams`: a prerendered page has no nonce, so its scripts are blocked once the policy is enforced. Lint refuses each in `app/**/page.tsx` and `layout.tsx` (`eslint.config.mjs`, self-test `scripts/__tests__/eslint-prerender.test.mjs`), a page with its own C-200 block included (`c200SyntaxFor`); API routes keep their `revalidate`.
 - Only the app frames its pages (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`).
+- Middleware lets `GET /api/creative-assets/<id>/frame` with both `exp` and `sig` through with no session, and nothing else under `creative-assets`. The route verifies the HMAC and expiry before any read (C-310).
 - `/api/csp-report` takes no session only while `security_headers` is on; switched off, middleware gates it like any other API route. It logs no query string, script sample, referrer, user agent or IP.
 
 ## Legal

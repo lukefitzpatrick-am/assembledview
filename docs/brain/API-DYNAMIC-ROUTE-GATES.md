@@ -58,7 +58,7 @@ Helpers in play: `requireRole` / `requireAdmin` / `requireFinanceAdmin` / `check
 | `creative-assets/[id]` | GET/PATCH/DELETE | `creative-assets` | session + `checkClientMbaAccess` (all roles) | same | OK (SEC-G soft-spot closed) |
 | `creative-assets/[id]/download` | GET | collection | session + `checkClientMbaAccess` | same | OK |
 | `creative-assets/[id]/preview/[[...path]]` | GET | collection | session + `checkClientMbaAccess` | same | OK |
-| `creative-assets/[id]/frame` | GET | — | — | signed token | N/A |
+| `creative-assets/[id]/frame` | GET | — | — | signed token (`verifyFrameToken` before any read); middleware lets GET with `exp` and `sig` through with no session (C-310) | N/A |
 | `creative-previews/[platform]/[creativeKey]` | GET | — | — | session + `assertStaffOrClientAccess` on `creative_preview_cache.client_id` (any recognised non-client role unscoped, today `admin`; client group must hold the id; null client is staff only; no recognised role 403); 404 with no row | OK |
 | `finance/billing/[id]` | PATCH | `finance/billing` | `requireFinanceAdmin` | `requireFinanceAdmin` | OK |
 | `finance/billing/line-items/[id]` | PATCH/DELETE | line-items collection | `requireFinanceAdmin` | `requireFinanceAdmin` | OK |
