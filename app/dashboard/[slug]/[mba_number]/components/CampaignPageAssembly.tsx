@@ -14,6 +14,7 @@ import {
 import { usePathname, useSearchParams } from "next/navigation"
 import { format } from "date-fns"
 import type { CampaignKPI } from "@/lib/kpi/types"
+import { buildCampaignPageContext } from "@/lib/dashboard/campaignPageContext"
 import { getCampaignKPIs } from "@/lib/api/kpi"
 import { buildKPITargetsMap, type KPITargetsMap } from "@/lib/kpi/deliveryTargets"
 import { buildLineItemKpiTargetMap } from "@/lib/kpi/lineItemKpiTargets"
@@ -73,79 +74,9 @@ import {
   type ChannelCoverageEntry,
 } from "@/lib/delivery/channelCoverage"
 import { applyCoverageIfChanged } from "@/lib/delivery/coverageEntriesIdentity"
-import { paceVsExpected, resolvePacingWindow } from "@/lib/pacing/expectedForWindow"
+import { resolvePacingWindow } from "@/lib/pacing/expectedForWindow"
 import { deliveredByLineIdIdentity } from "@/lib/delivery/ganttDeliveredByLineId"
 
-const CHANNEL_SNAPSHOT_CAP = 15
-
-function roundPct(n: number): number {
-  return Math.round(n * 10) / 10
-}
-
-function channelLinesFromSpend(spendByChannel: unknown): Array<{
-  name: string
-  channel: string
-  planned: number
-}> {
-  const lines: Array<{ name: string; channel: string; planned: number }> = []
-  if (Array.isArray(spendByChannel)) {
-    for (const entry of spendByChannel) {
-      if (!entry || typeof entry !== "object") continue
-      const name = String(
-        (entry as any).mediaType ??
-          (entry as any).channel ??
-          (entry as any).media_type ??
-          (entry as any).name ??
-          "",
-      ).trim()
-      if (!name) continue
-      const planned = Number((entry as any).amount ?? (entry as any).spend ?? 0)
-      lines.push({
-        name,
-        channel: name,
-        planned: Number.isFinite(planned) ? planned : 0,
-      })
-      if (lines.length >= CHANNEL_SNAPSHOT_CAP) break
-    }
-    return lines
-  }
-  if (spendByChannel && typeof spendByChannel === "object") {
-    for (const [name, amount] of Object.entries(spendByChannel as Record<string, unknown>)) {
-      const planned = Number(amount)
-      lines.push({
-        name,
-        channel: name,
-        planned: Number.isFinite(planned) ? planned : 0,
-      })
-      if (lines.length >= CHANNEL_SNAPSHOT_CAP) break
-    }
-  }
-  return lines
-}
-
-function kpiTargetsSnapshot(rows: CampaignKPI[]): Record<string, number | null> | undefined {
-  if (!rows.length) return undefined
-  let ctr: number | null = null
-  let cvr: number | null = null
-  let vtr: number | null = null
-  let frequency: number | null = null
-  for (const row of rows) {
-    if (ctr == null && row.ctr != null && Number.isFinite(Number(row.ctr))) ctr = Number(row.ctr)
-    if (cvr == null && row.conversion_rate != null && Number.isFinite(Number(row.conversion_rate))) {
-      cvr = Number(row.conversion_rate)
-    }
-    if (vtr == null && row.vtr != null && Number.isFinite(Number(row.vtr))) vtr = Number(row.vtr)
-    if (frequency == null && row.frequency != null && Number.isFinite(Number(row.frequency))) {
-      frequency = Number(row.frequency)
-    }
-  }
-  const out: Record<string, number | null> = {}
-  if (ctr != null) out.ctrTarget = ctr
-  if (cvr != null) out.cvrTarget = cvr
-  if (vtr != null) out.vtrTarget = vtr
-  if (frequency != null) out.frequencyTarget = frequency
-  return Object.keys(out).length ? out : undefined
-}
 type SectionBoundaryProps = {
   title: string
   children: ReactNode
@@ -612,71 +543,30 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
     ],
   )
 
-  // Same definition as hero KPIs / assistant pageContext — do not introduce a second pace.
-  const pace =
-    typeof expectedSpend === "number" && typeof actualSpend === "number" && Number.isFinite(actualSpend)
-      ? paceVsExpected(actualSpend, expectedSpend).pct
-      : undefined
-  const pacePct = pace === undefined ? undefined : roundPct(pace)
-
   const pageContext: PageContext | undefined = useMemo(() => {
     if (!slug || !mbaNumber || !campaign) return undefined
-
-    const clientSlug = slug
-    const clientName = heroCampaign.clientName
-    const campaignName = heroCampaign.campaignName
-
-    const channels = channelLinesFromSpend(filteredSpendByChannel)
-    const kpis = kpiTargetsSnapshot(savedCampaignKPIs)
-
-    const state: Record<string, unknown> = {
-      surface: "campaign-dashboard",
-      version: currentVersion,
-      flightDates: {
-        start: campaignStartISO ?? startDate ?? null,
-        end: campaignEndISO ?? endDate ?? null,
-      },
-      spend: {
-        // Only set when real delivery is known — do not mirror plan as delivered.
-        ...(typeof actualSpend === "number" && Number.isFinite(actualSpend)
-          ? { delivered: actualSpend }
-          : {}),
-        plannedToDate: Number.isFinite(expectedSpend) ? expectedSpend : undefined,
-        ...(pacePct !== undefined ? { pacePct } : {}),
-      },
-      time: {
-        elapsedPct: filteredTimeMetrics.timeElapsedPct,
+    return buildCampaignPageContext({
+      pathname,
+      clientSlug: slug,
+      clientName: heroCampaign.clientName,
+      mbaNumber,
+      campaignName: heroCampaign.campaignName,
+      currentVersion,
+      actualSpend,
+      expectedSpend,
+      flightStart: campaignStartISO ?? startDate ?? null,
+      flightEnd: campaignEndISO ?? endDate ?? null,
+      timeMetrics: {
+        timeElapsedPct: filteredTimeMetrics.timeElapsedPct,
         daysElapsed: filteredTimeMetrics.daysElapsed,
         daysRemaining: filteredTimeMetrics.daysRemaining,
       },
-    }
-
-    if (!isUnfiltered) {
-      state.selectedDateRange = {
-        start: progressStartYmd || null,
-        end: progressEndYmd || null,
-      }
-    }
-
-    if (kpis) state.kpis = kpis
-    if (channels.length) state.channels = channels
-
-    return {
-      route: {
-        pathname: pathname || `/dashboard/${clientSlug}/${mbaNumber}`,
-        clientSlug,
-        mbaSlug: mbaNumber,
-      },
-      entities: {
-        clientSlug,
-        clientName,
-        mbaNumber,
-        campaignName,
-        versionNumber: currentVersion,
-      },
-      generatedAt: new Date().toISOString(),
-      state,
-    }
+      isUnfiltered,
+      selectedStartYmd: progressStartYmd,
+      selectedEndYmd: progressEndYmd,
+      spendByChannel: filteredSpendByChannel,
+      savedCampaignKPIs,
+    })
   }, [
     actualSpend,
     campaign,
@@ -693,7 +583,6 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
     heroCampaign.clientName,
     isUnfiltered,
     mbaNumber,
-    pacePct,
     pathname,
     progressEndYmd,
     progressStartYmd,
