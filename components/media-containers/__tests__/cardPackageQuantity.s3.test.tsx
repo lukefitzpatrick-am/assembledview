@@ -71,7 +71,10 @@ describe("package quantity on the card (S3)", () => {
     expect(input.readOnly).toBe(false)
     expect(input.getAttribute("aria-label")).toMatch(/burst 1, line 1$/)
     type(input, "12")
-    expect(form.getValues("items.0.bursts.0.calculatedValue")).toBe("12")
+    // A number, as a saved quantity loads, so the expert grid import keeps it.
+    expect(form.getValues("items.0.bursts.0.calculatedValue")).toBe(12)
+    type(input, "")
+    expect(form.getValues("items.0.bursts.0.calculatedValue")).toBe("")
   })
 
   it("off: the quantity is read-only, as before", () => {

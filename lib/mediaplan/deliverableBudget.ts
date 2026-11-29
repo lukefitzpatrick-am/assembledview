@@ -67,7 +67,6 @@ export function resolveBuyTypeForChannel(
   return ""
 }
 
-/** Production has no deliverable maths — do not mount CpcFamilyBurstCalculatedField. */
 /**
  * S3 (switch `card_package_quantity`): a package line's card takes a typed
  * quantity into `bursts[].calculatedValue`, and no card works package out from
@@ -77,6 +76,7 @@ export function cardTypesPackageQuantity(): boolean {
   return clientFeatureOn("card_package_quantity")
 }
 
+/** Production has no deliverable maths — do not mount CpcFamilyBurstCalculatedField. */
 export function shouldMountCpcFamilyBurstCalculatedField(args: {
   mediaTypeKey?: string | null
   buyType?: string | null
