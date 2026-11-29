@@ -9095,6 +9095,10 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           </section>
 
           <section id="channel-allocation" className="scroll-mt-[18px] space-y-6">
+            <div className="mb-5 flex flex-col gap-1">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-6 w-40" />
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Skeleton className="h-8 w-24 rounded-pill" />
               <Skeleton className="h-8 w-36 rounded-pill" />
@@ -9102,6 +9106,10 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           </section>
 
           <section id="mba-billing" className="scroll-mt-[18px]">
+            <div className="mb-5 flex flex-col gap-1">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-6 w-40" />
+            </div>
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:gap-7 2xl:gap-8 xl:items-stretch">
               <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm">
                 <div className="flex items-center justify-between border-b border-border/40 bg-muted/20 px-6 pb-3 pt-5">
