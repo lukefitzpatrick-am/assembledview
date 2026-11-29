@@ -7,7 +7,7 @@ import type { CodexLink } from "@/lib/codex/links"
 import { TaskLinksPanelView, linkHref, linkText } from "../TaskLinksPanel"
 
 const link = (id: number, to_kind: CodexLink["to_kind"], to_ref: string, label: string | null = null): CodexLink => ({
-  id, from_kind: "task", from_id: 7, to_kind, to_ref, label, created_by_email: "luke@x.au", created_at: "",
+  id, from_kind: "task", from_id: 7, to_kind, to_ref, label, owner_email: null, created_by_email: "luke@x.au", created_at: "",
 })
 
 const view = (links: CodexLink[]) =>
@@ -31,6 +31,22 @@ describe("TaskLinksPanelView", () => {
     const html = view([link(3, "line", "golf025-DD-3")])
     expect(html).toContain("Plan line golf025-DD-3")
     expect(html).not.toContain('href="golf025')
+  })
+})
+
+describe("Microsoft 365 links", () => {
+  it("shows an owner-only item as private to its owner, with no way to open it", () => {
+    const html = view([{ ...link(4, "m365_mail", "", null), owner_email: "luke.fitz@x.au", private: true }])
+    expect(html).toContain("Email (private to Luke Fitz)")
+    expect(html).not.toContain("href=")
+  })
+
+  it("shows a file or Teams message by its label with an open button, never its stored ref", () => {
+    const html = view([link(5, "m365_file", "site:b!D/01I", "IO.pdf"), link(6, "m365_message", "https://teams.microsoft.com/l/message/a/1")])
+    expect(html).toContain("IO.pdf")
+    expect(html).toContain("Teams message")
+    expect(html).not.toContain("site:b!D/01I")
+    expect(html).toContain("<button")
   })
 })
 

@@ -74,6 +74,9 @@ const fakeTransport = async (req: GraphTransportRequest) => {
       bodyText: JSON.stringify({ access_token: `access-${n}`, refresh_token: `refresh-${n}`, expires_in: 3600, scope: "openid profile offline_access User.Read" }),
     }
   }
+  if (req.url.includes("/me/messages")) {
+    return { status: 200, headers: {}, bodyText: JSON.stringify({ value: [{ id: "AAkALgAAAAAAHYQDEapmEc2byACqAC", subject: "Signed IO" }] }) }
+  }
   if (req.url.includes("/me")) return { status: 200, headers: {}, bodyText: JSON.stringify(state.me) }
   return { status: 404, headers: {}, bodyText: "{}" }
 }
@@ -111,7 +114,8 @@ async function mods() {
   const callback = await import("../../../app/api/codex/m365/callback/route.js")
   const status = await import("../../../app/api/codex/m365/status/route.js")
   const disconnect = await import("../../../app/api/codex/m365/disconnect/route.js")
-  return { token, crypto, connect, callback, status, disconnect }
+  const mail = await import("../../../app/api/codex/m365/mail/route.js")
+  return { token, crypto, connect, callback, status, disconnect, mail }
 }
 
 async function seedRow(email: string, refresh: string, scopes = ["openid", "profile", "offline_access", "User.Read"]) {
@@ -297,4 +301,29 @@ test("status shows the account and scopes, never the token; disconnect deletes o
   assert.equal((await res.json()).consent_url, "https://myapps.microsoft.com")
   assert.equal(state.rows.has("luke@am.example"), false)
   assert.equal(state.rows.has("brad@am.example"), true)
+})
+
+test("mail search: gated, asks for mail consent first, then searches with the session person's own token", { skip }, async () => {
+  const { mail, token } = await mods()
+  reset()
+  state.on.delete("codex_m365")
+  assert.equal((await mail.GET(req("http://x/api/codex/m365/mail?q=io"))).status, 404)
+
+  reset()
+  await seedRow("luke@am.example", "r-luke")
+  token.forgetGraphAccessTokens("luke@am.example")
+  const consent = await mail.GET(req("http://x/api/codex/m365/mail?q=io"))
+  assert.equal(consent.status, 409)
+  assert.deepEqual(await consent.json(), { error: "consent_needed", message: "Allow Codex to read this in Microsoft 365 first.", connect_url: "/api/codex/m365/connect?feature=mail" })
+
+  reset()
+  await seedRow("luke@am.example", "r-luke", ["openid", "User.Read", "Mail.ReadBasic"])
+  await seedRow("brad@am.example", "r-brad", ["openid", "User.Read", "Mail.ReadBasic"])
+  token.forgetGraphAccessTokens("luke@am.example")
+  const res = await mail.GET(req("http://x/api/codex/m365/mail?q=signed%20io"))
+  assert.equal(res.status, 200)
+  assert.equal(((await res.json()) as { items: Array<{ subject: string }> }).items[0].subject, "Signed IO")
+  assert.equal(new URLSearchParams(state.seen[0].body ?? "").get("refresh_token"), "r-luke")
+  assert.equal(state.seen[1].headers?.Authorization, "Bearer access-1")
+  assert.equal((await mail.GET(req("http://x/api/codex/m365/mail?q=%20"))).status, 400)
 })

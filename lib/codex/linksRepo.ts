@@ -28,6 +28,7 @@ import {
   type LinkInput,
   type LinkToKind,
   type LinkWritableKind,
+  type M365LinkKind,
 } from "@/lib/codex/links"
 import { normaliseEmail } from "@/lib/email/address"
 
@@ -58,6 +59,7 @@ function rowToApi(row: Row): CodexLink {
     to_kind: row.toKind as LinkToKind,
     to_ref: row.toRef,
     label: row.label,
+    owner_email: row.ownerEmail ?? null,
     created_by_email: row.createdByEmail,
     created_at: row.createdAt,
   }
@@ -77,7 +79,7 @@ async function visibleLiveTask(database: DbExecutor, taskId: number, viewerEmail
  */
 export async function resolveLinkTarget(
   database: DbExecutor,
-  kind: LinkWritableKind,
+  kind: LinkWritableKind | M365LinkKind,
   ref: string,
   viewerEmail: string,
 ): Promise<string | null> {
@@ -120,26 +122,64 @@ export async function resolveLinkTarget(
       return (await visibleLiveTask(database, Number(ref), viewerEmail)) ? ref : null
     case "url":
       return ref
+    // Checked against Microsoft by the route (lib/codex/m365Links.ts) before the store is called.
+    case "m365_mail":
+    case "m365_message":
+    case "m365_file":
+      return ref
   }
 }
 
-/** Links from a task, oldest first. Null when the task is missing or hidden. */
+/** An owner-only Microsoft 365 item (an email, a personal OneDrive file). */
+function ownerOnly(kind: string, ref: string): boolean {
+  return kind === "m365_mail" || (kind === "m365_file" && ref.startsWith("me:"))
+}
+
+/** What a viewer sees of a link: an owner-only item shows only its kind and owner to anyone else. */
+function forViewer(link: CodexLink, viewer: string): CodexLink {
+  if (!ownerOnly(link.to_kind, link.to_ref) || link.owner_email === viewer) return link
+  return { ...link, to_ref: "", label: null, private: true }
+}
+
+/**
+ * Links from a task, oldest first. Null when the task is missing or hidden.
+ * Microsoft 365 links are listed only with `m365` (switch codex_m365 on),
+ * and an owner-only one is blanked for everyone but its owner.
+ */
 export async function listTaskLinks(
   taskId: number,
   viewerEmail: string,
   database: Db = db,
+  opts: { m365?: boolean } = {},
 ): Promise<CodexLink[] | null> {
-  if (!(await visibleLiveTask(database, taskId, viewerEmail))) return null
+  const viewer = normaliseEmail(viewerEmail)
+  if (!(await visibleLiveTask(database, taskId, viewer))) return null
   const rows = await database
     .select()
     .from(codexLinks)
     .where(and(eq(codexLinks.fromKind, "task"), eq(codexLinks.fromId, taskId)))
     .orderBy(asc(codexLinks.createdAt), asc(codexLinks.id))
-  const shown = rows.filter((r) => !r.toKind.startsWith("m365_"))
+  const shown = opts.m365 ? rows : rows.filter((r) => !r.toKind.startsWith("m365_"))
   // A task target in a private project the viewer can't see is left out (checked on read, not only on add).
   const taskTargets = shown.filter((r) => r.toKind === "task").map((r) => Number(r.toRef))
-  const hidden = taskTargets.length ? await hiddenTaskIds(database, taskTargets, viewerEmail) : new Set<number>()
-  return shown.filter((r) => !(r.toKind === "task" && hidden.has(Number(r.toRef)))).map(rowToApi)
+  const hidden = taskTargets.length ? await hiddenTaskIds(database, taskTargets, viewer) : new Set<number>()
+  return shown.filter((r) => !(r.toKind === "task" && hidden.has(Number(r.toRef)))).map((r) => forViewer(rowToApi(r), viewer))
+}
+
+/** One link of a task the viewer can see (unblanked; the caller decides what to show). Null when missing or hidden. */
+export async function getTaskLink(taskId: number, linkId: number, viewerEmail: string, database: Db = db): Promise<CodexLink | null> {
+  if (!(await visibleLiveTask(database, taskId, normaliseEmail(viewerEmail)))) return null
+  const [row] = await database
+    .select()
+    .from(codexLinks)
+    .where(and(eq(codexLinks.id, linkId), eq(codexLinks.fromKind, "task"), eq(codexLinks.fromId, taskId)))
+    .limit(1)
+  return row ? rowToApi(row) : null
+}
+
+/** An activity entry for a link: an owner-only item records only its kind. */
+function activityLink(link: { link_id: number; kind: string; ref: string; label: string | null }) {
+  return ownerOnly(link.kind, link.ref) ? { link_id: link.link_id, kind: link.kind, private: true } : link
 }
 
 /** True when `kind`/`ref` is a task the viewer can't see (private project), so its backlinks stay hidden. */
@@ -169,14 +209,22 @@ export async function addTaskLink(
       .from(codexLinks)
       .where(and(mine, eq(codexLinks.toKind, input.kind), eq(codexLinks.toRef, ref)))
       .limit(1)
-    if (existing) return { ok: true, link: rowToApi(existing), created: false }
+    if (existing) return { ok: true, link: forViewer(rowToApi(existing), actor), created: false }
 
     const [{ n }] = await tx.select({ n: count() }).from(codexLinks).where(mine)
     if (Number(n) >= LINKS_PER_ITEM_MAX) return { ok: false, reason: "limit" }
 
     const [row] = await tx
       .insert(codexLinks)
-      .values({ fromKind: "task", fromId: taskId, toKind: input.kind, toRef: ref, label: input.label, createdByEmail: actor })
+      .values({
+        fromKind: "task",
+        fromId: taskId,
+        toKind: input.kind,
+        toRef: ref,
+        label: input.label,
+        ownerEmail: input.kind.startsWith("m365_") ? actor : null,
+        createdByEmail: actor,
+      })
       .onConflictDoNothing()
       .returning()
     if (!row) {
@@ -186,7 +234,7 @@ export async function addTaskLink(
         .from(codexLinks)
         .where(and(mine, eq(codexLinks.toKind, input.kind), eq(codexLinks.toRef, ref)))
         .limit(1)
-      if (same) return { ok: true, link: rowToApi(same), created: false }
+      if (same) return { ok: true, link: forViewer(rowToApi(same), actor), created: false }
       throw new Error("codex link insert conflicted without a matching row")
     }
     const link = rowToApi(row)
@@ -195,7 +243,7 @@ export async function addTaskLink(
       entityId: taskId,
       actorEmail: actor,
       action: "link_add",
-      after: { link_id: link.id, kind: link.to_kind, ref: link.to_ref, label: link.label },
+      after: activityLink({ link_id: link.id, kind: link.to_kind, ref: link.to_ref, label: link.label }),
     })
     return { ok: true, link, created: true }
   })
@@ -221,7 +269,7 @@ export async function removeTaskLink(
       entityId: taskId,
       actorEmail: actor,
       action: "link_remove",
-      before: { link_id: Number(row.id), kind: row.toKind, ref: row.toRef, label: row.label },
+      before: activityLink({ link_id: Number(row.id), kind: row.toKind, ref: row.toRef, label: row.label }),
     })
     return { ok: true }
   })

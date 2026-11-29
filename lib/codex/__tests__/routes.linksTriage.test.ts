@@ -39,6 +39,7 @@ function reset() {
 }
 
 const addResult: { value: unknown } = { value: null }
+const m365: { prepared: unknown; link: unknown } = { prepared: null, link: null }
 const mbaCheck: { value: unknown } = { value: null }
 
 class FakeBulkError extends Error {
@@ -73,6 +74,14 @@ if (supportsMockModule()) {
       removeTaskLink: async (...args: unknown[]) => (record("removeTaskLink", args), { ok: true }),
       listTasksLinkedTo: async (...args: unknown[]) => (record("listTasksLinkedTo", args), [{ id: 3 }]),
       isHiddenTaskTarget: async (kind: string, ref: string) => kind === "task" && state.hidden.has(Number(ref)),
+      getTaskLink: async (...args: unknown[]) => (record("getTaskLink", args), m365.link),
+    },
+  })
+  await mock.module!("@/lib/codex/m365Links", {
+    namedExports: {
+      prepareM365Link: async (...args: unknown[]) => (record("prepareM365Link", args), m365.prepared),
+      isOwnerOnly: (l: { to_kind: string; to_ref: string }) => l.to_kind === "m365_mail" || l.to_ref.startsWith("me:"),
+      m365OpenUrl: async (...args: unknown[]) => (record("m365OpenUrl", args), { ok: true, url: "https://outlook.example/x" }),
     },
   })
   await mock.module!("@/lib/codex/triageRepo", {
@@ -236,4 +245,56 @@ test("bulk mba_number: refused with codex_triage off, 409 for another client, st
   reset()
   const badShape = await bulk.POST(post("http://x/api/codex/tasks/bulk", { ids: [7], patch: { mba_number: "<x>" } }))
   assert.equal(badShape.status, 400)
+})
+
+test("m365 links: refused while codex_m365 is off; with it on, checked against Microsoft with this request before the store", { skip }, async () => {
+  const { links } = await routes()
+  reset()
+  state.on.add("codex_m365")
+  m365.prepared = { ok: true, kind: "m365_mail", ref: "AAMkID", label: "Signed IO · Ana" }
+  const body = { kind: "m365_mail", ref: "AAMkID", owner_email: "someone@else.example" }
+  const req = post("http://x/api/codex/tasks/7/links", body)
+  const res = await links.POST(req, ctx("7"))
+  assert.equal(res.status, 201)
+  assert.equal(calls.prepareM365Link[0][0], req, "the owner's token comes from this request's session")
+  assert.deepEqual(calls.prepareM365Link[0].slice(1), ["m365_mail", "AAMkID", null])
+  assert.deepEqual(calls.addTaskLink[0], [7, { kind: "m365_mail", ref: "AAMkID", label: "Signed IO · Ana" }, "staff@assembled.example"])
+
+  reset()
+  state.on.add("codex_m365")
+  m365.prepared = { ok: false, status: 409, error: "consent_needed", message: "Allow", connect_url: "/api/codex/m365/connect?feature=mail" }
+  const refused = await links.POST(post("http://x/api/codex/tasks/7/links", body), ctx("7"))
+  assert.equal(refused.status, 409)
+  assert.equal(((await refused.json()) as { connect_url: string }).connect_url, "/api/codex/m365/connect?feature=mail")
+  assert.equal(calls.addTaskLink, undefined)
+})
+
+test("open a Microsoft 365 link: 404 with either switch off, hidden task 404, someone else's email 403, own email gives its URL", { skip }, async () => {
+  const open = await import("../../../app/api/codex/tasks/[id]/links/[linkId]/open/route.js")
+  const run = () => open.GET(new Request("http://x/api/codex/tasks/7/links/2/open"), linkCtx("7", "2"))
+  const mail = { id: 2, to_kind: "m365_mail", to_ref: "AAMk", owner_email: "luke@assembled.example" }
+  for (const off of ["codex_links", "codex_m365"]) {
+    reset()
+    state.on.add("codex_m365")
+    state.on.delete(off)
+    assert.equal((await run()).status, 404)
+  }
+  reset()
+  state.on.add("codex_m365")
+  state.hidden.add(7)
+  assert.equal((await run()).status, 404)
+  assert.equal(calls.getTaskLink, undefined)
+
+  reset()
+  state.on.add("codex_m365")
+  m365.link = mail
+  const other = await run()
+  assert.equal(other.status, 403)
+  assert.equal(calls.m365OpenUrl, undefined)
+
+  reset()
+  state.on.add("codex_m365")
+  m365.link = { ...mail, owner_email: "staff@assembled.example" }
+  const own = await run()
+  assert.deepEqual(await own.json(), { url: "https://outlook.example/x" })
 })

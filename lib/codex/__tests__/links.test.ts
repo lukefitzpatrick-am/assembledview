@@ -48,7 +48,7 @@ test("URLs are http(s) only, with no user or password, and capped", () => {
   assert.equal(parseLinkUrl("https://x.com"), "https://x.com/")
 })
 
-test("refuses phase 2 and unknown kinds", () => {
+test("refuses phase 2 kinds while codex_m365 is off, and unknown kinds", () => {
   for (const kind of ["m365_mail", "m365_message", "m365_file", "invoice", "", null]) {
     const r = parseLinkInput({ kind, ref: "1" })
     assert.equal(r.ok, false)
@@ -80,4 +80,13 @@ test("backlink targets never take a URL", () => {
   assert.equal(parseLinkTarget("url", "https://x.com"), null)
   assert.deepEqual(parseLinkTarget("mba", "golf025"), { kind: "mba", ref: "golf025" })
   assert.equal(parseLinkTarget("mba", ""), null)
+})
+
+test("with codex_m365 on, m365 kinds pass with their raw ref; owner and author fields are ignored", () => {
+  const r = parseLinkInput({ kind: "m365_file", ref: "  https://x.sharepoint.com/sites/cli-a/f.pdf ", label: "IO", owner_email: "someone@x", created_by_email: "x" }, { m365: true })
+  assert.deepEqual(r, { ok: true, value: { kind: "m365_file", ref: "https://x.sharepoint.com/sites/cli-a/f.pdf", label: "IO" } })
+  assert.equal(parseLinkInput({ kind: "m365_mail", ref: "" }, { m365: true }).ok, false)
+  assert.equal(parseLinkInput({ kind: "m365_mail", ref: "x".repeat(2001) }, { m365: true }).ok, false)
+  const label = parseLinkInput({ kind: "m365_message", ref: "https://teams.microsoft.com/l/message/a/1", label: "<b>" }, { m365: true })
+  assert.equal(!label.ok && label.error, "invalid_label")
 })

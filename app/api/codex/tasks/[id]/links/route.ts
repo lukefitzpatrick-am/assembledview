@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
-import { parseLinkInput, LINKS_PER_ITEM_MAX } from "@/lib/codex/links"
+import { isM365LinkKind, parseLinkInput, LINKS_PER_ITEM_MAX, type LinkInput } from "@/lib/codex/links"
+import { prepareM365Link } from "@/lib/codex/m365Links"
 import { addTaskLink, listTaskLinks } from "@/lib/codex/linksRepo"
 import { isFeatureOn } from "@/lib/features/server"
 import {
@@ -30,7 +31,7 @@ export async function GET(request: Request, context: RouteContext) {
   const taskId = linkRouteId((await context.params).id)
   if (taskId == null) return jsonError(400, "bad_request", "Task id is required.")
   try {
-    const items = await listTaskLinks(taskId, email)
+    const items = await listTaskLinks(taskId, email, undefined, { m365: await isFeatureOn("codex_m365") })
     if (items == null) return jsonError(404, "not_found")
     return NextResponse.json({ items })
   } catch (error) {
@@ -38,7 +39,12 @@ export async function GET(request: Request, context: RouteContext) {
   }
 }
 
-/** POST `{ kind, ref, label? }`: link the task to a target that exists. The author is the session. */
+/**
+ * POST `{ kind, ref, label? }`: link the task to a target that exists. The
+ * author (and, for a Microsoft 365 item, the owner) is the session. With
+ * codex_m365 on, m365_mail, m365_file and m365_message are checked against
+ * Microsoft first (an email must be in the person's own mailbox).
+ */
 export async function POST(request: Request, context: RouteContext) {
   const flag = await codexFlagGuard()
   if (flag) return flag
@@ -51,10 +57,20 @@ export async function POST(request: Request, context: RouteContext) {
   if (!email) return jsonError(401, "unauthorised")
   const taskId = linkRouteId((await context.params).id)
   if (taskId == null) return jsonError(400, "bad_request", "Task id is required.")
-  const parsed = parseLinkInput(await request.json().catch(() => null))
+  const m365 = await isFeatureOn("codex_m365")
+  const parsed = parseLinkInput(await request.json().catch(() => null), { m365 })
   if (!parsed.ok) return jsonError(400, parsed.error, parsed.message)
   try {
-    const result = await addTaskLink(taskId, parsed.value, email)
+    let input: LinkInput = parsed.value
+    if (isM365LinkKind(input.kind)) {
+      const prepared = await prepareM365Link(request, input.kind, input.ref, input.label)
+      if (!prepared.ok) {
+        const { status, error, message, connect_url } = prepared
+        return NextResponse.json(connect_url ? { error, message, connect_url } : { error, message }, { status })
+      }
+      input = { kind: prepared.kind, ref: prepared.ref, label: prepared.label }
+    }
+    const result = await addTaskLink(taskId, input, email)
     if (result.ok) return NextResponse.json(result.link, { status: result.created ? 201 : 200 })
     switch (result.reason) {
       case "task_not_found":

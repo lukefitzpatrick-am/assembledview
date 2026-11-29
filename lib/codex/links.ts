@@ -3,9 +3,10 @@
  * links to the things it is about. This module validates what a caller may
  * send; lib/codex/linksRepo.ts checks the target exists and writes.
  *
- * Phase 1 writes the app kinds and url. The m365_* kinds are in the table's
- * CHECK for phase 2 and are refused here until the Microsoft 365 connection
- * exists, because they need an owner taken from the session.
+ * Phase 1 writes the app kinds and url. Phase 2 (switch codex_m365) adds
+ * the m365_* kinds: this module only checks their shape; the route checks
+ * them against Microsoft (lib/codex/m365Links.ts) and the store sets their
+ * owner from the session.
  */
 
 export const LINK_FROM_KINDS = ["task", "note", "decision", "thread"] as const
@@ -29,12 +30,16 @@ export type LinkToKind = (typeof LINK_TO_KINDS)[number]
 export const LINK_WRITABLE_KINDS = ["client", "mba", "line", "billing", "meeting", "task", "url"] as const
 export type LinkWritableKind = (typeof LINK_WRITABLE_KINDS)[number]
 
+/** Microsoft 365 kinds (phase 2, switch codex_m365). Each carries an owner: the session that added it. */
+export const M365_LINK_KINDS = ["m365_mail", "m365_message", "m365_file"] as const
+export type M365LinkKind = (typeof M365_LINK_KINDS)[number]
+
 export const LINK_LABEL_MAX = 300
 export const LINK_URL_MAX = 2000
 /** One item keeps at most this many links. */
 export const LINKS_PER_ITEM_MAX = 50
 
-export type LinkInput = { kind: LinkWritableKind; ref: string; label: string | null }
+export type LinkInput = { kind: LinkWritableKind | M365LinkKind; ref: string; label: string | null }
 
 export type LinkParse = { ok: true; value: LinkInput } | { ok: false; error: string; message: string }
 
@@ -45,6 +50,10 @@ export type CodexLink = {
   to_kind: LinkToKind
   to_ref: string
   label: string | null
+  /** For m365_* links: the person whose Microsoft 365 item it is. Null otherwise. */
+  owner_email: string | null
+  /** True when the item is only the owner's to see (an email, a personal OneDrive file) and the viewer isn't them: ref and label are blank. */
+  private?: boolean
   created_by_email: string
   created_at: string
 }
@@ -58,6 +67,10 @@ const ANGLE_RE = /[<>]/
 
 export function isLinkToKind(value: unknown): value is LinkToKind {
   return typeof value === "string" && (LINK_TO_KINDS as readonly string[]).includes(value)
+}
+
+export function isM365LinkKind(value: unknown): value is M365LinkKind {
+  return typeof value === "string" && (M365_LINK_KINDS as readonly string[]).includes(value)
 }
 
 export function isLinkWritableKind(value: unknown): value is LinkWritableKind {
@@ -108,12 +121,26 @@ export function parseLinkLabel(raw: unknown): string | null | undefined {
   return label
 }
 
-/** A POST body `{ kind, ref, label? }`. Anything about the author is ignored. */
-export function parseLinkInput(body: unknown): LinkParse {
+/**
+ * A POST body `{ kind, ref, label? }`. Anything about the author or owner is
+ * ignored. With `m365` (switch codex_m365 on) the m365_* kinds pass with
+ * their raw ref (an email id, a file address, a Teams link), which the
+ * route then checks against Microsoft.
+ */
+export function parseLinkInput(body: unknown, opts: { m365?: boolean } = {}): LinkParse {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { ok: false, error: "bad_request", message: "Expected an object body." }
   }
   const b = body as Record<string, unknown>
+  if (opts.m365 && isM365LinkKind(b.kind)) {
+    const ref = typeof b.ref === "string" ? b.ref.trim() : ""
+    if (!ref || ref.length > LINK_URL_MAX) return { ok: false, error: "invalid_ref", message: `That is not a valid ${KIND_NOUN[b.kind]}.` }
+    const label = parseLinkLabel(b.label)
+    if (label === undefined) {
+      return { ok: false, error: "invalid_label", message: `A label is one line of up to ${LINK_LABEL_MAX} characters, without < or >.` }
+    }
+    return { ok: true, value: { kind: b.kind, ref, label } }
+  }
   if (!isLinkWritableKind(b.kind)) {
     return { ok: false, error: "invalid_kind", message: "Link to a client, MBA, plan line, billing record, meeting, task or web link." }
   }

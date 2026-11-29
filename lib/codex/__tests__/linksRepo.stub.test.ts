@@ -114,7 +114,7 @@ test("adds a link: canonical MBA, author from the actor, activity in the same tr
   queue.push([{ mba: "GOLF025" }], [], [{ n: 3 }], [row({ label: "IO" })])
   const res = await addTaskLink(7, input, " Staff@Example.com ")
   assert.equal(res.ok && res.created, true)
-  assert.deepEqual(inserted[0], { fromKind: "task", fromId: 7, toKind: "mba", toRef: "GOLF025", label: "IO", createdByEmail: "staff@example.com" })
+  assert.deepEqual(inserted[0], { fromKind: "task", fromId: 7, toKind: "mba", toRef: "GOLF025", label: "IO", ownerEmail: null, createdByEmail: "staff@example.com" })
   assert.equal(activity.length, 1)
   assert.equal((activity[0] as { action: string; actorEmail: string }).action, "link_add")
   assert.equal((activity[0] as { actorEmail: string }).actorEmail, "staff@example.com")
@@ -181,4 +181,43 @@ test("on read, leaves out m365 kinds and task targets the viewer can't see; a hi
   reset()
   hidden.add(7)
   assert.equal(await listTaskLinks(7, "staff@example.com"), null)
+})
+
+test("with codex_m365 on, an email or personal file is blanked for everyone but its owner; site files and Teams show", { skip }, async () => {
+  const { listTaskLinks } = await import("../linksRepo.js")
+  const rows = () => [
+    row({ id: 4, toKind: "m365_mail", toRef: "AAMkSECRET", label: "Pay rise · Ana", ownerEmail: "luke@example.com" }),
+    row({ id: 5, toKind: "m365_file", toRef: "me:D/I", label: "notes.docx", ownerEmail: "luke@example.com" }),
+    row({ id: 6, toKind: "m365_file", toRef: "site:D/I", label: "IO.pdf", ownerEmail: "luke@example.com" }),
+    row({ id: 7, toKind: "m365_message", toRef: "https://teams.microsoft.com/l/message/a/1", label: "Teams message", ownerEmail: "luke@example.com" }),
+  ]
+  reset()
+  queue.push(rows())
+  const other = (await listTaskLinks(7, "Brad@Example.com", undefined, { m365: true }))!
+  assert.deepEqual(other.map((l) => [l.id, l.to_ref, l.label, l.private ?? false, l.owner_email]), [
+    [4, "", null, true, "luke@example.com"],
+    [5, "", null, true, "luke@example.com"],
+    [6, "site:D/I", "IO.pdf", false, "luke@example.com"],
+    [7, "https://teams.microsoft.com/l/message/a/1", "Teams message", false, "luke@example.com"],
+  ])
+  reset()
+  queue.push(rows())
+  const own = (await listTaskLinks(7, "LUKE@example.com", undefined, { m365: true }))!
+  assert.equal(own[0].label, "Pay rise · Ana")
+  assert.equal(own[0].private, undefined)
+})
+
+test("an m365 link is owned by the actor, and an owner-only one's activity row records only its kind", { skip }, async () => {
+  const { addTaskLink } = await import("../linksRepo.js")
+  reset()
+  queue.push([], [{ n: 0 }], [row({ id: 9, toKind: "m365_mail", toRef: "AAMkSECRET", label: "Pay rise", ownerEmail: "staff@example.com" })])
+  const r = await addTaskLink(7, { kind: "m365_mail", ref: "AAMkSECRET", label: "Pay rise" }, "Staff@Example.com")
+  assert.equal(r.ok, true)
+  assert.equal((inserted[0] as { ownerEmail: string }).ownerEmail, "staff@example.com")
+  assert.deepEqual((activity[0] as { after: unknown }).after, { link_id: 9, kind: "m365_mail", private: true })
+
+  reset()
+  queue.push([{ mba: "GOLF025" }], [], [{ n: 0 }], [row({ id: 10 })])
+  await addTaskLink(7, input, "staff@example.com")
+  assert.equal((inserted[0] as { ownerEmail: unknown }).ownerEmail, null, "app kinds carry no owner")
 })
