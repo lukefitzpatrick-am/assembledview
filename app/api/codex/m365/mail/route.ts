@@ -4,8 +4,8 @@ import { tokenRefusal } from "@/lib/codex/m365Links"
 import { M365_FEATURE_SCOPES, M365AuthError } from "@/lib/m365/delegatedAuth"
 import { mailQuery, searchMail } from "@/lib/m365/graphItems"
 import { createFetchGraphTransport } from "@/lib/m365/graphTransport"
-import { jsonError } from "../../_shared"
-import { m365Gate } from "../_gate"
+import { jsonError, requireCodexInternalAccess, sessionEmail } from "../../_shared"
+import { m365SwitchGuard } from "../_gate"
 
 export const runtime = "nodejs"
 
@@ -16,8 +16,12 @@ export const runtime = "nodejs"
  * connected or allowed mail yet.
  */
 export async function GET(request: Request) {
-  const gate = await m365Gate(request)
-  if ("error" in gate) return gate.error
+  const off = await m365SwitchGuard()
+  if (off) return off
+  const auth = await requireCodexInternalAccess(request)
+  if ("error" in auth) return auth.error
+  const email = sessionEmail(auth.session)
+  if (!email) return jsonError(401, "unauthorised")
   const q = mailQuery(new URL(request.url).searchParams.get("q"))
   if (!q) return jsonError(400, "invalid_query", "Type a few words to search your email.")
   try {

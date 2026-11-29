@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server"
 import { readM365Connection } from "@/lib/codex/m365Repo"
 import { codexM365Config, hasScopes, M365_FEATURE_SCOPES } from "@/lib/m365/delegatedAuth"
-import { jsonError } from "../../_shared"
-import { m365Gate } from "../_gate"
+import { jsonError, requireCodexInternalAccess, sessionEmail } from "../../_shared"
+import { m365SwitchGuard } from "../_gate"
 
 export const runtime = "nodejs"
 
@@ -12,10 +12,14 @@ export const runtime = "nodejs"
  * Never the token.
  */
 export async function GET(request: Request) {
-  const gate = await m365Gate(request)
-  if ("error" in gate) return gate.error
+  const off = await m365SwitchGuard()
+  if (off) return off
+  const auth = await requireCodexInternalAccess(request)
+  if ("error" in auth) return auth.error
+  const email = sessionEmail(auth.session)
+  if (!email) return jsonError(401, "unauthorised")
   try {
-    const conn = await readM365Connection(gate.email)
+    const conn = await readM365Connection(email)
     return NextResponse.json({
       configured: codexM365Config() != null,
       connected: conn != null,

@@ -5,7 +5,8 @@ import { codexM365Config, exchangeCode, M365AuthError, matchingAccount, mergeSco
 import { createFetchGraphTransport } from "@/lib/m365/graphTransport"
 import { M365_OAUTH_COOKIE, openOAuthState } from "@/lib/m365/oauthState"
 import { sealToken } from "@/lib/m365/tokenCrypto"
-import { m365Gate, m365RedirectUri, readCookie, tasksReturnPath } from "../_gate"
+import { jsonError, requireCodexInternalAccess, sessionEmail } from "../../_shared"
+import { m365SwitchGuard, m365RedirectUri, readCookie, tasksReturnPath } from "../_gate"
 
 export const runtime = "nodejs"
 
@@ -18,8 +19,12 @@ export const runtime = "nodejs"
  * carrying only an outcome word.
  */
 export async function GET(request: Request) {
-  const gate = await m365Gate(request)
-  if ("error" in gate) return gate.error
+  const off = await m365SwitchGuard()
+  if (off) return off
+  const auth = await requireCodexInternalAccess(request)
+  if ("error" in auth) return auth.error
+  const email = sessionEmail(auth.session)
+  if (!email) return jsonError(401, "unauthorised")
   const origin = new URL(request.url).origin
   const back = (outcome: string) => {
     const res = NextResponse.redirect(new URL(tasksReturnPath(outcome), origin), 302)
@@ -29,7 +34,7 @@ export async function GET(request: Request) {
   const config = codexM365Config()
   if (!config) return back("not_configured")
   const params = new URL(request.url).searchParams
-  const state = await openOAuthState(readCookie(request, M365_OAUTH_COOKIE), gate.email, params.get("state"), Date.now())
+  const state = await openOAuthState(readCookie(request, M365_OAUTH_COOKIE), email, params.get("state"), Date.now())
   if (!state) return back("expired")
   if (params.get("error")) return back("declined")
   const code = params.get("code")
@@ -47,17 +52,17 @@ export async function GET(request: Request) {
     })
     if (!tokens.refreshToken) return back("no_refresh_token")
     const me = await readMe(transport, tokens.accessToken)
-    const account = matchingAccount(me, gate.email, await readOwnAliases(gate.email))
+    const account = matchingAccount(me, email, await readOwnAliases(email))
     if (!account) return back("wrong_account")
     await saveM365Connection({
-      ownerEmail: gate.email,
+      ownerEmail: email,
       tenantId: config.tenantId,
       msUserId: me.id,
       msAccount: account,
-      sealed: await sealToken(tokens.refreshToken, gate.email),
+      sealed: await sealToken(tokens.refreshToken, email),
       scopes: tokens.scopes.length ? mergeScopes(tokens.scopes) : state.scopes,
     })
-    forgetGraphAccessTokens(gate.email)
+    forgetGraphAccessTokens(email)
     return back("connected")
   } catch (error) {
     console.error(`Codex M365 callback failed: ${error instanceof M365AuthError ? error.code : "server_error"}`)

@@ -1,22 +1,19 @@
 /**
- * Codex phase 2 Microsoft 365 route gate. Order as every Codex route:
- * codex_v2 (codexFlagGuard), then codex_m365 (404 when off), then the staff
- * gate (requireCodexInternalAccess), then the session email. The owner of
- * anything Microsoft is always this session email.
+ * Codex phase 2 Microsoft 365 route gates. Order as every Codex route:
+ * codex_v2 (codexFlagGuard), then codex_m365 (404 when off), both here; then,
+ * inline in each handler, the staff gate (requireCodexInternalAccess) and
+ * the session email. The owner of anything Microsoft is always that email.
  */
 import type { NextResponse } from "next/server"
 import { isFeatureOn } from "@/lib/features/server"
-import { codexFlagGuard, jsonError, requireCodexInternalAccess, sessionEmail } from "../_shared"
+import { codexFlagGuard, jsonError } from "../_shared"
 
-export async function m365Gate(request: Request): Promise<{ email: string } | { error: NextResponse }> {
+/** 404 unless Codex and codex_m365 are on; null to go on. */
+export async function m365SwitchGuard(): Promise<NextResponse | null> {
   const flag = await codexFlagGuard()
-  if (flag) return { error: flag }
-  if (!(await isFeatureOn("codex_m365"))) return { error: jsonError(404, "not_found") }
-  const auth = await requireCodexInternalAccess(request)
-  if ("error" in auth) return { error: auth.error }
-  const email = sessionEmail(auth.session)
-  if (!email) return { error: jsonError(401, "unauthorised") }
-  return { email }
+  if (flag) return flag
+  if (!(await isFeatureOn("codex_m365"))) return jsonError(404, "not_found")
+  return null
 }
 
 /** One cookie's value from the request, else null. */

@@ -2,8 +2,8 @@ import { NextResponse } from "next/server"
 import { readM365Connection } from "@/lib/codex/m365Repo"
 import { authorizeUrl, codexM365Config, isM365Feature, M365_FEATURE_SCOPES, mergeScopes, newPkce } from "@/lib/m365/delegatedAuth"
 import { M365_OAUTH_COOKIE, M365_OAUTH_MAX_AGE_SEC, sealOAuthState } from "@/lib/m365/oauthState"
-import { jsonError } from "../../_shared"
-import { m365Gate, m365RedirectUri } from "../_gate"
+import { jsonError, requireCodexInternalAccess, sessionEmail } from "../../_shared"
+import { m365SwitchGuard, m365RedirectUri } from "../_gate"
 
 export const runtime = "nodejs"
 
@@ -15,17 +15,21 @@ export const runtime = "nodejs"
  * httpOnly cookie bound to the session email.
  */
 export async function GET(request: Request) {
-  const gate = await m365Gate(request)
-  if ("error" in gate) return gate.error
+  const off = await m365SwitchGuard()
+  if (off) return off
+  const auth = await requireCodexInternalAccess(request)
+  if ("error" in auth) return auth.error
+  const email = sessionEmail(auth.session)
+  if (!email) return jsonError(401, "unauthorised")
   const config = codexM365Config()
   if (!config) return jsonError(503, "not_configured", "Microsoft 365 isn't set up for this app yet.")
   const feature = new URL(request.url).searchParams.get("feature")
   if (feature != null && !isM365Feature(feature)) return jsonError(400, "invalid_feature", "Ask for mail or files.")
   try {
-    const existing = await readM365Connection(gate.email)
+    const existing = await readM365Connection(email)
     const scopes = mergeScopes(existing?.scopes ?? [], feature ? [M365_FEATURE_SCOPES[feature]] : [])
     const pkce = await newPkce()
-    const cookie = await sealOAuthState({ state: pkce.state, verifier: pkce.verifier, scopes, iat: Date.now() }, gate.email)
+    const cookie = await sealOAuthState({ state: pkce.state, verifier: pkce.verifier, scopes, iat: Date.now() }, email)
     const res = NextResponse.redirect(
       authorizeUrl({
         config,
@@ -33,7 +37,7 @@ export async function GET(request: Request) {
         scopes,
         state: pkce.state,
         challenge: pkce.challenge,
-        loginHint: gate.email,
+        loginHint: email,
       }),
       302,
     )
