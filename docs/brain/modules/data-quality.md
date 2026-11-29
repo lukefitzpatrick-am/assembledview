@@ -5,7 +5,7 @@ One queue of data problems the app's checks find. Each item names the plan (MBA)
 ## Switch and data
 
 - Switch `data_quality_queue` (Admin > Features, owner Luke), off. `requiresMarker: "0123_data_quality_items"`: off and can't be turned on until migration 0123 runs. Off: nothing is read or written, `/data-quality` is not found, both routes answer 404, the digest has no section and its email is byte for byte as before. Stored items stay.
-- Table `data_quality_items` (0123, RLS on, no policies, no ava grant). See `DATA-MODEL.md`. One open row per rule, plan and line: partial unique index `data_quality_items_open_key` on `(rule_key, mba_number, coalesce(line_item_id, ''))` WHERE `status = 'open'`.
+- Table `data_quality_items` (0123, RLS on). Ava reads it as `ava_readonly` once 0130 runs (`get_my_data_quality_items`, switches `ava_helpers` and this one; read only, never resolves or dismisses). See `DATA-MODEL.md`. One open row per rule, plan and line: partial unique index `data_quality_items_open_key` on `(rule_key, mba_number, coalesce(line_item_id, ''))` WHERE `status = 'open'`.
 - Statuses: `open`, `resolved` (`resolved_by` is the actor's email, or `check`), `dismissed` (a reason, 1 to 1000 characters, enforced by a check constraint).
 
 ## The one writer (`lib/dataQuality/items.server.ts`)
