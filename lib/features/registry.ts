@@ -693,6 +693,20 @@ export const FEATURE_DEFINITIONS = [
     requires: ["codex_v2"],
   },
   {
+    key: "codex_m365",
+    requiresMarker: "0128_codex_m365",
+    label: "Tasks: Microsoft 365 (email, files, Teams links)",
+    description:
+      "Codex roadmap phase 2: each person connects their own Microsoft 365 account once (delegated sign-in on the AssembledView Codex M365 Entra app, env CODEX_M365_CLIENT_ID and CODEX_M365_CLIENT_SECRET) and can then link an email, a SharePoint or OneDrive file or a Teams message to a task. Email previews show only to their owner. The refresh token is stored encrypted (key from APP_SIGNING_SECRET); Disconnect deletes it. Needs migration 0128 (codex_m365_connections): until it runs this switch reads off and can't be turned on. Needs Tasks (Codex) and task links on. Off: no Connect button and every /api/codex/m365 route is 404.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["codex_v2", "codex_links"],
+  },
+  {
     key: "codex_inbox_v2",
     label: "Tasks: For you inbox",
     description:

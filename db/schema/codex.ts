@@ -16,6 +16,7 @@ import {
   numeric,
   pgTable,
   primaryKey,
+  smallint,
   text,
   time,
   timestamp,
@@ -648,5 +649,38 @@ export const codexLinks = pgTable(
     check("codex_links_owner_check", sql`(${table.toKind} LIKE 'm365\\_%') = (${table.ownerEmail} IS NOT NULL)`),
     unique("codex_links_pair_unique").on(table.fromKind, table.fromId, table.toKind, table.toRef),
     index("idx_codex_links_target").on(table.toKind, table.toRef),
+  ],
+)
+
+/**
+ * Codex phase 2 (0128, AUTHOR ONLY): one row per person who connected
+ * Microsoft 365. Read only behind the switch codex_m365 (marker
+ * 0128_codex_m365). The refresh token is AES-256-GCM (lib/m365/tokenCrypto.ts).
+ */
+export const codexM365Connections = pgTable(
+  "codex_m365_connections",
+  {
+    ownerEmail: text("owner_email").primaryKey(),
+    tenantId: text("tenant_id").notNull(),
+    msUserId: text("ms_user_id").notNull(),
+    msAccount: text("ms_account").notNull(),
+    refreshTokenEnc: text("refresh_token_enc").notNull(),
+    tokenIv: text("token_iv").notNull(),
+    keyVersion: smallint("key_version").notNull(),
+    scopes: text("scopes").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true, mode: "string" }),
+  },
+  (table) => [
+    check(
+      "codex_m365_owner_lower_check",
+      sql`${table.ownerEmail} = lower(${table.ownerEmail}) AND length(${table.ownerEmail}) BETWEEN 3 AND 320`,
+    ),
+    check("codex_m365_key_version_check", sql`${table.keyVersion} >= 1`),
+    check(
+      "codex_m365_token_check",
+      sql`length(${table.refreshTokenEnc}) BETWEEN 16 AND 16000 AND length(${table.tokenIv}) BETWEEN 8 AND 64`,
+    ),
   ],
 )
