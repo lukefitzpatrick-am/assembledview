@@ -9,7 +9,7 @@ import ExcelJS from "exceljs"
 import JSZip from "jszip"
 
 import { avaToolDefinitionsForPage } from "../pageToolOffer"
-import { fileText, odataQuote, searchClientFilesTool, sitePath } from "../searchClientFiles"
+import { fileText, noTextNote, odataQuote, searchClientFilesTool, sitePath } from "../searchClientFiles"
 import { AVA_TOOL_TAGS } from "../toolAccess"
 
 const page = (pathname: string) => ({ route: { pathname } }) as never
@@ -73,4 +73,9 @@ test("offered only with ava_sharepoint on, never on /tasks, tagged read", () => 
   assert.deepEqual(names(true, "/dashboard/bic"), ["search_client_files"])
   assert.deepEqual(names(true, "/tasks"), [])
   assert.equal(AVA_TOOL_TAGS.search_client_files.access, "read")
+})
+
+test("noTextNote: an empty PDF reads as a probable scan, other types as empty", () => {
+  assert.equal(noTextNote("IO.PDF"), "IO.PDF has no text layer, so it is probably a scan. Ava can't read scanned PDFs yet.")
+  assert.equal(noTextNote("brief.docx"), "brief.docx has no text in it.")
 })
