@@ -504,6 +504,7 @@ import {
   getMediaTypeAccentColor,
   MediaContainerSuspenseFallback,
   PLAN_CAMPAIGN_STEPS,
+  PlanStepHeading,
   type PageField,
   type PlanCampaignStepId,
 } from "@/app/mediaplans/_form/planFormChrome"
@@ -9094,6 +9095,10 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           </section>
 
           <section id="channel-allocation" className="scroll-mt-[18px] space-y-6">
+            <div className="mb-5 flex flex-col gap-1">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-6 w-40" />
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Skeleton className="h-8 w-24 rounded-pill" />
               <Skeleton className="h-8 w-36 rounded-pill" />
@@ -9101,6 +9106,10 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           </section>
 
           <section id="mba-billing" className="scroll-mt-[18px]">
+            <div className="mb-5 flex flex-col gap-1">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-6 w-40" />
+            </div>
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:gap-7 2xl:gap-8 xl:items-stretch">
               <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm">
                 <div className="flex items-center justify-between border-b border-border/40 bg-muted/20 px-6 pb-3 pt-5">
@@ -9313,11 +9322,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           <Form {...form}>
           <form className="space-y-6">
             <section id="campaign-setup" className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-            <div className="mb-5 flex flex-col gap-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step 01</p>
-              <h2 className="text-xl font-semibold text-foreground">Campaign setup</h2>
-              <p className="text-sm text-muted-foreground">Set the core campaign details and planning model before allocating channels.</p>
-            </div>
+            <PlanStepHeading step="campaign-setup" description="Set the core campaign details and planning model before allocating channels." />
             <div className="grid grid-cols-1 gap-6">
             <div
               id="builder-section-campaign"
@@ -9601,6 +9606,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
             </section>
 
             <section id="channel-allocation" className="scroll-mt-[18px] space-y-6">
+          <PlanStepHeading step="channel-allocation" description="Select channel families and build the active media line items in one continuous flow." />
           <MediaTypeChipRow
             chips={enabledSections.map((section) => ({
               id: section.id,
@@ -9659,6 +9665,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           </MediaTypeChipRow>
 
             <section id="mba-billing" className="scroll-mt-[18px]">
+          <PlanStepHeading step="mba-billing" description="Review draft investment totals, billing months, and KPI assumptions." />
           {billingOverridesLoadNotice ? (
             <div
               role="status"
@@ -10139,11 +10146,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
             </section>
 
             <section id="review-export" className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-              <div className="mb-5 flex flex-col gap-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step 04</p>
-                <h2 className="text-xl font-semibold text-foreground">Review &amp; files</h2>
-                <p className="text-sm text-muted-foreground">Save the campaign or generate and download files once allocations and billing are ready.</p>
-              </div>
+              <PlanStepHeading step="review-export" description="Save the campaign or generate and download files once allocations and billing are ready." />
               <CampaignExportsSection
                 variant="inline"
                 mbaNumber={mbaNumber}

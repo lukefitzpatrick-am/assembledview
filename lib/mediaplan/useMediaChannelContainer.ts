@@ -51,6 +51,7 @@ import {
   buildWeeklyGanttColumnsFromCampaign,
 } from "@/lib/utils/weeklyGanttColumns"
 import {
+  cardTypesPackageQuantity,
   coerceBuyTypeWithDevWarn,
   computeDeliverableFromMedia,
   computeLoadedDeliverables,
@@ -716,6 +717,17 @@ export function useMediaChannelContainer(
         })
       }
 
+      // S3 (`card_package_quantity`): the old buy type's deliverables are not a
+      // package quantity; the planner types it (Television keeps its TARPs).
+      if (value === "package" && !tv && cardTypesPackageQuantity()) {
+        const currentBursts = form.getValues(`${fieldKey}.${lineItemIndex}.bursts`) || []
+        form.setValue(
+          `${fieldKey}.${lineItemIndex}.bursts`,
+          currentBursts.map((burst: any) => ({ ...burst, calculatedValue: 0 })),
+          { shouldDirty: true },
+        )
+      }
+
       handleLineItemValueChange(lineItemIndex)
     },
     [form, handleLineItemValueChange, fieldKey, tv],
@@ -765,7 +777,7 @@ export function useMediaChannelContainer(
       if (
         buyTypeLower === "bonus" ||
         buyTypeLower === "package_inclusions" ||
-        (buyTypeLower === "package" && !config.cardDerivesPackage)
+        (buyTypeLower === "package" && (!config.cardDerivesPackage || cardTypesPackageQuantity()))
       ) {
         return
       }
