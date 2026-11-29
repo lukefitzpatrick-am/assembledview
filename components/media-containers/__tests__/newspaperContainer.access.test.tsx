@@ -5,7 +5,7 @@
  * Title list, on the card and in the grid, follows the line's network and is
  * disabled with none. The card
  * summary shows the line's Title, and the summary names insertions
- * "Insertions". Closing the grid with an edit asks "Leave Newspapers Media
+ * "Insertions". Closing the grid with an edit asks "Leave Newspaper Media
  * Expert Mode?", as the old container did.
  *
  * @vitest-environment jsdom
@@ -212,7 +212,7 @@ describe("Newspaper on the shared shell: names, labels and catalogues (W5i)", ()
     offsetHeight.mockRestore()
   }, 30_000)
 
-  it("asks to leave Newspapers Media Expert Mode when the grid closes with an edit", async () => {
+  it("asks to leave Newspaper Media Expert Mode when the grid closes with an edit", async () => {
     await mount([])
     const offsetHeight = vi
       .spyOn(HTMLElement.prototype, "offsetHeight", "get")
@@ -233,6 +233,6 @@ describe("Newspaper on the shared shell: names, labels and catalogues (W5i)", ()
     await settle(50)
     offsetHeight.mockRestore()
     const titles = [...document.querySelectorAll('[role="dialog"] h2')].map((h) => h.textContent?.trim())
-    expect(titles).toContain("Leave Newspapers Media Expert Mode?")
+    expect(titles).toContain("Leave Newspaper Media Expert Mode?")
   }, 30_000)
 })

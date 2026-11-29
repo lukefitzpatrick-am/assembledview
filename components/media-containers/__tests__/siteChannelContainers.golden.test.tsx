@@ -236,7 +236,7 @@ const CHANNELS: Channel[] = [
     catalogue: "video",
     Component: DigitalVideoContainer,
     feeProp: "feedigivideo",
-    cardLabel: "digi video",
+    cardLabel: "digital video",
     lines: (budget) =>
       siteLines(
         "DV",
