@@ -3,6 +3,11 @@ import { auth0 } from "@/lib/auth0"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { getById, XanoCreativeAssetError } from "@/lib/creative/xanoCreativeAssets"
+import {
+  inlineSafeCreativeMime,
+  isCreativeBlobForMba,
+  UNTRUSTED_FILE_HEADERS,
+} from "@/lib/creative/blobOwnership"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -54,19 +59,25 @@ export async function GET(
     const access = await checkClientMbaAccess(request, row.mba_number)
     if (!access.ok) return access.response
 
+    // SEC-A: never read a blob outside the row's own campaign folder.
+    if (!isCreativeBlobForMba(row, row.mba_number)) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 })
+    }
+
     const blobResult = await getPrivateBlob(row.blob_url)
     if (!blobResult || blobResult.statusCode !== 200 || !blobResult.stream) {
       return NextResponse.json({ error: "Blob not found" }, { status: 404 })
     }
 
     const filename = escapeDispositionFilename(row.original_filename)
-    const contentType = row.mime_type || blobResult.blob.contentType || "application/octet-stream"
-    const inlineParam = request.nextUrl.searchParams.get("inline") === "1"
-    const isPreviewable =
-      contentType.startsWith("image/") || contentType.startsWith("video/")
-    const disposition = inlineParam || isPreviewable ? "inline" : "attachment"
+    // Inline only raster images and plain video; everything else downloads and
+    // is sandboxed, so an uploaded SVG or HTML file can never run as a page here.
+    const inlineType = inlineSafeCreativeMime(row.mime_type)
+    const contentType = inlineType ?? (row.mime_type || blobResult.blob.contentType || "application/octet-stream")
+    const disposition = inlineType ? "inline" : "attachment"
 
     const headers: Record<string, string> = {
+      ...UNTRUSTED_FILE_HEADERS,
       "Content-Type": contentType,
       "Content-Disposition": `${disposition}; filename="${filename}"`,
     }
