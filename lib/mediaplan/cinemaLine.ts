@@ -1,4 +1,5 @@
 import {
+  cardTypesPackageQuantity,
   coerceBuyTypeWithDevWarn,
   computeDeliverableFromMedia,
   parseLoadedDeliverableValue,
@@ -27,7 +28,9 @@ export function cinemaCardDeliverables(
   budgetIncludesFees: boolean,
   feePct: number,
 ): number {
-  if (isManualQuantity((buyType || "").toLowerCase())) {
+  const lower = (buyType || "").toLowerCase()
+  // S3 (`card_package_quantity`): a typed package quantity is kept, as bonus is.
+  if (isManualQuantity(lower) || (lower === "package" && cardTypesPackageQuantity())) {
     return parseLoadedDeliverableValue(burst?.calculatedValue ?? burst?.deliverables ?? 0)
   }
   const bt = coerceBuyTypeWithDevWarn(buyType, "CinemaContainer.cinemaBurstDeliverables")
