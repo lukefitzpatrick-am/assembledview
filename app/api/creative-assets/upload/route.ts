@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client"
 import { auth0 } from "@/lib/auth0"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
+import { creativePathPrefix } from "@/lib/creative/blobOwnership"
 import { getUserRoles } from "@/lib/rbac"
 import { createIdempotent, XanoCreativeAssetError } from "@/lib/creative/xanoCreativeAssets"
 import { parseUploadTokenPayload } from "@/lib/creative/types"
@@ -100,10 +101,6 @@ function parseUploadClientPayload(
       file_size_bytes: fileSizeBytes,
     },
   }
-}
-
-function creativePathPrefix(mbaNumber: string): string {
-  return `creative/${mbaNumber}/`
 }
 
 function basenameFromPathname(pathname: string): string {

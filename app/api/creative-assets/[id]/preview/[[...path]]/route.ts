@@ -3,6 +3,7 @@ import JSZip from "jszip"
 import { auth0 } from "@/lib/auth0"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
+import { isCreativeBlobForMba } from "@/lib/creative/blobOwnership"
 import { getById, XanoCreativeAssetError } from "@/lib/creative/xanoCreativeAssets"
 
 export const runtime = "nodejs"
@@ -165,6 +166,11 @@ export async function GET(
 
     if (row.mime_type !== "application/zip") {
       return previewJson({ error: "Preview is only available for HTML5 zip bundles" }, 400)
+    }
+
+    // SEC-A: never read a blob outside the row's own campaign folder.
+    if (!isCreativeBlobForMba(row, row.mba_number)) {
+      return previewJson({ error: "Not found" }, 404)
     }
 
     const blobResult = await getPrivateBlob(row.blob_url)
