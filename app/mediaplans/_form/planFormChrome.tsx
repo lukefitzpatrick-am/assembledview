@@ -13,6 +13,22 @@ export const PLAN_CAMPAIGN_STEPS = [
 
 export type PlanCampaignStepId = (typeof PLAN_CAMPAIGN_STEPS)[number]["id"]
 
+/**
+ * A plan step's heading (UX finding 4, S3 batch 7a): "Step 01", the step's
+ * name from PLAN_CAMPAIGN_STEPS and one line on what it is for. Both plan
+ * pages show all four.
+ */
+export function PlanStepHeading({ step, description }: { step: PlanCampaignStepId; description: string }) {
+  const s = PLAN_CAMPAIGN_STEPS.find((x) => x.id === step)!
+  return (
+    <div className="mb-5 flex flex-col gap-1">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step {s.eyebrow}</p>
+      <h2 className="text-xl font-semibold text-foreground">{s.label}</h2>
+      <p className="text-sm text-muted-foreground">{description}</p>
+    </div>
+  )
+}
+
 /** A channel's accent colour from its form flag (`#RRGGBB`), or undefined. */
 export function getMediaTypeAccentColor(mediaName: string): string | undefined {
   const argb = MEDIA_TYPE_COLORS[mediaKeyMap[mediaName] ?? ""]?.trim()

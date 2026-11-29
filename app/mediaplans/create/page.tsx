@@ -368,6 +368,7 @@ import {
   getMediaTypeAccentColor,
   MediaContainerSuspenseFallback,
   PLAN_CAMPAIGN_STEPS,
+  PlanStepHeading,
   type PageField,
   type PlanCampaignStepId,
 } from "@/app/mediaplans/_form/planFormChrome"
@@ -5264,11 +5265,7 @@ const handleSaveAll = async (opts?: {
           <Form {...form}>
           <form className="space-y-6">
             <section id="campaign-setup" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-            <div className="mb-5 flex flex-col gap-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step 01</p>
-              <h2 className="text-xl font-semibold text-foreground">Campaign setup</h2>
-              <p className="text-sm text-muted-foreground">Set the core campaign details and planning model before allocating channels.</p>
-            </div>
+            <PlanStepHeading step="campaign-setup" description="Set the core campaign details and planning model before allocating channels." />
             <div className="grid grid-cols-1 gap-6">
             <div
               id="builder-section-campaign"
@@ -5632,11 +5629,7 @@ const handleSaveAll = async (opts?: {
             </section>
 
             <section id="channel-allocation" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-              <div className="mb-5 flex flex-col gap-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step 02</p>
-                <h2 className="text-xl font-semibold text-foreground">Channel allocation</h2>
-                <p className="text-sm text-muted-foreground">Select channel families and build the active media line items in one continuous flow.</p>
-              </div>
+              <PlanStepHeading step="channel-allocation" description="Select channel families and build the active media line items in one continuous flow." />
 
               <MediaTypeChipRow
                 chips={selectedChannels.map((channel) => ({
@@ -5691,11 +5684,7 @@ const handleSaveAll = async (opts?: {
             </section>
 
             <section id="mba-billing" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-              <div className="mb-5 flex flex-col gap-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step 03</p>
-                <h2 className="text-xl font-semibold text-foreground">MBA &amp; billing</h2>
-                <p className="text-sm text-muted-foreground">Review draft investment totals, billing months, and KPI assumptions.</p>
-              </div>
+              <PlanStepHeading step="mba-billing" description="Review draft investment totals, billing months, and KPI assumptions." />
               <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 xl:gap-7 2xl:gap-8 xl:items-stretch">
                 <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
                     <MbaBillingAutoCalcSummary
@@ -6845,11 +6834,7 @@ const handleSaveAll = async (opts?: {
             })}
             </div>
             <section id="review-export" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-              <div className="mb-5 flex flex-col gap-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step 04</p>
-                <h2 className="text-xl font-semibold text-foreground">Review &amp; files</h2>
-                <p className="text-sm text-muted-foreground">Generate draft files or save the campaign once allocations and billing are ready.</p>
-              </div>
+              <PlanStepHeading step="review-export" description="Generate draft files or save the campaign once allocations and billing are ready." />
 
               {dateWarning.hasViolation ? (
                 <div className="mb-4 rounded-card border border-pacing-critical bg-pacing-critical-bg p-3 text-sm font-medium text-status-critical-fg">
