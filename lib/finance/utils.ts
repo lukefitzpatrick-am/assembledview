@@ -114,6 +114,7 @@ export function mergeFinanceLineItems(items: FinanceLineItem[]): FinanceLineItem
         clientPaysMedia: item.clientPaysMedia === true,
         ...(item.supplier !== undefined ? { supplier: item.supplier } : {}),
         ...(item.detail !== undefined ? { detail: item.detail } : {}),
+        ...(item.targeting ? { targeting: item.targeting } : {}),
       }
       byKey.set(key, copy)
       merged.push(copy)
