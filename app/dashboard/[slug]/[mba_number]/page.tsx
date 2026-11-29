@@ -432,7 +432,7 @@ export default async function CampaignDetailPage({ params, searchParams }: Campa
     versionNumber: vn,
     versionRecordId,
   })
-  // S7 part 2: a Not tracked line reads no delivery on the dashboard. Its plan stays in the strip's expected (C-439).
+  // S7 part 2: a Not tracked line reads no delivery on the dashboard. Its plan stays in the strip's expected (C-442).
   const { pacingReadsTrackingType } = await readDeliveryFlags()
   const lineItemsMap = withoutNotTrackedLines(
     (campaignData?.lineItems ?? {}) as Record<string, any[]>,
