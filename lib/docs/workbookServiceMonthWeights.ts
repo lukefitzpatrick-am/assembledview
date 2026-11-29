@@ -9,8 +9,9 @@
  * Fallback (drafts, which have no persisted rows, and versions with no
  * billing fee / ad serving rows): DELIVERY-month weights per line (Luke,
  * 22 Oct 2026). With the switch client_fee_rate_history on, Service Fee
- * weights come from the BILLING schedule instead (S4: fee months follow
- * billing); Ad Serving stays on delivery. The weights only
+ * and Ad Serving weights come from the BILLING schedule instead (S4: fee
+ * months follow billing; C-386: ad serving follows as Service Fee does,
+ * Luke, 29 Nov 2026). The weights only
  * shape the split. The row totals always come from the MBA totals, so the
  * workbook totals do not change.
  */
@@ -165,7 +166,8 @@ export function feeMonthWeightsFromSchedule(args: {
 }
 
 /**
- * Ad serving by delivery month.
+ * Ad serving by month on the schedule given: delivery, or billing with
+ * client_fee_rate_history on (C-386).
  *
  * Without `targetDollarsByLine`, each included line's own ad serving months.
  * With it (published render: frozen per-line ad serving on `approved_slice`),

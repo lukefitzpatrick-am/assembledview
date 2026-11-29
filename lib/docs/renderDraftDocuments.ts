@@ -369,7 +369,7 @@ export async function renderDraftDocuments(
   // schedule (DOC-1, serviceMonthAmounts in buildMediaItemsFromPersisted). A
   // draft has no persisted schedule_months rows, so it keeps the FALLBACK:
   // each line's delivery-month weights; with client_fee_rate_history on the
-  // fee months follow the billing schedule instead (S4).
+  // fee and ad serving months follow the billing schedule instead (S4, C-386).
   const excludedLineIds = new Set(
     financials.perLine
       .filter((line) => line.flags.excluded)
@@ -387,7 +387,7 @@ export async function renderDraftDocuments(
             selectedMonthYears,
           }),
           adServing: adServingMonthWeightsFromDeliverySchedule({
-            deliverySchedule: financials.deliverySchedule,
+            deliverySchedule: feeMonthsFollowBilling ? financials.billingSchedule : financials.deliverySchedule,
             includeLine,
             selectedMonthYears,
           }),
