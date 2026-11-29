@@ -225,6 +225,13 @@ test("X2: every client publish refusal stops before the PC4 collision worksheet 
   assert.ok(save.indexOf("await postPlansSave(") > firstWrite)
 })
 
+test("C-350: save order is preflight stop, AA prompt, over budget question, as create", () => {
+  const save = constFnText("handleSaveAll")
+  const at = ["if (saveStop) {", "setAaPublishPrompt(", OVER_BUDGET, "setIsSaveModalOpen(true)"].map((s) => save.indexOf(s))
+  assert.ok(at[0]! > 0 && at.every((n, i) => i === 0 || n > at[i - 1]!), `out of order: ${at.join(", ")}`)
+  assert.equal(count(save, OVER_BUDGET), 1)
+})
+
 test("B57: over budget asks through useConfirm only when over budget, and the page renders its dialog", () => {
   const save = constFnText("handleSaveAll")
   assert.match(save, /if \(budgetRemainingOverspend\) \{\n\s+if \(!\(await confirm\(overBudgetQuestion\(budgetRemaining\)\)\)\) return\n\s+\}/)

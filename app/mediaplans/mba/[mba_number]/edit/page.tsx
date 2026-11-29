@@ -6538,10 +6538,6 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       return
     }
 
-    if (budgetRemainingOverspend) {
-      if (!(await confirm(overBudgetQuestion(budgetRemaining)))) return
-    }
-
     if (!opts?.ackAaWarnings) {
       const publishMode = resolvePostgresSaveMode(
         buildSaveModeInput({
@@ -6559,6 +6555,11 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         setAaPublishPrompt({ warnings: aaPublishWarnings, opts })
         return
       }
+    }
+
+    // C-350: asked once, after the AA prompt (its Save re-enters with ackAaWarnings).
+    if (budgetRemainingOverspend) {
+      if (!(await confirm(overBudgetQuestion(budgetRemaining)))) return
     }
 
     setIsSaveModalOpen(true)
