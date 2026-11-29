@@ -8,7 +8,8 @@ import { getTemplate } from "@/lib/naming/templates"
 import { composeName } from "@/lib/naming/compose"
 import { getClientDisplayName, slugifyClientNameForUrl } from "@/lib/clients/slug"
 import { PLATFORM_ACCOUNT_PLATFORMS, pickMetaPageId, type PlatformAccountPlatform } from "@/lib/clients/platformAccounts"
-import { CHANNEL_CLIENT_FEE_FIELDS, LEGACY_CLIENT_FEE_FIELDS } from "@/lib/finance/clientFeeChannels"
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { CHANNEL_CLIENT_FEE_FIELDS, clientFeeOnDate, LEGACY_CLIENT_FEE_FIELDS } from "@/lib/finance/clientFeeChannels"
 import { asNumber, asString, capList, LIST_CAP, truncateText } from "./helpers"
 
 /** The 8 original fee fields, then the 12 from 0113 (CLIENT_FEE_CHANNELS, B22). */
@@ -73,11 +74,14 @@ export const AVA_TOOL_NAMES = [
 export function summariseClientDetails(
   raw: Record<string, unknown>,
   platformAccounts?: readonly ClientSummaryPlatformAccount[] | null,
+  /** Melbourne civil date for the fees (C-384): the dated rate when the row carries `fee_rate_changes`. */
+  onDate: string = getMelbourneTodayISO(),
 ) {
   const name = getClientDisplayName(raw)
   const fees: Record<string, unknown> = {}
   for (const key of FEE_KEYS) {
-    if (raw[key] != null && raw[key] !== "") fees[key] = raw[key]
+    const value = clientFeeOnDate(raw, key, onDate)
+    if (value != null && value !== "") fees[key] = value
   }
   const linked = new Set<string>()
   for (const row of platformAccounts ?? []) {

@@ -4,7 +4,7 @@
  * date is the latest row on or before it, else the clients column
  * (clientFeeRateOn in lib/finance/clientFeeChannels.ts). Read and written only
  * through lib/data/clientFeeRates.ts, behind the switch client_fee_rate_history,
- * which needs the marker 0120_client_fee_rates. RLS on; no ava_readonly grant.
+ * which needs the marker 0120_client_fee_rates. RLS on; ava_readonly SELECT from 0125 (Ava get_client_details, C-384).
  */
 import { sql } from "drizzle-orm"
 import { bigint, check, date, numeric, pgTable, text, timestamp, unique } from "drizzle-orm/pg-core"

@@ -98,6 +98,28 @@ test("get_client_details reads platform accounts, not the legacy id columns", ()
   assert.equal(withPage.platformIdsPopulated.meta_page, true)
 })
 
+test("C-384: get_client_details quotes the dated fee rate on the given day, else the column", () => {
+  const raw = {
+    id: 7,
+    mp_client_name: "Acme",
+    feesearch: 10,
+    feesocial: 12,
+    fee_rate_changes: [
+      { field: "feesearch", ratePct: 15, effectiveFrom: "2026-11-01" },
+      { field: "feeprogdisplay", ratePct: 8, effectiveFrom: "2026-12-01" },
+    ],
+  }
+  const before = summariseClientDetails(raw, null, "2026-10-31")
+  assert.equal(before.fees.feesearch, 10)
+  assert.equal("feeprogdisplay" in before.fees, false)
+  const after = summariseClientDetails(raw, null, "2026-12-01")
+  assert.equal(after.fees.feesearch, 15)
+  assert.equal(after.fees.feeprogdisplay, 8)
+  assert.equal(after.fees.feesocial, 12)
+  // No dated changes (switch off): the columns as stored.
+  assert.equal(summariseClientDetails({ id: 7, mp_client_name: "Acme", feesearch: 10 }, null, "2026-12-01").fees.feesearch, 10)
+})
+
 test("get_campaign_context line item shape", () => {
   const row = summariseLineItem("search", {
     id: 1,

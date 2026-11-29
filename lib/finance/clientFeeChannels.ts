@@ -160,6 +160,15 @@ function rateChangesOf(row: Readonly<Record<string, unknown>>): ClientFeeRateCha
   )
 }
 
+/**
+ * One fee field of a client row on a Melbourne civil date: clientFeeRateOn
+ * over the row's `fee_rate_changes`, else the column as stored (C-384, Ava).
+ */
+export function clientFeeOnDate(row: Readonly<Record<string, unknown>>, field: ClientFeeField, onDate: string): unknown {
+  const changes = rateChangesOf(row)
+  return changes.length > 0 ? clientFeeRateOn(row, changes, field, onDate) : row[field]
+}
+
 /** Editor fee state from a client row: one entry per fee field the row has. */
 export type ClientFeeState = Partial<Record<ClientFeeField, number | null>>
 
