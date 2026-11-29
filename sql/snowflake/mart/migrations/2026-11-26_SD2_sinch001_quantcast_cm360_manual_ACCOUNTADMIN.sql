@@ -3,7 +3,7 @@
 -- into MART.CM360_MANUAL_ROWS, the SQ1 path for partners that ran without
 -- CM360 tags, then straight into MART.PACING_FACT.
 -- Run as ACCOUNTADMIN in Snowsight, after SD1, top to bottom, away from the
--- nightly TSK_ROOT_DAILY_REFRESH run. Not run by Claude.
+-- nightly TSK_ROOT_DAILY_REFRESH run.
 -- =============================================================================
 -- Why the PACING_FACT step: TSK_REFRESH_PACING_FACT reads VW_PACING_CM360 for
 -- the last 14 days only. Every row here is older (22 Jul to 8 Nov), so the
@@ -15,7 +15,7 @@
 --   paid ad sets only: "| VA" (value add) ad sets are left out. They carry no
 --   spend and roughly double each line (PD1 paid 1,132,514 imps = 99% of its
 --   1,142,857 goal; with VA 2,244,491). To include them, delete the
---   AD_SET_OR_INSERTION_ORDER line in the INSERT and re-run.
+--   filter in SD1 and re-run SD1 and SD2.
 --   One row per day per creative. PLACEMENT = CREATIVE_NAME, which ends in the
 --   plan line id, so VW_PACING_CM360 keys it to the line (regex '[^-]+$').
 --   VIDEO_COMPLETIONS = COMPLETED_VIEWS_REPORTING (actual plus estimated).
@@ -28,7 +28,10 @@
 --   app stays modelled from plan rate (derive_spend_from_plan, INVARIANTS).
 --
 -- It replaces every earlier manual row on these four lines (SQ1 'manual_quantcast_20261028',
--- 448 rows, 12 to 27 Oct), which this file covers, and their PACING_FACT rows.
+-- 448 rows, 12 to 27 Oct) AND the CM360 (Fivetran) delivery on them up to 8 Nov
+-- in PACING_FACT (Luke, 26 Nov: the CSV replaces old data to 8 Nov, newer data
+-- stays). CM360 rows from 9 Nov are untouched. The nightly task only rewrites
+-- the last 14 days, so it never puts the old CM360 days back.
 --
 -- Expected (worked from the CSV):
 --   CM360_MANUAL_ROWS 1,575 rows (1,547 + 28 _est), 22 Jul to 8 Nov
@@ -54,36 +57,20 @@ CREATE TABLE IF NOT EXISTS ASSEMBLEDVIEW.MART.BKP_PACING_FACT_CM360_20261126 AS
   SELECT * FROM ASSEMBLEDVIEW.MART.PACING_FACT WHERE channel = 'Ad Serving - CM360';
 
 -- ----- 2. Load (one transaction, guarded) -------------------------------------
+-- Replaces ALL Sinch Quantcast delivery up to 8 Nov (CM360 and the SQ1 manual
+-- rows) with the CSV. CM360 from 9 Nov stays. PACING_FACT is written from the
+-- manual table directly, not from VW_PACING_CM360, because the view would add
+-- the raw CM360 rows on the same placement and day back in.
 EXECUTE IMMEDIATE $$
 DECLARE
   staged INTEGER;
-  in_raw INTEGER;
   loaded INTEGER;
   fact_rows INTEGER;
-  bad_load EXCEPTION (-20001, 'SD2: staging table is not the 17,594-row Sinch file. Run SD1 and check it.');
-  raw_overlap EXCEPTION (-20002, 'SD2: CM_360_PACING already has delivery on a Sinch Quantcast line. Stop and send Claude SD0 c.');
-  bad_count EXCEPTION (-20003, 'SD2: loaded row count is not 1,575. Rolled back.');
+  bad_load EXCEPTION (-20001, 'SD2: RAW.SINCH001_QUANTCAST_20261108 is not 1,575 rows. Run SD1 and check it.');
+  bad_count EXCEPTION (-20003, 'SD2: row count is not 1,575. Rolled back.');
 BEGIN
-  SELECT COUNT(*) INTO :staged FROM ASSEMBLEDVIEW.RAW.SINCH001_DELIVERY_20261108;
-  IF (staged <> 17594) THEN RAISE bad_load; END IF;
-
-  SELECT COUNT(*) INTO :in_raw
-  FROM ASSEMBLEDVIEW.DOUBLE_CLICK_CAMPAIGN_MANAGER.CM_360_PACING
-  WHERE LOWER(TRIM(REGEXP_SUBSTR(placement, '[^-]+$'))) IN
-        ('sinch001pd1', 'sinch001pd2', 'sinch001pv1', 'sinch001pv2');
-  IF (in_raw > 0) THEN RAISE raw_overlap; END IF;
-
-  -- PACING_FACT keys of every Sinch Quantcast manual placement, old and new.
-  -- Before BEGIN: DDL inside a transaction would commit it.
-  CREATE OR REPLACE TEMPORARY TABLE sd2_keys AS
-  SELECT DISTINCT LOWER(TRIM(placement)) AS pid
-  FROM ASSEMBLEDVIEW.MART.CM360_MANUAL_ROWS
-  WHERE LOWER(TRIM(REGEXP_SUBSTR(placement, '[^-]+$'))) IN
-        ('sinch001pd1', 'sinch001pd2', 'sinch001pv1', 'sinch001pv2')
-  UNION
-  SELECT DISTINCT LOWER(TRIM(creative_name))
-  FROM ASSEMBLEDVIEW.RAW.SINCH001_DELIVERY_20261108
-  WHERE platform = 'Quantcast';
+  SELECT COUNT(*) INTO :staged FROM ASSEMBLEDVIEW.RAW.SINCH001_QUANTCAST_20261108;
+  IF (staged <> 1575) THEN RAISE bad_load; END IF;
 
   BEGIN TRANSACTION;
 
@@ -94,35 +81,25 @@ BEGIN
   INSERT INTO ASSEMBLEDVIEW.MART.CM360_MANUAL_ROWS
     (DATE, PLACEMENT, CAMPAIGN, CREATIVE, CREATIVE_PIXEL_SIZE, ADVERTISER,
      IMPRESSIONS, CLICKS, VIDEO_COMPLETIONS, TOTAL_CONVERSIONS, SOURCE_NOTE)
-  SELECT s.date::DATE,
-         TRIM(s.creative_name),
-         MAX(s.platform_campaign_name),
-         TRIM(s.creative_name),
-         MAX(s.creative_size),
-         'Sinch',
-         ROUND(SUM(s.impressions::FLOAT)),
-         ROUND(SUM(COALESCE(s.clicks::FLOAT, 0))),
-         ROUND(SUM(COALESCE(s.completed_views_reporting::FLOAT, 0))),
-         NULL,
-         IFF(s.is_estimated = 'True', 'manual_sinch001_20261108_est', 'manual_sinch001_20261108')
-  FROM ASSEMBLEDVIEW.RAW.SINCH001_DELIVERY_20261108 s
-  WHERE s.record_type = 'Daily delivery'
-    AND s.in_8_nov_report = 'True'
-    AND s.platform = 'Quantcast'
-    AND s.ad_set_or_insertion_order NOT LIKE '%| VA'   -- value add left out (header)
-  GROUP BY s.date::DATE, TRIM(s.creative_name), s.is_estimated;
+  SELECT date, placement, campaign, placement, creative_pixel_size, 'Sinch',
+         impressions, clicks, video_completions, NULL,
+         IFF(is_estimated, 'manual_sinch001_20261108_est', 'manual_sinch001_20261108')
+  FROM ASSEMBLEDVIEW.RAW.SINCH001_QUANTCAST_20261108;   -- SD1: paid ad sets only, VA left out
 
   SELECT COUNT(*) INTO :loaded FROM ASSEMBLEDVIEW.MART.CM360_MANUAL_ROWS
   WHERE source_note LIKE 'manual_sinch001_20261108%';
   IF (loaded <> 1575) THEN ROLLBACK; RAISE bad_count; END IF;
 
-  -- PACING_FACT: drop the Sinch manual keys, write them again from the view.
+  -- Every CM360 fact row on these four lines up to 8 Nov goes (raw and manual).
   DELETE FROM ASSEMBLEDVIEW.MART.PACING_FACT
   WHERE channel = 'Ad Serving - CM360'
-    AND LOWER(TRIM(platform_line_item_id)) IN (SELECT pid FROM sd2_keys);
+    AND date_day <= '2026-11-08'
+    AND (LOWER(TRIM(line_item_id)) IN ('sinch001pd1', 'sinch001pd2', 'sinch001pv1', 'sinch001pv2')
+         OR LOWER(TRIM(REGEXP_SUBSTR(platform_line_item_id, '[^-]+$'))) IN
+            ('sinch001pd1', 'sinch001pd2', 'sinch001pv1', 'sinch001pv2'));
 
-  -- Same keyed / relabel / deduped shape as TSK_REFRESH_PACING_FACT (PF1),
-  -- with the map held to one active row per key (B29 label_map_one, C-180).
+  -- The CSV rows, in VW_PACING_CM360's shape, relabelled like the task
+  -- (map held to one active row per key, B29 label_map_one, C-180).
   INSERT INTO ASSEMBLEDVIEW.MART.PACING_FACT (
     channel, date_day, platform_line_item_id, line_item_id, line_item_name,
     entity_name, entity_id, campaign_name,
@@ -137,32 +114,22 @@ BEGIN
       ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST,
                LOWER(TRIM(line_item_id)) DESC NULLS LAST
     ) = 1
-  ),
-  keyed AS (
-    SELECT v.*, LOWER(TRIM(v.entity_id::STRING)) AS platform_line_item_id
-    FROM ASSEMBLEDVIEW.MART.VW_PACING_CM360 v
-    WHERE LOWER(TRIM(v.entity_id::STRING)) IN (SELECT pid FROM sd2_keys)
-  ),
-  relabel AS (
-    SELECT k.*,
-           COALESCE(m.line_item_id, k.line_item_id) AS final_line_item_id,
-           COALESCE(m.line_item_name, k.line_item_name) AS final_line_item_name
-    FROM keyed k
-    LEFT JOIN label_map_one m
-      ON LOWER(TRIM(m.channel)) = LOWER(TRIM(k.channel))
-     AND LOWER(TRIM(m.platform_line_item_id)) = k.platform_line_item_id
   )
-  SELECT channel, date_day, platform_line_item_id,
-         MAX(final_line_item_id), MAX(final_line_item_name),
-         MAX(entity_name), MAX(entity_id), MAX(campaign_name),
-         SUM(amount_spent), SUM(impressions), SUM(clicks), SUM(results), SUM(video_3s_views),
-         MAX(max_fivetran_synced_at::TIMESTAMP_NTZ), CURRENT_TIMESTAMP()
-  FROM relabel
-  GROUP BY channel, date_day, platform_line_item_id;
+  SELECT 'Ad Serving - CM360', m.date, LOWER(TRIM(m.placement)),
+         COALESCE(l.line_item_id, LOWER(TRIM(COALESCE(NULLIF(REGEXP_SUBSTR(m.placement, '[^-]+$'), ''), m.placement)))),
+         COALESCE(l.line_item_name, m.placement),
+         m.placement, LOWER(TRIM(m.placement)), m.campaign,
+         0, m.impressions, m.clicks, m.total_conversions, m.video_completions,
+         m.loaded_at::TIMESTAMP_NTZ, CURRENT_TIMESTAMP()
+  FROM ASSEMBLEDVIEW.MART.CM360_MANUAL_ROWS m
+  LEFT JOIN label_map_one l
+    ON LOWER(TRIM(l.channel)) = 'ad serving - cm360'
+   AND LOWER(TRIM(l.platform_line_item_id)) = LOWER(TRIM(m.placement))
+  WHERE m.source_note LIKE 'manual_sinch001_20261108%';
 
   SELECT COUNT(*) INTO :fact_rows FROM ASSEMBLEDVIEW.MART.PACING_FACT
-  WHERE channel = 'Ad Serving - CM360'
-    AND LOWER(TRIM(platform_line_item_id)) IN (SELECT pid FROM sd2_keys);
+  WHERE channel = 'Ad Serving - CM360' AND date_day <= '2026-11-08'
+    AND LOWER(TRIM(line_item_id)) IN ('sinch001pd1', 'sinch001pd2', 'sinch001pv1', 'sinch001pv2');
   IF (fact_rows <> 1575) THEN ROLLBACK; RAISE bad_count; END IF;
 
   COMMIT;
@@ -183,11 +150,12 @@ FROM ASSEMBLEDVIEW.MART.CM360_MANUAL_ROWS
 WHERE source_note LIKE 'manual_sinch001_20261108%'
 GROUP BY 1 ORDER BY 1;
 
--- b) PACING_FACT by line (same numbers as a)
+-- b) PACING_FACT by line to 8 Nov (same numbers as a); CM360 from 9 Nov on is extra
 SELECT LOWER(line_item_id) AS line, COUNT(*) AS n, MIN(date_day), MAX(date_day),
        SUM(impressions) AS imps, SUM(clicks) AS clicks, SUM(video_3s_views) AS completions
 FROM ASSEMBLEDVIEW.MART.PACING_FACT
 WHERE channel = 'Ad Serving - CM360' AND LOWER(line_item_id) LIKE 'sinch001p%'
+  AND date_day <= '2026-11-08'
 GROUP BY 1 ORDER BY 1;
 
 -- c) no other CM360 manual rows changed (compare with SD0 a; only Sinch moved)
@@ -202,5 +170,5 @@ SELECT source_note, COUNT(*) FROM ASSEMBLEDVIEW.MART.CM360_MANUAL_ROWS GROUP BY 
 -- COMMIT;
 -- (Undo puts back the whole CM360 channel as it was at the backup. Run it the
 -- same day, before the nightly refresh adds new days.)
--- To load without the 28 estimated PV2 days: add AND s.is_estimated = 'False'
--- to the INSERT's WHERE, change 1575 to 1547 (two places), re-run section 2.
+-- To load without the 28 estimated PV2 days: add WHERE NOT is_estimated to the
+-- INSERT, change 1575 to 1547 (three places), re-run section 2.

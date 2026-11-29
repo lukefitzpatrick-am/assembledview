@@ -3,7 +3,6 @@
 -- 8 Nov 2026 from the hand-supplied CSV, winning over the Vistar email feed.
 -- Run as ACCOUNTADMIN in Snowsight, after SD1, top to bottom, away from the
 -- nightly TSK_ROOT_DAILY_REFRESH run and the 08:30 Sydney partner-ingest cron.
--- Not run by Claude.
 -- =============================================================================
 -- Why a view change: the Vistar feed range-replaces every Vistar row in its
 -- date range on each send (it restates year to date), so rows loaded as
@@ -45,6 +44,7 @@
 
 USE ROLE ACCOUNTADMIN;
 USE WAREHOUSE AV_APP_WH;
+USE SCHEMA ASSEMBLEDVIEW.RAW;   -- step 2 makes a temporary table and needs a current schema
 
 -- ----- 1. Backups -------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS ASSEMBLEDVIEW.RAW.PARTNER_LINE_MAP_BAK_20261126
@@ -117,11 +117,11 @@ EXECUTE IMMEDIATE $$
 DECLARE
   staged INTEGER;
   loaded INTEGER;
-  bad_load EXCEPTION (-20013, 'SD3: staging table is not the 17,594-row Sinch file. Run SD1 and check it.');
+  bad_load EXCEPTION (-20013, 'SD3: RAW.SINCH001_VISTAR_20261108 is not 180 rows. Run SD1 and check it.');
   bad_count EXCEPTION (-20014, 'SD3: loaded row count is not 180. Rolled back.');
 BEGIN
-  SELECT COUNT(*) INTO :staged FROM ASSEMBLEDVIEW.RAW.SINCH001_DELIVERY_20261108;
-  IF (staged <> 17594) THEN RAISE bad_load; END IF;
+  SELECT COUNT(*) INTO :staged FROM ASSEMBLEDVIEW.RAW.SINCH001_VISTAR_20261108;
+  IF (staged <> 180) THEN RAISE bad_load; END IF;
 
   BEGIN TRANSACTION;
 
@@ -133,22 +133,14 @@ BEGIN
     (SOURCE, REPORT_DATE, PARTNER_CAMPAIGN_NAME, PARTNER_LINE_ITEM_NAME, AV_LINE_ITEM_ID,
      IMPRESSIONS, AMOUNT_SPENT, PLAYS, SOURCE_FILE,
      PARTNER_INSERTION_ORDER_ID, PARTNER_INSERTION_ORDER_NAME)
-  SELECT 'Vistar manual',
-         s.date::DATE,
-         MAX(s.ad_set_or_insertion_order),
-         MAX(s.ad_set_or_insertion_order),
+  SELECT 'Vistar manual', report_date,
+         partner_insertion_order_name, partner_insertion_order_name,
          NULL,                                   -- line comes from PARTNER_LINE_MAP, same key as the feed
-         ROUND(SUM(s.impressions::FLOAT)),
-         ROUND(SUM(s.spend::FLOAT), 4),
-         NULL,                                   -- no plays in the CSV; the view keeps the feed's
+         impressions, amount_spent,
+         NULL,                                   -- no plays in the CSV, the view keeps the feed's
          'manual/sinch001_campaign_data_to_8_nov_2026.csv',
-         s.insertion_order_id,
-         MAX(s.ad_set_or_insertion_order)
-  FROM ASSEMBLEDVIEW.RAW.SINCH001_DELIVERY_20261108 s
-  WHERE s.record_type = 'Daily delivery'
-    AND s.in_8_nov_report = 'True'
-    AND s.platform = 'Vistar'
-  GROUP BY s.date::DATE, s.insertion_order_id;
+         partner_insertion_order_id, partner_insertion_order_name
+  FROM ASSEMBLEDVIEW.RAW.SINCH001_VISTAR_20261108;
 
   SELECT COUNT(*) INTO :loaded FROM ASSEMBLEDVIEW.RAW.PARTNER_DELIVERY_DAILY
   WHERE source = 'Vistar manual'
@@ -163,6 +155,10 @@ EXCEPTION
     RAISE;
 END;
 $$;
+
+-- Before step 4, save the live view so it can be put back exactly:
+CREATE TABLE IF NOT EXISTS ASSEMBLEDVIEW.MART.BKP_VW_PACING_PARTNER_OOH_DDL_20261126 AS
+  SELECT GET_DDL('VIEW', 'ASSEMBLEDVIEW.MART.VW_PACING_PARTNER_OOH', TRUE) AS ddl, CURRENT_TIMESTAMP() AS saved_at;
 
 -- ----- 4. View: manual rows win (same text as the repo capture) -------------
 -- sql/snowflake/mart/views/vw_pacing_partner_ooh.sql

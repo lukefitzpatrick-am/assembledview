@@ -11,6 +11,10 @@
 -- manual file, feed rows up to that file's last day keep PLAYS only (spend and impressions 0),
 -- so a YTD-restating Vistar send cannot overwrite the manual numbers. Applied by
 -- sql/snowflake/mart/migrations/2026-11-26_SD3_sinch001_vistar_manual_override_ACCOUNTADMIN.sql.
+-- SD4 2026-11-26: a manual file covers each of its IOs from that file's FIRST day to its LAST day
+-- (it was "up to its last day"), so a later manual file (8 to 26 Nov) does not zero the feed before it.
+-- Manual files must not overlap for the same IO; the load deletes the overlap first. Applied by
+-- sql/snowflake/mart/migrations/2026-11-26_SD4_sinch001_vistar_8_to_26_nov_ACCOUNTADMIN.sql (step 2).
 USE SCHEMA ASSEMBLEDVIEW.MART;
 
 CREATE OR REPLACE VIEW ASSEMBLEDVIEW.MART.VW_PACING_PARTNER_OOH COPY GRANTS (
@@ -18,15 +22,13 @@ CREATE OR REPLACE VIEW ASSEMBLEDVIEW.MART.VW_PACING_PARTNER_OOH COPY GRANTS (
   AMOUNT_SPENT, IMPRESSIONS, CLICKS, RESULTS, VIDEO_3S_VIEWS, MAX_FIVETRAN_SYNCED_AT
 ) AS
 WITH manual_cover AS (
-  -- each IO in a manual file is covered up to that file's last day
-  SELECT io_key, MAX(file_to) AS cover_to
-  FROM (
-    SELECT LOWER(TRIM(PARTNER_INSERTION_ORDER_ID)) AS io_key,
-           MAX(REPORT_DATE) OVER (PARTITION BY SOURCE_FILE) AS file_to
-    FROM ASSEMBLEDVIEW.RAW.PARTNER_DELIVERY_DAILY
-    WHERE SOURCE = 'Vistar manual'
-  )
-  GROUP BY 1
+  -- each IO in a manual file is covered from that file's first day to its last day.
+  -- Manual files must not overlap for the same IO (the load deletes the overlap first).
+  SELECT DISTINCT LOWER(TRIM(PARTNER_INSERTION_ORDER_ID)) AS io_key,
+         MIN(REPORT_DATE) OVER (PARTITION BY SOURCE_FILE) AS cover_from,
+         MAX(REPORT_DATE) OVER (PARTITION BY SOURCE_FILE) AS cover_to
+  FROM ASSEMBLEDVIEW.RAW.PARTNER_DELIVERY_DAILY
+  WHERE SOURCE = 'Vistar manual'
 ),
 io_map AS (
   -- collapsed: Snowflake does not enforce the map's key
@@ -54,7 +56,7 @@ src AS (
   LEFT JOIN manual_cover c
     ON d.SOURCE = 'Vistar'
    AND c.io_key = LOWER(TRIM(d.PARTNER_INSERTION_ORDER_ID))
-   AND d.REPORT_DATE <= c.cover_to
+   AND d.REPORT_DATE BETWEEN c.cover_from AND c.cover_to
   WHERE d.SOURCE IN ('Vistar', 'Vistar manual')
     AND NULLIF(TRIM(d.PARTNER_INSERTION_ORDER_ID), '') IS NOT NULL
 )
