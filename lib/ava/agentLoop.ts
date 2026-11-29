@@ -17,7 +17,7 @@ import {
   type AvaToolFlags,
   type AvaToolOfferScope,
 } from "./tools/pageToolOffer";
-import { avaToolTag, isCaptureTool, type AvaToolTagLookup } from "./tools/toolAccess";
+import { avaToolTag, taintsConversation, type AvaToolTagLookup } from "./tools/toolAccess";
 import { frameCaptureToolOutput } from "./taintRules";
 import type AvaTool from "./tools/types";
 import type { AvaToolContext } from "./tools/types";
@@ -407,7 +407,7 @@ export async function runAvaAgent(
               const executed = await tool.execute(toolInput, input.context);
               resultContent = executed.content;
               resultIsError = executed.isError ?? false;
-              if (isCaptureTool(name, catalog.tagOf)) {
+              if (taintsConversation(name, catalog.tagOf)) {
                 // Untrusted captured text: strip links and images, frame it,
                 // and taint the conversation before any later call (F14).
                 resultContent = frameCaptureToolOutput(name, resultContent);
@@ -432,7 +432,7 @@ export async function runAvaAgent(
               const msg = err instanceof Error ? err.message : String(err);
               resultContent = formatToolFailure(name, msg);
               resultIsError = true;
-              if (isCaptureTool(name, catalog.tagOf) && !taint.tainted) {
+              if (taintsConversation(name, catalog.tagOf) && !taint.tainted) {
                 // A failed capture read may still echo captured text: taint anyway.
                 taint.tainted = true;
                 taint.taintedThisTurn = true;

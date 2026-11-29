@@ -28,6 +28,8 @@ export type AvaToolTag = {
   access: AvaToolAccess
   /** Returns untrusted captured text (F14). Offered on /tasks/* only. */
   capture?: true
+  /** Returns free text staff or clients wrote: taints the conversation like capture, offered as before (C-372). */
+  taints?: true
 }
 
 export type AvaToolTagLookup = (name: string) => AvaToolTag | undefined
@@ -74,9 +76,9 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   preview_billing_revision: { access: "write" },
   apply_billing_revision: { access: "write" },
   query_true_up: { access: "read" },
-  query_data: { access: "read" },
-  // Files can hold client-written text; not tagged capture until C-195 (C-372).
-  search_client_files: { access: "read" },
+  // Free text (notes, names, client briefs): reading it drops write tools for the rest of the chat (C-372).
+  query_data: { access: "read", taints: true },
+  search_client_files: { access: "read", taints: true },
 }
 
 /** The registry's tags. Unknown names return undefined (treated as write). */
@@ -87,6 +89,12 @@ export const avaToolTag: AvaToolTagLookup = (name) =>
 
 export function isReadTool(name: string, tagOf: AvaToolTagLookup = avaToolTag): boolean {
   return tagOf(name)?.access === "read"
+}
+
+/** A read tool whose result taints the conversation: capture tools and the free-text readers (C-372). */
+export function taintsConversation(name: string, tagOf: AvaToolTagLookup = avaToolTag): boolean {
+  const tag = tagOf(name)
+  return tag?.access === "read" && (tag.capture === true || tag.taints === true)
 }
 
 /** Capture tools must also be read tools; a capture tag on a write tool is ignored (never offered). */

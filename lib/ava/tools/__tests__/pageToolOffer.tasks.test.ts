@@ -18,6 +18,7 @@ import {
   TASKS_TOOL_ALLOWLIST,
   avaToolTag,
   isCaptureTool,
+  taintsConversation,
   isReadTool,
   type AvaToolTagLookup,
 } from "../toolAccess.js"
@@ -199,6 +200,14 @@ describe("F14 (a) capture tools on /tasks only", () => {
 
   it("no registry tool is a capture tool today", () => {
     for (const name of AVA_TOOL_NAMES) assert.equal(isCaptureTool(name), false, name)
+  })
+
+  it("C-372: query_data and search_client_files taint the chat; no other registry tool does", () => {
+    for (const name of AVA_TOOL_NAMES) {
+      assert.equal(taintsConversation(name), name === "query_data" || name === "search_client_files", name)
+    }
+    const tagOf: AvaToolTagLookup = (name) => (name === "bad_taint_writer" ? { access: "write", taints: true } : avaToolTag(name))
+    assert.equal(taintsConversation("bad_taint_writer", tagOf), false)
   })
 })
 
