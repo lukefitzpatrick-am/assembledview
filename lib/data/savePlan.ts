@@ -113,9 +113,13 @@ import { toCents } from "@/lib/money"
 import { readDeliveryFlags } from "@/lib/delivery/deliveryFlags.server"
 import { isFeatureOn } from "@/lib/features/server"
 import { publishRefusal } from "@/lib/mediaplan/publishValidation.server"
-import { spliceBilledMonths } from "@/lib/finance/billedMonths/billedMonths"
+import { billingCellsOf, carryHolds, carryKeptMonths } from "@/lib/finance/billedMonths/billedMonths"
+import { monthShort } from "@/lib/finance/revisions/panelModel"
+import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
+import { monthRange } from "@/lib/finance/trueUp/compute"
+import { computeBillingOverrideDateBasis, type BurstDateLike } from "@/lib/finance/billingOverrideDateBasis"
 import type { BilledMonthsChoice } from "@/lib/finance/billedMonths/choice"
-import { billedMonthsGate } from "@/lib/finance/billedMonths/server"
+import { baseCells, billedMonthsGate } from "@/lib/finance/billedMonths/server"
 import { isUniqueViolation } from "@/lib/db/pgError"
 
 export { classifySaveUniqueViolation } from "@/lib/data/classifySaveUniqueViolation"
@@ -282,6 +286,7 @@ export type SavePlanErrorCode =
   | "BILLED_MONTHS_CREDIT_UNAVAILABLE"
   | "BILLED_MONTHS_CHANGED"
   | "BILLED_MONTHS_KEEP_FAILED"
+  | "BILLED_MONTHS_NO_OPEN_MONTH"
 
 export class SavePlanError extends Error {
   readonly code: SavePlanErrorCode
@@ -1067,7 +1072,7 @@ export async function savePlanVersion(
           oneNetMedia,
         }
       )
-      const financials = computeCampaignFinancials(
+      let financials = computeCampaignFinancials(
         lineItemsWithOverrides,
         { feeLoading },
         {
@@ -1239,8 +1244,8 @@ export async function savePlanVersion(
       )
 
       // S2 A: a publish that changes an invoiced month needs a choice
-      // (switch billed_months_choice). Keep copies the published tip's
-      // billing for those months; nothing else changes.
+      // (switch billed_months_choice). Keep (V48 A) leaves those months as
+      // billed and carries each line's difference to its next open months.
       let billingSchedule = financials.billingSchedule
       const billed = await billedMonthsGate(tx, {
         on: billedMonthsOn,
@@ -1254,18 +1259,128 @@ export async function savePlanVersion(
           billedMonths: billed.decision.billedMonths,
         })
       }
-      if (billed.decision.kind === "keep" && billed.base) {
-        const spliced = spliceBilledMonths({
-          months: billed.decision.months,
-          candidateSchedule: billingSchedule,
-          candidateRows: scheduleRows,
-          baseSchedule: billed.base.schedule,
-          baseRows: billed.base.rows,
-          versionId,
+      if (billed.decision.kind === "keep" && billed.base && billed.check) {
+        // V48 A: keep is a true-up carry, stored as billing overrides so the true-up and the next save see it.
+        const base = baseCells(billed.base)
+        // An override covers the whole plan, so a partial MBA carries from the unscoped schedule.
+        const fullSchedule = selectedMonthYears?.length
+          ? computeCampaignFinancials(lineItemsWithOverrides, { feeLoading }, {
+              getRateForMediaType: input.getRateForMediaType,
+              adservaudio: input.adservaudio,
+              oneNetMedia,
+            }).billingSchedule
+          : billingSchedule
+        const candidate = billingCellsOf(fullSchedule) ?? []
+        const invoiced = billed.check.months.map((m) => m.month)
+        const currentMonth = getMelbourneMonthISO()
+        const locked = new Set(billed.lockedMonths)
+        // The campaign's months and any month the schedule bills, never a past or locked one.
+        const campaignMonths = monthRange(String(input.campaignStartDate ?? "").slice(0, 7), String(input.campaignEndDate ?? "").slice(0, 7))
+        const openMonths = [...new Set([...campaignMonths, ...candidate.map((c) => String(c.month).slice(0, 7))])]
+          .filter((m) => m >= currentMonth && !locked.has(m))
+          .sort()
+        const carry = carryKeptMonths({
+          invoiced,
+          changed: billed.check.months.filter((m) => m.changed),
+          base,
+          candidate,
+          openMonths,
+          scopeMonths: selectedMonthYears?.length ? selectedMonthYears.map((m) => normalizeMonthKey(m) || m) : null,
         })
-        if (!spliced.ok) throw new SavePlanError("BILLED_MONTHS_KEEP_FAILED", spliced.message)
-        billingSchedule = spliced.schedule
-        scheduleRows = spliced.rows
+        if (!carry.ok) throw new SavePlanError(carry.code, carry.message, undefined, { billedMonths: billed.check.months.filter((m) => m.changed) })
+
+        const canon = (id: string | null) => toBillingOverrideLineItemId(String(id ?? "").trim())
+        const carried = (r: { lineItemId: string | null; component: string | null }) =>
+          carry.overrides.some((o) => o.lineItemId === canon(r.lineItemId) && o.component === (r.component === "fee" ? "fee" : "media"))
+        // C-157: a carry may not move a month an applied true-up fix set.
+        const trueUpLocks = await loadTrueUpLocks(input.mbaNumber, { exec: tx as unknown as LockExecutor })
+        const lockConflicts = replaceSetLockConflicts({
+          locks: trueUpLocks,
+          existing: overrideRows.map((r) => ({ lineItemId: String(r.lineItemId ?? ""), component: String(r.component ?? ""), months: r.months })),
+          isReplaced: (r) => carried(r),
+          inserts: carry.overrides.map((o) => ({ lineItemId: o.lineItemId, component: o.component, months: o.months })),
+          canon: (id) => canon(id),
+        })
+        if (lockConflicts.length > 0) {
+          throw new SavePlanError(TRUE_UP_LOCKED_CODE, trueUpLockMessage(lockConflicts), lockConflicts[0]!.lineItemId, {
+            trueUpConflicts: lockConflicts,
+          })
+        }
+
+        for (const o of carry.overrides) {
+          const line = input.lineItems.find((l) => toBillingOverrideLineItemId(String(l.lineItemId ?? "")) === o.lineItemId)
+          // An existing override keeps its reason (prepayment and client terms mean something to finance).
+          const existingReason = overrideRows.find((r) => carried(r) && canon(r.lineItemId) === o.lineItemId && (r.component === "fee" ? "fee" : "media") === o.component)?.reason
+          await tx
+            .delete(schema.billingOverrides)
+            .where(
+              and(
+                eq(schema.billingOverrides.versionId, versionId),
+                eq(schema.billingOverrides.component, o.component),
+                inArray(
+                  schema.billingOverrides.lineItemId,
+                  overrideRows.filter((r) => canon(r.lineItemId) === o.lineItemId).map((r) => r.lineItemId).concat(o.lineItemId),
+                ),
+              ),
+            )
+          await tx.insert(schema.billingOverrides).values({
+            versionId,
+            lineItemId: o.lineItemId,
+            component: o.component,
+            mode: "manual",
+            reason: existingReason && existingReason !== "manual" ? existingReason : o.reason,
+            months: o.months,
+            dateBasis: line ? await computeBillingOverrideDateBasis((line.bursts ?? []) as BurstDateLike[]) : "",
+          })
+        }
+
+        const keptRows = await tx
+          .select({
+            lineItemId: schema.billingOverrides.lineItemId,
+            component: schema.billingOverrides.component,
+            months: schema.billingOverrides.months,
+            mode: schema.billingOverrides.mode,
+            reason: schema.billingOverrides.reason,
+            dateBasis: schema.billingOverrides.dateBasis,
+          })
+          .from(schema.billingOverrides)
+          .where(eq(schema.billingOverrides.versionId, versionId))
+        const keptLines = attachOverridesToLineInputs(
+          lineInputs,
+          keptRows.map((r) => ({
+            line_item_id: r.lineItemId,
+            component: r.component === "fee" ? "fee" : "media",
+            mode: r.mode ?? "manual",
+            reason: r.reason,
+            months: r.months as BillingOverrideRow["months"],
+            date_basis: r.dateBasis,
+          })),
+        )
+        financials = computeCampaignFinancials(keptLines, { feeLoading }, {
+          getRateForMediaType: input.getRateForMediaType,
+          adservaudio: input.adservaudio,
+          selectedMonthYears,
+          oneNetMedia,
+        })
+        const keptViolations = validateManualOverrideSumRules({ lineItems: keptLines, autoFinancials })
+        const keptBilling = explodeScheduleToMonthRows(versionId, "billing", financials.billingSchedule)
+        const after = billingCellsOf(financials.billingSchedule)
+        if (
+          keptViolations.length > 0 ||
+          keptBilling.failureReason ||
+          !after ||
+          !carryHolds({ overrides: carry.overrides, invoiced, base, after })
+        ) {
+          throw new SavePlanError(
+            "BILLED_MONTHS_KEEP_FAILED",
+            `The billed rows for ${billed.decision.months.map(monthShort).join(", ")} could not be carried exactly. Nothing was saved.`,
+          )
+        }
+        billingSchedule = financials.billingSchedule
+        scheduleRows = reconcileOverrideSources(
+          [...keptBilling.rows, ...scheduleRows.filter((r) => r.basis !== "billing")],
+          keptRows.map((r) => ({ lineItemId: r.lineItemId, component: r.component === "fee" ? "fee" : "media", months: r.months })),
+        )
       }
 
       const legacySchedules = {

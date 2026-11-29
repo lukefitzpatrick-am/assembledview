@@ -13,7 +13,6 @@ import { schema } from "@/db"
 import type { FeatureRow } from "@/lib/features/registry"
 import { setFeatureRowReaderForTests } from "@/lib/features/server"
 import { mockModuleSkip, supportsMockModule } from "@/lib/test/mockModuleHarness"
-import { explodeScheduleToMonthRows } from "@/scripts/migration/_scheduleTransform"
 
 const skip = mockModuleSkip()
 
@@ -26,7 +25,11 @@ if (supportsMockModule()) {
     namedExports: {
       loadBilledMonthsBase: async () => {
         loads++
-        return { base: tip, invoiced: tip ? [{ month: "2026-09", reasons: ["xero_matched"] }] : [] }
+        return {
+          base: tip,
+          invoiced: tip ? [{ month: "2026-09", reasons: ["xero_matched"] }] : [],
+          lockedMonths: tip ? ["2026-09"] : [],
+        }
       },
     },
   })
@@ -207,22 +210,15 @@ test("on, credit: refused until S11; nothing is scheduled", { skip }, async () =
   assert.equal(saved(writes).billing.length, 0)
 })
 
-test("on, keep: the invoiced month keeps the tip's rows and blob; later months follow the new version", { skip }, async () => {
+test("on, keep with no open month left (Oct 2026 is past): refused, nothing scheduled (V48 A)", { skip }, async () => {
   tip = await publishedTip()
   setSwitch(true)
   const writes: Write[] = []
-  const result = await savePlanVersion(input(3050, { billedMonthsChoice: "keep" }), memoryDb(writes))
-  assert.equal(result.published, true)
-  const s = saved(writes)
-  assert.equal(cents(s.billing, "2026-09"), 300000)
-  assert.equal(cents(s.billing, "2026-10"), 155000)
-  assert.ok(s.billing.filter((r) => r.month.startsWith("2026-09")).every((r) => r.source === "override"))
-  const blob = explodeScheduleToMonthRows(7, "billing", s.schedule).rows
-  assert.equal(cents(blob, "2026-09"), 300000)
-  assert.equal(cents(blob, "2026-10"), 155000)
-  const slice = writes.find((w) => w.kind === "update" && (w.value as { approvedSlice?: unknown }).approvedSlice)
-  const sliceValue = (slice?.value as { approvedSlice: { totalCents: number } }).approvedSlice
-  assert.equal(sliceValue.totalCents, 455000)
+  await assert.rejects(
+    () => savePlanVersion(input(3050, { billedMonthsChoice: "keep" }), memoryDb(writes)),
+    (e: unknown) => e instanceof SavePlanError && e.code === "BILLED_MONTHS_NO_OPEN_MONTH",
+  )
+  assert.equal(saved(writes).billing.length, 0)
 })
 
 test("on, nothing invoiced changes: goes on without a choice", { skip }, async () => {
@@ -248,39 +244,4 @@ test("on, a draft is not a publish: nothing is read", { skip }, async () => {
   const writes: Write[] = []
   await savePlanVersion(input(3050, { mode: "draft" }), memoryDb(writes))
   assert.equal(loads, 0)
-})
-
-const withFee = (amount: number, over: Partial<Input> = {}): Input => {
-  const base = input(amount, over)
-  return { ...base, lineItems: base.lineItems.map((l) => ({ ...l, feePct: 10 })) }
-}
-
-/** Billing rows per month and component: `line|component|cents`, sorted. */
-const rowsIn = (rows: Saved["billing"], month: string) =>
-  rows
-    .filter((r) => r.month.startsWith(month))
-    .map((r) => `${r.lineItemId}|${r.component}|${r.amountCents}`)
-    .sort()
-
-test("on, keep with a fee line: kept month writes the tip's media and fee rows once; later months the new version's (B56fix R4)", { skip }, async () => {
-  setSwitch(false)
-  const tipWrites: Write[] = []
-  await savePlanVersion(withFee(6100), memoryDb(tipWrites))
-  const tipSaved = saved(tipWrites)
-  tip = { versionId: 6, schedule: tipSaved.schedule, rows: tipSaved.billing.map((r) => ({ ...r, month: r.month.slice(0, 7) })) }
-  setSwitch(false)
-  const newWrites: Write[] = []
-  await savePlanVersion(withFee(3050), memoryDb(newWrites))
-  const fresh = saved(newWrites).billing
-
-  setSwitch(true)
-  const writes: Write[] = []
-  const result = await savePlanVersion(withFee(3050, { billedMonthsChoice: "keep" }), memoryDb(writes))
-  assert.equal(result.published, true)
-  const s = saved(writes).billing
-  assert.ok(rowsIn(tipSaved.billing, "2026-09").some((r) => r.includes("|fee|")), "the tip bills a fee in Sep")
-  assert.deepEqual(rowsIn(s, "2026-09"), rowsIn(tipSaved.billing, "2026-09"))
-  assert.deepEqual(rowsIn(s, "2026-10"), rowsIn(fresh, "2026-10"))
-  const keys = s.map((r) => `${r.lineItemId}|${r.component}|${r.month}`)
-  assert.equal(new Set(keys).size, keys.length)
 })

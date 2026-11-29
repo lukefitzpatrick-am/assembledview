@@ -1,6 +1,6 @@
 /**
  * S2 A (B56): which months are invoiced, what a new version changes in them,
- * the one decision every publish path calls, and the `keep` splice.
+ * the one decision every publish path calls, and the `keep` carry (V48 A).
  */
 import assert from "node:assert/strict"
 import test from "node:test"
@@ -11,14 +11,14 @@ import type { LockFinanceRecord } from "@/lib/finance/revisions/resolveMonthLock
 import { penfold022V3Blob } from "@/lib/finance/revisions/__tests__/blobFixtures"
 import { DEFAULT_OPTIONS, PENFOLD022_CAMPAIGN, PENFOLD022_V3, linesFromRows } from "@/lib/finance/revisions/__tests__/fixtures"
 import type { BillingMonth } from "@/lib/billing/types"
-import { explodeScheduleToMonthRows, type ScheduleMonthInsert } from "@/scripts/migration/_scheduleTransform"
 
 import {
   billingCellsOf,
   checkBilledMonths,
   invoicedMonths,
   invoicedMonthsFromLocks,
-  spliceBilledMonths,
+  carryHolds,
+  carryKeptMonths,
   type BillingCell,
 } from "../billedMonths"
 import { billedMonthSummary, CREDIT_UNAVAILABLE_REASON, decideBilledMonths, type BilledMonthsCheck } from "../choice"
@@ -222,7 +222,7 @@ test("decide: a path that cannot keep refuses a change even with keep", () => {
   assert.ok(d.kind === "refuse" && d.code === "BILLED_MONTHS_CHANGED")
 })
 
-// Splice: penfold022 v3 as the published tip; the new version pulls Dec into Nov.
+// Carry (V48 A): penfold022 v3 as the published tip; the new version pulls Dec into Nov.
 function candidateBlob(): BillingMonth[] {
   const plan = planBillingRevision({
     lines: linesFromRows(PENFOLD022_V3),
@@ -238,91 +238,138 @@ function candidateBlob(): BillingMonth[] {
   return res.blob as BillingMonth[]
 }
 
-function rowsOf(blob: unknown, versionId: number): ScheduleMonthInsert[] {
-  const out = explodeScheduleToMonthRows(versionId, "billing", blob)
-  assert.equal(out.failureReason, null)
-  return out.rows
+const dollarCell = (lineItemId: string, month: string, dollars: number, component = "media"): BillingCell =>
+  cell(lineItemId, month, Math.round(dollars * 100), component)
+
+/** Carry one plan: Sep invoiced, Oct and Nov open. */
+function carry(base: BillingCell[], candidate: BillingCell[], openMonths = ["2026-10", "2026-11"]) {
+  const check = checkBilledMonths({ invoiced: [{ month: "2026-09", reasons: ["sent_to_accounts"] }], base, candidate })
+  return carryKeptMonths({
+    invoiced: ["2026-09"],
+    changed: check.months.filter((m) => m.changed),
+    base,
+    candidate,
+    openMonths,
+    scopeMonths: null,
+  })
 }
 
-const monthCells = (cells: readonly BillingCell[], month: string) =>
-  cells
-    .filter((c) => String(c.month).startsWith(month) && c.amountCents !== 0)
-    .map((c) => `${c.lineItemId}|${c.component}|${c.amountCents}`)
-    .sort()
+const billed = (months: Array<{ month: string; amount: number }>) => months.reduce((s, m) => s + m.amount, 0)
 
-test("splice: kept months bill the tip exactly, other months the new version; delivery rows stay", () => {
-  const base = penfold022V3Blob()
-  const candidate = candidateBlob()
-  const delivery: ScheduleMonthInsert = {
-    versionId: 7,
-    lineItemId: "penfold022SM1",
-    component: "media",
-    basis: "delivery",
-    month: "2026-12-01",
-    amountCents: 348214,
-    source: "computed",
-  }
-  const baseRows = rowsOf(base, 3).map((r) =>
-    r.lineItemId === "penfold022SM1" && r.month.startsWith("2026-11") ? { ...r, source: "override" as const } : r,
+test("carry (C-322 probe): a $6,100 line moved out of an invoiced month bills $6,100, not $9,100", () => {
+  // Tip: Sep $3,000 (invoiced), Oct $3,100. New version: Sep $0, Oct $6,100.
+  const out = carry([dollarCell("L1", "2026-09", 3000), dollarCell("L1", "2026-10", 3100)], [dollarCell("L1", "2026-10", 6100)])
+  assert.ok(out.ok)
+  assert.deepEqual(out.overrides, [
+    {
+      lineItemId: "L1",
+      component: "media",
+      months: [
+        { month: "2026-09", amount: 3000 },
+        { month: "2026-10", amount: 3100 },
+      ],
+      reason: "V48 carry from Sep 2026",
+    },
+  ])
+  assert.equal(billed(out.overrides[0]!.months), 6100)
+})
+
+test("carry (C-322 probe): a $6,100 line moved into an invoiced month bills $6,100, not $3,100", () => {
+  // Tip: Sep $3,000 (invoiced), Oct $3,100. New version: Sep $6,100, Oct $0.
+  const out = carry([dollarCell("L1", "2026-09", 3000), dollarCell("L1", "2026-10", 3100)], [dollarCell("L1", "2026-09", 6100)])
+  assert.ok(out.ok)
+  assert.deepEqual(out.overrides[0]!.months, [
+    { month: "2026-09", amount: 3000 },
+    { month: "2026-10", amount: 3100 },
+  ])
+})
+
+test("carry: a new line with a burst in an invoiced month bills it in the first open month", () => {
+  const out = carry([dollarCell("L1", "2026-09", 1000)], [dollarCell("L1", "2026-09", 1000), dollarCell("L2", "2026-09", 500)])
+  assert.ok(out.ok)
+  assert.deepEqual(out.overrides, [
+    { lineItemId: "L2", component: "media", months: [{ month: "2026-09", amount: 0 }, { month: "2026-10", amount: 500 }], reason: "V48 carry from Sep 2026" },
+  ])
+})
+
+test("carry: a reduction comes off the open months in order, down to $0", () => {
+  // Tip Sep $3,000. New version: Sep $1,000, Oct $500, Nov $700 (total $2,200, $800 less than invoiced).
+  const out = carry(
+    [dollarCell("L1", "2026-09", 3000)],
+    [dollarCell("L1", "2026-09", 1000), dollarCell("L1", "2026-10", 500), dollarCell("L1", "2026-11", 700)],
   )
-  const out = spliceBilledMonths({
-    months: ["2026-11"],
-    candidateSchedule: candidate,
-    candidateRows: [...rowsOf(candidate, 7), delivery],
-    baseSchedule: base,
-    baseRows,
-    versionId: 7,
+  assert.ok(!out.ok)
+  // $2,200 total, $3,000 invoiced: $800 can't be placed (only credits could).
+  assert.ok(!out.ok && out.code === "BILLED_MONTHS_KEEP_FAILED" && /\$800\.00/.test(out.message) && /S11/.test(out.message))
+
+  const ok = carry([dollarCell("L1", "2026-09", 3000)], [dollarCell("L1", "2026-09", 1000), dollarCell("L1", "2026-10", 1500), dollarCell("L1", "2026-11", 1000)])
+  assert.ok(ok.ok)
+  assert.deepEqual(ok.overrides[0]!.months, [
+    { month: "2026-09", amount: 3000 },
+    { month: "2026-10", amount: 0 },
+    { month: "2026-11", amount: 500 },
+  ])
+})
+
+test("carry: fee carries by its own cells; an ad serving change in an invoiced month refuses (C-444)", () => {
+  const fee = carry([dollarCell("L1", "2026-09", 100, "fee")], [dollarCell("L1", "2026-10", 100, "fee")])
+  assert.ok(fee.ok)
+  assert.deepEqual(
+    fee.overrides.map((o) => [o.component, o.months]),
+    [["fee", [{ month: "2026-09", amount: 100 }, { month: "2026-10", amount: 0 }]]],
+  )
+  const adServing = carry(
+    [dollarCell("L1", "2026-09", 100, "fee"), dollarCell("L1", "2026-09", 20, "adserving")],
+    [dollarCell("L1", "2026-10", 100, "fee"), dollarCell("L1", "2026-10", 20, "adserving")],
+  )
+  assert.ok(!adServing.ok && adServing.code === "BILLED_MONTHS_KEEP_FAILED" && /ad serving/.test(adServing.message) && /L1/.test(adServing.message))
+})
+
+test("carry: no open month refuses with the line named; a campaign row refuses; a month outside a partial MBA refuses", () => {
+  const none = carry([dollarCell("L1", "2026-09", 3000)], [dollarCell("L1", "2026-10", 3000)], [])
+  assert.ok(!none.ok && none.code === "BILLED_MONTHS_NO_OPEN_MONTH" && /L1/.test(none.message))
+
+  const header = carry([dollarCell("__service__fees", "2026-09", 100, "fee")], [dollarCell("L1", "2026-09", 100, "fee")])
+  assert.ok(!header.ok && header.code === "BILLED_MONTHS_KEEP_FAILED")
+
+  const base = [dollarCell("L1", "2026-09", 3000)]
+  const candidate = [dollarCell("L1", "2026-10", 3000)]
+  const check = checkBilledMonths({ invoiced: [{ month: "2026-09", reasons: ["sent_to_accounts"] }], base, candidate })
+  const scoped = carryKeptMonths({
+    invoiced: ["2026-09"],
+    changed: check.months.filter((m) => m.changed),
+    base,
+    candidate,
+    openMonths: ["2026-10"],
+    scopeMonths: ["2026-10"],
+  })
+  assert.ok(!scoped.ok && /outside this MBA/.test(scoped.message))
+})
+
+test("carry: penfold022 pulling Dec into an invoiced Nov carries the pulled money back to Dec; every line total holds", () => {
+  const base = billingCellsOf(penfold022V3Blob())!
+  const candidate = billingCellsOf(candidateBlob())!
+  const check = checkBilledMonths({ invoiced: [{ month: "2026-11", reasons: ["sent_to_accounts"] }], base, candidate })
+  assert.deepEqual(check.changedMonths, ["2026-11"])
+  const out = carryKeptMonths({
+    invoiced: ["2026-11"],
+    changed: check.months.filter((m) => m.changed),
+    base,
+    candidate,
+    openMonths: ["2026-12"],
+    scopeMonths: null,
   })
   assert.ok(out.ok)
-  const spliced = billingCellsOf(out.schedule)!
-  assert.deepEqual(monthCells(spliced, "2026-11"), monthCells(billingCellsOf(base)!, "2026-11"))
-  assert.deepEqual(monthCells(spliced, "2026-12"), monthCells(billingCellsOf(candidate)!, "2026-12"))
-  assert.notDeepEqual(monthCells(billingCellsOf(base)!, "2026-12"), monthCells(billingCellsOf(candidate)!, "2026-12"))
-
-  const billing = out.rows.filter((r) => r.basis === "billing")
-  assert.deepEqual(monthCells(billing, "2026-11"), monthCells(baseRows, "2026-11"))
-  assert.deepEqual(monthCells(billing, "2026-12"), monthCells(rowsOf(candidate, 7), "2026-12"))
-  assert.ok(billing.every((r) => r.versionId === 7))
-  assert.equal(billing.find((r) => r.lineItemId === "penfold022SM1" && r.month === "2026-11-01")?.source, "override")
-  assert.deepEqual(out.rows.filter((r) => r.basis === "delivery"), [delivery])
-})
-
-test("splice: an unreadable published blob refuses and names the months", () => {
-  const candidate = candidateBlob()
-  const out = spliceBilledMonths({
-    months: ["2026-11"],
-    candidateSchedule: candidate,
-    candidateRows: rowsOf(candidate, 7),
-    baseSchedule: [{ nonsense: true }],
-    baseRows: [],
-    versionId: 7,
-  })
-  assert.equal(out.ok, false)
-  assert.ok(!out.ok && /Nov 2026/.test(out.message))
-})
-
-test("splice: two stored rows on one line, component and month refuse instead of a unique violation (B56fix R4)", () => {
-  const base = penfold022V3Blob()
-  const candidate = candidateBlob()
-  const baseRows = rowsOf(base, 3)
-  const dup = baseRows.find((r) => r.month.startsWith("2026-11"))!
-  const ok = spliceBilledMonths({
-    months: ["2026-11"],
-    candidateSchedule: candidate,
-    candidateRows: rowsOf(candidate, 7),
-    baseSchedule: base,
-    baseRows,
-    versionId: 7,
-  })
-  assert.ok(ok.ok)
-  const out = spliceBilledMonths({
-    months: ["2026-11"],
-    candidateSchedule: candidate,
-    candidateRows: rowsOf(candidate, 7),
-    baseSchedule: base,
-    baseRows: [...baseRows, { ...dup }],
-    versionId: 7,
-  })
-  assert.equal(out.ok, false)
-  assert.ok(!out.ok && /Nov 2026/.test(out.message))
+  assert.ok(out.overrides.length > 0)
+  for (const o of out.overrides) {
+    const key = (c: BillingCell) => c.lineItemId === o.lineItemId && c.component === o.component
+    const total = (cells: BillingCell[]) => cells.filter(key).reduce((s, c) => s + c.amountCents, 0)
+    assert.equal(Math.round(billed(o.months) * 100), total(candidate), `${o.lineItemId} ${o.component} total`)
+    const nov = o.months.find((m) => m.month === "2026-11")?.amount ?? 0
+    assert.equal(Math.round(nov * 100), base.filter((c) => key(c) && String(c.month).startsWith("2026-11")).reduce((s, c) => s + c.amountCents, 0))
+  }
+  // The read-back passes on cells that bill the overrides, and fails on the candidate as it was.
+  const after: BillingCell[] = out.overrides.flatMap((o) => o.months.map((m) => dollarCell(o.lineItemId, m.month, m.amount, o.component)))
+  assert.ok(carryHolds({ overrides: out.overrides, invoiced: ["2026-11"], base, after }))
+  assert.ok(!carryHolds({ overrides: out.overrides, invoiced: ["2026-11"], base, after: candidate }))
 })
