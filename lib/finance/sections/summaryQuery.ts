@@ -16,6 +16,7 @@
 
 import { sql, type SQL } from "drizzle-orm"
 import { getDb } from "@/db"
+import { RECORD_XERO_STATUS_SQL } from "@/lib/finance/revisions/loadRevisionContext"
 import {
   billingMonthsInAustralianFinancialYear,
   currentFinanceFyStartYear,
@@ -392,17 +393,19 @@ export async function fetchFinanceSectionsSummary(
   `)
 
   const invoicedAgg = await db.execute(sql`
-    SELECT COALESCE(SUM(fbr.billed_amount_cents), 0) AS cents
-    FROM finance_billing_records fbr
-    WHERE fbr.billed IS TRUE
-      AND fbr.billed_amount_cents IS NOT NULL
-      AND fbr.invoice_key LIKE 'xero:%'
-      AND fbr.billing_month >= ${q.from}
-      AND fbr.billing_month <= ${q.to}
+    SELECT COALESCE(SUM(finance_billing_records.billed_amount_cents), 0) AS cents
+    FROM finance_billing_records
+    WHERE finance_billing_records.billed IS TRUE
+      AND finance_billing_records.billed_amount_cents IS NOT NULL
+      AND finance_billing_records.invoice_key LIKE 'xero:%'
+      -- C-406: a voided or deleted Xero invoice is not billed (as billedSentSql).
+      AND upper(btrim(coalesce(${RECORD_XERO_STATUS_SQL}, ''))) NOT IN ('VOIDED', 'DELETED')
+      AND finance_billing_records.billing_month >= ${q.from}
+      AND finance_billing_records.billing_month <= ${q.to}
       AND (
         ${
           q.clientIds.length
-            ? sql`fbr.clients_id = ANY(ARRAY[${sql.join(
+            ? sql`finance_billing_records.clients_id = ANY(ARRAY[${sql.join(
                 q.clientIds.map((id) => sql`${id}::bigint`),
                 sql`, `
               )}])`

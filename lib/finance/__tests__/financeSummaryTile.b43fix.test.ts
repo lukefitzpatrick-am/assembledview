@@ -48,7 +48,9 @@ const stub = {
 }
 
 if (supportsMockModule()) {
-  await mock.module!("@/db", { namedExports: { getDb: () => stub, db: stub } })
+  // `schema` too: the Invoiced card's Xero status read imports it (C-406).
+  const schema = await import("@/db/schema")
+  await mock.module!("@/db", { namedExports: { getDb: () => stub, db: stub, schema } })
 }
 
 const QUERY = { fy: 2026, from: "2026-07", to: "2026-09", clientIds: [] as number[] }
