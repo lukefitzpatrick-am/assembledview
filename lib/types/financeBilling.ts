@@ -56,6 +56,8 @@ export interface BillingLineItem {
   invoice_supplier?: string | null
   /** FB-2 invoice detail for media lines. */
   invoice_detail?: string | null
+  /** C-446 targeting for media lines (read time only, not stored). */
+  invoice_targeting?: string | null
 }
 
 /** Accrual grid synthetic rows (month detail, per-client subtotal, grand total). */

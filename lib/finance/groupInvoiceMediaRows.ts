@@ -11,6 +11,11 @@
  *   (Meta social and Meta programmatic each get their own).
  *   Subtotal rows are display only: never add them into a total or import.
  *
+ * C-446 (`splitByTargeting`, switch `invoice_lines_by_targeting`): a line
+ * with a targeting (platform and bid strategy channels) adds it to its
+ * description and detail ("Google Ads - AM - Maximize conversions - Men"),
+ * so lines that differ only in targeting keep their own rows.
+ *
  * Service rows (fee, ad serving, production) are not media lines and are not
  * passed here. The block total is unchanged: `sumInvoiceLineRowsCents` of the
  * grouped `line` rows equals the cents sum of the input lines.
@@ -67,15 +72,28 @@ function supplierOf(li: FinanceLineItem): string {
   return norm(li.supplier ?? li.publisherName ?? "")
 }
 
+export type GroupInvoiceMediaRowsOptions = {
+  /** C-446: keep each targeting on its own row (switch `invoice_lines_by_targeting`). */
+  splitByTargeting?: boolean
+}
+
+function withTargeting(text: string, targeting: string): string {
+  return text ? `${text} - ${targeting}` : targeting
+}
+
 /** Group, order and subtotal the media lines of one invoice block. */
-export function groupInvoiceMediaRows(lines: readonly FinanceLineItem[]): InvoiceMediaRow[] {
+export function groupInvoiceMediaRows(
+  lines: readonly FinanceLineItem[],
+  options: GroupInvoiceMediaRowsOptions = {},
+): InvoiceMediaRow[] {
   const groups = new Map<string, InvoiceMediaRow>()
   for (const li of lines) {
     const itemCode = norm(li.itemCode)
     const mediaType = norm(li.mediaType)
-    const description = norm(li.description)
+    const targeting = options.splitByTargeting ? norm(li.targeting ?? "") : ""
+    const description = targeting ? withTargeting(norm(li.description), targeting) : norm(li.description)
     const supplier = supplierOf(li)
-    const detail = norm(li.detail ?? "")
+    const detail = targeting ? withTargeting(norm(li.detail ?? ""), targeting) : norm(li.detail ?? "")
     const k = [itemCode, mediaType, description].map(key).join("\u001f")
     let row = groups.get(k)
     if (!row) {

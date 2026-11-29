@@ -12,7 +12,12 @@ import {
   getMediaTypeKeyFromDisplayName,
   type FinanceLineItem,
 } from "@/lib/finance/utils"
-import { invoiceDescriptor, type InvoiceDescriptor } from "@/lib/finance/invoiceDescriptor"
+import {
+  invoiceDescriptor,
+  invoiceDescriptorTargeting,
+  type InvoiceDescriptor,
+  type InvoiceDescriptorInput,
+} from "@/lib/finance/invoiceDescriptor"
 import { parseMoneyInput, roundMoney2 } from "@/lib/format/money"
 import type { PublisherLookup } from "@/lib/publisher/resolvePublisherName"
 
@@ -47,12 +52,12 @@ function parseScheduleMoney(value: string | undefined): number {
   return parseMoneyInput(value ?? 0) ?? 0
 }
 
-/** FB-2 descriptor from the plan line this schedule row bills. Null when the line is not attached. */
-function descriptorForScheduleRow(
+/** Descriptor input from the plan line this schedule row bills. Null when the line is not attached. */
+function descriptorInputForScheduleRow(
   mediaKey: string,
   rowId: string | undefined,
   linesById: Record<string, unknown> | undefined
-): InvoiceDescriptor | null {
+): InvoiceDescriptorInput | null {
   const id = String(rowId ?? "").trim()
   if (!id || !linesById) return null
   const raw = linesById[id]
@@ -62,7 +67,7 @@ function descriptorForScheduleRow(
     line.attrs && typeof line.attrs === "object" && !Array.isArray(line.attrs)
       ? (line.attrs as Record<string, unknown>)
       : null
-  const d = invoiceDescriptor({
+  return {
     mediaKey,
     publisher: typeof line.publisher === "string" ? line.publisher : null,
     platform: typeof line.platform === "string" ? line.platform : null,
@@ -73,7 +78,12 @@ function descriptorForScheduleRow(
           ? line.bid_strategy
           : null,
     attrs,
-  })
+  }
+}
+
+/** FB-2 descriptor from the plan line this schedule row bills. Null when the line is not attached. */
+function descriptorForScheduleRow(input: InvoiceDescriptorInput | null): InvoiceDescriptor | null {
+  const d = input ? invoiceDescriptor(input) : null
   return d && d.label ? d : null
 }
 
@@ -158,7 +168,9 @@ export function financeMediaLinesFromBillingMonth(
         descriptionParts.push(formatDescriptionToNaturalLanguage(String(secondPart)))
       }
 
-      const descriptor = descriptorForScheduleRow(mediaKey, item.id, linesById)
+      const descriptorInput = descriptorInputForScheduleRow(mediaKey, item.id, linesById)
+      const descriptor = descriptorForScheduleRow(descriptorInput)
+      const targeting = descriptor && descriptorInput ? invoiceDescriptorTargeting(descriptorInput) : ""
 
       out.push({
         itemCode: buildItemCode(billingAgency, mediaTypeDisplayName),
@@ -173,6 +185,7 @@ export function financeMediaLinesFromBillingMonth(
           ? item.billingMode
           : null,
         clientPaysMedia: item.clientPaysForMedia === true,
+        ...(targeting ? { targeting } : {}),
       })
     }
   }
