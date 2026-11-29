@@ -107,7 +107,7 @@ test("R2: the loaded lines map gets each loaded state by name, and each key matc
   assert.equal(passed.length, 20)
   for (const e of passed) assert.match(e, /^\w+LineItems$/, `${e}: by name, never a renamed state`)
   // The post-save writers (`initial: set<State>`) name the loaded state of each key.
-  const writers = [...page.matchAll(/^\s+(\w+): \{ media: set\w+, initial: set(\w+LineItems) \},$/gm)]
+  const writers = [...page.matchAll(/^\s+(\w+): \{ media: channels\.\w+\.setMediaLineItems, initial: set(\w+LineItems) \},$/gm)]
   assert.equal(writers.length, 20)
   const byName = Object.fromEntries(passed.map((name) => [name, name]))
   const byKey = loadedLinesByBillingKey(byName as Parameters<typeof loadedLinesByBillingKey<string>>[0]) as Record<string, string>

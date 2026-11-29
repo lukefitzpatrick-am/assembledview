@@ -77,10 +77,10 @@ File: `app/mediaplans/mba/[mba_number]/edit/page.tsx`
 |---|---|
 | Any RHF value change | `form.watch(() => markUnsavedChanges())` |
 | Pending billing overrides present | `useEffect` → `markUnsavedChanges` |
-| Channel totals change | 20× `handle*TotalChange` → `markPassiveChannelChange` |
+| Channel totals change | `channels.<key>.onTotalChange` (`usePlanChannels`) → `markPassiveChannelChange` |
 | Channel investment-by-month republish | `handleInvestmentChange` compares via ref, `setState(next)` with a plain value, then `markPassiveChannelChange` — never mark inside a setState updater (render-phase emit) |
-| Channel media line items re-publish after first settle | 20× `handle*MediaLineItemsChange` → `markPassiveChannelChange` |
-| Excel `LineItem[]` snapshots change | 19× `handle*ItemsChange` → `markUnsavedChanges` |
+| Channel media line items re-publish after first settle | `channels.<key>.onMediaLineItemsChange` → `markPassiveChannelChange` (content change only) |
+| Excel `LineItem[]` snapshots change | `channels.<key>.onItemsChange` → `markUnsavedChanges` (Production: `markPassiveChannelChange`) |
 | Manual billing Apply | `markUnsavedChanges` |
 | Working-draft resume applies channels | `setHasUnsavedChanges(true)` |
 | AVA/tooling `handleSetLineItems` (radio/ooh) | `markUnsavedChanges` |
@@ -96,7 +96,7 @@ File: `app/mediaplans/mba/[mba_number]/edit/page.tsx`
 
 File: `app/mediaplans/create/page.tsx`
 
-Same hand-rolled pattern: `markUnsavedChanges` gated by `navigationHydratedRef` (opened on mount; temporarily closed during planner prefill). All channel totals mark via `applyChannelTotalPair` (ref compare, plain setState, then mark) — never `changed`-inside-updater with a read outside. Dense per-channel line/`ItemsChange` handlers call `markUnsavedChanges`. Manual billing Apply and draft resume use `forceDirty`. Same Expert bridge mount. Primary Save not gated on dirty; draft save is.
+Same hand-rolled pattern: `markUnsavedChanges` gated by `navigationHydratedRef` (opened on mount; temporarily closed during planner prefill). Per-channel totals, bursts, line items and media lines live in `usePlanChannels` (`app/mediaplans/_form/`, shared with edit): each container callback compares by content against the newest value outside setState and writes and marks only on a change. Create marks totals, changed media lines and items with `markUnsavedChanges` (12 channels pass `channels.<key>.setItems` to the container, so their items never mark); edit marks totals and production items as passive, other items with `markUnsavedChanges`, and settles channel hydration on every media lines callback. Manual billing Apply and draft resume use `forceDirty`. Same Expert bridge mount. Primary Save not gated on dirty; draft save is.
 
 ---
 
