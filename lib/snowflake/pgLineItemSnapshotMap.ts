@@ -6,6 +6,7 @@ import { parseMoney } from "@/lib/money/parse"
 import { toCents } from "@/lib/money/cents"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { assumeSpendForSnapshotLine } from "@/lib/spend/assumeSpendRule"
+import type { TrackingType } from "@/lib/delivery/trackingType"
 import { assumedSpendForBurst } from "@/lib/spend/assumedSpend"
 import type { FixedCostSnapshotBurst, XanoLineItem } from "@/lib/xano/fetchAllLineItems"
 import { normaliseFixedCostFrom } from "@/lib/mediaplan/fixedCostFrom"
@@ -82,6 +83,8 @@ export type PgLineRowMapped = {
   asOfDate?: string
   bursts: unknown
   mbaNumber: string
+  /** S7 part 2: the line's own tracking type when pacing reads it, else null (`pacingTrackingOverride`). */
+  trackingOverride?: TrackingType | null
 }
 
 function burstRecord(raw: unknown): Record<string, unknown> | null {
@@ -269,6 +272,7 @@ export function mapPgLineItemToSnapshot(
       publisher,
       platform,
       deliveryMediaCents: lineDeliveryMediaCents(money),
+      trackingOverride: row.trackingOverride ?? null,
     }),
   }
 }

@@ -2,6 +2,7 @@ import {
   deliverySourceLookupKey,
   lookupActiveDeliverySource,
 } from "@/lib/delivery/deliverySourceMap"
+import type { TrackingType } from "@/lib/delivery/trackingType"
 
 const OFFLINE_SOURCE_TABLES = new Set([
   "media_plan_television",
@@ -36,6 +37,8 @@ export type AssumeSpendLine = {
   publisher: string | null
   platform: string | null
   deliveryMediaCents: number
+  /** S7 part 2: the line's own tracking type when pacing reads it (`pacingTrackingOverride`), else null. */
+  trackingOverride?: TrackingType | null
 }
 
 /** Impressions, clicks, or spend above 0. Results and views alone are not presence. */
@@ -57,6 +60,7 @@ export function hasPositiveDelivery(metrics: {
 export function assumeSpendForSnapshotLine(args: AssumeSpendLine): boolean {
   if (isValueAddBuyType(args.buyType)) return false
   if (!(args.deliveryMediaCents > 0)) return false
+  if (args.trackingOverride) return args.trackingOverride === "assumed"
   if (OFFLINE_SOURCE_TABLES.has(args.sourceTable)) return true
   return isNoSourceDigitalLine(args)
 }
@@ -74,6 +78,7 @@ export function isNoSourceDigitalLine(
  * `deliveryPresence` is impressions, clicks, or spend already loaded by the caller.
  */
 export function isAssumedSpendLine(line: AssumeSpendLine, deliveryPresence: boolean): boolean {
-  if (deliveryPresence) return false
+  // A line the planner marked Assumed paces on its plan; its fact readers leave it out.
+  if (deliveryPresence && line.trackingOverride !== "assumed") return false
   return assumeSpendForSnapshotLine(line)
 }

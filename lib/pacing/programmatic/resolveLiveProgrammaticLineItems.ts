@@ -1,6 +1,7 @@
 import "server-only";
 
 import { campaignEndedBefore } from "@/lib/pacing/endedCampaigns";
+import { withoutFactSkippedLines } from "@/lib/delivery/trackingType";
 import { findCurrentBurstIndex, inclusiveDaysBetween } from "@/lib/pacing/burst/currentBurst";
 import { parseBurstsToNormalised } from "@/lib/pacing/burst/parseBursts";
 import { type VersionRow } from "@/lib/pacing/campaigns/fetchSearchPacingCampaignRows";
@@ -30,6 +31,8 @@ export type GetLiveProgrammaticLineItemsArgs = {
   packageNoUnitTarget?: boolean;
   /** B23 FC11: carry the fixed cost from date onto the row. Unset reads the switch. */
   fixedCostFromDate?: boolean;
+  /** S7 part 2: `pacing_reads_tracking_type`. Unset reads the switch. */
+  pacingReadsTrackingType?: boolean;
 };
 
 export type LiveProgrammaticLineItemInput = {
@@ -260,14 +263,21 @@ function mapProgRowToCampaignRow(
 export async function resolveLiveProgrammaticPacingCampaignRows(
   args: GetLiveProgrammaticLineItemsArgs
 ): Promise<ProgrammaticPacingCampaignRow[]> {
-  const inputs = await resolveLiveProgrammaticLineItemInputs(args);
+  const resolved = await resolveLiveProgrammaticLineItemInputs(args);
   const rows: ProgrammaticPacingCampaignRow[] = [];
   const flags =
-    args.packageNoUnitTarget === undefined || args.fixedCostFromDate === undefined
+    args.packageNoUnitTarget === undefined ||
+    args.fixedCostFromDate === undefined ||
+    args.pacingReadsTrackingType === undefined
       ? await (await import("@/lib/delivery/deliveryFlags.server")).readDeliveryFlags()
       : null;
   const packageNoUnitTarget = args.packageNoUnitTarget ?? flags?.packageNoUnitTarget ?? false;
   const fixedCostFromOn = args.fixedCostFromDate ?? flags?.fixedCostFromDate ?? false;
+  const inputs = withoutFactSkippedLines(
+    resolved,
+    (input) => input.progRow,
+    args.pacingReadsTrackingType ?? flags?.pacingReadsTrackingType ?? false,
+  );
 
   for (const { master, versionRow, progRow, channelFamily, snowflakeChannel } of inputs) {
     rows.push(

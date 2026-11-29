@@ -68,7 +68,7 @@ type TrackingTypeLine = {
 }
 
 /** The line's own choice, or null when it has none (or an unknown value). */
-function ownTrackingType(line: TrackingTypeLine): TrackingType | null {
+export function ownTrackingType(line: TrackingTypeLine): TrackingType | null {
   const own = line.tracking_type ?? line.trackingType
   return isTrackingType(own) ? own : null
 }
@@ -103,4 +103,35 @@ export function resolveTrackingType(channel: LineChannel, line: TrackingTypeLine
 export function ownTrackingTypeEntry<K extends string>(key: K, line: TrackingTypeLine): { [P in K]?: TrackingType } {
   const own = ownTrackingType(line)
   return (own ? { [key]: own } : {}) as { [P in K]?: TrackingType }
+}
+
+/**
+ * S7 part 2 (C-390): the tracking type a pacing reader must act on, or null to
+ * read the line as its channel does today. Defaults were built to match what
+ * pacing already reads, so only the line's own choice changes a reader.
+ * `on` is the `pacing_reads_tracking_type` switch.
+ */
+export function pacingTrackingOverride(line: TrackingTypeLine, on: boolean): TrackingType | null {
+  return on ? ownTrackingType(line) : null
+}
+
+/** Fact readers leave the line out: it paces on its plan (assumed) or not at all (not tracked). */
+export function pacingSkipsFacts(override: TrackingType | null | undefined): boolean {
+  return override === "assumed" || override === "not_tracked"
+}
+
+/** The channel composers' cut: with the switch on, a line marked Assumed or Not tracked reads no platform rows. */
+export function withoutFactSkippedLines<T>(rows: readonly T[], line: (row: T) => TrackingTypeLine, on: boolean): T[] {
+  return on ? rows.filter((row) => !pacingSkipsFacts(ownTrackingType(line(row)))) : [...rows]
+}
+
+/** The client dashboard's cut: with the switch on, a line marked Not tracked leaves every bucket. */
+export function withoutNotTrackedLines<T>(map: Record<string, T[]>, on: boolean): Record<string, T[]> {
+  if (!on) return map
+  return Object.fromEntries(
+    Object.entries(map).map(([key, items]) => [
+      key,
+      Array.isArray(items) ? items.filter((item) => ownTrackingType((item ?? {}) as TrackingTypeLine) !== "not_tracked") : items,
+    ]),
+  )
 }

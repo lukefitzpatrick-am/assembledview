@@ -1,6 +1,7 @@
 import "server-only";
 
 import { readPacingMasters, readPacingVersions } from "@/lib/data/readPacing";
+import { withoutFactSkippedLines } from "@/lib/delivery/trackingType";
 import { publishedVersionFromMaster } from "@/lib/mediaplan/publishedVersionGuard";
 import { aggregateForLineItem } from "@/lib/pacing/campaigns/aggregate";
 import { findCurrentBurstIndex, inclusiveDaysBetween } from "@/lib/pacing/burst/currentBurst";
@@ -33,6 +34,8 @@ export type FetchSearchPacingCampaignRowsArgs = {
    * status stop here. Liveness stays on `asOfDate`. Unset counts to `asOfDate`.
    */
   countToDate?: string;
+  /** S7 part 2: `pacing_reads_tracking_type`. Unset reads the switch. */
+  pacingReadsTrackingType?: boolean;
 };
 
 export type GetLiveSearchLineItemsArgs = FetchSearchPacingCampaignRowsArgs;
@@ -303,7 +306,13 @@ function mapSearchRowToCampaignRow(
 export async function fetchSearchPacingCampaignRows(
   args: FetchSearchPacingCampaignRowsArgs
 ): Promise<SearchPacingCampaignRow[]> {
-  const inputs = await resolveLiveSearchLineItemInputs(args);
+  // S7 part 2: here, not in the resolver, so orphan detection still sees the line.
+  const inputs = withoutFactSkippedLines(
+    await resolveLiveSearchLineItemInputs(args),
+    (input) => input.searchRow,
+    args.pacingReadsTrackingType ??
+      (await (await import("@/lib/delivery/deliveryFlags.server")).readDeliveryFlags()).pacingReadsTrackingType,
+  );
   const rows: SearchPacingCampaignRow[] = inputs.map(({ master, versionRow, searchRow }) =>
     mapSearchRowToCampaignRow(master, versionRow, searchRow, args.asOfDate)
   );

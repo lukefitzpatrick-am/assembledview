@@ -16,6 +16,7 @@ import {
 } from "@/lib/pacing/channel/lineCardModel"
 import { reconcileLineExpected } from "@/lib/spend/channelExpectedToDate"
 import { loadAssumedExpectedLinesByVersion } from "@/lib/spend/loadAssumedExpectedLines"
+import type { AssumedExpectedLine } from "@/lib/spend/assumedSpend"
 import type { LineCardModel } from "@/lib/pacing/channel/lineCardTypes"
 import { fetchDirectPacingRows } from "@/lib/pacing/direct/fetchDirectPacingRows"
 import { resolveAdminPacingDays } from "@/lib/pacing/countTo"
@@ -308,14 +309,17 @@ export async function buildCampaignDetail(
     loadDirectDigitalFeePctsOrGross(versionIds),
   ])
   // One flag read per request, only when a caller left a flag unset.
-  const flags =
-    args.oneNetMedia === undefined || args.packageNoUnitTarget === undefined
-      ? await (await import("@/lib/delivery/deliveryFlags.server")).readDeliveryFlags()
-      : null
-  const oneNetMedia = args.oneNetMedia ?? flags?.oneNetMedia ?? false
+  const flags = await (await import("@/lib/delivery/deliveryFlags.server")).readDeliveryFlags()
+  const oneNetMedia = args.oneNetMedia ?? flags.oneNetMedia ?? false
   const builtLines = linesFromSources(sources, countTo, feePctsByVersionId, oneNetMedia)
-  const assumedByVersion = await loadAssumedExpectedLinesByVersion(versionIds, feePctsByVersionId)
-  const schedulesByMba = schedulesByMbaFromVersions(scheduleVersions, assumedByVersion)
+  const notTrackedByVersion = new Map<number, AssumedExpectedLine[]>()
+  const assumedByVersion = await loadAssumedExpectedLinesByVersion(
+    versionIds,
+    feePctsByVersionId,
+    flags.pacingReadsTrackingType,
+    notTrackedByVersion,
+  )
+  const schedulesByMba = schedulesByMbaFromVersions(scheduleVersions, assumedByVersion, notTrackedByVersion)
   const scheduleLoaded = scheduleLoadedForMba(schedulesByMba, mbaKey)
   const assembled = assembleCampaignPacingRows({
     asOfDate: asOf,
@@ -349,7 +353,7 @@ export async function buildCampaignDetail(
     planPerDayByChannel[line.channel] = (planPerDayByChannel[line.channel] ?? 0) + line.perDayPlan
   }
 
-  const packageNoUnitTarget = args.packageNoUnitTarget ?? flags?.packageNoUnitTarget ?? false
+  const packageNoUnitTarget = args.packageNoUnitTarget ?? flags.packageNoUnitTarget ?? false
 
   const [read, notes, dailyFacts, clients] = await Promise.all([
     getLatestPublishedCampaignRead(mba).catch(() => null),

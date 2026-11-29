@@ -19,6 +19,8 @@ import { positiveVersionId, versionIdFromLine } from "@/lib/delivery/directDigit
 import { loadDirectDigitalFeePctsOrGross } from "@/lib/delivery/readMbaFeeSnapshots"
 import { isCreativePerformanceEnabled } from "@/lib/creative/performance/featureFlag"
 import { assumedExpectedLinesFromLineItemMap } from "@/lib/spend/assumedExpectedLines"
+import { readDeliveryFlags } from "@/lib/delivery/deliveryFlags.server"
+import { withoutNotTrackedLines } from "@/lib/delivery/trackingType"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 export const maxDuration = 60
 
@@ -430,7 +432,11 @@ export default async function CampaignDetailPage({ params, searchParams }: Campa
     versionNumber: vn,
     versionRecordId,
   })
-  const lineItemsMap = (campaignData?.lineItems ?? {}) as Record<string, any[]>
+  // S7 part 2: a Not tracked line has no delivery and no expected on the dashboard.
+  const lineItemsMap = withoutNotTrackedLines(
+    (campaignData?.lineItems ?? {}) as Record<string, any[]>,
+    (await readDeliveryFlags()).pacingReadsTrackingType,
+  )
   const metrics = campaignData.metrics || {}
   const billingSchedule = campaignData.billingSchedule
   const deliverySchedule = campaignData.deliverySchedule || []
