@@ -50,7 +50,7 @@ async function settle(ms = 450) {
 }
 
 function select(line: number): HTMLSelectElement | null {
-  return document.querySelector(`select[aria-label="Tracking type for prog display line item ${line}"]`)
+  return document.querySelector(`select[aria-label="Tracking type for programmatic display line item ${line}"]`)
 }
 
 function choose(el: HTMLSelectElement, value: string) {
@@ -144,7 +144,7 @@ describe("Tracking control (S7)", () => {
     setClientFeatureSnapshot({ line_tracking_type: true, in_app_help: true })
     await mount()
     const names = [...document.querySelectorAll('button[aria-label^="Help: Tracking type"]')].map((b) => b.getAttribute("aria-label"))
-    expect(names).toEqual([1, 2, 3].map((n) => `Help: Tracking type for prog display line item ${n}`))
+    expect(names).toEqual([1, 2, 3].map((n) => `Help: Tracking type for programmatic display line item ${n}`))
   })
 
   it("on: a pick is saved; picking the default saves nothing", async () => {

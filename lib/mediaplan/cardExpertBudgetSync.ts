@@ -93,6 +93,9 @@ function rateFromGrossAndQty(
   return gross / qty
 }
 
+/** C-373: spans that hold a projected card lump, so the carry can tell them from a saved quantity. */
+export const projectedLumpSpans = new WeakSet<object>()
+
 function ensureFirstWeekQty(
   row: LumpSumProjectableExpertRow,
   weekKeys: readonly string[],
@@ -106,6 +109,7 @@ function ensureFirstWeekQty(
   if (at >= 0) {
     const sp = spans[at]!
     sp.totalQty = (Number.isFinite(sp.totalQty) ? sp.totalQty : 0) + qty
+    projectedLumpSpans.add(sp)
     return
   }
   const existing = row.weeklyValues[first]

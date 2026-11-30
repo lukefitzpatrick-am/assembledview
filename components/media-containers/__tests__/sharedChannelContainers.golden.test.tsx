@@ -153,7 +153,7 @@ const CHANNELS: Channel[] = [
     name: "progDisplay",
     Component: ProgDisplayContainer,
     feeProp: "feeprogdisplay",
-    cardLabel: "prog display",
+    cardLabel: "programmatic display",
     mediaTypes: ["progDisplay"],
     initialLineItems: lines("PD", "DV360", "reach", [
       // FB-6: a line saved with No Ad Serving on, bursts as a JSON string.
