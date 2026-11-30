@@ -202,9 +202,9 @@ describe("F14 (a) capture tools on /tasks only", () => {
     for (const name of AVA_TOOL_NAMES) assert.equal(isCaptureTool(name), false, name)
   })
 
-  it("C-372: query_data and search_client_files taint the chat; no other registry tool does", () => {
+  it("C-372 and P4-D3: query_data, search_client_files and get_client_codex_context taint the chat; no other registry tool does", () => {
     for (const name of AVA_TOOL_NAMES) {
-      assert.equal(taintsConversation(name), name === "query_data" || name === "search_client_files", name)
+      assert.equal(taintsConversation(name), ["query_data", "search_client_files", "get_client_codex_context"].includes(name), name)
     }
     const tagOf: AvaToolTagLookup = (name) => (name === "bad_taint_writer" ? { access: "write", taints: true } : avaToolTag(name))
     assert.equal(taintsConversation("bad_taint_writer", tagOf), false)

@@ -56,6 +56,7 @@ test("ava tool catalog: names unique and complete", () => {
     "query_true_up",
     "query_data",
     "search_client_files",
+    "get_client_codex_context",
   ])
 })
 

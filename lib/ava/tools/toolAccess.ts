@@ -79,6 +79,8 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   // Free text (notes, names, client briefs): reading it drops write tools for the rest of the chat (C-372).
   query_data: { access: "read", taints: true },
   search_client_files: { access: "read", taints: true },
+  // Codex notes can hold pasted client email (P4-D3).
+  get_client_codex_context: { access: "read", taints: true },
 }
 
 /** The registry's tags. Unknown names return undefined (treated as write). */

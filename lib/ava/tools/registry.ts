@@ -48,6 +48,7 @@ import { applyBillingRevisionTool } from "./applyBillingRevision";
 import { queryTrueUpTool } from "./queryTrueUp";
 import { queryDataTool } from "./queryData";
 import { searchClientFilesTool } from "./searchClientFiles";
+import { getClientCodexContextTool } from "./getClientCodexContext";
 
 const AVA_TOOLS: AvaTool[] = [
   getMediaPlanSummaryTool,
@@ -89,6 +90,7 @@ const AVA_TOOLS: AvaTool[] = [
   queryTrueUpTool,
   queryDataTool,
   searchClientFilesTool,
+  getClientCodexContextTool,
 ];
 
 const registeredNames = AVA_TOOLS.map((t) => t.definition.name);

@@ -63,6 +63,7 @@ export const AVA_TOOL_NAMES = [
   "query_true_up",
   "query_data",
   "search_client_files",
+  "get_client_codex_context",
 ] as const
 
 /**

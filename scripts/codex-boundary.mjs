@@ -22,6 +22,7 @@ export const CODEX_SOURCE = ["{app,components,lib,src,hooks,contexts}/**/*.{js,j
  * place: a new one stays inside the zone until it is listed here.
  */
 export const CODEX_READ_MODULES = [
+  "clientCodexContext.ts",
   "clientExists.ts",
   "clientMbas.ts",
   "composeLink.ts",
