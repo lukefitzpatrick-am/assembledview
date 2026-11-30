@@ -249,3 +249,12 @@ test("B58fix R2: Publish and leave in the unsaved changes window is disabled whi
   assert.match(dialog, /saveDisabled=\{saveBlockedByDuplicates \|\| saveBlockedByClientsError \|\| datesOutOfOrder\}/)
   assert.match(dialog, /: END_BEFORE_START_MESSAGE\n\s+\}/)
 })
+
+test("S3 A1 (C-354): the form comes from usePlanForm with the shared header names, and Save shows the header messages before the preflight", () => {
+  assert.equal(count(page, 'usePlanForm("edit")'), 1)
+  assert.equal(count(page, "useForm<"), 0)
+  assert.equal(count(page, 'name="mp_clientname"') + count(page, 'name="mbanumber"'), 0)
+  const save = constFnText("handleSaveAll")
+  const header = save.indexOf("void showHeaderIssues()")
+  assert.ok(header > 0 && header < save.indexOf("const saveStop = planSavePreflight("))
+})
