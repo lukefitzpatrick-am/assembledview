@@ -1,11 +1,15 @@
 /**
  * get_my_priorities (switch `ava_helpers`): one read-only "what should I do
  * today" for the signed-in person. It runs the other helpers with their own
- * checks: my data quality items, pacing attention, month end.
- * shortcut: no Codex tasks yet; C-200 lets code outside Tasks read them only
- * through a lib/codex read module, and none lists a person's tasks. Add them
- * when Codex offers one.
+ * checks: my data quality items, pacing attention, month end. Plus the
+ * person's open Codex tasks due within 7 days through Codex's read module
+ * `listMyOpenTasksDue` (C-200), staff only; a title goes in only when Codex
+ * marks it safe (internal meeting text never reaches AVA, F9).
  */
+import { listMyOpenTasksDue } from "@/lib/codex/myOpenTasks"
+import { userHasCodexShadowAccess } from "@/lib/codex/shadowRoles"
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+
 import type { AvaEvidence } from "./evidence"
 import { getMonthEndStatusTool } from "./getMonthEndStatus"
 import { getMyDataQualityItemsTool } from "./getMyDataQualityItems"
@@ -25,6 +29,43 @@ async function runPart(tool: AvaTool, input: Record<string, unknown>, context: A
   return { ok: true, data: JSON.parse(result.content) as Part }
 }
 
+export type MyOpenTask = NonNullable<Awaited<ReturnType<typeof listMyOpenTasksDue>>>[number]
+
+/** Overdue first, then soonest due (Codex's order); a title only when safe. */
+export function shapePriorityTasks(tasks: readonly MyOpenTask[], today: string) {
+  const rows = tasks.map((t) => ({
+    id: t.id,
+    ...(t.title_safe ? { title: t.title } : {}),
+    status: t.status,
+    due: t.due_on,
+    plan: t.mba_number,
+    overdue: t.due_on < today,
+    href: `/tasks/${t.id}`,
+  }))
+  const evidence: AvaEvidence[] = [
+    { label: "My open tasks due within 7 days", value: rows.length, source: "listMyOpenTasksDue (Codex)", asAt: today, href: "/tasks" },
+    { label: "Of those, overdue", value: rows.filter((r) => r.overdue).length, source: "listMyOpenTasksDue (Codex)", asAt: today, href: "/tasks" },
+  ]
+  return { dueWithin7Days: rows.length, tasks: rows, evidence }
+}
+
+function plusDaysISO(today: string, days: number): string {
+  const d = new Date(`${today}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+async function myTasks(context: AvaToolContext): Promise<PartResult> {
+  // Codex data outside Tasks is for Codex staff roles only; a client never reaches it.
+  if (!userHasCodexShadowAccess(context.roles)) return { ok: false, unavailable: "Tasks are for staff only." }
+  const me = context.userEmail?.trim().toLowerCase()
+  if (!me) return { ok: false, unavailable: "I can't tell who you are, so I can't read your tasks." }
+  const today = getMelbourneTodayISO() // Melbourne and Sydney share a calendar date.
+  const tasks = await listMyOpenTasksDue(me, plusDaysISO(today, 7))
+  if (tasks === null) return { ok: false, unavailable: "Tasks are turned off (Admin > Features)." }
+  return { ok: true, data: shapePriorityTasks(tasks, today) }
+}
+
 /** Keeps each part short: the top few of each list, and every evidence line. */
 function trim(part: PartResult, lists: string[]): unknown {
   if (!part.ok) return { unavailable: part.unavailable }
@@ -37,22 +78,23 @@ export const getMyPrioritiesTool: AvaTool = {
   definition: {
     name: "get_my_priorities",
     description:
-      "The signed-in person's priorities today, read only: their open Data quality items, pacing lines behind or over-pacing, and invoices held at month end. Use for \"what should I do today\", \"my priorities\", \"what's on my plate\". Each part says if it is unavailable. Tasks are not included yet: point to /tasks.",
+      "The signed-in person's priorities today, read only: their open tasks due within 7 days (overdue first, with links), their open Data quality items, pacing lines behind or over-pacing, and invoices held at month end. Use for \"what should I do today\", \"my priorities\", \"what's on my plate\". Each part says if it is unavailable.",
     input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
   },
   async execute(_input, context) {
     if (!context.roles.includes("admin")) return { content: "Priorities are for staff only.", isError: true }
     const safe = (p: Promise<PartResult>) =>
       p.catch((err): PartResult => ({ ok: false, unavailable: err instanceof Error ? err.message : String(err) }))
-    const [dataQuality, pacing, monthEnd] = await Promise.all([
+    const [tasks, dataQuality, pacing, monthEnd] = await Promise.all([
+      safe(myTasks(context)),
       safe(runPart(getMyDataQualityItemsTool, { owner: "me" }, context)),
       safe(runPart(getPacingAttentionTool, { limit: TOP }, context)),
       safe(runPart(getMonthEndStatusTool, {}, context)),
     ])
-    const evidence = [dataQuality, pacing, monthEnd].flatMap((p) => (p.ok ? (p.data.evidence ?? []) : []))
+    const evidence = [tasks, dataQuality, pacing, monthEnd].flatMap((p) => (p.ok ? (p.data.evidence ?? []) : []))
     return {
       content: jsonContent({
-        tasks: { unavailable: "Not read yet. Your tasks are on /tasks." },
+        tasks: trim(tasks, ["tasks"]),
         dataQuality: trim(dataQuality, ["items"]),
         // Not per person: pacing covers the clients this person can see (or the page's client), month end the whole agency.
         pacingForYourClients: trim(pacing, ["behind", "overPacing"]),

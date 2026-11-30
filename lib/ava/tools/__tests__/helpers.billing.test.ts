@@ -10,6 +10,7 @@ import type { AccountsPackRow } from "@/lib/finance/sendToAccounts"
 import { isReadTool } from "../toolAccess.js"
 import { HELPER_TOOLS } from "../pageToolOffer.js"
 import { shapeMonthEndStatus } from "../getMonthEndStatus.js"
+import { shapePriorityTasks } from "../getMyPriorities.js"
 
 const packRow = (mba: string, client: string, total: number, blockers: string[] = []): AccountsPackRow => ({
   invoiceKey: `k-${mba}`,
@@ -72,4 +73,18 @@ test("shapeMonthEndStatus: ready totals, holds in dollars, filters, no reason te
   assert.match(shapeMonthEndStatus("2026-11", { ...pack, held: [] }, {}, false, now).holdCheck, /off/)
   assert.equal(all.sendBlocked, undefined)
   assert.match(String(shapeMonthEndStatus("2026-11", pack, {}, true, now, false).sendBlocked), /not set up/)
+})
+
+test("shapePriorityTasks: overdue flagged, a title only when Codex marks it safe", () => {
+  const out = shapePriorityTasks(
+    [
+      { id: 1, status: "todo", due_on: "2026-11-28", mba_number: null, title: "Chase Golf brief", from_meeting: false, title_safe: true },
+      { id: 2, status: "waiting", due_on: "2026-12-02", mba_number: "golf01", title: "Internal: pricing gripe", from_meeting: true, title_safe: false },
+    ],
+    "2026-11-30",
+  )
+  assert.deepEqual(out.tasks.map((t) => [t.id, t.overdue, "title" in t]), [[1, true, true], [2, false, false]])
+  assert.doesNotMatch(JSON.stringify(out), /pricing gripe/)
+  assert.equal(out.tasks[0].href, "/tasks/1")
+  assert.deepEqual(out.evidence.map((e) => e.value), [2, 1])
 })
