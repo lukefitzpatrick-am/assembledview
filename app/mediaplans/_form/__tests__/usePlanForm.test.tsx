@@ -64,7 +64,8 @@ describe("showHeaderIssues", () => {
     const message = (name: "mp_client_name" | "mp_campaignstatus" | "mp_campaignname" | "mp_clientcontact") =>
       plan.form.getFieldState(name).error?.message
     expect(message("mp_client_name")).toBe("Client name is required")
-    expect(message("mp_campaignstatus")).toBe("Campaign status is required")
+    // A save does not need a status, so Save shows none for it.
+    expect(message("mp_campaignstatus")).toBeUndefined()
     expect(message("mp_campaignname")).toBe("Campaign name is required")
     expect(message("mp_clientcontact")).toBe("Client contact is required")
     await act(async () => {
@@ -85,11 +86,19 @@ describe("showHeaderIssues", () => {
     expect(plan.form.getFieldState("mp_campaigndates_end").error?.message).toBe("End date must be on or after the start date")
   })
 
+  it("names a cleared date in words", async () => {
+    mount("create")
+    await act(async () => {
+      plan.form.setValue("mp_campaigndates_start", undefined as unknown as Date)
+      await plan.showHeaderIssues()
+    })
+    expect(plan.form.getFieldState("mp_campaigndates_start").error?.message).toBe("Start date is required")
+  })
+
   it("finds nothing on a complete header", async () => {
     mount("create")
     await act(async () => {
       plan.form.setValue("mp_client_name", "Acme")
-      plan.form.setValue("mp_campaignstatus", "Draft")
       plan.form.setValue("mp_campaignname", "Summer")
       plan.form.setValue("mp_clientcontact", "Sam")
       await plan.showHeaderIssues()

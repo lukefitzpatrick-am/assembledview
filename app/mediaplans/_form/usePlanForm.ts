@@ -22,10 +22,11 @@ const channelFlagSchema = Object.fromEntries(
 const planFormSchema = z
   .object({
     mp_client_name: z.string().min(1, "Client name is required"),
-    mp_campaignstatus: z.string().min(1, "Campaign status is required"),
+    // Status is a master fact (CampaignStatusControl); a save does not need one, so no message.
+    mp_campaignstatus: z.string(),
     mp_campaignname: z.string().min(1, "Campaign name is required"),
-    mp_campaigndates_start: z.date(),
-    mp_campaigndates_end: z.date(),
+    mp_campaigndates_start: z.date({ error: "Start date is required" }),
+    mp_campaigndates_end: z.date({ error: "End date is required" }),
     mp_brand: z.string(),
     mp_clientcontact: z.string().min(1, "Client contact is required"),
     mp_ponumber: z.string(),
