@@ -1,6 +1,6 @@
 # S11 Adjust with a credit (C-321, C-163, S14 Q2)
 
-Status: DISCOVERY, not built. Luke chose option B (a credit as its own finance record) on 29 Nov 2026. The build waits on the finance check with Andrew's team (N6): the money questions below shape it. Written 29 Nov 2026 from `main` at e86a93b.
+Status: DISCOVERY, not built. Luke chose option B (a credit as its own finance record) on 29 Nov 2026. The build waits on Luke's answers to the six money questions below (sent 30 Nov 2026 with recommended answers). Written 29 Nov 2026 from `main` at e86a93b; brought up to date 30 Nov 2026 against the release branch at 1fcb25d.
 
 ## The problem in plain words
 
@@ -11,6 +11,23 @@ Status: DISCOVERY, not built. Luke chose option B (a credit as its own finance r
 - The true-up has a `credit_note` ledger action (`lib/finance/trueUp/service.ts` `recordTrueUpNote`): it records a credit note that accounts already keyed in Xero, against a Xero invoice. It moves no money in the app. 95%
 - V48 (`DISCOVERY-v48-keep-as-carry-and-m3q1.md`) refuses a reduction its carry can't absorb in open months, "until S11". S11 is where that remainder goes. 95%
 - S14 Q2 A: today an above-plan hold is released only by a finance reason. Once S11 exists, a credit should also release it. 95%
+
+## Rules that bound the design
+
+- The app never writes to Xero. A credit reaches Xero only as a pack row that accounts key by hand.
+- No client edits billing. Credits are raised and approved by staff only.
+- AVA never changes money. AVA may read credits, never raise or approve one.
+- Every plan version is kept as the audit trail. A credit never edits an earlier version; it is its own record, linked to the version that caused it.
+
+## What changed on the release branch (30 Nov, verified)
+
+- `billed_months_choice` is on by default (`defaultOn: true`). So the V48 refusal "a cut below what is invoiced can't be carried, needs S11" (`BILLED_MONTHS_KEEP_FAILED`) is live from the 1 Dec release: planners who cut a line below what is invoiced are refused until S11 ships. 95%
+- C-403 approved lines (migration 0126, switch `billing_send_approved_lines`, `lib/finance/approvedPackLines.ts`): an approved record goes out at `approved_amount_cents` with `approved_lines`, and a record whose lines don't add up is left out on the pack's `reapprove` list. A credit record must store `approved_lines` at approval (negative lines summing to its negative amount), or the pack drops it as `lines_not_amount`. 90%
+- C-405 (`billedSentSql` attributes Xero rows by client and month, switch `billed_xero_by_client_month`): a keyed credit note read back by `xero_credit_notes` is a negative Xero row and must be attributed to the credit record's MBA and month, not netted against the invoice month by accident. Check in build. 80%
+- `loadAccountsPack` order is now: leave out rows already in Xero, apply approved lines, split above-plan holds. A credit record joins before the hold split, so an approved credit can release a hold in the same pack (question 4). 85%
+- `xero_credit_notes` is still off by default. 95%
+- `finance_billing_line_items.amount` is plain `numeric` with no check (migration 0001), so a negative line fits. 95% (was 60%)
+- The V48 keep-as-carry and ad serving refusal are tracked as C-444 (renamed from C-439 when the pack merged).
 
 ## How money reaches Xero today (verified)
 
@@ -77,14 +94,14 @@ No credit in the app. Accounts key credit notes by hand. Finance records them wi
 - Likely yes, small. `finance_billing_records.billing_type` has no check constraint, so a `credit:` row fits the table, but a credit needs to name the invoiced month and record it credits and its reason. An append-only link table (or two nullable columns) is cleaner than packing it into `notes`. Authored by AI, applied by Luke. 75%
 - Check `finance_billing_line_items` for a non-negative amount check before building. Not checked. 60%
 
-## Money questions for finance (N6)
+## Money questions for Luke (sent 30 Nov with recommended answers)
 
-1. A credit as a separate credit note, or as a negative line on the next month's invoice?
-2. If a month nets to below zero, does the client still get a document for that month?
-3. For margin and month-end reporting, does a credit sit in the month it is raised, or the month it corrects?
-4. Does an approved credit release an above-plan hold on the same campaign, or only once it is keyed in Xero?
-5. GST: credit at the same GST treatment as the invoice it corrects (ex-GST figures in the app, Xero adds GST)?
-6. Who approves a credit: the same finance admin who approves invoices?
+1. Separate credit note, or a negative line on next month's invoice? Recommended: separate credit note. It names the invoice it corrects, so accounts and the client can match it, and next month's invoice stays clean.
+2. If a month nets below zero, does the client still get a document? Recommended: yes, a credit note. Today that month silently writes nothing (C-163), which hides money owed back.
+3. Does a credit sit in the month it is raised or the month it corrects? Recommended: raised month, linked to the month it corrects. Invoiced months are closed, and Xero dates credit notes the day they are raised.
+4. Does an approved credit release an above-plan hold, or only once keyed in Xero? Recommended: once approved, so both go in one send. Waiting a month for Xero holds the client's invoice for nothing.
+5. GST? Recommended: same treatment as the invoice it corrects; the app stays ex-GST and Xero adds GST.
+6. Who approves a credit? Recommended: the same finance admin who approves invoices, never a planner, client or AVA.
 
 ## Tests needed (option B)
 
@@ -99,5 +116,6 @@ No credit in the app. Accounts key credit notes by hand. Finance records them wi
 
 - 70%: the C1 full-scope gate and approved slice behave with negatives (only matters for option A).
 - 50%: where margin reads credits. Needs a pass over the margin readers before build.
-- 75%: migration shape. 60%: line item amount constraint.
+- 75%: migration shape.
+- 80%: C-405 attribution of a read-back credit note (Xero row by client and month).
 - 80%: option B blast radius list is complete. A BLAST-RADIUS search on each file is the first build step.
