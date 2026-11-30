@@ -1,6 +1,8 @@
 -- ASSEMBLEDVIEW.MART.TSK_REFRESH_SOCIAL_PACING_FACT
 -- Captured from production 2026-09-15. MERGE SOCIAL_PACING_FACT from
--- VW_PACING_TIKTOK, VW_PACING_META, VW_PACING_REDDIT (14-day window).
+-- VW_PACING_TIKTOK, VW_PACING_META, VW_PACING_REDDIT, VW_PACING_PINTEREST
+-- (14-day window). Pinterest added by PIN1 (30 Nov 2026) with ALTER TASK ...
+-- MODIFY AS, see migrations/2026-11-30_PIN1_*.
 -- Relabel names are coalesce only — no lower(trim()) on those two columns
 -- (that wrap lives in keyed.platform_line_item_id and the MERGE ON).
 USE SCHEMA ASSEMBLEDVIEW.MART;
@@ -27,6 +29,12 @@ using (
            campaign_name, amount_spent, impressions, clicks, results, video_3s_views,
            max_fivetran_synced_at::timestamp_ntz
     from ASSEMBLEDVIEW.MART.VW_PACING_REDDIT
+    where date_day >= dateadd(day, -14, current_date())
+    union all
+    select channel, date_day, line_item_name, line_item_id, entity_name, entity_id,
+           campaign_name, amount_spent, impressions, clicks, results, video_3s_views,
+           max_fivetran_synced_at::timestamp_ntz
+    from ASSEMBLEDVIEW.MART.VW_PACING_PINTEREST
     where date_day >= dateadd(day, -14, current_date())
   ),
   keyed as (
