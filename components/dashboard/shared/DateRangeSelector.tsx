@@ -341,7 +341,7 @@ export default function DateRangeSelector({
       type="button"
       variant="outline"
       size="sm"
-      className="h-9 min-w-[7.5rem] justify-center gap-2 rounded-pill border-border bg-background text-xs font-medium shadow-e0 backdrop-blur-sm transition-all hover:scale-[1.02] hover:bg-table-row-hover"
+      className="h-9 min-w-[7.5rem] justify-center gap-2 rounded-pill border-border bg-background text-xs font-medium shadow-e0 backdrop-blur-sm transition-[transform,background-color] hover:scale-[1.02] hover:bg-table-row-hover"
     >
       <CalendarDays className="h-3.5 w-3.5" aria-hidden />
       Change range

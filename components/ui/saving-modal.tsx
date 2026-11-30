@@ -48,7 +48,7 @@ export function SavingModal({
   descriptionSaving = "We are saving your changes. This may take a moment.",
   descriptionComplete = "All sections have been processed.",
   descriptionError = "Some sections failed to save. Review the errors below and fix them before retrying.",
-  emptyStateLabel = "Saving changes...",
+  emptyStateLabel = "Saving changes…",
   onCloseAutoFocus,
 }: SavingModalProps) {
   const hasItems = items.length > 0;
@@ -140,7 +140,7 @@ export function SavingModal({
           <div className="flex flex-col items-center justify-center gap-4">
             <Image
               src={SAVING_MODAL_GIF_SRC}
-              alt="Saving..."
+              alt="Saving…"
               width={64}
               height={64}
               unoptimized

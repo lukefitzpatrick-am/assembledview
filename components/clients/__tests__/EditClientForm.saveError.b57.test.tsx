@@ -93,7 +93,7 @@ describe("EditClientForm save error (B57)", () => {
     expect(dialog?.textContent).toContain("Failed to update client: Failed to update client")
     expect(toastMock).not.toHaveBeenCalled()
     expect(onSuccess).not.toHaveBeenCalled()
-    expect(button("Saving...").disabled).toBe(true)
+    expect(button("Saving…").disabled).toBe(true)
 
     act(() => button("OK").click())
     await settle()

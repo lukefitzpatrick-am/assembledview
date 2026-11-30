@@ -739,7 +739,7 @@ export function AddClientForm({ onSuccess }: AddClientFormProps) {
           />
 
           <Button type="submit" disabled={isSaving}>
-            {isSaving ? "Creating..." : "Create Client"}
+            {isSaving ? "Creating…" : "Create Client"}
           </Button>
         </form>
       </Form>

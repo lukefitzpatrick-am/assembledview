@@ -827,7 +827,7 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
             {/* A field can fail with no visible message (hidden, or far down the form): name them by Save. */}
             <FormErrorSummary labels={EDIT_CLIENT_FIELD_LABELS} className="mr-auto self-center" />
             <Button type="submit" disabled={isSaving} className={isPanel ? "min-w-[8.5rem]" : undefined}>
-              {isSaving ? "Saving..." : "Save Changes"}
+              {isSaving ? "Saving…" : "Save Changes"}
             </Button>
           </div>
       </form>

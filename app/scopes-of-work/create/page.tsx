@@ -400,7 +400,7 @@ export default function CreateScopePage() {
                             }}
                             placeholder="Select client"
                             searchPlaceholder="Search clients..."
-                            emptyText={isLoading ? "Loading clients..." : "No clients available."}
+                            emptyText={isLoading ? "Loading clients…" : "No clients available."}
                             options={clients.map((client) => ({
                               value: client.id.toString(),
                               label: client.mp_client_name,
@@ -973,7 +973,7 @@ export default function CreateScopePage() {
             disabled={isSaving || Boolean(clientsError) || (Boolean(selectedClient) && !scopeId)}
           >
             <Save className="mr-2 h-4 w-4" />
-            {isSaving ? "Saving..." : "Save Scope"}
+            {isSaving ? "Saving…" : "Save Scope"}
           </Button>
         </div>
       </div>

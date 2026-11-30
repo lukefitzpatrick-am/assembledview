@@ -1897,7 +1897,7 @@ export default function DashboardOverview({
   }, [])
 
   if (!mounted || isLoading) {
-    return <AuthPageLoading message="Loading dashboard..." />
+    return <AuthPageLoading message="Loading dashboard…" />
   }
 
   if (user && isClient) {

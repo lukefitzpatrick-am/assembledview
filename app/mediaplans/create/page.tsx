@@ -5082,7 +5082,7 @@ const handleSaveAll = async (opts?: {
                                   : clientsError
                                     ? "Client list unavailable"
                                   : isLoading
-                                    ? "Loading clients..."
+                                    ? "Loading clients…"
                                     : "Select a client"}
                               </span>
                               <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -5092,7 +5092,7 @@ const handleSaveAll = async (opts?: {
                             <Command>
                               <CommandInput placeholder="Search clients..." />
                               <CommandList>
-                                <CommandEmpty>{isLoading ? "Loading clients..." : "No clients found."}</CommandEmpty>
+                                <CommandEmpty>{isLoading ? "Loading clients…" : "No clients found."}</CommandEmpty>
                                 {clients.length > 0 && (
                                   <CommandGroup>
                                     {sortByLabel(clients, (client) => client.mp_client_name ?? "").map((client) => {

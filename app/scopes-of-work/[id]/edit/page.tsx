@@ -463,7 +463,7 @@ export default function EditScopePage() {
     return (
       <div className="w-full min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <p>Loading scope of work...</p>
+          <p>Loading scope of work…</p>
         </div>
       </div>
     )
@@ -1073,7 +1073,7 @@ export default function EditScopePage() {
             disabled={isSaving || Boolean(clientsError)}
           >
             <Save className="mr-2 h-4 w-4" />
-            {isSaving ? "Saving..." : "Save Scope"}
+            {isSaving ? "Saving…" : "Save Scope"}
           </Button>
         </div>
       </div>

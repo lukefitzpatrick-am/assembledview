@@ -194,7 +194,7 @@ export default function MediaContainerBestPracticePage() {
                       onClick={() => saveContainer(container.key)}
                       disabled={status === "saving"}
                     >
-                      {status === "saving" ? "Saving..." : "Save"}
+                      {status === "saving" ? "Saving…" : "Save"}
                     </Button>
                     {status === "saved" ? (
                       <span className="text-sm font-medium text-status-ahead-fg">Saved</span>

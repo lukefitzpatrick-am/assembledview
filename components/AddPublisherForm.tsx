@@ -416,7 +416,7 @@ export function AddPublisherForm({ onSuccess, initialValues }: AddPublisherFormP
           </div>
 
           <Button type="submit" disabled={isSaving}>
-            {isSaving ? "Creating..." : "Create Publisher"}
+            {isSaving ? "Creating…" : "Create Publisher"}
           </Button>
         </form>
       </Form>

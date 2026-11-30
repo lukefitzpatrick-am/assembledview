@@ -103,7 +103,7 @@ export function UnsavedChangesDialog({
                     await onSave()
                   }}
                 >
-                  {isSaving ? "Saving..." : "Publish and leave"}
+                  {isSaving ? "Saving…" : "Publish and leave"}
                 </Button>
                 <Button variant="destructive" className="w-full sm:w-auto" onClick={onLeave}>
                   Yes, leave without saving

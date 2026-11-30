@@ -169,7 +169,7 @@ export default function CampaignDetailsModal({
                     </span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-pacing-on-track transition-all duration-500" style={{ width: `${elapsedPct}%` }} aria-hidden />
+                    <div className="h-full rounded-full bg-pacing-on-track transition-[width] duration-500" style={{ width: `${elapsedPct}%` }} aria-hidden />
                   </div>
                 </div>
               </div>
@@ -202,7 +202,7 @@ export default function CampaignDetailsModal({
                     <span>{formatPercent(Math.round(utilizationPct), { decimals: 0 })}</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-pacing-on-track transition-all duration-500" style={{ width: `${utilizationPct}%` }} aria-hidden />
+                    <div className="h-full rounded-full bg-pacing-on-track transition-[width] duration-500" style={{ width: `${utilizationPct}%` }} aria-hidden />
                   </div>
                 </article>
               </div>

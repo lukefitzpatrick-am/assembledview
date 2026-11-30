@@ -472,7 +472,7 @@ export function NewAdminUserForm({ canGrantAdminRole }: NewAdminUserFormProps) {
           type="submit"
           disabled={status === "loading" || (role === "client" && Boolean(clientsError))}
         >
-          {status === "loading" ? "Creating..." : "Create user"}
+          {status === "loading" ? "Creating…" : "Create user"}
         </Button>
 
         {status === "success" && (

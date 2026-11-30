@@ -404,7 +404,7 @@ export function EditPublisherForm({ publisher, onSuccess, onDirtyChange }: EditP
         </div>
 
         <Button type="submit" disabled={isSaving}>
-          {isSaving ? "Saving..." : "Save"}
+          {isSaving ? "Saving…" : "Save"}
         </Button>
       </form>
       <SavingModal isOpen={isSaving} onCloseAutoFocus={focusServerErrorOnClose(form)} />

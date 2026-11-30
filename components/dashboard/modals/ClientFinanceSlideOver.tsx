@@ -175,7 +175,7 @@ export function ClientFinanceSlideOver({
                         </div>
                         <div className="h-2 overflow-hidden rounded-full bg-muted">
                           <div
-                            className={cn("h-full rounded-full transition-all duration-500", quarterProgressClass(quarter.status, isOverBudget))}
+                            className={cn("h-full rounded-full transition-[width] duration-500", quarterProgressClass(quarter.status, isOverBudget))}
                             style={{ width: `${pct}%` }}
                             aria-hidden
                           />

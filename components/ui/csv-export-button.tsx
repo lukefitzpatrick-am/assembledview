@@ -47,7 +47,7 @@ export function CSVExportButton<T extends Record<string, any>>({
       disabled={disabled || data.length === 0 || isExporting}
     >
       <Download className="mr-2 h-4 w-4" />
-      {isExporting ? "Exporting..." : buttonText}
+      {isExporting ? "Exporting…" : buttonText}
     </Button>
   )
 } 

@@ -280,7 +280,7 @@ export function HeroKPIBar({
               cx="8"
               cy="8"
               r={ringRadius}
-              className={cn("fill-none transition-all", budgetTone.ring)}
+              className={cn("fill-none transition-[stroke-dashoffset,stroke]", budgetTone.ring)}
               strokeWidth="2"
               strokeLinecap="round"
               strokeDasharray={ringCircumference}

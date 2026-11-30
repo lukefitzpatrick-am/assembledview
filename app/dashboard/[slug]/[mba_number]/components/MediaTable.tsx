@@ -364,7 +364,7 @@ export default function MediaTable({ lineItems }: MediaTableProps) {
                             <TableRow
                               key={`${groupKey}-burst-${burstIndex}`}
                               className={cn(
-                                "bg-surface-panel transition-all duration-200",
+                                "bg-surface-panel transition-colors duration-200",
                                 "animate-in fade-in-0"
                               )}
                             >

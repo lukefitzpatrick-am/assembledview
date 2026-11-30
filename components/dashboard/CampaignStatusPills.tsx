@@ -112,7 +112,7 @@ export function CampaignStatusPills({ activeStatus, counts, onChange }: Campaign
             onClick={() => onChange(item.key)}
             onKeyDown={(event) => handleKeyDown(event, index, item.key)}
             className={cn(
-              "relative inline-flex items-center gap-2 overflow-hidden rounded-full px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              "relative inline-flex items-center gap-2 overflow-hidden rounded-full px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,box-shadow] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               isActive
                 ? "border border-transparent text-background"
                 : "border border-border bg-transparent text-muted-foreground hover:bg-muted/50"
