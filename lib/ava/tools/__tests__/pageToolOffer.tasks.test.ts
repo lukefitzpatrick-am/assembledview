@@ -64,7 +64,6 @@ const WRITE_TOOLS_NAMED_IN_THE_PLAN = [
   "generate_naming_workbook",
   "generate_performance_report",
   "start_mi_interview",
-  "apply_billing_revision",
   "preview_billing_revision",
   "get_pending_ingest_review",
 ]

@@ -52,7 +52,6 @@ test("ava tool catalog: names unique and complete", () => {
     "query_xero_status",
     "run_scenario",
     "preview_billing_revision",
-    "apply_billing_revision",
     "query_true_up",
     "query_data",
     "search_client_files",

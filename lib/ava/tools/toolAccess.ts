@@ -72,9 +72,8 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   query_finance_summary: { access: "read" },
   query_xero_status: { access: "read" },
   run_scenario: { access: "read" },
-  // Issues the token apply_billing_revision needs: a write-flow step.
+  // Preview only (R5 C): never writes, kept out of tainted chats with the finance write tools.
   preview_billing_revision: { access: "write" },
-  apply_billing_revision: { access: "write" },
   query_true_up: { access: "read" },
   // Free text (notes, names, client briefs): reading it drops write tools for the rest of the chat (C-372).
   query_data: { access: "read", taints: true },

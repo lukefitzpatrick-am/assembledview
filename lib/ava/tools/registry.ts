@@ -44,7 +44,6 @@ import { queryFinanceSummaryTool } from "./queryFinanceSummary";
 import { queryXeroStatusTool } from "./queryXeroStatus";
 import { runScenarioTool } from "./runScenario";
 import { previewBillingRevisionTool } from "./previewBillingRevision";
-import { applyBillingRevisionTool } from "./applyBillingRevision";
 import { queryTrueUpTool } from "./queryTrueUp";
 import { getPacingAttentionTool } from "./getPacingAttention";
 import { getMyDataQualityItemsTool } from "./getMyDataQualityItems";
@@ -91,7 +90,6 @@ const AVA_TOOLS: AvaTool[] = [
   queryXeroStatusTool,
   runScenarioTool,
   previewBillingRevisionTool,
-  applyBillingRevisionTool,
   queryTrueUpTool,
   queryDataTool,
   searchClientFilesTool,

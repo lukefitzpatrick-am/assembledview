@@ -37,7 +37,8 @@ function envToolFlags(): AvaToolFlags {
 }
 
 /** Billing revision tools: billing_revisions on, and only on /finance/* or the MBA detail page. */
-export const BILLING_REVISION_TOOLS = new Set(["preview_billing_revision", "apply_billing_revision"])
+// AVA previews only (Luke, 30 Nov, R5 option C): people apply in Change billing timing.
+export const BILLING_REVISION_TOOLS = new Set(["preview_billing_revision"])
 
 function billingRevisionToolsOk(pathname: string | undefined, on: boolean): boolean {
   if (!on || !pathname) return false

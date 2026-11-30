@@ -8,7 +8,7 @@ export const previewBillingRevisionTool: AvaTool = {
   definition: {
     name: "preview_billing_revision",
     description:
-      "Admin only. Preview a billing timing change on the published plan, for example 'bill $100k this month from future months'. Never writes. Returns before and after per line and month, locks, impacts, warnings and a previewToken. Approved (not sent) months are locked unless listed in unlockApprovedMonths; they then need Re-approve. Show the table to the user and ask them to confirm before calling apply_billing_revision.",
+      "Admin only. Preview a billing timing change on the published plan, for example 'bill $100k this month from future months'. Never writes. Returns before and after per line and month, locks, impacts and warnings. Approved (not sent) months are locked unless listed in unlockApprovedMonths; they then need Re-approve. You can't apply it: show the table and tell the person to apply it themselves from Change billing timing.",
     input_schema: {
       type: "object",
       properties: {
