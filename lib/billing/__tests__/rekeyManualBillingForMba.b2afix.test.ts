@@ -411,7 +411,7 @@ describe("B2a fix wiring: create page", () => {
   })
 
   it("both version-save paths send the re-keyed lines", () => {
-    const save = between("const handleSaveMediaPlanVersion = async (", "const omitModeBody = () =>")
+    const save = between("const buildCreateVersionLines = (", "const omitModeBody = () =>") // S3 A3: the lines are built in buildCreateVersionLines
     assert.match(save, /billingLineInputsForMbaNumber\(\s*billingSaveInputs\.lineItems,\s*mbaNum\s*\)/)
     assert.match(save, /buildSavePlanLineItemsFromSnapshots\(\s*snapshots,\s*billingLinesForSave,/)
   })

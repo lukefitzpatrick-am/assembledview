@@ -4037,6 +4037,250 @@ function CreateMediaPlan() {
    * refused (the modal and toast already say why); handleSaveAll then stops,
    * so the page stays dirty and on create (C-164). Throws for anything else.
    */
+  /**
+   * Create's save lines and the line-reading refusals (BOSS006, publisher
+   * guard, S1 publish validation), with their status lines and toasts. Null
+   * when a refusal stopped the save. C-318: Save runs it before the first
+   * master write too, so a refused first publish writes no master.
+   */
+  const buildCreateVersionLines = (fv: MediaPlanFormValues, mbaNum: string) => {
+    const shouldEnableProduction = Boolean(
+      fv.mp_production || (channels.production.mediaLineItems?.length ?? 0) > 0
+    )
+    // B2a fix: after the "MBA number taken" retry this closure still holds the
+    // billing lines keyed to the old number; move them so overrides and
+    // approvals land on the re-minted save lines.
+    const billingLinesForSave = billingLineInputsForMbaNumber(
+      billingSaveInputs.lineItems,
+      mbaNum
+    )
+
+    // One transactional save through POST /api/plans/save (the only save path).
+    setSaveStatus(
+      POSTGRES_SAVE_MODAL_STEPS.map((name) => ({
+        name,
+        status: "pending" as const,
+      }))
+    )
+
+    const feeLoadingForSave = billingSaveInputs.feeLoading
+    const snapshots = {
+      television: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.television.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.television),
+        "television",
+        feeLoadingForSave
+      ),
+      radio: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.radio.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.radio),
+        "radio",
+        feeLoadingForSave
+      ),
+      newspaper: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.newspaper.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.newspaper),
+        "newspaper",
+        feeLoadingForSave
+      ),
+      magazines: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.magazines.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.magazines),
+        "magazines",
+        feeLoadingForSave
+      ),
+      ooh: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.ooh.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.ooh),
+        "ooh",
+        feeLoadingForSave
+      ),
+      cinema: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.cinema.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.cinema),
+        "cinema",
+        feeLoadingForSave
+      ),
+      digiDisplay: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.digiDisplay.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalDisplay),
+        "digiDisplay",
+        feeLoadingForSave
+      ),
+      digiAudio: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.digiAudio.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalAudio),
+        "digiAudio",
+        feeLoadingForSave
+      ),
+      digiVideo: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.digiVideo.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalVideo),
+        "digiVideo",
+        feeLoadingForSave
+      ),
+      bvod: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.bvod.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.bvod),
+        "bvod",
+        feeLoadingForSave
+      ),
+      integration: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.integration.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.integration),
+        "integration",
+        feeLoadingForSave
+      ),
+      production: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.production.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.production),
+        "production",
+        feeLoadingForSave
+      ),
+      search: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.search.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.search),
+        "search",
+        feeLoadingForSave
+      ),
+      socialMedia: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.socialMedia.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.socialMedia),
+        "socialMedia",
+        feeLoadingForSave
+      ),
+      progDisplay: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.progDisplay.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progDisplay),
+        "progDisplay",
+        feeLoadingForSave
+      ),
+      progVideo: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.progVideo.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progVideo),
+        "progVideo",
+        feeLoadingForSave
+      ),
+      progBvod: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.progBvod.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progBVOD),
+        "progBvod",
+        feeLoadingForSave
+      ),
+      progAudio: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.progAudio.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progAudio),
+        "progAudio",
+        feeLoadingForSave
+      ),
+      progOoh: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.progOoh.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progOOH),
+        "progOoh",
+        feeLoadingForSave
+      ),
+      influencers: stampClientFeePctOnLineItems(
+        assignStableLineItemNumbers(channels.influencers.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.influencers),
+        "influencers",
+        feeLoadingForSave
+      ),
+    }
+
+    const modeResolved = resolvePostgresSaveMode({
+      campaignStatus: fv.mp_campaignstatus,
+      forceIncrement: false,
+      publishedVersionNumber: 0,
+      versionRowCount: 0,
+      tipPublishedAt: null,
+    })
+
+    setSaveModeLabel(
+      formatSaveModeLabel(modeResolved.uiMode, modeResolved.versionNumber)
+    )
+
+    const createChannelLoadSucceeded = channelLoadSucceededWithoutFetch(
+      CREATE_MEDIA_TYPE_CATALOG.map((entry) => entry.name).filter(
+        (name) => name !== "mp_fixedfee" && Boolean(fv[name as CreateMediaTypeCatalogName])
+      )
+    )
+
+    const lineItemsForSave = buildSavePlanLineItemsFromSnapshots(
+      snapshots,
+      billingLinesForSave,
+      createChannelLoadSucceeded
+    )
+
+    if (
+      (modeResolved.mode === "publish" ||
+        modeResolved.mode === "new_version") &&
+      lineItemsForSave.length === 0 &&
+      [
+        fv.mp_television,
+        fv.mp_radio,
+        fv.mp_newspaper,
+        fv.mp_magazines,
+        fv.mp_ooh,
+        fv.mp_cinema,
+        fv.mp_digidisplay,
+        fv.mp_digiaudio,
+        fv.mp_digivideo,
+        fv.mp_bvod,
+        fv.mp_integration,
+        fv.mp_search,
+        fv.mp_socialmedia,
+        fv.mp_progdisplay,
+        fv.mp_progvideo,
+        fv.mp_progbvod,
+        fv.mp_progaudio,
+        fv.mp_progooh,
+        fv.mp_influencers,
+        shouldEnableProduction,
+      ].some(Boolean)
+    ) {
+      updateSaveStatus(
+        "Save plan (transactional)",
+        "error",
+        "Cannot publish version with 0 line items (BOSS006)"
+      )
+      toast({
+        variant: "destructive",
+        title: "Publish rejected — no line items",
+        description: "Enable channels need at least one line item before publish.",
+      })
+      // B6 notes F4: the later modal steps did not run.
+      skipUnrunPostgresSaveSteps(updateSaveStatus)
+      return null
+    }
+
+    updateSaveStatus("Save plan (transactional)", "pending")
+    // Guard: under SAVE_PUBLISHES_IMMEDIATELY this is unreachable on a
+    // save intent. Keep the throw — if it fires, the resolver is wrong.
+    if (modeResolved.mode == null) {
+      throw new Error("working_draft must not POST /api/plans/save")
+    }
+    setMissingBuyTypeLineIds([])
+    setMissingBurstDateLineIds([])
+    setPublisherGuardBlocked([])
+    setPublisherGuardWarnings([])
+    setPublishCheck(NO_PUBLISH_CHECK)
+    // B19 Q4: same gate as the server, before the round trip.
+    const publisherPreflight = publisherGuardPreflight(modeResolved.mode, lineItemsForSave, [
+      ...kpiPublishers,
+      ...publishersAddedHere,
+    ])
+    if (publisherPreflight.reject) {
+      setPublisherGuardBlocked(publisherPreflight.body.publisherIssues)
+      updateSaveStatus("Save plan (transactional)", "error", publisherPreflight.body.error)
+      toast({ variant: "destructive", ...publisherGuardBlockedToast(publisherPreflight.body.publisherIssues) })
+      skipUnrunPostgresSaveSteps(updateSaveStatus)
+      return null
+    }
+    // S1 A: the publish validation set, before the round trip.
+    const publishPreflight = publishValidationPreflight(
+      modeResolved.mode,
+      {
+        campaignStartDate: toDateOnlyString(fv.mp_campaigndates_start),
+        campaignEndDate: toDateOnlyString(fv.mp_campaigndates_end),
+      },
+      lineItemsForSave
+    )
+    setPublishCheck(publishPreflight.check)
+    if (publishPreflight.stop) {
+      updateSaveStatus("Save plan (transactional)", "error", publishPreflight.stop.error)
+      toast({ variant: "destructive", ...publishRefusedToast(publishPreflight.stop) })
+      skipUnrunPostgresSaveSteps(updateSaveStatus)
+      return null
+    }
+    return {
+      shouldEnableProduction,
+      feeLoadingForSave,
+      snapshots,
+      modeResolved,
+      lineItemsForSave,
+    }
+  }
+
   const handleSaveMediaPlanVersion = async (
     masterId: number,
   ): Promise<"ok" | "failed"> => {
@@ -4061,236 +4305,11 @@ function CreateMediaPlan() {
         throw new Error("MBA number is required before saving a version.")
       }
 
-      const shouldEnableProduction = Boolean(
-        fv.mp_production || (channels.production.mediaLineItems?.length ?? 0) > 0
-      )
       const mbaNum = String(fv.mba_number)
-      // B2a fix: after the "MBA number taken" retry this closure still holds the
-      // billing lines keyed to the old number; move them so overrides and
-      // approvals land on the re-minted save lines.
-      const billingLinesForSave = billingLineInputsForMbaNumber(
-        billingSaveInputs.lineItems,
-        mbaNum
-      )
-
-      // One transactional save through POST /api/plans/save (the only save path).
-      setSaveStatus(
-        POSTGRES_SAVE_MODAL_STEPS.map((name) => ({
-          name,
-          status: "pending" as const,
-        }))
-      )
-
-      const feeLoadingForSave = billingSaveInputs.feeLoading
-      const snapshots = {
-        television: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.television.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.television),
-          "television",
-          feeLoadingForSave
-        ),
-        radio: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.radio.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.radio),
-          "radio",
-          feeLoadingForSave
-        ),
-        newspaper: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.newspaper.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.newspaper),
-          "newspaper",
-          feeLoadingForSave
-        ),
-        magazines: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.magazines.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.magazines),
-          "magazines",
-          feeLoadingForSave
-        ),
-        ooh: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.ooh.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.ooh),
-          "ooh",
-          feeLoadingForSave
-        ),
-        cinema: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.cinema.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.cinema),
-          "cinema",
-          feeLoadingForSave
-        ),
-        digiDisplay: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.digiDisplay.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalDisplay),
-          "digiDisplay",
-          feeLoadingForSave
-        ),
-        digiAudio: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.digiAudio.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalAudio),
-          "digiAudio",
-          feeLoadingForSave
-        ),
-        digiVideo: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.digiVideo.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalVideo),
-          "digiVideo",
-          feeLoadingForSave
-        ),
-        bvod: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.bvod.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.bvod),
-          "bvod",
-          feeLoadingForSave
-        ),
-        integration: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.integration.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.integration),
-          "integration",
-          feeLoadingForSave
-        ),
-        production: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.production.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.production),
-          "production",
-          feeLoadingForSave
-        ),
-        search: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.search.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.search),
-          "search",
-          feeLoadingForSave
-        ),
-        socialMedia: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.socialMedia.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.socialMedia),
-          "socialMedia",
-          feeLoadingForSave
-        ),
-        progDisplay: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.progDisplay.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progDisplay),
-          "progDisplay",
-          feeLoadingForSave
-        ),
-        progVideo: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.progVideo.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progVideo),
-          "progVideo",
-          feeLoadingForSave
-        ),
-        progBvod: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.progBvod.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progBVOD),
-          "progBvod",
-          feeLoadingForSave
-        ),
-        progAudio: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.progAudio.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progAudio),
-          "progAudio",
-          feeLoadingForSave
-        ),
-        progOoh: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.progOoh.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progOOH),
-          "progOoh",
-          feeLoadingForSave
-        ),
-        influencers: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(channels.influencers.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.influencers),
-          "influencers",
-          feeLoadingForSave
-        ),
-      }
-
-      const modeResolved = resolvePostgresSaveMode({
-        campaignStatus: fv.mp_campaignstatus,
-        forceIncrement: false,
-        publishedVersionNumber: 0,
-        versionRowCount: 0,
-        tipPublishedAt: null,
-      })
-
-      setSaveModeLabel(
-        formatSaveModeLabel(modeResolved.uiMode, modeResolved.versionNumber)
-      )
-
-      const createChannelLoadSucceeded = channelLoadSucceededWithoutFetch(
-        CREATE_MEDIA_TYPE_CATALOG.map((entry) => entry.name).filter(
-          (name) => name !== "mp_fixedfee" && Boolean(fv[name as CreateMediaTypeCatalogName])
-        )
-      )
-
-      const lineItemsForSave = buildSavePlanLineItemsFromSnapshots(
-        snapshots,
-        billingLinesForSave,
-        createChannelLoadSucceeded
-      )
-
-      if (
-        (modeResolved.mode === "publish" ||
-          modeResolved.mode === "new_version") &&
-        lineItemsForSave.length === 0 &&
-        [
-          fv.mp_television,
-          fv.mp_radio,
-          fv.mp_newspaper,
-          fv.mp_magazines,
-          fv.mp_ooh,
-          fv.mp_cinema,
-          fv.mp_digidisplay,
-          fv.mp_digiaudio,
-          fv.mp_digivideo,
-          fv.mp_bvod,
-          fv.mp_integration,
-          fv.mp_search,
-          fv.mp_socialmedia,
-          fv.mp_progdisplay,
-          fv.mp_progvideo,
-          fv.mp_progbvod,
-          fv.mp_progaudio,
-          fv.mp_progooh,
-          fv.mp_influencers,
-          shouldEnableProduction,
-        ].some(Boolean)
-      ) {
-        updateSaveStatus(
-          "Save plan (transactional)",
-          "error",
-          "Cannot publish version with 0 line items (BOSS006)"
-        )
-        toast({
-          variant: "destructive",
-          title: "Publish rejected — no line items",
-          description: "Enable channels need at least one line item before publish.",
-        })
-        // B6 notes F4: the later modal steps did not run.
-        skipUnrunPostgresSaveSteps(updateSaveStatus)
-        return "failed"
-      }
-
-      updateSaveStatus("Save plan (transactional)", "pending")
+      const prepared = buildCreateVersionLines(fv, mbaNum)
+      if (!prepared) return "failed"
+      const { shouldEnableProduction, feeLoadingForSave, snapshots, modeResolved, lineItemsForSave } = prepared
       const budgetCents = dollarsToCampaignBudgetCents(fv.mp_campaignbudget)
-      // Guard: under SAVE_PUBLISHES_IMMEDIATELY this is unreachable on a
-      // save intent. Keep the throw — if it fires, the resolver is wrong.
-      if (modeResolved.mode == null) {
-        throw new Error("working_draft must not POST /api/plans/save")
-      }
-      setMissingBuyTypeLineIds([])
-      setMissingBurstDateLineIds([])
-      setPublisherGuardBlocked([])
-      setPublisherGuardWarnings([])
-      setPublishCheck(NO_PUBLISH_CHECK)
-      // B19 Q4: same gate as the server, before the round trip.
-      const publisherPreflight = publisherGuardPreflight(modeResolved.mode, lineItemsForSave, [
-        ...kpiPublishers,
-        ...publishersAddedHere,
-      ])
-      if (publisherPreflight.reject) {
-        setPublisherGuardBlocked(publisherPreflight.body.publisherIssues)
-        updateSaveStatus("Save plan (transactional)", "error", publisherPreflight.body.error)
-        toast({ variant: "destructive", ...publisherGuardBlockedToast(publisherPreflight.body.publisherIssues) })
-        skipUnrunPostgresSaveSteps(updateSaveStatus)
-        return "failed"
-      }
-      // S1 A: the publish validation set, before the round trip.
-      const publishPreflight = publishValidationPreflight(
-        modeResolved.mode,
-        {
-          campaignStartDate: toDateOnlyString(fv.mp_campaigndates_start),
-          campaignEndDate: toDateOnlyString(fv.mp_campaigndates_end),
-        },
-        lineItemsForSave
-      )
-      setPublishCheck(publishPreflight.check)
-      if (publishPreflight.stop) {
-        updateSaveStatus("Save plan (transactional)", "error", publishPreflight.stop.error)
-        toast({ variant: "destructive", ...publishRefusedToast(publishPreflight.stop) })
-        skipUnrunPostgresSaveSteps(updateSaveStatus)
-        return "failed"
-      }
       const saveResult = await postPlansSave(
         assemblePlansSaveRequestBody(
           {
@@ -4529,6 +4548,13 @@ const handleSaveAll = async (opts?: {
   publishZipContextRef.current = { versionId: null, documentsStatus: null }
   try {
     setIsSaveModalOpen(true);
+    // C-318: the first save runs the line refusals before it writes the master,
+    // so a refused first publish leaves no master without a version. A held
+    // master (a retry) skips this; the version save runs the same checks.
+    if (mediaPlanIdRef.current == null) {
+      const fv = form.getValues()
+      if (!buildCreateVersionLines(fv, String(fv.mba_number ?? ""))) return
+    }
     // Initialize save status array
     setSaveStatus([{ name: 'Media Plan Master', status: 'pending' }]);
     
