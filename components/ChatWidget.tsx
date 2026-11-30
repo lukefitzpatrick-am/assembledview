@@ -767,8 +767,9 @@ export function ChatWidget({
   async function handlePlanFileSelected(file: File | null) {
     if (!file || isSending || isParsingPlan) return
     const lower = file.name.toLowerCase()
-    if (!lower.endsWith(".xlsx") && !lower.endsWith(".xls")) {
-      setError("That file isn't .xlsx or .xls. Attach an Excel workbook.")
+    // A PDF is read on the server only where ava_plan_drafts is on; otherwise the route says so.
+    if (!lower.endsWith(".xlsx") && !lower.endsWith(".xls") && !lower.endsWith(".pdf")) {
+      setError("That file isn't .xlsx, .xls or .pdf. Attach a publisher schedule.")
       return
     }
     setIsParsingPlan(true)
@@ -1153,7 +1154,7 @@ export function ChatWidget({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                accept=".xlsx,.xls,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/pdf"
                 className="hidden"
                 onChange={(e) => {
                   void handlePlanFileSelected(e.target.files?.[0] ?? null)

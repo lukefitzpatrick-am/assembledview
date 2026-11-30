@@ -3,6 +3,8 @@ import { requireAdmin } from "@/lib/requireRole"
 import { listPublisherProfiles } from "@/lib/mediaplans/ingest/loadPublisherProfiles.server"
 import { stageIngestReviewFromBuffer } from "@/lib/mediaplans/ingest/stageIngestReview"
 import { createAnthropicLineAuditClient } from "@/lib/mediaplans/ingest/lineAudit.server"
+import { isPdfUpload, PDF_SCHEDULE_MAX_BYTES } from "@/lib/mediaplans/ingest/pdfSchedule"
+import { isFeatureOn } from "@/lib/features/server"
 
 export const runtime = "nodejs"
 export const maxDuration = 300
@@ -20,7 +22,18 @@ export async function POST(request: NextRequest) {
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "file required" }, { status: 400 })
     }
-    const buf = Buffer.from(await file.arrayBuffer())
+    let buf: Buffer = Buffer.from(await file.arrayBuffer())
+    // R7/4.x: a PDF (text or scanned) is read by Claude into a workbook, then staged like any .xlsx.
+    if (isPdfUpload(file.name, buf.subarray(0, 5))) {
+      if (!(await isFeatureOn("ava_plan_drafts"))) {
+        return NextResponse.json({ error: "PDF schedules aren't turned on yet. Upload the .xlsx." }, { status: 415 })
+      }
+      if (buf.length > PDF_SCHEDULE_MAX_BYTES) {
+        return NextResponse.json({ error: "That PDF is over 10 MB. Split it into smaller files." }, { status: 413 })
+      }
+      const { pdfScheduleToXlsx } = await import("@/lib/mediaplans/ingest/pdfSchedule.server")
+      buf = await pdfScheduleToXlsx(buf)
+    }
     const { profiles } = await listPublisherProfiles()
     const pinnedPublisherName =
       String(form.get("publisherName") ?? "").trim() || null
