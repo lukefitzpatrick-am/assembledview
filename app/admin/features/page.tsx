@@ -35,7 +35,14 @@ type EventRow = {
   note: string | null
 }
 
-type FeaturesResponse = { ready: boolean; groups: FeaturePageGroup[]; events: EventRow[]; signing: SigningRow[] }
+type FeaturesResponse = {
+  ready: boolean
+  groups: FeaturePageGroup[]
+  events: EventRow[]
+  signing: SigningRow[]
+  /** Codex phase 4: AVA spend on Tasks drafts and briefs this month. Null before migration 0133. */
+  codex_ava_spend?: { spent_aud: number; cap_aud: number; reached: boolean } | null
+}
 
 const SIGNING_LABEL: Record<SigningRow["source"], string> = {
   feature_secret: "Its own secret",
@@ -203,6 +210,20 @@ function FeaturesPageInner() {
           </ul>
         </section>
       ))}
+      {data?.codex_ava_spend ? (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold text-foreground">AVA spend on Tasks this month</h2>
+          <div className="flex items-center justify-between rounded-md border p-3 text-sm">
+            <span>
+              A${data.codex_ava_spend.spent_aud.toFixed(2)} of A${data.codex_ava_spend.cap_aud} (Ask AVA drafts and Monday briefs)
+            </span>
+            <StatusPill tone={data.codex_ava_spend.reached ? "critical" : "neutral"} label={data.codex_ava_spend.reached ? "Cap reached" : "Under cap"} size="sm" />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            At the cap, drafts are refused and briefs go out without the AVA summary until the 1st. Costs use list prices and a fixed rate of A$1.55 to US$1.
+          </p>
+        </section>
+      ) : null}
       {data ? (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold text-foreground">Signing keys</h2>

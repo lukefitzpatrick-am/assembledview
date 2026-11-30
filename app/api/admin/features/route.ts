@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 
 import { getCurrentUser } from "@/lib/auth/getCurrentUser"
+import { readCodexAvaSpend } from "@/lib/codex/avaSpend"
 import { buildFeaturePageModel } from "@/lib/features/pageModel"
 import { featureDefinition } from "@/lib/features/registry"
 import { readFeatureStates, readFeatureSwitchEvents, setFeatureSwitch } from "@/lib/features/server"
@@ -26,11 +27,17 @@ export async function GET(request: NextRequest) {
     // requireFinanceAdmin is the same admin role check today (lib/requireRole.ts),
     // so an admin may toggle finance switches too. Kept separate so it can narrow.
     const financeAdmin = true
-    const [{ ready, states, markers }, events] = await Promise.all([readFeatureStates(), readFeatureSwitchEvents(50)])
+    const [{ ready, states, markers }, events, codexAvaSpend] = await Promise.all([
+      readFeatureStates(),
+      readFeatureSwitchEvents(50),
+      // Codex phase 4 (P4-D6): AVA spend on Tasks drafts and briefs this month. Null before 0133 or on a read failure.
+      readCodexAvaSpend().catch(() => null),
+    ])
     return NextResponse.json({
       ready,
       groups: buildFeaturePageModel({ ready, states, markers, roles: { admin: true, financeAdmin } }),
       events,
+      codex_ava_spend: codexAvaSpend,
       signing: [
         { purpose: "view-as", label: "View as client", source: signingKeySource("view-as") },
         { purpose: "billing-revision-preview", label: "Billing revision and true-up previews", source: signingKeySource("billing-revision-preview") },

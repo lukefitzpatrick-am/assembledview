@@ -64,6 +64,8 @@ import dynamic from "next/dynamic"
 
 /** Links (roadmap phase 1, codex_links): loaded only with the switch on. */
 const TaskLinksPanel = dynamic(() => import("@/components/tasks/TaskLinksPanel").then((m) => m.TaskLinksPanel), { ssr: false })
+/** Ask AVA for a draft (roadmap phase 4, codex_ava_drafts): loaded only with the switch on. */
+const AskAvaDraft = dynamic(() => import("@/components/tasks/AskAvaDraft").then((m) => m.AskAvaDraft), { ssr: false })
 import { CommentBody } from "@/components/tasks/CommentBody"
 import { clientFeatureOn } from "@/lib/features/client"
 
@@ -140,6 +142,7 @@ export function TaskDetailClient({ taskId }: Props) {
   const meEmail = (user?.email ?? "").trim().toLowerCase() || null
   /** Project details, subtasks, fields and ASAP (B40): codex_projects on. */
   const projectsOn = clientFeatureOn("codex_projects")
+  const avaDraftsOn = clientFeatureOn("codex_ava_drafts")
   const linksOn = clientFeatureOn("codex_links")
 
   const [task, setTask] = useState<CodexTask | null>(null)
@@ -801,9 +804,10 @@ export function TaskDetailClient({ taskId }: Props) {
     }
   }
 
-  const submitComment = async () => {
-    const body = newComment.trim()
-    if (!body) return
+  /** Posts the box's text, or `text` (an AVA draft the person chose to post). True when saved. */
+  const submitComment = async (text?: string): Promise<boolean> => {
+    const body = (text ?? newComment).trim()
+    if (!body) return false
     setAddingComment(true)
     try {
       const res = await fetch(`/api/codex/tasks/${taskId}/comments`, {
@@ -819,7 +823,7 @@ export function TaskDetailClient({ taskId }: Props) {
         unresolved_mentions?: Array<{ message?: string }>
       }
       setComments((prev) => [...prev, comment])
-      setNewComment("")
+      if (text === undefined) setNewComment("")
       // B41: @tokens that matched two people, no one, or someone outside a
       // private project stayed as text; say so.
       const unresolved = (comment.unresolved_mentions ?? [])
@@ -829,6 +833,7 @@ export function TaskDetailClient({ taskId }: Props) {
         toast({ title: "Some mentions stayed as text", description: unresolved.join(" ") })
       }
       void refreshActivity()
+      return true
     } catch (error) {
       toast({
         title: "Could not add comment",
@@ -836,6 +841,7 @@ export function TaskDetailClient({ taskId }: Props) {
           error instanceof Error ? error.message : "Please try again.",
         variant: "destructive",
       })
+      return false
     } finally {
       setAddingComment(false)
     }
@@ -1458,6 +1464,7 @@ export function TaskDetailClient({ taskId }: Props) {
           >
             Comment
           </Button>
+          {avaDraftsOn ? <AskAvaDraft taskId={taskId} onPost={submitComment} /> : null}
         </div>
       </section>
 
