@@ -120,6 +120,8 @@ export function checkPlanOutline(input: unknown, clientName: string): { ok: true
     const totalCents = monthlyCents != null ? monthlyCents * months : givenTotal
     const youFill = [
       ...(totalCents == null ? ["budget (from the schedule)"] : []),
+      // The platform is picked from the publisher list in the form, never typed in by AVA.
+      ...(mpKey === "mp_search" || mpKey === "mp_socialmedia" ? ["platform"] : []),
       ...(buyType ? [] : ["buy type"]),
       ...(Object.keys(rates).length ? [] : ["rates"]),
     ]

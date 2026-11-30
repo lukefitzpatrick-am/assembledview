@@ -700,6 +700,16 @@ function CreateMediaPlan() {
   /** Set when the strip shows AVA's outline (R7) instead of the planner split. */
   const [targetsFromOutline, setTargetsFromOutline] = useState(false);
   const applyPlanOutlineRef = useRef<((outline: AvaPlanOutline) => string) | null>(null);
+  /** Resume keys Fill form wrote; each is dropped once its container has hydrated (no replay on a later remount). */
+  const outlineResumeKeysRef = useRef<Set<string>>(new Set());
+  const dropOutlineResume = useCallback((key: string) => {
+    if (!outlineResumeKeysRef.current.delete(key)) return
+    setEmptyLineResume((prev) => {
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+  }, []);
   // Search
   const [feesearch, setFeeSearch] = useState<number | null>(null)
   const [searchTotal, setSearchTotal] = useState(0)
@@ -2579,12 +2589,14 @@ function CreateMediaPlan() {
   const handleSearchMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
     setSearchMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
+    if (lineItems.length > 0) dropOutlineResume("search");
+  }, [markUnsavedChanges, dropOutlineResume]);
 
   const handleSocialMediaMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
     setSocialMediaMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
+    if (lineItems.length > 0) dropOutlineResume("social");
+  }, [markUnsavedChanges, dropOutlineResume]);
 
   const handleIntegrationMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
@@ -3380,7 +3392,10 @@ function CreateMediaPlan() {
     setPlannerCreateTargets(fill.targets)
     setTargetsFromOutline(true)
     // The same resume the containers hydrate from after a save (useStableHydration).
-    if (Object.keys(fill.lines).length > 0) setEmptyLineResume((prev) => ({ ...prev, ...fill.lines }))
+    if (Object.keys(fill.lines).length > 0) {
+      for (const key of Object.keys(fill.lines)) outlineResumeKeysRef.current.add(key)
+      setEmptyLineResume((prev) => ({ ...prev, ...fill.lines }))
+    }
     markUnsavedChanges()
     const lineCount = Object.values(fill.lines).reduce((n, rows) => n + (rows?.length ?? 0), 0)
     return `Filled the client, dates${fill.budgetDollars != null ? ", campaign budget" : ""} and ${fill.toggles.length} channel${fill.toggles.length === 1 ? "" : "s"}${lineCount ? `, with ${lineCount} Search or Social line${lineCount === 1 ? "" : "s"}` : ""}. Check the lines, add the rest from the targets, then press Save draft.`

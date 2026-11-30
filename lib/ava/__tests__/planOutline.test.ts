@@ -33,7 +33,7 @@ test("outline: monthly budgets become line totals in cents; the file line waits 
     ["mp_socialmedia", 7, 7_000_000],
     ["mp_radio", 7, null],
   ])
-  assert.deepEqual(o.lines[0].youFill, ["buy type", "rates"])
+  assert.deepEqual(o.lines[0].youFill, ["platform", "buy type", "rates"])
   assert.equal(o.lines[1].ratesFrom, "CUR001")
   assert.deepEqual(o.lines[2].youFill, ["budget (from the schedule)", "buy type", "rates"])
   // A line from the file has no total yet, so no campaign budget is set.
@@ -139,4 +139,8 @@ test("fill lines: Search and Social get a burst per month, clipped to the line, 
   const social = fill.lines.social![0] as { buy_type: string; bursts: Record<string, string>[] }
   assert.deepEqual(social.bursts, [{ startDate: "2026-11-15", endDate: "2027-02-10", budget: "9000", buyAmount: "" }])
   assert.equal(social.buy_type, "cpm")
+  // A bonus line has no burst money, so the buy type is left for the person.
+  const bonus = checkPlanOutline({ ...CURATIF, lines: [{ channel: "mp_search", monthlyBudget: 10, buyType: "bonus" }] }, "Curatif")
+  assert.ok(bonus.ok)
+  assert.equal((planOutlineFill({ ...bonus.outline, clientId: 1 }, new Set(["mp_search"])).lines.search![0] as { buy_type: string }).buy_type, "")
 })

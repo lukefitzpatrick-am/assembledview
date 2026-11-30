@@ -32,6 +32,7 @@ const LINE_CHANNEL: Record<string, { key: LineChannel; buyTypes: readonly { valu
   mp_socialmedia: { key: "social", buyTypes: SOCIALMEDIA_BUY_TYPE_OPTIONS },
 }
 
+const PAID_BUY_TYPES = new Set(["cpc", "cpm", "cpv", "fixed_cost"])
 const pad = (n: number) => String(n).padStart(2, "0")
 const lastDay = (y: number, m: number) => [31, y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
 
@@ -52,7 +53,8 @@ function monthSpans(start: string, end: string): { startDate: string; endDate: s
 function loadedLine(l: OutlineLine, buyTypes: readonly { value: string }[], includesFees: boolean): Record<string, unknown> | null {
   if (l.totalCents == null) return null
   const want = (l.buyType ?? "").trim().toLowerCase().replace(/\s+/g, "_")
-  const buyType = buyTypes.some((o) => o.value === want) ? want : ""
+  // Paid buy types only: bonus and package lines carry no burst money (burstAmounts), so a budget there would vanish.
+  const buyType = PAID_BUY_TYPES.has(want) && buyTypes.some((o) => o.value === want) ? want : ""
   // A rate fills the burst only when it matches the buy type (a CPM rate on a CPM line).
   const rate = buyType && buyType in l.rates ? l.rates[buyType as keyof typeof l.rates] : undefined
   const buyAmount = rate == null ? "" : String(rate)
