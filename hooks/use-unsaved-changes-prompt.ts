@@ -30,9 +30,10 @@ export function useUnsavedChangesPrompt(enabled: boolean): UnsavedPrompt {
   }, [resetPrompt])
 
   const confirmNavigation = useCallback(() => {
-    allowNavigationRef.current = true
     const target = pendingHrefRef.current
     resetPrompt()
+    // After the reset, so the popstate that router.back() fires is let through.
+    allowNavigationRef.current = true
 
     if (target === HISTORY_BACK) {
       router.back()
@@ -96,7 +97,10 @@ export function useUnsavedChangesPrompt(enabled: boolean): UnsavedPrompt {
     if (!enabled) return
 
     const handlePopState = () => {
-      if (allowNavigationRef.current) return
+      if (allowNavigationRef.current) {
+        allowNavigationRef.current = false
+        return
+      }
       pendingHrefRef.current = HISTORY_BACK
       setIsOpen(true)
       // Push current route back to maintain URL until user confirms

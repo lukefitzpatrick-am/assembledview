@@ -111,7 +111,7 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
 
       setShowSuccess(true)
       // What was saved becomes the new clean state, so closing does not ask.
-      form.reset(data)
+      form.reset(form.getValues())
       onSuccess()
     } catch (error) {
       console.error("Failed to update client:", error)
