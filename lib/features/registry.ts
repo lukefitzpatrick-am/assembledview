@@ -641,7 +641,7 @@ export const FEATURE_DEFINITIONS = [
     key: "ava_plan_drafts",
     label: "Ava: draft a plan from an instruction",
     description:
-      "On Create a media plan, Ava turns a plain instruction (client, dates, a budget per channel, fees in or out) into an outline card. Nothing is saved. Fill form on the card sets the client, dates, campaign budget (only when the budgets include fees), the channel switches and a target per channel; the person builds the lines and presses Save draft. Ava uses an earlier plan's rates only when asked and never guesses a rate. Never in a chat that read captured text. Off: Ava can't draft plans.",
+      "On Create a media plan, Ava turns a plain instruction (client, dates, a budget per channel, fees in or out) into an outline card. Nothing is saved. Fill form on the card sets the client, dates, campaign budget (only when the budgets include fees), the channel switches, a target per channel and Search and Social lines (a burst per month); the person checks them, adds the other lines and presses Save draft. With it on, publisher schedules can also be PDFs (text or scanned). Ava uses an earlier plan's rates only when asked and never guesses a rate. Never in a chat that read captured text. Off: Ava can't draft plans.",
     area: "platform",
     defaultOn: false,
     clientVisible: false,

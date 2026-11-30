@@ -1,10 +1,14 @@
 /**
  * R7: what Fill form on AVA's outline card sets on the create form. Pure. The
- * create page applies it with the same setters as the planner prefill. Line
- * items are not made here; the targets strip shows each channel's total.
+ * create page applies it with the same setters as the planner prefill. Search
+ * and Social lines go in as loaded lines (the container's own hydrate path):
+ * one burst per month at the monthly budget, or one burst for a total, with
+ * the outline's fees flag; the form works out fees, media and deliverables.
+ * Other channels get a target only.
  */
 import type { AvaPlanOutline } from "@/lib/ava/tools/types"
 import { parsePrefillYmd } from "@/lib/mediaplan/createPrefill"
+import { SEARCH_BUY_TYPE_OPTIONS, SOCIALMEDIA_BUY_TYPE_OPTIONS } from "@/lib/mediaplan/expertGridChannelConfig"
 import { fromCents } from "@/lib/money/cents"
 import type { CreateTargetRow } from "@/lib/planning/mapEngineSplitToCreateTargets"
 
@@ -17,6 +21,46 @@ export type PlanOutlineFill = {
   budgetDollars: number | null
   toggles: string[]
   targets: CreateTargetRow[]
+  /** Loaded-line shape for the create page's line resume, keyed as it is ("search", "social"). */
+  lines: Partial<Record<LineChannel, Record<string, unknown>[]>>
+}
+
+type OutlineLine = AvaPlanOutline["lines"][number]
+type LineChannel = "search" | "social"
+const LINE_CHANNEL: Record<string, { key: LineChannel; buyTypes: readonly { value: string }[] }> = {
+  mp_search: { key: "search", buyTypes: SEARCH_BUY_TYPE_OPTIONS },
+  mp_socialmedia: { key: "social", buyTypes: SOCIALMEDIA_BUY_TYPE_OPTIONS },
+}
+
+const pad = (n: number) => String(n).padStart(2, "0")
+const lastDay = (y: number, m: number) => [31, y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
+
+/** Calendar months of a line, clipped to its dates (YYYY-MM-DD strings, no Date maths). */
+function monthSpans(start: string, end: string): { startDate: string; endDate: string }[] {
+  const out: { startDate: string; endDate: string }[] = []
+  let [y, m] = [Number(start.slice(0, 4)), Number(start.slice(5, 7))]
+  for (let guard = 0; guard < 120; guard++) {
+    const first = `${y}-${pad(m)}-01`
+    if (first > end) break
+    const last = `${y}-${pad(m)}-${pad(lastDay(y, m))}`
+    out.push({ startDate: first < start ? start : first, endDate: last > end ? end : last })
+    ;[y, m] = m === 12 ? [y + 1, 1] : [y, m + 1]
+  }
+  return out
+}
+
+function loadedLine(l: OutlineLine, buyTypes: readonly { value: string }[], includesFees: boolean): Record<string, unknown> | null {
+  if (l.totalCents == null) return null
+  const want = (l.buyType ?? "").trim().toLowerCase().replace(/\s+/g, "_")
+  const buyType = buyTypes.some((o) => o.value === want) ? want : ""
+  // A rate fills the burst only when it matches the buy type (a CPM rate on a CPM line).
+  const rate = buyType && buyType in l.rates ? l.rates[buyType as keyof typeof l.rates] : undefined
+  const buyAmount = rate == null ? "" : String(rate)
+  const bursts =
+    l.monthlyCents != null
+      ? monthSpans(l.startDate, l.endDate).map((span) => ({ ...span, budget: String(fromCents(l.monthlyCents!)), buyAmount }))
+      : [{ startDate: l.startDate, endDate: l.endDate, budget: String(fromCents(l.totalCents)), buyAmount }]
+  return { buy_type: buyType, budget_includes_fees: includesFees, bursts }
 }
 
 export function planOutlineFill(outline: AvaPlanOutline, knownKeys: ReadonlySet<string>): PlanOutlineFill {
@@ -38,5 +82,11 @@ export function planOutlineFill(outline: AvaPlanOutline, knownKeys: ReadonlySet<
       outline.campaignBudgetCents == null || lines.length !== outline.lines.length ? null : fromCents(outline.campaignBudgetCents),
     toggles: [...new Set(lines.map((l) => l.mpKey))],
     targets: [...byKey].map(([mp_key, cents]) => ({ mp_key, dollars: fromCents(cents), pct: sum > 0 ? (cents / sum) * 100 : 0 })),
+    lines: lines.reduce<PlanOutlineFill["lines"]>((acc, l) => {
+      const ch = LINE_CHANNEL[l.mpKey]
+      const item = ch ? loadedLine(l, ch.buyTypes, outline.budgetsIncludeFees) : null
+      if (ch && item) acc[ch.key] = [...(acc[ch.key] ?? []), item]
+      return acc
+    }, {}),
   }
 }

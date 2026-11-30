@@ -63,7 +63,7 @@ export function PlanOutlineCard({
         <p className="text-xs text-muted-foreground">A date falls mid-month; monthly amounts count that month in full. Check the bursts.</p>
       ) : null}
       {state === "done" ? (
-        <p className="text-xs text-foreground">Filled. Build the lines, then press Save draft.</p>
+        <p className="text-xs text-foreground">Filled. Check the lines, add the rest, then press Save draft.</p>
       ) : state === "dismissed" ? (
         <p className="text-xs text-muted-foreground">Not filled.</p>
       ) : (

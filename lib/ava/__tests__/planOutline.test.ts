@@ -107,3 +107,36 @@ test("draft_plan_outline: create page and switch only, a write tag, never tainte
   assert.ok(!offered(ON, "/mediaplans/create", { routeUnknown: true }).includes("draft_plan_outline"))
   assert.ok(!offered(ON, "/mediaplans/create", { clientRoute: "/tasks" }).includes("draft_plan_outline"))
 })
+
+test("fill lines: Search and Social get a burst per month, clipped to the line, fees flag as given", () => {
+  const r = checkPlanOutline(
+    {
+      startDate: "2026-11-15",
+      endDate: "2027-02-10",
+      budgetsIncludeFees: true,
+      lines: [
+        { channel: "mp_search", monthlyBudget: 10000, buyType: "CPC", rates: { cpc: 2.5 }, ratesFrom: "instruction" },
+        { channel: "mp_socialmedia", totalBudget: 9000, buyType: "cpm", rates: { cpc: 1 }, ratesFrom: "instruction" },
+        { channel: "mp_radio", fromFile: true },
+        { channel: "mp_digidisplay", monthlyBudget: 500 },
+      ],
+    },
+    "Curatif",
+  )
+  assert.ok(r.ok)
+  const fill = planOutlineFill({ ...r.outline, clientId: 1 }, new Set(["mp_search", "mp_socialmedia", "mp_radio", "mp_digidisplay"]))
+  assert.deepEqual(Object.keys(fill.lines), ["search", "social"])
+  const search = fill.lines.search![0] as { buy_type: string; budget_includes_fees: boolean; bursts: Record<string, string>[] }
+  assert.equal(search.buy_type, "cpc")
+  assert.equal(search.budget_includes_fees, true)
+  assert.deepEqual(search.bursts.map((b) => [b.startDate, b.endDate, b.budget, b.buyAmount]), [
+    ["2026-11-15", "2026-11-30", "10000", "2.5"],
+    ["2026-12-01", "2026-12-31", "10000", "2.5"],
+    ["2027-01-01", "2027-01-31", "10000", "2.5"],
+    ["2027-02-01", "2027-02-10", "10000", "2.5"],
+  ])
+  // A rate for another buy type is not used.
+  const social = fill.lines.social![0] as { buy_type: string; bursts: Record<string, string>[] }
+  assert.deepEqual(social.bursts, [{ startDate: "2026-11-15", endDate: "2027-02-10", budget: "9000", buyAmount: "" }])
+  assert.equal(social.buy_type, "cpm")
+})

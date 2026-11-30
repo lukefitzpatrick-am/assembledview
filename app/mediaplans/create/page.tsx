@@ -3379,8 +3379,11 @@ function CreateMediaPlan() {
     }
     setPlannerCreateTargets(fill.targets)
     setTargetsFromOutline(true)
+    // The same resume the containers hydrate from after a save (useStableHydration).
+    if (Object.keys(fill.lines).length > 0) setEmptyLineResume((prev) => ({ ...prev, ...fill.lines }))
     markUnsavedChanges()
-    return `Filled the client, dates${fill.budgetDollars != null ? ", campaign budget" : ""} and ${fill.toggles.length} channel${fill.toggles.length === 1 ? "" : "s"}. Build the lines from the targets, then press Save draft.`
+    const lineCount = Object.values(fill.lines).reduce((n, rows) => n + (rows?.length ?? 0), 0)
+    return `Filled the client, dates${fill.budgetDollars != null ? ", campaign budget" : ""} and ${fill.toggles.length} channel${fill.toggles.length === 1 ? "" : "s"}${lineCount ? `, with ${lineCount} Search or Social line${lineCount === 1 ? "" : "s"}` : ""}. Check the lines, add the rest from the targets, then press Save draft.`
   }
   useLayoutEffect(() => {
     applyPlanOutlineRef.current = applyPlanOutline
@@ -7004,7 +7007,7 @@ const handleSaveAll = async (opts?: {
                   {...(targetsFromOutline
                     ? {
                         title: "From Ava's outline",
-                        note: "Client, dates, channels and, when the budgets include fees, the campaign budget were filled from the outline. No line items were created.",
+                        note: "Client, dates, channels and, when the budgets include fees, the campaign budget were filled from the outline. Search and Social lines were added; other channels show their target only.",
                       }
                     : {})}
                 />
