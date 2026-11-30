@@ -102,3 +102,21 @@ test("S3 A1 (C-354): the form comes from usePlanForm, and Save shows the header 
   const header = save.indexOf("void showHeaderIssues()")
   assert.ok(header > 0 && header < save.indexOf("const saveStop = planSavePreflight("))
 })
+
+test("S3 A3 (C-318): a first save runs the line refusals before it writes the master", () => {
+  const check = save.indexOf("if (!buildCreateVersionLines(fv, String(fv.mba_number ?? \"\"))) return")
+  const master = save.indexOf("await handleSaveMediaPlan()")
+  assert.ok(check > 0 && master > check, "refusals, then the master write")
+  assert.match(save.slice(save.lastIndexOf("if (mediaPlanIdRef.current == null) {", check), check), /^if \(mediaPlanIdRef\.current == null\) \{\n\s+const fv = form\.getValues\(\)\n\s+try \{\n\s+$/)
+  // A throw in the build (an unreadable date, a duplicate line id) is shown, not dropped (A3a review).
+  const handler = save.slice(check, master)
+  assert.match(handler, /\} catch \(err: unknown\) \{[\s\S]*?updateSaveStatus\("Media Plan Version", "error"[\s\S]*?title: "Error saving version"[\s\S]*?return\n/)
+  // The version save builds its lines through the same function, so both runs refuse alike.
+  const version = page.slice(page.indexOf("const handleSaveMediaPlanVersion = async"), page.indexOf("const handleSaveAll = async"))
+  assert.match(version, /const prepared = buildCreateVersionLines\(fv, mbaNum\)\n\s+if \(!prepared\) return "failed"/)
+  const builder = page.slice(page.indexOf("const buildCreateVersionLines = "), page.indexOf("const handleSaveMediaPlanVersion = async"))
+  for (const refusal of ["(BOSS006)", "publisherGuardPreflight(", "publishValidationPreflight("]) {
+    assert.ok(builder.includes(refusal), refusal)
+    assert.equal(version.includes(refusal), false, `${refusal} only in the builder`)
+  }
+})

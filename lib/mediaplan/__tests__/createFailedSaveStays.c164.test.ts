@@ -69,10 +69,9 @@ test("C-164: each refusal the version save handles returns failed (and never cle
   // Matched on the condition of the nearest enclosing `if` (B6 notes F2: a
   // wider match let any "failed" satisfy every kind).
   const kinds: Array<[string, (cond: string) => boolean]> = [
-    ["publish with 0 line items (BOSS006)", (c) => /lineItemsForSave\.length === 0/.test(c)],
-    // B19 Q4 publisher guard and B54 S1 publish validation pre-flights.
-    ["publisher guard pre-flight", (c) => /^publisherPreflight\.reject$/.test(c.trim())],
-    ["publish validation pre-flight", (c) => /^publishPreflight\.stop$/.test(c.trim())],
+    // S3 A3 (C-318): BOSS006 and the publisher guard and S1 pre-flights live in
+    // buildCreateVersionLines (pinned below); a refusal there is a null here.
+    ["line refusals (buildCreateVersionLines)", (c) => c.trim() === "!prepared"],
     // S3 batch 6: every server refusal (stale base, missing buy type or burst
     // dates, publisher not in Publishers, publish validation, the rest) is
     // handled by handlePlanSaveRefusal and returns here; its kinds are
@@ -99,6 +98,24 @@ test("C-164: each refusal the version save handles returns failed (and never cle
   assert.match(refusal, /setMissingBuyTypeLineIds,[\s\S]{0,80}setMissingBurstDateLineIds,/)
   assert.match(refusal, /if \(refusal === "session_expired"\) throw new WriteSessionExpiredError\(\)\n\s+return "failed"/)
   assert.equal((src.match(/setMissingBuyTypeLineIds\(\[\]\)/g) ?? []).length, 1, "cleared only at save start")
+})
+
+test("C-318: each line refusal in buildCreateVersionLines stops with null, and Save runs them before the first master write", () => {
+  const builder = findConstFn("buildCreateVersionLines")
+  const kinds: Array<[string, (cond: string) => boolean]> = [
+    ["publish with 0 line items (BOSS006)", (c) => /lineItemsForSave\.length === 0/.test(c)],
+    ["publisher guard pre-flight", (c) => /^publisherPreflight\.reject$/.test(c.trim())],
+    ["publish validation pre-flight", (c) => /^publishPreflight\.stop$/.test(c.trim())],
+  ]
+  const nulls = ownReturns(builder).filter((r) => r.expression?.getText(sf) === "null")
+  assert.equal(nulls.length, kinds.length)
+  for (const r of nulls) {
+    const cond = nearestIf(r, builder)?.expression.getText(sf) ?? ""
+    assert.equal(kinds.filter(([, t]) => t(cond)).length, 1, `null return outside a refusal branch (condition: ${cond || "none"})`)
+  }
+  const body = saveAll.getText(sf)
+  const check = body.indexOf("buildCreateVersionLines(")
+  assert.ok(check > 0 && check < body.indexOf("await handleSaveMediaPlan()"), "refusals before the master write")
 })
 
 test("C-164: handleSaveAll stops on a failed version save before every success step", () => {
