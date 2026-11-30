@@ -27,11 +27,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
     const roles = getUserRoles(session.user)
     const tenantSlugs = getUserClientSlugs(session.user)
-    if (roles[0] === "client" && !tenantSlugs.includes(slug.toLowerCase())) {
-      return NextResponse.json({ error: "not found" }, { status: 404 })
-    }
-    if (roles[0] === "client" && !(await isWebReportPublished(slug))) {
-      return NextResponse.json({ error: "not found" }, { status: 404 })
+    // Only admin is unscoped; any other session needs the slug and a published report.
+    if (!roles.includes("admin")) {
+      if (!tenantSlugs.includes(slug.toLowerCase()) || !(await isWebReportPublished(slug))) {
+        return NextResponse.json({ error: "not found" }, { status: 404 })
+      }
     }
 
     const periodParam = request.nextUrl.searchParams.get("period")

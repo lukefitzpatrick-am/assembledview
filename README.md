@@ -94,7 +94,7 @@ Add an Action that puts the user’s **roles** on the custom roles claim and the
 The admin user create/update API expects Auth0 Management credentials (see [env.local.example](env.local.example)).
 
 **Admin email allowlist**  
-`ADMIN_EMAIL_ALLOWLIST` (comma-separated) is used where server routes enforce staff access.
+`ADMIN_EMAIL_ALLOWLIST` is no longer read: staff routes require the `admin` role.
 
 ### Postgres and Blob
 

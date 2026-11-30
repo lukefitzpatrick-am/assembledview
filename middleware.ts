@@ -142,7 +142,7 @@ async function authGate(request: NextRequest, event?: NextFetchEvent): Promise<N
 
   // API routes (except /api/auth) return JSON on missing auth
   if (isApiRoute) {
-    // NOTE: Middleware only enforces authentication for /api routes.
+    // NOTE: Middleware enforces authentication and a recognised role for /api routes.
     // Tenant isolation must be enforced in API handlers (recommended),
     // or by introducing a scoped API route structure (e.g. /api/client/*).
     if (!session) {
@@ -155,6 +155,11 @@ async function authGate(request: NextRequest, event?: NextFetchEvent): Promise<N
 
     if (isClient && slugs.length === 0) {
       return NextResponse.json({ error: 'unauthorised' }, { status: 401 });
+    }
+
+    // Every login has a role: a session with neither admin nor client is refused (no staff lack one).
+    if (!isClient && !roles.includes('admin')) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 
     // Finance sections API namespace — admin-only, fail-closed (even before endpoints exist).

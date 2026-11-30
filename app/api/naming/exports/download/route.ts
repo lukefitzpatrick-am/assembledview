@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { BlobNotFoundError } from "@vercel/blob"
 import { auth0 } from "@/lib/auth0"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
-import { getUserRoles } from "@/lib/rbac"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { parseNamingExportPath } from "@/lib/naming/parseNamingExportPath"
 import { NAMING_XLSX_CONTENT_TYPE } from "@/lib/naming/storeNamingExport"
@@ -37,11 +36,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Invalid path" }, { status: 400 })
     }
 
-    const roles = getUserRoles(session.user)
-    if (roles.includes("client")) {
-      const access = await checkClientMbaAccess(request, parsed.mba)
-      if (!access.ok) return access.response
-    }
+    // Every session: admin is unscoped inside the helper, anyone else needs the campaign.
+    const access = await checkClientMbaAccess(request, parsed.mba)
+    if (!access.ok) return access.response
 
     const blobResult = await getPrivateBlob(parsed.pathname)
     if (!blobResult || blobResult.statusCode !== 200 || !blobResult.stream) {
