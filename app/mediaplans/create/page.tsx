@@ -27,18 +27,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { CampaignStatusControl } from "@/components/campaign/CampaignStatusControl"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Field } from "@/components/ui/field"
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import { Form, FormField } from "@/components/ui/form"
 import { Combobox } from "@/components/ui/combobox"
 import { MultiSelectCombobox, type MultiSelectOption } from "@/components/ui/multi-select-combobox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { SingleDatePicker } from "@/components/ui/single-date-picker"
-import { CampaignDatePresetBar } from "@/components/mediaplans/CampaignDatePresetBar"
 import { ExpertApplyDirtyClearOnSave } from "@/components/mediaplans/ExpertApplyDirtyClearOnSave"
 import { CreateDraftLanding } from "@/components/mediaplans/CreateDraftLanding"
 import { MediaTypeChipRow } from "@/components/mediaplans/MediaTypeChipRow"
@@ -52,7 +48,6 @@ import {
 import { ChevronsUpDown, Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatMoney } from "@/lib/format/money"
-import { MoneyInput } from "@/components/ui/MoneyInput"
 import { CampaignExportsSection } from "@/components/dashboard/CampaignExportsSection"
 import { PlanWizardShell } from "@/components/mediaplans/PlanWizardShell"
 import { AvaMediaplanCreateActions } from "@/components/ava/AvaSkillActionSets"
@@ -394,6 +389,7 @@ import {
 } from "@/app/mediaplans/_form/savePlanResponse"
 import { persistPlanKpis, planKpiMediaPairs } from "@/app/mediaplans/_form/planKpis"
 import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlanForm"
+import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
 import type { SeedLineFeesMediaConfig } from "@/lib/billing/seedLineFees"
 import { clientFeatureOn } from "@/lib/features/client"
 import type { ClientFeeField } from "@/lib/finance/clientFeeChannels"
@@ -5183,23 +5179,12 @@ const handleSaveAll = async (opts?: {
       >
           <Form {...form}>
           <form className="space-y-6">
-            <section id="campaign-setup" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-            <PlanStepHeading step="campaign-setup" description="Set the core campaign details and planning model before allocating channels." />
-            <div className="grid grid-cols-1 gap-6">
-            <div
-              id="builder-section-campaign"
-              className="flex h-full min-w-0 flex-col gap-4 overflow-visible rounded-card border border-border bg-surface-panel shadow-e0 scroll-mt-24"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 bg-muted/20 px-6 pb-3 pt-5">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Campaign Details</h3>
-                <CampaignDatePresetBar
-                  onApply={({ start, end }) => {
-                    form.setValue("mp_campaigndates_start", start, { shouldDirty: true, shouldValidate: true })
-                    form.setValue("mp_campaigndates_end", end, { shouldDirty: true, shouldValidate: true })
-                  }}
-                />
-              </div>
-              <div className="grid w-full flex-1 grid-cols-1 gap-4 px-6 pb-6 md:grid-cols-2 xl:grid-cols-4">
+            <PlanCampaignSetup
+              mode="create"
+              form={form}
+              status={{ mbaNumber, persisted: mediaPlanId != null, startDate: campaignStart, endDate: campaignEnd }}
+              planVersionFallback="1"
+              clientField={
               <FormField
                 control={form.control}
                 name={"mp_client_name" as keyof MediaPlanFormValues}
@@ -5309,243 +5294,13 @@ const handleSaveAll = async (opts?: {
                   )
                 }}
               />
-
-              <FormField
-                control={form.control}
-                name={"mp_campaignname" as keyof MediaPlanFormValues}
-                render={({ field, fieldState }) => (
-                  <Field
-                    label="Campaign Name"
-                    required
-                    error={fieldState.error?.message}
-                  >
-                    <Input {...field} value={String(field.value)} />
-                  </Field>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name={"mp_brand" as keyof MediaPlanFormValues}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">Brand</FormLabel>
-                    <FormControl>
-                      <Input {...field} value={String(field.value)} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name={"mp_campaignstatus" as keyof MediaPlanFormValues}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">Campaign Status</FormLabel>
-                    <FormControl>
-                      <CampaignStatusControl
-                        mbaNumber={mbaNumber}
-                        persisted={mediaPlanId != null}
-                        status={String(field.value ?? "")}
-                        startDate={campaignStart}
-                        endDate={campaignEnd}
-                        onStatusCommitted={(next) => {
-                          form.setValue("mp_campaignstatus", next, {
-                            shouldDirty: false,
-                            shouldValidate: true,
-                          })
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_clientcontact"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">Client Contact</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_ponumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">PO Number</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <div id="builder-field-campaign-dates" className="sm:col-span-2 scroll-mt-24">
-                <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="mp_campaigndates_start"
-                render={({ field, fieldState }) => (
-                  <Field
-                    label="Campaign Start Date"
-                    required
-                    error={fieldState.error?.message}
-                  >
-                    {(controlProps) => (
-                      <SingleDatePicker
-                        {...controlProps}
-                        ref={field.ref}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        value={field.value}
-                        onChange={field.onChange}
-                        className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
-                        calendarContext="general"
-                        dateFormat="PPP"
-                        placeholder={<span>Pick a date</span>}
-                        iconClassName="ml-auto h-4 w-4 opacity-50"
-                        isDateDisabled={(date) => date > new Date("2100-01-01")}
-                      />
-                    )}
-                  </Field>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_campaigndates_end"
-                render={({ field, fieldState }) => (
-                  <Field
-                    label="Campaign End Date"
-                    required
-                    error={fieldState.error?.message}
-                  >
-                    {(controlProps) => (
-                      <SingleDatePicker
-                        {...controlProps}
-                        ref={field.ref}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        value={field.value}
-                        onChange={field.onChange}
-                        className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
-                        calendarContext="general"
-                        dateFormat="PPP"
-                        placeholder={<span>Pick a date</span>}
-                        iconClassName="ml-auto h-4 w-4 opacity-50"
-                        isDateDisabled={(date) => date > new Date("2100-01-01")}
-                      />
-                    )}
-                  </Field>
-                )}
-              />
-                </div>
-              </div>
-
-              <FormField
-                control={form.control}
-                name="mp_campaignbudget"
-                render={({ field, fieldState }) => (
-                  <div id="builder-field-campaign-budget" className="scroll-mt-24">
-                    <Field
-                      label="Campaign Budget"
-                      required
-                      error={fieldState.error?.message}
-                    >
-                      {(controlProps) => (
-                        <MoneyInput
-                          {...controlProps}
-                          ref={field.ref}
-                          name={field.name}
-                          onBlur={field.onBlur}
-                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 max-[375px]:min-h-11 md:text-sm"
-                          value={field.value}
-                          onChange={(v) => field.onChange(v ?? 0)}
-                        />
-                      )}
-                    </Field>
-                  </div>
-                )}
-              />
-
-              {plannerCreateTargets.length > 0 ? (
-                <PlannerCreateTargetsStrip
-                  rows={plannerCreateTargets}
-                  className="mt-2"
-                />
-              ) : null}
-
-              <FormField
-                control={form.control}
-                name="mbaidentifier"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">MBA Identifier</FormLabel>
-                    <div
-                      className={cn(
-                        "flex h-10 w-full items-center rounded-md border border-border/40 bg-muted/30 px-3 py-2 text-sm text-foreground",
-                        !field.value && "text-muted-foreground"
-                      )}
-                    >
-                      <span className="truncate">{field.value || "No client selected"}</span>
-                    </div>
-                    <FormDescription className="text-[11px]">
-                      This field is automatically populated based on the selected client.
-                    </FormDescription>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mba_number"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">MBA Number</FormLabel>
-                    <div
-                      className={cn(
-                        "flex h-10 w-full items-center rounded-md border border-border/40 bg-muted/30 px-3 py-2 text-sm text-foreground",
-                        !field.value && "text-muted-foreground"
-                      )}
-                    >
-                      <span className="truncate tabular-nums">{field.value || "No MBA Number generated"}</span>
-                    </div>
-                    <FormDescription className="text-[11px]">
-                      This field is automatically generated based on the MBA Identifier.
-                    </FormDescription>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_plannumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">Media Plan Version</FormLabel>
-                    <div className="flex h-10 w-full items-center rounded-md border border-border/40 bg-muted/30 px-3 py-2 text-sm text-foreground">
-                      <span className="truncate">1</span>
-                    </div>
-                    <FormDescription className="text-[11px]">This is the media plan version.</FormDescription>
-                  </FormItem>
-                )}
-              />
-              </div>
-            </div>
-            </div>
-            </section>
+              }
+              afterBudget={
+                plannerCreateTargets.length > 0 ? (
+                  <PlannerCreateTargetsStrip rows={plannerCreateTargets} className="mt-2" />
+                ) : null
+              }
+            />
 
             <section id="channel-allocation" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
               <PlanStepHeading step="channel-allocation" description="Select channel families and build the active media line items in one continuous flow." />
