@@ -268,7 +268,8 @@ async function authGate(request: NextRequest, event?: NextFetchEvent): Promise<N
 
 export const config = {
   matcher: [
-    // Skip only real static assets: an extension counts at the end of a non-API path (C-441).
-    '/((?!_next/|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|static/|assets/|(?!api/).*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|css|js|map|woff2?|ttf|eot)$).*)',
+    // Skip only real static assets: the Next paths, the public/ folders (brand/, mockups/)
+    // and a file with a static extension at the root, never one deeper (C-441, C-451).
+    '/((?!_next/|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|static/|assets/|brand/|mockups/|[^/]+\\.(?:png|jpg|jpeg|gif|webp|svg|ico|css|js|map|woff2?|ttf|eot)$).*)',
   ],
 };
