@@ -525,7 +525,11 @@ export function PublishersPageClient() {
                       <TableRow
                         key={publisher.id}
                         className="cursor-pointer border-b border-border/20 transition-colors duration-100 hover:bg-muted/30"
-                        onClick={() => router.push(hubHref)}
+                        onClick={(event) => {
+                          // The name is a real link (new tab, keyboard); a click on it is its own.
+                          if ((event.target as HTMLElement).closest("a")) return
+                          router.push(hubHref)
+                        }}
                       >
                         <TableCell className="w-[40px] p-2 align-middle">
                           <div className="flex justify-center">
@@ -539,7 +543,12 @@ export function PublishersPageClient() {
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-3">
                             <div className="min-w-0">
-                              <div className="truncate">{publisher.publisher_name}</div>
+                              <Link
+                                href={hubHref}
+                                className="block truncate rounded-input hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                {publisher.publisher_name}
+                              </Link>
                               <div className="mt-0.5 truncate text-xs text-muted-foreground sm:hidden">
                                 ID {publisher.publisherid}
                               </div>

@@ -9,7 +9,8 @@ import {
   type CSSProperties,
   type RefObject,
 } from "react";
-import { ChevronDown, ChevronRight, ChevronUp, ChevronsUpDown, Info } from "lucide-react";
+import { ChevronDown, ChevronUp, ChevronsUpDown, Info } from "lucide-react";
+import { RowExpandButton } from "@/components/pacing/RowExpandButton";
 import {
   compareValues,
   type SortDirection,
@@ -687,9 +688,7 @@ function FragmentForLineItem({
       >
         <td className="p-2">
           {hasChildren ? (
-            <ChevronRight
-              className={`h-3 w-3 transition-transform ${isExpanded ? "rotate-90" : ""}`}
-            />
+            <RowExpandButton expanded={isExpanded} onToggle={onToggle} label="campaigns" />
           ) : null}
         </td>
         <td
@@ -808,9 +807,7 @@ function FragmentForCampaign({
       >
         <td className="p-2 pl-6">
           {hasAdSets ? (
-            <ChevronRight
-              className={`h-3 w-3 transition-transform ${isExpanded ? "rotate-90" : ""}`}
-            />
+            <RowExpandButton expanded={isExpanded} onToggle={onToggle} label="ad sets" />
           ) : null}
         </td>
         <td className={cn("p-2", PLATFORM_CAMPAIGN_BG_CLASS)} style={stickyClientCellStyle()} />

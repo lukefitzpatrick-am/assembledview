@@ -325,8 +325,13 @@ export default function MediaTable({ lineItems }: MediaTableProps) {
                           onClick={() => toggleGroup(groupKey)}
                         >
                           <TableCell>
-                            <button className="rounded-input p-1 hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                              {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              aria-label={isExpanded ? "Hide bursts" : "Show bursts"}
+                              className="rounded-input p-1 hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              {isExpanded ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronRight className="h-4 w-4" aria-hidden />}
                             </button>
                           </TableCell>
                           <TableCell className="font-medium">{group.market || '—'}</TableCell>

@@ -9,7 +9,8 @@ import {
   type CSSProperties,
   type RefObject,
 } from "react";
-import { ChevronDown, ChevronRight, ChevronUp, ChevronsUpDown } from "lucide-react";
+import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
+import { RowExpandButton } from "@/components/pacing/RowExpandButton";
 import {
   compareValues,
   type SortDirection,
@@ -566,11 +567,7 @@ export function DirectCampaignsTable({ campaigns }: { campaigns: DirectCampaignG
                         onClick={() => toggleExpand(key)}
                       >
                         <td className="p-2">
-                          {isOpen ? (
-                            <ChevronDown className="h-3 w-3" />
-                          ) : (
-                            <ChevronRight className="h-3 w-3" />
-                          )}
+                          <RowExpandButton expanded={isOpen} onToggle={() => toggleExpand(key)} label="delivery detail" />
                         </td>
                         <td
                           ref={rowIndex === 0 ? clientCellRef : undefined}

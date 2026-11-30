@@ -56,10 +56,20 @@ export function PeriodBoard({ rows, selectedMonth, onSelect }: Props) {
                   onClick={() => onSelect(periodMonth)}
                 >
                   <td className="px-3 py-2.5">
-                    <p className="font-medium text-foreground">
-                      {formatPeriodMonthLong(periodMonth)}
-                    </p>
-                    <p className="num text-[11px] text-muted-foreground">{periodMonth}</p>
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onSelect(periodMonth)
+                      }}
+                      className="rounded-input text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="block font-medium text-foreground">
+                        {formatPeriodMonthLong(periodMonth)}
+                      </span>
+                      <span className="num block text-[11px] text-muted-foreground">{periodMonth}</span>
+                    </button>
                   </td>
                   <td className="px-3 py-2.5">
                     {period ? (
@@ -92,18 +102,14 @@ export function PeriodBoard({ rows, selectedMonth, onSelect }: Props) {
                   </td>
                   <td className="px-3 py-2.5">
                     {period?.sheetBlobPathname ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-7 gap-1"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          window.location.href = `/api/finance/periods/sheet?periodMonth=${encodeURIComponent(periodMonth)}`
-                        }}
-                      >
-                        <Download className="h-3.5 w-3.5" aria-hidden />
-                        Download
+                      <Button asChild size="sm" variant="outline" className="h-7 gap-1">
+                        <a
+                          href={`/api/finance/periods/sheet?periodMonth=${encodeURIComponent(periodMonth)}`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden />
+                          Download
+                        </a>
                       </Button>
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
