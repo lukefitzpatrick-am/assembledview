@@ -30,6 +30,7 @@ describe("PlanStepHeading", () => {
         "campaign-setup": "PlanCampaignSetup",
         "channel-allocation": "PlanChannelPicker",
         "mba-billing": "PlanMbaBillingStep",
+        "review-export": "PlanReviewStep",
       }
       for (const step of PLAN_CAMPAIGN_STEPS) {
         const component = shared[step.id]

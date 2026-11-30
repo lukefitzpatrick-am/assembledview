@@ -751,7 +751,8 @@ describe("UI-1 twin: save messages live in the sidebar panel, bar is actions onl
       // B5: create only had this text in the deleted Xano PUT response toast;
       // the hydrate duplicate problem text is an edit-page concern.
       if (src === editSrc) assert.match(src, /Duplicate line-item rows detected/)
-      assert.match(src, /flight dates outside the campaign window/)
+      // S3 A2.4: the wording is one helper in _form/builderIssues.
+      assert.match(src, /extraProblemTexts\.push\(datesOutsideCampaignText\(dateWarning\.offendingCount\)\)/)
 
       const bar = sliceBottomBar(src)
       assert.doesNotMatch(bar, /CampaignExportsSection/)
