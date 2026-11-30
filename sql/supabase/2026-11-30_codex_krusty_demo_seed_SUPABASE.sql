@@ -19,7 +19,8 @@
 -- Order
 --   1. Run the BEFORE block. Check every expected value.
 --   2. Run the DO block. It refuses (nothing done) if client 53 is not the
---      Krusty Krab test client, 0129 is missing, or the seed already ran.
+--      Krusty Krab test client, its three plans are not there, 0129 is
+--      missing, or the seed already ran.
 --   3. Run the AFTER block. Check every expected value.
 
 -- ===================== 1. BEFORE (read only) =====================
@@ -45,6 +46,10 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.migration_markers WHERE key = '0129_codex_notes') THEN
     RAISE EXCEPTION '0129_codex_notes must run first - nothing done';
+  END IF;
+  IF (SELECT count(*) FROM public.media_plan_masters
+       WHERE client_id = 53 AND lower(mba_number) IN ('krusty001', 'krusty002', 'krusty003')) <> 3 THEN
+    RAISE EXCEPTION 'Krusty Krab plans krusty001 to krusty003 are not all on client 53 - nothing done';
   END IF;
   IF EXISTS (SELECT 1 FROM public.migration_markers WHERE key = 'seed_codex_krusty_demo') THEN
     RAISE EXCEPTION 'the Krusty Krab demo seed already ran - nothing done';

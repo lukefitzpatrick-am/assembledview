@@ -187,7 +187,7 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     summary: "Tasks, projects, meeting follow-ups, and each client's notes, decisions and thread, for the team.",
     steps: [
       {
-        text: "Quick add: type the task with @name for who, #client and a due day, then press Enter. New task opens the full form.",
+        text: "Quick add: type the task with @name for who, #client and the word due with a day (for example due friday), then press Enter. New task opens the full form.",
         anchor: "codex-quick-add",
       },
       {

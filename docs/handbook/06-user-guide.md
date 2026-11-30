@@ -114,7 +114,7 @@ Planned figures come from the published plan. Delivery comes from the ad platfor
 
 Tasks (`/tasks`) holds the team's tasks, projects, meeting follow-ups, and each client's notes, decisions and thread. The first time you open it, a four-step tour shows the basics (when switched on). Skip it any time; it does not come back on that browser.
 
-1. **Quick add.** Type the task with @name for who, #client and a due day, then press Enter. New task opens the full form.
+1. **Quick add.** Type the task with @name for who, #client and the word due with a day (for example due friday), then press Enter. New task opens the full form.
 2. **Filters.** Start with your own tasks, then narrow by client, MBA, status or due date. Filtered to one client or MBA, you also see its notes, decisions and thread.
 3. **Tabs.** Inbox holds meeting follow-ups and AVA's proposals; nothing becomes a task until you accept it. Projects groups tasks on a board: drag a card to change its status.
 4. **Bell and search.** The bell shows what changed for you, and the sidebar shows your unread count beside Tasks. Search finds tasks, notes, decisions, clients and plans.

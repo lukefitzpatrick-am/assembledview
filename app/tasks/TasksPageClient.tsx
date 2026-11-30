@@ -3021,7 +3021,7 @@ export function TasksPageClient({
           }
         }}
       >
-        <TabsList id="codex-tabs" className="h-auto max-w-full justify-start overflow-x-auto bg-transparent p-0">
+        <TabsList id="codex-tabs" className={cn("h-auto bg-transparent p-0", phoneLayout && "max-w-full justify-start overflow-x-auto px-1 py-1")}>
           <TabsTrigger value="tasks">
             <span className="inline-flex items-center gap-1.5">
               <ListTodo className="h-3.5 w-3.5" aria-hidden />

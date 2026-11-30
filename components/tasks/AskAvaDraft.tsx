@@ -37,7 +37,8 @@ export function AskAvaDraft({ taskId, onPost }: { taskId: number | string; onPos
       })
       const body = (await res.json().catch(() => null)) as { draft?: string; message?: string } | null
       if (!res.ok || typeof body?.draft !== "string") {
-        setError(body?.message ?? "AVA couldn't write a draft. Try again.")
+        // Refusals (cap, internal meeting, busy) carry our own words; a server failure never shows its raw text.
+        setError(res.status < 500 && body?.message ? body.message : "AVA couldn't write a draft. Try again.")
         return
       }
       setDraft(body.draft)
