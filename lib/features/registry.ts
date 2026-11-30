@@ -624,6 +624,19 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "ava_home_brief",
+    label: "Ava: my day on the dashboard",
+    description:
+      "The dashboard opens with \"My day\" for the signed-in staff member: their open tasks due within 7 days (overdue first), their open Data quality items, and month end (invoices ready, held above plan). Read only, from the app's own data through get_my_priorities; no AI call. \"Ask Ava\" opens the chat with the same question. Needs ava_helpers. Off: the dashboard has no My day row.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["ava_helpers"],
+  },
+  {
     key: "ava_task_proposals",
     label: "Ava: propose tasks",
     description:

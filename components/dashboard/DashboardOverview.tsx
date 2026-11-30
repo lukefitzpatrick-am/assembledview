@@ -9,6 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { HomeAttentionList, HomeSpendRow, HomeStartingSoon, type HomeAttentionState } from "@/components/dashboard/HomeBrief"
+import { clientFeatureOn } from "@/lib/features/client"
+import { HomeMyDay } from "@/components/dashboard/HomeMyDay"
 import { HomeStatTile } from "@/components/dashboard/HomeStatTile"
 import { EmptyState, ErrorState } from "@/components/ui/states"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
@@ -2156,6 +2158,12 @@ export default function DashboardOverview({
           </TooltipProvider>
           )}
         </PanelRow>
+      ) : null}
+
+      {clientFeatureOn("ava_home_brief") ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <HomeMyDay />
+        </div>
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

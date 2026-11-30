@@ -46,6 +46,7 @@ const BEFORE: Record<string, (on: On) => boolean> = {
   data_quality_owner_emails: (r) => r.data_quality_queue && r.data_quality_owner_emails,
   // AVA 2.3: new switch, born with its requires; no old rule to keep.
   ava_task_proposals: (r) => r.codex_v2 && r.ava_task_proposals,
+  ava_home_brief: (r) => r.ava_helpers && r.ava_home_brief,
 }
 
 function closure(key: string, out = new Set<string>()): Set<string> {
