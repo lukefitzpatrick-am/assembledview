@@ -149,14 +149,16 @@ test("fill lines: Search and Social get a burst per month, clipped to the line, 
 })
 
 test("fill refusal: once per form, same client, never over Search or Social work; a loaded schedule is fine", () => {
-  const base = { saved: false, earlierFill: false, selectedClientId: "", outlineClientId: "7", outlineChannelLines: [] }
+  const base = { saved: false, earlierFill: false, selectedClientId: "", outlineClientId: "7", typedCampaignFields: false, otherLines: [] }
   assert.equal(planOutlineFillRefusal(base), null)
   // The schedule was loaded first: the client is already this one, radio lines are not checked.
   assert.equal(planOutlineFillRefusal({ ...base, selectedClientId: "7" }), null)
   // A switched-on channel's blank line is not work.
-  assert.equal(planOutlineFillRefusal({ ...base, outlineChannelLines: [{ buyType: "", bursts: [{ budget: "", buyAmount: "" }] }] }), null)
+  assert.equal(planOutlineFillRefusal({ ...base, otherLines: [{ buyType: "", bursts: [{ budget: "", buyAmount: "" }] }] }), null)
+  assert.match(planOutlineFillRefusal({ ...base, otherLines: [{ buyType: "", platform: "Google", bursts: [] }] }) ?? "", /already has lines/)
+  assert.match(planOutlineFillRefusal({ ...base, typedCampaignFields: true }) ?? "", /already typed/)
   assert.match(planOutlineFillRefusal({ ...base, selectedClientId: "8" }) ?? "", /another client/)
   assert.match(planOutlineFillRefusal({ ...base, saved: true }) ?? "", /already saved/)
   assert.match(planOutlineFillRefusal({ ...base, earlierFill: true }) ?? "", /already filled/)
-  assert.match(planOutlineFillRefusal({ ...base, outlineChannelLines: [{ buyType: "cpc", bursts: [{ budget: "100" }] }] }) ?? "", /Programmatic display/)
+  assert.match(planOutlineFillRefusal({ ...base, otherLines: [{ buyType: "cpc", bursts: [{ budget: "100" }] }] }) ?? "", /already has lines/)
 })

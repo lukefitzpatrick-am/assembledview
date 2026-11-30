@@ -28,27 +28,34 @@ export type PlanOutlineFill = {
 }
 
 /**
- * Why Fill form must not run, or null. It runs once per form, before the plan
- * is saved, for the client already picked (or none), and never over Search or
- * Social or Programmatic display lines the person has made. Lines from a schedule loaded through the
- * ingest review (radio, OOH) are kept, so the file and the outline can come in
- * either order.
+ * Why Fill form must not run, or null. It runs once per form (an outline or a
+ * planner prefill), before the plan is saved, for the client already picked
+ * (or none), never over a name, date or budget the person typed and never over
+ * lines on any channel but radio and OOH. Radio and OOH lines loaded from a
+ * schedule through the ingest review are kept, so the file and the outline can
+ * come in either order.
  */
 export function planOutlineFillRefusal(args: {
   saved: boolean
   earlierFill: boolean
   selectedClientId: string
   outlineClientId: string
-  /** Search, Social and Programmatic display lines on the form now. */
-  outlineChannelLines: readonly Record<string, unknown>[]
+  /** The person typed the campaign name, a date or the budget. */
+  typedCampaignFields: boolean
+  /** Lines on every channel except radio and OOH. */
+  otherLines: readonly Record<string, unknown>[]
 }): string | null {
   if (args.saved) return "This plan is already saved, so its client is fixed. Start a new plan to use the outline."
-  if (args.earlierFill) return "This form was already filled from an outline. Start a new plan to use another one."
+  if (args.earlierFill) return "This form was already filled from an outline or the planner. Start a new plan to use the outline."
   if (args.selectedClientId && args.selectedClientId !== args.outlineClientId) {
     return "This form is for another client. Start a new plan to use the outline."
   }
-  if (args.outlineChannelLines.some((l) => !isEmptyLineItem(l))) {
-    return "This form already has Search, Social or Programmatic display lines. Start a new plan to fill it from the outline."
+  if (args.typedCampaignFields) {
+    return "You've already typed the campaign name, dates or budget. Start a new plan to fill it from the outline."
+  }
+  // A picked platform counts as work too, though isEmptyLineItem ignores it.
+  if (args.otherLines.some((l) => !isEmptyLineItem(l) || (typeof l.platform === "string" && l.platform.trim() !== ""))) {
+    return "This form already has lines. Start a new plan to fill it from the outline."
   }
   return null
 }

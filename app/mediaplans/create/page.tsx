@@ -3369,14 +3369,21 @@ function CreateMediaPlan() {
   }
 
   // R7: the same setters as the planner prefill below. Lines are left to the person.
+  // Reading it subscribes the form to dirtyFields, so getFieldState(...).isDirty is kept up to date.
+  void form.formState.dirtyFields
   // One fill per form (planOutlineFillRefusal). A schedule loaded first (radio, OOH) stays.
   const applyPlanOutline = (outline: AvaPlanOutline): string => {
     const refusal = planOutlineFillRefusal({
       saved: mediaPlanIdRef.current != null,
-      earlierFill: targetsFromOutline,
+      earlierFill: targetsFromOutline || plannerCreateTargets.length > 0,
       selectedClientId,
       outlineClientId: String(outline.clientId),
-      outlineChannelLines: [...searchMediaLineItems, ...socialMediaMediaLineItems, ...progDisplayMediaLineItems],
+      typedCampaignFields: (["mp_campaignname", "mp_campaigndates_start", "mp_campaigndates_end", "mp_campaignbudget"] as const).some(
+        (f) => form.getFieldState(f).isDirty,
+      ),
+      otherLines: Object.entries(mediaLineItemsByKey)
+        .filter(([key]) => key !== "radio" && key !== "ooh")
+        .flatMap(([, rows]) => (rows ?? []) as Record<string, unknown>[]),
     })
     if (refusal) throw new Error(refusal)
     const fill = planOutlineFill(outline, new Set(mediaTypes.map((m) => m.name)))
