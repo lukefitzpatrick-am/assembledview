@@ -81,6 +81,8 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   search_client_files: { access: "read", taints: true },
   get_pacing_attention: { access: "read" },
   get_my_data_quality_items: { access: "read" },
+  get_month_end_status: { access: "read" },
+  get_my_priorities: { access: "read" },
 }
 
 /** The registry's tags. Unknown names return undefined (treated as write). */

@@ -7,6 +7,7 @@ test("pageStarterChips: helper pages get helper prompts, others keep the mode ch
   assert.match(pageStarterChips("/pacing/overview")?.[0] ?? "", /pacing/)
   assert.match(pageStarterChips("/data-quality")?.[0] ?? "", /data quality/)
   assert.equal(pageStarterChips("/pacingx"), null)
-  assert.equal(pageStarterChips("/finance"), null)
+  assert.match(pageStarterChips("/finance/invoicing")?.[0] ?? "", /month end/)
+  assert.equal(pageStarterChips("/clients"), null)
   assert.equal(pageStarterChips(undefined), null)
 })

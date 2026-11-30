@@ -58,6 +58,8 @@ test("ava tool catalog: names unique and complete", () => {
     "search_client_files",
     "get_pacing_attention",
     "get_my_data_quality_items",
+    "get_month_end_status",
+    "get_my_priorities",
   ])
 })
 

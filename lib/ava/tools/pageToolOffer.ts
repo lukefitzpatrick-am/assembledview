@@ -57,7 +57,7 @@ const DATA_QUERY_TOOLS = new Set(["query_data"])
 const SHAREPOINT_TOOLS = new Set(["search_client_files"])
 
 /** AVA phase 1 decision helpers: ava_helpers on. Not on /tasks (not on its allowlist). */
-export const HELPER_TOOLS = new Set(["get_pacing_attention", "get_my_data_quality_items"])
+export const HELPER_TOOLS = new Set(["get_pacing_attention", "get_my_data_quality_items", "get_month_end_status", "get_my_priorities"])
 
 /** Pathname from PageContext.route — string or `{ pathname }`. Empty/absent → undefined. */
 export function pageContextRoutePathname(

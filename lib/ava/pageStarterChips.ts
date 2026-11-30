@@ -11,7 +11,10 @@ export function pageStarterChips(pathname: string | undefined): string[] | null 
     return ["What are my open data quality items?", "Which data quality items are overdue?", "What is unassigned?"]
   }
   if (p === "/dashboard") {
-    return ["What needs attention in pacing today?", "What are my open data quality items?"]
+    return ["What should I do today?", "What needs attention in pacing today?", "What are my open data quality items?"]
+  }
+  if (p === "/finance" || p.startsWith("/finance/")) {
+    return ["Is month end ready to send?", "Which invoices are held above plan, and why?"]
   }
   return null
 }
