@@ -240,10 +240,8 @@ export function ParseReviewScreen({ mbaNumber, stageId }: Props) {
             type="button"
             variant="outline"
             disabled={busy || !sourceFileRetained}
-            title={
-              sourceFileRetained
-                ? undefined
-                : "The workbook was not retained for this stage. Re-upload needed."
+            disabledReason={
+              sourceFileRetained ? undefined : "The workbook was not kept for this stage. Upload it again."
             }
             onClick={() => void postAction({ action: "rerun_audit" })}
           >
@@ -252,7 +250,7 @@ export function ParseReviewScreen({ mbaNumber, stageId }: Props) {
           <Button
             type="button"
             disabled={busy || !gate.ok}
-            title={!gate.ok && "reason" in gate ? gate.reason : undefined}
+            disabledReason={!gate.ok && "reason" in gate ? gate.reason : undefined}
             onClick={() => void onLoad()}
           >
             Load {loadCount} lines into {channelLabel}

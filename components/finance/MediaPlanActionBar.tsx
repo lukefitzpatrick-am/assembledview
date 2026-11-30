@@ -227,7 +227,7 @@ export function MediaPlanActionBar({ mp, billingMonth, onSaved }: MediaPlanActio
         size="sm"
         className="shrink-0"
         disabled
-        title="No MBA number on billing rows for this group"
+        disabledReason="No MBA number on billing rows for this group"
       >
         Edit
       </Button>

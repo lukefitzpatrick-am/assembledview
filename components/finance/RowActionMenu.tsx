@@ -39,8 +39,9 @@ export function RowActionMenu({ items }: { items: RowActionMenuItem[] }) {
         {items.map((item) => {
           const menuItem = (
             <DropdownMenuItem
+              key={item.label}
               disabled={item.disabled}
-              title={item.disabled ? item.disabledReason : undefined}
+              disabledReason={item.disabledReason}
               className={cn(
                 "cursor-pointer",
                 item.destructive && "text-status-critical-fg focus:text-status-critical-fg",
@@ -57,13 +58,7 @@ export function RowActionMenu({ items }: { items: RowActionMenuItem[] }) {
               {item.label}
             </DropdownMenuItem>
           )
-          if (item.disabled && item.disabledReason) {
-            return (
-              <span key={item.label} title={item.disabledReason} className="block">
-                {menuItem}
-              </span>
-            )
-          }
+          if (item.disabled) return menuItem
           return (
             <DropdownMenuItem
               key={item.label}

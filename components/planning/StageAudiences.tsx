@@ -758,7 +758,7 @@ export function StageAudiences({
         <Button
           type="button"
           disabled={!canContinue}
-          title={continueDisabledReason}
+          disabledReason={continueDisabledReason}
           onClick={onContinue}
         >
           Continue to diagnosis

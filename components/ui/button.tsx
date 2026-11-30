@@ -37,12 +37,43 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean
+  /**
+   * Why the button is disabled (HELP2). Shown as text under the button while it
+   * is disabled, tied by aria-describedby, because a hover title never reaches
+   * touch or keyboard users. Ignored with asChild.
+   */
+  disabledReason?: string
+}
+
+/** Classes that place a button in its row; the reason wrapper takes them so the row keeps its layout. */
+const WRAPPER_LAYOUT = /^(?:[a-z]+:)*(?:w-full|w-auto|shrink-0|shrink|grow|flex-1|ml-auto|mr-auto|self-\S+)$/
+
+function wrapperLayout(className: string | undefined): string {
+  return (className ?? "").split(/\s+/).filter((c) => WRAPPER_LAYOUT.test(c)).join(" ")
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, disabledReason, ...props }, ref) => {
+    const reasonId = React.useId()
     const Comp = asChild ? Slot : "button"
-    return <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
+    const showReason = !asChild && Boolean(props.disabled) && Boolean(disabledReason)
+    const button = (
+      <Comp
+        className={cn(buttonVariants({ variant, size, className }))}
+        ref={ref}
+        {...props}
+        aria-describedby={showReason ? [props["aria-describedby"], reasonId].filter(Boolean).join(" ") : props["aria-describedby"]}
+      />
+    )
+    if (!showReason) return button
+    return (
+      <span className={cn("inline-flex max-w-full flex-col items-center gap-1", wrapperLayout(className))}>
+        {button}
+        <span id={reasonId} data-disabled-reason="" className="max-w-64 whitespace-normal text-center text-xs leading-snug text-muted-foreground">
+          {disabledReason}
+        </span>
+      </span>
+    )
   },
 )
 Button.displayName = "Button"

@@ -812,7 +812,7 @@ export default function ForecastingPageClient() {
                       variant="outline"
                       className="h-9"
                       disabled={!canExport || exporting}
-                      title={!canExport ? "Load a forecast with data to export" : undefined}
+                      disabledReason={!canExport && !exporting ? "Load a forecast with data to export" : undefined}
                     >
                       <Download className="mr-2 h-4 w-4" />
                       {exporting ? "Exporting…" : "Export"}
@@ -833,6 +833,7 @@ export default function ForecastingPageClient() {
                   variant="outline"
                   className="h-9"
                   disabled={snapshotBusy || loading || snapshotConfigured !== true}
+                  disabledReason={snapshotConfigured === false ? "Snapshot storage is not set up yet" : undefined}
                   title={
                     snapshotConfigured === false
                       ? "Snapshot storage is not configured (DATABASE_URL / apply 0016_finance_forecast_snapshots)."
