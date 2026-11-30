@@ -1269,7 +1269,7 @@ export function ChatWidget({
               aria-hidden
             >
               <p className="px-4 text-center text-sm font-medium text-foreground">
-                Drop an .xlsx schedule to review.
+                Drop an .xlsx or .pdf schedule to review.
               </p>
             </div>
           ) : null}

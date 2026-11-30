@@ -39,10 +39,15 @@ const EMIT: Anthropic.Tool = {
   },
 }
 
+/** Leaves the route (300 s) time for the line audit after the read. */
+const READ_TIMEOUT_MS = 200_000
+
 /** The PDF as a workbook the Hub engine reads. Throws a person-ready message on failure. */
 export async function pdfScheduleToXlsx(pdf: Buffer, client: Anthropic = getAnthropicClient()): Promise<Buffer> {
-  // The autopopulate profile: streamed, 64k output, for a long schedule.
-  const response = await completeClaudeMessage(client, "autopopulate", {
+  let response: Anthropic.Message
+  try {
+    // The autopopulate profile: streamed, 64k output, for a long schedule.
+    response = await completeClaudeMessage(client, "autopopulate", {
     system: PDF_SCHEDULE_SYSTEM_PROMPT,
     tools: [EMIT],
     tool_choice: { type: "tool", name: PDF_SCHEDULE_TOOL_NAME },
@@ -55,7 +60,13 @@ export async function pdfScheduleToXlsx(pdf: Buffer, client: Anthropic = getAnth
         ],
       },
     ],
-  })
+    }, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) })
+  } catch (error) {
+    // The API's own text (over 100 pages, locked, damaged, timed out) is not for the person.
+    console.error("[ingest] pdf read failed", error)
+    throw new Error("I couldn't read that PDF. It may be locked, damaged, over 100 pages or too long to read in time. Split it or send the .xlsx.")
+  }
+  if (response.stop_reason === "refusal") throw new Error("That PDF couldn't be read. Send the .xlsx instead.")
   if (response.stop_reason === "max_tokens") throw new Error("That PDF is too long to read in one go. Split it into smaller files.")
   const block = response.content.find((b) => b.type === "tool_use" && b.name === PDF_SCHEDULE_TOOL_NAME)
   return scheduleGridToXlsx(parseScheduleGrid(block && block.type === "tool_use" ? block.input : null))

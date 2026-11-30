@@ -8,7 +8,8 @@
 import ExcelJS from "exceljs"
 
 export const PDF_SCHEDULE_TOOL_NAME = "emit_schedule_tables"
-export const PDF_SCHEDULE_MAX_BYTES = 10 * 1024 * 1024
+/** Under Vercel's 4.5 MB request body limit, so the person gets this message, not a bare 413. */
+export const PDF_SCHEDULE_MAX_BYTES = 4 * 1024 * 1024
 const MAX_SHEETS = 10
 const MAX_ROWS = 2000
 const MAX_COLS = 80
@@ -21,9 +22,23 @@ export const PDF_SCHEDULE_SYSTEM_PROMPT = `You copy the tables in a media owner'
 
 export type ScheduleGrid = { sheets: { name: string; rows: string[][] }[] }
 
+/** Bytes first: a workbook (PK zip) renamed .pdf stays a workbook. A PDF header may sit anywhere in the first 1 KB. */
 export function isPdfUpload(fileName: string | null | undefined, head: Uint8Array): boolean {
-  const magic = head.length >= 5 && String.fromCharCode(...head.subarray(0, 5)) === "%PDF-"
-  return magic || /\.pdf$/i.test(fileName ?? "")
+  if (head[0] === 0x50 && head[1] === 0x4b) return false
+  if (String.fromCharCode(...head.subarray(0, 1024)).includes("%PDF-")) return true
+  return /\.pdf$/i.test(fileName ?? "")
+}
+
+/** The stored copy is the workbook Claude's reading made, so it is named as one. */
+export function pdfWorkbookFileName(fileName: string): string {
+  return `${fileName.replace(/\.pdf$/i, "") || "schedule"} (from PDF).xlsx`
+}
+
+/** exceljs refuses "History", a name with a leading or trailing quote, and forbidden characters. */
+function sheetName(raw: unknown, i: number): string {
+  const cut = (typeof raw === "string" ? raw : "").replace(/[\\/?*[\]:]/g, " ").slice(0, 31).replace(/^'+|'+$/g, "").trim()
+  if (!cut) return `Table ${i + 1}`
+  return cut.toLowerCase() === "history" ? "History 1" : cut
 }
 
 /** The model's grid, checked. Throws a person-ready message when it is unusable. */
@@ -35,8 +50,7 @@ export function parseScheduleGrid(input: unknown): ScheduleGrid {
     const rows = (Array.isArray(o.rows) ? o.rows : [])
       .slice(0, MAX_ROWS)
       .map((r) => (Array.isArray(r) ? r.slice(0, MAX_COLS).map((c) => (c == null ? "" : String(c))) : []))
-    const name = (typeof o.name === "string" && o.name.trim() ? o.name.trim() : `Table ${i + 1}`).replace(/[\\/?*[\]:]/g, " ").slice(0, 31)
-    return { name, rows }
+    return { name: sheetName(o.name, i), rows }
   })
   if (!sheets.some((s) => s.rows.some((r) => r.some((c) => c.trim())))) throw new Error("No table was found in that PDF.")
   return { sheets }

@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/requireRole"
 import { listPublisherProfiles } from "@/lib/mediaplans/ingest/loadPublisherProfiles.server"
 import { stageIngestReviewFromBuffer } from "@/lib/mediaplans/ingest/stageIngestReview"
 import { createAnthropicLineAuditClient } from "@/lib/mediaplans/ingest/lineAudit.server"
-import { isPdfUpload, PDF_SCHEDULE_MAX_BYTES } from "@/lib/mediaplans/ingest/pdfSchedule"
+import { isPdfUpload, PDF_SCHEDULE_MAX_BYTES, pdfWorkbookFileName } from "@/lib/mediaplans/ingest/pdfSchedule"
 import { isFeatureOn } from "@/lib/features/server"
 
 export const runtime = "nodejs"
@@ -23,16 +23,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "file required" }, { status: 400 })
     }
     let buf: Buffer = Buffer.from(await file.arrayBuffer())
+    let fileName = file.name
     // R7/4.x: a PDF (text or scanned) is read by Claude into a workbook, then staged like any .xlsx.
-    if (isPdfUpload(file.name, buf.subarray(0, 5))) {
+    if (isPdfUpload(file.name, buf.subarray(0, 1024))) {
       if (!(await isFeatureOn("ava_plan_drafts"))) {
         return NextResponse.json({ error: "PDF schedules aren't turned on yet. Upload the .xlsx." }, { status: 415 })
       }
       if (buf.length > PDF_SCHEDULE_MAX_BYTES) {
-        return NextResponse.json({ error: "That PDF is over 10 MB. Split it into smaller files." }, { status: 413 })
+        return NextResponse.json({ error: "That PDF is over 4 MB. Split it into smaller files." }, { status: 413 })
       }
       const { pdfScheduleToXlsx } = await import("@/lib/mediaplans/ingest/pdfSchedule.server")
-      buf = await pdfScheduleToXlsx(buf)
+      try {
+        buf = await pdfScheduleToXlsx(buf)
+      } catch (e) {
+        return NextResponse.json({ error: e instanceof Error ? e.message : "I couldn't read that PDF." }, { status: 422 })
+      }
+      fileName = pdfWorkbookFileName(file.name)
     }
     const { profiles } = await listPublisherProfiles()
     const pinnedPublisherName =
@@ -44,7 +50,7 @@ export async function POST(request: NextRequest) {
     const auditOff = process.env.INGEST_AUDIT === "off"
     const mbaNumber = String(form.get("mbaNumber") ?? "").trim() || null
     const { review, stageId, summary } = await stageIngestReviewFromBuffer(buf, {
-      fileName: file.name,
+      fileName,
       uploadedBy,
       profiles,
       pinnedPublisherName,

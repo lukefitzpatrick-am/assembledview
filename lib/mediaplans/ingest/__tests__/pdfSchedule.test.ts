@@ -7,14 +7,17 @@ import { test } from "node:test"
 
 import ExcelJS from "exceljs"
 
-import { isPdfUpload, parseScheduleGrid, scheduleGridToXlsx } from "../pdfSchedule.js"
+import { isPdfUpload, parseScheduleGrid, pdfWorkbookFileName, scheduleGridToXlsx } from "../pdfSchedule.js"
 
 const enc = (s: string) => new TextEncoder().encode(s)
 
 test("isPdfUpload: by magic bytes or name", () => {
   assert.equal(isPdfUpload("x.bin", enc("%PDF-1.7")), true)
-  assert.equal(isPdfUpload("Radio.PDF", enc("PK\u0003\u0004")), true)
+  assert.equal(isPdfUpload("Radio.PDF", enc("junk")), true)
+  assert.equal(isPdfUpload("Radio.pdf", enc("PK\u0003\u0004")), false)
+  assert.equal(isPdfUpload("x", enc("\n\n%PDF-1.4")), true)
   assert.equal(isPdfUpload("plan.xlsx", enc("PK\u0003\u0004")), false)
+  assert.equal(pdfWorkbookFileName("SCA Radio.pdf"), "SCA Radio (from PDF).xlsx")
 })
 
 test("parseScheduleGrid: refuses an empty read, cleans names, caps size", () => {
@@ -22,6 +25,8 @@ test("parseScheduleGrid: refuses an empty read, cleans names, caps size", () => 
   assert.throws(() => parseScheduleGrid({ sheets: [{ name: "a", rows: [["", " "]] }] }), /No table/)
   const g = parseScheduleGrid({ sheets: [{ name: "Week 1/2: SCA", rows: [["Station", 5, null]] }, { rows: [["x"]] }] })
   assert.deepEqual(g.sheets.map((s) => s.name), ["Week 1 2  SCA", "Table 2"])
+  const odd = parseScheduleGrid({ sheets: ["History", "'Summer Sale'", "''"].map((name) => ({ name, rows: [["x"]] })) })
+  assert.deepEqual(odd.sheets.map((s) => s.name), ["History 1", "Summer Sale", "Table 3"])
   assert.deepEqual(g.sheets[0].rows[0], ["Station", "5", ""])
 })
 
