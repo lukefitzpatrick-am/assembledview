@@ -25,13 +25,19 @@ describe("PlanStepHeading", () => {
   it("both pages head every step", () => {
     for (const rel of ["app/mediaplans/create/page.tsx", "app/mediaplans/mba/[mba_number]/edit/page.tsx"]) {
       const src = readFileSync(join(process.cwd(), rel), "utf8")
-      // S3 A2.1: Campaign setup's heading lives in the shared section.
-      const setup = readFileSync(join(process.cwd(), "app/mediaplans/_form/PlanCampaignSetup.tsx"), "utf8")
-      for (const step of PLAN_CAMPAIGN_STEPS) {
-        const owner = step.id === "campaign-setup" ? setup : src
-        expect(owner, `${rel} ${step.id}`).toContain(`<PlanStepHeading step="${step.id}"`)
+      // S3 A2: a shared section owns its heading; the page renders the section.
+      const shared: Record<string, string> = {
+        "campaign-setup": "PlanCampaignSetup",
+        "channel-allocation": "PlanChannelPicker",
       }
-      expect(src).toContain("<PlanCampaignSetup")
+      for (const step of PLAN_CAMPAIGN_STEPS) {
+        const component = shared[step.id]
+        const owner = component
+          ? readFileSync(join(process.cwd(), `app/mediaplans/_form/${component}.tsx`), "utf8")
+          : src
+        expect(owner, `${rel} ${step.id}`).toContain(`<PlanStepHeading step="${step.id}"`)
+        if (component) expect(src, `${rel} ${component}`).toContain(`<${component}`)
+      }
     }
   })
 })

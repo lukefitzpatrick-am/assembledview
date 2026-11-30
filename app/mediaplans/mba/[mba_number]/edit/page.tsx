@@ -15,12 +15,11 @@ import {
   type SetStateAction,
 } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { Controller, useWatch } from "react-hook-form"
+import { useWatch } from "react-hook-form"
 import { format } from "date-fns"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field } from "@/components/ui/field"
@@ -47,7 +46,6 @@ import { PlanWizardSaveMessages } from "@/components/mediaplans/PlanWizardSaveMe
 import { BilledMonthsChoiceHost } from "@/components/mediaplans/BilledMonthsChoiceDialog"
 import { PublisherGuardActions } from "@/components/mediaplans/PublisherGuardActions"
 import { useIsAdmin } from "@/contexts/AuthContext"
-import { MediaTypeChipRow } from "@/components/mediaplans/MediaTypeChipRow"
 import { PlanWizardBottomBar } from "@/components/mediaplans/PlanWizardBottomBar"
 import { formatAUD, formatMoney } from "@/lib/format/money"
 import {
@@ -110,6 +108,7 @@ import {
 import { persistPlanKpis } from "@/app/mediaplans/_form/planKpis"
 import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlanForm"
 import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
+import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
 import { SavingModal, type SaveStatusItem } from "@/components/ui/saving-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { MediaPlanLoadModal } from "@/components/mediaplans/MediaPlanLoadModal"
@@ -496,7 +495,6 @@ import {
 import { AVA_DOM_ACTIONS } from "@/app/mediaplans/_form/avaDomActions"
 import { downloadDraftDocument } from "@/app/mediaplans/_form/draftDocuments"
 import {
-  getMediaTypeAccentColor,
   MediaContainerSuspenseFallback,
   PLAN_CAMPAIGN_STEPS,
   PlanStepHeading,
@@ -712,9 +710,6 @@ const MEDIA_TYPE_KEYS = [
 ] as const;
 
 type MediaTypeKey = typeof MEDIA_TYPE_KEYS[number];
-
-// Create a type for the form field names
-type FormFieldName = keyof MediaPlanFormValues;
 
 type PageContext = {
   route: { pathname: string; clientSlug?: string; mbaSlug?: string };
@@ -9307,63 +9302,18 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
             />
 
             <section id="channel-allocation" className="scroll-mt-[18px] space-y-6">
-          <PlanStepHeading step="channel-allocation" description="Select channel families and build the active media line items in one continuous flow." />
-          <MediaTypeChipRow
-            chips={enabledSections.map((section) => ({
-              id: section.id,
-              label: section.label,
-              targetId: section.id,
-            }))}
-          >
-            <div className="grid min-h-0 w-full grid-cols-2 content-start gap-2 md:grid-cols-3">
-              {mediaTypes.map((medium) => {
-                const switchId = `media-type-${medium.name}`
-                const accentColor = getMediaTypeAccentColor(medium.name)
-                return (
-                  <div key={medium.name} className="flex items-center gap-3 rounded-card border border-border bg-card px-3 py-2 shadow-e0">
-                    <span
-                      className="h-8 w-1.5 shrink-0 rounded-pill"
-                      style={accentColor ? { backgroundColor: accentColor } : undefined}
-                      aria-hidden="true"
-                    />
-                    <Controller
-                      control={form.control}
-                      name={medium.name as FormFieldName}
-                      render={({ field }) => (
-                        <Switch
-                          id={switchId}
-                          className="shrink-0"
-                          checked={!!field.value}
-                          onCheckedChange={(checked) => {
-                            const next = Boolean(checked)
-                            if (next === Boolean(field.value)) return
-                            field.onChange(next)
-                            if (next && isPartialMBA) {
-                              toast({
-                                title: "New channel included in MBA",
-                                description:
-                                  "New channel added and included in the MBA — exclude it in MBA & billing if it's not approved yet.",
-                              })
-                            }
-                          }}
-                          onBlur={field.onBlur}
-                          disabled={field.disabled}
-                          ref={field.ref}
-                          aria-label={medium.label}
-                        />
-                      )}
-                    />
-                    <Label
-                      htmlFor={switchId}
-                      className="font-normal leading-snug min-w-0 flex-1 cursor-pointer"
-                    >
-                      {medium.label}
-                    </Label>
-                  </div>
-                )
-              })}
-            </div>
-          </MediaTypeChipRow>
+          <PlanChannelPicker
+            form={form}
+            channels={mediaTypes}
+            onChannelEnabled={() => {
+              if (!isPartialMBA) return
+              toast({
+                title: "New channel included in MBA",
+                description:
+                  "New channel added and included in the MBA — exclude it in MBA & billing if it's not approved yet.",
+              })
+            }}
+          />
 
             <section id="mba-billing" className="scroll-mt-[18px]">
           <PlanStepHeading step="mba-billing" description="Review draft investment totals, billing months, and KPI assumptions." />
