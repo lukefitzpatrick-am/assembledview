@@ -10,7 +10,8 @@ import { AVA_TOOL_NAMES } from "../summaries.js"
 import { HELPER_TOOLS, avaToolDefinitionsForPage, type AvaToolFlags } from "../pageToolOffer.js"
 import { isReadTool } from "../toolAccess.js"
 import { shapePacingAttention } from "../getPacingAttention.js"
-import { shapeDataQualityItems, type DqRow } from "../getMyDataQualityItems.js"
+import { shapeDataQualityItems } from "../getMyDataQualityItems.js"
+import type { DataQualityItem } from "@/lib/dataQuality/rules"
 import type { OverviewAttentionItem, OverviewPayload } from "@/lib/pacing/overview/types"
 
 const REGISTRY = AVA_TOOL_NAMES.map((name) => ({ name }))
@@ -74,26 +75,32 @@ test("shapePacingAttention keeps the Overview's order, cuts to the limit and nam
   ])
 })
 
-const row = (id: number, firstSeen: string, rule = "publish.no_publisher"): DqRow => ({
+const row = (id: number, firstSeen: string, rule = "publish.no_publisher", ownerEmail: string | null = null): DataQualityItem => ({
   id,
-  rule_key: rule,
-  mba_number: `golf0${id}`,
-  line_item_id: null,
-  client_name: "Golf",
+  ruleKey: rule,
+  mbaNumber: `golf0${id}`,
+  lineItemId: null,
+  clientId: 1,
+  clientName: "Golf",
   message: "m",
-  fix_label: "Open plan",
-  fix_href: `/mediaplans/mba/golf0${id}/edit`,
-  owner_email: null,
-  first_seen_at: firstSeen,
+  fixLabel: "Open plan",
+  fixHref: `/mediaplans/mba/golf0${id}/edit`,
+  ownerEmail,
+  ownerName: null,
+  firstSeenAt: firstSeen,
+  lastSeenAt: firstSeen,
 })
 
 test("shapeDataQualityItems: overdue first, oldest first, labels and evidence", () => {
   const now = new Date("2026-11-29T01:00:00Z")
   const rows = [row(1, "2026-11-28T00:00:00Z"), row(2, "2026-11-20T00:00:00Z", "relabel.drift"), row(3, "2026-11-24T00:00:00Z")]
-  const out = shapeDataQualityItems(rows, "sam@x", false, now)
+  const out = shapeDataQualityItems(rows, { owner: "all", overdueOnly: false }, now)
   assert.deepEqual(out.items.map((i) => [i.id, i.overdue]), [[2, true], [3, true], [1, false]])
   assert.equal(out.items[0].rule, "Relabel drift")
   assert.equal(out.items[2].owner, "unassigned")
   assert.deepEqual(out.evidence.map((e) => e.value), [3, 2])
-  assert.deepEqual(shapeDataQualityItems(rows, "sam@x", true, now).items.map((i) => i.id), [2, 3])
+  assert.deepEqual(shapeDataQualityItems(rows, { owner: "all", overdueOnly: true }, now).items.map((i) => i.id), [2, 3])
+  const mine = [row(4, "2026-11-28T00:00:00Z", "publish.no_publisher", "Sam@X"), ...rows]
+  assert.deepEqual(shapeDataQualityItems(mine, { owner: "sam@x", overdueOnly: false }, now).items.map((i) => i.id), [4])
+  assert.deepEqual(shapeDataQualityItems(mine, { owner: "unassigned", mba: "golf02", overdueOnly: false }, now).items.map((i) => i.id), [2])
 })
