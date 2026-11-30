@@ -1,5 +1,6 @@
 /**
- * Two-shape download: Vercel Blob (private get) vs Xano vault http(s) fetch.
+ * Stored plan files stream from the app's Blob store, only from their own
+ * plans/<mba>/ folder (L8). The old Xano vault fetch is gone (no live rows).
  * Requires Node 22+ module mocks.
  */
 import assert from "node:assert/strict"
@@ -53,7 +54,7 @@ test("servePlanFileAttachment — Vercel Blob url streams via getPrivateBlob", {
   }))
 
   const { servePlanFileAttachment } = await import("../servePlanFile.js")
-  const res = await servePlanFileAttachment(vercelBlobFile)
+  const res = await servePlanFileAttachment(vercelBlobFile, "glenda008")
   assert.equal(res.status, 200)
   assert.match(res.headers.get("Content-Disposition") ?? "", /Glendale_MBA_v6\.pdf/)
   assert.equal(getPrivateBlobMock.mock.calls.length, 1)
@@ -63,27 +64,27 @@ test("servePlanFileAttachment — Vercel Blob url streams via getPrivateBlob", {
   )
 })
 
-test("servePlanFileAttachment — Xano vault http(s) path uses fetch pass-through", { skip }, async () => {
+test("L8: a file outside the plan's own folder, or any other host, is 404 and never fetched", { skip }, async () => {
   getPrivateBlobMock.mock.resetCalls()
   const originalFetch = globalThis.fetch
-  const fetchMock = mock.fn(async (input: RequestInfo | URL) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
-    assert.equal(url, xanoVaultFile.path)
-    return new Response(Buffer.from("xano-bytes"), {
-      status: 200,
-      headers: { "Content-Type": "application/pdf" },
-    })
-  })
+  const fetchMock = mock.fn(async () => new Response("x"))
   globalThis.fetch = fetchMock as unknown as typeof fetch
   try {
     const { servePlanFileAttachment } = await import("../servePlanFile.js")
-    const res = await servePlanFileAttachment(xanoVaultFile)
-    assert.equal(res.status, 200)
-    assert.match(res.headers.get("Content-Disposition") ?? "", /Glendale_MBA_v6\.pdf/)
+    for (const file of [
+      xanoVaultFile,
+      { ...vercelBlobFile, pathname: "plans/other001/v1/mba_pdf/x.pdf" },
+      { ...vercelBlobFile, pathname: "finance-periods/2026-10/sheet.xlsx" },
+      { ...vercelBlobFile, pathname: "plans/glenda008/../other001/x.pdf" },
+      { ...vercelBlobFile, pathname: "", url: "https://evil.example/plans/glenda008/v6/mba_pdf/x.pdf" },
+    ]) {
+      const res = await servePlanFileAttachment(file, "glenda008")
+      assert.equal(res.status, 404)
+    }
+    // The wrong MBA for an otherwise valid file.
+    assert.equal((await servePlanFileAttachment(vercelBlobFile, "other001")).status, 404)
     assert.equal(getPrivateBlobMock.mock.calls.length, 0)
-    assert.equal(fetchMock.mock.calls.length, 1)
-    const body = Buffer.from(await res.arrayBuffer())
-    assert.equal(body.toString(), "xano-bytes")
+    assert.equal(fetchMock.mock.calls.length, 0)
   } finally {
     globalThis.fetch = originalFetch
   }

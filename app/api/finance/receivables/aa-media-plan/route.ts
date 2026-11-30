@@ -29,5 +29,5 @@ export async function GET(request: NextRequest) {
     )
   }
 
-  return servePlanFileAttachment(resolved.file)
+  return servePlanFileAttachment(resolved.file, String(mbaRaw ?? "").trim())
 }

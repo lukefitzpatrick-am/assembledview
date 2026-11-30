@@ -83,10 +83,17 @@ export function isCreativeBlobForMba(
 ): boolean {
   const mba = typeof mbaNumber === "string" ? mbaNumber.trim() : ""
   if (!mba || mba.includes("/") || mba.includes("\\") || mba === "." || mba === "..") return false
+  return isBlobInFolder(row, creativePathPrefix(mba))
+}
 
+/**
+ * True when both the stored pathname and the URL the server will fetch point at
+ * the same file inside `prefix` (which ends with "/") on the app's store.
+ */
+export function isBlobInFolder(row: { blob_url: string; blob_pathname: string }, prefix: string): boolean {
+  if (!prefix.endsWith("/") || hasDotSegment(prefix)) return false
   const pathname = typeof row.blob_pathname === "string" ? row.blob_pathname : ""
   const blobUrl = typeof row.blob_url === "string" ? row.blob_url : ""
-  const prefix = creativePathPrefix(mba)
   if (!pathname.startsWith(prefix) || pathname.length === prefix.length) return false
   if (pathname.includes("\\") || hasDotSegment(pathname)) return false
 

@@ -77,7 +77,7 @@ export async function GET(
       )
     }
 
-    const served = await servePlanFileAttachment(file)
+    const served = await servePlanFileAttachment(file, version.mbaNumber)
     const audience = exportAudienceFor(access)
     if (
       audience === "internal" ||

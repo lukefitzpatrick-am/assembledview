@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { isBlobInFolder } from "@/lib/creative/blobOwnership"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { parsePlanFileJson } from "@/lib/docs/planVersionFiles"
 
@@ -12,12 +13,11 @@ function asRecord(file: unknown): Record<string, unknown> | null {
   return file as Record<string, unknown>
 }
 
-function isVercelBlobUrl(url: string): boolean {
+function pathOfUrl(url: string): string {
   try {
-    const host = new URL(url).hostname.toLowerCase()
-    return host.endsWith("vercel-storage.com") || host.endsWith("blob.vercel-storage.com")
+    return decodeURIComponent(new URL(url).pathname).replace(/^\//, "")
   } catch {
-    return false
+    return ""
   }
 }
 
@@ -34,55 +34,47 @@ function mimeFromFile(file: unknown, filename: string): string {
 
 /**
  * Stream a stored plan document as an attachment. Never generates. Never
- * redirects the browser at the blob URL.
+ * redirects the browser at the blob URL. Only a file in the plan's own
+ * `plans/<mba>/` folder on the app's Blob store is read (L8); nothing is
+ * fetched from any other host.
  */
-export async function servePlanFileAttachment(file: unknown): Promise<NextResponse> {
+export async function servePlanFileAttachment(file: unknown, mbaNumber: string): Promise<NextResponse> {
+  const notSaved = () =>
+    NextResponse.json({ error: "No stored document for this version", code: "NOT_SAVED" }, { status: 404 })
+
   const parsed = parsePlanFileJson(file, "attachment")
-  if (!parsed) {
-    return NextResponse.json(
-      { error: "No stored document for this version", code: "NOT_SAVED" },
-      { status: 404 },
-    )
-  }
+  if (!parsed) return notSaved()
+
+  const mba = String(mbaNumber ?? "").trim()
+  if (!mba || mba.includes("/")) return notSaved()
+  const prefix = `plans/${mba}/`
 
   const obj = asRecord(file)
   const pathname =
     typeof obj?.pathname === "string" && obj.pathname.trim() && !obj.pathname.trim().startsWith("http")
       ? obj.pathname.trim()
       : null
-  const blobTarget =
-    pathname ?? (isVercelBlobUrl(parsed.url) ? parsed.url : null)
+  const blobTarget = pathname
+    ? isBlobInFolder({ blob_pathname: pathname, blob_url: pathname }, prefix)
+      ? pathname
+      : null
+    : isBlobInFolder({ blob_pathname: pathOfUrl(parsed.url), blob_url: parsed.url }, prefix)
+      ? parsed.url
+      : null
+  if (!blobTarget) return notSaved()
 
   const filename = escapeDispositionFilename(parsed.filename)
-  const contentType = mimeFromFile(file, parsed.filename)
   const headers: Record<string, string> = {
-    "Content-Type": contentType,
+    "Content-Type": mimeFromFile(file, parsed.filename),
     "Content-Disposition": `attachment; filename="${filename}"`,
+    "X-Content-Type-Options": "nosniff",
   }
 
-  if (blobTarget) {
-    const blobResult = await getPrivateBlob(blobTarget)
-    if (!blobResult || blobResult.statusCode !== 200 || !blobResult.stream) {
-      return NextResponse.json(
-        { error: "No stored document for this version", code: "NOT_SAVED" },
-        { status: 404 },
-      )
-    }
-    const size = blobResult.blob.size
-    if (typeof size === "number" && Number.isFinite(size) && size >= 0) {
-      headers["Content-Length"] = String(size)
-    }
-    return new NextResponse(blobResult.stream, { status: 200, headers })
+  const blobResult = await getPrivateBlob(blobTarget)
+  if (!blobResult || blobResult.statusCode !== 200 || !blobResult.stream) return notSaved()
+  const size = blobResult.blob.size
+  if (typeof size === "number" && Number.isFinite(size) && size >= 0) {
+    headers["Content-Length"] = String(size)
   }
-
-  const upstream = await fetch(parsed.url)
-  if (!upstream.ok) {
-    return NextResponse.json(
-      { error: "No stored document for this version", code: "NOT_SAVED" },
-      { status: 404 },
-    )
-  }
-  const buffer = await upstream.arrayBuffer()
-  headers["Content-Length"] = String(buffer.byteLength)
-  return new NextResponse(buffer, { status: 200, headers })
+  return new NextResponse(blobResult.stream, { status: 200, headers })
 }
