@@ -37,6 +37,7 @@ import { buildSearchSection } from "./channels/searchAdapter"
 import { buildSocialMetaSection } from "./channels/socialMetaAdapter"
 import { buildSocialTiktokSection } from "./channels/socialTiktokAdapter"
 import { buildSocialRedditSection } from "./channels/socialRedditAdapter"
+import { buildSocialPinterestSection } from "./channels/socialPinterestAdapter"
 import { buildAssumedSpendSection } from "./channels/assumedSpendAdapter"
 import { buildPlanOnlyRemainderSection } from "./channels/planOnlyAdapter"
 import type { ChannelSectionData } from "./channels/types"
@@ -53,7 +54,10 @@ import {
   cleanPacingLineItemId,
   extractPacingLineItemIdFromItem,
 } from "@/lib/pacing/delivery/lineItemIds"
-import { partitionRedditDeliveryLines } from "@/lib/delivery/social/partitionRedditDeliveryLines"
+import {
+  partitionPinterestDeliveryLines,
+  partitionRedditDeliveryLines,
+} from "@/lib/delivery/social/partitionRedditDeliveryLines"
 import { partitionProgOohDeliveryLines } from "@/lib/delivery/programmatic/partitionProgOohDeliveryLines"
 import {
   deliverySourceLookupKey,
@@ -117,6 +121,7 @@ type DeliveryBodyProps = {
   metaItems: SocialLineItem[]
   tiktokItems: SocialLineItem[]
   redditItems: SocialLineItem[]
+  pinterestItems: SocialLineItem[]
   searchLineItems: unknown[]
   includeSearch: boolean
   progDisplayLineItems: unknown[]
@@ -165,6 +170,7 @@ function CampaignDeliveryBody({
   metaItems,
   tiktokItems,
   redditItems,
+  pinterestItems,
   searchLineItems,
   includeSearch,
   progDisplayLineItems,
@@ -287,6 +293,11 @@ function CampaignDeliveryBody({
       )
     }
 
+    const { live: pinterestLive, awaiting: pinterestAwaiting } = partitionPinterestDeliveryLines(
+      pinterestItems,
+      rows,
+    )
+
     const { live: redditLive, awaiting: redditAwaiting } = partitionRedditDeliveryLines(
       redditItems,
       rows,
@@ -295,6 +306,28 @@ function CampaignDeliveryBody({
       out.push(
         buildSocialRedditSection({
           lineItems: redditLive,
+          snowflakeRows: rows,
+          campaignStart,
+          campaignEnd,
+          mbaNumber,
+          kpiVersionNumber,
+          kpiTargets,
+          lineItemTargets,
+          filterRange,
+          brandColour,
+          lastSyncedAt,
+          isAdmin,
+          feePctsByVersionId,
+          estimateVersionId,
+          reportedSpendByLineDate,
+        }),
+      )
+    }
+
+    if (pinterestLive.length > 0) {
+      out.push(
+        buildSocialPinterestSection({
+          lineItems: pinterestLive,
           snowflakeRows: rows,
           campaignStart,
           campaignEnd,
@@ -510,7 +543,7 @@ function CampaignDeliveryBody({
     if (assumed) out.push(assumed)
 
     const remainder = buildPlanOnlyRemainderSection({
-      lineItems: [...remainderItems, ...redditAwaiting, ...oohAwaiting],
+      lineItems: [...remainderItems, ...redditAwaiting, ...pinterestAwaiting, ...oohAwaiting],
       campaignStart,
       campaignEnd,
       lastSyncedAt,
@@ -535,6 +568,7 @@ function CampaignDeliveryBody({
     metaItems,
     tiktokItems,
     redditItems,
+    pinterestItems,
     includeSearch,
     progDisplayLineItems,
     progVideoLineItems,
@@ -750,22 +784,25 @@ export function CampaignDeliverySection({
 }: CampaignDeliverySectionProps) {
   const pacingWindow = useMemo(() => getPacingWindow(campaignStart, campaignEnd), [campaignStart, campaignEnd])
 
-  const { metaItems, tiktokItems, redditItems, remainderSocialItems } = useMemo(() => {
+  const { metaItems, tiktokItems, redditItems, pinterestItems, remainderSocialItems } = useMemo(() => {
     const meta: SocialLineItem[] = []
     const tiktok: SocialLineItem[] = []
     const reddit: SocialLineItem[] = []
+    const pinterest: SocialLineItem[] = []
     const remainder: SocialLineItem[] = []
     for (const item of socialLineItems) {
       const p = classifySocialPacingPlatform(item as Record<string, unknown>)
       if (p === "meta") meta.push(item)
       else if (p === "tiktok") tiktok.push(item)
       else if (p === "reddit") reddit.push(item)
+      else if (p === "pinterest") pinterest.push(item)
       else remainder.push(item)
     }
     return {
       metaItems: meta,
       tiktokItems: tiktok,
       redditItems: reddit,
+      pinterestItems: pinterest,
       remainderSocialItems: remainder,
     }
   }, [socialLineItems])
@@ -817,6 +854,11 @@ export function CampaignDeliverySection({
     const ids = redditItems.map(extractPacingLineItemIdFromItem).filter(filterByPacingSet) as string[]
     return Array.from(new Set(ids)).sort()
   }, [redditItems, filterByPacingSet])
+
+  const pinterestLineItemIds = useMemo(() => {
+    const ids = pinterestItems.map(extractPacingLineItemIdFromItem).filter(filterByPacingSet) as string[]
+    return Array.from(new Set(ids)).sort()
+  }, [pinterestItems, filterByPacingSet])
 
   const progDisplayLineItemIds = useMemo(() => {
     const ids = (progDisplayLineItems ?? [])
@@ -874,6 +916,7 @@ export function CampaignDeliverySection({
       metaLineItemIds={metaLineItemIds}
       tiktokLineItemIds={tiktokLineItemIds}
       redditLineItemIds={redditLineItemIds}
+      pinterestLineItemIds={pinterestLineItemIds}
       progDisplayLineItemIds={progDisplayLineItemIds}
       progVideoLineItemIds={progVideoLineItemIds}
       progOohLineItemIds={progOohLineItemIds}
@@ -901,6 +944,7 @@ export function CampaignDeliverySection({
           metaItems={metaItems}
           tiktokItems={tiktokItems}
           redditItems={redditItems}
+          pinterestItems={pinterestItems}
           searchLineItems={searchLineItems}
           includeSearch={includeSearch}
           progDisplayLineItems={progDisplayLineItems}

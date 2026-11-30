@@ -121,6 +121,7 @@ type Family =
   | "social-meta"
   | "social-tiktok"
   | "social-reddit"
+  | "social-pinterest"
   | "search"
   | "programmatic-display"
   | "programmatic-video"
@@ -219,6 +220,8 @@ function groupLabel(family: Family, publisherKey: string | null): string {
       return "Social · TikTok"
     case "social-reddit":
       return "Social · Reddit"
+    case "social-pinterest":
+      return "Social · Pinterest"
     case "search":
       return "Search"
     case "programmatic-display":
@@ -250,6 +253,7 @@ function coverageColour(key: ChannelKey): string {
     case "social-meta":
     case "social-tiktok":
     case "social-reddit":
+    case "social-pinterest":
     case "plan-only":
       return getMediaColor("socialmedia")
     case "search":
@@ -653,6 +657,8 @@ function collectCoverageGroups(input: ChannelCoverageInput): Map<string, Acc> {
       addLine(groups, { item, family: "social-tiktok", hasSource: true })
     } else if (platform === "reddit") {
       addLine(groups, { item, family: "social-reddit", hasSource: true })
+    } else if (platform === "pinterest") {
+      addLine(groups, { item, family: "social-pinterest", hasSource: true })
     } else {
       addLine(groups, { item, family: "no-source", hasSource: false })
     }

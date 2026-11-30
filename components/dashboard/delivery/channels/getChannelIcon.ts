@@ -1,4 +1,4 @@
-import { AudioLines, Facebook, Gauge, MapPin, MessagesSquare, MonitorPlay, Music2, Radio, Search, Tv, Video } from "lucide-react"
+import { AudioLines, Facebook, Gauge, MapPin, MessagesSquare, MonitorPlay, Music2, Pin, Radio, Search, Tv, Video } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import type { ChannelKey } from "./types"
 
@@ -10,6 +10,8 @@ export function getChannelIcon(key: ChannelKey): LucideIcon {
       return Music2
     case "social-reddit":
       return MessagesSquare
+    case "social-pinterest":
+      return Pin
     case "search":
       return Search
     case "programmatic-display":

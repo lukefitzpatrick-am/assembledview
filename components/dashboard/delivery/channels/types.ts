@@ -8,12 +8,13 @@ import type { LineItemBlockProps } from "../shared/LineItemBlock"
  * `digital-display` | `digital-video` | `digital-audio` | `bvod` are Direct
  * Booked Digital (CM360 counts; spend is estimated from the plan rate). `plan-only` is classified plan
  * lines with no live delivery adapter yet (unclassified social, unmapped
- * programmatic, Reddit with no SOCIAL_PACING_FACT rows).
+ * programmatic, Reddit or Pinterest with no SOCIAL_PACING_FACT rows).
  */
 export type ChannelKey =
   | "social-meta"
   | "social-tiktok"
   | "social-reddit"
+  | "social-pinterest"
   | "search"
   | "programmatic-display"
   | "programmatic-video"

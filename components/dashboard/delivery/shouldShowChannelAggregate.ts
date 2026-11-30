@@ -13,6 +13,7 @@ export const ROLLUP_SAFE_CHANNEL_KEYS: Set<ChannelKey> = new Set([
   "social-meta",
   "social-tiktok",
   "social-reddit",
+  "social-pinterest",
   "digital-display",
   "digital-video",
   "digital-audio",
