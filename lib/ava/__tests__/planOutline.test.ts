@@ -83,6 +83,15 @@ test("fill: dates, toggles, one target per channel, budget in dollars", () => {
   assert.equal(withBudget.budgetDollars, 145000)
 })
 
+test("fill: a channel the form lacks drops its line and the campaign budget", () => {
+  const r = checkPlanOutline({ ...CURATIF, lines: CURATIF.lines.slice(0, 2) }, "Curatif")
+  assert.ok(r.ok && r.outline.campaignBudgetCents === 14_000_000)
+  const fill = planOutlineFill({ ...r.outline, clientId: 12 }, new Set(["mp_search"]))
+  assert.deepEqual(fill.toggles, ["mp_search"])
+  assert.deepEqual(fill.targets.map((t) => [t.mp_key, t.pct]), [["mp_search", 100]])
+  assert.equal(fill.budgetDollars, null)
+})
+
 const REGISTRY = AVA_TOOL_NAMES.map((name) => ({ name }))
 const offered = (flags: AvaToolFlags, pathname: string, scope = {}) =>
   avaToolDefinitionsForPage(REGISTRY, { route: { pathname } } as never, flags, scope).map((t): string => t.name)
@@ -95,4 +104,6 @@ test("draft_plan_outline: create page and switch only, a write tag, never tainte
   assert.ok(!offered(ON, "/mediaplans/mba/abc01/edit").includes("draft_plan_outline"))
   assert.ok(!offered(ON, "/pacing").includes("draft_plan_outline"))
   assert.ok(!offered(ON, "/mediaplans/create", { tainted: true }).includes("draft_plan_outline"))
+  assert.ok(!offered(ON, "/mediaplans/create", { routeUnknown: true }).includes("draft_plan_outline"))
+  assert.ok(!offered(ON, "/mediaplans/create", { clientRoute: "/tasks" }).includes("draft_plan_outline"))
 })

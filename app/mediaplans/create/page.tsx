@@ -10,6 +10,7 @@ import {
   useCallback,
   useMemo,
   useRef,
+  useLayoutEffect,
   type ComponentType,
   type Dispatch,
   type LazyExoticComponent,
@@ -3355,9 +3356,13 @@ function CreateMediaPlan() {
   }
 
   // R7: the same setters as the planner prefill below. Lines are left to the person.
-  applyPlanOutlineRef.current = (outline: AvaPlanOutline): string => {
+  // One fill, on an untouched form only: it never overwrites the person's work or an earlier fill.
+  const applyPlanOutline = (outline: AvaPlanOutline): string => {
     if (mediaPlanIdRef.current != null) {
       throw new Error("This plan is already saved, so its client is fixed. Start a new plan to use the outline.")
+    }
+    if (hasUnsavedChanges || selectedClientId || targetsFromOutline) {
+      throw new Error("This form already has changes. Start a new plan to fill it from the outline.")
     }
     const fill = planOutlineFill(outline, new Set(mediaTypes.map((m) => m.name)))
     if (!clients.some((c) => c.id.toString() === fill.clientId)) {
@@ -3377,6 +3382,9 @@ function CreateMediaPlan() {
     markUnsavedChanges()
     return `Filled the client, dates${fill.budgetDollars != null ? ", campaign budget" : ""} and ${fill.toggles.length} channel${fill.toggles.length === 1 ? "" : "s"}. Build the lines from the targets, then press Save draft.`
   }
+  useLayoutEffect(() => {
+    applyPlanOutlineRef.current = applyPlanOutline
+  })
 
   // Planning handoff: ?audienceId=&clientId=&campaignName=&start=&end= — once, while pristine only.
   useEffect(() => {

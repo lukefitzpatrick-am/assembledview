@@ -710,14 +710,17 @@ export function ChatWidget({
   }
 
   // R7: the person's Fill form press sets the create form through the page's own setters.
+  const fillingRef = useRef(false)
   async function fillFromOutline(messageIdx: number) {
     const outline = messages[messageIdx]?.planOutline
-    if (!outline || messages[messageIdx]?.actionState !== "open") return
+    // A ref, not state: a double click must not fill twice before the re-render.
+    if (!outline || messages[messageIdx]?.actionState !== "open" || fillingRef.current) return
     const apply = getAssistantContext()?.actions?.applyPlanOutline
     if (typeof apply !== "function") {
       appendAssistantNote("Open Create a media plan to fill the form from this outline.")
       return
     }
+    fillingRef.current = true
     setActionState(messageIdx, "working")
     try {
       appendAssistantNote(await apply(outline))
@@ -725,6 +728,8 @@ export function ChatWidget({
     } catch (error) {
       setActionState(messageIdx, "open")
       appendAssistantNote(`I couldn't fill the form: ${error instanceof Error ? error.message : "unknown error"}`)
+    } finally {
+      fillingRef.current = false
     }
   }
 

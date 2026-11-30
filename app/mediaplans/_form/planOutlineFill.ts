@@ -33,7 +33,9 @@ export function planOutlineFill(outline: AvaPlanOutline, knownKeys: ReadonlySet<
     campaignName: outline.campaignName,
     start,
     end,
-    budgetDollars: outline.campaignBudgetCents == null ? null : fromCents(outline.campaignBudgetCents),
+    // A channel this form lacks drops its line, so its money must not stay in the budget.
+    budgetDollars:
+      outline.campaignBudgetCents == null || lines.length !== outline.lines.length ? null : fromCents(outline.campaignBudgetCents),
     toggles: [...new Set(lines.map((l) => l.mpKey))],
     targets: [...byKey].map(([mp_key, cents]) => ({ mp_key, dollars: fromCents(cents), pct: sum > 0 ? (cents / sum) * 100 : 0 })),
   }
