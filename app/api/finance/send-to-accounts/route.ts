@@ -7,6 +7,7 @@ import { filterApprovedReceivablesForExport } from "@/lib/finance/approvedReceiv
 import { buildReceivablesWorkbookBuffer } from "@/lib/finance/exportFinanceHub"
 import { buildInvoiceLinesCsv } from "@/lib/finance/invoiceLinesCsv"
 import { loadAccountsPack } from "@/lib/finance/loadAccountsPack"
+import { isFeatureOn } from "@/lib/features/server"
 import { sendAccountsPackEmail } from "@/lib/finance/sendAccountsPackMail"
 import { storeAccountsPackBlobs } from "@/lib/finance/storeAccountsPack"
 import {
@@ -114,6 +115,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: loaded.error }, { status: loaded.status })
     }
     const editedByName = currentUser.name ?? currentUser.email ?? String(currentUser.id)
+    const splitByTargeting = await isFeatureOn("invoice_lines_by_targeting")
     const result = await runSendToAccounts({
       fy,
       month,
@@ -123,8 +125,9 @@ export async function POST(request: NextRequest) {
         accountsEmail: process.env.ACCOUNTS_NOTIFY_EMAIL,
         financeEmail: process.env.FINANCE_NOTIFY_EMAIL,
         buildWorkbook: async () =>
-          buildReceivablesWorkbookBuffer(loaded.records, loaded.metaByClientId),
-        buildCsv: () => buildInvoiceLinesCsv(filterApprovedReceivablesForExport(loaded.records)),
+          buildReceivablesWorkbookBuffer(loaded.records, loaded.metaByClientId, { splitByTargeting }),
+        buildCsv: () =>
+          buildInvoiceLinesCsv(filterApprovedReceivablesForExport(loaded.records), { splitByTargeting }),
         store: storeAccountsPackBlobs,
         sendEmail: sendAccountsPackEmail,
         commit: async (commit) => {

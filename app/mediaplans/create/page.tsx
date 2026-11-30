@@ -15,9 +15,7 @@ import {
   type LazyExoticComponent,
   type SetStateAction,
 } from "react"
-import { Controller, useForm, useWatch, type Control } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import * as z from "zod"
+import { Controller, useWatch, type Control } from "react-hook-form"
 import { format } from "date-fns"
 import {
   AlertDialog,
@@ -51,7 +49,6 @@ import {
   isCampaignBudgetOverspend,
   totalInvestmentAllocatedFromMbaScope,
 } from "@/lib/mediaplan/campaignBudgetRemaining"
-import { defaultCampaignDateRange } from "@/lib/mediaplan/campaignDatePresets"
 import { ChevronsUpDown, Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatMoney } from "@/lib/format/money"
@@ -291,7 +288,6 @@ import {
 } from "@/lib/mediaplan/missingBurstDatesGate"
 import {
   END_BEFORE_START_MESSAGE,
-  campaignDateOrderSuperRefine,
   lineGroupsHaveEndBeforeStart,
 } from "@/lib/mediaplan/dateOrder"
 import { useCampaignDateOrderError } from "@/lib/mediaplan/useCampaignDateOrderError"
@@ -397,73 +393,14 @@ import {
   billingKeyForRemovedLineKey,
 } from "@/app/mediaplans/_form/savePlanResponse"
 import { persistPlanKpis, planKpiMediaPairs } from "@/app/mediaplans/_form/planKpis"
+import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlanForm"
 import type { SeedLineFeesMediaConfig } from "@/lib/billing/seedLineFees"
 import { clientFeatureOn } from "@/lib/features/client"
 import type { ClientFeeField } from "@/lib/finance/clientFeeChannels"
 import { planClientFeeState, useClientFeesOnPlanStart } from "@/app/mediaplans/_form/clientFees"
 
 
-const mediaPlanSchema = z.object({
-  mp_client_name: z.string().min(1, "Client name is required"),
-  mp_campaignstatus: z.string().min(1, "Campaign status is required"),
-  mp_campaignname: z.string().min(1, "Campaign name is required"),
-  mp_campaigndates_start: z.date(),
-  mp_campaigndates_end: z.date(),
-  mp_brand: z.string(),
-  mp_clientcontact: z.string().min(1, "Client contact is required"),
-  mp_ponumber: z.string(),
-  mp_campaignbudget: z.number(),
-  mbaidentifier: z.string(),
-  mba_number: z.string(),
-  mp_plannumber: z.string(),
-  mp_television: z.boolean(),
-  mp_radio: z.boolean(),
-  /**
-   * mp_production — MBA contains production line item(s).
-   * Controls production section visibility and presence-dependent calculations.
-   * Independent of mp_fixedfee.
-   */
-  mp_production: z.boolean(),
-  mp_newspaper: z.boolean(),
-  mp_magazines: z.boolean(),
-  mp_ooh: z.boolean(),
-  mp_cinema: z.boolean(),
-  mp_digidisplay: z.boolean(),
-  mp_digiaudio: z.boolean(),
-  mp_digivideo: z.boolean(),
-  mp_bvod: z.boolean(),
-  mp_integration: z.boolean(),
-  mp_search: z.boolean(),
-  mp_socialmedia: z.boolean(),
-  mp_progdisplay: z.boolean(),
-  mp_progvideo: z.boolean(),
-  mp_progbvod: z.boolean(),
-  mp_progaudio: z.boolean(),
-  mp_progooh: z.boolean(),
-  mp_influencers: z.boolean(),
-  /**
-   * mp_fixedfee — Client billed on fixed-fee structure (maps to `fixed_fee` on save).
-   * Independent of mp_production.
-   */
-  mp_fixedfee: z.boolean(),
-  billingSchedule: z.array(z.record(z.string(), z.string())).optional(),
-  lineItems: z.array(
-    z.object({
-      bursts: z.array(
-        z.object({
-          startDate: z.string(),
-          endDate: z.string(),
-          budget: z.string(),
-          clientPaysForMedia: z.boolean(),
-          feePercentage: z.number(),
-          budgetIncludesFees: z.boolean(),
-        })
-      ),
-    })
-  ),
-}).superRefine(campaignDateOrderSuperRefine)
-
-type MediaPlanFormValues = z.infer<typeof mediaPlanSchema>
+type MediaPlanFormValues = PlanFormValues
 
 type PageContext = {
   route: { pathname: string; clientSlug?: string; mbaSlug?: string };
@@ -861,27 +798,7 @@ function CreateMediaPlan() {
   const kpiRowsRef = useRef<ResolvedKPIRow[]>([])
   const [kpiHostSaving, setKpiHostSaving] = useState(false)
 
-  const form = useForm<MediaPlanFormValues>({
-    resolver: zodResolver(mediaPlanSchema),
-    defaultValues: {
-      mp_client_name: "",
-      mp_campaignstatus: "",
-      mp_campaignname: "",
-      mp_campaigndates_start: defaultCampaignDateRange().start,
-      mp_campaigndates_end: defaultCampaignDateRange().end,
-      mp_brand: "",
-      mp_clientcontact: "",
-      mp_ponumber: "",
-      mp_campaignbudget: 0,
-      mbaidentifier: "",
-      mba_number: "",
-      mp_plannumber: "1",
-      ...Object.fromEntries(CREATE_MEDIA_TOGGLE_KEYS.map((k) => [k, false])),
-      mp_production: false,
-      mp_fixedfee: false,
-      billingSchedule: [],
-    },
-  })
+  const { form, showHeaderIssues } = usePlanForm("create")
 
   // VC Stage 1 — create has no published tip mid-session (first save publishes then navigates).
   // Download/docs use published_at on edit; create has nothing to gate mid-session.
@@ -4576,6 +4493,8 @@ const handleSaveAll = async (opts?: {
   }) => {
   // B7 review finding 1: every save route (Save, publish, save and exit, save
   // and download, the AA re-run, the unsaved-changes dialog) comes through here.
+  // C-354: header messages show under their fields; the checks below decide the save.
+  void showHeaderIssues()
   const saveStop = planSavePreflight({
     mode: "create",
     clientsBlocked: saveBlockedByClientsError,

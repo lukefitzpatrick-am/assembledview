@@ -82,8 +82,10 @@ function spendCard(assumed: number, media: number, window: PacingWindow): Progre
   }
 }
 
-function mediaCard(media: number, progress: number): ProgressCardProps {
+/** Fills to assumed-to-date ÷ delivery media, so a part-run flight never shows a full bar. */
+function mediaCard(media: number, assumed: number): ProgressCardProps {
   const text = formatMoney(media, { decimals: 0 })
+  const progress = media > 0 ? Math.max(0, Math.min(1, assumed / media)) : 0
   return {
     title: "Delivery media",
     value: text,
@@ -236,7 +238,7 @@ export function buildAssumedSpendLines(input: AssumedSpendInput): {
           name: label,
           fullName: full,
           platform: String(line.record.platform ?? line.record.publisher ?? "").trim() || undefined,
-          progressCards: [card, mediaCard(line.media, card.progress)] as [
+          progressCards: [card, mediaCard(line.media, line.assumed)] as [
             ProgressCardProps,
             ProgressCardProps,
           ],
@@ -274,7 +276,7 @@ export function buildAssumedSpendSection(input: AssumedSpendInput): ChannelSecti
     mediaTypeColour: channelMediaTypeColour(input.key),
     aggregate: {
       summaryChips: [{ label: ASSUMED_SPEND_LABEL, value: formatMoney(assumedTotal, { decimals: 0 }) }],
-      progressCards: [spend, mediaCard(mediaTotal, spend.progress)],
+      progressCards: [spend, mediaCard(mediaTotal, assumedTotal)],
       kpiBand: { tiles: [] },
       chart: {
         daily: [] as Array<Record<string, string | number>>,

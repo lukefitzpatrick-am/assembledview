@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 
-import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
+import { requireRole } from "@/lib/requireRole"
 import {
   CampaignStatusWriteError,
   writeCampaignStatus,
@@ -25,8 +25,9 @@ export async function PATCH(
     const mba_number = parseMbaNumber(rawMbaNumber)
     if (!mba_number) return invalidMbaNumberResponse()
 
-    const access = await checkClientMbaAccess(request, mba_number)
-    if (!access.ok) return access.response
+    // SEC-B (C-450): staff only, like the sibling plan PATCH (C-302).
+    const gate = await requireRole(request, ["admin"])
+    if ("response" in gate) return gate.response
 
     const parsed = patchBodySchema.safeParse(await request.json().catch(() => null))
     if (!parsed.success) {

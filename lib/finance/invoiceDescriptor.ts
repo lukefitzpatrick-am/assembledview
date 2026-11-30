@@ -111,6 +111,17 @@ export function invoiceDescriptorLabel(supplier: string, detail: string): string
   return supplier || detail
 }
 
+/**
+ * C-446: the line's targeting (`attrs.creative_targeting`) for the platform and
+ * bid strategy channels, so lines that share a platform and bid strategy can
+ * keep their own invoice row (switch `invoice_lines_by_targeting`). "" for
+ * other channels or when the line has none.
+ */
+export function invoiceDescriptorTargeting(input: InvoiceDescriptorInput): string {
+  if (INVOICE_DESCRIPTOR_RULES[input.mediaKey] !== PLATFORM_BID) return ""
+  return clean(input.attrs?.creative_targeting) || clean(input.attrs?.creativeTargeting)
+}
+
 /** Descriptor for one plan line. Null when the media key has no rule (production, unknown). */
 export function invoiceDescriptor(input: InvoiceDescriptorInput): InvoiceDescriptor | null {
   const rule = INVOICE_DESCRIPTOR_RULES[input.mediaKey]

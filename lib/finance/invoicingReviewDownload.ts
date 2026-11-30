@@ -11,6 +11,7 @@
 
 import { buildReceivablesWorkbookBytes } from "@/lib/finance/exportFinanceHub"
 import { buildInvoiceLinesCsv } from "@/lib/finance/invoiceLinesCsv"
+import { clientFeatureOn } from "@/lib/features/client"
 import {
   loadFinanceExcelClientMeta,
   type FinanceExcelClientMetaLoad,
@@ -28,8 +29,13 @@ export function invoicingReviewFileStem(range: { from: string; to: string }): st
   return `Clients_billing_${range.from}_${range.to}`
 }
 
+/** C-446: switch `invoice_lines_by_targeting`, read in the browser like the accounts pack reads it on the server. */
+function splitByTargeting(): boolean {
+  return clientFeatureOn("invoice_lines_by_targeting")
+}
+
 export function buildInvoicingReviewCsv(records: BillingRecord[]): string {
-  return buildInvoiceLinesCsv(records)
+  return buildInvoiceLinesCsv(records, { splitByTargeting: splitByTargeting() })
 }
 
 /**
@@ -71,7 +77,10 @@ export async function downloadInvoicingReviewWorkbook(
 ): Promise<{ missingLegalBusinessNames: Array<{ clientId: number; displayName: string }> }> {
   const load = deps.loadClientMeta ?? loadFinanceExcelClientMeta
   const { metaByClientId, missingLegalBusinessNames } = await load()
-  const bytes = await buildReceivablesWorkbookBytes(records, metaByClientId, { review: true })
+  const bytes = await buildReceivablesWorkbookBytes(records, metaByClientId, {
+    review: true,
+    splitByTargeting: splitByTargeting(),
+  })
   deps.save(new Blob([bytes], { type: XLSX_TYPE }), `${invoicingReviewFileStem(range)}.xlsx`)
   const shownClientIds = new Set(records.map((r) => Number(r.clients_id)))
   return {

@@ -8,6 +8,9 @@ import { RECORD_XERO_STATUS_SQL } from "@/lib/finance/revisions/loadRevisionCont
  * that client (`clients_id`) has a billing record in that month. None or
  * several: it stays with no MBA. A `xero:` row an app record matches is left
  * alone: the app record already carries its MBA, so it never counts twice.
+ * Nor is a row attributed while that client has a record in that month that
+ * is sent or billed but not yet matched: that record already counts as billed
+ * and may be this very invoice, so attributing could count it twice.
  * The CTE shadows `finance_billing_records` for the rest of the query, so a
  * caller's scope on `mba_number` sees the attributed MBA. Inside it the name
  * is still the table (a non-recursive CTE cannot see itself). It carries only
@@ -26,6 +29,14 @@ const ATTRIBUTED_RECORDS_CTE = sql`finance_billing_records AS (
           SELECT 1 FROM finance_billing_records a
           WHERE lower(btrim(a.invoice_key)) NOT LIKE 'xero:%'
             AND 'xero:' || lower(btrim(a.matched_xero_invoice_id)) = lower(btrim(f.invoice_key))
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM finance_billing_records u
+          WHERE lower(btrim(u.invoice_key)) NOT LIKE 'xero:%'
+            AND u.clients_id = f.clients_id
+            AND btrim(u.billing_month) = btrim(f.billing_month)
+            AND btrim(coalesce(u.matched_xero_invoice_id, '')) = ''
+            AND (u.exported_at IS NOT NULL OR u.billed IS TRUE)
         )
       THEN coalesce((
         SELECT min(btrim(c.mba_number)) FROM finance_billing_records c

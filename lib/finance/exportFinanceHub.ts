@@ -33,6 +33,8 @@ export type ReceivablesWorkbookOptions = {
    * this off and keeps approved rows only, with no Status row.
    */
   review?: boolean
+  /** C-446: switch `invoice_lines_by_targeting`. */
+  splitByTargeting?: boolean
 }
 
 /** Status shown on the invoicing page pill (BillingStateBadge default label). */
@@ -66,7 +68,9 @@ export async function buildReceivablesWorkbookBytes(
     await writeMediaFinanceWorksheet(
       workbook,
       "Media",
-      billingRecordsToFinanceCampaigns(media, metaByClientId, campaignOptions)
+      billingRecordsToFinanceCampaigns(media, metaByClientId, campaignOptions),
+      null,
+      { splitByTargeting: options.splitByTargeting === true }
     )
   }
   if (sow.length > 0) {
@@ -111,8 +115,9 @@ export async function buildReceivablesWorkbookBytes(
  */
 export async function buildReceivablesWorkbookBuffer(
   records: BillingRecord[],
-  metaByClientId: Map<number, FinanceExcelClientMeta>
+  metaByClientId: Map<number, FinanceExcelClientMeta>,
+  options: ReceivablesWorkbookOptions = {}
 ): Promise<Buffer> {
-  const buffer = await buildReceivablesWorkbookBytes(records, metaByClientId)
+  const buffer = await buildReceivablesWorkbookBytes(records, metaByClientId, options)
   return Buffer.from(buffer)
 }

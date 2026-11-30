@@ -2,7 +2,7 @@ import type ExcelJS from "exceljs"
 import { format } from "date-fns"
 import { getClientDisplayName } from "@/lib/clients/slug"
 import type { FinanceCampaignData } from "@/lib/finance/utils"
-import { groupInvoiceMediaRows } from "@/lib/finance/groupInvoiceMediaRows"
+import { groupInvoiceMediaRows, type GroupInvoiceMediaRowsOptions } from "@/lib/finance/groupInvoiceMediaRows"
 import { retainerInvoiceDescriptionForMonthKey } from "@/lib/finance/invoiceLineDescription"
 import {
   ARGB_SAND_TEXT,
@@ -167,7 +167,8 @@ export async function writeMediaFinanceWorksheet(
   workbook: ExcelJS.Workbook,
   sheetName: string,
   campaigns: FinanceCampaignData[],
-  clientMeta?: FinanceExcelClientMeta | null
+  clientMeta?: FinanceExcelClientMeta | null,
+  groupOptions: GroupInvoiceMediaRowsOptions = {}
 ): Promise<void> {
   const worksheet = workbook.addWorksheet(sheetName)
 
@@ -225,7 +226,7 @@ export async function writeMediaFinanceWorksheet(
 
     // FB-2: identical supplier + detail rows summed, ordered by supplier,
     // with a subtotal row per supplier that has more than one row.
-    groupInvoiceMediaRows(campaign.lineItems).forEach((item) => {
+    groupInvoiceMediaRows(campaign.lineItems, groupOptions).forEach((item) => {
       const subtotal = item.rowType === "subtotal"
       worksheet.getCell(rowIndex, 1).value = subtotal ? "" : item.itemCode
       worksheet.getCell(rowIndex, 1).alignment = TEXT_ALIGNMENT

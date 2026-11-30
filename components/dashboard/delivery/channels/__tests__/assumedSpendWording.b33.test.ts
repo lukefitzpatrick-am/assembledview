@@ -136,34 +136,34 @@ const sha = (text: string) => createHash("sha256").update(text).digest("hex")
 // ---- Mixed: the card holds assumed dollars ----
 
 const MIXED: Array<[string, () => Section, string | undefined, string, string]> = [
-  // name, section, tooltip, subtitle, sha256 of the section without the two strings at patch 0167
+  // name, section, tooltip, subtitle, sha256 of the section without the two strings at patch 0167; re-pinned for C-445 (Delivery media progress = assumed ÷ media, nothing else moves)
   [
     "estimated and assumed",
     () => troye([DV1, DV2], CF_ROWS),
     `${PLAN_RATE} ${ASSUMED}`,
     `Spend estimated from the plan rate${ASSUMED_SUBTITLE}`,
-    "fa367b75da711b5cd9bff74b6c9c5c61e0764f500a43d90467efd48918f5c2d6",
+    "36ae2cec4070e0082a5aa655df748b410a5caba93b5599d39f7fa832c1b8c3d3",
   ],
   [
     "reported and assumed",
     () => troye([DV1, DV2_FIXED], CF_ROWS, { reportedSpendByLineDate: REPORTED }),
     ASSUMED,
     `Reported spend${ASSUMED_SUBTITLE}`,
-    "72ba06ba91191d5c329becf4045a1bb04aeaacfa82061ca76d7c2a2b51bb817e",
+    "fac053394e3d914f2ec2a4fd69e2047f1fe399d7930fedeebc628e646546e3a1",
   ],
   [
     "reported, estimated and assumed",
     () => troye([DV1, DV2_FIXED, DV6], [...CF_ROWS, ...DV6_ROWS], { reportedSpendByLineDate: REPORTED }),
     `${PLAN_RATE} ${ASSUMED}`,
     `Reported spend${ASSUMED_SUBTITLE}`,
-    "72b2c84ea38d975929906161e6235e14dd8e0ad77a4d2f0473267871078a91fe",
+    "ce8c57fa38ae42cf3fba9d343bc9255df98a8ce83648a91120876669168f16d3",
   ],
   [
     "assumed beside counts only",
     displayAssumedOnly,
     ASSUMED,
     `CM360 delivery counts${ASSUMED_SUBTITLE}`,
-    "38614f316950750b04db36675b51b334b5b5f3e585c8f279c8977782d3b662b5",
+    "1d0faa05f7f0b4ef8e06786a174af428eafcf96bd4e0fe90d55ee7bbab8abd9d",
   ],
 ]
 

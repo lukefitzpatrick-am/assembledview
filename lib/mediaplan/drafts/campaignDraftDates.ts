@@ -51,12 +51,26 @@ export function restoreDraftCampaignDate(value: unknown): unknown {
   }
 }
 
-/** One restore for create and edit. Other form fields are copied unchanged. */
+/**
+ * Header names edit used before the shared plan form (S3 A1), to the shared
+ * name. Edit drafts saved before then hold the old names.
+ */
+const LEGACY_HEADER_NAMES = { mp_clientname: "mp_client_name", mbanumber: "mba_number" } as const
+
+/**
+ * One restore for create and edit: dates back to the picker's day, and legacy
+ * header names moved to the shared ones. Other form fields are copied unchanged.
+ */
 export function restoreDraftFormValues(
   formValues: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
   if (!formValues) return {}
   const next: Record<string, unknown> = { ...formValues }
+  for (const [legacy, shared] of Object.entries(LEGACY_HEADER_NAMES)) {
+    if (!(legacy in next)) continue
+    if (next[shared] === undefined || next[shared] === "") next[shared] = next[legacy]
+    delete next[legacy]
+  }
   for (const key of DRAFT_CAMPAIGN_DATE_FIELDS) {
     if (key in next) next[key] = restoreDraftCampaignDate(next[key])
   }

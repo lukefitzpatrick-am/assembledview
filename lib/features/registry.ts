@@ -395,6 +395,18 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "invoice_lines_by_targeting",
+    label: "Invoice rows split by targeting",
+    description:
+      "Search, social, programmatic and integration lines that share a platform and bid strategy keep their own invoice row when their targeting differs (C-446, Luke 29 Nov 2026). On: the finance downloads (Clients billing review Excel and CSV, Send to accounts workbook and CSV, client hub Excel export) add the line's targeting to its description, for example \"Google Ads - AM - Maximize conversions - Pre approved keywords - Men\". Lines with the same targeting still merge, a supplier left with more than one row gets a display-only subtotal row, and invoice totals don't change. Nothing needs to be in place first. Off: those lines merge into one row per platform and bid strategy, as before.",
+    area: "finance",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "billing_compute_on_read",
     label: "Billing amounts worked out when read",
     description:
@@ -423,7 +435,7 @@ export const FEATURE_DEFINITIONS = [
     key: "billed_xero_by_client_month",
     label: "Xero invoices with no MBA matched by client and month",
     description:
-      "A media Xero invoice imported with no MBA number counts for no MBA, so per-MBA billed misses it (C-405, Luke 29 Nov 2026: match by client by month). On: such an invoice counts for an MBA when exactly one MBA of the same client has a billing record in the invoice's billing month. None or several: it stays with no MBA (never a guess, never a split). An invoice an app record is matched to is left alone, so it never counts twice. Changes billed per MBA in the above-plan hold and Ava's finance summary. Nothing is stored or changed. Off: as before.",
+      "A media Xero invoice imported with no MBA number counts for no MBA, so per-MBA billed misses it (C-405, Luke 29 Nov 2026: match by client by month). On: such an invoice counts for an MBA when exactly one MBA of the same client has a billing record in the invoice's billing month. None or several: it stays with no MBA (never a guess, never a split). An invoice an app record is matched to is left alone, and nothing is attributed while that client has a record in that month that is sent but not yet matched (it may be the same invoice), so nothing counts twice. Changes billed per MBA in the above-plan hold and Ava's finance summary. Nothing is stored or changed. Off: as before.",
     area: "finance",
     defaultOn: false,
     clientVisible: false,
@@ -966,7 +978,7 @@ export const FEATURE_DEFINITIONS = [
     key: "ad_serving_current_burst_pace",
     label: "Ad serving line pace on the current burst",
     description:
-      "C-187 (2). An ad serving line card with more than one burst paces on its current burst: the burst holding the view day, between bursts the last finished burst, before the first burst the first. Target and expected come from that burst, and delivery counts only days inside its dates. A split-year flight with a gap (TRWICO001, 15 Oct 2026 to 30 Apr 2027) no longer reads Over-pacing against a straight line over the whole flight. The Current burst row uses the same figures. Time elapsed stays the whole line. Ad serving tab cards and the campaign detail cards only; tables, overview counts and the digest are unchanged. Off: the line paces on its whole flight, as before. Nothing needs to be true first.",
+      "C-187 (2). An ad serving line card with more than one burst paces on its current burst: the burst holding the view day, between bursts the last finished burst, before the first burst the first. Target and expected come from that burst, and delivery counts only days inside its dates. A split-year flight with a gap (TRWICO001, 15 Oct 2026 to 30 Apr 2027) no longer reads Over-pacing against a straight line over the whole flight. The Current burst row uses the same figures. Time elapsed stays the whole line. Ad serving tab cards and the campaign detail cards only; tables, overview counts and the digest are unchanged. Off: the line paces on its whole flight, as before. Nothing needs to be true first. Pacing rows are cached, so a change shows when the cache refreshes (up to 4 hours).",
     area: "reporting",
     defaultOn: false,
     clientVisible: false,
