@@ -11,11 +11,6 @@ import { readClientById } from "@/lib/data/readClients"
 
 export const runtime = "nodejs"
 
-const ADMIN_ALLOWLIST = (process.env.ADMIN_EMAIL_ALLOWLIST || "")
-  .split(",")
-  .map((entry) => entry.trim().toLowerCase())
-  .filter(Boolean)
-
 const payloadSchema = z.object({
   oldSlug: z.string().trim().min(1),
   clientId: z.coerce.number().int().positive(),
@@ -23,7 +18,7 @@ const payloadSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const sessionResult = await requireAdmin(request, { allowEmails: ADMIN_ALLOWLIST })
+    const sessionResult = await requireAdmin(request)
     if ("response" in sessionResult) return sessionResult.response
 
     const json = await request.json()

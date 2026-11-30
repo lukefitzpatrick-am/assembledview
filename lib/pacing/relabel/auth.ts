@@ -15,8 +15,8 @@ export type RelabelAccessOk = {
 export type RelabelAccessDenied = { ok: false; response: NextResponse }
 
 /**
- * Staff who can open /pacing (authenticated, not a client-role user).
- * Not requireAdmin — assembled team members with no client role are allowed.
+ * Staff only: the admin role. Every staff login has it; a session with no
+ * role is refused like a client.
  */
 export async function requireRelabelAccess(
   request: NextRequest,
@@ -25,7 +25,7 @@ export async function requireRelabelAccess(
   if (!gate.ok) return gate
 
   const roles = getUserRoles(gate.session.user)
-  if (roles.includes("client")) {
+  if (!roles.includes("admin")) {
     return { ok: false, response: pacingJsonError("forbidden", 403) }
   }
 
