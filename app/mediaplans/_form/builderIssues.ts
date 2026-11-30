@@ -73,10 +73,7 @@ export function buildPlanBuilderIssues(input: PlanBuilderIssuesInput): BuilderIs
     issues.push({
       id: "dates-outside-window",
       severity: "warning",
-      title:
-        input.dateWarning.offendingCount === 1
-          ? "1 line item has flight dates outside the campaign window"
-          : `${input.dateWarning.offendingCount} line items have flight dates outside the campaign window`,
+      title: datesOutsideCampaignText(input.dateWarning.offendingCount),
       detail: DATES_DETAIL[input.mode],
       stepLabel: "Campaign setup",
       fieldLabel: "Campaign dates",
@@ -137,4 +134,11 @@ export function buildPlanBuilderIssues(input: PlanBuilderIssuesInput): BuilderIs
     })
   })
   return issues
+}
+
+/** The warning for line items whose flight dates fall outside the campaign (builder issue, save rail, Step 04). */
+export function datesOutsideCampaignText(offendingCount: number): string {
+  return offendingCount === 1
+    ? "1 line item has flight dates outside the campaign window"
+    : `${offendingCount} line items have flight dates outside the campaign window`
 }

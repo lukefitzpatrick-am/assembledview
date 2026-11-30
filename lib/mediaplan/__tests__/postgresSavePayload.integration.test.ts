@@ -39,6 +39,7 @@ import {
 import { resolvePostgresSaveMode, SAVE_PUBLISHES_IMMEDIATELY } from "@/lib/mediaplan/resolvePostgresSaveMode"
 
 const CREATE_PAGE = join(process.cwd(), "app/mediaplans/create/page.tsx")
+const SETUP_SECTION = join(process.cwd(), "app/mediaplans/_form/PlanCampaignSetup.tsx")
 const EDIT_PAGE = join(
   process.cwd(),
   "app/mediaplans/mba/[mba_number]/edit/page.tsx"
@@ -433,7 +434,8 @@ describe("create + edit assembly twins (shared helpers)", () => {
         src,
         /postPlansSave\(\s*assemblePlansSaveRequestBody\(/
       )
-      assert.match(src, /CampaignStatusControl/)
+      // S3 A2.1: the status control renders inside the shared Campaign setup section.
+      assert.match(src, /<PlanCampaignSetup/)
       assert.match(src, /ingestStageIdRef/)
       assert.match(src, /ingestStageId:\s*ingestStageIdRef\.current/)
       assert.match(src, /tipVersionIdAtLoad:/)
@@ -476,20 +478,16 @@ describe("create + edit assembly twins (shared helpers)", () => {
       /if\s*\(\s*!persisted\s*\|\|\s*!mba\s*\)/
     )
     // mediaPlanId is set only after POST /api/mediaplans returns master.id.
-    assert.match(
-      createSrc,
-      /<CampaignStatusControl[\s\S]*?persisted=\{mediaPlanId\s*!=\s*null\}/
-    )
-    assert.match(
-      editSrc,
-      /<CampaignStatusControl[\s\S]*?persisted=\{true\}/
-    )
+    // S3 A2.1: the control lives once in _form/PlanCampaignSetup; each page passes `persisted`.
+    assert.match(readFileSync(SETUP_SECTION, "utf8"), /<CampaignStatusControl[\s\S]*?persisted=\{props\.status\.persisted\}/)
+    assert.match(createSrc, /<PlanCampaignSetup[\s\S]*?persisted: mediaPlanId != null/)
+    assert.match(editSrc, /<PlanCampaignSetup[\s\S]*?persisted: true/)
   })
 
   it("CS-B2: create local-hold Approved reaches first save via mp_campaignstatus and ensureMaster", () => {
     const createSrc = readFileSync(CREATE_PAGE, "utf8")
     assert.match(
-      createSrc,
+      readFileSync(SETUP_SECTION, "utf8"),
       /onStatusCommitted=\{\(next\) => \{[\s\S]*?form\.setValue\("mp_campaignstatus", next/
     )
     assert.match(
@@ -597,51 +595,26 @@ describe("create + edit assembly twins (shared helpers)", () => {
     assert.doesNotMatch(headerComp, /status\?:/)
     assert.doesNotMatch(headerComp, /CampaignStatusControl/)
     assert.match(headerComp, /break-words/)
-    assert.equal(
-      [...createSrc.matchAll(/<CampaignStatusControl/g)].length,
-      1
-    )
-    assert.equal(
-      [...editSrc.matchAll(/<CampaignStatusControl/g)].length,
-      1
-    )
-    assert.match(
-      createSrc,
-      /<CampaignStatusControl[\s\S]*?persisted=\{mediaPlanId\s*!=\s*null\}/
-    )
-    assert.match(editSrc, /<CampaignStatusControl[\s\S]*?persisted=\{true\}/)
+    // S3 A2.1: one status control, in the shared Campaign setup section.
+    assert.equal([...readFileSync(SETUP_SECTION, "utf8").matchAll(/<CampaignStatusControl/g)].length, 1)
+    for (const src of [createSrc, editSrc]) {
+      assert.equal([...src.matchAll(/<CampaignStatusControl/g)].length, 0)
+      assert.equal([...src.matchAll(/<PlanCampaignSetup/g)].length, 1)
+    }
   })
 
   it("create and edit #campaign-setup share the Step 01 frame and 4-column field grid", () => {
     const createSrc = readFileSync(CREATE_PAGE, "utf8")
     const editSrc = readFileSync(EDIT_PAGE, "utf8")
-    const innerCard =
-      'className="flex h-full min-w-0 flex-col gap-4 overflow-visible rounded-card border border-border bg-surface-panel shadow-e0 scroll-mt-24"'
-    const fieldGrid =
-      'className="grid w-full flex-1 grid-cols-1 gap-4 px-6 pb-6 md:grid-cols-2 xl:grid-cols-4"'
-
-    assert.match(
-      createSrc,
-      /id="campaign-setup" data-create-step className="scroll-mt-\[18px\] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5"/,
-    )
-    assert.match(
-      editSrc,
-      /id="campaign-setup" className="scroll-mt-\[18px\] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5"/,
-    )
-    assert.doesNotMatch(editSrc, /id="campaign-setup"[^>\n]*data-create-step/)
-
-    for (const src of [createSrc, editSrc]) {
-      assert.match(src, /id="builder-section-campaign"/)
-      assert.equal(src.includes(innerCard), true)
-      assert.equal(src.includes(fieldGrid), true)
-      // S3 batch 7a: the heading is PlanStepHeading (behaviour in _form/__tests__/planStepHeading).
-      assert.match(src, /<PlanStepHeading step="campaign-setup" /)
-    }
-    const editCampaignSetup = editSrc.slice(
-      editSrc.indexOf('id="campaign-setup"'),
-      editSrc.indexOf('id="channel-allocation"'),
-    )
-    assert.equal(editCampaignSetup.includes("xl:grid-cols-3"), false)
+    // S3 A2.1: one section component; create alone marks data-create-step and adds the targets strip.
+    const setup = readFileSync(SETUP_SECTION, "utf8")
+    assert.match(setup, /id="campaign-setup"\n\s+data-create-step=\{mode === "create" \|\| undefined\}\n\s+className="scroll-mt-\[18px\] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5"/)
+    assert.match(setup, /id="builder-section-campaign"/)
+    assert.match(setup, /className="grid w-full flex-1 grid-cols-1 gap-4 px-6 pb-6 md:grid-cols-2 xl:grid-cols-4"/)
+    assert.match(setup, /<PlanStepHeading step="campaign-setup" /)
+    assert.match(createSrc, /<PlanCampaignSetup\n\s+mode="create"/)
+    assert.match(editSrc, /<PlanCampaignSetup\n\s+mode="edit"/)
+    assert.match(createSrc, /afterBudget=\{[\s\S]*?<PlannerCreateTargetsStrip/)
     assert.doesNotMatch(editSrc, /PlannerCreateTargetsStrip/)
 
     const CAMPAIGN_SETUP_CLASS =
@@ -652,12 +625,8 @@ describe("create + edit assembly twins (shared helpers)", () => {
     const boot = editSrc.slice(bootStart, errorStart)
     assert.match(boot, /<PlanWizardShell/)
     assert.match(boot, /id="campaign-setup"/)
-    const loadedSetup = editSrc.slice(
-      editSrc.indexOf('id="campaign-setup"', errorStart),
-      editSrc.indexOf('id="channel-allocation"', errorStart),
-    )
     const bootSetupClass = boot.match(/id="campaign-setup" className="([^"]+)"/)?.[1]
-    const loadedSetupClass = loadedSetup.match(/id="campaign-setup" className="([^"]+)"/)?.[1]
+    const loadedSetupClass = setup.match(/id="campaign-setup"[\s\S]*?className="([^"]+)"/)?.[1]
     assert.equal(bootSetupClass, loadedSetupClass)
     assert.equal(bootSetupClass, CAMPAIGN_SETUP_CLASS)
     assert.doesNotMatch(boot, /xl:col-span-2/)
@@ -696,10 +665,10 @@ describe("create + edit assembly twins (shared helpers)", () => {
       createSrc,
       /if \(modeResolved\.mode == null\) \{\s*throw new Error\("working_draft must not POST \/api\/plans\/save"\)/
     )
-    assert.match(editSrc, /showExplicitPublishButton\(isPublished\)/)
+    // S3 A2.5: the explicit Publish rule rides `_form/planSaveBarRoutes` on both bars.
     const bar = sliceBottomBar(editSrc)
-    assert.match(bar, /showExplicitPublishButton\(isPublished\)/)
-    assert.match(bar, /SAVE_PUBLISHES_IMMEDIATELY/)
+    assert.match(bar, /\{\.\.\.planSaveBarRoutes\(handleSaveAll, isPublished\)\}/)
+    assert.match(readFileSync(join(process.cwd(), "app/mediaplans/_form/planSaveBarRoutes.ts"), "utf8"), /showExplicitPublish: showExplicitPublishButton\(isPublished\)/)
   })
 })
 
@@ -782,7 +751,8 @@ describe("UI-1 twin: save messages live in the sidebar panel, bar is actions onl
       // B5: create only had this text in the deleted Xano PUT response toast;
       // the hydrate duplicate problem text is an edit-page concern.
       if (src === editSrc) assert.match(src, /Duplicate line-item rows detected/)
-      assert.match(src, /flight dates outside the campaign window/)
+      // S3 A2.4: the wording is one helper in _form/builderIssues.
+      assert.match(src, /extraProblemTexts\.push\(datesOutsideCampaignText\(dateWarning\.offendingCount\)\)/)
 
       const bar = sliceBottomBar(src)
       assert.doesNotMatch(bar, /CampaignExportsSection/)

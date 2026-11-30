@@ -172,10 +172,9 @@ test("B7 review 1 (create): Save refuses while an MBA number request is in fligh
   assert.ok(constFnText("handleSaveMediaPlan").includes("return await handleSaveMediaPlan()"), "the second is the retry, inside itself")
   assert.equal((create.match(/await handleSaveMediaPlanVersion\(/g) ?? []).length, 1, "one call, in handleSaveAll")
   assert.ok(saveAll.includes("await handleSaveMediaPlanVersion(newMediaPlanId)"))
+  // S3 A2.5: the bar's routes are `_form/planSaveBarRoutes` (behaviour in its test), spread with handleSaveAll.
   for (const route of [
-    'handleSaveAll({ intent: "publish", download: true })',
-    'handleSaveAll({ intent: "publish", exitAfter: true })',
-    "handleSaveAll({ exitAfter: true })",
+    "{...planSaveBarRoutes(handleSaveAll, isPublished)}",
     'handleSaveAll({ intent: "publish", zipAfter: true })',
     "handleSaveAll({ ...pending.opts, ackAaWarnings: true })",
     "onSave={() => void handleSaveAll()}",
