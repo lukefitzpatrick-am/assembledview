@@ -4,8 +4,9 @@ import { describe, it } from "node:test"
 import { runXeroDiffersDigest } from "../xeroDiffersDigest"
 import { buildXeroDiffersEmails, groupDiffers, type DiffersRow, type UnlinkedRow } from "../xeroDiffersDigestEmail"
 
-const MONDAY = new Date("2026-11-30T01:30:00.000Z") // 12:30 Monday, Melbourne
-const TUESDAY = new Date("2026-12-01T01:30:00.000Z")
+const FIRST_MONDAY = new Date("2026-11-30T01:30:00.000Z") // 12:30 Monday 30 Nov, Melbourne: before the first send
+const MONDAY = new Date("2026-12-07T01:30:00.000Z") // 12:30 Monday 7 Dec, Melbourne: the first send
+const TUESDAY = new Date("2026-12-08T01:30:00.000Z")
 const OPS = ["luke@example.com"]
 
 function rec(p: Partial<DiffersRow> & Pick<DiffersRow, "xeroInvoiceId" | "xeroCents">): DiffersRow {
@@ -123,11 +124,12 @@ describe("UX1 runXeroDiffersDigest", () => {
     claimWeek: async () => true,
   }
 
-  it("switch off, not Monday, nothing to report and a week already claimed send nothing", async () => {
+  it("switch off, not Monday, before 7 Dec, nothing to report and a week already claimed send nothing", async () => {
     const sent: string[] = []
     const send = async (e: { to: string }) => void sent.push(e.to)
     assert.deepEqual(await runXeroDiffersDigest({ ...base, send, isOn: async () => false }), { skipped: "switch off" })
     assert.deepEqual(await runXeroDiffersDigest({ ...base, send, now: TUESDAY }), { skipped: "not Monday" })
+    assert.deepEqual(await runXeroDiffersDigest({ ...base, send, now: FIRST_MONDAY }), { skipped: "before first send" })
     assert.deepEqual(
       await runXeroDiffersDigest({ ...base, send, load: async () => ({ differs: [], unlinked: [] }) }),
       { skipped: "nothing to report" },
@@ -148,7 +150,7 @@ describe("UX1 runXeroDiffersDigest", () => {
         if (e.to === "sam@example.com") throw new Error("smtp down")
       },
     })
-    assert.deepEqual(claims, [["2026-11-30", ["sam@example.com", "luke@example.com"]]])
+    assert.deepEqual(claims, [["2026-12-07", ["sam@example.com", "luke@example.com"]]])
     assert.deepEqual(result, { sent: 1, failed: 1 })
   })
 })
