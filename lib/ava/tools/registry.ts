@@ -51,6 +51,7 @@ import { getMonthEndStatusTool } from "./getMonthEndStatus";
 import { getMyPrioritiesTool } from "./getMyPriorities";
 import { proposeCodexTaskTool } from "./proposeCodexTask";
 import { proposeMailDraftTool } from "./proposeMailDraft";
+import { draftPlanOutlineTool } from "./draftPlanOutline";
 import { queryDataTool } from "./queryData";
 import { searchClientFilesTool } from "./searchClientFiles";
 
@@ -99,6 +100,7 @@ const AVA_TOOLS: AvaTool[] = [
   getMyPrioritiesTool,
   proposeCodexTaskTool,
   proposeMailDraftTool,
+  draftPlanOutlineTool,
 ];
 
 const registeredNames = AVA_TOOLS.map((t) => t.definition.name);

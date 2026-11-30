@@ -22,7 +22,7 @@ const MBA_DETAIL = /^\/mediaplans\/mba\/[^/]+\/?$/
  * lib/features/server (lib/ava/tools/toolFlags.ts) and passes them in. With
  * none passed (tests, pure callers) the env value is the fallback.
  */
-export type AvaToolFlags = { billingRevisions: boolean; trueUp: boolean; dataQuery?: boolean; sharepoint?: boolean; helpers?: boolean; taskProposals?: boolean; mailDrafts?: boolean }
+export type AvaToolFlags = { billingRevisions: boolean; trueUp: boolean; dataQuery?: boolean; sharepoint?: boolean; helpers?: boolean; taskProposals?: boolean; mailDrafts?: boolean; planDrafts?: boolean }
 
 function envToolFlags(): AvaToolFlags {
   return {
@@ -33,6 +33,7 @@ function envToolFlags(): AvaToolFlags {
     helpers: featureEnvValue("ava_helpers"),
     taskProposals: featureEnvValue("ava_task_proposals"),
     mailDrafts: featureEnvValue("ava_mail_drafts"),
+    planDrafts: featureEnvValue("ava_plan_drafts"),
   }
 }
 
@@ -67,6 +68,9 @@ const TASK_PROPOSAL_TOOLS = new Set(["propose_codex_task"])
 
 /** propose_mail_draft: ava_mail_drafts on (R8). A write tag, like task proposals. */
 const MAIL_DRAFT_TOOLS = new Set(["propose_mail_draft"])
+
+/** draft_plan_outline: ava_plan_drafts on, and only on the create page (R7, Luke's pick 51). */
+const PLAN_DRAFT_TOOLS = new Set(["draft_plan_outline"])
 
 /** Pathname from PageContext.route — string or `{ pathname }`. Empty/absent → undefined. */
 export function pageContextRoutePathname(
@@ -161,7 +165,8 @@ export function avaToolDefinitionsForPage<T extends { name: string }>(
       (flags.sharepoint === true || !SHAREPOINT_TOOLS.has(t.name)) &&
       (flags.helpers === true || !HELPER_TOOLS.has(t.name)) &&
       (flags.taskProposals === true || !TASK_PROPOSAL_TOOLS.has(t.name)) &&
-      (flags.mailDrafts === true || !MAIL_DRAFT_TOOLS.has(t.name)),
+      (flags.mailDrafts === true || !MAIL_DRAFT_TOOLS.has(t.name)) &&
+      ((flags.planDrafts === true && Boolean(pathname && MEDIA_PLAN_CREATE.test(pathname))) || !PLAN_DRAFT_TOOLS.has(t.name)),
   )
   const tagOf = scope.tagOf ?? avaToolTag
   let out = offerForSurface(offered, pageContext)

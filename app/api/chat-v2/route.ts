@@ -28,6 +28,7 @@ import { finaliseTaintedReply, resolveConversationTaint } from "@/lib/ava/taintR
 import { signTaintMarker, verifyTaintMarker } from "@/lib/ava/taintMarker"
 import { isFeatureOn } from "@/lib/features/server"
 import { streamTurn } from "@/lib/ava/streamTurn"
+import { pageContextRoutePathname } from "@/lib/ava/tools/pageToolOffer"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -50,6 +51,12 @@ Decision helpers:
 - propose_mail_draft — when the person asks you to write or draft an email: real addresses only (theirs or from a tool), plain text, signed as them. It saves nothing; the person presses Save draft in Outlook and sends it from Outlook. Never say it is sent.
 - get_my_priorities — "what should I do today", "my priorities": the person's tasks due within 7 days, their data quality items, pacing that needs attention and held invoices. Lead with what is overdue. A task with no title is shown by its link only.
 Evidence: when a tool result carries \`evidence\`, end the answer with a short "Evidence" list, one line per entry: label, value, source, as at date, and the link. State no figure that is not in a tool result this turn.
+`
+
+/** ava_plan_drafts on and the create page only (R7): the tool is offered nowhere else. */
+const AVA_PLAN_DRAFTS_APPENDIX = `
+Plan drafts:
+- draft_plan_outline — when the person asks you to create or draft a media plan from an instruction. Follow the instruction only. Use an earlier plan's rates or targeting only when they ask ("same as last time"): read that plan first and name its MBA in ratesFrom. Never guess a rate. If the dates, the budget split or whether budgets include fees are missing, ask one question first. A publisher schedule they attach is staged and reviewed as usual; give that channel fromFile: true. The card saves nothing: say the person checks it, presses Fill form, builds the lines and saves the draft.
 `
 
 const AVA_V2_APPENDIX = `
@@ -191,7 +198,10 @@ export async function POST(req: NextRequest) {
     const { clientSlug, mbaNumber, versionNumber, enabledMediaTypes } =
       deriveAvaIdentifiers(pageContext)
 
-    const appendix = (await isFeatureOn("ava_helpers")) ? AVA_V2_APPENDIX + AVA_HELPERS_APPENDIX : AVA_V2_APPENDIX
+    const [helpersOn, planDraftsOn] = await Promise.all([isFeatureOn("ava_helpers"), isFeatureOn("ava_plan_drafts")])
+    const onCreatePage = /^\/mediaplans\/create\/?$/.test(pageContextRoutePathname(pageContext) ?? "")
+    const appendix =
+      AVA_V2_APPENDIX + (helpersOn ? AVA_HELPERS_APPENDIX : "") + (planDraftsOn && onCreatePage ? AVA_PLAN_DRAFTS_APPENDIX : "")
     const systemPrompt = buildAvaSystemPrompt(resolvedMode, pageContext, appendix)
 
     const user = session.user as { sub?: string; email?: string }
@@ -481,6 +491,7 @@ function turnBody(
     questions: result.questions,
     // A proposal never leaves a tainted turn (captured text could have shaped it).
     actionProposal: result.tainted ? null : result.actionProposal,
+    planOutline: result.tainted ? null : result.planOutline,
     meta: {
       engine: "claude",
       model: result.model,

@@ -1,0 +1,98 @@
+/**
+ * R7: the outline from a person's instruction. Money in cents, no guessed
+ * rates, no fee maths, the campaign budget only when budgets include fees;
+ * the tool only on the create page with its switch, never tainted.
+ */
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { checkPlanOutline } from "../planOutline.js"
+import { planOutlineFill } from "../../../app/mediaplans/_form/planOutlineFill.js"
+import { AVA_TOOL_NAMES } from "../tools/summaries.js"
+import { avaToolDefinitionsForPage, type AvaToolFlags } from "../tools/pageToolOffer.js"
+import { isReadTool } from "../tools/toolAccess.js"
+
+// Luke's example: $10k a month search and social inc fees, Jan to July, plus an attached radio schedule.
+const CURATIF = {
+  startDate: "2027-01-01",
+  endDate: "2027-07-31",
+  budgetsIncludeFees: true,
+  lines: [
+    { channel: "mp_search", monthlyBudget: 10000 },
+    { channel: "mp_socialmedia", monthlyBudget: 10000, rates: { cpm: 8.5 }, ratesFrom: "CUR001" },
+    { channel: "mp_radio", fromFile: true },
+  ],
+}
+
+test("outline: monthly budgets become line totals in cents; the file line waits for the schedule", () => {
+  const r = checkPlanOutline(CURATIF, "Curatif")
+  assert.ok(r.ok)
+  const o = r.ok ? r.outline : null!
+  assert.deepEqual(o.lines.map((l) => [l.mpKey, l.months, l.totalCents]), [
+    ["mp_search", 7, 7_000_000],
+    ["mp_socialmedia", 7, 7_000_000],
+    ["mp_radio", 7, null],
+  ])
+  assert.deepEqual(o.lines[0].youFill, ["buy type", "rates"])
+  assert.equal(o.lines[1].ratesFrom, "CUR001")
+  assert.deepEqual(o.lines[2].youFill, ["budget (from the schedule)", "buy type", "rates"])
+  // A line from the file has no total yet, so no campaign budget is set.
+  assert.equal(o.campaignBudgetCents, null)
+  assert.equal(o.partMonths, false)
+})
+
+test("outline: campaign budget only when budgets include fees and every total is known", () => {
+  const two = { ...CURATIF, lines: CURATIF.lines.slice(0, 2) }
+  const inc = checkPlanOutline(two, "Curatif")
+  assert.equal(inc.ok && inc.outline.campaignBudgetCents, 14_000_000)
+  const ex = checkPlanOutline({ ...two, budgetsIncludeFees: false }, "Curatif")
+  assert.equal(ex.ok && ex.outline.campaignBudgetCents, null)
+})
+
+test("outline: refuses guessed rates, missing budgets, bad dates and unknown channels", () => {
+  const bad = (patch: object) => checkPlanOutline({ ...CURATIF, ...patch }, "Curatif")
+  assert.equal(bad({ lines: [{ channel: "mp_search", monthlyBudget: 1, rates: { cpc: 2 } }] }).ok, false)
+  assert.equal(bad({ lines: [{ channel: "mp_search" }] }).ok, false)
+  assert.equal(bad({ lines: [{ channel: "mp_search", monthlyBudget: -5 }] }).ok, false)
+  assert.equal(bad({ lines: [{ channel: "mp_search", monthlyBudget: 5, totalBudget: 9 }] }).ok, false)
+  assert.equal(bad({ lines: [{ channel: "tiktok", monthlyBudget: 5 }] }).ok, false)
+  assert.equal(bad({ endDate: "2026-12-31" }).ok, false)
+  assert.equal(bad({ startDate: "2027-02-30" }).ok, false)
+  assert.equal(bad({ budgetsIncludeFees: undefined }).ok, false)
+  assert.equal(bad({ lines: [{ channel: "mp_search", monthlyBudget: 5, startDate: "2026-12-01" }] }).ok, false)
+})
+
+test("outline: a mid-month date is flagged, and a total is kept as given", () => {
+  const r = checkPlanOutline({ ...CURATIF, startDate: "2027-01-15", lines: [{ channel: "mp_search", totalBudget: 1234.56 }] }, "Curatif")
+  assert.ok(r.ok && r.outline.partMonths)
+  assert.equal(r.ok && r.outline.lines[0].totalCents, 123_456)
+})
+
+test("fill: dates, toggles, one target per channel, budget in dollars", () => {
+  const r = checkPlanOutline({ ...CURATIF, lines: [...CURATIF.lines, { channel: "mp_search", totalBudget: 5000 }] }, "Curatif")
+  assert.ok(r.ok)
+  const known = new Set(["mp_search", "mp_socialmedia", "mp_radio"])
+  const fill = planOutlineFill({ ...r.outline, clientId: 12 }, known)
+  assert.equal(fill.clientId, "12")
+  assert.equal(fill.start.getFullYear(), 2027)
+  assert.equal(fill.end.getMonth(), 6)
+  assert.deepEqual(fill.toggles, ["mp_search", "mp_socialmedia", "mp_radio"])
+  assert.deepEqual(fill.targets.map((t) => [t.mp_key, t.dollars]), [["mp_search", 75000], ["mp_socialmedia", 70000]])
+  assert.equal(fill.budgetDollars, null)
+  const withBudget = planOutlineFill({ ...r.outline, campaignBudgetCents: 14_500_000, clientId: 12 }, known)
+  assert.equal(withBudget.budgetDollars, 145000)
+})
+
+const REGISTRY = AVA_TOOL_NAMES.map((name) => ({ name }))
+const offered = (flags: AvaToolFlags, pathname: string, scope = {}) =>
+  avaToolDefinitionsForPage(REGISTRY, { route: { pathname } } as never, flags, scope).map((t): string => t.name)
+const ON: AvaToolFlags = { billingRevisions: false, trueUp: false, planDrafts: true }
+
+test("draft_plan_outline: create page and switch only, a write tag, never tainted", () => {
+  assert.equal(isReadTool("draft_plan_outline"), false)
+  assert.ok(offered(ON, "/mediaplans/create").includes("draft_plan_outline"))
+  assert.ok(!offered({ ...ON, planDrafts: false }, "/mediaplans/create").includes("draft_plan_outline"))
+  assert.ok(!offered(ON, "/mediaplans/mba/abc01/edit").includes("draft_plan_outline"))
+  assert.ok(!offered(ON, "/pacing").includes("draft_plan_outline"))
+  assert.ok(!offered(ON, "/mediaplans/create", { tainted: true }).includes("draft_plan_outline"))
+})

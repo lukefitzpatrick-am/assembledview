@@ -68,6 +68,7 @@ export const AVA_TOOL_NAMES = [
   "get_my_priorities",
   "propose_codex_task",
   "propose_mail_draft",
+  "draft_plan_outline",
 ] as const
 
 /**

@@ -75,7 +75,12 @@ export type AvaToolContext = {
   lastUserMessage?: string | null;
   /** Side-channel: one AVA action proposal for the chat card (never model-facing). */
   capturedActionProposal?: AvaActionProposal | null;
+  /** Side-channel: R7 plan outline for the chat card (create page; never model-facing). */
+  capturedPlanOutline?: AvaPlanOutline | null;
 };
+
+/** R7: the outline card. The person's Fill form press sets the create form; nothing is saved. */
+export type AvaPlanOutline = import("../planOutline").PlanOutline & { clientId: number };
 
 /** An AVA proposal the person confirms in the chat card (R4). The token is signed by the app. */
 export type AvaActionProposal =
