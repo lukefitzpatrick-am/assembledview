@@ -23,7 +23,7 @@ export const PROPOSAL_TTL_MS = 30 * 60 * 1000
 
 export type AvaActionName = "codex_task_create"
 
-export type ProposalPayload<D> = { v: 1; action: AvaActionName; sub: string; email: string; ask: string | null; iat: number; exp: number; data: D }
+type ProposalPayload<D> = { v: 1; action: AvaActionName; sub: string; email: string; ask: string | null; iat: number; exp: number; data: D }
 
 function mac(body: string, key: string): string {
   return createHmac("sha256", key).update(`${PREFIX}.${body}`).digest("base64url")

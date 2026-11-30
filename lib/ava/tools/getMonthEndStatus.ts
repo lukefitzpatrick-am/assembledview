@@ -5,6 +5,7 @@
  * "is month end ready to send?" and "why is this invoice held?". Read only:
  * never sends, never stores an above-plan reason, never touches Xero.
  */
+import { roundMoney2 } from "@/lib/money/cents"
 import type { AbovePlanHold } from "@/lib/finance/abovePlan"
 import { loadAccountsPack } from "@/lib/finance/loadAccountsPack"
 import { previewAccountsPack, type AccountsPackRow, type PackInXero } from "@/lib/finance/sendToAccounts"
@@ -17,7 +18,6 @@ import type AvaTool from "./types"
 
 const MAX_LIST = 25
 const dollars = (cents: number) => Math.round(cents) / 100
-const round2 = (n: number) => Math.round(n * 100) / 100
 
 export type MonthEndFilter = { mba?: string; client?: string }
 
@@ -43,7 +43,7 @@ export function shapeMonthEndStatus(
   const href = "/finance/invoicing"
   const evidence: AvaEvidence[] = [
     { label: `Ready to send (${preview.monthLabel})`, value: preview.invoiceCount, source: "loadAccountsPack (Send to accounts preview)", asAt, href },
-    { label: "Ready total ex GST", value: round2(preview.totalExGst), source: "previewAccountsPack", asAt, href },
+    { label: "Ready total ex GST", value: roundMoney2(preview.totalExGst), source: "previewAccountsPack", asAt, href },
     { label: "Held above plan", value: held.length, source: holdSwitchOn ? "splitAbovePlanHolds (S14)" : "S14 hold is off", asAt, href },
     { label: "Already in Xero", value: inXero.length, source: "leaveOutRowsInXero (C-402)", asAt, href },
   ]
@@ -52,9 +52,9 @@ export function shapeMonthEndStatus(
     monthLabel: preview.monthLabel,
     ready: {
       invoices: preview.invoiceCount,
-      totalExGst: round2(preview.totalExGst),
+      totalExGst: roundMoney2(preview.totalExGst),
       byType: Object.fromEntries(
-        Object.entries(preview.totalsByType).map(([type, t]) => [type, { count: t.count, total: round2(t.total) }]),
+        Object.entries(preview.totalsByType).map(([type, t]) => [type, { count: t.count, total: roundMoney2(t.total) }]),
       ),
       withBlockers: preview.blockers.slice(0, MAX_LIST).map((r) => ({ mba: r.mbaNumber, client: r.clientName, blockers: r.blockers })),
     },

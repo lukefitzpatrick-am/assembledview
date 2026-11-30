@@ -8,6 +8,7 @@
  */
 import { listMyOpenTasksDue } from "@/lib/codex/myOpenTasks"
 import { userHasCodexShadowAccess } from "@/lib/codex/shadowRoles"
+import { addDaysISO } from "@/lib/dates/civil"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 
 import type { AvaEvidence } from "./evidence"
@@ -49,19 +50,13 @@ export function shapePriorityTasks(tasks: readonly MyOpenTask[], today: string) 
   return { dueWithin7Days: rows.length, tasks: rows, evidence }
 }
 
-function plusDaysISO(today: string, days: number): string {
-  const d = new Date(`${today}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
-}
-
 async function myTasks(context: AvaToolContext): Promise<PartResult> {
   // Codex data outside Tasks is for Codex staff roles only; a client never reaches it.
   if (!userHasCodexShadowAccess(context.roles)) return { ok: false, unavailable: "Tasks are for staff only." }
   const me = context.userEmail?.trim().toLowerCase()
   if (!me) return { ok: false, unavailable: "I can't tell who you are, so I can't read your tasks." }
   const today = getMelbourneTodayISO() // Melbourne and Sydney share a calendar date.
-  const tasks = await listMyOpenTasksDue(me, plusDaysISO(today, 7))
+  const tasks = await listMyOpenTasksDue(me, addDaysISO(today, 7))
   if (tasks === null) return { ok: false, unavailable: "Tasks are turned off (Admin > Features)." }
   return { ok: true, data: shapePriorityTasks(tasks, today) }
 }

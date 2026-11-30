@@ -16,7 +16,8 @@ import { asRecord, asString, jsonContent } from "./helpers"
 import type AvaTool from "./types"
 import type { AvaToolContext } from "./types"
 
-const YMD = /^\d{4}-\d{2}-\d{2}$/
+/** A calendar day YYYY-MM-DD: month 01 to 12, day 01 to 31. */
+const YMD = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 type ClientRow = { id: number; name: string }
@@ -42,7 +43,7 @@ export function checkTaskFields(
   if (!title) return { ok: false, error: "A task needs a title." }
   if (title.length > 200) return { ok: false, error: "Keep the task title under 200 characters." }
   const dueOn = args.dueOn?.trim() || null
-  if (dueOn && (!YMD.test(dueOn) || Number.isNaN(Date.parse(`${dueOn}T00:00:00Z`)))) return { ok: false, error: "Give the due date as YYYY-MM-DD." }
+  if (dueOn && !YMD.test(dueOn)) return { ok: false, error: "Give the due date as YYYY-MM-DD." }
   if (dueOn && dueOn < today) return { ok: false, error: "That due date is in the past." }
   const assignee = args.assigneeEmail?.trim().toLowerCase() || null
   if (assignee && !EMAIL.test(assignee)) return { ok: false, error: "The assignee must be an email address." }

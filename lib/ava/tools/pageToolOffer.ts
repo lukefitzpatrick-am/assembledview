@@ -61,7 +61,7 @@ const SHAREPOINT_TOOLS = new Set(["search_client_files"])
 export const HELPER_TOOLS = new Set(["get_pacing_attention", "get_my_data_quality_items", "get_month_end_status", "get_my_priorities"])
 
 /** propose_codex_task: ava_task_proposals on. A write tag: never tainted, never on an unknown route or /tasks. */
-export const TASK_PROPOSAL_TOOLS = new Set(["propose_codex_task"])
+const TASK_PROPOSAL_TOOLS = new Set(["propose_codex_task"])
 
 /** Pathname from PageContext.route — string or `{ pathname }`. Empty/absent → undefined. */
 export function pageContextRoutePathname(
