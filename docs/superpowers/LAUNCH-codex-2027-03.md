@@ -1,14 +1,14 @@
 # Launch note: Tasks (Codex) for the team
 
-Status: draft, held. Do not send until Luke decides who besides admins can open Tasks (today only the admin role can; see step 6). Pilot people must have that access too. Pilot from Monday 1 March 2027, everyone from Monday 22 March 2027 (P5-D1). Nothing here is switched on until Luke turns the switches on.
+Status: draft, for Luke to send. Tasks stays admin only (Luke, 1 Dec 2026): it goes to people with the admin role. Chelsea and Sam K need the admin role before the pilot. Pilot from Monday 1 March 2027, everyone from Monday 22 March 2027 (P5-D1). Nothing here is switched on until Luke turns the switches on.
 
 ## The note to send
 
 **Subject: Tasks is coming to AssembledView**
 
-Hi team,
+Hi all (admins),
 
-From Monday 22 March, Tasks in AssembledView is where we keep our follow-ups for clients and campaigns. Luke, Chelsea and Sam K start using it from 1 March, so they can help if you get stuck.
+From Monday 22 March, Tasks in AssembledView is where admins keep follow-ups for clients and campaigns. Luke, Chelsea and Sam K start using it from 1 March, so they can help if you get stuck.
 
 What you can do in Tasks:
 
@@ -33,4 +33,4 @@ Questions to Luke.
 3. For training: run `sql/supabase/2026-11-30_codex_krusty_demo_seed_SUPABASE.sql` (Krusty Krab demo data).
 4. On Admin > Features, first check these are already on (the switches below need them): `codex_v2`, `codex_links`, `codex_work_views`, `codex_projects`, `codex_search`, and for the Help button `in_app_help`; for SharePoint files in search, `codex_m365`. Then turn on, in this order: `codex_notes`, `codex_notifications`, then `codex_search_all`, `codex_ava_memory`, `codex_ava_drafts`, `codex_routines`, `codex_onboarding`, `codex_phone_layout`.
 5. The training deck chapter draft is `/mnt/project-files/app-training/codex-chapter-draft.md` (project folder, not the repo). Add it to the deck once the switches are on.
-6. Codex is admin only today (`CODEX_SHADOW_ROLES`). Widening it to other staff is a separate decision; see KNOWN-ISSUES C-464 for what must be scoped first.
+6. Before the pilot, give Chelsea and Sam K the admin role (Admin > Users). Tasks stays admin only (`CODEX_SHADOW_ROLES`); widening it later needs C-464 first.
