@@ -427,6 +427,7 @@ function MediaPlansPageInner() {
           <Link
             href={campaignEditHref(plan)}
             className="text-sm font-medium text-foreground"
+            tabIndex={-1}
             onClick={(event) => event.stopPropagation()}
           >
             Open

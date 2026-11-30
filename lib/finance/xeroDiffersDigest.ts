@@ -118,7 +118,8 @@ async function loadXeroDiffersData(todayYmd: string): Promise<XeroDiffersData> {
   const unlinkedSource = rowsOf<UnlinkedSql>(unlinkedRows)
   const resolved = await resolveInvoiceClients(
     unlinkedSource.map((r) => ({ contactName: r.contact_name, xeroContactId: r.xero_contact_id, mbaNumber: r.mba_number })),
-    { mode: "best_effort" },
+    // Strict: a loose name match must not send one client's invoice to another client's owner; ops still sees every row.
+    { mode: "strict" },
   )
   const unlinked = unlinkedSource.map((r, i) => ({
     xeroInvoiceId: r.xero_invoice_id,
@@ -171,6 +172,7 @@ export async function runXeroDiffersDigest(io: Io = {}): Promise<XeroDiffersRunR
       console.error("[xero-differs-digest] email failed", { to: email.to, err })
     }
   }
+  if (sent === 0) console.error("[xero-differs-digest] every email failed; this week is claimed and will not retry", { failed })
   return { sent, failed }
 }
 

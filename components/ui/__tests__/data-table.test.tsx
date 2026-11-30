@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 import "@/lib/testing/melbourneZone"
+import { act } from "react"
+import { createRoot } from "react-dom/client"
 import { describe, expect, it } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 
@@ -165,5 +167,43 @@ describe("DataTable rowHref", () => {
   it("leaves rows plain with no rowHref", () => {
     const html = renderToStaticMarkup(<DataTable columns={columns} rows={rows} getRowId={(row) => row.id} />)
     expect(html.slice(html.indexOf("<tbody"))).not.toContain("<a ")
+  })
+})
+
+describe("DataTable row click", () => {
+  function mount() {
+    const host = document.createElement("div")
+    document.body.appendChild(host)
+    const withButton: DataTableColumn<Sample>[] = [
+      ...columns,
+      { id: "act", header: "Act", accessor: () => "", cell: () => <button type="button">Act</button> },
+    ]
+    act(() => {
+      createRoot(host).render(
+        <DataTable columns={withButton} rows={rows.slice(0, 1)} getRowId={(row) => row.id} rowHref={(row) => `/things/${row.id}`} />,
+      )
+    })
+    const link = host.querySelector<HTMLAnchorElement>("a[data-row-link]")!
+    const hits: string[] = []
+    // Stand in for navigation: record the link's click and stop it before Next's Link handles it.
+    link.addEventListener("click", (event) => {
+      hits.push(link.getAttribute("href") ?? "")
+      event.preventDefault()
+      event.stopPropagation()
+    })
+    return { host, hits }
+  }
+
+  it("a plain click on the row follows the first-cell link once", () => {
+    const { host, hits } = mount()
+    act(() => host.querySelectorAll("tbody td")[1].dispatchEvent(new MouseEvent("click", { bubbles: true })))
+    expect(hits).toEqual(["/things/b"])
+  })
+
+  it("leaves modified clicks and clicks on controls in the row alone", () => {
+    const { host, hits } = mount()
+    act(() => host.querySelectorAll("tbody td")[1].dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })))
+    act(() => host.querySelector("tbody button")!.dispatchEvent(new MouseEvent("click", { bubbles: true })))
+    expect(hits).toEqual([])
   })
 })

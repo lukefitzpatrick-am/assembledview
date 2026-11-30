@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/command"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { clientFeatureOn } from "@/lib/features/client"
 import {
   getAdminSidebarFooterNav,
   getAdminSidebarNav,
@@ -96,7 +97,8 @@ function getPrimaryNavItems(isAdmin: boolean, userClient: string | null): NavLin
     const rest = getPaletteNav(true)
       .filter((item) => !item.path.includes("[") && !sidebarPaths.has(item.path))
       .sort((a, b) => a.label.localeCompare(b.label))
-    return [...sidebar, ...rest]
+    // The Data quality page is not found with its switch off, so the palette leaves it out then too.
+    return [...sidebar, ...rest].filter((item) => item.path !== "/data-quality" || clientFeatureOn("data_quality_queue"))
   }
   return getClientPaletteNav(userClient)
 }
