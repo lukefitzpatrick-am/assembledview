@@ -17,15 +17,10 @@ function channelLinesFromSpend(spendByChannel: unknown): Array<{
   if (Array.isArray(spendByChannel)) {
     for (const entry of spendByChannel) {
       if (!entry || typeof entry !== "object") continue
-      const name = String(
-        (entry as any).mediaType ??
-          (entry as any).channel ??
-          (entry as any).media_type ??
-          (entry as any).name ??
-          "",
-      ).trim()
+      const row = entry as Record<string, unknown>
+      const name = String(row.mediaType ?? row.channel ?? row.media_type ?? row.name ?? "").trim()
       if (!name) continue
-      const planned = Number((entry as any).amount ?? (entry as any).spend ?? 0)
+      const planned = Number(row.amount ?? row.spend ?? 0)
       lines.push({
         name,
         channel: name,

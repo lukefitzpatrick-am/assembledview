@@ -130,3 +130,6 @@ export function resolvePublicOrigin(): string {
     "resolvePublicOrigin: set NEXT_PUBLIC_APP_URL, AUTH0_BASE_URL, or VERCEL_URL",
   )
 }
+
+/** Placeholder Blob store origin that creative pathnames resolve against (never fetched; not env-overridable). */
+export const BLOB_PATH_RESOLVE_BASE = "https://store.private.blob.vercel-storage.com/"

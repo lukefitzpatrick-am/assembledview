@@ -10,7 +10,6 @@ import {
   sydneyBusinessDaysUntil,
 } from "./sydneyBusinessDays.js"
 import { addDaysISO } from "@/lib/dates/civil"
-import { normalizeDateToMelbourneISO } from "@/lib/dates/normalizeCampaignDateISO"
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const
 const MONTHS = [
@@ -76,11 +75,6 @@ export function formatSupplyDeadlineCell(prose: string, derivedYmd: string | nul
   return `${stated} — due ${formatSydneyDeadlineLabel(derivedYmd)}`
 }
 
-/** A live date or instant as the Melbourne civil day (Sydney shares its offset); "" when absent or invalid. */
-export function liveInstantToSydneyYmd(live: string | null | undefined): string {
-  return normalizeDateToMelbourneISO(live) ?? ""
-}
-
 export function materialDateForLine(
   liveYmd: string,
   structured: StructuredDeadline | null,
@@ -96,25 +90,6 @@ export function materialDateForLine(
 
 function withoutStatedPhrase(n: number): string {
   return `${n} publisher${n === 1 ? "" : "s"} without stated deadlines`
-}
-
-export function recordDeadlineOverride(
-  existing: DeadlineOverride[],
-  next: DeadlineOverride,
-): DeadlineOverride[] {
-  if (
-    !next.publisherKey.trim()
-    || !next.derivedYmd.trim()
-    || !next.overrideYmd.trim()
-    || !next.overriddenBy.trim()
-    || !next.overriddenAt.trim()
-  ) {
-    throw new Error("override must record who/when/value")
-  }
-  return [
-    ...existing.filter((row) => row.publisherKey !== next.publisherKey),
-    next,
-  ]
 }
 
 export function deriveMaterialDeadlines(args: {

@@ -10,7 +10,7 @@ import { sql, type SQL } from "drizzle-orm"
 import type { AccountsPackRow, PackInXero } from "@/lib/finance/sendToAccounts"
 import { rowsOf } from "@/lib/xero/dbRows"
 
-export function splitPackInXero(
+function splitPackInXero(
   rows: AccountsPackRow[],
   invoiceNumberByRecordId: ReadonlyMap<number, string>,
 ): { rows: AccountsPackRow[]; inXero: PackInXero[] } {

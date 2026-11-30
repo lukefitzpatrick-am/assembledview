@@ -88,7 +88,7 @@ export type ConfirmDeps = SkipDeps & {
  * A claim older than this is stale and can be taken over (C-48). It is longer
  * than any Vercel function can run, so a live confirm is never taken over.
  */
-export const CONFIRM_CLAIM_STALE_MS = 15 * 60 * 1000
+const CONFIRM_CLAIM_STALE_MS = 15 * 60 * 1000
 
 export type ConfirmProposalResult = {
   status: string

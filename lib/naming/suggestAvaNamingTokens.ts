@@ -68,7 +68,7 @@ function parseSuggestions(text: string): AvaTokenSuggestions {
 }
 
 /** One-shot AVA call → raw suggestions. Throws on model/env error (route catches). */
-export async function suggestAvaNamingTokens(
+async function suggestAvaNamingTokens(
   items: TokenSourceItem[],
 ): Promise<AvaTokenSuggestions> {
   if (!items.length) return {}

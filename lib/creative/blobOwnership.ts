@@ -11,8 +11,10 @@
  * `%2e` forms), so the resolved, decoded path is what is compared.
  */
 
+import { BLOB_PATH_RESOLVE_BASE } from "@/lib/config/endpoints"
+
 const BLOB_HOST_SUFFIX = ".blob.vercel-storage.com"
-const RESOLVE_BASE = "https://store.private.blob.vercel-storage.com/"
+const RESOLVE_BASE = BLOB_PATH_RESOLVE_BASE
 
 /** Upload tokens and registrations use this prefix. */
 export function creativePathPrefix(mbaNumber: string): string {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { auth0 } from "@/lib/auth0"
+import { logJob } from "@/lib/log"
 import { parseWebVital } from "@/lib/vitals/webVital"
 
 export const runtime = "nodejs"
@@ -26,6 +27,6 @@ export async function POST(request: NextRequest) {
   }
   const vital = parseWebVital(body)
   if (!vital) return new NextResponse(null, { status: 400 })
-  console.log("[web-vitals]", JSON.stringify(vital))
+  logJob("[web-vitals]", JSON.stringify(vital))
   return new NextResponse(null, { status: 204 })
 }

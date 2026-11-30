@@ -70,9 +70,8 @@ export function selectRelevantVersionsForMonth(
   month: number
 ): any[] {
   // Pointer AND stamp: a pointer to an unstamped version counts as no pointer.
-  const stampedIds = new Set(
-    allVersions.filter((v: any) => v.published_at != null).map((v: any) => Number(v.id))
-  )
+  const stampedIds = new Set<number>()
+  for (const v of allVersions) if (v.published_at != null) stampedIds.add(Number(v.id))
   return allVersions.filter((version: any) => {
     const key = mbaJoinKey(version.mba_number)
     if (!key) return false
