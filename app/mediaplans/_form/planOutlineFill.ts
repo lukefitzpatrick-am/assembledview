@@ -1,16 +1,28 @@
 /**
  * R7: what Fill form on AVA's outline card sets on the create form. Pure. The
- * create page applies it with the same setters as the planner prefill. Search
- * and Social lines go in as loaded lines (the container's own hydrate path):
+ * create page applies it with the same setters as the planner prefill. Digital
+ * lines (search, social, programmatic, display, video, audio, BVOD) go in as loaded lines (the container's own hydrate path):
  * one burst per month at the monthly budget, or one burst for a total, with
  * the outline's fees flag; the form works out fees, media and deliverables.
- * Programmatic display lines go in the same way.
  * Other channels get a target only.
  */
 import type { AvaPlanOutline } from "@/lib/ava/tools/types"
 import { parsePrefillYmd } from "@/lib/mediaplan/createPrefill"
-import { PROGDISPLAY_BUY_TYPE_OPTIONS, SEARCH_BUY_TYPE_OPTIONS, SOCIALMEDIA_BUY_TYPE_OPTIONS } from "@/lib/mediaplan/expertGridChannelConfig"
+import {
+  BVOD_BUY_TYPE_OPTIONS,
+  DIGIAUDIO_BUY_TYPE_OPTIONS,
+  DIGITALDISPLAY_BUY_TYPE_OPTIONS,
+  DIGIVIDEO_BUY_TYPE_OPTIONS,
+  PROGAUDIO_BUY_TYPE_OPTIONS,
+  PROGBVOD_BUY_TYPE_OPTIONS,
+  PROGDISPLAY_BUY_TYPE_OPTIONS,
+  PROGOOH_BUY_TYPE_OPTIONS,
+  PROGVIDEO_BUY_TYPE_OPTIONS,
+  SEARCH_BUY_TYPE_OPTIONS,
+  SOCIALMEDIA_BUY_TYPE_OPTIONS,
+} from "@/lib/mediaplan/expertGridChannelConfig"
 import { isEmptyLineItem } from "@/lib/mediaplan/stripEmptyLineItems"
+import { isOutlineLineChannel, type OutlineLineChannelKey } from "@/lib/ava/planOutline"
 import { fromCents } from "@/lib/money/cents"
 import type { CreateTargetRow } from "@/lib/planning/mapEngineSplitToCreateTargets"
 
@@ -61,12 +73,21 @@ export function planOutlineFillRefusal(args: {
 }
 
 type OutlineLine = AvaPlanOutline["lines"][number]
-type LineChannel = "search" | "social" | "progDisplay"
-const LINE_CHANNEL: Record<string, { key: LineChannel; buyTypes: readonly { value: string }[] }> = {
+type LineChannel = (typeof LINE_CHANNEL)[OutlineLineChannelKey]["key"]
+/** Digital channels on the shared container hydrate, keyed as the create page's line resume. */
+const LINE_CHANNEL = {
   mp_search: { key: "search", buyTypes: SEARCH_BUY_TYPE_OPTIONS },
   mp_socialmedia: { key: "social", buyTypes: SOCIALMEDIA_BUY_TYPE_OPTIONS },
   mp_progdisplay: { key: "progDisplay", buyTypes: PROGDISPLAY_BUY_TYPE_OPTIONS },
-}
+  mp_progvideo: { key: "progVideo", buyTypes: PROGVIDEO_BUY_TYPE_OPTIONS },
+  mp_progbvod: { key: "progBvod", buyTypes: PROGBVOD_BUY_TYPE_OPTIONS },
+  mp_progaudio: { key: "progAudio", buyTypes: PROGAUDIO_BUY_TYPE_OPTIONS },
+  mp_progooh: { key: "progOoh", buyTypes: PROGOOH_BUY_TYPE_OPTIONS },
+  mp_digidisplay: { key: "digiDisplay", buyTypes: DIGITALDISPLAY_BUY_TYPE_OPTIONS },
+  mp_digivideo: { key: "digiVideo", buyTypes: DIGIVIDEO_BUY_TYPE_OPTIONS },
+  mp_digiaudio: { key: "digiAudio", buyTypes: DIGIAUDIO_BUY_TYPE_OPTIONS },
+  mp_bvod: { key: "bvod", buyTypes: BVOD_BUY_TYPE_OPTIONS },
+} as const satisfies Record<OutlineLineChannelKey, { key: string; buyTypes: readonly { value: string }[] }>
 
 const PAID_BUY_TYPES = new Set(["cpc", "cpm", "cpv", "fixed_cost"])
 const pad = (n: number) => String(n).padStart(2, "0")
@@ -121,7 +142,7 @@ export function planOutlineFill(outline: AvaPlanOutline, knownKeys: ReadonlySet<
     toggles: [...new Set(lines.map((l) => l.mpKey))],
     targets: [...byKey].map(([mp_key, cents]) => ({ mp_key, dollars: fromCents(cents), pct: sum > 0 ? (cents / sum) * 100 : 0 })),
     lines: lines.reduce<PlanOutlineFill["lines"]>((acc, l) => {
-      const ch = LINE_CHANNEL[l.mpKey]
+      const ch = isOutlineLineChannel(l.mpKey) ? LINE_CHANNEL[l.mpKey] : undefined
       const item = ch ? loadedLine(l, ch.buyTypes, outline.budgetsIncludeFees) : null
       if (ch && item) acc[ch.key] = [...(acc[ch.key] ?? []), item]
       return acc

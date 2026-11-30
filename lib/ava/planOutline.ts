@@ -14,6 +14,14 @@ type RateKey = (typeof RATE_KEYS)[number]
 
 export const PLAN_OUTLINE_CHANNELS: readonly CreateMediaToggleKey[] = CREATE_MEDIA_TOGGLE_KEYS
 
+/** Channels Fill form makes lines for (digital, on the shared container hydrate). The rest get a target only. */
+const OUTLINE_LINE_CHANNELS = [
+  "mp_search", "mp_socialmedia", "mp_progdisplay", "mp_progvideo", "mp_progbvod", "mp_progaudio",
+  "mp_progooh", "mp_digidisplay", "mp_digivideo", "mp_digiaudio", "mp_bvod",
+] as const satisfies readonly CreateMediaToggleKey[]
+export type OutlineLineChannelKey = (typeof OUTLINE_LINE_CHANNELS)[number]
+export const isOutlineLineChannel = (k: string): k is OutlineLineChannelKey => (OUTLINE_LINE_CHANNELS as readonly string[]).includes(k)
+
 type PlanOutlineLine = {
   mpKey: CreateMediaToggleKey
   label: string
@@ -121,7 +129,7 @@ export function checkPlanOutline(input: unknown, clientName: string): { ok: true
     const youFill = [
       ...(totalCents == null ? ["budget (from the schedule)"] : []),
       // The platform is picked from the publisher list in the form, never typed in by AVA.
-      ...(mpKey === "mp_search" || mpKey === "mp_socialmedia" || mpKey === "mp_progdisplay" ? ["platform"] : []),
+      ...(isOutlineLineChannel(mpKey) ? ["platform"] : []),
       ...(buyType ? [] : ["buy type"]),
       ...(Object.keys(rates).length ? [] : ["rates"]),
     ]

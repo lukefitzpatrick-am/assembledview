@@ -126,9 +126,10 @@ test("fill lines: Search and Social get a burst per month, clipped to the line, 
   )
   assert.ok(r.ok)
   const fill = planOutlineFill({ ...r.outline, clientId: 1 }, new Set(["mp_search", "mp_socialmedia", "mp_radio", "mp_digidisplay", "mp_progdisplay"]))
-  // Direct display gets a target only; programmatic display gets a line.
+  // Every digital channel gets a line; radio (from the file) gets none.
   assert.deepEqual((fill.lines.progDisplay![0] as { bursts: unknown[] }).bursts, [{ startDate: "2026-11-15", endDate: "2027-02-10", budget: "3000", buyAmount: "6" }])
-  assert.deepEqual(Object.keys(fill.lines), ["search", "social", "progDisplay"])
+  assert.deepEqual(Object.keys(fill.lines), ["search", "social", "digiDisplay", "progDisplay"])
+  assert.equal((fill.lines.digiDisplay![0] as { bursts: unknown[] }).bursts.length, 4)
   const search = fill.lines.search![0] as { buy_type: string; budget_includes_fees: boolean; bursts: Record<string, string>[] }
   assert.equal(search.buy_type, "cpc")
   assert.equal(search.budget_includes_fees, true)

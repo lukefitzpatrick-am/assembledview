@@ -2544,22 +2544,26 @@ function CreateMediaPlan() {
   const handleDigiAudioMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
     setDigiAudioMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
+    if (lineItems.length > 0) dropOutlineResume("digiAudio");
+  }, [markUnsavedChanges, dropOutlineResume]);
 
   const handleDigiDisplayMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
     setDigiDisplayMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
+    if (lineItems.length > 0) dropOutlineResume("digiDisplay");
+  }, [markUnsavedChanges, dropOutlineResume]);
 
   const handleDigiVideoMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
     setDigiVideoMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
+    if (lineItems.length > 0) dropOutlineResume("digiVideo");
+  }, [markUnsavedChanges, dropOutlineResume]);
 
   const handleBvodMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
     setBvodMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
+    if (lineItems.length > 0) dropOutlineResume("bvod");
+  }, [markUnsavedChanges, dropOutlineResume]);
 
   const handleProgDisplayMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
@@ -2570,22 +2574,26 @@ function CreateMediaPlan() {
   const handleProgVideoMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
     setProgVideoMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
+    if (lineItems.length > 0) dropOutlineResume("progVideo");
+  }, [markUnsavedChanges, dropOutlineResume]);
 
   const handleProgBvodMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
     setProgBvodMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
+    if (lineItems.length > 0) dropOutlineResume("progBvod");
+  }, [markUnsavedChanges, dropOutlineResume]);
 
   const handleProgAudioMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
     setProgAudioMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
+    if (lineItems.length > 0) dropOutlineResume("progAudio");
+  }, [markUnsavedChanges, dropOutlineResume]);
 
   const handleProgOohMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
     setProgOohMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
+    if (lineItems.length > 0) dropOutlineResume("progOoh");
+  }, [markUnsavedChanges, dropOutlineResume]);
 
   const handleSearchMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
@@ -3408,7 +3416,7 @@ function CreateMediaPlan() {
     }
     markUnsavedChanges()
     const lineCount = Object.values(fill.lines).reduce((n, rows) => n + (rows?.length ?? 0), 0)
-    return `Filled the client, dates${fill.budgetDollars != null ? ", campaign budget" : ""} and ${fill.toggles.length} channel${fill.toggles.length === 1 ? "" : "s"}${lineCount ? `, with ${lineCount} Search, Social or Programmatic display line${lineCount === 1 ? "" : "s"}` : ""}. Check the lines, add the rest from the targets, then press Save draft.`
+    return `Filled the client, dates${fill.budgetDollars != null ? ", campaign budget" : ""} and ${fill.toggles.length} channel${fill.toggles.length === 1 ? "" : "s"}${lineCount ? `, with ${lineCount} digital line${lineCount === 1 ? "" : "s"}` : ""}. Check the lines, add the rest from the targets, then press Save draft.`
   }
   useLayoutEffect(() => {
     applyPlanOutlineRef.current = applyPlanOutline
@@ -7032,7 +7040,7 @@ const handleSaveAll = async (opts?: {
                   {...(targetsFromOutline
                     ? {
                         title: "From Ava's outline",
-                        note: "Client, dates, channels and, when the budgets include fees, the campaign budget were filled from the outline. Search, Social and Programmatic display lines were added; other channels show their target only.",
+                        note: "Client, dates, channels and, when the budgets include fees, the campaign budget were filled from the outline. Digital lines (search, social, programmatic, digital display, video, audio and BVOD) were added; other channels show their target only.",
                       }
                     : {})}
                 />

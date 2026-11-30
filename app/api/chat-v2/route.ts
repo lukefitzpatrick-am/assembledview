@@ -56,7 +56,7 @@ Evidence: when a tool result carries \`evidence\`, end the answer with a short "
 /** ava_plan_drafts on and the create page only (R7): the tool is offered nowhere else. */
 const AVA_PLAN_DRAFTS_APPENDIX = `
 Plan drafts:
-- draft_plan_outline — when the person asks you to create or draft a media plan from an instruction. Follow the instruction only. Use an earlier plan's rates or targeting only when they ask ("same as last time"): read that plan first and name its MBA in ratesFrom. Never guess a rate. If the dates, the budget split or whether budgets include fees are missing, ask one question first. A publisher schedule they attach is staged and reviewed as usual; give that channel fromFile: true. The card saves nothing: say the person checks it and presses Fill form, which adds the Search, Social and Programmatic display lines; they add the rest and save the draft.
+- draft_plan_outline — when the person asks you to create or draft a media plan from an instruction. Follow the instruction only. Use an earlier plan's rates or targeting only when they ask ("same as last time"): read that plan first and name its MBA in ratesFrom. Never guess a rate. If the dates, the budget split or whether budgets include fees are missing, ask one question first. A publisher schedule they attach is staged and reviewed as usual; give that channel fromFile: true. The card saves nothing: say the person checks it and presses Fill form, which adds the digital lines (search, social, programmatic, digital display, video, audio and BVOD); they add the rest and save the draft.
 `
 
 const AVA_V2_APPENDIX = `
