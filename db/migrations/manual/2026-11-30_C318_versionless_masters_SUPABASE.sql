@@ -15,7 +15,7 @@
 --   1 real plan with no twin, KEPT here until Luke decides (Q1 in the doc):
 --     191 golf022 "TeeMates FY26 July" (completed, Jul 2025, $3,896)
 --
--- What points at the 14 rows (every table with mba_number or a master id):
+-- What points at the 14 rows (all 35 public tables with mba_number or a master id):
 --   myhours_links: penfold024, golf030, bicau010 (one row each, by text).
 --   plan_working_drafts + plan_presence: bicau010 (FK, ON DELETE CASCADE).
 --   Nothing else: no versions, billing, finance, Xero, KPI, creative, tasks
@@ -74,6 +74,21 @@ BEGIN
     + (SELECT count(*) FROM public.time_entries WHERE lower(mba_number) = ANY(target_mbas))
     + (SELECT count(*) FROM public.codex_projects WHERE lower(mba_number) = ANY(target_mbas))
     + (SELECT count(*) FROM public.client_notes WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.ap_bill_line_matches WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.ava_time_entry_proposals WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.billing_partner_pack_items WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.campaign_insights WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.campaign_reads WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.data_quality_items WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.delivery_relabels WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.finance_forecast_snapshot_lines WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.finance_run_items WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.pacing_scenarios WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.planning_audiences WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.report_runs WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.spec_deadline_overrides WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.true_up_actions WHERE lower(mba_number) = ANY(target_mbas))
+    + (SELECT count(*) FROM public.true_up_invoice_links WHERE lower(mba_number) = ANY(target_mbas))
     INTO n;
   IF n <> 0 THEN RAISE EXCEPTION '% row(s) now reference a target master, stop and re-survey', n; END IF;
 

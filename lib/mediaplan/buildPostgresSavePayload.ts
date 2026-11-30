@@ -464,6 +464,8 @@ export async function postPlansSave(
     return { ok: false, status: res.status, data }
   }
   noteAuthenticatedWriteOk()
+  // A dry run (C-318) saved nothing, so no id is history yet.
+  if (body.validateOnly) return { ok: true, data }
   // The ids just saved are now history: a line added after this save numbers
   // above them even if one of them is deleted in this session.
   noteSavedLineItemIds(
