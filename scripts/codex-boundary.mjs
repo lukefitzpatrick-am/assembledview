@@ -29,6 +29,7 @@ export const CODEX_READ_MODULES = [
   "estimateParse.ts",
   "estimatedMinutesColumn.ts",
   "helpRoster.ts",
+  "myOpenTasks.ts",
   "notificationsEmail.ts",
   "projects.ts",
   "queryHelpers.ts",
