@@ -35,3 +35,13 @@ test("copy follows the house style: no em dashes, full sentences", () => {
   for (const text of all) assert.ok(!text.includes("—"), text)
   for (const t of Object.values(HELP_TOPICS)) assert.match(t.summary, /\.$/, t.title)
 })
+
+test("the Tasks tour is four steps, each anchored on an id the Tasks page has", async () => {
+  const fs = await import("node:fs")
+  const page = fs.readFileSync("app/tasks/TasksPageClient.tsx", "utf8")
+  const steps = HELP_TOPICS["/tasks"].steps ?? []
+  assert.equal(steps.length, 4)
+  for (const s of steps) assert.ok(s.anchor && page.includes(`id="${s.anchor}"`), s.text)
+  assert.equal(helpTopicFor("/tasks/42")?.title, "A task")
+  assert.equal(helpTopicFor("/tasks/projects/7")?.title, "A project")
+})

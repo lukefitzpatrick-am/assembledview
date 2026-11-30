@@ -813,6 +813,19 @@ export const FEATURE_DEFINITIONS = [
     requires: ["codex_v2", "codex_notes", "codex_notifications"],
   },
   {
+    key: "codex_onboarding",
+    label: "Tasks: first-run tour",
+    description:
+      "Codex roadmap phase 5: the first time someone opens Tasks, a four-step tour shows quick add, the filters, the tabs and the bell and search. Each person can skip it, and it does not come back on that browser. The same steps are in the Help panel for Tasks when in-app help is on. Needs Tasks (Codex). Off: no tour.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["codex_v2"],
+  },
+  {
     key: "codex_inbox_v2",
     label: "Tasks: For you inbox",
     description:

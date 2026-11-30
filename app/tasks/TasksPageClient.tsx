@@ -36,6 +36,7 @@ import { TimesheetDraftsPanel } from "@/components/tasks/TimesheetDraftsPanel"
 import { Auth0RosterSyncButton } from "@/components/tasks/Auth0RosterSyncButton"
 import { CodexSearchDialog } from "@/components/tasks/CodexSearchDialog"
 import { NotificationBell } from "@/components/tasks/NotificationBell"
+import { CodexTour } from "@/components/tasks/CodexTour"
 import { MyWorkTabs } from "@/components/tasks/MyWorkTabs"
 import { WorkloadPanel } from "@/components/tasks/WorkloadPanel"
 
@@ -2955,7 +2956,7 @@ export function TasksPageClient({
           <p>Internal task ops for follow-ups across clients and campaigns.</p>
         }
         actions={
-          <span className="inline-flex flex-wrap items-center gap-2">
+          <span id="codex-header-actions" className="inline-flex flex-wrap items-center gap-2">
             {/* Codex bell (B41): only with codex_notifications and codex_projects on. */}
             <NotificationBell />
             {m365On ? <M365Panel onNewTaskFromEmail={(hit) => setEmailTask({ id: hit.id, subject: hit.subject })} /> : null}
@@ -3006,7 +3007,7 @@ export function TasksPageClient({
           }
         }}
       >
-        <TabsList className="h-auto bg-transparent p-0">
+        <TabsList id="codex-tabs" className="h-auto bg-transparent p-0">
           <TabsTrigger value="tasks">
             <span className="inline-flex items-center gap-1.5">
               <ListTodo className="h-3.5 w-3.5" aria-hidden />
@@ -3064,6 +3065,7 @@ export function TasksPageClient({
 
         <TabsContent value="tasks" className="mt-6 space-y-6">
           <div className="mx-auto max-w-6xl space-y-6">
+          <CodexTour />
           {workScope && workViewsOn ? (
             <WorkViewCard kind={workScope.kind} refValue={workScope.ref} label={workScope.label} linksOn={workLinksOn} />
           ) : null}
@@ -3081,6 +3083,7 @@ export function TasksPageClient({
               initialThread={seededSearchParams.get("thread") === "1"}
             />
           ) : null}
+          <div id="codex-quick-add">
           <TaskQuickAdd
             team={teamMembers
               .filter((member) => member.active)
@@ -3107,6 +3110,7 @@ export function TasksPageClient({
             clientsUnavailable={Boolean(clientsError)}
             onCreate={quickCreateTask}
           />
+          </div>
 
           {savedViewsOn && savedViewsAvailable ? (
             <div className="flex justify-end">
@@ -3134,6 +3138,7 @@ export function TasksPageClient({
             />
           ) : null}
 
+          <div id="codex-filters">
           <TasksFilterBar
             search={search}
             clientId={clientId}
@@ -3254,6 +3259,7 @@ export function TasksPageClient({
             }}
             onClearAll={clearTaskFilters}
           />
+          </div>
 
           {selectedIds.size > 0 && tasksLayout === "list" ? (
             <TaskBulkBar
@@ -3291,8 +3297,8 @@ export function TasksPageClient({
             errorTitle={
               clientsError ? "Client list unavailable" : "Couldn't load tasks"
             }
-            emptyTitle="No tasks yet — create the first one"
-            emptyMessage="Create a task to track follow-ups across clients and campaigns."
+            emptyTitle="No tasks yet"
+            emptyMessage="Type one in quick add above, or press New task. Meeting follow-ups wait in the Inbox until you accept them."
             emptyAction={
               <Button type="button" onClick={openCreate}>
                 <PlusCircle className="mr-2 h-4 w-4" />

@@ -183,13 +183,50 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     ],
   },
   "/tasks": {
-    title: "Codex",
-    summary: "Tasks, projects and meeting follow-ups for the team.",
+    title: "Tasks",
+    summary: "Tasks, projects, meeting follow-ups, and each client's notes, decisions and thread, for the team.",
     steps: [
-      { text: "Filter the list to your own tasks first, then by client or due date." },
-      { text: "Open a project for its board or list. Drag a card to change its status." },
-      { text: "AVA can propose tasks from meeting notes. Accept a proposal to turn it into a task." },
+      {
+        text: "Quick add: type the task with @name for who, #client and a due day, then press Enter. New task opens the full form.",
+        anchor: "codex-quick-add",
+      },
+      {
+        text: "Filters: start with your own tasks, then narrow by client, MBA, status or due date. Filtered to one client or MBA, you also see its notes, decisions and thread.",
+        anchor: "codex-filters",
+      },
+      {
+        text: "Tabs: Inbox holds meeting follow-ups and AVA's proposals, and nothing becomes a task until you accept it. Projects groups tasks on a board.",
+        anchor: "codex-tabs",
+      },
+      {
+        text: "The bell shows what changed for you. Search finds tasks, notes, decisions, clients and plans.",
+        anchor: "codex-header-actions",
+      },
     ],
+    tips: [
+      "Notes keep every version. Decisions can't be edited: a new decision supersedes the old one, and both stay listed.",
+      "Follow a client's thread to get its Monday brief at 08:30.",
+      "The 08:30 email digest lists your unread items. Turn it off in the bell.",
+    ],
+  },
+  "/tasks/[id]": {
+    title: "A task",
+    summary: "One task: its details, checklist, comments, links and history.",
+    steps: [
+      { text: "Change the status, assignee or due date at the top. Every change is in the history." },
+      { text: "Comment with @name to tell someone. Link an MBA, a plan line, a meeting, an email or a file." },
+      { text: "Ask AVA for a draft writes an update, summary or recommendation only you see. Post it as your comment, edited or not, or discard it." },
+    ],
+    tips: ["AVA can't read a task that came from an internal meeting."],
+  },
+  "/tasks/projects/[id]": {
+    title: "A project",
+    summary: "A project's tasks as a board or a list, with its sections and fields.",
+    steps: [
+      { text: "Drag a card to another column to change its status, or within a column to reorder." },
+      { text: "Switch to List to sort and edit fields in a table." },
+    ],
+    tips: ["A private project shows only to its members."],
   },
   "/client": {
     title: "Clients",

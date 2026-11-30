@@ -110,15 +110,23 @@ What a client sees for each campaign:
 
 Planned figures come from the published plan. Delivery comes from the ad platforms and runs to yesterday.
 
-## Codex
+## Tasks (Codex)
 
-Codex (`/tasks`) holds the team's tasks, projects and meeting follow-ups.
+Tasks (`/tasks`) holds the team's tasks, projects, meeting follow-ups, and each client's notes, decisions and thread. The first time you open it, a four-step tour shows the basics (when switched on). Skip it any time; it does not come back on that browser.
 
-1. Filter the list to your own tasks first, then by client or due date.
-2. Open a project for its board or list. Drag a card to change its status.
-3. AVA can propose tasks from meeting notes. Accept a proposal to turn it into a task.
+1. **Quick add.** Type the task with @name for who, #client and a due day, then press Enter. New task opens the full form.
+2. **Filters.** Start with your own tasks, then narrow by client, MBA, status or due date. Filtered to one client or MBA, you also see its notes, decisions and thread.
+3. **Tabs.** Inbox holds meeting follow-ups and AVA's proposals; nothing becomes a task until you accept it. Projects groups tasks on a board: drag a card to change its status.
+4. **Bell and search.** The bell shows what changed for you, and the sidebar shows your unread count beside Tasks. Search finds tasks, notes, decisions, clients and plans.
 
-Outside Codex, pages link into it to make changes.
+Good to know:
+
+- Notes keep every version. Decisions can't be edited: a new decision supersedes the old one, and both stay listed.
+- Follow a client's thread to get its Monday brief at 08:30.
+- The 08:30 email digest lists your unread items. It is on for everyone; turn it off in the bell.
+- On a task, **Ask AVA for a draft** writes an update, summary or recommendation that only you see. Post it as your comment, edited or not, or discard it. AVA can't read a task that came from an internal meeting.
+
+Outside Tasks, pages link into it to make changes.
 
 ## Clients, publishers and scopes
 

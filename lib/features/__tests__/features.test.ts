@@ -684,6 +684,7 @@ test("Codex phase 4 switches: default off, no env fallback, their requires and m
     codex_ava_memory: { requires: ["codex_v2", "codex_notes"], client: false },
     codex_ava_drafts: { requires: ["codex_v2"], marker: "0133_codex_phase4", client: true },
     codex_routines: { requires: ["codex_v2", "codex_notes", "codex_notifications"], marker: "0133_codex_phase4", client: true },
+    codex_onboarding: { requires: ["codex_v2"], client: true },
   }
   for (const [key, w] of Object.entries(want)) {
     const def = featureDefinition(key)!
