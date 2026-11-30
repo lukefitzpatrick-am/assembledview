@@ -171,7 +171,13 @@ const OVERLAY_SPEND_SNAPSHOT_GROUPS = new Set([
  * Direct leg counted it twice. With `fixed_cost_from_date` on they are
  * excluded too. `plan_only` social (no platform) keeps its Direct spend.
  */
-const PLATFORM_SPEND_SNAPSHOT_GROUPS = new Set(["social_meta", "social_tiktok", "social_reddit", "search"])
+const PLATFORM_SPEND_SNAPSHOT_GROUPS = new Set([
+  "social_meta",
+  "social_tiktok",
+  "social_reddit",
+  "social_pinterest",
+  "search",
+])
 
 export function programmaticLineItemIdsFromSnapshot(
   snapshot:
@@ -486,7 +492,7 @@ export function hasFixedCostMediaTypeLabel(mediaTypes: string[] | null | undefin
 
 /**
  * Social line ids from snapshot channel groups (social_meta, social_tiktok,
- * social_reddit, and social lines on another platform, which the snapshot
+ * social_reddit, social_pinterest, and social lines on another platform, which the snapshot
  * keeps as plan_only), lowercased and trimmed like the social pacing read.
  */
 export function collectSocialLineItemIds(

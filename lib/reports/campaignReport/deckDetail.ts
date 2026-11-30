@@ -77,7 +77,7 @@ type RawMetric = {
   results: number
 }
 
-const SOCIAL_GROUPS = new Set(["social_meta", "social_tiktok", "social_reddit"])
+const SOCIAL_GROUPS = new Set(["social_meta", "social_tiktok", "social_reddit", "social_pinterest"])
 const PROGRAMMATIC_GROUPS = new Set([
   "programmatic_display",
   "programmatic_video",

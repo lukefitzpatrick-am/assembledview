@@ -45,7 +45,7 @@ const CAMPAIGN_NOTE = "Reported daily spend. Excludes assumed and estimated spen
 const COMPLETE_DAY_LAG = 2
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-const SOCIAL_GROUPS = new Set(["social_meta", "social_tiktok", "social_reddit"])
+const SOCIAL_GROUPS = new Set(["social_meta", "social_tiktok", "social_reddit", "social_pinterest"])
 const PROGRAMMATIC_GROUPS = new Set(["programmatic_display", "programmatic_video", "programmatic_ooh"])
 const CM360_GROUPS = new Set(["digital_display", "digital_video", "digital_audio", "bvod"])
 const SKIP_GROUPS = new Set(["assumed_spend", "plan_only"])

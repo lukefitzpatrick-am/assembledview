@@ -34,6 +34,7 @@ const CAMPAIGN_REPORT_CHANNEL_LABELS: Record<string, string> = {
   social_meta: "Social (Meta)",
   social_tiktok: "Social (TikTok)",
   social_reddit: "Social (Reddit)",
+  social_pinterest: "Social (Pinterest)",
   programmatic_display: "Programmatic display",
   programmatic_video: "Programmatic video",
   programmatic_ooh: "Programmatic OOH",

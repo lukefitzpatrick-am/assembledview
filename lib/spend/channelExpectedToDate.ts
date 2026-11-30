@@ -108,6 +108,7 @@ const REPORT_GROUP_KEYS: Record<string, string> = {
   social_meta: "social",
   social_tiktok: "social",
   social_reddit: "social",
+  social_pinterest: "social",
   digital_display: "digital-display",
   digital_video: "digital-video",
   digital_audio: "digital-audio",

@@ -38,6 +38,7 @@ const CONNECTED_GROUPS = new Set([
   "social_meta",
   "social_tiktok",
   "social_reddit",
+  "social_pinterest",
 ])
 
 /**

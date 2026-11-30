@@ -1,6 +1,6 @@
 # PIN2: Pinterest as a social pacing platform in the app
 
-Status: discovery, waiting on Luke's go
+Status: built (steps 1 to 3, 30 Nov 2026). Step 3 skipped `lib/specs/library.ts` (vendored spec library has no Pinterest sheet) and conversions (no columns).
 Date: 30 Nov 2026
 Confidence: 85% (mirrors Reddit, which shipped the same shape; under 90% only because the reports and KPI files have not been read line by line)
 

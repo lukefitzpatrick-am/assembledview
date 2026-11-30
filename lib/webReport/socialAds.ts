@@ -4,10 +4,10 @@ import type { SocialAdsCampaignRow, SocialAdsSlice, SocialAdsTotals, WarehouseQu
 
 /**
  * Paid social on the web report (REP-6, Luke 28 Oct 2026): every platform in
- * SOCIAL_PACING_FACT (Meta, TikTok, Reddit today), with a platform filter.
+ * SOCIAL_PACING_FACT (Meta, TikTok, Reddit, Pinterest), with a platform filter.
  * Spend is platform spend; AV's single "Paid media" total already includes it.
  */
-export const SOCIAL_ADS_PLATFORMS = ["all", "meta", "tiktok", "reddit"] as const
+export const SOCIAL_ADS_PLATFORMS = ["all", "meta", "tiktok", "reddit", "pinterest"] as const
 
 export type SocialAdsPlatform = (typeof SOCIAL_ADS_PLATFORMS)[number]
 
@@ -20,6 +20,7 @@ export const SOCIAL_PLATFORM_LABEL: Record<SocialAdsPlatform, string> = {
   meta: "Meta Ads",
   tiktok: "TikTok Ads",
   reddit: "Reddit Ads",
+  pinterest: "Pinterest Ads",
 }
 
 function totals(row: Record<string, unknown>, prefix: "cur" | "prev"): SocialAdsTotals {
@@ -46,6 +47,7 @@ export function socialPlatformOf(channel: string): SocialAdsPlatform | null {
   if (value.includes("meta") || value.includes("facebook") || value.includes("instagram")) return "meta"
   if (value.includes("tiktok")) return "tiktok"
   if (value.includes("reddit")) return "reddit"
+  if (value.includes("pinterest")) return "pinterest"
   return null
 }
 

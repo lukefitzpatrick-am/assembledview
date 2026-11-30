@@ -965,7 +965,9 @@ function collectChannelPlans(
           ? "social_tiktok"
           : platform === "reddit"
             ? "social_reddit"
-            : "plan_only"
+            : platform === "pinterest"
+              ? "social_pinterest"
+              : "plan_only"
     const meta = toMeta(item, group, fallbackVersionId, undefined, packageOptions)
     if (!meta) continue
     allMetas.push(meta)
@@ -1300,6 +1302,7 @@ export async function loadDeliverySnapshot(
     "social_meta",
     "social_tiktok",
     "social_reddit",
+    "social_pinterest",
     "programmatic_display",
     "programmatic_video",
     "programmatic_ooh",

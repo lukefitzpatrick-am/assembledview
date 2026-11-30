@@ -42,6 +42,7 @@ const PLATFORM_OPTION_LABEL: Record<string, string> = {
   meta: "Meta",
   tiktok: "TikTok",
   reddit: "Reddit",
+  pinterest: "Pinterest",
 }
 
 function optionLabel(value: string, key?: string): string {

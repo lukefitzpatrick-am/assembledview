@@ -101,7 +101,8 @@ describe("paid social element", () => {
     assert.equal(socialPlatformOf("Social - Meta"), "meta")
     assert.equal(socialPlatformOf("Social - TikTok"), "tiktok")
     assert.equal(socialPlatformOf("Social - Reddit"), "reddit")
-    assert.equal(socialPlatformOf("Social - Pinterest"), null)
+    assert.equal(socialPlatformOf("Social - Pinterest"), "pinterest")
+    assert.equal(socialPlatformOf("Social - Snapchat"), null)
     const rows = socialAdsRowsFromWarehouse(socialRows)
     assert.equal(filterSocialAdsRows(rows, { platform: "all" }).length, 4)
     assert.equal(filterSocialAdsRows(rows, { platform: "meta" }).length, 2)
@@ -146,7 +147,7 @@ describe("paid social element", () => {
     assert.equal(elementViewState("socialAds", report()).message, "Not available yet")
     const platform = describeElementSettings("socialAds").find((field) => field.key === "platform")
     assert.ok(platform && platform.kind === "enum")
-    if (platform.kind === "enum") assert.deepEqual(platform.options, ["all", "meta", "tiktok", "reddit"])
+    if (platform.kind === "enum") assert.deepEqual(platform.options, ["all", "meta", "tiktok", "reddit", "pinterest"])
   })
 })
 
