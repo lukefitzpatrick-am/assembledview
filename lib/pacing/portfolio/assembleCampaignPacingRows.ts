@@ -180,6 +180,7 @@ function labelWithPartnerSource(channel: DraftChannel): string {
 function socialLabel(platform: SocialPacingCampaignRow["socialPlatform"]): string {
   if (platform === "tiktok") return "Social · TikTok"
   if (platform === "reddit") return "Social · Reddit"
+  if (platform === "pinterest") return "Social · Pinterest"
   return "Social · Meta"
 }
 

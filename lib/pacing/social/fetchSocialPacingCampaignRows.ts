@@ -120,6 +120,11 @@ export async function fetchSocialPacingCampaignRows(
       rows.filter((r) => r.socialPlatform === "reddit").map((r) => r.lineItemId.toLowerCase())
     )
   );
+  const pinterestIds = Array.from(
+    new Set(
+      rows.filter((r) => r.socialPlatform === "pinterest").map((r) => r.lineItemId.toLowerCase())
+    )
+  );
 
   const countTo = composerCountToISO(args);
   const lineTotalStart =
@@ -129,13 +134,14 @@ export async function fetchSocialPacingCampaignRows(
       .sort()[0] ?? countTo;
   const yesterday = addDaysISO(args.asOfDate, -1);
 
-  if (metaIds.length > 0 || tiktokIds.length > 0 || redditIds.length > 0) {
-    const [metaFacts, tiktokFacts, redditFacts] = await Promise.all([
+  if (metaIds.length > 0 || tiktokIds.length > 0 || redditIds.length > 0 || pinterestIds.length > 0) {
+    const [metaFacts, tiktokFacts, redditFacts, pinterestFacts] = await Promise.all([
       fetchFactsForPlatform("meta", metaIds, lineTotalStart, countTo),
       fetchFactsForPlatform("tiktok", tiktokIds, lineTotalStart, countTo),
       fetchFactsForPlatform("reddit", redditIds, lineTotalStart, countTo),
+      fetchFactsForPlatform("pinterest", pinterestIds, lineTotalStart, countTo),
     ]);
-    const allFacts = [...metaFacts, ...tiktokFacts, ...redditFacts];
+    const allFacts = [...metaFacts, ...tiktokFacts, ...redditFacts, ...pinterestFacts];
 
     const byLineItem = new Map<string, SocialFactRow[]>();
     for (const fact of allFacts) {

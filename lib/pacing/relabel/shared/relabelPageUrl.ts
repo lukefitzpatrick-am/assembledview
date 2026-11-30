@@ -46,6 +46,7 @@ export function defaultWarehouseChannel(
   if (card === "social") {
     if (/tiktok/i.test(p)) return "Social - TikTok"
     if (/reddit/i.test(p)) return "Social - Reddit"
+    if (/pinterest/i.test(p)) return "Social - Pinterest"
     return "Social - Meta"
   }
   if (card === "search") {

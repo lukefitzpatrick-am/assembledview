@@ -290,6 +290,7 @@ function formatSocialPlatform(platform: SocialPlatform): string {
   if (platform === "meta") return "Meta"
   if (platform === "tiktok") return "TikTok"
   if (platform === "reddit") return "Reddit"
+  if (platform === "pinterest") return "Pinterest"
   return platform
 }
 
