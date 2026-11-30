@@ -8,7 +8,7 @@ import {
 } from "@/lib/pacing/social-channels"
 import { bulkNonSocialChannelWhere } from "@/lib/snowflake/bulkNonSocialChannelWhere"
 
-type Channel = "meta" | "tiktok" | "reddit" | "programmatic-display" | "programmatic-video" | "programmatic-ooh" | "ad-serving" | "search"
+type Channel = "meta" | "tiktok" | "reddit" | "pinterest" | "programmatic-display" | "programmatic-video" | "programmatic-ooh" | "ad-serving" | "search"
 
 export type PacingRow = {
   channel: Channel
@@ -56,6 +56,7 @@ const ALLOWED_CHANNELS: Channel[] = [
   "meta",
   "tiktok",
   "reddit",
+  "pinterest",
   "programmatic-display",
   "programmatic-video",
   "programmatic-ooh",
@@ -177,6 +178,7 @@ export async function getCampaignPacingData(
     /* normalised channel values for the app */
     CASE
       WHEN LOWER(CHANNEL) LIKE '%reddit%' THEN 'reddit'
+      WHEN LOWER(CHANNEL) LIKE '%pinterest%' THEN 'pinterest'
       WHEN LOWER(CHANNEL) LIKE '%meta%' THEN 'meta'
       WHEN LOWER(CHANNEL) LIKE '%tiktok%' THEN 'tiktok'
       WHEN LOWER(CHANNEL) LIKE '%programmatic%' AND LOWER(CHANNEL) LIKE '%ooh%' THEN 'programmatic-ooh'

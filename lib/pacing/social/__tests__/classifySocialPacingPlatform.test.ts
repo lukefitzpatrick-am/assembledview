@@ -29,3 +29,10 @@ test("Meta and TikTok still classify first from platform", () => {
 test("unclassified social stays null", () => {
   assert.equal(classifySocialPacingPlatform({ platform: "LinkedIn" }), null)
 })
+
+test("PIN2: Pinterest classifies from platform and from a PINTEREST name token", () => {
+  assert.equal(classifySocialPacingPlatform({ platform: "Pinterest" }), "pinterest")
+  assert.equal(classifySocialPacingPlatform({ platform: "social - pinterest" }), "pinterest")
+  assert.equal(classifySocialPacingPlatform({ line_item_name: "Brand PINTEREST video" }), "pinterest")
+  assert.equal(classifySocialPacingPlatform({ line_item_name: "Pin promo" }), null)
+})

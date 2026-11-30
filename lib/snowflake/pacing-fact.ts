@@ -30,6 +30,7 @@ type Channel =
   | "meta"
   | "tiktok"
   | "reddit"
+  | "pinterest"
   | "programmatic-display"
   | "programmatic-video"
   | "programmatic-ooh"
@@ -77,6 +78,8 @@ export function pacingFactChannelWhere(channel: Channel): string {
       return "LOWER(CHANNEL) LIKE '%tiktok%'"
     case "reddit":
       return "LOWER(CHANNEL) LIKE '%reddit%'"
+    case "pinterest":
+      return "LOWER(CHANNEL) LIKE '%pinterest%'"
     case "programmatic-display":
       return "LOWER(CHANNEL) LIKE '%programmatic%' AND LOWER(CHANNEL) LIKE '%display%'"
     case "programmatic-video":
@@ -112,6 +115,7 @@ export async function queryPacingFact(params: QueryPacingFactParams, options: Qu
   const baseSql = `  SELECT
     CASE
       WHEN LOWER(CHANNEL) LIKE '%reddit%' THEN 'reddit'
+      WHEN LOWER(CHANNEL) LIKE '%pinterest%' THEN 'pinterest'
       WHEN LOWER(CHANNEL) LIKE '%meta%' THEN 'meta'
       WHEN LOWER(CHANNEL) LIKE '%tiktok%' THEN 'tiktok'
       WHEN LOWER(CHANNEL) LIKE '%programmatic%' AND LOWER(CHANNEL) LIKE '%ooh%' THEN 'programmatic-ooh'

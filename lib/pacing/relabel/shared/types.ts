@@ -32,6 +32,7 @@ export const RELABEL_WAREHOUSE_CHANNELS = [
   "Social - Meta",
   "Social - TikTok",
   "Social - Reddit",
+  "Social - Pinterest",
   "Search - Google Ads",
   "Shopping - Google Ads",
   "PMax - Google Ads",
