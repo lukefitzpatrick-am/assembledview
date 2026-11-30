@@ -59,7 +59,7 @@ export function ClientHubCard({
           </div>
           <div className="flex justify-between gap-2 text-sm">
             <span className="text-muted-foreground">FY spend</span>
-            <span className="num font-semibold">{formatMoney(row.totalSpend)}</span>
+            <span className="num font-semibold">{formatMoney(row.totalSpend, { decimals: 0 })}</span>
           </div>
           <WebSearchListBadge slug={row.slug} status={webStatus} />
         </CardContent>

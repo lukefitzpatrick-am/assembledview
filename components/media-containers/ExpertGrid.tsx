@@ -5734,7 +5734,7 @@ export function ExpertGrid<TRow extends ExpertScheduleRowCommon>({
                               {containerTotals.perWeek[col.weekKey] === 0
                                 ? "—"
                                 : containerTotals.perWeek[col.weekKey].toLocaleString(
-                                    undefined,
+                                    "en-AU",
                                     { maximumFractionDigits: 2 }
                                   )}
                             </div>

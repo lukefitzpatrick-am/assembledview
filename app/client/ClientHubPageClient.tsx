@@ -161,7 +161,7 @@ export function ClientHubPageClient({
                         </TableCell>
                         <TableCell className="text-right tabular-nums font-medium">{row.liveCampaigns}</TableCell>
                         <TableCell className="text-right tabular-nums font-medium">
-                          {formatMoney(row.totalSpend)}
+                          {formatMoney(row.totalSpend, { decimals: 0 })}
                         </TableCell>
                         <TableCell>
                           <Button variant="outline" size="sm" asChild className="whitespace-nowrap">
