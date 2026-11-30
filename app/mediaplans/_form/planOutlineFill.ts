@@ -4,11 +4,13 @@
  * and Social lines go in as loaded lines (the container's own hydrate path):
  * one burst per month at the monthly budget, or one burst for a total, with
  * the outline's fees flag; the form works out fees, media and deliverables.
+ * Programmatic display lines go in the same way.
  * Other channels get a target only.
  */
 import type { AvaPlanOutline } from "@/lib/ava/tools/types"
 import { parsePrefillYmd } from "@/lib/mediaplan/createPrefill"
-import { SEARCH_BUY_TYPE_OPTIONS, SOCIALMEDIA_BUY_TYPE_OPTIONS } from "@/lib/mediaplan/expertGridChannelConfig"
+import { PROGDISPLAY_BUY_TYPE_OPTIONS, SEARCH_BUY_TYPE_OPTIONS, SOCIALMEDIA_BUY_TYPE_OPTIONS } from "@/lib/mediaplan/expertGridChannelConfig"
+import { isEmptyLineItem } from "@/lib/mediaplan/stripEmptyLineItems"
 import { fromCents } from "@/lib/money/cents"
 import type { CreateTargetRow } from "@/lib/planning/mapEngineSplitToCreateTargets"
 
@@ -25,11 +27,38 @@ export type PlanOutlineFill = {
   lines: Partial<Record<LineChannel, Record<string, unknown>[]>>
 }
 
+/**
+ * Why Fill form must not run, or null. It runs once per form, before the plan
+ * is saved, for the client already picked (or none), and never over Search or
+ * Social or Programmatic display lines the person has made. Lines from a schedule loaded through the
+ * ingest review (radio, OOH) are kept, so the file and the outline can come in
+ * either order.
+ */
+export function planOutlineFillRefusal(args: {
+  saved: boolean
+  earlierFill: boolean
+  selectedClientId: string
+  outlineClientId: string
+  /** Search, Social and Programmatic display lines on the form now. */
+  outlineChannelLines: readonly Record<string, unknown>[]
+}): string | null {
+  if (args.saved) return "This plan is already saved, so its client is fixed. Start a new plan to use the outline."
+  if (args.earlierFill) return "This form was already filled from an outline. Start a new plan to use another one."
+  if (args.selectedClientId && args.selectedClientId !== args.outlineClientId) {
+    return "This form is for another client. Start a new plan to use the outline."
+  }
+  if (args.outlineChannelLines.some((l) => !isEmptyLineItem(l))) {
+    return "This form already has Search, Social or Programmatic display lines. Start a new plan to fill it from the outline."
+  }
+  return null
+}
+
 type OutlineLine = AvaPlanOutline["lines"][number]
-type LineChannel = "search" | "social"
+type LineChannel = "search" | "social" | "progDisplay"
 const LINE_CHANNEL: Record<string, { key: LineChannel; buyTypes: readonly { value: string }[] }> = {
   mp_search: { key: "search", buyTypes: SEARCH_BUY_TYPE_OPTIONS },
   mp_socialmedia: { key: "social", buyTypes: SOCIALMEDIA_BUY_TYPE_OPTIONS },
+  mp_progdisplay: { key: "progDisplay", buyTypes: PROGDISPLAY_BUY_TYPE_OPTIONS },
 }
 
 const PAID_BUY_TYPES = new Set(["cpc", "cpm", "cpv", "fixed_cost"])

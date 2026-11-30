@@ -7,7 +7,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { checkPlanOutline } from "../planOutline.js"
-import { planOutlineFill } from "../../../app/mediaplans/_form/planOutlineFill.js"
+import { planOutlineFill, planOutlineFillRefusal } from "../../../app/mediaplans/_form/planOutlineFill.js"
 import { AVA_TOOL_NAMES } from "../tools/summaries.js"
 import { avaToolDefinitionsForPage, type AvaToolFlags } from "../tools/pageToolOffer.js"
 import { isReadTool } from "../tools/toolAccess.js"
@@ -119,13 +119,16 @@ test("fill lines: Search and Social get a burst per month, clipped to the line, 
         { channel: "mp_socialmedia", totalBudget: 9000, buyType: "cpm", rates: { cpc: 1 }, ratesFrom: "instruction" },
         { channel: "mp_radio", fromFile: true },
         { channel: "mp_digidisplay", monthlyBudget: 500 },
+        { channel: "mp_progdisplay", totalBudget: 3000, buyType: "CPM", rates: { cpm: 6 }, ratesFrom: "CUR001" },
       ],
     },
     "Curatif",
   )
   assert.ok(r.ok)
-  const fill = planOutlineFill({ ...r.outline, clientId: 1 }, new Set(["mp_search", "mp_socialmedia", "mp_radio", "mp_digidisplay"]))
-  assert.deepEqual(Object.keys(fill.lines), ["search", "social"])
+  const fill = planOutlineFill({ ...r.outline, clientId: 1 }, new Set(["mp_search", "mp_socialmedia", "mp_radio", "mp_digidisplay", "mp_progdisplay"]))
+  // Direct display gets a target only; programmatic display gets a line.
+  assert.deepEqual((fill.lines.progDisplay![0] as { bursts: unknown[] }).bursts, [{ startDate: "2026-11-15", endDate: "2027-02-10", budget: "3000", buyAmount: "6" }])
+  assert.deepEqual(Object.keys(fill.lines), ["search", "social", "progDisplay"])
   const search = fill.lines.search![0] as { buy_type: string; budget_includes_fees: boolean; bursts: Record<string, string>[] }
   assert.equal(search.buy_type, "cpc")
   assert.equal(search.budget_includes_fees, true)
@@ -143,4 +146,17 @@ test("fill lines: Search and Social get a burst per month, clipped to the line, 
   const bonus = checkPlanOutline({ ...CURATIF, lines: [{ channel: "mp_search", monthlyBudget: 10, buyType: "bonus" }] }, "Curatif")
   assert.ok(bonus.ok)
   assert.equal((planOutlineFill({ ...bonus.outline, clientId: 1 }, new Set(["mp_search"])).lines.search![0] as { buy_type: string }).buy_type, "")
+})
+
+test("fill refusal: once per form, same client, never over Search or Social work; a loaded schedule is fine", () => {
+  const base = { saved: false, earlierFill: false, selectedClientId: "", outlineClientId: "7", outlineChannelLines: [] }
+  assert.equal(planOutlineFillRefusal(base), null)
+  // The schedule was loaded first: the client is already this one, radio lines are not checked.
+  assert.equal(planOutlineFillRefusal({ ...base, selectedClientId: "7" }), null)
+  // A switched-on channel's blank line is not work.
+  assert.equal(planOutlineFillRefusal({ ...base, outlineChannelLines: [{ buyType: "", bursts: [{ budget: "", buyAmount: "" }] }] }), null)
+  assert.match(planOutlineFillRefusal({ ...base, selectedClientId: "8" }) ?? "", /another client/)
+  assert.match(planOutlineFillRefusal({ ...base, saved: true }) ?? "", /already saved/)
+  assert.match(planOutlineFillRefusal({ ...base, earlierFill: true }) ?? "", /already filled/)
+  assert.match(planOutlineFillRefusal({ ...base, outlineChannelLines: [{ buyType: "cpc", bursts: [{ budget: "100" }] }] }) ?? "", /Programmatic display/)
 })

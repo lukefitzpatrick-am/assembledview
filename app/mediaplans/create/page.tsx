@@ -79,7 +79,7 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { parsePrefillYmd } from "@/lib/mediaplan/createPrefill"
 import { PlannerCreateTargetsStrip } from "@/components/mediaplans/PlannerCreateTargetsStrip"
-import { planOutlineFill } from "@/app/mediaplans/_form/planOutlineFill"
+import { planOutlineFill, planOutlineFillRefusal } from "@/app/mediaplans/_form/planOutlineFill"
 import type { AvaPlanOutline } from "@/lib/ava/tools/types"
 import {
   mapEngineSplitToCreateTargets,
@@ -2564,7 +2564,8 @@ function CreateMediaPlan() {
   const handleProgDisplayMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
     setProgDisplayMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
+    if (lineItems.length > 0) dropOutlineResume("progDisplay");
+  }, [markUnsavedChanges, dropOutlineResume]);
 
   const handleProgVideoMediaLineItemsChange = useCallback((lineItems: any[]) => {
     markUnsavedChanges();
@@ -3368,14 +3369,16 @@ function CreateMediaPlan() {
   }
 
   // R7: the same setters as the planner prefill below. Lines are left to the person.
-  // One fill, on an untouched form only: it never overwrites the person's work or an earlier fill.
+  // One fill per form (planOutlineFillRefusal). A schedule loaded first (radio, OOH) stays.
   const applyPlanOutline = (outline: AvaPlanOutline): string => {
-    if (mediaPlanIdRef.current != null) {
-      throw new Error("This plan is already saved, so its client is fixed. Start a new plan to use the outline.")
-    }
-    if (hasUnsavedChanges || selectedClientId || targetsFromOutline) {
-      throw new Error("This form already has changes. Start a new plan to fill it from the outline.")
-    }
+    const refusal = planOutlineFillRefusal({
+      saved: mediaPlanIdRef.current != null,
+      earlierFill: targetsFromOutline,
+      selectedClientId,
+      outlineClientId: String(outline.clientId),
+      outlineChannelLines: [...searchMediaLineItems, ...socialMediaMediaLineItems, ...progDisplayMediaLineItems],
+    })
+    if (refusal) throw new Error(refusal)
     const fill = planOutlineFill(outline, new Set(mediaTypes.map((m) => m.name)))
     if (!clients.some((c) => c.id.toString() === fill.clientId)) {
       throw new Error(`${outline.clientName} is not in your client list.`)
@@ -3398,7 +3401,7 @@ function CreateMediaPlan() {
     }
     markUnsavedChanges()
     const lineCount = Object.values(fill.lines).reduce((n, rows) => n + (rows?.length ?? 0), 0)
-    return `Filled the client, dates${fill.budgetDollars != null ? ", campaign budget" : ""} and ${fill.toggles.length} channel${fill.toggles.length === 1 ? "" : "s"}${lineCount ? `, with ${lineCount} Search or Social line${lineCount === 1 ? "" : "s"}` : ""}. Check the lines, add the rest from the targets, then press Save draft.`
+    return `Filled the client, dates${fill.budgetDollars != null ? ", campaign budget" : ""} and ${fill.toggles.length} channel${fill.toggles.length === 1 ? "" : "s"}${lineCount ? `, with ${lineCount} Search, Social or Programmatic display line${lineCount === 1 ? "" : "s"}` : ""}. Check the lines, add the rest from the targets, then press Save draft.`
   }
   useLayoutEffect(() => {
     applyPlanOutlineRef.current = applyPlanOutline
@@ -7022,7 +7025,7 @@ const handleSaveAll = async (opts?: {
                   {...(targetsFromOutline
                     ? {
                         title: "From Ava's outline",
-                        note: "Client, dates, channels and, when the budgets include fees, the campaign budget were filled from the outline. Search and Social lines were added; other channels show their target only.",
+                        note: "Client, dates, channels and, when the budgets include fees, the campaign budget were filled from the outline. Search, Social and Programmatic display lines were added; other channels show their target only.",
                       }
                     : {})}
                 />

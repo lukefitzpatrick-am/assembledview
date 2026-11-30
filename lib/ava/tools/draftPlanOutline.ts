@@ -2,8 +2,9 @@
  * draft_plan_outline (switch `ava_plan_drafts`, create page only, write tag, R7):
  * AVA turns the person's plain instruction into an outline card. Nothing is
  * saved. The card's Fill form press sets the client, dates, campaign budget,
- * channel switches and per-channel targets on the create form, and adds Search
- * and Social lines (monthly bursts); the person checks them and presses Save draft. A write tag keeps it out of a
+ * channel switches and per-channel targets on the create form, and adds Search,
+ * Social and Programmatic display lines (monthly bursts); the person checks
+ * them and presses Save draft. A write tag keeps it out of a
  * tainted chat, an unknown route and /tasks.
  */
 import { getCachedClients } from "@/lib/finance/xanoReferenceCache"
@@ -74,7 +75,7 @@ export const draftPlanOutlineTool: AvaTool = {
           lines: o.lines.map((l) => ({ channel: l.label, months: l.months, totalCents: l.totalCents, youFill: l.youFill })),
           campaignBudgetCents: o.campaignBudgetCents,
         },
-        note: "Nothing is saved. The person checks the card and presses Fill form, which adds Search and Social lines; they check them, add the other lines and save the draft. Say so in one or two sentences. Do not repeat the figures.",
+        note: "Nothing is saved. The person checks the card and presses Fill form, which adds Search, Social and Programmatic display lines; they check them, add the other lines and save the draft. Say so in one or two sentences. Do not repeat the figures.",
       }),
     }
   },
