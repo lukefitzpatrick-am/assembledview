@@ -10,6 +10,8 @@ import {
   pacingScopeKey,
 } from "@/lib/pacing/campaigns/pacingRowsCache";
 import { computeRowKpiStatus } from "@/lib/pacing/kpi/computeKpiStatus";
+import { computeProgrammaticRowKpiStatus } from "@/lib/pacing/programmatic/computeProgrammaticKpiStatus";
+import { computeSocialRowKpiStatus } from "@/lib/pacing/social/computeSocialKpiStatus";
 import {
   mapAdServingRowToOverviewItem,
   mapDirectLineToOverviewItem,
@@ -295,6 +297,7 @@ export async function buildOverviewPayload(
             countToDate
           )
         );
+        if (computeSocialRowKpiStatus(row) === "kpi-pending") kpiPending += 1;
       }
     } else if (channel === "programmatic") {
       const programmatic = value as Awaited<
@@ -325,6 +328,7 @@ export async function buildOverviewPayload(
             countToDate
           )
         );
+        if (computeProgrammaticRowKpiStatus(row) === "kpi-pending") kpiPending += 1;
       }
     } else if (channel === "direct") {
       const direct = value as Awaited<ReturnType<typeof getCachedDirectPacingRows>>;

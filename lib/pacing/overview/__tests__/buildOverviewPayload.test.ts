@@ -15,7 +15,8 @@ vi.mock("@/lib/pacing/maths", () => ({
   formatPercent: (n: number) => `${n}%`,
 }))
 
-vi.mock("@/lib/pacing/kpi/computeKpiStatus", () => ({
+vi.mock("@/lib/pacing/kpi/computeKpiStatus", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pacing/kpi/computeKpiStatus")>()),
   computeRowKpiStatus: () => "on_track",
 }))
 
@@ -78,14 +79,15 @@ vi.mock("@/lib/pacing/overview/mapOverviewItems", () => ({
     spendToDate: null,
     href: "/pacing/ad-serving",
   }),
-  summarizeOverviewItems: (items: Array<{ clientName: string; status: string }>) => ({
+  includeProgrammaticRowInOverview: (row: { fixedCostMedia?: boolean }) => row.fixedCostMedia !== true,
+  summarizeOverviewItems: (items: Array<{ clientName: string; status: string }>, kpiPending = 0) => ({
     counts: {
       behind: items.filter((i) => i.status === "behind").length,
       onTrack: 0,
       ahead: 0,
       overPacing: 0,
       noData: 0,
-      kpiPending: 0,
+      kpiPending,
     },
     underperforming: items.filter((i) => i.status === "behind"),
     overPacing: [],
@@ -345,6 +347,27 @@ describe("buildOverviewPayload", () => {
     expect(payload.underperforming.map((i) => i.clientName)).toEqual(["acme"])
     expect(payload.scope.clientSlugs).toEqual(["acme"])
     expect(payload.scope.totalClients).toBe(2)
+  })
+
+  it("counts KPI pending across Search, Social and Programmatic, not Search only (C-6)", async () => {
+    const resolveScope = vi.fn(async () => emptyScope({ pageSlugs: ["acme"] }))
+    const noTargets = (extra: Record<string, unknown> = {}) =>
+      ({ clientName: "acme", kpiTargets: null, planCpvRate: null, ...extra }) as never
+    const payload = await buildOverviewPayload(
+      { asOfDate: "2026-07-01", allowedClientSlugs: null, sourceTimeoutMs: 5_000 },
+      {
+        resolveScope,
+        fetchers: {
+          search: async () => okRows(),
+          social: async () => [noTargets(), noTargets({ planCpvRate: 0.05 })],
+          programmatic: async () => [noTargets(), noTargets({ fixedCostMedia: true })],
+          adServing: async () => okRows(),
+          direct: async () => okRows(),
+        },
+      }
+    )
+    // Social: one pending (the plan-CPV line has a target). Programmatic: fixed-cost is off Overview.
+    expect(payload.counts.kpiPending).toBe(2)
   })
 
   it("exposes OVERVIEW_SOURCE_TIMEOUT_MS below the route maxDuration budget", () => {
