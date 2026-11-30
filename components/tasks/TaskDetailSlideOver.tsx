@@ -10,6 +10,9 @@ import {
   persistTaskDetailWidth,
   readStoredTaskDetailWidth,
 } from "@/lib/codex/taskDetailWidth"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { clientFeatureOn } from "@/lib/features/client"
+import { taskPanelStyle } from "@/lib/codex/phoneLayout"
 import { cn } from "@/lib/utils"
 
 export function TaskDetailSlideOver({
@@ -22,6 +25,8 @@ export function TaskDetailSlideOver({
   onClose: () => void
 }) {
   const [width, setWidth] = useState(TASK_DETAIL_WIDTH_DEFAULT)
+  const isMobile = useIsMobile()
+  const phone = isMobile && clientFeatureOn("codex_phone_layout")
   const widthRef = useRef(width)
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null)
 
@@ -70,9 +75,10 @@ export function TaskDetailSlideOver({
       hideHeader
       overlayClassName="bg-foreground/40"
       contentClassName="w-auto max-w-none sm:max-w-none"
-      contentStyle={{ width: `${width}px`, maxWidth: "80vw" }}
+      contentStyle={taskPanelStyle(phone, width)}
     >
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        {phone ? null : (
         <div
           role="separator"
           aria-orientation="vertical"
@@ -99,6 +105,7 @@ export function TaskDetailSlideOver({
             }
           }}
         />
+        )}
         {open && taskId != null ? <TaskDetailClient taskId={taskId} /> : null}
       </div>
     </SlideOver>

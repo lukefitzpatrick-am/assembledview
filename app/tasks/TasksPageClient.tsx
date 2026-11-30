@@ -37,6 +37,8 @@ import { Auth0RosterSyncButton } from "@/components/tasks/Auth0RosterSyncButton"
 import { CodexSearchDialog } from "@/components/tasks/CodexSearchDialog"
 import { NotificationBell } from "@/components/tasks/NotificationBell"
 import { CodexTour } from "@/components/tasks/CodexTour"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { taskColumnVisibility } from "@/lib/codex/phoneLayout"
 import { MyWorkTabs } from "@/components/tasks/MyWorkTabs"
 import { WorkloadPanel } from "@/components/tasks/WorkloadPanel"
 
@@ -524,6 +526,7 @@ export function TasksPageClient({
   const notesOn = clientFeatureOn("codex_notes")
   const routinesOn = clientFeatureOn("codex_routines")
   const m365On = clientFeatureOn("codex_m365")
+  const isMobile = useIsMobile()
   /** The email a new task is being made from (title from its subject; linked once the task is saved). */
   const [emailTask, setEmailTask] = useState<{ id: string; subject: string } | null>(null)
   const [mainTab, setMainTab] = useState<
@@ -2846,9 +2849,16 @@ export function TasksPageClient({
     [teamHoursSortDesc]
   )
 
+  // Phone layout (phase 5, P5-D4): fewer columns under 768 px with codex_phone_layout on.
+  const phoneLayout = isMobile && clientFeatureOn("codex_phone_layout")
+  const columnVisibility = useMemo(
+    () => taskColumnVisibility(phoneLayout, columns.map((c) => c.id ?? String((c as { accessorKey?: unknown }).accessorKey ?? ""))),
+    [phoneLayout, columns],
+  )
   const table = useReactTable({
     data: tasks,
     columns,
+    state: { columnVisibility },
     getCoreRowModel: getCoreRowModel(),
     getRowId: (row) => String(row.id),
   })
@@ -3007,7 +3017,7 @@ export function TasksPageClient({
           }
         }}
       >
-        <TabsList id="codex-tabs" className="h-auto bg-transparent p-0">
+        <TabsList id="codex-tabs" className="h-auto max-w-full justify-start overflow-x-auto bg-transparent p-0">
           <TabsTrigger value="tasks">
             <span className="inline-flex items-center gap-1.5">
               <ListTodo className="h-3.5 w-3.5" aria-hidden />

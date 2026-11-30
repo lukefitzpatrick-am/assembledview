@@ -826,6 +826,19 @@ export const FEATURE_DEFINITIONS = [
     requires: ["codex_v2"],
   },
   {
+    key: "codex_phone_layout",
+    label: "Tasks: phone layout",
+    description:
+      "Codex roadmap phase 5 (phone browser only, no app): on a screen under 768 px wide the task list shows the title, status, due date and menu, and a task opens full screen. Needs Tasks (Codex). Off: the same layout as a computer.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["codex_v2"],
+  },
+  {
     key: "codex_inbox_v2",
     label: "Tasks: For you inbox",
     description:
