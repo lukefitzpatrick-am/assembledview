@@ -31,9 +31,11 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as Record<string, unknown>
     const actor = gate.session?.user as { email?: string; name?: string } | undefined
+    // The editor is the session, never the body (L5).
+    const { edited_by: _ignoredId, edited_by_name: _ignoredName, ...fields } = body
     const payload = await insertFinanceEdit({
-      ...body,
-      edited_by_name: body.edited_by_name ?? actor?.email ?? actor?.name ?? null,
+      ...fields,
+      edited_by_name: actor?.email ?? actor?.name ?? null,
     })
     return NextResponse.json(payload, { status: 201 })
   } catch (error: any) {

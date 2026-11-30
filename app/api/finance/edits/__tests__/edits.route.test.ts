@@ -90,3 +90,23 @@ test(
     assert.equal(body.field_name, "accrual:1:2025-07")
   }
 )
+
+test("L5: the editor comes from the session, never the request body", { skip }, async () => {
+  inserted.length = 0
+  const request = new NextRequest("http://localhost/api/finance/edits", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      record_type: "accrual_reconcile",
+      edit_type: "field_change",
+      field_name: "accrual:1:2025-07",
+      new_value: "1",
+      edit_status: "published",
+      edited_by_name: "someone-else@example.com",
+      edited_by: 999,
+    }),
+  })
+  assert.equal((await POST(request)).status, 201)
+  assert.equal(inserted[0]?.values.editedByName, "luke@assembledmedia.com.au")
+  assert.equal(inserted[0]?.values.editedBy ?? null, null)
+})
