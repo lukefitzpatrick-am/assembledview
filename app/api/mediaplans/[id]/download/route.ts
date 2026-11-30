@@ -30,8 +30,8 @@ export const maxDuration = 60
  * export_sheet_visibility on, a non-admin gets only the client sheets of a
  * workbook (S15).
  * Missing url/path → 404 `{ code: "NOT_SAVED" }` — never generate on the fly.
- * Vercel Blob urls stream via getPrivateBlob; http(s) Xano vault urls stay a
- * fetch pass-through. Content-Disposition uses the stored `name`.
+ * Files stream via getPrivateBlob only from `plans/<mba>/` on the app's store
+ * (servePlanFileAttachment). Content-Disposition uses the stored `name`.
  */
 export async function GET(
   request: NextRequest,

@@ -4,13 +4,10 @@ import { BlobNotFoundError } from "@vercel/blob"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { isFinanceExportPath } from "@/lib/finance/sendToAccounts"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { contentDisposition } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
-
-function escapeDispositionFilename(name: string): string {
-  return name.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
-}
 
 export async function GET(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
@@ -26,7 +23,7 @@ export async function GET(request: NextRequest) {
     if (!blobResult || blobResult.statusCode !== 200 || !blobResult.stream) {
       return NextResponse.json({ error: "Blob not found" }, { status: 404 })
     }
-    const filename = escapeDispositionFilename(pathParam.split("/").pop() || "billing-pack")
+    const filename = pathParam.split("/").pop() || "billing-pack"
     const contentType =
       blobResult.blob.contentType ||
       (pathParam.endsWith("-csv") ? "text/csv" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -34,7 +31,7 @@ export async function GET(request: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": contentType,
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Disposition": contentDisposition("attachment", filename),
       },
     })
   } catch (error) {

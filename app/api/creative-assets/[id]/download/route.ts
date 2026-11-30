@@ -8,14 +8,11 @@ import {
   isCreativeBlobForMba,
   UNTRUSTED_FILE_HEADERS,
 } from "@/lib/creative/blobOwnership"
+import { contentDisposition } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 export const revalidate = 0
-
-function escapeDispositionFilename(name: string): string {
-  return name.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
-}
 
 function parseId(raw: string): number | null {
   const id = Number(raw)
@@ -69,7 +66,7 @@ export async function GET(
       return NextResponse.json({ error: "Blob not found" }, { status: 404 })
     }
 
-    const filename = escapeDispositionFilename(row.original_filename)
+    const filename = row.original_filename
     // Inline only raster images and plain video; everything else downloads and
     // is sandboxed, so an uploaded SVG or HTML file can never run as a page here.
     const inlineType = inlineSafeCreativeMime(row.mime_type)
@@ -79,7 +76,7 @@ export async function GET(
     const headers: Record<string, string> = {
       ...UNTRUSTED_FILE_HEADERS,
       "Content-Type": contentType,
-      "Content-Disposition": `${disposition}; filename="${filename}"`,
+      "Content-Disposition": contentDisposition(disposition, filename),
     }
     const size = blobResult.blob.size
     if (typeof size === "number" && Number.isFinite(size) && size >= 0) {

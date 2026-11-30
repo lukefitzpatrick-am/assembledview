@@ -4,6 +4,7 @@ import { auth0 } from "@/lib/auth0"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { parseReportExportPath } from "@/lib/reports/parseReportExportPath"
+import { contentDisposition } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -11,10 +12,6 @@ export const revalidate = 0
 
 const PPTX_CONTENT_TYPE =
   "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-
-function escapeDispositionFilename(name: string): string {
-  return name.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
-}
 
 function filenameFromPathname(pathname: string): string {
   const base = pathname.split("/").pop()?.trim()
@@ -47,14 +44,14 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Blob not found" }, { status: 404 })
     }
 
-    const filename = escapeDispositionFilename(filenameFromPathname(parsed.pathname))
+    const filename = filenameFromPathname(parsed.pathname)
     const contentType = blobResult.blob.contentType || PPTX_CONTENT_TYPE
 
     return new NextResponse(blobResult.stream, {
       status: 200,
       headers: {
         "Content-Type": contentType,
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Disposition": contentDisposition("attachment", filename),
       },
     })
   } catch (error) {

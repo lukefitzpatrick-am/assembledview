@@ -7,6 +7,7 @@ import { exportAudienceFor, filterWorkbookBufferForAudience } from "@/lib/docs/e
 import { isFeatureOn } from "@/lib/features/server"
 import { MI_SHEET_AUDIENCES } from "@/lib/specs/miWorkbookSheets"
 import { parseMiExportPath } from "@/lib/specs/parseMiExportPath"
+import { contentDisposition } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -14,10 +15,6 @@ export const revalidate = 0
 
 const XLSX_CONTENT_TYPE =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-
-function escapeDispositionFilename(name: string): string {
-  return name.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
-}
 
 function filenameFromPathname(pathname: string): string {
   const base = pathname.split("/").pop()?.trim()
@@ -52,12 +49,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Blob not found" }, { status: 404 })
     }
 
-    const filename = escapeDispositionFilename(filenameFromPathname(parsed.pathname))
+    const filename = filenameFromPathname(parsed.pathname)
     const contentType = blobResult.blob.contentType || XLSX_CONTENT_TYPE
 
     const headers = {
       "Content-Type": contentType,
-      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Disposition": contentDisposition("attachment", filename),
     }
     const audience = exportAudienceFor(access)
     if (

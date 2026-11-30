@@ -8,6 +8,7 @@ import { isFeatureOn } from "@/lib/features/server"
 import { parseId } from "@/lib/codex/projects"
 import { codexFlagGuard, jsonError, requireCodexInternalAccess, sessionEmail } from "../../../../_shared"
 import { projectFailureResponse, projectsErrorResponse } from "../../../../projects/_gate"
+import { contentDisposition } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -36,11 +37,6 @@ async function gate(request: Request, context: RouteContext) {
   return { ok: true as const, email, id, attachmentId, roles: auth.roles as readonly string[] }
 }
 
-function dispositionName(name: string): string {
-  const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_")
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`
-}
-
 export async function GET(request: Request, context: RouteContext) {
   const g = await gate(request, context)
   if (!g.ok) return g.error
@@ -53,7 +49,7 @@ export async function GET(request: Request, context: RouteContext) {
       status: 200,
       headers: {
         "Content-Type": file.contentType,
-        "Content-Disposition": dispositionName(file.name),
+        "Content-Disposition": contentDisposition("attachment", file.name),
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store",
       },

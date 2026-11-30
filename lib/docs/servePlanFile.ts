@@ -3,10 +3,7 @@ import { NextResponse } from "next/server"
 import { isBlobInFolder } from "@/lib/creative/blobOwnership"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { parsePlanFileJson } from "@/lib/docs/planVersionFiles"
-
-function escapeDispositionFilename(name: string): string {
-  return name.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
-}
+import { contentDisposition } from "@/lib/http/contentDisposition"
 
 function asRecord(file: unknown): Record<string, unknown> | null {
   if (!file || typeof file !== "object" || Array.isArray(file)) return null
@@ -63,10 +60,10 @@ export async function servePlanFileAttachment(file: unknown, mbaNumber: string):
       : null
   if (!blobTarget) return notSaved()
 
-  const filename = escapeDispositionFilename(parsed.filename)
+  const filename = parsed.filename
   const headers: Record<string, string> = {
     "Content-Type": mimeFromFile(file, parsed.filename),
-    "Content-Disposition": `attachment; filename="${filename}"`,
+    "Content-Disposition": contentDisposition("attachment", filename),
     "X-Content-Type-Options": "nosniff",
   }
 

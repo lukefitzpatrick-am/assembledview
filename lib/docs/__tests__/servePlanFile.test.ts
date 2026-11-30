@@ -89,3 +89,15 @@ test("L8: a file outside the plan's own folder, or any other host, is 404 and ne
     globalThis.fetch = originalFetch
   }
 })
+
+test("C-453: a stored name outside Latin-1 still downloads, with the full name in filename*", { skip }, async () => {
+  getPrivateBlobMock.mock.mockImplementation(async () => ({
+    statusCode: 200,
+    stream: Readable.from([Buffer.from("blob-bytes")]),
+    blob: { size: 10, contentType: "application/pdf" },
+  }))
+  const { servePlanFileAttachment } = await import("../servePlanFile.js")
+  const res = await servePlanFileAttachment({ ...vercelBlobFile, name: "Café 東京.pdf" }, "glenda008")
+  assert.equal(res.status, 200)
+  assert.match(res.headers.get("Content-Disposition") ?? "", /filename\*=UTF-8''Caf%C3%A9%20%E6%9D%B1%E4%BA%AC\.pdf/)
+})
