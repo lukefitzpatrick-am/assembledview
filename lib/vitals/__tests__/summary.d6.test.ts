@@ -10,7 +10,7 @@ const row = (route: string, metric: string, p75: number, samples = 10): VitalsP7
 test("D6: table missing is amber and names the migration", () => {
   const r = webVitalsCheck(null)
   assert.equal(r.status, "amber")
-  assert.match(r.detail, /0129/)
+  assert.match(r.detail, /0130/)
 })
 
 test("D6: no page with enough readings is green", () => {

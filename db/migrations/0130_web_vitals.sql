@@ -1,6 +1,6 @@
--- Migration 0129: web_vitals (Core Web Vitals kept past one day, usability review D6 A, item 21 A)
+-- Migration 0130: web_vitals (Core Web Vitals kept past one day, usability review D6 A, item 21 A)
 -- AUTHOR ONLY. Apply via Supabase SQL Editor. Do not drizzle-kit migrate.
--- The guarded run file for Luke is sql/supabase/2026-11-30_0129_web_vitals_SUPABASE.sql
+-- The guarded run file for Luke is sql/supabase/2026-11-30_0130_web_vitals_SUPABASE.sql
 -- (same DDL, with BEFORE and AFTER checks). Run that one.
 -- Idempotent: migration_markers guard.
 --
@@ -32,8 +32,8 @@ CREATE TABLE IF NOT EXISTS public.migration_markers (
 
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.migration_markers WHERE key = '0129_web_vitals') THEN
-    RAISE NOTICE '0129 already applied - no-op';
+  IF EXISTS (SELECT 1 FROM public.migration_markers WHERE key = '0130_web_vitals') THEN
+    RAISE NOTICE '0130 already applied - no-op';
     RETURN;
   END IF;
 
@@ -58,6 +58,6 @@ BEGIN
   ALTER TABLE public.web_vitals ENABLE ROW LEVEL SECURITY;
 
   INSERT INTO public.migration_markers (key, note)
-  VALUES ('0129_web_vitals', 'web_vitals (Core Web Vitals by route, D6 A). Empty, RLS on, no ava grant.');
+  VALUES ('0130_web_vitals', 'web_vitals (Core Web Vitals by route, D6 A). Empty, RLS on, no ava grant.');
 END
 $$;
