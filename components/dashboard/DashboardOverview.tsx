@@ -58,6 +58,8 @@ import {
   homeMediaSpendLabel,
   homePlatformDeliveryLabel,
   homeStartsWithinLabel,
+  isCampaignLiveOn,
+  isCampaignUpcoming,
   platformLiveFromPortfolioBody,
   sortCampaignsStartingSoon,
 } from "@/lib/dashboard/homeBrief"
@@ -293,14 +295,6 @@ function applyTemplateToDashboardUi(
   setters.setTimeRangeDescription(describeDashboardTimeRange(template.timeRange))
   setters.setDashboardFilters(buildFiltersForTemplate(template))
   if (setBaseline) setters.setBaselineTemplateId(template.id)
-}
-
-const getTodayBounds = () => {
-  const startOfToday = new Date()
-  startOfToday.setHours(0, 0, 0, 0)
-  const endOfToday = new Date()
-  endOfToday.setHours(23, 59, 59, 999)
-  return { startOfToday, endOfToday }
 }
 
 const getLatestPlanVersions = (plans: MediaPlan[]): MediaPlan[] => {
@@ -724,12 +718,9 @@ export default function DashboardOverview({
   )
 
   const unfilteredLiveCampaigns = useMemo(() => {
-    const { startOfToday, endOfToday } = getTodayBounds()
+    const todayIso = getMelbourneTodayISO()
     return getHighestBookedApprovedCompletedVersionPerMba(mediaPlans).filter((plan) => {
-      const startDate = new Date(plan.mp_campaigndates_start)
-      const endDate = new Date(plan.mp_campaigndates_end)
-      if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) return false
-      if (!(startDate <= endOfToday && endDate >= startOfToday)) return false
+      if (!isCampaignLiveOn(plan.mp_campaigndates_start, plan.mp_campaigndates_end, todayIso)) return false
       return campaignOverlapsAuFinancialYear(
         plan.mp_campaigndates_start,
         plan.mp_campaigndates_end,
@@ -1427,24 +1418,15 @@ export default function DashboardOverview({
     const clientFilterOptions = buildClientFilterOptions()
 
     const getLiveCampaigns = () => {
-      const { startOfToday, endOfToday } = getTodayBounds()
-      return getHighestBookedApprovedCompletedVersionPerMba(mediaPlans).filter((plan) => {
-        const startDate = new Date(plan.mp_campaigndates_start)
-        const endDate = new Date(plan.mp_campaigndates_end)
-        if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) return false
-        return startDate <= endOfToday && endDate >= startOfToday
-      })
+      const todayIso = getMelbourneTodayISO()
+      return getHighestBookedApprovedCompletedVersionPerMba(mediaPlans).filter((plan) =>
+        isCampaignLiveOn(plan.mp_campaigndates_start, plan.mp_campaigndates_end, todayIso),
+      )
     }
 
     const getCampaignsDueToStart = () => {
-      const { startOfToday, endOfToday } = getTodayBounds()
-      const tenDaysAhead = new Date(endOfToday)
-      tenDaysAhead.setDate(endOfToday.getDate() + 10)
-      return latestPlans.filter((plan) => {
-        const startDate = new Date(plan.mp_campaigndates_start)
-        if (isNaN(startDate.getTime())) return false
-        return startDate >= startOfToday && startDate <= tenDaysAhead
-      })
+      const todayIso = getMelbourneTodayISO()
+      return latestPlans.filter((plan) => isCampaignUpcoming(plan.mp_campaigndates_start, todayIso, 10))
     }
 
     const getCampaignsFinishedRecently = () => {
@@ -1919,16 +1901,11 @@ export default function DashboardOverview({
   const getLiveScopes = () => unfilteredLiveScopes
 
   const getCampaignsDueToStart = () => {
-    const { startOfToday, endOfToday } = getTodayBounds()
-    const tenDaysAhead = new Date(endOfToday)
-    tenDaysAhead.setDate(endOfToday.getDate() + 10)
-
+    const todayIso = getMelbourneTodayISO()
     const latestPlans = getLatestPlanVersions(mediaPlans)
 
     return latestPlans.filter((plan) => {
-      const startDate = new Date(plan.mp_campaigndates_start)
-      if (isNaN(startDate.getTime())) return false
-      if (!(startDate >= startOfToday && startDate <= tenDaysAhead)) return false
+      if (!isCampaignUpcoming(plan.mp_campaigndates_start, todayIso, 10)) return false
       return campaignOverlapsAuFinancialYear(
         plan.mp_campaigndates_start,
         plan.mp_campaigndates_end,

@@ -83,6 +83,35 @@ export function countCampaignStartsWithinDays(
   return count
 }
 
+/**
+ * Live on `todayIso`: starts on or before it and ends on or after it.
+ * Civil `YYYY-MM-DD` compare (C-356), never `new Date("YYYY-MM-DD")` against local bounds.
+ */
+export function isCampaignLiveOn(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  todayIso: string,
+): boolean {
+  const s = campaignDateOnly(start)
+  const e = campaignDateOnly(end)
+  if (!s || !e) return false
+  return s <= todayIso && e >= todayIso
+}
+
+/**
+ * Starts after `todayIso`, and no later than `days` after it when `days` is given.
+ * A plan starting today is live, not upcoming (C-356).
+ */
+export function isCampaignUpcoming(
+  start: string | null | undefined,
+  todayIso: string,
+  days?: number,
+): boolean {
+  const s = campaignDateOnly(start)
+  if (!s || s <= todayIso) return false
+  return days === undefined || s <= addIsoDays(todayIso, days)
+}
+
 /** Start date ascending, then campaign name. Missing dates sort last. */
 export function sortCampaignsStartingSoon<
   T extends { mp_campaigndates_start?: string | null; mp_campaignname?: string | null },
