@@ -1,6 +1,6 @@
 # Discovery: AVA builds a draft plan from an instruction and publisher files (roadmap 3.2, R7), with document reading (roadmap 4.x)
 
-Status: DISCOVERY revised 30 Nov 2026 after Luke's answer. The approach is approved. Four questions are open (below). Nothing is built yet.
+Status: APPROVED 30 Nov 2026 (Luke: the approach, then "yes to all recommended" on questions 1 to 4). Building behind switch `ava_plan_drafts`, off.
 Thread: AVA roadmap build.
 
 ## What Luke asked for (30 Nov)
