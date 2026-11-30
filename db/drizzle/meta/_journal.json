@@ -246,6 +246,13 @@
       "when": 1795938585689,
       "tag": "0034_finance_billing_approved_lines",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796034088836,
+      "tag": "0035_web_vitals",
+      "breakpoints": true
     }
   ]
 }

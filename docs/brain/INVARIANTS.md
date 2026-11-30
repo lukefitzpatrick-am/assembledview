@@ -576,7 +576,7 @@ pct === 100 → fee = 0 (division guard)
 
 - Every third party that receives personal information is listed in `lib/legal/privacyConfig.ts`.
 - Expert Apply on a `package` line in the Newspaper, Magazines and programmatic grids keeps each card burst with money and quantity 0 as it was (`keepZeroQuantityPackageBurstsOnApply`), unless the grid has a quantity over its dates that no other card burst had there; Apply never drops a zero-quantity burst's money or invents a quantity for it.
-- Core Web Vitals go to our own logs only (`/api/vitals`, `[web-vitals]` lines, H4 A): metric, value, rating and the page path without its query. No third-party analytics.
+- Core Web Vitals stay with us only (`/api/vitals`, H4 A, D6 A): a `[web-vitals]` log line (metric, value, rating, the page path without its query) and a `web_vitals` row keyed by the route manifest pattern, never the concrete path, kept 35 days for the daily ops-health p75 line. No third-party analytics.
 - Settled guard and fix switches are on by default in code (`defaultOn: true`). A `feature_switches` row still overrides the default, so the Admin Features page stays the off lever. Never ask a person to turn on a settled switch.
 - A prog-only delivery source row (Listnr) never applies to a direct digital line; callers that know the line channel pass it to `lookupActiveDeliverySource`.
 - A disabled control that has a reason shows it on screen (`disabledReason` on `Button` or `DropdownMenuItem`), never only in a hover `title`. Help that a user needs opens on click (`HelpTip`, finance `InfoTip`), not on hover.
