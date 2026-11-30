@@ -29,6 +29,7 @@ describe("PlanStepHeading", () => {
       const shared: Record<string, string> = {
         "campaign-setup": "PlanCampaignSetup",
         "channel-allocation": "PlanChannelPicker",
+        "mba-billing": "PlanMbaBillingStep",
       }
       for (const step of PLAN_CAMPAIGN_STEPS) {
         const component = shared[step.id]

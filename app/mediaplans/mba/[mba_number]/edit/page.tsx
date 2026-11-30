@@ -109,6 +109,7 @@ import { persistPlanKpis } from "@/app/mediaplans/_form/planKpis"
 import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlanForm"
 import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
 import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
+import { PlanMbaBillingStep } from "@/app/mediaplans/_form/PlanMbaBillingStep"
 import { SavingModal, type SaveStatusItem } from "@/components/ui/saving-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { MediaPlanLoadModal } from "@/components/mediaplans/MediaPlanLoadModal"
@@ -372,7 +373,6 @@ import {
   type StaleDateBasisOverride,
 } from "@/lib/finance/preservePriorBilling"
 import { resolveLineItemBursts } from "@/lib/mediaplan/deriveBursts"
-import { MbaBillingAutoCalcSummary } from "@/components/billing/MbaBillingAutoCalcSummary"
 import {
   MbaBillingModal,
   type MbaBillingScopeLine,
@@ -438,7 +438,6 @@ import {
   fetchClientsList,
 } from "@/lib/clients/fetchClientsList"
 // --- KPI domain (Stage 2) ---
-import { KPISection } from "@/components/kpis/KPISection"
 import { createMediaPlanKpiHost } from "@/components/kpis/kpiHost"
 import { resolveAllKPIs } from "@/lib/kpi/resolve"
 import { mergeManualKpiOverrides } from "@/lib/kpi/recalc"
@@ -9316,76 +9315,60 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           />
 
             <section id="mba-billing" className="scroll-mt-[18px]">
-          <PlanStepHeading step="mba-billing" description="Review draft investment totals, billing months, and KPI assumptions." />
-          {billingOverridesLoadNotice ? (
-            <div
-              role="status"
-              className="mb-4 rounded-card border border-status-attention-fg/20 bg-status-attention-bg px-4 py-3 text-status-attention-fg"
-            >
-              <p className="text-sm">{billingOverridesLoadNotice}</p>
-            </div>
-          ) : null}
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 xl:gap-7 2xl:gap-8 xl:items-stretch">
-            <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
-              <MbaBillingAutoCalcSummary
-                financials={campaignFinancialsForPanels}
-                panelIndicators={panelIndicators}
-                mediaLabelByType={mediaLabelByBillingKey}
-                duplicatesDetected={liveChannelDuplicateSummary.duplicatesDetected}
-                reconciliationReady={allChannelsHydrated}
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="action" onClick={handleMbaBillingModalOpen}>
-                  Open MBA &amp; billing
+          <PlanMbaBillingStep
+            notice={
+              billingOverridesLoadNotice ? (
+                <div
+                  role="status"
+                  className="mb-4 rounded-card border border-status-attention-fg/20 bg-status-attention-bg px-4 py-3 text-status-attention-fg"
+                >
+                  <p className="text-sm">{billingOverridesLoadNotice}</p>
+                </div>
+              ) : null
+            }
+            summary={{
+              financials: campaignFinancialsForPanels,
+              panelIndicators,
+              mediaLabelByType: mediaLabelByBillingKey,
+              duplicatesDetected: liveChannelDuplicateSummary.duplicatesDetected,
+              reconciliationReady: allChannelsHydrated,
+            }}
+            onOpenBilling={handleMbaBillingModalOpen}
+            extraActions={
+              isPartialMBA ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setIsPartialMBA(false)
+                    handlePartialMBAReset()
+                  }}
+                >
+                  Reset approvals to all-in
                 </Button>
-                {isPartialMBA ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setIsPartialMBA(false)
-                      handlePartialMBAReset()
-                    }}
-                  >
-                    Reset approvals to all-in
-                  </Button>
-                ) : null}
-                <p className="text-xs text-muted-foreground">
-                  Approve lines, edit scope, and adjust manual timing in the modal.
-                </p>
-              </div>
-            </div>
-
-              <div
-                id="builder-section-kpis"
-                className="flex h-full min-w-0 flex-col overflow-visible rounded-card border border-border bg-surface-panel shadow-e0 scroll-mt-24"
-              >
-                <div className="border-b border-border bg-[var(--fill-track)] px-6 pb-3 pt-5">
-                  <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">KPIs</h3>
-                </div>
-                <div className="px-4 py-3 overflow-x-auto">
-                  <KPISection
-                    host={createMediaPlanKpiHost({
-                      rows: kpiRows,
-                      setRows: setKpiRows,
-                      onResetSavedLayer: handleKPIReset,
-                      persist: persistMediaPlanKpis,
-                      isSaving: kpiHostSaving,
-                      setIsSaving: setKpiHostSaving,
-                    })}
-                    campaignName={watchedCampaignName}
-                    isLoading={isKPILoading}
-                    publishers={billingPublishers}
-                    onPublisherKpiAdded={async () => {
-                      const data = await getPublisherKPIs()
-                      setPublisherKPIs(data)
-                      setKpiTrigger((t) => t + 1)
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
+              ) : null
+            }
+            note={<p className="text-xs text-muted-foreground">Approve lines, edit scope, and adjust manual timing in the modal.</p>}
+            kpis={{
+              host: createMediaPlanKpiHost({
+                rows: kpiRows,
+                setRows: setKpiRows,
+                onResetSavedLayer: handleKPIReset,
+                persist: persistMediaPlanKpis,
+                isSaving: kpiHostSaving,
+                setIsSaving: setKpiHostSaving,
+              }),
+              campaignName: watchedCampaignName,
+              isLoading: isKPILoading,
+              publishers: billingPublishers,
+              onPublisherKpiAdded: async () => {
+                const data = await getPublisherKPIs()
+                setPublisherKPIs(data)
+                setKpiTrigger((t) => t + 1)
+              },
+            }}
+          />
             </section>
 
             <div className="relative pb-2 pt-8">
