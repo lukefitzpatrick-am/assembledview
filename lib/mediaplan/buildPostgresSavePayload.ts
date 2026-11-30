@@ -287,6 +287,8 @@ export function assemblePlansSaveRequestBody(
 
 export type PlansSaveRequestBody = {
   masterId: number
+  /** C-318: check only, write nothing (create's first save, masterId 0). */
+  validateOnly?: true
   mbaNumber: string
   versionNumber: number
   mode: SavePlanMode

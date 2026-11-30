@@ -94,8 +94,8 @@ test("C-164: each refusal the version save handles returns failed (and never cle
   // The missing buy type / burst date highlights are set on failure and only
   // cleared when the next save starts, so they stay visible on the page.
   const body = versionSave.getText(sf)
-  const refusal = body.slice(body.indexOf("handlePlanSaveRefusal(saveResult, "))
-  assert.match(refusal, /setMissingBuyTypeLineIds,[\s\S]{0,80}setMissingBurstDateLineIds,/)
+  const refusal = body.slice(body.indexOf("showCreateSaveRefusal(saveResult)"))
+  assert.match(findConstFn("showCreateSaveRefusal").getText(sf), /setMissingBuyTypeLineIds,[\s\S]{0,80}setMissingBurstDateLineIds,/)
   assert.match(refusal, /if \(refusal === "session_expired"\) throw new WriteSessionExpiredError\(\)\n\s+return "failed"/)
   assert.equal((src.match(/setMissingBuyTypeLineIds\(\[\]\)/g) ?? []).length, 1, "cleared only at save start")
 })
@@ -116,6 +116,11 @@ test("C-318: each line refusal in buildCreateVersionLines stops with null, and S
   const body = saveAll.getText(sf)
   const check = body.indexOf("buildCreateVersionLines(")
   assert.ok(check > 0 && check < body.indexOf("await handleSaveMediaPlan()"), "refusals before the master write")
+  // The server's refusals too: a dry run of the same body, before the master.
+  const dryRun = body.indexOf("validateOnly: true")
+  assert.ok(dryRun > check && dryRun < body.indexOf("await handleSaveMediaPlan()"), "server dry run before the master write")
+  assert.match(body, /createSaveRequestBody\(0, fv, mbaNum, clientName, prepared\)/)
+  assert.match(body.slice(dryRun), /^validateOnly: true,\s*\}\)\s*if \(!check\.ok\) \{\s*showCreateSaveRefusal\(check\)\s*return\s*\}/)
 })
 
 test("C-164: handleSaveAll stops on a failed version save before every success step", () => {

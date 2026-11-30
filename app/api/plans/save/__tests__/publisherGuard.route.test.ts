@@ -225,3 +225,40 @@ test("switch on, draft mode: not checked", { skip }, async () => {
   assert.equal(res.status, 200)
   assert.equal(savePlanVersionMock.mock.calls.length, 1)
 })
+
+// C-318: create's first save asks with validateOnly before the master exists.
+test("validateOnly: a refused body is 422 and nothing is read or saved", { skip }, async () => {
+  reset(true)
+  resolvePublishedVersionIdMock.mock.resetCalls()
+  getDbMock.mock.resetCalls()
+  const POST = await loadRoute()
+  const res = await POST(
+    postReq({ ...saveBody([digiLine("KRUSTY002DD001", "Nine Digital")]), masterId: 0, validateOnly: true }),
+  )
+  assert.equal(res.status, 422)
+  assert.equal(((await res.json()) as { code?: string }).code, "PUBLISHER_NOT_IN_PUBLISHERS")
+  assert.equal(savePlanVersionMock.mock.calls.length, 0)
+})
+
+test("validateOnly: a body that passes is 200 and writes nothing", { skip }, async () => {
+  reset(true)
+  resolvePublishedVersionIdMock.mock.resetCalls()
+  getDbMock.mock.resetCalls()
+  const POST = await loadRoute()
+  const res = await POST(
+    postReq({ ...saveBody([digiLine("KRUSTY002DD001", "Nine")]), masterId: 0, validateOnly: true }),
+  )
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { ok: true, validateOnly: true })
+  assert.equal(savePlanVersionMock.mock.calls.length, 0)
+  assert.equal(resolvePublishedVersionIdMock.mock.calls.length, 0)
+  assert.equal(getDbMock.mock.calls.length, 0)
+})
+
+test("masterId 0 without validateOnly is 400", { skip }, async () => {
+  reset(false)
+  const POST = await loadRoute()
+  const res = await POST(postReq({ ...saveBody([digiLine("KRUSTY002DD001", "Nine")]), masterId: 0 }))
+  assert.equal(res.status, 400)
+  assert.equal(savePlanVersionMock.mock.calls.length, 0)
+})
