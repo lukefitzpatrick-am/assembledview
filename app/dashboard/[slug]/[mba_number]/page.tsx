@@ -458,6 +458,8 @@ export default async function CampaignDetailPage({ params, searchParams }: Campa
   const progDisplayKeys = ["progDisplay", "programmaticDisplay", "dv360Display", "programmatic_display"]
   const progVideoKeys = ["progVideo", "programmaticVideo", "dv360Video", "programmatic_video"]
   const progOohKeys = ["progOoh", "progOOH", "programmaticOoh", "programmatic_ooh"]
+  const progBvodKeys = ["progBvod", "progBVOD", "prog_bvod"]
+  const progAudioKeys = ["progAudio", "prog_audio"]
   // Direct Booked Digital (CM360 verification) — one array per media-type container.
   // Keep every alias: dropping one silently empties that container.
   const digitalDisplayKeys = ["digitalDisplay", "digiDisplay"]
@@ -471,6 +473,8 @@ export default async function CampaignDetailPage({ params, searchParams }: Campa
   const progDisplayItems = getLineItems(lineItemsMap, progDisplayKeys)
   const progVideoItems = getLineItems(lineItemsMap, progVideoKeys)
   const progOohItems = getAllLineItemsFromKeys(lineItemsMap, progOohKeys)
+  const progBvodItems = getAllLineItemsFromKeys(lineItemsMap, progBvodKeys)
+  const progAudioItems = getAllLineItemsFromKeys(lineItemsMap, progAudioKeys)
   const digitalDisplayItems = getAllLineItemsFromKeys(lineItemsMap, digitalDisplayKeys)
   const digitalVideoItems = getAllLineItemsFromKeys(lineItemsMap, digitalVideoKeys)
   const digitalAudioItems = getAllLineItemsFromKeys(lineItemsMap, digitalAudioKeys)
@@ -573,6 +577,8 @@ export default async function CampaignDetailPage({ params, searchParams }: Campa
         ...progDisplayItemsActive,
         ...progVideoItemsActive,
         ...progOohItemsActive,
+        ...progBvodItems,
+        ...progAudioItems,
         ...digitalDisplayItemsActive,
         ...digitalVideoItemsActive,
         ...digitalAudioItemsActive,
@@ -762,6 +768,8 @@ export default async function CampaignDetailPage({ params, searchParams }: Campa
     progDisplayItemsActive.length > 0 ||
     progVideoItemsActive.length > 0 ||
     progOohItemsActive.length > 0 ||
+    progBvodItems.length > 0 ||
+    progAudioItems.length > 0 ||
     digitalDisplayItemsActive.length > 0 ||
     digitalVideoItemsActive.length > 0 ||
     digitalAudioItemsActive.length > 0 ||
@@ -805,6 +813,8 @@ export default async function CampaignDetailPage({ params, searchParams }: Campa
       progDisplayItemsActive={progDisplayItemsActive}
       progVideoItemsActive={progVideoItemsActive}
       progOohItemsActive={progOohItemsActive}
+      progBvodItemsActive={progBvodItems}
+      progAudioItemsActive={progAudioItems}
       digitalDisplayItemsActive={digitalDisplayItemsActive}
       digitalVideoItemsActive={digitalVideoItemsActive}
       digitalAudioItemsActive={digitalAudioItemsActive}

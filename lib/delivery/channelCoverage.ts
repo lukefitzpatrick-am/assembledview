@@ -65,6 +65,8 @@ export type ChannelCoverageBuckets = {
   progDisplayLineItems: unknown[]
   progVideoLineItems: unknown[]
   progOohLineItems: unknown[]
+  progBvodLineItems?: unknown[]
+  progAudioLineItems?: unknown[]
   digitalDisplayLineItems: unknown[]
   digitalVideoLineItems: unknown[]
   digitalAudioLineItems: unknown[]
@@ -126,6 +128,8 @@ type Family =
   | "programmatic-display"
   | "programmatic-video"
   | "programmatic-ooh"
+  | "programmatic-bvod"
+  | "programmatic-audio"
   | "digital-display"
   | "digital-video"
   | "digital-audio"
@@ -230,6 +234,10 @@ function groupLabel(family: Family, publisherKey: string | null): string {
       return `Prog Video · ${publisherLabel(publisherKey)}`.trim()
     case "programmatic-ooh":
       return `Programmatic OOH · ${publisherLabel(publisherKey)}`.trim()
+    case "programmatic-bvod":
+      return `Prog BVOD · ${publisherLabel(publisherKey)}`.trim()
+    case "programmatic-audio":
+      return `Prog Audio · ${publisherLabel(publisherKey)}`.trim()
     case "digital-display":
       return "Digital Display"
     case "digital-video":
@@ -264,6 +272,10 @@ function coverageColour(key: ChannelKey): string {
       return getMediaColor("prog_video")
     case "programmatic-ooh":
       return getMediaColor("prog_ooh")
+    case "programmatic-bvod":
+      return getMediaColor("prog_bvod")
+    case "programmatic-audio":
+      return getMediaColor("prog_audio")
     case "digital-display":
       return getMediaColor("digital_display")
     case "digital-video":
@@ -277,9 +289,13 @@ function coverageColour(key: ChannelKey): string {
   }
 }
 
-function programmaticFamily(bucket: "display" | "video" | "ooh"): Family {
+type ProgBucket = "display" | "video" | "ooh" | "bvod" | "audio"
+
+function programmaticFamily(bucket: ProgBucket): Family {
   if (bucket === "display") return "programmatic-display"
   if (bucket === "video") return "programmatic-video"
+  if (bucket === "bvod") return "programmatic-bvod"
+  if (bucket === "audio") return "programmatic-audio"
   return "programmatic-ooh"
 }
 
@@ -668,10 +684,12 @@ function collectCoverageGroups(input: ChannelCoverageInput): Map<string, Acc> {
     addLine(groups, { item, family: "search", hasSource: true })
   }
 
-  const progBuckets: Array<{ items: unknown[]; bucket: "display" | "video" | "ooh" }> = [
+  const progBuckets: Array<{ items: unknown[]; bucket: ProgBucket }> = [
     { items: input.buckets.progDisplayLineItems ?? [], bucket: "display" },
     { items: input.buckets.progVideoLineItems ?? [], bucket: "video" },
     { items: input.buckets.progOohLineItems ?? [], bucket: "ooh" },
+    { items: input.buckets.progBvodLineItems ?? [], bucket: "bvod" },
+    { items: input.buckets.progAudioLineItems ?? [], bucket: "audio" },
   ]
   for (const { items, bucket } of progBuckets) {
     for (const item of items) {

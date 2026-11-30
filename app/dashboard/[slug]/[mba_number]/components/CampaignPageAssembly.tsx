@@ -77,6 +77,9 @@ import { applyCoverageIfChanged } from "@/lib/delivery/coverageEntriesIdentity"
 import { resolvePacingWindow } from "@/lib/pacing/expectedForWindow"
 import { deliveredByLineIdIdentity } from "@/lib/delivery/ganttDeliveredByLineId"
 
+/** Stable default so optional line buckets do not change identity each render. */
+const NO_LINES: any[] = []
+
 type SectionBoundaryProps = {
   title: string
   children: ReactNode
@@ -182,6 +185,8 @@ type CampaignPageAssemblyProps = {
   progDisplayItemsActive: any[]
   progVideoItemsActive: any[]
   progOohItemsActive: any[]
+  progBvodItemsActive?: any[]
+  progAudioItemsActive?: any[]
   digitalDisplayItemsActive: any[]
   digitalVideoItemsActive: any[]
   digitalAudioItemsActive: any[]
@@ -278,6 +283,8 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
     progDisplayItemsActive,
     progVideoItemsActive,
     progOohItemsActive,
+    progBvodItemsActive = NO_LINES,
+    progAudioItemsActive = NO_LINES,
     digitalDisplayItemsActive,
     digitalVideoItemsActive,
     digitalAudioItemsActive,
@@ -419,6 +426,16 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
       return bursts.some((b: unknown) => burstOverlapsRange(b, filterRange))
     })
   }, [filterRange, isUnfiltered, progOohItemsActive])
+
+  const filteredProgBvod = useMemo(
+    () => filterLineItemsByBurstWindow(progBvodItemsActive, isUnfiltered, filterRange),
+    [filterRange, isUnfiltered, progBvodItemsActive],
+  )
+
+  const filteredProgAudio = useMemo(
+    () => filterLineItemsByBurstWindow(progAudioItemsActive, isUnfiltered, filterRange),
+    [filterRange, isUnfiltered, progAudioItemsActive],
+  )
 
   const filteredDigitalDisplay = useMemo(
     () => filterLineItemsByBurstWindow(digitalDisplayItemsActive, isUnfiltered, filterRange),
@@ -619,6 +636,8 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
     progDisplayLineItems: filteredProgDisplay,
     progVideoLineItems: filteredProgVideo,
     progOohLineItems: filteredProgOoh,
+    progBvodLineItems: filteredProgBvod,
+    progAudioLineItems: filteredProgAudio,
     digitalDisplayLineItems: filteredDigitalDisplay,
     digitalVideoLineItems: filteredDigitalVideo,
     digitalAudioLineItems: filteredDigitalAudio,

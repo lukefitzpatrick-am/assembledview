@@ -19,6 +19,8 @@ export type ChannelKey =
   | "programmatic-display"
   | "programmatic-video"
   | "programmatic-ooh"
+  | "programmatic-bvod"
+  | "programmatic-audio"
   | "digital-display"
   | "digital-video"
   | "digital-audio"
