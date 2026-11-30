@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { assertCronSecret } from "@/lib/auth/assertCronSecret"
 import { runOverdueDigest } from "@/lib/finance/overdueDigest"
+import { runXeroDiffersDigest } from "@/lib/finance/xeroDiffersDigest"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -20,9 +21,14 @@ export async function GET(request: Request) {
     )
   }
 
+  // UX1: the Monday Xero check email rides this run (after the Xero sync); its failure never stops the digest.
+  const xeroCheck = await runXeroDiffersDigest().catch((err: unknown) => {
+    console.error("[overdue-digest] xero check email failed", err)
+    return null
+  })
   try {
     const result = await runOverdueDigest()
-    return NextResponse.json(result)
+    return NextResponse.json({ ...result, xeroCheck })
   } catch (err) {
     const message = err instanceof Error ? err.message : "Overdue digest failed"
     console.error("[overdue-digest]", err)
