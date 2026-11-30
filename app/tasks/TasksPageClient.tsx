@@ -3066,6 +3066,7 @@ export function TasksPageClient({
           ) : null}
           {workScope && notesOn && user?.email ? (
             <ScopeNotesPanel
+              key={`${workScope.kind}:${workScope.ref}:${seededSearchParams.get("note") ?? ""}:${seededSearchParams.get("thread") ?? ""}`}
               kind={workScope.kind}
               refValue={workScope.ref}
               label={workScope.label}

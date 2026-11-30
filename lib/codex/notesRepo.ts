@@ -112,7 +112,7 @@ export async function getNote(id: number, opts: { version?: number } = {}, datab
       WHERE note_id = ${id}::bigint ORDER BY version DESC`),
   )
   const [body] = executeRows(
-    await database.execute(sql`SELECT version, body FROM public.codex_note_versions WHERE note_id = ${id}::bigint AND version = ${want}`),
+    await database.execute(sql`SELECT version, title, body FROM public.codex_note_versions WHERE note_id = ${id}::bigint AND version = ${want}`),
   )
   if (!body) return { ok: false, reason: "not_found", message: "That version was not found." }
   const mbas = executeRows(
@@ -124,6 +124,8 @@ export async function getNote(id: number, opts: { version?: number } = {}, datab
     ok: true,
     note: {
       ...summaryFromRow(note, names, nowMs),
+      // The title saved with the version shown, so an older version (and restoring it) keeps its own title.
+      title: String(body.title),
       version: Number(body.version),
       body: String(body.body),
       versions: versions.map((v) => ({

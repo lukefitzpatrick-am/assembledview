@@ -3,7 +3,8 @@
 /**
  * One note (Codex phase 3, switch codex_notes): read it, edit it (one editor
  * at a time: taking the lock holds it for 2 minutes and it is renewed every
- * minute while the editor is open), look back through every saved version
+ * minute while the editor is open; losing it stops Save and keeps the draft
+ * on screen; closing the tab lets it go), look back through every saved version
  * and restore one (restoring saves its text as a new version), and comment.
  * A refused save says whose changes to reload. Markdown, with a preview.
  */
@@ -82,6 +83,7 @@ export default function NoteEditor({ noteId, viewerEmail, onBack, onChanged }: {
   const [draftBody, setDraftBody] = useState("")
   const [baseVersion, setBaseVersion] = useState(0)
   const [stale, setStale] = useState<string | null>(null)
+  const [lostLock, setLostLock] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [comments, setComments] = useState<NoteComment[]>([])
@@ -116,9 +118,21 @@ export default function NoteEditor({ noteId, viewerEmail, onBack, onChanged }: {
   useEffect(() => {
     editingRef.current = editing
     if (!editing) return
-    const timer = setInterval(() => void lock("take"), RENEW_MS)
-    return () => clearInterval(timer)
-  }, [editing, lock])
+    const timer = setInterval(() => {
+      void lock("take").then((r) => {
+        if (!r.ok) setLostLock(`${r.message} Copy your text before you reload: it was not saved.`)
+      })
+    }, RENEW_MS)
+    // Closing the tab lets the note go at once rather than after 2 minutes.
+    const leave = () => {
+      void fetch(`/api/codex/notes/${noteId}/lock`, { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "release" }) })
+    }
+    window.addEventListener("pagehide", leave)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener("pagehide", leave)
+    }
+  }, [editing, lock, noteId])
   useEffect(
     () => () => {
       if (editingRef.current) void lock("release")
@@ -139,6 +153,7 @@ export default function NoteEditor({ noteId, viewerEmail, onBack, onChanged }: {
     setDraftBody(from.body)
     setBaseVersion(from.current_version)
     setStale(null)
+    setLostLock(null)
     setEditing(true)
   }
 
@@ -248,9 +263,9 @@ export default function NoteEditor({ noteId, viewerEmail, onBack, onChanged }: {
 
       {editing ? (
         <div className="space-y-3">
-          {stale ? (
+          {stale || lostLock ? (
             <div className="flex flex-wrap items-center gap-2 rounded-input border border-tone-attention bg-tone-attention/10 p-2 text-sm">
-              <span>{stale}</span>
+              <span>{stale ?? lostLock}</span>
               <Button
                 size="sm"
                 variant="outline"
@@ -288,7 +303,7 @@ export default function NoteEditor({ noteId, viewerEmail, onBack, onChanged }: {
             </TabsContent>
           </Tabs>
           <div className="flex gap-2">
-            <Button variant="action" disabled={busy || !draftTitle.trim()} onClick={() => void save()}>
+            <Button variant="action" disabled={busy || !draftTitle.trim() || lostLock != null} onClick={() => void save()}>
               Save
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void stopEditing()}>

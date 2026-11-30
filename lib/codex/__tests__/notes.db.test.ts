@@ -177,7 +177,9 @@ describe("codex phase 3 on Postgres (0118, 0127, 0129 applied)", { skip }, () =>
     // Restore version 1 as a new version.
     const v1 = await getNote(id, { version: 1 }, database, later)
     assert.ok(v1.ok)
-    const restored = await saveNote(id, { title: v1.note.versions.at(-1)!.title, body: v1.note.body, baseVersion: 2, actor: MIA, ...MENTION }, database, later)
+    assert.equal(v1.note.title, v1.note.versions.at(-1)!.title, "an older version shows its own title")
+    assert.notEqual(v1.note.title, "Wrap v2")
+    const restored = await saveNote(id, { title: v1.note.title, body: v1.note.body, baseVersion: 2, actor: MIA, ...MENTION }, database, later)
     assert.ok(restored.ok)
     assert.equal(restored.version, 3)
     const now = await getNote(id, {}, database, later)
