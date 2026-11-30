@@ -28,6 +28,7 @@ import DeliveryDataProvider from "./DeliveryDataProvider"
 import { DeliveryContainer } from "./DeliveryContainer"
 import { buildProgrammaticDisplaySection } from "./channels/programmaticDisplayAdapter"
 import { buildProgrammaticVideoSection } from "./channels/programmaticVideoAdapter"
+import { buildProgrammaticAudioSection, buildProgrammaticBvodSection } from "./channels/programmaticBvodAudioAdapter"
 import { buildProgrammaticOohSection } from "./channels/programmaticOohAdapter"
 import { buildDigitalDisplaySection } from "./channels/digitalDisplayAdapter"
 import { buildDigitalVideoSection } from "./channels/digitalVideoAdapter"
@@ -67,6 +68,9 @@ import type { FeePctsByVersionId } from "@/lib/delivery/directDigitalFeeLookup"
 import { resolvePacingWindow } from "@/lib/pacing/expectedForWindow"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 
+/** Stable default so optional line buckets do not change identity each render. */
+const NO_LINES: unknown[] = []
+
 export type CampaignDeliverySectionProps = {
   mbaNumber: string
   deliveryLineItemIds: string[]
@@ -84,6 +88,8 @@ export type CampaignDeliverySectionProps = {
   progDisplayLineItems: unknown[]
   progVideoLineItems: unknown[]
   progOohLineItems: unknown[]
+  progBvodLineItems?: unknown[]
+  progAudioLineItems?: unknown[]
   digitalDisplayLineItems: unknown[]
   digitalVideoLineItems: unknown[]
   digitalAudioLineItems: unknown[]
@@ -127,6 +133,8 @@ type DeliveryBodyProps = {
   progDisplayLineItems: unknown[]
   progVideoLineItems: unknown[]
   progOohLineItems: unknown[]
+  progBvodLineItems?: unknown[]
+  progAudioLineItems?: unknown[]
   digitalDisplayLineItems: unknown[]
   digitalVideoLineItems: unknown[]
   digitalAudioLineItems: unknown[]
@@ -176,6 +184,8 @@ function CampaignDeliveryBody({
   progDisplayLineItems,
   progVideoLineItems,
   progOohLineItems,
+  progBvodLineItems = NO_LINES,
+  progAudioLineItems = NO_LINES,
   digitalDisplayLineItems,
   digitalVideoLineItems,
   digitalAudioLineItems,
@@ -440,6 +450,50 @@ function CampaignDeliveryBody({
       if (s) out.push(s)
     }
 
+    if (progBvodLineItems.length > 0) {
+      const s = buildProgrammaticBvodSection({
+        progBvodLineItems,
+        combinedRows: rows,
+        campaignStart,
+        campaignEnd,
+        mbaNumber,
+        filterRange,
+        kpiVersionNumber,
+        kpiTargets,
+        lineItemTargets,
+        pacingWindow,
+        brandColour,
+        lastSyncedAt,
+        reportedSpendByLineDate,
+        isAdmin,
+        feePctsByVersionId,
+        estimateVersionId,
+      })
+      if (s) out.push(s)
+    }
+
+    if (progAudioLineItems.length > 0) {
+      const s = buildProgrammaticAudioSection({
+        progAudioLineItems,
+        combinedRows: rows,
+        campaignStart,
+        campaignEnd,
+        mbaNumber,
+        filterRange,
+        kpiVersionNumber,
+        kpiTargets,
+        lineItemTargets,
+        pacingWindow,
+        brandColour,
+        lastSyncedAt,
+        reportedSpendByLineDate,
+        isAdmin,
+        feePctsByVersionId,
+        estimateVersionId,
+      })
+      if (s) out.push(s)
+    }
+
     if (digitalDisplayLineItems.length > 0) {
       const s = buildDigitalDisplaySection({
         lineItems: digitalDisplayLineItems,
@@ -573,6 +627,8 @@ function CampaignDeliveryBody({
     progDisplayLineItems,
     progVideoLineItems,
     progOohLineItems,
+    progBvodLineItems,
+    progAudioLineItems,
     digitalDisplayLineItems,
     digitalVideoLineItems,
     digitalAudioLineItems,
@@ -616,6 +672,8 @@ function CampaignDeliveryBody({
         progDisplayLineItems,
         progVideoLineItems,
         progOohLineItems,
+        progBvodLineItems,
+        progAudioLineItems,
         feePctsByVersionId,
         estimateVersionId,
         deliveryLineIds,
@@ -627,6 +685,8 @@ function CampaignDeliveryBody({
           progDisplayLineItems,
           progVideoLineItems,
           progOohLineItems,
+          progBvodLineItems,
+          progAudioLineItems,
           digitalDisplayLineItems,
           digitalVideoLineItems,
           digitalAudioLineItems,
@@ -658,6 +718,8 @@ function CampaignDeliveryBody({
       progDisplayLineItems,
       progVideoLineItems,
       progOohLineItems,
+      progBvodLineItems,
+      progAudioLineItems,
       digitalDisplayLineItems,
       digitalVideoLineItems,
       digitalAudioLineItems,
@@ -764,6 +826,8 @@ export function CampaignDeliverySection({
   progDisplayLineItems,
   progVideoLineItems,
   progOohLineItems,
+  progBvodLineItems = NO_LINES,
+  progAudioLineItems = NO_LINES,
   digitalDisplayLineItems,
   digitalVideoLineItems,
   digitalAudioLineItems,
@@ -813,13 +877,15 @@ export function CampaignDeliverySection({
       ...(progDisplayLineItems ?? []),
       ...(progVideoLineItems ?? []),
       ...(progOohLineItems ?? []),
+      ...progBvodLineItems,
+      ...progAudioLineItems,
     ]) {
       const rec = item as Record<string, unknown>
       const key = deliverySourceLookupKey(rec.publisher, rec.platform)
       if (!lookupActiveDeliverySource(key)) out.push(item)
     }
     return out
-  }, [progDisplayLineItems, progVideoLineItems, progOohLineItems])
+  }, [progDisplayLineItems, progVideoLineItems, progOohLineItems, progBvodLineItems, progAudioLineItems])
 
   const remainderItems = useMemo(
     () => [...remainderSocialItems, ...remainderProgItems],
@@ -867,12 +933,13 @@ export function CampaignDeliverySection({
     return Array.from(new Set(ids)).sort()
   }, [progDisplayLineItems, filterByPacingSet])
 
+  // Prog BVOD and audio read the same rows as prog video, so their ids ride in this fetch list.
   const progVideoLineItemIds = useMemo(() => {
-    const ids = (progVideoLineItems ?? [])
+    const ids = [...(progVideoLineItems ?? []), ...progBvodLineItems, ...progAudioLineItems]
       .map(extractPacingLineItemIdFromItem)
       .filter(filterByPacingSet) as string[]
     return Array.from(new Set(ids)).sort()
-  }, [progVideoLineItems, filterByPacingSet])
+  }, [progVideoLineItems, progBvodLineItems, progAudioLineItems, filterByPacingSet])
 
   const progOohLineItemIds = useMemo(() => {
     const ids = (progOohLineItems ?? [])
@@ -950,6 +1017,8 @@ export function CampaignDeliverySection({
           progDisplayLineItems={progDisplayLineItems}
           progVideoLineItems={progVideoLineItems}
           progOohLineItems={progOohLineItems}
+          progBvodLineItems={progBvodLineItems}
+          progAudioLineItems={progAudioLineItems}
           digitalDisplayLineItems={digitalDisplayLineItems}
           digitalVideoLineItems={digitalVideoLineItems}
           digitalAudioLineItems={digitalAudioLineItems}

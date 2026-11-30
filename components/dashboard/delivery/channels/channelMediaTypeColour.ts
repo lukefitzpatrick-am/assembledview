@@ -18,6 +18,10 @@ export function channelMediaRegistryKey(key: ChannelKey): string {
       return "prog_video"
     case "programmatic-ooh":
       return "prog_ooh"
+    case "programmatic-bvod":
+      return "prog_bvod"
+    case "programmatic-audio":
+      return "prog_audio"
     case "digital-display":
       return "digital_display"
     case "digital-video":

@@ -52,6 +52,8 @@ const PROGRAMMATIC_SECTION_KEYS: ReadonlySet<ChannelKey> = new Set([
   "programmatic-display",
   "programmatic-video",
   "programmatic-ooh",
+  "programmatic-bvod",
+  "programmatic-audio",
 ])
 
 /**

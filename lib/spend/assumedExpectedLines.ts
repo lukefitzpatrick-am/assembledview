@@ -220,6 +220,8 @@ const DIGITAL_BUCKETS: Array<{ field: string; scheduleKey: string }> = [
   { field: "progDisplayLineItems", scheduleKey: "programmatic-display" },
   { field: "progVideoLineItems", scheduleKey: "programmatic-video" },
   { field: "progOohLineItems", scheduleKey: "programmatic-ooh" },
+  { field: "progBvodLineItems", scheduleKey: "programmatic-bvod" },
+  { field: "progAudioLineItems", scheduleKey: "programmatic-audio" },
 ]
 
 export function assumedExpectedLinesFromLineItemMap(
@@ -267,6 +269,8 @@ export function assumedExpectedLinesForDelivery(args: {
   progDisplayLineItems?: unknown[]
   progVideoLineItems?: unknown[]
   progOohLineItems?: unknown[]
+  progBvodLineItems?: unknown[]
+  progAudioLineItems?: unknown[]
   feePctsByVersionId?: FeePctsByVersionId
   estimateVersionId?: number | null
   deliveryLineIds?: ReadonlySet<string>

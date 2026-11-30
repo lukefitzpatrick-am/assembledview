@@ -20,6 +20,10 @@ export function getChannelIcon(key: ChannelKey): LucideIcon {
       return MonitorPlay
     case "programmatic-ooh":
       return MapPin
+    case "programmatic-bvod":
+      return Tv
+    case "programmatic-audio":
+      return AudioLines
     case "digital-display":
       return MonitorPlay
     case "digital-video":

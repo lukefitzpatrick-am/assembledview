@@ -365,6 +365,8 @@ export function buildProgrammaticChannelSection(input: {
   mediaCurveKey: "progdisplay" | "progvideo" | "progooh"
   curveMetric: "clicks" | "views" | "plays"
   lineFamily?: string
+  /** Fee key for netSpendBasisForLine when it differs from the DSP channel's (progBvod, progAudio). */
+  feeMediaType?: string
   rawLineItems: unknown[] | undefined
   combinedRows: CombinedPacingRow[]
   campaignStart: string
@@ -391,6 +393,7 @@ export function buildProgrammaticChannelSection(input: {
     mediaCurveKey,
     curveMetric,
     lineFamily,
+    feeMediaType,
     rawLineItems,
     combinedRows,
     campaignStart,
@@ -479,7 +482,7 @@ export function buildProgrammaticChannelSection(input: {
       window,
       toDate,
       basis: netSpendBasisForLine(m.lineItem, {
-        mediaType: FEE_MEDIA_TYPE[snowflakeChannel],
+        mediaType: feeMediaType ?? FEE_MEDIA_TYPE[snowflakeChannel],
         feePctsByVersionId,
         fallbackVersionId: estimateVersionId,
       }),
