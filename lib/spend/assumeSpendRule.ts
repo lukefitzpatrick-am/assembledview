@@ -70,7 +70,10 @@ export function isNoSourceDigitalLine(
   args: Pick<AssumeSpendLine, "sourceTable" | "noAdserving" | "publisher" | "platform">,
 ): boolean {
   if (!DIGITAL_SOURCE_TABLES.has(args.sourceTable) || !args.noAdserving) return false
-  return lookupActiveDeliverySource(deliverySourceLookupKey(args.publisher, args.platform)) == null
+  return (
+    lookupActiveDeliverySource(deliverySourceLookupKey(args.publisher, args.platform), undefined, args.sourceTable) ==
+    null
+  )
 }
 
 /**

@@ -21,7 +21,7 @@ export type DeliverySourceMapRow = {
   notes: string | null
 }
 
-/** 0063 seed plus Channel Factory `partner_file` (0074), Twitch `cm360` (0075), Vistar/Broadsign `partner_file` (0077). Two Quantcast keys: prog vs digi strings genuinely differ. */
+/** 0063 seed plus Channel Factory `partner_file` (0074), Twitch `cm360` (0075), Vistar/Broadsign `partner_file` (0077). Listnr is prog-only, below. Two Quantcast keys: prog vs digi strings genuinely differ. */
 export const PROGRAMMATIC_DELIVERY_SOURCE_SEED: readonly DeliverySourceMapRow[] = [
   { publisher_key: "dv360", delivery_source: "dsp", derive_spend_from_plan: false, active: true, notes: null },
   { publisher_key: "youtube - dv360", delivery_source: "dsp", derive_spend_from_plan: false, active: true, notes: null },
@@ -76,12 +76,43 @@ export function deliverySourceLookupKey(publisher: unknown, platform: unknown): 
   return trimLower(platform)
 }
 
+/**
+ * Rows that apply to programmatic lines only. A direct digital line with the
+ * same publisher keeps its own rules (a No Ad Serving Listnr digital audio
+ * line stays assumed spend). Luke, 30 Nov 2026.
+ */
+export const PROG_ONLY_DELIVERY_SOURCE_SEED: readonly DeliverySourceMapRow[] = [
+  {
+    publisher_key: "listnr",
+    delivery_source: "cm360",
+    derive_spend_from_plan: true,
+    active: true,
+    notes: "Programmatic audio. CM360 verification; modelled spend (Quantcast pattern).",
+  },
+]
+
+/** `prog_audio`, `media_plan_prog_bvod`, `programmatic_video`, `programmatic-ooh`: a programmatic line. */
+export function isProgrammaticLineChannel(channel: unknown): boolean {
+  const c = trimLower(channel)
+  return c.startsWith("prog_") || c.startsWith("media_plan_prog_") || c.startsWith("programmatic")
+}
+
+/**
+ * Pass `lineChannel` (line channel, source table or group) where the caller
+ * knows it: programmatic lines then also read the prog-only rows, when `rows`
+ * is the default seed.
+ */
 export function lookupActiveDeliverySource(
   key: string,
   rows: readonly DeliverySourceMapRow[] = PROGRAMMATIC_DELIVERY_SOURCE_SEED,
+  lineChannel?: unknown,
 ): DeliverySourceMapRow | undefined {
   if (!key) return undefined
-  const row = rows.find((r) => r.publisher_key === key)
+  const progOnly =
+    rows === PROGRAMMATIC_DELIVERY_SOURCE_SEED && isProgrammaticLineChannel(lineChannel)
+      ? PROG_ONLY_DELIVERY_SOURCE_SEED.find((r) => r.publisher_key === key)
+      : undefined
+  const row = rows.find((r) => r.publisher_key === key) ?? progOnly
   if (!row?.active) return undefined
   return row
 }

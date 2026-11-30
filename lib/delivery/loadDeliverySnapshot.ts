@@ -403,7 +403,7 @@ function modelledProgrammaticPlans(
     for (const [id, plan] of planMap) {
       if (fixedCostIds.has(id)) continue
       if (packageHasNoUnitTarget(plan.buyType, packageOptions)) continue
-      const mapRow = lookupActiveDeliverySource(deliverySourceLookupKey(plan.publisher, plan.platform))
+      const mapRow = lookupActiveDeliverySource(deliverySourceLookupKey(plan.publisher, plan.platform), undefined, family)
       if (mapRow?.derive_spend_from_plan !== true) continue
       const bursts = parseProgrammaticBursts(plan.bursts)
       let firstDay: string | null = null
