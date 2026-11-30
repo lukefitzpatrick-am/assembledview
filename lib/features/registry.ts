@@ -651,9 +651,9 @@ export const FEATURE_DEFINITIONS = [
   },
   {
     key: "ava_streaming",
-    label: "Ava: live steps and Stop",
+    label: "Ava: live reply, steps and Stop",
     description:
-      "Ava's chat shows one status line per tool as it runs (\"Using pacing attention\") and a Stop button for the whole turn. The reply still arrives whole, so a tainted reply is cleaned before it is shown. A tool already running when Stop is pressed finishes. Off: the chat waits for the whole reply with no steps or Stop.",
+      "Ava's chat shows one status line per tool as it runs (\"Using pacing attention\"), the reply as it is written, and a Stop button for the whole turn. A conversation that has read captured text gets no live text: its reply is cleaned and shown whole. A tool already running when Stop is pressed finishes. Off: the chat waits for the whole reply with no steps or Stop.",
     area: "platform",
     defaultOn: false,
     clientVisible: true,

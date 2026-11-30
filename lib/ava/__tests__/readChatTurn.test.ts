@@ -34,3 +34,16 @@ test("toolStepLabel", () => {
   assert.equal(toolStepLabel("get_pacing_attention"), "Using pacing attention")
   assert.equal(toolStepLabel("apply_form_patch"), "Using apply form patch")
 })
+
+test("readChatTurn: live text deltas and resets reach onText", async () => {
+  const seen: Array<string | null> = []
+  const res = streamTurn(new AbortController().signal, async (_s, _t, onText) => {
+    onText("a")
+    onText(null)
+    onText("b")
+    return { replyText: "b" }
+  })
+  const out = await readChatTurn(res, () => {}, (d) => seen.push(d))
+  assert.deepEqual(seen, ["a", null, "b"])
+  assert.deepEqual(out.data, { replyText: "b" })
+})

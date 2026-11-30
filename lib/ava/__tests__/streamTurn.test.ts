@@ -47,3 +47,18 @@ test("streamTurn: an aborted request aborts the turn", async () => {
   request.abort()
   assert.equal(turnSignal?.aborted, true)
 })
+
+test("streamTurn: text deltas and a reset stream before the body", async () => {
+  const res = streamTurn(new AbortController().signal, async (_signal, _onTool, onText) => {
+    onText("Let me ")
+    onText(null)
+    onText("Done.")
+    return { replyText: "Done." }
+  })
+  assert.deepEqual(await lines(res), [
+    { type: "text", delta: "Let me " },
+    { type: "text_reset" },
+    { type: "text", delta: "Done." },
+    { type: "done", body: { replyText: "Done." } },
+  ])
+})

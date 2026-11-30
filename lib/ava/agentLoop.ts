@@ -64,6 +64,12 @@ export type AvaAgentInput = {
   signal?: AbortSignal;
   /** Called as each offered client tool starts (the chat's status line). */
   onToolStart?: (name: string) => void;
+  /**
+   * Live reply text (R10): a delta, or null to clear what was shown (the call
+   * went on to a tool). Only calls made while the turn is untainted stream, so
+   * a tainted reply is never shown before `finaliseTaintedReply` cleans it.
+   */
+  onText?: (delta: string | null) => void;
 };
 
 /** The tools a turn can offer and run, with their access tags. */
@@ -309,12 +315,19 @@ export async function runAvaAgent(
       input.signal?.throwIfAborted();
       const profile = resolveTurnProfile(messages, input.profile);
       const params = anthropicParamsFor(profile);
+      const onText = !taint.tainted ? input.onText : undefined;
       const response = await completeClaudeMessage(
         client,
         profile,
         { system, tools, messages },
-        input.signal ? { signal: input.signal } : undefined,
+        input.signal || onText
+          ? { ...(input.signal ? { signal: input.signal } : {}), ...(onText ? { onText } : {}) }
+          : undefined,
       );
+      // Text before a tool call or a server pause is not the reply: clear it.
+      if (onText && (response.stop_reason === "tool_use" || response.stop_reason === "pause_turn")) {
+        onText(null);
+      }
       call = {
         profile,
         model: response.model,

@@ -319,6 +319,8 @@ export function ChatWidget({
   const [isSending, setIsSending] = useState(false)
   // ava_streaming: the running tool's label, and Stop for the turn in flight.
   const [toolStep, setToolStep] = useState<string | null>(null)
+  /** Reply text as it streams (ava_streaming); the finished turn replaces it. */
+  const [draftReply, setDraftReply] = useState("")
   const stopRef = useRef<AbortController | null>(null)
   const [input, setInput] = useState("")
   const [messages, setMessages] = useState<ChatUiMessage[]>(() => toUiMessages(initialMessages))
@@ -582,7 +584,14 @@ export function ChatWidget({
         signal: stop.signal,
       })
 
-      const turn = await readChatTurn(response, (name) => setToolStep(toolStepLabel(name)))
+      const turn = await readChatTurn(
+        response,
+        (name) => setToolStep(toolStepLabel(name)),
+        (delta) => {
+          if (conversationIdRef.current !== sentConversationId) return
+          setDraftReply((prev) => (delta === null ? "" : prev + delta))
+        },
+      )
       const data = turn.data
       // The chat was reset (route left /tasks) while this turn ran: drop it.
       if (conversationIdRef.current !== sentConversationId) return
@@ -669,6 +678,7 @@ export function ChatWidget({
     } finally {
       stopRef.current = null
       setToolStep(null)
+      setDraftReply("")
       setIsSending(false)
     }
   }
@@ -1052,6 +1062,7 @@ export function ChatWidget({
                 </div>
               ))}
 
+              {isSending && draftReply && <ChatAssistantTurn markdown={draftReply} />}
               {isSending && (
                 <div className="flex items-center justify-between gap-2">
                   <ChatThinkingIndicator label={toolStep ?? undefined} />

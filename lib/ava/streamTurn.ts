@@ -1,13 +1,18 @@
 /**
  * NDJSON for one AVA turn (switch `ava_streaming`): `{"type":"tool","name"}`
- * as each tool starts, then `{"type":"done","body"}` with the same body the
- * JSON response carries, or `{"type":"error","error"}`. Only tool names
- * stream: the reply arrives whole, so a tainted reply is cleaned first.
+ * as each tool starts, `{"type":"text","delta"}` while an untainted call writes
+ * (`{"type":"text_reset"}` when that text turns out not to be the reply), then
+ * `{"type":"done","body"}` with the same body the JSON response carries, or
+ * `{"type":"error","error"}`. `done` replaces the streamed text.
  * Stop (the client closes the response, or the request aborts) aborts the turn.
  */
 export function streamTurn(
   requestSignal: AbortSignal,
-  run: (signal: AbortSignal, onToolStart: (name: string) => void) => Promise<unknown>,
+  run: (
+    signal: AbortSignal,
+    onToolStart: (name: string) => void,
+    onText: (delta: string | null) => void,
+  ) => Promise<unknown>,
 ): Response {
   const stop = new AbortController()
   const onRequestAbort = () => stop.abort()
@@ -20,7 +25,11 @@ export function streamTurn(
         if (!stop.signal.aborted) controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`))
       }
       try {
-        const body = await run(stop.signal, (name) => send({ type: "tool", name }))
+        const body = await run(
+          stop.signal,
+          (name) => send({ type: "tool", name }),
+          (delta) => send(delta === null ? { type: "text_reset" } : { type: "text", delta }),
+        )
         send({ type: "done", body })
       } catch (error) {
         if (!stop.signal.aborted) {

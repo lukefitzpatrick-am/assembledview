@@ -240,8 +240,8 @@ export async function POST(req: NextRequest) {
       turnBody(result, incomingTaint.reason, taintSubject, conversationId)
 
     if (body.stream === true && (await isFeatureOn("ava_streaming"))) {
-      return streamTurn(req.signal, (signal, onToolStart) =>
-        runAvaAgent({ ...agentInput, signal, onToolStart }).then(finish),
+      return streamTurn(req.signal, (signal, onToolStart, onText) =>
+        runAvaAgent({ ...agentInput, signal, onToolStart, onText }).then(finish),
       )
     }
     // No signal here: with streaming off a closed tab lets the turn finish, as before.
