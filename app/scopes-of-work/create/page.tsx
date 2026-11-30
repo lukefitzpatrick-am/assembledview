@@ -5,6 +5,8 @@ import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { format } from "date-fns"
+import { useUnsavedChangesPrompt } from "@/hooks/use-unsaved-changes-prompt"
+import { UnsavedLeaveDialog } from "@/components/ui/UnsavedLeaveDialog"
 import { useRouter } from "next/navigation"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { Button } from "@/components/ui/button"
@@ -349,8 +351,14 @@ export default function CreateScopePage() {
     }
   }
 
+  // UX2: leaving with unsaved edits asks first (links, back, closing the tab).
+  const { isOpen: leaveOpen, confirmNavigation, stayOnPage } = useUnsavedChangesPrompt(
+    form.formState.isDirty && !isSaving,
+  )
+
   return (
     <div className="w-full min-h-screen pb-24">
+      <UnsavedLeaveDialog open={leaveOpen} onStay={stayOnPage} onLeave={confirmNavigation} />
       <div className="w-full px-4 py-6 space-y-6">
         <div className="flex justify-between items-center">
           <PageHeader title="Create Scope of Work" />

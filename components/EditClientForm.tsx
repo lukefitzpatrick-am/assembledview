@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ClientMark } from "@/components/brand/EntityMark"
@@ -53,6 +53,8 @@ interface EditClientFormProps {
   // Accept partial client data from the list API while requiring an id
   client: Partial<ClientFormValues> & { id: number }
   onSuccess: () => void
+  /** UX2: told when the form gains or loses unsaved edits (the slide-over asks before closing). */
+  onDirtyChange?: (dirty: boolean) => void
   /**
    * `panel` — slide-over / narrow shell (~sm:max-w-2xl): stack sooner, avoid 3–4 columns
    * that assume a full-width page at the `md` viewport breakpoint.
@@ -60,7 +62,7 @@ interface EditClientFormProps {
   layout?: "page" | "panel"
 }
 
-export function EditClientForm({ client, onSuccess, layout = "page" }: EditClientFormProps) {
+export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "page" }: EditClientFormProps) {
   const [isSaving, setIsSaving] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
   const { isAdmin } = useAuthContext()
@@ -85,6 +87,10 @@ export function EditClientForm({ client, onSuccess, layout = "page" }: EditClien
     resolver: zodResolver(clientEditSchema),
     defaultValues: formData,
   })
+  const { isDirty } = form.formState
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
 
   async function onSubmit(data: ClientFormValues) {
     setIsSaving(true)
@@ -104,6 +110,8 @@ export function EditClientForm({ client, onSuccess, layout = "page" }: EditClien
       }
 
       setShowSuccess(true)
+      // What was saved becomes the new clean state, so closing does not ask.
+      form.reset(data)
       onSuccess()
     } catch (error) {
       console.error("Failed to update client:", error)

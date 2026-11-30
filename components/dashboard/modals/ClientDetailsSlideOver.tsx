@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { AlertCircle, Save } from "lucide-react"
 
@@ -22,6 +23,7 @@ export function ClientDetailsSlideOver({
   brandColour,
 }: ClientDetailsSlideOverProps) {
   const router = useRouter()
+  const [dirty, setDirty] = useState(false)
 
   const idRaw = clientRecord?.id
   const idNum = typeof idRaw === "number" ? idRaw : Number(idRaw)
@@ -49,6 +51,7 @@ export function ClientDetailsSlideOver({
     <SlideOver
       open={open}
       onOpenChange={onOpenChange}
+      dirty={dirty}
       title="Client details"
       description={`View and manage ${clientName} information`}
     >
@@ -69,6 +72,7 @@ export function ClientDetailsSlideOver({
                   layout="panel"
                   client={formClient as never}
                   onSuccess={handleSuccess}
+                  onDirtyChange={setDirty}
                 />
               </div>
 

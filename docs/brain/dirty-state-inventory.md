@@ -156,3 +156,12 @@ PublisherKpiForm / ClientKpiSection `dirtyIds`, TargetGrid `dirtyKeys`, finance 
 - `docs/brain/KNOWN-ISSUES.md` C-38
 - `docs/brain/modules/media-plans.md` — dirty-on-load gate note
 - `docs/brain/diagnostics/mba-editor-2026-07-31.md` — Q3 dirty-on-load mechanism
+
+---
+
+## Other forms (UX2)
+
+Outside the plan pages, unsaved edits come from react-hook-form's `formState.isDirty`, never a hand-rolled flag.
+
+- Scope of work create and edit (`app/scopes-of-work/create/page.tsx`, `[id]/edit/page.tsx`): `useUnsavedChangesPrompt(isDirty && !isSaving)` with `components/ui/UnsavedLeaveDialog.tsx` (Keep editing / Leave). Edit calls the hook above its loading return.
+- Client details and publisher details slide-overs: `EditClientForm` and `EditPublisherForm` report `onDirtyChange`; `SlideOver` takes `dirty` and asks (`useConfirm`, Discard / Keep editing) before Esc, the overlay or X closes it, and warns on tab close. `EditClientForm` resets to the saved values after a save; `EditPublisherForm` is remounted by its key. Test: `components/ui/__tests__/SlideOver.dirty.ux2.test.tsx`.

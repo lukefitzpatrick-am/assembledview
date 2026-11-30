@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useEffect, useState, useMemo } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@/components/ui/button"
@@ -96,9 +96,11 @@ function toDetailsDefaults(publisher: Publisher): PublisherDetailsFormValues {
 interface EditPublisherFormProps {
   publisher: Publisher
   onSuccess: (updated?: Publisher) => void | Promise<void>
+  /** UX2: told when the form gains or loses unsaved edits (the slide-over asks before closing). */
+  onDirtyChange?: (dirty: boolean) => void
 }
 
-export function EditPublisherForm({ publisher, onSuccess }: EditPublisherFormProps) {
+export function EditPublisherForm({ publisher, onSuccess, onDirtyChange }: EditPublisherFormProps) {
   const { toast } = useToast()
   const [isSaving, setIsSaving] = useState(false)
   const defaults = useMemo(() => toDetailsDefaults(publisher), [publisher])
@@ -107,6 +109,10 @@ export function EditPublisherForm({ publisher, onSuccess }: EditPublisherFormPro
     resolver: zodResolver(publisherDetailsUpdateSchema),
     values: defaults,
   })
+  const { isDirty } = form.formState
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
 
   async function onSubmit(data: PublisherDetailsFormValues) {
     setIsSaving(true)

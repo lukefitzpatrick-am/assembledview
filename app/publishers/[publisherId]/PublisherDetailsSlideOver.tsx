@@ -21,6 +21,7 @@ export function PublisherDetailsSlideOver({
   onSuccess,
 }: PublisherDetailsSlideOverProps) {
   const [refresh, setRefresh] = useState(0)
+  const [dirty, setDirty] = useState(false)
 
   const handleSuccess = (updated?: Publisher) => {
     setRefresh((n) => n + 1)
@@ -31,6 +32,7 @@ export function PublisherDetailsSlideOver({
     <SlideOver
       open={open}
       onOpenChange={onOpenChange}
+      dirty={dirty}
       title="Publisher details"
       description={`View and manage ${publisher.publisher_name || "publisher"} information`}
     >
@@ -56,6 +58,7 @@ export function PublisherDetailsSlideOver({
                 key={refresh}
                 publisher={publisher}
                 onSuccess={handleSuccess}
+                onDirtyChange={setDirty}
               />
             </div>
 
