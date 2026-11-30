@@ -4,6 +4,7 @@ import type { User } from "@auth0/nextjs-auth0/types"
 
 import {
   canAccessPage,
+  getUserClientSlugs,
   getHighestRole,
   getUserRoles,
   hasRole,
@@ -44,5 +45,12 @@ describe("rbac fail-closed unknown / removed roles", () => {
     assert.equal(userHasAdminAccess(sessionUser(["admin"])), true)
     assert.deepEqual(getUserRoles(sessionUser(["client"])), ["client"])
     assert.equal(userHasAdminAccess(sessionUser(["client"])), false)
+  })
+
+  it("user_metadata never grants a role or a client slug (users can edit it themselves)", () => {
+    const user = { sub: "auth0|u", email: "u@x.test", user_metadata: { role: "admin", roles: ["admin"], client_slug: "acme" } } as unknown as User
+    assert.deepEqual(getUserRoles(user), [])
+    assert.equal(userHasAdminAccess(user), false)
+    assert.deepEqual(getUserClientSlugs(user), [])
   })
 })

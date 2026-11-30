@@ -52,8 +52,8 @@ const CLIENT_NAMESPACE_CANDIDATES = buildNamespaceCandidates(
 
 const DEBUG_AUTH_ENABLED = process.env.NEXT_PUBLIC_DEBUG_AUTH === 'true';
 
-type RoleSource = 'namespaced_claim' | 'app_metadata' | 'user_metadata' | 'permissions' | 'none';
-type ClientSlugSource = 'namespaced_claim' | 'app_metadata' | 'user_metadata' | 'none';
+type RoleSource = 'namespaced_claim' | 'app_metadata' | 'permissions' | 'none';
+type ClientSlugSource = 'namespaced_claim' | 'app_metadata' | 'none';
 
 // Define role hierarchy and permissions.
 // Shape kept as Record<UserRole, string[]> so a role can be re-added cleanly.
@@ -209,7 +209,7 @@ function normalizeAndDedupeRoles(roles: string[]): UserRole[] {
   return Array.from(new Set(normalized));
 }
 
-function getMetadataRoles(user: User, key: 'app_metadata' | 'user_metadata'): string[] {
+function getMetadataRoles(user: User, key: 'app_metadata'): string[] {
   const meta = (user as Record<string, any>)[key];
   if (!meta || typeof meta !== 'object') return [];
   // Accept both `role` and `roles` for resilience.
@@ -232,11 +232,7 @@ function getUserRolesWithSource(user: User | null | undefined): { roles: UserRol
     return { roles: fromAppMetadata, source: 'app_metadata' };
   }
 
-  // c) user.user_metadata.role (string or array)
-  const fromUserMetadata = normalizeAndDedupeRoles(getMetadataRoles(user, 'user_metadata'));
-  if (fromUserMetadata.length > 0) {
-    return { roles: fromUserMetadata, source: 'user_metadata' };
-  }
+  // user_metadata is never read: users can edit it themselves.
 
   // Optional fallback: infer from permissions when no role sources exist.
   // Only admin is inferred; other permission sets fail closed to no roles
@@ -271,11 +267,6 @@ function firstNormalizedSingularSlug(user: User): string | null {
     const normalized = normalizeClientSlug(appSlugRaw);
     if (normalized) return normalized;
   }
-  const userSlugRaw = (user as Record<string, any>)['user_metadata']?.client_slug;
-  if (typeof userSlugRaw === 'string') {
-    const normalized = normalizeClientSlug(userSlugRaw);
-    if (normalized) return normalized;
-  }
   return null;
 }
 
@@ -293,7 +284,6 @@ export function getUserClientSlugsWithSource(
   let claimKeyUsed: string | null = null;
   let namespacedHit = false;
   let appHit = false;
-  let userHit = false;
 
   for (const key of CLIENT_SLUGS_CLAIM_CANDIDATES) {
     const values = getClaimArray(user, key);
@@ -321,21 +311,13 @@ export function getUserClientSlugsWithSource(
     pushNormalizedSlug(slugs, seen, singular);
   }
 
-  const userMeta = (user as Record<string, any>)['user_metadata'];
-  if (userMeta && typeof userMeta === 'object' && typeof userMeta.client_slug === 'string') {
-    userHit = true;
-    pushNormalizedSlug(slugs, seen, [userMeta.client_slug]);
-  }
-
   const primary = firstNormalizedSingularSlug(user);
   const ordered = primary ? [primary, ...slugs.filter((slug) => slug !== primary)] : slugs;
   const source: ClientSlugSource = namespacedHit
     ? 'namespaced_claim'
     : appHit
       ? 'app_metadata'
-      : userHit
-        ? 'user_metadata'
-        : 'none';
+      : 'none';
 
   return { slugs: ordered, source, claimKeyUsed };
 }
@@ -446,7 +428,7 @@ export function getUserClientIdentifier(user: User | null | undefined): string |
 
 /**
  * Ordered, deduped, lowercased tenant slugs from namespaced claims, then
- * `app_metadata.client_slugs` / `client_slug`, then `user_metadata.client_slug`.
+ * `app_metadata.client_slugs` / `client_slug`. Never `user_metadata` (user-editable).
  * Singular `client_slug` is always element zero when present.
  */
 export function getUserClientSlugs(user: User | null | undefined): string[] {
