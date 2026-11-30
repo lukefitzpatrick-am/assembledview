@@ -115,7 +115,7 @@ describe("CodexSearchDialog", () => {
         inbox: none,
         meetings: none,
         clients: { items: [hit("1", "Golf Australia", "/tasks?client=1")], more: false },
-        plans: { items: [hit("GOLF025", "GOLF025 · Summer golf", "/mediaplans/mba/GOLF025")], more: true },
+        plans: { items: [hit("GOLF025", "GOLF025 · Summer golf", "/mediaplans/mba/GOLF025/edit")], more: true },
         billing: { items: [hit("9", "GOLF025 · 2026-08", "/finance/invoicing?fy=2026&from=2026-08&to=2026-08&clients=1")], more: false },
         files: { items: [hit("u", "Golf brief.docx", "https://t.sharepoint.com/a.docx", true)], more: false },
         files_connect_url: "/api/codex/m365/connect?feature=search",

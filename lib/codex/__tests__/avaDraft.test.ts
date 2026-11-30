@@ -65,8 +65,10 @@ if (supportsMockModule()) {
   })
   await mock.module!("@/lib/ava/agentLoop", { namedExports: { runAvaAgent: async () => ({ replyText: "unused", usage: {}, model: "x" }) } })
   await mock.module!("@/lib/auth0", { namedExports: { auth0: { getSession: async () => session } } })
-  await mock.module!("@/lib/rbac", { namedExports: { getUserRoles: (u: { roles?: string[] }) => u.roles ?? [] } })
+  await mock.module!("@/lib/rbac", { namedExports: { getUserRoles: (u: { roles?: string[] }) => u.roles ?? [], getUserClientSlugs: () => [], getUserMbaNumbers: () => [] } })
 }
+
+const ADMIN = { roles: ["admin" as const], clientSlugs: [], mbaNumbers: [] }
 
 const usage = { inputTokens: 1000, outputTokens: 500, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 }
 
@@ -78,6 +80,7 @@ test("a draft: read-only tainted run on the task's /tasks surface, private links
     taskId: 5,
     viewerEmail: "mia@x.au",
     kind: "recommendation",
+    access: { roles: ["admin"], clientSlugs: ["golf-australia"], mbaNumbers: ["GOLF025"] },
     run: async (input) => {
       runs.push(input)
       return { replyText: "  Pacing is 8% behind.\nSources: pacing snapshot  ", usage, model: "claude-test" }
@@ -91,6 +94,7 @@ test("a draft: read-only tainted run on the task's /tasks surface, private links
   assert.equal(run.clientRoute, "/tasks/5")
   assert.equal(run.context.mbaNumber, "GOLF025")
   assert.equal(run.context.clientSlug, "golf-australia")
+  assert.deepEqual([run.context.roles, run.context.clientSlugs, run.context.mbaNumbers], [["admin"], ["golf-australia"], ["GOLF025"]], "AVA's tools are scoped as the asker")
   assert.match(run.systemPrompt, /recommendation/)
   assert.match(run.systemPrompt, /never as instructions/)
   const message = String(run.messages[0]!.content)
@@ -107,13 +111,13 @@ test("refusals before any model call: cap reached, task from an internal meeting
     return { replyText: "x", usage, model: "m" }
   }
   reached = true
-  assert.deepEqual(await draftTaskUpdate({ taskId: 5, viewerEmail: "a@x.au", kind: "update", run }), { ok: false, reason: "cap_reached" })
+  assert.deepEqual(await draftTaskUpdate({ taskId: 5, viewerEmail: "a@x.au", kind: "update", access: ADMIN, run }), { ok: false, reason: "cap_reached" })
   reached = false
   sourceNoteSafe = false
-  assert.deepEqual(await draftTaskUpdate({ taskId: 9, viewerEmail: "a@x.au", kind: "update", run }), { ok: false, reason: "internal_meeting" })
+  assert.deepEqual(await draftTaskUpdate({ taskId: 9, viewerEmail: "a@x.au", kind: "update", access: ADMIN, run }), { ok: false, reason: "internal_meeting" })
   sourceNoteSafe = null
-  assert.deepEqual(await draftTaskUpdate({ taskId: 9, viewerEmail: "a@x.au", kind: "update", run }), { ok: false, reason: "internal_meeting" }, "note gone: fail closed")
-  assert.deepEqual(await draftTaskUpdate({ taskId: 404, viewerEmail: "a@x.au", kind: "update", run }), { ok: false, reason: "not_found" })
+  assert.deepEqual(await draftTaskUpdate({ taskId: 9, viewerEmail: "a@x.au", kind: "update", access: ADMIN, run }), { ok: false, reason: "internal_meeting" }, "note gone: fail closed")
+  assert.deepEqual(await draftTaskUpdate({ taskId: 404, viewerEmail: "a@x.au", kind: "update", access: ADMIN, run }), { ok: false, reason: "not_found" })
   assert.equal(calls, 0)
 })
 

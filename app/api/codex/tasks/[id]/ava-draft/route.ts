@@ -2,7 +2,8 @@ import { NextResponse } from "next/server"
 
 import { AVA_DRAFT_KINDS, draftTaskUpdate, type AvaDraftKind } from "@/lib/codex/avaDraft"
 import { isFeatureOn } from "@/lib/features/server"
-import { codexFlagGuard, hiddenTaskGuard, jsonError, requireCodexInternalAccess, sessionEmail } from "../../../_shared"
+import { getUserClientSlugs, getUserMbaNumbers } from "@/lib/rbac"
+import { codexFlagGuard, hiddenTaskGuard, jsonError, requireCodexInternalAccess, sessionEmail, writeFailureResponse } from "../../../_shared"
 
 export const runtime = "nodejs"
 export const maxDuration = 120
@@ -40,14 +41,19 @@ export async function POST(request: Request, context: RouteContext) {
   const kind: AvaDraftKind = (AVA_DRAFT_KINDS as readonly unknown[]).includes(body?.kind) ? (body.kind as AvaDraftKind) : "update"
 
   try {
-    const out = await draftTaskUpdate({ taskId, viewerEmail: viewer, userSub: auth.session.user?.sub, kind })
+    const out = await draftTaskUpdate({
+      taskId,
+      viewerEmail: viewer,
+      userSub: auth.session.user?.sub,
+      kind,
+      access: { roles: [...auth.roles], clientSlugs: getUserClientSlugs(auth.session.user), mbaNumbers: getUserMbaNumbers(auth.session.user) },
+    })
     if (!out.ok) {
       const [status, message] = REFUSAL[out.reason]
       return jsonError(status, out.reason, message)
     }
     return NextResponse.json({ draft: out.draft, cost_aud: out.cost_aud })
   } catch (error) {
-    console.error("Codex AVA draft failed:", error instanceof Error ? error.message : "unknown")
-    return jsonError(502, "ava_failed", "AVA couldn't write a draft. Try again.")
+    return writeFailureResponse(error, "Codex AVA draft failed:", "AVA couldn't write a draft. Try again.")
   }
 }

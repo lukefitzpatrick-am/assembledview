@@ -74,6 +74,8 @@ export async function draftTaskUpdate(input: {
   taskId: number
   viewerEmail: string
   userSub?: string
+  /** The asker's own access, so AVA's tools are scoped as theirs (only admin is unscoped). */
+  access: { roles: AvaToolContext["roles"]; clientSlugs: string[]; mbaNumbers: string[] }
   kind: AvaDraftKind
   run?: Runner
 }): Promise<AvaDraftResult> {
@@ -115,9 +117,9 @@ export async function draftTaskUpdate(input: {
     enabledMediaTypes: undefined,
     userSub: input.userSub,
     userEmail: input.viewerEmail,
-    roles: ["admin"],
-    clientSlugs: [],
-    mbaNumbers: [],
+    roles: input.access.roles,
+    clientSlugs: input.access.clientSlugs,
+    mbaNumbers: input.access.mbaNumbers,
     capturedPatch: null,
     capturedAttachments: null,
     capturedQuestions: null,

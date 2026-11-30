@@ -41,7 +41,16 @@ export async function GET(request: Request) {
     if (!isMelbourneCronHour("/api/cron/codex-notifications", now)) return NextResponse.json({ status: "skipped", reason: "not_melbourne_0800_hour" })
     const appBaseUrl = process.env.APP_BASE_URL ?? ""
     const asOf = getMelbourneTodayISO(now)
-    const briefs = (await isFeatureOn("codex_routines")) ? await runMondayBriefs(now) : null
+    // A brief failure never stops the reminders and digest below.
+    let briefs: Awaited<ReturnType<typeof runMondayBriefs>> | { error: string } | null = null
+    if (await isFeatureOn("codex_routines")) {
+      try {
+        briefs = await runMondayBriefs(now)
+      } catch (err) {
+        console.error("[codex-notifications] briefs failed", err)
+        briefs = { error: err instanceof Error ? err.message : String(err) }
+      }
+    }
     // Reminders then the digest, in one store call, so today's reminders are in today's email.
     const { reminders, digest } = await runDailyNotifications(
       now,

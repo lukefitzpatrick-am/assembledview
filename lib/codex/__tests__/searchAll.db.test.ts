@@ -85,7 +85,7 @@ describe("codex phase 4 one search on Postgres", { skip }, () => {
   it("plans by MBA number, campaign or client; an MBA number hit first; more past the limit", async () => {
     const hits = await searchPlans("golf", 1, database)
     assert.equal(hits.items[0]?.id, "GOLF025")
-    assert.equal(hits.items[0]?.href, "/mediaplans/mba/GOLF025")
+    assert.equal(hits.items[0]?.href, "/mediaplans/mba/GOLF025/edit")
     assert.equal(hits.more, true)
   })
 

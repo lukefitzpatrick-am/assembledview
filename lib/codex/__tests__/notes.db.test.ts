@@ -375,9 +375,9 @@ describe("codex phase 3 on Postgres (0118, 0127, 0129 applied)", { skip }, () =>
       prompts.push(body)
       return { text: "Line one\nLine two\nLine three\nLine four", model: "m", usage: { inputTokens: 1000, outputTokens: 100, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 } }
     }
-    assert.deepEqual(await runMondayBriefs(new Date("2026-12-07T21:30:00Z"), database, summarise), { clients: 0, briefs: 0, summaries: 0, notified: 0, cap_reached: false }, "Tuesday in Melbourne: nothing")
+    assert.deepEqual(await runMondayBriefs(new Date("2026-12-07T21:30:00Z"), database, summarise), { clients: 0, briefs: 0, summaries: 0, notified: 0, failed: 0, cap_reached: false }, "Tuesday in Melbourne: nothing")
     const run = await runMondayBriefs(monday, database, summarise)
-    assert.deepEqual(run, { clients: 1, briefs: 1, summaries: 1, notified: 1, cap_reached: false }, "Gone Person left the roster, Ellie unfollowed")
+    assert.deepEqual(run, { clients: 1, briefs: 1, summaries: 1, notified: 1, failed: 0, cap_reached: false }, "Gone Person left the roster, Ellie unfollowed")
     const [brief] = await client`SELECT id, week_of::text AS week_of, body, summary FROM public.codex_briefs`
     assert.equal(brief.week_of, "2026-12-07")
     assert.equal(brief.summary, "Line one\nLine two\nLine three", "three lines at most")
@@ -396,9 +396,19 @@ describe("codex phase 3 on Postgres (0118, 0127, 0129 applied)", { skip }, () =>
     // Over the A$150 cap this month: next week's brief goes out without the AVA summary.
     await client`INSERT INTO public.codex_ava_usage (kind, ref, model, cost_micro_usd) VALUES ('draft', 'task:1', 'm', 100000000)`
     const capped = await runMondayBriefs(new Date("2026-12-13T21:30:00Z"), database, summarise)
-    assert.deepEqual(capped, { clients: 1, briefs: 1, summaries: 0, notified: 1, cap_reached: true })
+    assert.deepEqual(capped, { clients: 1, briefs: 1, summaries: 0, notified: 1, failed: 0, cap_reached: true })
     assert.equal(prompts.length, 1, "no AVA call over the cap")
     const [next] = await client`SELECT summary FROM public.codex_briefs WHERE week_of = '2026-12-14'`
     assert.equal(next.summary, null)
+    // A failing write is counted, not thrown, and leaves no brief without its notifications.
+    const broken = Object.create(database) as typeof database
+    broken.transaction = (async () => {
+      throw new Error("boom")
+    }) as typeof database.transaction
+    const failedRun = await runMondayBriefs(new Date("2026-12-20T21:30:00Z"), broken, summarise)
+    assert.equal(failedRun.failed, 1)
+    assert.equal(failedRun.briefs, 0)
+    const left = await client`SELECT 1 FROM public.codex_briefs WHERE week_of = '2026-12-21'`
+    assert.equal(left.length, 0)
   })
 })

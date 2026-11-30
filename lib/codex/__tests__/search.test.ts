@@ -214,7 +214,7 @@ test("searchCodex maps rows, groups with more, picks the comment snippet for a c
 
 test("phase 4 hrefs: a client opens its Tasks work view, an MBA its plan page, a billing record Invoicing at its client, month and year", () => {
   assert.equal(clientHitHref(42), "/tasks?client=42")
-  assert.equal(planHitHref("GOLF 025/1"), "/mediaplans/mba/GOLF%20025%2F1")
+  assert.equal(planHitHref("GOLF 025/1"), "/mediaplans/mba/GOLF%20025%2F1/edit")
   assert.equal(billingHitHref(7, "2026-08"), "/finance/invoicing?fy=2026&from=2026-08&to=2026-08&clients=7")
   assert.equal(billingHitHref(7, "2027-03"), "/finance/invoicing?fy=2026&from=2027-03&to=2027-03&clients=7")
   assert.equal(billingHitHref(null, "March"), "/finance/invoicing")

@@ -188,7 +188,7 @@ export function clientHitHref(clientId: number): string {
 
 /** An MBA opens its plan page. */
 export function planHitHref(mbaNumber: string): string {
-  return `/mediaplans/mba/${encodeURIComponent(mbaNumber)}`
+  return `/mediaplans/mba/${encodeURIComponent(mbaNumber)}/edit`
 }
 
 /**

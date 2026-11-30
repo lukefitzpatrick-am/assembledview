@@ -157,11 +157,11 @@ export const avaBriefSummary: BriefSummariser = async (body) => {
   }
 }
 
-export type MondayBriefRun = { clients: number; briefs: number; summaries: number; notified: number; cap_reached: boolean }
+export type MondayBriefRun = { clients: number; briefs: number; summaries: number; notified: number; failed: number; cap_reached: boolean }
 
 /** Every client with thread followers gets this week's brief once. Not a Melbourne Monday: nothing. */
 export async function runMondayBriefs(now: Date, database: Db = db, summarise: BriefSummariser = avaBriefSummary): Promise<MondayBriefRun> {
-  const out: MondayBriefRun = { clients: 0, briefs: 0, summaries: 0, notified: 0, cap_reached: false }
+  const out: MondayBriefRun = { clients: 0, briefs: 0, summaries: 0, notified: 0, failed: 0, cap_reached: false }
   if (!isMelbourneMonday(now)) return out
   const weekOf = getMelbourneTodayISO(now)
   const followed = executeRows(
@@ -179,8 +179,19 @@ export async function runMondayBriefs(now: Date, database: Db = db, summarise: B
   const pacingRows = await loadPacingRows(now)
   for (const row of followed) {
     const clientId = Number(row.scope_ref)
+    try {
+      await briefOneClient(row, clientId)
+    } catch (err) {
+      // One client's failure never stops the others (or the digest after this run).
+      out.failed++
+      console.error("[codex-brief] client failed", clientId, err instanceof Error ? err.message : "unknown")
+    }
+  }
+  return out
+
+  async function briefOneClient(row: Record<string, unknown>, clientId: number): Promise<void> {
     const done = executeRows(await database.execute(sql`SELECT 1 FROM public.codex_briefs WHERE scope_kind = 'client' AND scope_ref = ${String(clientId)} AND week_of = ${weekOf}::date`))
-    if (done.length > 0) continue
+    if (done.length > 0) return
     const facts = await loadFacts(database, clientId, String(row.mp_client_name ?? `Client ${clientId}`), weekOf, pacingRows)
     const body = buildBriefBody(facts)
     let summary: string | null = null
@@ -196,24 +207,28 @@ export async function runMondayBriefs(now: Date, database: Db = db, summarise: B
         console.error("[codex-brief] AVA summary failed", err instanceof Error ? err.message : "unknown")
       }
     }
-    const [brief] = executeRows(
-      await database.execute(sql`
-        INSERT INTO public.codex_briefs (scope_kind, scope_ref, week_of, body, summary)
-        VALUES ('client', ${String(clientId)}, ${weekOf}::date, ${body}, ${summary})
-        ON CONFLICT (scope_kind, scope_ref, week_of) DO NOTHING
-        RETURNING id`),
-    )
-    if (!brief) continue
-    out.briefs++
     const emails = (Array.isArray(row.emails) ? row.emails : []).map(String)
-    for (const email of emails) {
-      await database.execute(sql`
-        INSERT INTO public.codex_notifications (recipient_email, kind, actor_email, target_kind, target_ref)
-        VALUES (${email}, 'brief', NULL, 'brief', ${`client:${clientId}:${Number(brief.id)}`})`)
-      out.notified++
-    }
+    // The brief and its notifications commit together, so a rerun never finds a brief nobody was told about.
+    const notified = await database.transaction(async (tx) => {
+      const [brief] = executeRows(
+        await tx.execute(sql`
+          INSERT INTO public.codex_briefs (scope_kind, scope_ref, week_of, body, summary)
+          VALUES ('client', ${String(clientId)}, ${weekOf}::date, ${body}, ${summary})
+          ON CONFLICT (scope_kind, scope_ref, week_of) DO NOTHING
+          RETURNING id`),
+      )
+      if (!brief) return null
+      for (const email of emails) {
+        await tx.execute(sql`
+          INSERT INTO public.codex_notifications (recipient_email, kind, actor_email, target_kind, target_ref)
+          VALUES (${email}, 'brief', NULL, 'brief', ${`client:${clientId}:${Number(brief.id)}`})`)
+      }
+      return emails.length
+    })
+    if (notified == null) return
+    out.briefs++
+    out.notified += notified
   }
-  return out
 }
 
 /** One brief for the Tasks page (any Codex user; briefs hold no private-project task). */
