@@ -25,6 +25,7 @@ import { classifyTestDatabaseUrl } from "../../testing/testDatabaseGuard"
 import { createDecision, listDecisions } from "../decisionsRepo.js"
 import { deleteMessage, editMessage, postMessage, readThread, setThreadFollow } from "../threadsRepo.js"
 import { listBell, loadDigestBatch } from "../notificationsRepo.js"
+import { searchScopeItems } from "../scopeSearch.js"
 import { createNote, createNoteComment, deleteNote, getNote, listNoteComments, listNotes, lockNote, saveNote } from "../notesRepo.js"
 
 const BASE_SQL = `
@@ -294,5 +295,21 @@ describe("codex phase 3 on Postgres (0118, 0127, 0129 applied)", { skip }, () =>
     const after = await listBell(ELLIE, 30, database)
     assert.equal(after.unread, 1)
     assert.equal(after.items.length, 1)
+  })
+  it("search finds note text, decisions and thread messages, never removed ones", async () => {
+    const note = await createNote(GOLF, { title: "Spring brief", body: "Lean into sponsorship", actor: OWNER, ...MENTION }, database, T0)
+    assert.ok(note.ok)
+    const decided = await createDecision(GOLF, { question: "Which channel?", options: [], choice: "Sponsorship first", rationale: null, decided_by_email: OWNER, decided_on: "2026-11-30", plan_version_id: null, supersedes_id: null }, OWNER, database)
+    assert.ok(decided.ok)
+    const msg = await postMessage(GOLF, { body: "sponsorship deck is in", actor: MIA, authorName: "Mia Tran", ...MENTION }, database)
+    assert.ok(msg.ok)
+    const gone = await postMessage(GOLF, { body: "sponsorship typo", actor: MIA, authorName: "Mia Tran", ...MENTION }, database)
+    assert.ok(gone.ok)
+    assert.ok((await deleteMessage(gone.message.id, MIA, database)).ok)
+    const hits = await searchScopeItems("sponsorship", 8, database)
+    assert.deepEqual(hits.items.map((h) => h.kind).sort(), ["decision", "note", "thread"])
+    assert.equal(hits.items.find((h) => h.kind === "note")?.title, "Spring brief")
+    assert.equal(hits.items.find((h) => h.kind === "note")?.scope_ref, "golf025")
+    assert.equal((await searchScopeItems("Spring", 8, database)).items[0]?.kind, "note", "a title hit comes first")
   })
 })
