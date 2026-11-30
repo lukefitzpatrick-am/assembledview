@@ -38,7 +38,7 @@ Notes:
 - `client_slug` is the primary (landing) slug and must be element zero of `client_slugs`.
 - The app reads the same keys from namespaced claims, then `app_metadata` (`getUserClientSlugs`). It never reads roles or slugs from `user_metadata`, because users can edit it themselves; keep the Action from copying `user_metadata` into the token. Numeric-only values are rejected.
 - Every login must have a role. A session with neither `admin` nor `client` is sent to `/unauthorized` on pages and gets 403 on every API route.
-- `getUserMbaNumbers` still reads `app_metadata.mba_numbers` only. Keep `app_metadata` on the session (the campaign page logs it).
+- `getUserMbaNumbers` reads the namespaced `mba_numbers` claim and `app_metadata.mba_numbers` (C-457). When a client has a list, only those MBAs open.
 - Test the Action in dev and prod; without it, users will appear role-less and lose admin UI.
 
 ## Role IDs required for provisioning
