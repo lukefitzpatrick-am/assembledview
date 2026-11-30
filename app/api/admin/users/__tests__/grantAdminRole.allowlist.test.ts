@@ -19,6 +19,7 @@ const createAuth0UserMock = mock.fn(async () => ({
   email: "new@example.com",
 }))
 const assignRoleToUserMock = mock.fn(async () => undefined)
+const removeOtherAppRoleMock = mock.fn(async () => undefined)
 const updateAuth0UserMetadataMock = mock.fn(async () => undefined)
 const createPasswordChangeTicketMock = mock.fn(async () => "https://ticket.example/set")
 const deleteAuth0UserMock = mock.fn(async () => undefined)
@@ -56,6 +57,7 @@ if (supportsMockModule()) {
         }
       },
       assignRoleToUser: assignRoleToUserMock,
+      removeOtherAppRole: removeOtherAppRoleMock,
       createAuth0User: createAuth0UserMock,
       createPasswordChangeTicket: createPasswordChangeTicketMock,
       deleteAuth0User: deleteAuth0UserMock,
@@ -86,6 +88,7 @@ function resetMocks() {
   }))
   createAuth0UserMock.mock.resetCalls()
   assignRoleToUserMock.mock.resetCalls()
+  removeOtherAppRoleMock.mock.resetCalls()
   updateAuth0UserMetadataMock.mock.resetCalls()
   createPasswordChangeTicketMock.mock.resetCalls()
   deleteAuth0UserMock.mock.resetCalls()
@@ -311,6 +314,8 @@ test(
     const res = await PUT(req)
     assert.equal(res.status, 200)
     assert.equal(assignRoleToUserMock.mock.calls.length, 1)
+    // L6: the old app role goes first, so a role change never leaves both.
+    assert.deepEqual(removeOtherAppRoleMock.mock.calls[0]?.arguments, ["auth0|existing", "admin"])
     const metaArgs = updateAuth0UserMetadataMock.mock.calls[0]?.arguments as unknown[]
     const metaParams = metaArgs?.[0] as { app_metadata?: Record<string, unknown> }
     assert.equal(metaParams?.app_metadata?.role, "admin")

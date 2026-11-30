@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
   assignRoleToUser,
+  removeOtherAppRole,
   createAuth0User,
   createPasswordChangeTicket,
   deleteAuth0User,
@@ -371,6 +372,8 @@ export async function PUT(request: NextRequest) {
     }
 
     if (role) {
+      // A role change removes the other app role first (L6).
+      await removeOtherAppRole(userId, role);
       await assignRoleToUser(userId, role);
     }
 

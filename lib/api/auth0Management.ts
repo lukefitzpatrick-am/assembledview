@@ -480,6 +480,30 @@ export async function listAuth0RoleUserEmails(role: Role): Promise<string[]> {
     .filter((email, index, all) => email.length > 0 && all.indexOf(email) === index)
 }
 
+/**
+ * Remove the other app role before a role change, so a demoted admin does not
+ * keep admin in Auth0 (L6). Needs the `delete:role_members` scope.
+ */
+export async function removeOtherAppRole(userId: string, role: Role): Promise<void> {
+  const token = await getManagementToken();
+  const otherRoleId = getRoleId(role === 'admin' ? 'client' : 'admin');
+  const response = await fetch(
+    `https://${getManagementDomain()}/api/v2/users/${encodeURIComponent(userId)}/roles`,
+    {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ roles: [otherRoleId] }),
+    },
+  );
+  if (!response.ok) {
+    const errorBody = await parseResponseBody(response);
+    throw new Auth0HttpError('Failed to remove the previous role from user', response.status, errorBody);
+  }
+}
+
 export async function assignRoleToUser(userId: string, role: Role): Promise<void> {
   const token = await getManagementToken();
   const roleId = getRoleId(role);
