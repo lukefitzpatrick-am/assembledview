@@ -21,7 +21,7 @@ import type { WebVital } from "./webVital"
 const KEEP_DAYS = 35
 
 /** The manifest pattern for a path; "other" when no page matches. */
-export function vitalRoute(path: string): string {
+function vitalRoute(path: string): string {
   return matchRoute(path)?.path ?? "other"
 }
 

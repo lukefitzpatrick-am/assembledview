@@ -81,7 +81,7 @@ export function deliverySourceLookupKey(publisher: unknown, platform: unknown): 
  * same publisher keeps its own rules (a No Ad Serving Listnr digital audio
  * line stays assumed spend). Luke, 30 Nov 2026.
  */
-export const PROG_ONLY_DELIVERY_SOURCE_SEED: readonly DeliverySourceMapRow[] = [
+const PROG_ONLY_DELIVERY_SOURCE_SEED: readonly DeliverySourceMapRow[] = [
   {
     publisher_key: "listnr",
     delivery_source: "cm360",
@@ -92,7 +92,7 @@ export const PROG_ONLY_DELIVERY_SOURCE_SEED: readonly DeliverySourceMapRow[] = [
 ]
 
 /** `prog_audio`, `media_plan_prog_bvod`, `programmatic_video`, `programmatic-ooh`: a programmatic line. */
-export function isProgrammaticLineChannel(channel: unknown): boolean {
+function isProgrammaticLineChannel(channel: unknown): boolean {
   const c = trimLower(channel)
   return c.startsWith("prog_") || c.startsWith("media_plan_prog_") || c.startsWith("programmatic")
 }

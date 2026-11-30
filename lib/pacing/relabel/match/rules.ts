@@ -25,7 +25,6 @@ import type {
   MatchSummary,
 } from "./types"
 
-export type { ParsedLineId } from "@/lib/mediaplan/lineIdInName"
 /** `hartm001pd1` → { mba: "hartm001", code: "pd", num: 1 }; `hartm0011` → code null. Any MBA length. */
 export const parseMatchLineId = parseLineId
 /** The last plan-style token in a name, lower case. Shape only: use publishedLineIdInName to match. */

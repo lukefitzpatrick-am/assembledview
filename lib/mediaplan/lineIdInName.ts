@@ -15,7 +15,7 @@
  */
 
 /** Line codes, longest first so PROD wins over PD. Includes legacy ML. */
-export const LINE_ID_CODES = "prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in"
+const LINE_ID_CODES = "prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in"
 const MBA = "[a-z][a-z0-9]*?\\d{3}"
 const CODED_RE = new RegExp(`^(${MBA})(${LINE_ID_CODES})(\\d+)$`)
 // No-code ids are pre-May 2026, when every MBA was letters then digits; letters only here,
@@ -40,7 +40,7 @@ export function parseLineId(raw: string | null | undefined): ParsedLineId | null
 }
 
 /** Lower case segments of a name, split on anything but a-z and 0-9; a glued id segment gives the id. */
-export function nameSegments(name: string | null | undefined): string[] {
+function nameSegments(name: string | null | undefined): string[] {
   return String(name ?? "")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
