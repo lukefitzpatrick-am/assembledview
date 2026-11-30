@@ -882,7 +882,7 @@ export function CampaignDeliverySection({
     ]) {
       const rec = item as Record<string, unknown>
       const key = deliverySourceLookupKey(rec.publisher, rec.platform)
-      if (!lookupActiveDeliverySource(key)) out.push(item)
+      if (!lookupActiveDeliverySource(key, undefined, "prog_")) out.push(item)
     }
     return out
   }, [progDisplayLineItems, progVideoLineItems, progOohLineItems, progBvodLineItems, progAudioLineItems])

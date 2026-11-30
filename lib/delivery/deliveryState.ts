@@ -53,5 +53,5 @@ export function lineHasDeliverySource(input: {
   if (CONNECTED_GROUPS.has(input.group)) return true
   if (input.group === "plan_only") return false
   const key = deliverySourceLookupKey(input.publisher, input.platform)
-  return Boolean(lookupActiveDeliverySource(key, input.sourceMap))
+  return Boolean(lookupActiveDeliverySource(key, input.sourceMap, input.group))
 }

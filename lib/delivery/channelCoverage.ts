@@ -695,7 +695,7 @@ function collectCoverageGroups(input: ChannelCoverageInput): Map<string, Acc> {
     for (const item of items) {
       const rec = asRecord(item)
       const publisherKey = deliverySourceLookupKey(rec.publisher, rec.platform)
-      const mapRow = lookupActiveDeliverySource(publisherKey, sourceMap)
+      const mapRow = lookupActiveDeliverySource(publisherKey, sourceMap, "prog_")
       if (mapRow) {
         addLine(groups, {
           item,

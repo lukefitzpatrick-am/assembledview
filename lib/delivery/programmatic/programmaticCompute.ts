@@ -144,7 +144,7 @@ export function normalizeProgrammaticLineItems(
   return arr.flatMap((item) => {
     const typed = item as ProgrammaticLineItem
     const key = deliverySourceLookupKey(typed.publisher, typed.platform)
-    const mapRow = lookupActiveDeliverySource(key, sourceMap)
+    const mapRow = lookupActiveDeliverySource(key, sourceMap, "prog_")
     if (!mapRow) return []
     const id = extractProgrammaticLineItemId(typed)
     if (!id) return []

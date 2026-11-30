@@ -75,7 +75,11 @@ export function ownTrackingType(line: TrackingTypeLine): TrackingType | null {
 
 /** What the line resolves to without its own choice: its flags, then the channel. */
 export function defaultTrackingType(channel: LineChannel, line: TrackingTypeLine): TrackingType {
-  const source = lookupActiveDeliverySource(deliverySourceLookupKey(line.publisher, line.platform))
+  const source = lookupActiveDeliverySource(
+    deliverySourceLookupKey(line.publisher, line.platform),
+    undefined,
+    channel,
+  )
   // Pacing reads supplier rows only for programmatic lines and Channel Factory Digital Video (HF1).
   const readsPartnerRows =
     channel.startsWith("prog_") ||
