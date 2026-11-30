@@ -35,7 +35,6 @@ import {
 } from "@/lib/mediaplan/campaignBudgetRemaining"
 import { LazyMountWhenVisible } from "@/components/media-containers/LazyMountWhenVisible"
 import { Loader2 } from "lucide-react"
-import { CampaignExportsSection } from "@/components/dashboard/CampaignExportsSection"
 import { AvaMediaplanEditActions } from "@/components/ava/AvaSkillActionSets"
 import { PlanWizardHeader, PlanWizardVersionChrome } from "@/components/mediaplans/PlanWizardHeader"
 import { editCampaignLede, publishedVersionNumberForEditLede } from "@/components/layout/pageTitleCopy"
@@ -109,6 +108,7 @@ import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlan
 import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
 import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
 import { PlanMbaBillingStep } from "@/app/mediaplans/_form/PlanMbaBillingStep"
+import { PlanReviewStep } from "@/app/mediaplans/_form/PlanReviewStep"
 import { SavingModal, type SaveStatusItem } from "@/components/ui/saving-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { MediaPlanLoadModal } from "@/components/mediaplans/MediaPlanLoadModal"
@@ -483,7 +483,7 @@ import {
   type BillingAliasIdentity,
 } from "@/app/mediaplans/_form/workingBillingAppend"
 import { PartialMbaScopeNotices, partialMbaScopeNoticesShown } from "@/app/mediaplans/_form/PartialMbaScopeNotices"
-import { buildPlanBuilderIssues } from "@/app/mediaplans/_form/builderIssues"
+import { buildPlanBuilderIssues, datesOutsideCampaignText } from "@/app/mediaplans/_form/builderIssues"
 import {
   NO_PUBLISH_CHECK,
   publishRefusedToast,
@@ -495,7 +495,6 @@ import { downloadDraftDocument } from "@/app/mediaplans/_form/draftDocuments"
 import {
   MediaContainerSuspenseFallback,
   PLAN_CAMPAIGN_STEPS,
-  PlanStepHeading,
   type PageField,
   type PlanCampaignStepId,
 } from "@/app/mediaplans/_form/planFormChrome"
@@ -8646,11 +8645,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     )
   }
   if (dateWarning.hasViolation) {
-    extraProblemTexts.push(
-      dateWarning.offendingCount === 1
-        ? "1 line item has flight dates outside the campaign window"
-        : `${dateWarning.offendingCount} line items have flight dates outside the campaign window`
-    )
+    extraProblemTexts.push(datesOutsideCampaignText(dateWarning.offendingCount))
   }
   if (missingBuyTypeLineIds.length > 0) {
     extraProblemTexts.push(formatMissingBuyTypeMessage(missingBuyTypeLineIds))
@@ -9778,20 +9773,13 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
             </div>
             </section>
 
-            <section id="review-export" className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-              <PlanStepHeading step="review-export" description="Save the campaign or generate and download files once allocations and billing are ready." />
-              <CampaignExportsSection
-                variant="inline"
-                mbaNumber={mbaNumber}
-                lineItemCount={editLineItemCount}
-                isBusy={isDownloading || isDownloadingAa || isNamingDownloading || isLoading || isSaving}
-                className="max-w-full"
-              >
-                <p className="max-w-md text-xs text-muted-foreground">
-                  Use the pinned action bar to save, publish MBA, and download campaign files.
-                </p>
-              </CampaignExportsSection>
-            </section>
+            <PlanReviewStep
+              mode="edit"
+              mbaNumber={mbaNumber}
+              lineItemCount={editLineItemCount}
+              isBusy={isDownloading || isDownloadingAa || isNamingDownloading || isLoading || isSaving}
+              dateWarning={dateWarning}
+            />
           </form>
           </Form>
       </PlanWizardShell>

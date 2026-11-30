@@ -58,7 +58,8 @@ describe("PlanMbaBillingStep", () => {
       )
     )
     const text = host.textContent ?? ""
-    const order = ["MBA", "notice", "summary", "Open MBA & billing", "Reset approvals to all-in", "note", "KPIs", "kpis"]
+    const order = ["MBA & billing", "notice", "summary", "Open MBA & billing", "Reset approvals to all-in", "note", "KPIs", "kpis"]
+    expect(text.startsWith("03MBA & billing") || text.indexOf("MBA & billing") < text.indexOf("notice")).toBe(true)
     let at = -1
     for (const part of order) {
       const next = text.indexOf(part, at + 1)

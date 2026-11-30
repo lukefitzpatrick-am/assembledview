@@ -46,7 +46,6 @@ import {
 import { ChevronsUpDown, Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatMoney } from "@/lib/format/money"
-import { CampaignExportsSection } from "@/components/dashboard/CampaignExportsSection"
 import { PlanWizardShell } from "@/components/mediaplans/PlanWizardShell"
 import { AvaMediaplanCreateActions } from "@/components/ava/AvaSkillActionSets"
 import { PlanWizardHeader } from "@/components/mediaplans/PlanWizardHeader"
@@ -342,7 +341,7 @@ import {
 } from "@/lib/mediaplan/createHeldMaster"
 import { buildMbaBillingScopeLineLabel } from "@/lib/billing/mbaBillingScopeLineLabel"
 import { planSavePreflight, showSaveStop } from "@/app/mediaplans/_form/savePreflight"
-import { buildPlanBuilderIssues } from "@/app/mediaplans/_form/builderIssues"
+import { buildPlanBuilderIssues, datesOutsideCampaignText } from "@/app/mediaplans/_form/builderIssues"
 import {
   NO_PUBLISH_CHECK,
   publishRefusedToast,
@@ -354,7 +353,6 @@ import { downloadDraftDocument } from "@/app/mediaplans/_form/draftDocuments"
 import {
   MediaContainerSuspenseFallback,
   PLAN_CAMPAIGN_STEPS,
-  PlanStepHeading,
   type PageField,
   type PlanCampaignStepId,
 } from "@/app/mediaplans/_form/planFormChrome"
@@ -387,6 +385,7 @@ import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlan
 import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
 import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
 import { PlanMbaBillingStep } from "@/app/mediaplans/_form/PlanMbaBillingStep"
+import { PlanReviewStep } from "@/app/mediaplans/_form/PlanReviewStep"
 import type { SeedLineFeesMediaConfig } from "@/lib/billing/seedLineFees"
 import { clientFeatureOn } from "@/lib/features/client"
 import type { ClientFeeField } from "@/lib/finance/clientFeeChannels"
@@ -4923,11 +4922,7 @@ const handleSaveAll = async (opts?: {
 
   const extraProblemTexts: string[] = []
   if (dateWarning.hasViolation) {
-    extraProblemTexts.push(
-      dateWarning.offendingCount === 1
-        ? "1 line item has flight dates outside the campaign window"
-        : `${dateWarning.offendingCount} line items have flight dates outside the campaign window`
-    )
+    extraProblemTexts.push(datesOutsideCampaignText(dateWarning.offendingCount))
   }
   if (missingBuyTypeLineIds.length > 0) {
     extraProblemTexts.push(formatMissingBuyTypeMessage(missingBuyTypeLineIds))
@@ -6438,36 +6433,13 @@ const handleSaveAll = async (opts?: {
               return null;
             })}
             </div>
-            <section id="review-export" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-              <PlanStepHeading step="review-export" description="Generate draft files or save the campaign once allocations and billing are ready." />
-
-              {dateWarning.hasViolation ? (
-                <div className="mb-4 rounded-card border border-pacing-critical bg-pacing-critical-bg p-3 text-sm font-medium text-status-critical-fg">
-                  {dateWarning.offendingCount === 1
-                    ? "1 line item has flight dates outside the campaign window"
-                    : `${dateWarning.offendingCount} line items have flight dates outside the campaign window`}
-                </div>
-              ) : null}
-
-              <CampaignExportsSection
-                variant="inline"
-                mbaNumber={mbaNumber?.trim() ? String(mbaNumber) : "—"}
-                lineItemCount={builderLineItemCount}
-                isBusy={
-                  isDownloading ||
-                  isDownloadingAa ||
-                  isNamingDownloading ||
-                  isLoading ||
-                  isPlanSaving ||
-                  isVersionSaving
-                }
-                className="max-w-full"
-              >
-                <p className="max-w-md text-xs text-muted-foreground">
-                  Use the pinned action bar to save, publish MBA, and download campaign files.
-                </p>
-              </CampaignExportsSection>
-            </section>
+            <PlanReviewStep
+              mode="create"
+              mbaNumber={mbaNumber}
+              lineItemCount={builderLineItemCount}
+              isBusy={isDownloading || isDownloadingAa || isNamingDownloading || isLoading || isPlanSaving || isVersionSaving}
+              dateWarning={dateWarning}
+            />
           </form>
           </Form>
       </PlanWizardShell>
