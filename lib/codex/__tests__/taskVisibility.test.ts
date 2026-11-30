@@ -290,7 +290,8 @@ test("Ava never reads tasks, task comments or Codex stores", () => {
   assert.ok(ava.length > 10, "the Ava sources were found")
   assert.deepEqual(ava.flatMap((f) => findTaskReads(rel(f), fs.readFileSync(f, "utf8"))).map((r) => r.key), [])
   const stores = /@\/lib\/codex\/(repo|searchRepo|projectsRepo|taskDetailRepo|collabRepo|notificationsRepo|workloadRepo|taskVisibility)\b/
-  assert.deepEqual(ava.filter((f) => stores.test(fs.readFileSync(f, "utf8"))).map(rel), [])
+  // The one exception is AVA's named C-200 writer (Luke, 30 Nov: R4): it creates a confirmed task, reads nothing.
+  assert.deepEqual(ava.filter((f) => stores.test(fs.readFileSync(f, "utf8"))).map(rel), ["lib/ava/actions/codexTask.ts"])
 })
 
 test("the single-task routes all call the hidden-task guard right after the staff gate", () => {
