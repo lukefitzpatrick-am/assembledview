@@ -665,10 +665,10 @@ describe("create + edit assembly twins (shared helpers)", () => {
       createSrc,
       /if \(modeResolved\.mode == null\) \{\s*throw new Error\("working_draft must not POST \/api\/plans\/save"\)/
     )
-    assert.match(editSrc, /showExplicitPublishButton\(isPublished\)/)
+    // S3 A2.5: the explicit Publish rule rides `_form/planSaveBarRoutes` on both bars.
     const bar = sliceBottomBar(editSrc)
-    assert.match(bar, /showExplicitPublishButton\(isPublished\)/)
-    assert.match(bar, /SAVE_PUBLISHES_IMMEDIATELY/)
+    assert.match(bar, /\{\.\.\.planSaveBarRoutes\(handleSaveAll, isPublished\)\}/)
+    assert.match(readFileSync(join(process.cwd(), "app/mediaplans/_form/planSaveBarRoutes.ts"), "utf8"), /showExplicitPublish: showExplicitPublishButton\(isPublished\)/)
   })
 })
 

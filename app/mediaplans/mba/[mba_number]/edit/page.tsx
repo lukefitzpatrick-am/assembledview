@@ -109,6 +109,7 @@ import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
 import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
 import { PlanMbaBillingStep } from "@/app/mediaplans/_form/PlanMbaBillingStep"
 import { PlanReviewStep } from "@/app/mediaplans/_form/PlanReviewStep"
+import { planSaveBarRoutes } from "@/app/mediaplans/_form/planSaveBarRoutes"
 import { SavingModal, type SaveStatusItem } from "@/components/ui/saving-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { MediaPlanLoadModal } from "@/components/mediaplans/MediaPlanLoadModal"
@@ -210,7 +211,6 @@ import {
   buildSaveModeInput,
   resolvePostgresSaveMode,
   SAVE_PUBLISHES_IMMEDIATELY,
-  showExplicitPublishButton,
 } from "@/lib/mediaplan/resolvePostgresSaveMode"
 import {
   DRAFT_BLOCKS_DOWNLOAD_MESSAGE,
@@ -8819,7 +8819,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
             unallocatedTone:
               budgetRemaining === 0 ? "lime" : budgetRemainingOverspend ? "amber" : "default",
           }}
-          savePublishesImmediately={SAVE_PUBLISHES_IMMEDIATELY}
+          {...planSaveBarRoutes(handleSaveAll, isPublished)}
           isPublished={isPublished}
           primaryLabel={primarySaveLabel}
           isSaving={isSaving}
@@ -8850,22 +8850,6 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                   ),
                 }
               : null
-          }
-          onPrimary={() =>
-            void (SAVE_PUBLISHES_IMMEDIATELY
-              ? handleSaveAll({ intent: "publish", download: true })
-              : handleSaveAll())
-          }
-          onPublishAndExit={() =>
-            void handleSaveAll({ intent: "publish", exitAfter: true })
-          }
-          onSaveAndExit={() => void handleSaveAll({ exitAfter: true })}
-          showExplicitPublish={showExplicitPublishButton(isPublished)}
-          onExplicitPublish={() =>
-            void handleSaveAll({ intent: "publish", download: true })
-          }
-          onExplicitPublishAndExit={() =>
-            void handleSaveAll({ intent: "publish", exitAfter: true })
           }
           showSaveDraft={showPlanDraftSaveButton({
             enabled: planDraft.enabled,
