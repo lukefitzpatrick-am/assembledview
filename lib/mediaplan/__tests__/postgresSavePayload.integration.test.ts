@@ -419,11 +419,11 @@ describe("create + edit assembly twins (shared helpers)", () => {
     }
   })
 
-  it("both pages wire assignStableLineItemNumbers, dollarsToCampaignBudgetCents, resolvePostgresSaveMode, formatSaveModeLabel, assemblePlansSaveRequestBody", () => {
+  it("both pages wire planChannelSaveSnapshots (S3 A3b, stable line numbers), dollarsToCampaignBudgetCents, resolvePostgresSaveMode, formatSaveModeLabel, assemblePlansSaveRequestBody", () => {
     const createSrc = readFileSync(CREATE_PAGE, "utf8")
     const editSrc = readFileSync(EDIT_PAGE, "utf8")
     for (const src of [createSrc, editSrc]) {
-      assert.match(src, /assignStableLineItemNumbers/)
+      assert.match(src, /planChannelSaveSnapshots\(channels, /)
       assert.match(src, /dollarsToCampaignBudgetCents/)
       assert.match(src, /resolvePostgresSaveMode/)
       assert.match(src, /formatSaveModeLabel/)

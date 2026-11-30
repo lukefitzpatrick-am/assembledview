@@ -110,6 +110,7 @@ import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
 import { PlanMbaBillingStep } from "@/app/mediaplans/_form/PlanMbaBillingStep"
 import { PlanReviewStep } from "@/app/mediaplans/_form/PlanReviewStep"
 import { planSaveBarRoutes } from "@/app/mediaplans/_form/planSaveBarRoutes"
+import { planChannelSaveSnapshots, planSaveChannelFlags } from "@/app/mediaplans/_form/planSaveLines"
 import { SavingModal, type SaveStatusItem } from "@/components/ui/saving-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { MediaPlanLoadModal } from "@/components/mediaplans/MediaPlanLoadModal"
@@ -474,8 +475,8 @@ import {
 } from "@/lib/docs/saveDocSteps"
 import { deriveLiveMbaScopeSelection } from "@/lib/docs/liveMbaScopeSelection"
 import { liveCampaignDatesIfChanged } from "@/lib/docs/liveCampaignDates"
-import { MEDIA_TYPE_ID_CODES, registerLineIdFloors } from "@/lib/mediaplan/lineItemIds"
-import { assignStableLineItemNumbers, type LineItemWithIdentity } from "@/lib/mediaplan/lineItemOrder"
+import { registerLineIdFloors } from "@/lib/mediaplan/lineItemIds"
+import type { LineItemWithIdentity } from "@/lib/mediaplan/lineItemOrder"
 import { mbaScopeFromVersion, resolveMbaScopeOnLoad } from "@/app/mediaplans/_form/mbaScopeOnLoad"
 import {
   appendAutoReferenceIntoWorkingBilling,
@@ -6074,106 +6075,27 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       }
 
       const feeLoadingForSave = billingSaveInputs.feeLoading
-      const televisionMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.television.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.television),
-        "television",
-        feeLoadingForSave
-      )
-      const radioMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.radio.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.radio),
-        "radio",
-        feeLoadingForSave
-      )
-      const newspaperMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.newspaper.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.newspaper),
-        "newspaper",
-        feeLoadingForSave
-      )
-      const magazinesMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.magazines.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.magazines),
-        "magazines",
-        feeLoadingForSave
-      )
-      const oohMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.ooh.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.ooh),
-        "ooh",
-        feeLoadingForSave
-      )
-      const cinemaMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.cinema.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.cinema),
-        "cinema",
-        feeLoadingForSave
-      )
-      const digiDisplayMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.digiDisplay.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalDisplay),
-        "digiDisplay",
-        feeLoadingForSave
-      )
-      const digiAudioMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.digiAudio.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalAudio),
-        "digiAudio",
-        feeLoadingForSave
-      )
-      const digiVideoMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.digiVideo.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.digitalVideo),
-        "digiVideo",
-        feeLoadingForSave
-      )
-      const bvodMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.bvod.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.bvod),
-        "bvod",
-        feeLoadingForSave
-      )
-      const integrationMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.integration.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.integration),
-        "integration",
-        feeLoadingForSave
-      )
-      const productionMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.production.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.production),
-        "production",
-        feeLoadingForSave
-      )
-      const searchMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.search.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.search),
-        "search",
-        feeLoadingForSave
-      )
-      const socialMediaMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.socialMedia.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.socialMedia),
-        "socialMedia",
-        feeLoadingForSave
-      )
-      const progDisplayMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.progDisplay.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progDisplay),
-        "progDisplay",
-        feeLoadingForSave
-      )
-      const progVideoMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.progVideo.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progVideo),
-        "progVideo",
-        feeLoadingForSave
-      )
-      const progBvodMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.progBvod.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progBVOD),
-        "progBvod",
-        feeLoadingForSave
-      )
-      const progAudioMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.progAudio.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progAudio),
-        "progAudio",
-        feeLoadingForSave
-      )
-      const progOohMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.progOoh.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.progOOH),
-        "progOoh",
-        feeLoadingForSave
-      )
-      const influencersMediaLineItemsForSave = stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.influencers.mediaLineItems, mbaNumber, MEDIA_TYPE_ID_CODES.influencers),
-        "influencers",
-        feeLoadingForSave
-      )
+      const saveSnapshots = planChannelSaveSnapshots(channels, mbaNumber, feeLoadingForSave)
+      const televisionMediaLineItemsForSave = saveSnapshots.television
+      const radioMediaLineItemsForSave = saveSnapshots.radio
+      const newspaperMediaLineItemsForSave = saveSnapshots.newspaper
+      const magazinesMediaLineItemsForSave = saveSnapshots.magazines
+      const oohMediaLineItemsForSave = saveSnapshots.ooh
+      const cinemaMediaLineItemsForSave = saveSnapshots.cinema
+      const digiDisplayMediaLineItemsForSave = saveSnapshots.digiDisplay
+      const digiAudioMediaLineItemsForSave = saveSnapshots.digiAudio
+      const digiVideoMediaLineItemsForSave = saveSnapshots.digiVideo
+      const bvodMediaLineItemsForSave = saveSnapshots.bvod
+      const integrationMediaLineItemsForSave = saveSnapshots.integration
+      const productionMediaLineItemsForSave = saveSnapshots.production
+      const searchMediaLineItemsForSave = saveSnapshots.search
+      const socialMediaMediaLineItemsForSave = saveSnapshots.socialMedia
+      const progDisplayMediaLineItemsForSave = saveSnapshots.progDisplay
+      const progVideoMediaLineItemsForSave = saveSnapshots.progVideo
+      const progBvodMediaLineItemsForSave = saveSnapshots.progBvod
+      const progAudioMediaLineItemsForSave = saveSnapshots.progAudio
+      const progOohMediaLineItemsForSave = saveSnapshots.progOoh
+      const influencersMediaLineItemsForSave = saveSnapshots.influencers
       const lineItemSnapshotsForSave: MediaLineItemSaveSnapshots = {
         television: televisionMediaLineItemsForSave,
         radio: radioMediaLineItemsForSave,
@@ -6580,48 +6502,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
               loadState: billingOverridesLoadState,
               clearedLineIds: clearedBillingOverrideLineIdsRef.current,
             }),
-            channelFlags: {
-              mp_television: Boolean(formValues.mp_television),
-              mp_radio: Boolean(formValues.mp_radio),
-              mp_newspaper: Boolean(formValues.mp_newspaper),
-              mp_magazines: Boolean(formValues.mp_magazines),
-              mp_ooh: Boolean(formValues.mp_ooh),
-              mp_cinema: Boolean(formValues.mp_cinema),
-              mp_digidisplay: Boolean(formValues.mp_digidisplay),
-              mp_digiaudio: Boolean(formValues.mp_digiaudio),
-              mp_digivideo: Boolean(formValues.mp_digivideo),
-              mp_bvod: Boolean(formValues.mp_bvod),
-              mp_integration: Boolean(formValues.mp_integration),
-              mp_search: Boolean(formValues.mp_search),
-              mp_socialmedia: Boolean(formValues.mp_socialmedia),
-              mp_progdisplay: Boolean(formValues.mp_progdisplay),
-              mp_progvideo: Boolean(formValues.mp_progvideo),
-              mp_progbvod: Boolean(formValues.mp_progbvod),
-              mp_progaudio: Boolean(formValues.mp_progaudio),
-              mp_progooh: Boolean(formValues.mp_progooh),
-              mp_influencers: Boolean(formValues.mp_influencers),
-              mp_production: shouldEnableProduction,
-              television: Boolean(formValues.mp_television),
-              radio: Boolean(formValues.mp_radio),
-              newspaper: Boolean(formValues.mp_newspaper),
-              magazines: Boolean(formValues.mp_magazines),
-              ooh: Boolean(formValues.mp_ooh),
-              cinema: Boolean(formValues.mp_cinema),
-              digi_display: Boolean(formValues.mp_digidisplay),
-              digi_audio: Boolean(formValues.mp_digiaudio),
-              digi_video: Boolean(formValues.mp_digivideo),
-              digi_bvod: Boolean(formValues.mp_bvod),
-              integrations: Boolean(formValues.mp_integration),
-              search: Boolean(formValues.mp_search),
-              social: Boolean(formValues.mp_socialmedia),
-              prog_display: Boolean(formValues.mp_progdisplay),
-              prog_video: Boolean(formValues.mp_progvideo),
-              prog_bvod: Boolean(formValues.mp_progbvod),
-              prog_audio: Boolean(formValues.mp_progaudio),
-              prog_ooh: Boolean(formValues.mp_progooh),
-              influencers: Boolean(formValues.mp_influencers),
-              production: shouldEnableProduction,
-            },
+            channelFlags: planSaveChannelFlags(formValues, shouldEnableProduction),
             lineItems: lineItemsForSave,
             mbaScope: buildMbaScopeForSaveBody({
               isPartialMBA,
@@ -6946,108 +6827,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       formValues.mp_production || (channels.production.mediaLineItems?.length ?? 0) > 0
     )
     const feeLoadingForSave = billingSaveInputs.feeLoading
-    const snapshots = {
-      television: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.television.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.television),
-        "television",
-        feeLoadingForSave
-      ),
-      radio: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.radio.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.radio),
-        "radio",
-        feeLoadingForSave
-      ),
-      newspaper: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.newspaper.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.newspaper),
-        "newspaper",
-        feeLoadingForSave
-      ),
-      magazines: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.magazines.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.magazines),
-        "magazines",
-        feeLoadingForSave
-      ),
-      ooh: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.ooh.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.ooh),
-        "ooh",
-        feeLoadingForSave
-      ),
-      cinema: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.cinema.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.cinema),
-        "cinema",
-        feeLoadingForSave
-      ),
-      digiDisplay: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.digiDisplay.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalDisplay),
-        "digiDisplay",
-        feeLoadingForSave
-      ),
-      digiAudio: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.digiAudio.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalAudio),
-        "digiAudio",
-        feeLoadingForSave
-      ),
-      digiVideo: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.digiVideo.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalVideo),
-        "digiVideo",
-        feeLoadingForSave
-      ),
-      bvod: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.bvod.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.bvod),
-        "bvod",
-        feeLoadingForSave
-      ),
-      integration: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.integration.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.integration),
-        "integration",
-        feeLoadingForSave
-      ),
-      production: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.production.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.production),
-        "production",
-        feeLoadingForSave
-      ),
-      search: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.search.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.search),
-        "search",
-        feeLoadingForSave
-      ),
-      socialMedia: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.socialMedia.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.socialMedia),
-        "socialMedia",
-        feeLoadingForSave
-      ),
-      progDisplay: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.progDisplay.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progDisplay),
-        "progDisplay",
-        feeLoadingForSave
-      ),
-      progVideo: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.progVideo.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progVideo),
-        "progVideo",
-        feeLoadingForSave
-      ),
-      progBvod: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.progBvod.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progBVOD),
-        "progBvod",
-        feeLoadingForSave
-      ),
-      progAudio: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.progAudio.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progAudio),
-        "progAudio",
-        feeLoadingForSave
-      ),
-      progOoh: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.progOoh.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progOOH),
-        "progOoh",
-        feeLoadingForSave
-      ),
-      influencers: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(channels.influencers.mediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.influencers),
-        "influencers",
-        feeLoadingForSave
-      ),
-    }
+    const snapshots = planChannelSaveSnapshots(channels, mbaNum, feeLoadingForSave)
     const lineItemsForSave = buildSavePlanLineItemsFromSnapshots(
       snapshots,
       billingSaveInputs.lineItems,
@@ -7075,48 +6855,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           loadState: billingOverridesLoadState,
           clearedLineIds: clearedBillingOverrideLineIdsRef.current,
         }),
-        channelFlags: {
-          mp_television: Boolean(formValues.mp_television),
-          mp_radio: Boolean(formValues.mp_radio),
-          mp_newspaper: Boolean(formValues.mp_newspaper),
-          mp_magazines: Boolean(formValues.mp_magazines),
-          mp_ooh: Boolean(formValues.mp_ooh),
-          mp_cinema: Boolean(formValues.mp_cinema),
-          mp_digidisplay: Boolean(formValues.mp_digidisplay),
-          mp_digiaudio: Boolean(formValues.mp_digiaudio),
-          mp_digivideo: Boolean(formValues.mp_digivideo),
-          mp_bvod: Boolean(formValues.mp_bvod),
-          mp_integration: Boolean(formValues.mp_integration),
-          mp_search: Boolean(formValues.mp_search),
-          mp_socialmedia: Boolean(formValues.mp_socialmedia),
-          mp_progdisplay: Boolean(formValues.mp_progdisplay),
-          mp_progvideo: Boolean(formValues.mp_progvideo),
-          mp_progbvod: Boolean(formValues.mp_progbvod),
-          mp_progaudio: Boolean(formValues.mp_progaudio),
-          mp_progooh: Boolean(formValues.mp_progooh),
-          mp_influencers: Boolean(formValues.mp_influencers),
-          mp_production: shouldEnableProduction,
-          television: Boolean(formValues.mp_television),
-          radio: Boolean(formValues.mp_radio),
-          newspaper: Boolean(formValues.mp_newspaper),
-          magazines: Boolean(formValues.mp_magazines),
-          ooh: Boolean(formValues.mp_ooh),
-          cinema: Boolean(formValues.mp_cinema),
-          digi_display: Boolean(formValues.mp_digidisplay),
-          digi_audio: Boolean(formValues.mp_digiaudio),
-          digi_video: Boolean(formValues.mp_digivideo),
-          digi_bvod: Boolean(formValues.mp_bvod),
-          integrations: Boolean(formValues.mp_integration),
-          search: Boolean(formValues.mp_search),
-          social: Boolean(formValues.mp_socialmedia),
-          prog_display: Boolean(formValues.mp_progdisplay),
-          prog_video: Boolean(formValues.mp_progvideo),
-          prog_bvod: Boolean(formValues.mp_progbvod),
-          prog_audio: Boolean(formValues.mp_progaudio),
-          prog_ooh: Boolean(formValues.mp_progooh),
-          influencers: Boolean(formValues.mp_influencers),
-          production: shouldEnableProduction,
-        },
+        channelFlags: planSaveChannelFlags(formValues, shouldEnableProduction),
         lineItems: lineItemsForSave,
         mbaScope: buildMbaScopeForSaveBody({
           isPartialMBA,
