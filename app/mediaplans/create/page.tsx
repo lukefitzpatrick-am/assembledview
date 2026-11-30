@@ -78,6 +78,8 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { parsePrefillYmd } from "@/lib/mediaplan/createPrefill"
 import { PlannerCreateTargetsStrip } from "@/components/mediaplans/PlannerCreateTargetsStrip"
+import { planOutlineFill } from "@/app/mediaplans/_form/planOutlineFill"
+import type { AvaPlanOutline } from "@/lib/ava/tools/types"
 import {
   mapEngineSplitToCreateTargets,
   normalizeFrozenCreateTargets,
@@ -694,6 +696,9 @@ function CreateMediaPlan() {
   const [plannerCreateTargets, setPlannerCreateTargets] = useState<CreateTargetRow[]>(
     []
   );
+  /** Set when the strip shows AVA's outline (R7) instead of the planner split. */
+  const [targetsFromOutline, setTargetsFromOutline] = useState(false);
+  const applyPlanOutlineRef = useRef<((outline: AvaPlanOutline) => string) | null>(null);
   // Search
   const [feesearch, setFeeSearch] = useState<number | null>(null)
   const [searchTotal, setSearchTotal] = useState(0)
@@ -1837,6 +1842,13 @@ function CreateMediaPlan() {
     [form, markUnsavedChanges],
   )
 
+  // R7: Fill form on AVA's outline card. The body is set after handleClientChange below.
+  const handleApplyPlanOutline = useCallback(async (outline: AvaPlanOutline) => {
+    const apply = applyPlanOutlineRef.current
+    if (!apply) throw new Error("The form is not ready yet.")
+    return apply(outline)
+  }, [])
+
   const consumedParseReviewLoad = useRef(false)
   useEffect(() => {
     if (consumedParseReviewLoad.current) return
@@ -1905,6 +1917,7 @@ function CreateMediaPlan() {
         ...AVA_DOM_ACTIONS,
         setLineItems: handleSetLineItems,
         getLineItems: handleGetLineItems,
+        applyPlanOutline: handleApplyPlanOutline,
       },
     })
   }, [
@@ -1927,6 +1940,7 @@ function CreateMediaPlan() {
     progOohBursts,
     handleSetLineItems,
     handleGetLineItems,
+    handleApplyPlanOutline,
     progVideoBursts,
     radioBursts,
     searchBursts,
@@ -3340,6 +3354,30 @@ function CreateMediaPlan() {
     }
   }
 
+  // R7: the same setters as the planner prefill below. Lines are left to the person.
+  applyPlanOutlineRef.current = (outline: AvaPlanOutline): string => {
+    if (mediaPlanIdRef.current != null) {
+      throw new Error("This plan is already saved, so its client is fixed. Start a new plan to use the outline.")
+    }
+    const fill = planOutlineFill(outline, new Set(mediaTypes.map((m) => m.name)))
+    if (!clients.some((c) => c.id.toString() === fill.clientId)) {
+      throw new Error(`${outline.clientName} is not in your client list.`)
+    }
+    if (fill.campaignName) form.setValue("mp_campaignname", fill.campaignName, { shouldDirty: true })
+    // Dates first: the client's fees are picked for the start date.
+    form.setValue("mp_campaigndates_start", fill.start, { shouldDirty: true })
+    form.setValue("mp_campaigndates_end", fill.end, { shouldDirty: true })
+    handleClientChange(fill.clientId)
+    if (fill.budgetDollars != null) form.setValue("mp_campaignbudget", fill.budgetDollars, { shouldDirty: true })
+    for (const key of fill.toggles) {
+      form.setValue(key as (typeof CREATE_MEDIA_TOGGLE_KEYS)[number], true, { shouldDirty: true })
+    }
+    setPlannerCreateTargets(fill.targets)
+    setTargetsFromOutline(true)
+    markUnsavedChanges()
+    return `Filled the client, dates${fill.budgetDollars != null ? ", campaign budget" : ""} and ${fill.toggles.length} channel${fill.toggles.length === 1 ? "" : "s"}. Build the lines from the targets, then press Save draft.`
+  }
+
   // Planning handoff: ?audienceId=&clientId=&campaignName=&start=&end= — once, while pristine only.
   useEffect(() => {
     if (prefillDoneRef.current) return
@@ -3466,6 +3504,7 @@ function CreateMediaPlan() {
         }
       }
       setPlannerCreateTargets(rows)
+      setTargetsFromOutline(false)
     }
 
     async function run() {
@@ -6954,6 +6993,12 @@ const handleSaveAll = async (opts?: {
                 <PlannerCreateTargetsStrip
                   rows={plannerCreateTargets}
                   className="mt-2"
+                  {...(targetsFromOutline
+                    ? {
+                        title: "From Ava's outline",
+                        note: "Client, dates, channels and, when the budgets include fees, the campaign budget were filled from the outline. No line items were created.",
+                      }
+                    : {})}
                 />
               ) : null}
 

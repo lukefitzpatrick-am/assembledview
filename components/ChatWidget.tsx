@@ -35,7 +35,8 @@ import { ScenarioPlannerDrawer } from "@/components/pacing/scenario/ScenarioPlan
 import { ChatAssistantTurn } from "@/components/ava/ChatAssistantTurn"
 import { ChatThinkingIndicator } from "@/components/ava/ChatThinkingIndicator"
 import { ChatActionCard, type ChatActionState } from "@/components/ava/ChatActionCard"
-import type { AvaActionProposal } from "@/lib/ava/tools/types"
+import { PlanOutlineCard } from "@/components/ava/PlanOutlineCard"
+import type { AvaActionProposal, AvaPlanOutline } from "@/lib/ava/tools/types"
 import { ChatUserMessage } from "@/components/ava/ChatUserMessage"
 import { ChatQuestionCard, type ChatQuestionCardState } from "@/components/ChatQuestionCard"
 import {
@@ -152,6 +153,8 @@ type ChatUiMessage = {
   /** R4: an AVA proposal the person confirms here; never sent back to /api/chat-v2. */
   actionProposal?: AvaActionProposal
   actionState?: ChatActionState
+  /** R7: AVA's plan outline; Fill form sets the create form. Never sent back. */
+  planOutline?: AvaPlanOutline
 }
 
 const TURN_SEPARATOR_GAP_MS = 10 * 60 * 1000
@@ -634,6 +637,9 @@ export function ChatWidget({
         ...(bridgeWritesAllowed && data?.actionProposal?.token
           ? { actionProposal: data.actionProposal as AvaActionProposal, actionState: "open" as const }
           : {}),
+        ...(bridgeWritesAllowed && data?.planOutline && Array.isArray(data.planOutline.lines)
+          ? { planOutline: data.planOutline as AvaPlanOutline, actionState: "open" as const }
+          : {}),
       }
       setMessages((prev) => [...prev, assistantMessage])
 
@@ -701,6 +707,25 @@ export function ChatWidget({
 
   function setActionState(messageIdx: number, state: ChatActionState) {
     setMessages((prev) => prev.map((m, i) => (i === messageIdx ? { ...m, actionState: state } : m)))
+  }
+
+  // R7: the person's Fill form press sets the create form through the page's own setters.
+  async function fillFromOutline(messageIdx: number) {
+    const outline = messages[messageIdx]?.planOutline
+    if (!outline || messages[messageIdx]?.actionState !== "open") return
+    const apply = getAssistantContext()?.actions?.applyPlanOutline
+    if (typeof apply !== "function") {
+      appendAssistantNote("Open Create a media plan to fill the form from this outline.")
+      return
+    }
+    setActionState(messageIdx, "working")
+    try {
+      appendAssistantNote(await apply(outline))
+      setActionState(messageIdx, "done")
+    } catch (error) {
+      setActionState(messageIdx, "open")
+      appendAssistantNote(`I couldn't fill the form: ${error instanceof Error ? error.message : "unknown error"}`)
+    }
   }
 
   // R4: the person's Create press is the confirm; the app writes and logs it.
@@ -1044,7 +1069,14 @@ export function ChatWidget({
                           : undefined
                       }
                       actionSlot={
-                        msg.actionProposal && msg.actionState ? (
+                        msg.planOutline && msg.actionState ? (
+                          <PlanOutlineCard
+                            outline={msg.planOutline}
+                            state={msg.actionState}
+                            onFill={() => void fillFromOutline(idx)}
+                            onDismiss={() => setActionState(idx, "dismissed")}
+                          />
+                        ) : msg.actionProposal && msg.actionState ? (
                           <ChatActionCard
                             proposal={msg.actionProposal}
                             state={msg.actionState}

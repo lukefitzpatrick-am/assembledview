@@ -34,11 +34,16 @@ function labelForMpKey(mpKey: string): string {
 export type PlannerCreateTargetsStripProps = {
   rows: CreateTargetRow[]
   className?: string
+  /** Another source than the planner (AVA's outline, R7). */
+  title?: string
+  note?: string
 }
 
 export function PlannerCreateTargetsStrip({
   rows,
   className,
+  title = "From planner",
+  note = "Media toggles and campaign budget prefilled from the frozen planner split. No line items were created.",
 }: PlannerCreateTargetsStripProps) {
   if (rows.length === 0) return null
 
@@ -49,11 +54,8 @@ export function PlannerCreateTargetsStrip({
         className
       )}
     >
-      <h3 className="text-sm font-medium text-foreground">From planner</h3>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Media toggles and campaign budget prefilled from the frozen planner split.
-        No line items were created.
-      </p>
+      <h3 className="text-sm font-medium text-foreground">{title}</h3>
+      <p className="mt-1 text-xs text-muted-foreground">{note}</p>
       <ul className="mt-3 space-y-1.5">
         {rows.map((row) => (
           <li

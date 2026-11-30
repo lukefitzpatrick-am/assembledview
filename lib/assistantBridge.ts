@@ -1,4 +1,5 @@
 import type { PageContext } from "@/lib/ava/types"
+import type { AvaPlanOutline } from "@/lib/ava/tools/types"
 
 type AssistantActionHandlers = {
   /**
@@ -53,6 +54,8 @@ type AssistantActionHandlers = {
   getLineItems?: (payload: {
     channel: "radio" | "ooh"
   }) => Promise<{ items: Record<string, unknown>[] }> | { items: Record<string, unknown>[] }
+  /** R7: Fill form on AVA's outline card (create page only). Saves nothing. */
+  applyPlanOutline?: (outline: AvaPlanOutline) => Promise<string> | string
 }
 
 export type AssistantContext = {
