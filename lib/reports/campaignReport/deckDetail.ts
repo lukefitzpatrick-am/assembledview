@@ -304,8 +304,10 @@ function cleanAndMerge(raw: RawMetric[], rankBy: "spend" | "impressions"): RawMe
   return [...merged.values()].map(({ rank: _rank, ...row }) => row)
 }
 
-// Any client code length, digits included (m1traf001sm2 whole, not "m1" left behind).
-const PLAN_CODE = new RegExp(`[-_ ]?[a-z][a-z0-9]*\\d{3}(?:${LINE_ID_CODES})\\d+$`, "i")
+// A trailing id as its own segment, any client code (m1traf001sm2 whole, not "m1" left
+// behind); an id glued onto other text falls back to the old letters-only rule.
+const PLAN_CODE = new RegExp(`(?:^|[-_ ])[a-z][a-z0-9]*\\d{3}(?:${LINE_ID_CODES})\\d+$`, "i")
+const GLUED_PLAN_CODE = /[-_ ]?[a-z]{3,10}\d{3}[a-z]{2}\d+$/i
 
 function stripLineSuffix(name: string, lineId: string): string {
   const trimmed = name.trim()
@@ -314,7 +316,8 @@ function stripLineSuffix(name: string, lineId: string): string {
     ? trimmed.replace(new RegExp(`[-_]${escapeRegExp(id)}$`, "i"), "").trim()
     : trimmed
   const base = withoutOwnId.length > 0 ? withoutOwnId : trimmed
-  const withoutPlanCode = base.replace(PLAN_CODE, "").trim()
+  const segment = base.replace(PLAN_CODE, "").trim()
+  const withoutPlanCode = segment.length > 0 && segment !== base ? segment : base.replace(GLUED_PLAN_CODE, "").trim()
   return withoutPlanCode.length > 0 ? withoutPlanCode : base
 }
 

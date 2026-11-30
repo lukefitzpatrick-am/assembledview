@@ -134,10 +134,12 @@ test("a name ending in another line's id with a digit client code loses the whol
     ],
     dailyPacingRows: [
       { dateDay: "2026-08-01", entityName: "Prospecting-AU-m1traf001sm2", lineItemId: "m1traf001sm1", amountSpent: 10, impressions: 10, clicks: 1, results: 1 },
+      // glued onto other text, no separator: the old letters-only rule still applies
+      { dateDay: "2026-08-01", entityName: "creative300x250boss010sm3", lineItemId: "m1traf001sm1", amountSpent: 5, impressions: 5, clicks: 1, results: 1 },
     ],
   }
   const [detail] = buildDeckDetail(snapshot, "ad_group", WINDOW)
-  assert.deepEqual(detail?.rows.map((row) => row.name), ["Prospecting-AU"])
+  assert.deepEqual(detail?.rows.map((row) => row.name), ["Prospecting-AU", "creative300x250"])
 })
 
 test("Search case-split ad group names merge", () => {
