@@ -188,9 +188,9 @@ export const FEATURE_DEFINITIONS = [
     key: "xero_differs_digest",
     label: "Weekly Xero check email",
     description:
-      "UX1. On Monday (the 01:30 UTC overdue-digest run, after the Xero sync) each client's finance owner gets one email listing their clients' Xero invoices that differ from what the app expected (open Differs nobody adopted or disputed) and Xero invoices from the last 60 days that match no app billing. The ops list (Luke) gets every row, including clients with no finance owner. One send per week (recorded in report_digest_sends). Read only. Off: no email.",
+      "UX1. On Monday (the 01:30 UTC overdue-digest run, after the Xero sync) each client's finance owner gets one email listing their clients' Xero invoices that differ from what the app expected (open Differs nobody adopted or disputed) and Xero invoices from the last 60 days that match no app billing. The ops list (Luke) gets every row, including clients with no finance owner. One send per week (recorded in report_digest_sends), the first on Monday 7 Dec 2026 (Luke, 30 Nov). On by default. Read only. Off: no email.",
     area: "finance",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: false,
     toggleRole: "finance_admin",
     source: "switch",

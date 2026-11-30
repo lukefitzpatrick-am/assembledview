@@ -8,7 +8,7 @@ Source: the 29 Nov usability and sync review (https://claude.ai/artifact/ESmjJai
 
 | Review item | What | Switch |
 |---|---|---|
-| 1 (D2 A, D3 A) | Weekly Xero check email: open Differs and unmatched recent Xero invoices, to each client's finance owner and the ops list, Monday on the overdue-digest run | `xero_differs_digest`, off |
+| 1 (D2 A, D3 A) | Weekly Xero check email: open Differs and unmatched recent Xero invoices, to each client's finance owner and the ops list, Monday on the overdue-digest run, the first on 7 Dec 2026 (Luke, 30 Nov) | `xero_differs_digest`, on by default |
 | 3 | Campaigns rows: the first cell is a real link (Ctrl or middle click opens a new tab); a plain row click follows it. Create campaign buttons are links | none (behaviour fix) |
 | D1 A | Twelve guard and fix switches that were never set are on by default in code, so they go on with the release. The Admin Features page can still turn any one off. List and reasons: project files `usability-review-2026-11-29/D1-switches-never-set-2026-11-30.md`. `publish_validation` and `billed_months_choice` stay off: their descriptions carry a check to do first (S1 SELECT and plan owner fixes; the V48 finance check), which is Luke's call | the twelve, now `defaultOn: true` |
 | 6 (HELP2) | Disabled buttons and menu items show why on screen (`disabledReason`), at 13 places where the reason blocks a task: finance (Edit with no MBA, In Xero Accept, row menus, forecast export and snapshot), ingest (Re-run audit, Load lines), planning audiences, AVA actions, plan draft View changes, the plan Files menu and the expert grid week menu. Two AVA buttons that share one reason show it once. Finance info tips open on click | none |

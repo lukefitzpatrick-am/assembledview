@@ -25,6 +25,8 @@ import { coerceDollars, dollarsToCents } from "@/lib/xero/money"
 import { buildXeroDiffersEmails, type DiffersRow, type UnlinkedRow, type XeroDiffersEmail } from "./xeroDiffersDigestEmail"
 
 const KIND = "xero_differs_digest"
+/** The first Monday the email may go (Luke, 30 Nov 2026); earlier Mondays skip. */
+const FIRST_SEND_MONDAY = "2026-12-07"
 /** Unlinked invoices issued in the last 60 days; older ones are history, not a keying check. */
 const UNLINKED_DAYS = 60
 
@@ -145,13 +147,14 @@ type Io = {
 }
 
 export type XeroDiffersRunResult =
-  | { skipped: "switch off" | "not Monday" | "nothing to report" | "already sent" }
+  | { skipped: "switch off" | "not Monday" | "before first send" | "nothing to report" | "already sent" }
   | { sent: number; failed: number }
 
 export async function runXeroDiffersDigest(io: Io = {}): Promise<XeroDiffersRunResult> {
   if (!(await (io.isOn ?? (() => isFeatureOn("xero_differs_digest")))())) return { skipped: "switch off" }
   const parts = melbourneParts(io.now ?? new Date())
   if (parts.weekday !== 1) return { skipped: "not Monday" }
+  if (parts.ymd < FIRST_SEND_MONDAY) return { skipped: "before first send" }
   const data = await (io.load ?? loadXeroDiffersData)(parts.ymd)
   const emails = buildXeroDiffersEmails({
     ...data,
