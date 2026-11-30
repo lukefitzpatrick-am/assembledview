@@ -396,18 +396,18 @@ test("every on/off switch is read through the registry: no file reads its env va
   assert.deepEqual(offenders, [])
 })
 
-test("B34: relabel_map_one_active_guard and pacing_digest_data_checks are off by default, admin page switches, no env", async () => {
+test("B34: relabel_map_one_active_guard and pacing_digest_data_checks default: the guard on (UX1 D1), the digest checks off, admin page switches, no env", async () => {
   for (const key of ["relabel_map_one_active_guard", "pacing_digest_data_checks"] as const) {
     const def = featureDefinition(key)!
     assert.ok(def, key)
-    assert.equal(def.defaultOn, false, key)
+    assert.equal(def.defaultOn, key === "relabel_map_one_active_guard", key)
     assert.equal(def.envName, undefined, key)
     assert.equal(def.source, "switch", key)
     assert.equal(def.toggleRole, "admin", key)
     assert.equal(def.clientVisible, false, key)
     try {
       setFeatureRowReaderForTests(async () => new Map())
-      assert.equal(await isFeatureOn(key, {}), false, `${key} with no row`)
+      assert.equal(await isFeatureOn(key, {}), key === "relabel_map_one_active_guard", `${key} with no row`)
       setFeatureRowReaderForTests(async () => new Map([[key, row(key, true)]]))
       assert.equal(await isFeatureOn(key, {}), true, `${key} with a row on`)
     } finally {
@@ -429,21 +429,21 @@ test("B34fix: the digest data checks switch names the cron's real schedule and r
   assert.match(description, /45 seconds/)
 })
 
-test("B35: billing_ghost_row_finance_guard is off by default, a finance switch admins toggle, sent to the browser, no env", async () => {
+test("B35: billing_ghost_row_finance_guard is on by default (UX1 D1), a finance switch admins toggle, sent to the browser, no env", async () => {
   const key = "billing_ghost_row_finance_guard" as const
   const def = featureDefinition(key)!
   assert.ok(def, key)
-  assert.equal(def.defaultOn, false)
+  assert.equal(def.defaultOn, true)
   assert.equal(def.envName, undefined)
   assert.equal(def.source, "switch")
   assert.equal(def.toggleRole, "admin")
   assert.equal(def.area, "finance")
   assert.equal(def.clientVisible, true)
   setClientFeatureSnapshot(null)
-  assert.equal(clientFeatureOn(key), false, "no snapshot: the default")
+  assert.equal(clientFeatureOn(key), true, "no snapshot: the default")
   try {
     setFeatureRowReaderForTests(async () => new Map())
-    assert.equal(await isFeatureOn(key, {}), false, "no row")
+    assert.equal(await isFeatureOn(key, {}), true, "no row")
     setFeatureRowReaderForTests(async () => new Map([[key, row(key, true)]]))
     assert.equal(await isFeatureOn(key, {}), true, "a row on")
   } finally {
@@ -480,24 +480,24 @@ test("B43: finance_melbourne_month is off by default, a finance switch admins to
   }
 })
 
-test("B35: burst_overlap_warning is off by default, a planning switch sent to the browser, no env", async () => {
+test("B35: burst_overlap_warning is on by default (UX1 D1), a planning switch sent to the browser, no env", async () => {
   const key = "burst_overlap_warning" as const
   const def = featureDefinition(key)!
   assert.ok(def, key)
-  assert.equal(def.defaultOn, false)
+  assert.equal(def.defaultOn, true)
   assert.equal(def.envName, undefined)
   assert.equal(def.source, "switch")
   assert.equal(def.toggleRole, "admin")
   assert.equal(def.area, "planning")
   assert.equal(def.clientVisible, true)
   setClientFeatureSnapshot(null)
-  assert.equal(clientFeatureOn(key), false)
+  assert.equal(clientFeatureOn(key), true)
   setClientFeatureSnapshot({ [key]: true })
   assert.equal(clientFeatureOn(key), true)
   setClientFeatureSnapshot(null)
   try {
     setFeatureRowReaderForTests(async () => new Map())
-    assert.equal(await isFeatureOn(key, {}), false)
+    assert.equal(await isFeatureOn(key, {}), true)
     setFeatureRowReaderForTests(async () => new Map([[key, row(key, true)]]))
     assert.equal(await isFeatureOn(key, {}), true)
   } finally {
@@ -593,11 +593,11 @@ test("S15: export_sheet_visibility, aa_client_pays_lines and billing_partner_pac
   assert.match(featureDefinition("billing_partner_pack_job")!.description, /never emails AA/)
 })
 
-test("C-434: fireflies_anchor_name_words is off by default, a server-only clients switch admins toggle, no env, no marker, owned by Luke", async () => {
+test("C-434: fireflies_anchor_name_words is on by default (UX1 D1), a server-only clients switch admins toggle, no env, no marker, owned by Luke", async () => {
   const key = "fireflies_anchor_name_words"
   const def = featureDefinition(key)!
   assert.ok(def)
-  assert.equal(def.defaultOn, false)
+  assert.equal(def.defaultOn, true)
   assert.equal(def.envName, undefined)
   assert.equal(def.source, "switch")
   assert.equal(def.toggleRole, "admin")
@@ -608,7 +608,7 @@ test("C-434: fireflies_anchor_name_words is off by default, a server-only client
   assert.equal(def.owner, "Luke")
   try {
     setFeatureRowReaderForTests(async () => new Map())
-    assert.equal(await isFeatureOn(key, {}), false)
+    assert.equal(await isFeatureOn(key, {}), true)
     setFeatureRowReaderForTests(async () => new Map([[key, row(key, true)]]))
     assert.equal(await isFeatureOn(key, {}), true)
   } finally {
@@ -616,10 +616,10 @@ test("C-434: fireflies_anchor_name_words is off by default, a server-only client
   }
 })
 
-test("C-405: billed_xero_by_client_month is off by default, a server-only finance switch admins toggle, no env, no marker, owned by Luke", () => {
+test("C-405: billed_xero_by_client_month is on by default (UX1 D1), a server-only finance switch admins toggle, no env, no marker, owned by Luke", () => {
   const def = featureDefinition("billed_xero_by_client_month")!
   assert.ok(def)
-  assert.equal(def.defaultOn, false)
+  assert.equal(def.defaultOn, true)
   assert.equal(def.envName, undefined)
   assert.equal(def.source, "switch")
   assert.equal(def.toggleRole, "admin")

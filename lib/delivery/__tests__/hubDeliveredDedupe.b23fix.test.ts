@@ -46,10 +46,10 @@ function rows(on: string[]): Map<string, FeatureRow> {
   )
 }
 
-test("registry: own switch, default off, server only, no requires", () => {
+test("registry: own switch, default on (UX1 D1), server only, no requires", () => {
   const def = featureDefinition("hub_delivered_dedupe")!
   assert.ok(def)
-  assert.equal(def.defaultOn, false)
+  assert.equal(def.defaultOn, true)
   assert.equal(def.clientVisible, false)
   assert.equal(def.source, "switch")
   assert.equal("requires" in def ? def.requires : undefined, undefined)
@@ -75,7 +75,12 @@ test("campaign strip Delivered: counted twice off (even with both fixed-cost swi
   const { setFeatureRowReaderForTests } = await import("../../features/server.js")
   const { getDeliveredTotalsForCampaign } = await import("../getDeliveredTotalsForCampaign.js")
   const run = async (on: string[]) => {
-    setFeatureRowReaderForTests(async () => rows(on))
+    // On by default since UX1 D1, so the off run needs an explicit off row.
+    const set = rows(on)
+    if (!on.includes("hub_delivered_dedupe")) {
+      set.set("hub_delivered_dedupe", { ...rows(["hub_delivered_dedupe"]).get("hub_delivered_dedupe")!, enabled: false })
+    }
+    setFeatureRowReaderForTests(async () => set)
     return getDeliveredTotalsForCampaign({
       mbaNumber: "BICAU001",
       lineItemsMap: { television: [{ line_item_id: "bicau001tv1" }], socialMedia: [{ line_item_id: "bicau001sm1" }] },

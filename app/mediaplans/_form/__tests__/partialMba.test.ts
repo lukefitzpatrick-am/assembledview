@@ -39,10 +39,10 @@ const delivery = [month("Delivery 2026", false)]
 const labels = (ms: BillingMonth[]) => ms.map((m) => m.monthYear)
 const tagDelivery = (ms: BillingMonth[]) => ms.map((m) => ({ ...m, monthYear: `${m.monthYear} +lines` }))
 
-test("switch partial_mba_billing_guard: planning, admin, default off, sent to the browser, no env", () => {
+test("switch partial_mba_billing_guard: planning, admin, default on (UX1 D1), sent to the browser, no env", () => {
   const d = featureDefinition("partial_mba_billing_guard")
   assert.ok(d)
-  assert.equal(d!.defaultOn, false)
+  assert.equal(d!.defaultOn, true)
   assert.equal(d!.area, "planning")
   assert.equal(d!.toggleRole, "admin")
   assert.equal(d!.clientVisible, true)

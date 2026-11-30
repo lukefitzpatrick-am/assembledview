@@ -10,11 +10,11 @@ import { test } from "node:test"
 import { featureDefinition } from "@/lib/features/registry"
 import { readFixedCostMarginFromDate } from "@/lib/finance/sections/fixedCostMargin/fromDate.server"
 
-test("registry: finance, default off, admin, requires the date and net switches", () => {
+test("registry: finance, default on (UX1 D1), admin, requires the date and net switches", () => {
   const def = featureDefinition("fixed_cost_margin_from_date")!
   assert.ok(def)
   assert.equal(def.area, "finance")
-  assert.equal(def.defaultOn, false)
+  assert.equal(def.defaultOn, true)
   assert.equal(def.toggleRole, "admin")
   assert.equal(def.source, "switch")
   assert.equal(def.clientVisible, false)
