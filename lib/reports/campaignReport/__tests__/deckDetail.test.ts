@@ -125,6 +125,21 @@ test("Meta ad sets strip the line-id suffix and merge 7 ids into 4 names", () =>
   assert.equal(detail?.rows[0]?.spend, 175)
 })
 
+test("a name ending in another line's id with a digit client code loses the whole id", () => {
+  const snapshot: DeckDetailSnapshot = {
+    channels: [
+      channel("social_meta", [
+        line({ lineItemId: "m1traf001sm1", name: "m1traf001sm1", spendToDate: 10, impressions: 10, clicks: 1, results: 1 }),
+      ]),
+    ],
+    dailyPacingRows: [
+      { dateDay: "2026-08-01", entityName: "Prospecting-AU-m1traf001sm2", lineItemId: "m1traf001sm1", amountSpent: 10, impressions: 10, clicks: 1, results: 1 },
+    ],
+  }
+  const [detail] = buildDeckDetail(snapshot, "ad_group", WINDOW)
+  assert.deepEqual(detail?.rows.map((row) => row.name), ["Prospecting-AU"])
+})
+
 test("Search case-split ad group names merge", () => {
   const snapshot: DeckDetailSnapshot = {
     channels: [

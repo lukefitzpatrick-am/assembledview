@@ -3,6 +3,7 @@
  * Pure. The monthly cron never calls this: a missing level stays channel.
  */
 import type { DeliveryChannelGroup, DeliveryLineSnapshot } from "@/lib/ava/tools/summaries"
+import { LINE_ID_CODES } from "@/lib/mediaplan/lineIdInName"
 import { roundMoney2 } from "@/lib/money"
 import { cleanPacingLineItemId } from "@/lib/pacing/delivery/lineItemIds"
 import { impressionsNotTracked, noImpressionTrackingNote } from "@/lib/pacing/expectedForWindow"
@@ -303,7 +304,8 @@ function cleanAndMerge(raw: RawMetric[], rankBy: "spend" | "impressions"): RawMe
   return [...merged.values()].map(({ rank: _rank, ...row }) => row)
 }
 
-const PLAN_CODE = /[-_ ]?[a-z]{3,10}\d{3}[a-z]{2}\d+$/i
+// Any client code length, digits included (m1traf001sm2 whole, not "m1" left behind).
+const PLAN_CODE = new RegExp(`[-_ ]?[a-z][a-z0-9]*\\d{3}(?:${LINE_ID_CODES})\\d+$`, "i")
 
 function stripLineSuffix(name: string, lineId: string): string {
   const trimmed = name.trim()
