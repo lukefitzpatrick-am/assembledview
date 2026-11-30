@@ -4033,11 +4033,6 @@ function CreateMediaPlan() {
   }
 
   /**
-   * Saves the version through POST /api/plans/save. "failed" when the save was
-   * refused (the modal and toast already say why); handleSaveAll then stops,
-   * so the page stays dirty and on create (C-164). Throws for anything else.
-   */
-  /**
    * Create's save lines and the line-reading refusals (BOSS006, publisher
    * guard, S1 publish validation), with their status lines and toasts. Null
    * when a refusal stopped the save. C-318: Save runs it before the first
@@ -4281,6 +4276,11 @@ function CreateMediaPlan() {
     }
   }
 
+  /**
+   * Saves the version through POST /api/plans/save. "failed" when the save was
+   * refused (the modal and toast already say why); handleSaveAll then stops,
+   * so the page stays dirty and on create (C-164). Throws for anything else.
+   */
   const handleSaveMediaPlanVersion = async (
     masterId: number,
   ): Promise<"ok" | "failed"> => {
@@ -4553,7 +4553,15 @@ const handleSaveAll = async (opts?: {
     // master (a retry) skips this; the version save runs the same checks.
     if (mediaPlanIdRef.current == null) {
       const fv = form.getValues()
-      if (!buildCreateVersionLines(fv, String(fv.mba_number ?? ""))) return
+      try {
+        if (!buildCreateVersionLines(fv, String(fv.mba_number ?? ""))) return
+      } catch (err: unknown) {
+        // As the version save shows a throw from the same build.
+        const message = err instanceof Error ? err.message : String(err)
+        updateSaveStatus("Media Plan Version", "error", message || "Failed to save version")
+        toast({ title: "Error saving version", description: message, variant: "destructive" })
+        return
+      }
     }
     // Initialize save status array
     setSaveStatus([{ name: 'Media Plan Master', status: 'pending' }]);
