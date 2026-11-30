@@ -87,7 +87,6 @@ import {
   removedEmptyLineUpdates,
 } from "@/lib/mediaplan/stripEmptyLineItems"
 import { generateBillingLineItems } from "@/lib/billing/generateBillingLineItems"
-import { MbaBillingAutoCalcSummary } from "@/components/billing/MbaBillingAutoCalcSummary"
 import {
   MbaBillingModal,
   type MbaBillingScopeLine,
@@ -188,7 +187,6 @@ import {
   queueScrollToMediaSection,
 } from "@/lib/ava/applyIngestLineItemsLoad"
 import { consumePendingParseReviewLoad } from "@/lib/mediaplans/ingest/pendingParseReviewLoad"
-import { KPISection } from "@/components/kpis/KPISection"
 import { createMediaPlanKpiHost } from "@/components/kpis/kpiHost"
 import { resolveAllKPIs } from "@/lib/kpi/resolve"
 import { mergeManualKpiOverrides } from "@/lib/kpi/recalc"
@@ -388,6 +386,7 @@ import { persistPlanKpis, planKpiMediaPairs } from "@/app/mediaplans/_form/planK
 import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlanForm"
 import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
 import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
+import { PlanMbaBillingStep } from "@/app/mediaplans/_form/PlanMbaBillingStep"
 import type { SeedLineFeesMediaConfig } from "@/lib/billing/seedLineFees"
 import { clientFeatureOn } from "@/lib/features/client"
 import type { ClientFeeField } from "@/lib/finance/clientFeeChannels"
@@ -5306,53 +5305,37 @@ const handleSaveAll = async (opts?: {
             </section>
 
             <section id="mba-billing" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-              <PlanStepHeading step="mba-billing" description="Review draft investment totals, billing months, and KPI assumptions." />
-              <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 xl:gap-7 2xl:gap-8 xl:items-stretch">
-                <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
-                    <MbaBillingAutoCalcSummary
-                    financials={campaignFinancials}
-                    panelIndicators={panelIndicators}
-                    mediaLabelByType={mediaLabelByBillingKey}
-                  />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" variant="action" onClick={handleMbaBillingModalOpen}>
-                      Open MBA &amp; billing
-                    </Button>
-                    <p className="text-xs text-muted-foreground" data-testid="create-partial-mba-note">
-                      {PARTIAL_MBA_AFTER_SAVE_NOTE} Use Edit timing for manual billing before save.
-                    </p>
-                  </div>
-                </div>
-
-                <div
-                  id="builder-section-kpis"
-                  className="flex h-full min-w-0 flex-col overflow-visible rounded-card border border-border bg-surface-panel shadow-e0 scroll-mt-24"
-                >
-                  <div className="border-b border-border bg-[var(--fill-track)] px-6 pb-3 pt-5">
-                    <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">KPIs</h3>
-                  </div>
-                  <div className="px-4 py-3 overflow-x-auto">
-                    <KPISection
-                      host={createMediaPlanKpiHost({
-                        rows: kpiRows,
-                        setRows: setKpiRows,
-                        onResetSavedLayer: handleKPIReset,
-                        persist: canPersistMediaPlanKpis ? persistMediaPlanKpis : undefined,
-                        isSaving: kpiHostSaving,
-                        setIsSaving: setKpiHostSaving,
-                      })}
-                      campaignName={watchedCampaignName}
-                      isLoading={isKPILoading}
-                      publishers={kpiPublishers}
-                      onPublisherKpiAdded={async () => {
-                        const data = await getPublisherKPIs()
-                        setPublisherKPIs(data)
-                        setKpiTrigger((t) => t + 1)
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
+              <PlanMbaBillingStep
+                summary={{
+                  financials: campaignFinancials,
+                  panelIndicators,
+                  mediaLabelByType: mediaLabelByBillingKey,
+                }}
+                onOpenBilling={handleMbaBillingModalOpen}
+                note={
+                  <p className="text-xs text-muted-foreground" data-testid="create-partial-mba-note">
+                    {PARTIAL_MBA_AFTER_SAVE_NOTE} Use Edit timing for manual billing before save.
+                  </p>
+                }
+                kpis={{
+                  host: createMediaPlanKpiHost({
+                    rows: kpiRows,
+                    setRows: setKpiRows,
+                    onResetSavedLayer: handleKPIReset,
+                    persist: canPersistMediaPlanKpis ? persistMediaPlanKpis : undefined,
+                    isSaving: kpiHostSaving,
+                    setIsSaving: setKpiHostSaving,
+                  }),
+                  campaignName: watchedCampaignName,
+                  isLoading: isKPILoading,
+                  publishers: kpiPublishers,
+                  onPublisherKpiAdded: async () => {
+                    const data = await getPublisherKPIs()
+                    setPublisherKPIs(data)
+                    setKpiTrigger((t) => t + 1)
+                  },
+                }}
+              />
             </section>
 
 <BilledMonthsChoiceHost />
