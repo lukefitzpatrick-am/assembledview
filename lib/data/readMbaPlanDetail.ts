@@ -111,6 +111,24 @@ export type ReadMbaPlanDetailQuery = {
   includeLineIdFloors?: boolean
   requestedStartDateParam?: string | null
   requestedEndDateParam?: string | null
+  /** Client reads: only a stamped published version, never a draft (C-456). */
+  publishedOnly?: boolean
+}
+
+/**
+ * The version a published-only (client) read may open: the published version by
+ * default, or an earlier version that was itself published. Null means 404.
+ */
+export function publishedOnlyVersionTarget(
+  requested: number | null | undefined,
+  publishedCap: number,
+  versions: ReadonlyArray<Record<string, unknown>>,
+): number | null {
+  if (publishedCap <= 0) return null
+  if (requested == null || requested === publishedCap) return publishedCap
+  if (requested > publishedCap) return null
+  const row = versions.find((v) => parseMbaGetVersion(v.version_number) === requested)
+  return row && row.published_at ? requested : null
 }
 
 export type ReadMbaPlanDetailResult =
@@ -299,6 +317,19 @@ export async function readMbaPlanDetailFromPostgres(
 
     const publishedCap = parseMbaGetVersion(master.version_number) ?? 0
     const latestVersionNumber = publishedCap
+
+    let requestedVersionNumber = query.requestedVersionNumber ?? null
+    if (query.publishedOnly) {
+      const target = publishedOnlyVersionTarget(requestedVersionNumber, publishedCap, versions)
+      if (target == null) {
+        return {
+          ok: false,
+          status: 404,
+          error: `No published media plan version for MBA number ${mbaNumber}`,
+        }
+      }
+      requestedVersionNumber = target
+    }
     // O4.6: next save version is tip+1 (not merely published+1).
     const nextVersionNumber = (tipVersionNumber || publishedCap || 0) + 1
 
@@ -321,10 +352,11 @@ export async function readMbaPlanDetailFromPostgres(
           mba_scope: v.mba_scope ?? null,
         }))
         .filter((v) => v.version_number > 0 && v.version_number <= publishedCap)
+        .filter((v) => !query.publishedOnly || Boolean(v.published_at))
     }
 
     let targetVersionNumber =
-      query.requestedVersionNumber ??
+      requestedVersionNumber ??
       latestVersionNumber ??
       parseMbaGetVersion(master.version_number) ??
       1
@@ -334,11 +366,11 @@ export async function readMbaPlanDetailFromPostgres(
         (v) => parseMbaGetVersion(v.version_number) === targetVersionNumber
       ) ?? null
 
-    if (query.requestedVersionNumber != null && !versionData) {
+    if (requestedVersionNumber != null && !versionData) {
       return {
         ok: false,
         status: 404,
-        error: `Media plan version ${query.requestedVersionNumber} not found for MBA number ${mbaNumber}`,
+        error: `Media plan version ${requestedVersionNumber} not found for MBA number ${mbaNumber}`,
       }
     }
 

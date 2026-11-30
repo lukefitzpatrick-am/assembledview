@@ -522,6 +522,8 @@ export async function GET(
       billingScheduleFull,
       requestedStartDateParam,
       requestedEndDateParam,
+      // Clients only ever see a published version, never a draft (C-456).
+      publishedOnly: !access.isAdmin,
     })
     if (!pgResult.ok) {
       return NextResponse.json(
