@@ -163,6 +163,50 @@ export type CodexSearchResults = {
   meetings: CodexSearchGroup<CodexSearchMeetingHit>
   /** Present only with codex_notes on. */
   notes?: CodexSearchGroup<CodexSearchScopeHit>
+  /** Phase 4 (codex_search_all): clients, MBAs and plans, billing records (admins only), SharePoint files. */
+  clients?: CodexSearchGroup<CodexSearchLinkHit>
+  plans?: CodexSearchGroup<CodexSearchLinkHit>
+  billing?: CodexSearchGroup<CodexSearchLinkHit>
+  files?: CodexSearchGroup<CodexSearchLinkHit>
+  /** Set when files could not be searched because the person's Microsoft 365 needs connecting or consent. */
+  files_connect_url?: string
+}
+
+/** A phase 4 hit that opens a page elsewhere in the app, or a SharePoint file (external). */
+export type CodexSearchLinkHit = {
+  id: string
+  title: string
+  snippet: string | null
+  href: string
+  external?: boolean
+}
+
+/** A client opens its Codex work view in Tasks (notes, decisions, thread, tasks). */
+export function clientHitHref(clientId: number): string {
+  return `/tasks?client=${clientId}`
+}
+
+/** An MBA opens its plan page. */
+export function planHitHref(mbaNumber: string): string {
+  return `/mediaplans/mba/${encodeURIComponent(mbaNumber)}`
+}
+
+/**
+ * A billing record opens Invoicing scoped to its client and month (financial
+ * year from July). Without a usable month or client, Invoicing as it opens.
+ */
+export function billingHitHref(clientId: number | null, billingMonth: string | null): string {
+  const p = new URLSearchParams()
+  const m = billingMonth?.match(/^(\d{4})-(\d{2})$/)
+  if (m) {
+    const year = Number(m[1])
+    p.set("fy", String(Number(m[2]) >= 7 ? year : year - 1))
+    p.set("from", billingMonth!)
+    p.set("to", billingMonth!)
+  }
+  if (clientId != null && clientId > 0) p.set("clients", String(clientId))
+  const qs = p.toString()
+  return qs ? `/finance/invoicing?${qs}` : "/finance/invoicing"
 }
 
 /** Where a phase 3 hit opens: Tasks filtered to its client or MBA, with the note or the thread open. */

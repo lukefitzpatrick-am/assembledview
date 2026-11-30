@@ -19,7 +19,8 @@ export type M365DelegatedConfig = { tenantId: string; clientId: string; clientSe
 /** Asked at Connect: who the person is, and a refresh token. */
 const M365_BASE_SCOPES = ["openid", "profile", "offline_access", "User.Read"] as const
 /** Asked the first time a feature is used (incremental consent). */
-export const M365_FEATURE_SCOPES = { mail: "Mail.ReadBasic", files: "Files.Read" } as const
+/** search (Codex phase 4): Files.Read.All lets Microsoft search the SharePoint files the person can open. */
+export const M365_FEATURE_SCOPES = { mail: "Mail.ReadBasic", files: "Files.Read", search: "Files.Read.All" } as const
 export type M365Feature = keyof typeof M365_FEATURE_SCOPES
 
 export function isM365Feature(value: unknown): value is M365Feature {

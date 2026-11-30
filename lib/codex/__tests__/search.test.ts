@@ -10,6 +10,9 @@ import { PgDialect } from "drizzle-orm/pg-core"
 import type { SQL } from "drizzle-orm"
 
 import {
+  billingHitHref,
+  clientHitHref,
+  planHitHref,
   CLIENT_NOTES_BODY_FTS_EXPRESSION,
   CLIENT_NOTES_BODY_FTS_PATTERN,
   CODEX_SEARCH_DEFAULT_LIMIT,
@@ -208,3 +211,27 @@ test("searchCodex maps rows, groups with more, picks the comment snippet for a c
   assert.equal(out.meetings.items[0].task_count, 2)
   assert.equal(out.meetings.items[0].snippet, "- WIP: we talked about the report Sam Send it")
 })
+
+test("phase 4 hrefs: a client opens its Tasks work view, an MBA its plan page, a billing record Invoicing at its client, month and year", () => {
+  assert.equal(clientHitHref(42), "/tasks?client=42")
+  assert.equal(planHitHref("GOLF 025/1"), "/mediaplans/mba/GOLF%20025%2F1")
+  assert.equal(billingHitHref(7, "2026-08"), "/finance/invoicing?fy=2026&from=2026-08&to=2026-08&clients=7")
+  assert.equal(billingHitHref(7, "2027-03"), "/finance/invoicing?fy=2026&from=2027-03&to=2027-03&clients=7")
+  assert.equal(billingHitHref(null, "March"), "/finance/invoicing")
+})
+
+test("0133 indexes: scopeSearch's full-text expressions are the indexed ones (else the index is never used)", () => {
+  const root = path.resolve(import.meta.dirname, "../../..")
+  const migration = flat(readFileSync(path.join(root, "db/migrations/0133_codex_phase4.sql"), "utf8"))
+  const search = flat(readFileSync(path.join(root, "lib/codex/scopeSearch.ts"), "utf8"))
+  const pairs: Array<[string, string]> = [
+    ["title || ' ' || body", "v.title || ' ' || v.body"],
+    ["question || ' ' || choice || ' ' || coalesce(rationale, '')", "d.question || ' ' || d.choice || ' ' || coalesce(d.rationale, '')"],
+    ["(to_tsvector('english'::regconfig, body))", "fts(sql`m.body`)"],
+  ]
+  for (const [indexed, queried] of pairs) {
+    assert.ok(migration.includes(indexed), `0133 indexes ${indexed}`)
+    assert.ok(search.includes(queried), `scopeSearch queries ${queried}`)
+  }
+})
+

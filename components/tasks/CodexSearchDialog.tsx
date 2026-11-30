@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ExternalLink, FileText, Inbox, ListTodo, Search, Video } from "lucide-react"
+import { Building2, ExternalLink, FileText, FolderOpen, Inbox, ListTodo, Receipt, Search, Video, type LucideIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -18,6 +18,8 @@ import {
   CODEX_SEARCH_MAX_CHARS,
   normaliseCodexSearchQuery,
   scopeHitHref,
+  type CodexSearchGroup,
+  type CodexSearchLinkHit,
   type CodexSearchResults,
   type CodexSearchScopeHit,
 } from "@/lib/codex/search"
@@ -46,6 +48,43 @@ const MATCHED_IN_LABEL = {
   description: "description",
   comment: "comment",
 } as const
+
+/** Phase 4 groups (codex_search_all), in the order they show. */
+const LINK_GROUPS: ReadonlyArray<{ key: "clients" | "plans" | "billing" | "files"; label: string; icon: LucideIcon }> = [
+  { key: "clients", label: "Clients", icon: Building2 },
+  { key: "plans", label: "MBAs and plans", icon: FileText },
+  { key: "billing", label: "Billing records", icon: Receipt },
+  { key: "files", label: "SharePoint files", icon: FolderOpen },
+]
+
+function LinkGroup({ label, icon: Icon, group }: { label: string; icon: LucideIcon; group: CodexSearchGroup<CodexSearchLinkHit> }) {
+  if (group.items.length === 0) return null
+  return (
+    <section aria-label={label} className="space-y-2">
+      <h3 className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <Icon className="h-3.5 w-3.5" aria-hidden /> {label}
+      </h3>
+      <ul className="space-y-1">
+        {group.items.map((hit) => (
+          <li key={hit.id}>
+            <a
+              href={hit.href}
+              {...(hit.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+              className="block rounded-md px-2 py-1.5 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+            >
+              <span className="flex items-center gap-1.5 font-medium">
+                {hit.title}
+                {hit.external ? <ExternalLink className="h-3 w-3 text-muted-foreground" aria-label="Opens in a new tab" /> : null}
+              </span>
+              {hit.snippet ? <span className="block truncate text-xs text-muted-foreground">{hit.snippet}</span> : null}
+            </a>
+          </li>
+        ))}
+      </ul>
+      {group.more ? <p className="text-xs text-muted-foreground">More match. Add a word to narrow it.</p> : null}
+    </section>
+  )
+}
 
 type SearchState =
   | { kind: "idle" }
@@ -120,7 +159,8 @@ export function CodexSearchDialog({
     results.tasks.items.length === 0 &&
     results.inbox.items.length === 0 &&
     results.meetings.items.length === 0 &&
-    (results.notes?.items.length ?? 0) === 0
+    (results.notes?.items.length ?? 0) === 0 &&
+    LINK_GROUPS.every((g) => (results[g.key]?.items.length ?? 0) === 0)
 
   return (
     <>
@@ -133,7 +173,7 @@ export function CodexSearchDialog({
           <DialogHeader>
             <DialogTitle>Search Codex</DialogTitle>
             <DialogDescription>
-              Tasks (title, MBA, description, comments), Inbox items, meetings, and notes, decisions and threads where they are on.
+              Tasks (title, MBA, description, comments), Inbox items and meetings, plus notes, decisions, threads, clients, plans, billing records and SharePoint files where they are on.
             </DialogDescription>
           </DialogHeader>
           <Input
@@ -326,6 +366,19 @@ export function CodexSearchDialog({
                 </ul>
                 {results.notes.more ? <p className="text-xs text-muted-foreground">More match. Add a word to narrow it.</p> : null}
               </section>
+            ) : null}
+            {LINK_GROUPS.map((g) => {
+              const group = results?.[g.key]
+              return group ? <LinkGroup key={g.key} label={g.label} icon={g.icon} group={group} /> : null
+            })}
+            {results?.files_connect_url ? (
+              <p className="text-xs text-muted-foreground">
+                To search SharePoint files too,{" "}
+                <a href={results.files_connect_url} className="underline underline-offset-2">
+                  connect Microsoft 365 and allow search
+                </a>
+                .
+              </p>
             ) : null}
           </div>
         </DialogContent>

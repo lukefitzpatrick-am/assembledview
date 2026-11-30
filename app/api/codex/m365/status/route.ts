@@ -28,6 +28,7 @@ export async function GET(request: Request) {
       features: {
         mail: conn ? hasScopes(conn.scopes, [M365_FEATURE_SCOPES.mail]) : false,
         files: conn ? hasScopes(conn.scopes, [M365_FEATURE_SCOPES.files]) : false,
+        search: conn ? hasScopes(conn.scopes, [M365_FEATURE_SCOPES.search]) : false,
       },
       connected_at: conn?.createdAt ?? null,
       last_used_at: conn?.lastUsedAt ?? null,

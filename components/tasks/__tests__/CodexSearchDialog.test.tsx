@@ -102,4 +102,43 @@ describe("CodexSearchDialog", () => {
     expect(onOpenTask).toHaveBeenCalledWith(7)
     expect(onOpenInbox).not.toHaveBeenCalled()
   })
+
+  it("shows the phase 4 groups: an app link in the tab, a SharePoint file in a new tab, and a Connect line when files can't be searched", async () => {
+    const hit = (id: string, title: string, href: string, external?: boolean) => ({ id, title, snippet: null, href, ...(external ? { external } : {}) })
+    const none = { items: [], more: false }
+    fetchMock.mockImplementation(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        q: "golf",
+        tasks: none,
+        inbox: none,
+        meetings: none,
+        clients: { items: [hit("1", "Golf Australia", "/tasks?client=1")], more: false },
+        plans: { items: [hit("GOLF025", "GOLF025 · Summer golf", "/mediaplans/mba/GOLF025")], more: true },
+        billing: { items: [hit("9", "GOLF025 · 2026-08", "/finance/invoicing?fy=2026&from=2026-08&to=2026-08&clients=1")], more: false },
+        files: { items: [hit("u", "Golf brief.docx", "https://t.sharepoint.com/a.docx", true)], more: false },
+        files_connect_url: "/api/codex/m365/connect?feature=search",
+      }),
+    }))
+    act(() => {
+      root.render(<CodexSearchDialog clientName={() => null} onOpenTask={vi.fn()} onOpenInbox={vi.fn()} />)
+    })
+    act(() => Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Search"))!.click())
+    act(() => setInputValue(document.body.querySelector<HTMLInputElement>('input[aria-label="Search Codex"]')!, "golf"))
+    await act(async () => {
+      vi.advanceTimersByTime(300)
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    const text = document.body.textContent ?? ""
+    for (const label of ["Clients", "MBAs and plans", "Billing records", "SharePoint files", "More match"]) expect(text).toContain(label)
+    expect(document.body.querySelector('a[href="/tasks?client=1"]')?.getAttribute("target")).toBeNull()
+    const file = document.body.querySelector<HTMLAnchorElement>('a[href="https://t.sharepoint.com/a.docx"]')
+    expect(file?.target).toBe("_blank")
+    expect(file?.rel).toContain("noopener")
+    expect(document.body.querySelector('a[href="/api/codex/m365/connect?feature=search"]')).toBeTruthy()
+    expect(text).not.toContain("Nothing found")
+  })
 })

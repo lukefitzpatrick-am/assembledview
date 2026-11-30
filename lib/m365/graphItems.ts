@@ -263,3 +263,47 @@ export function parseFileRef(ref: string): { kind: FilePlace["kind"]; driveId: s
   const m = ref.match(/^(site|me):([A-Za-z0-9!_-]{1,200})\/([A-Za-z0-9!_-]{1,200})$/)
   return m ? { kind: m[1] === "site" ? "site" : "onedrive", driveId: m[2], itemId: m[3] } : null
 }
+
+// --- File search (Codex phase 4) --------------------------------------------
+
+export type DriveItemHit = { name: string; web_url: string; modified_at: string | null; snippet: string | null }
+
+/**
+ * SharePoint and OneDrive files the person can open, by name and content
+ * (`POST /search/query`, entity driveItem, their own Files.Read.All token, so
+ * Microsoft trims the results to what they may open). `more` when Microsoft
+ * says further results exist. The summary has Microsoft's <c0> highlight tags,
+ * which are stripped.
+ */
+export async function searchDriveItems(
+  transport: GraphTransport,
+  token: string,
+  q: string,
+  size: number,
+): Promise<{ items: DriveItemHit[]; more: boolean }> {
+  const res = await transport({
+    method: "POST",
+    url: `${MS_GRAPH_BASE_URL}/search/query`,
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      requests: [{ entityTypes: ["driveItem"], query: { queryString: q.slice(0, 200) }, from: 0, size, fields: ["name", "webUrl", "lastModifiedDateTime"] }],
+    }),
+  })
+  if (res.status < 200 || res.status >= 300) throw new M365AuthError(code(res), res.status)
+  const container = ((json(res.bodyText).value as Array<{ hitsContainers?: unknown[] }> | undefined)?.[0]?.hitsContainers?.[0] ?? {}) as {
+    hits?: Array<{ summary?: unknown; resource?: Record<string, unknown> }>
+    moreResultsAvailable?: unknown
+  }
+  const items: DriveItemHit[] = []
+  for (const hit of container.hits ?? []) {
+    const r = hit.resource ?? {}
+    if (typeof r.name !== "string" || typeof r.webUrl !== "string" || !/^https:\/\//.test(r.webUrl)) continue
+    items.push({
+      name: r.name.slice(0, 300),
+      web_url: r.webUrl,
+      modified_at: typeof r.lastModifiedDateTime === "string" ? r.lastModifiedDateTime : null,
+      snippet: typeof hit.summary === "string" ? hit.summary.replace(/<\/?c0>|<ddd\/>/g, "").replace(/\s+/g, " ").trim().slice(0, 300) || null : null,
+    })
+  }
+  return { items, more: container.moreResultsAvailable === true }
+}

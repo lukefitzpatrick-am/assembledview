@@ -39,17 +39,42 @@ if (supportsMockModule()) {
   })
 }
 
+const allCalls: string[] = []
+let filesOutcome: unknown = { connect_url: "/api/codex/m365/connect?feature=search" }
+if (supportsMockModule()) {
+  const g = (name: string) => async () => {
+    allCalls.push(name)
+    return { items: [{ id: "1", title: name, snippet: null, href: "/x" }], more: false }
+  }
+  await mock.module!("@/lib/codex/searchAll", {
+    namedExports: {
+      searchClients: g("clients"),
+      searchPlans: g("plans"),
+      searchBillingRecords: g("billing"),
+    },
+  })
+  await mock.module!("@/lib/codex/searchFiles", {
+    namedExports: {
+      searchFiles: async () => {
+        allCalls.push("files")
+        return filesOutcome
+      },
+    },
+  })
+}
+
 function row(key: string, enabled: boolean): FeatureRow {
   return { key, enabled, updatedAt: null, updatedBy: null, updatedByName: null, note: null }
 }
 
-async function call(switches: { codex: boolean; search: boolean; notes?: boolean }, url: string) {
+async function call(switches: { codex: boolean; search: boolean; notes?: boolean; all?: boolean }, url: string) {
   setFeatureRowReaderForTests(
     async () =>
       new Map([
         ["codex_v2", row("codex_v2", switches.codex)],
         ["codex_search", row("codex_search", switches.search)],
-        ...(switches.notes ? (["codex_links", "codex_work_views", "codex_notes"] as const).map((k) => [k, row(k, true)] as const) : []),
+        ...(switches.notes || switches.all ? (["codex_links", "codex_work_views", "codex_notes"] as const).map((k) => [k, row(k, true)] as const) : []),
+        ...(switches.all ? [["codex_search_all", row("codex_search_all", true)] as const] : []),
       ]),
   )
   try {
@@ -144,5 +169,29 @@ test("codex_notes on: notes, decisions and threads come back as their own group;
   assert.equal(on.notes?.items[0]?.id, 7)
   const off = (await (await call({ codex: true, search: true }, URL_OK)).json()) as { notes?: unknown }
   assert.equal(off.notes, undefined)
+  session = null
+})
+
+type AllBody = { clients?: unknown; plans?: unknown; billing?: unknown; files?: unknown; files_connect_url?: string }
+
+test("codex_search_all on: clients, plans, billing and files; a Connect link when Microsoft 365 isn't usable; off: none", { skip }, async () => {
+  // Codex is admin only today (CODEX_SHADOW_ROLES), so billing, admin only like the billing pages, shows to every Codex user.
+  allCalls.length = 0
+  session = { user: { email: "luke@assembledmedia.com.au", roles: ["admin"] } }
+  const first = (await (await call({ codex: true, search: true, all: true }, URL_OK)).json()) as AllBody
+  assert.ok(first.clients && first.plans && first.billing)
+  assert.equal(first.files, undefined)
+  assert.equal(first.files_connect_url, "/api/codex/m365/connect?feature=search")
+
+  filesOutcome = { group: { items: [{ id: "u", title: "Brief.docx", snippet: null, href: "https://x.sharepoint.com/a", external: true }], more: false } }
+  const connected = (await (await call({ codex: true, search: true, all: true }, URL_OK)).json()) as AllBody
+  assert.ok(connected.files)
+  assert.equal(connected.files_connect_url, undefined)
+
+  allCalls.length = 0
+  filesOutcome = null
+  const off = (await (await call({ codex: true, search: true, notes: true }, URL_OK)).json()) as AllBody
+  assert.equal(off.clients, undefined)
+  assert.equal(allCalls.length, 0, "switch off: no phase 4 query")
   session = null
 })

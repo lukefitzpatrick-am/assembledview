@@ -11,6 +11,7 @@ import {
   parseTeamsMessageLink,
   readMail,
   resolveFileUrl,
+  searchDriveItems,
   searchMail,
   shareIdFor,
 } from "../graphItems"
@@ -141,3 +142,39 @@ test("a malformed percent sequence is refused, not thrown", async () => {
   )
   assert.equal(r, null)
 })
+
+test("searchDriveItems: posts one driveItem query with the person's token, keeps https hits, strips highlight tags, reads more", async () => {
+  const seen: GraphTransportRequest[] = []
+  const transport: GraphTransport = async (req) => {
+    seen.push(req)
+    return {
+      status: 200,
+      headers: {},
+      bodyText: JSON.stringify({
+        value: [{ hitsContainers: [{ moreResultsAvailable: true, hits: [
+          { summary: "the <c0>golf</c0> brief<ddd/>", resource: { name: "Golf brief.docx", webUrl: "https://t.sharepoint.com/sites/cli-1/a.docx", lastModifiedDateTime: "2026-11-01T00:00:00Z" } },
+          { resource: { name: "bad", webUrl: "javascript:alert(1)" } },
+        ] }] }],
+      }),
+    }
+  }
+  const out = await searchDriveItems(transport, "tok", "golf", 9)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0]!.method, "POST")
+  assert.match(seen[0]!.url, /\/search\/query$/)
+  assert.equal(seen[0]!.headers?.Authorization, "Bearer tok")
+  const body = JSON.parse(seen[0]!.body!) as { requests: Array<{ entityTypes: string[]; size: number; query: { queryString: string } }> }
+  assert.deepEqual(body.requests[0]!.entityTypes, ["driveItem"])
+  assert.equal(body.requests[0]!.size, 9)
+  assert.equal(body.requests[0]!.query.queryString, "golf")
+  assert.deepEqual(out, {
+    items: [{ name: "Golf brief.docx", web_url: "https://t.sharepoint.com/sites/cli-1/a.docx", modified_at: "2026-11-01T00:00:00Z", snippet: "the golf brief" }],
+    more: true,
+  })
+})
+
+test("searchDriveItems: a Graph error throws only its code", async () => {
+  const transport: GraphTransport = async () => ({ status: 403, headers: {}, bodyText: JSON.stringify({ error: { code: "accessDenied", message: "secret" } }) })
+  await assert.rejects(searchDriveItems(transport, "tok", "golf", 5), (e: unknown) => e instanceof M365AuthError && !String((e as Error).message).includes("secret"))
+})
+

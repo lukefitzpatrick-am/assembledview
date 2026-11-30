@@ -292,7 +292,7 @@ test("status shows the account and scopes, never the token; disconnect deletes o
   const body = await (await status.GET(req("http://x/api/codex/m365/status"))).json()
   assert.equal(body.connected, true)
   assert.equal(body.account, "luke@am.example")
-  assert.deepEqual(body.features, { mail: true, files: false })
+  assert.deepEqual(body.features, { mail: true, files: false, search: false })
   const text = JSON.stringify(body)
   assert.ok(!/refresh|ciphertext|iv/i.test(text.replace(/"scopes"/, "")))
 
