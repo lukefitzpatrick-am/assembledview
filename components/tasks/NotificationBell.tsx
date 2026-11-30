@@ -23,6 +23,8 @@ export type BellItem = {
   id: number
   kind: string
   task_id: number
+  /** Where it opens (a task, or phase 3: a note or thread on its client or MBA). */
+  href?: string
   task_title: string
   actor_name: string | null
   text: string
@@ -84,7 +86,7 @@ export function NotificationBellPanel({
             {items.map((item) => (
               <li key={item.id}>
                 <Link
-                  href={`/tasks/${item.task_id}`}
+                  href={item.href ?? `/tasks/${item.task_id}`}
                   onClick={() => onOpenItem(item)}
                   className={cn(
                     "flex gap-2 px-3 py-2 text-sm hover:bg-[var(--row-hover)]",

@@ -1,7 +1,8 @@
 /**
  * The Codex daily email digest (B41). Pure HTML builder, inline CSS and table
  * layout like the pacing digest (`lib/ops/digest/email.ts`). Each task links
- * to `/tasks/<id>` on APP_BASE_URL (no link when it is not set).
+ * to `/tasks/<id>` on APP_BASE_URL (no link when it is not set); a note or a
+ * thread (phase 3) links to its client or MBA in Tasks.
  */
 import { BRAND, EMAIL_FONT_STACK } from "@/lib/brand"
 import type { DigestEmail } from "@/lib/codex/notifications"
@@ -15,10 +16,16 @@ export function taskLink(appBaseUrl: string, taskId: number): string | null {
   return base ? `${base}/tasks/${taskId}` : null
 }
 
+/** Phase 3: a note or thread notification's link (a path from `targetPath`). */
+function pathLink(appBaseUrl: string, path: string): string | null {
+  const base = appBaseUrl.trim().replace(/\/+$/, "")
+  return base && path.startsWith("/") ? `${base}${path}` : null
+}
+
 export function buildCodexDigestHtml(digest: DigestEmail, opts: { appBaseUrl: string; asOf: string }): string {
   const tasks = digest.tasks
     .map((t) => {
-      const href = taskLink(opts.appBaseUrl, t.task_id)
+      const href = t.path ? pathLink(opts.appBaseUrl, t.path) : taskLink(opts.appBaseUrl, t.task_id)
       const title = escapeHtml(t.title || "Untitled task")
       const heading = href
         ? `<a href="${escapeHtml(href)}" style="color:${BRAND.colour.forest};text-decoration:none;">${title}</a>`

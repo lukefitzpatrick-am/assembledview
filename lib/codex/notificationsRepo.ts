@@ -7,7 +7,9 @@
  *
  * A notification shows only while its task is live and the recipient can
  * still see the task's project (a private project they were removed from
- * drops out of the bell and the digest).
+ * drops out of the bell and the digest). Phase 3 (after marker 0129): a
+ * notification about a note (while the note is live) or a client or MBA
+ * thread has no task and opens that work view (`targetPath`).
  */
 import "server-only"
 
@@ -23,12 +25,14 @@ import {
   isQuietHours,
   notificationText,
   reminderDates,
+  targetPath,
   type DigestEmail,
   type DigestRow,
   type NotificationKind,
 } from "@/lib/codex/notifications"
 import { loadTaskFacts, writeNotifications } from "@/lib/codex/notify"
 import { primaryEmailFor } from "@/lib/codex/collabRepo"
+import { isMarkerApplied } from "@/lib/db/markers"
 import { isFeatureOn } from "@/lib/features/server"
 import { looksLikeEmail } from "@/lib/codex/rosterResolve"
 import type { AccessIdentity } from "@/lib/codex/projects"
@@ -47,7 +51,10 @@ export const DIGEST_ROWS_MAX = 5000
 export type BellItem = {
   id: number
   kind: NotificationKind
+  /** 0 for a note or thread notification (phase 3). */
   task_id: number
+  /** Where the item opens: the task, or a note or thread on its client or MBA. */
+  href: string
   task_title: string
   actor_email: string | null
   actor_name: string | null
@@ -105,14 +112,23 @@ function actorName(email: unknown, rosterName: unknown): string | null {
   return displayNameFromEmail(String(email)) || String(email)
 }
 
+/** A note or thread row's path, or null when it can't be placed (left out). */
+function rowPath(r: Record<string, unknown>): string | null | undefined {
+  if (r.target_kind == null) return undefined
+  return targetPath(String(r.target_kind), String(r.target_ref ?? ""), (r.scope_kind as string | null) ?? null, (r.scope_ref as string | null) ?? null)
+}
+
 function bellItem(r: Record<string, unknown>): BellItem | null {
   if (!isNotificationKind(r.kind)) return null
+  const path = rowPath(r)
+  if (path === null) return null
   const name = actorName(r.actor_email, r.actor_roster_name)
   const title = String(r.task_title ?? "")
   return {
     id: Number(r.id),
     kind: r.kind,
     task_id: Number(r.task_id),
+    href: path ?? `/tasks/${Number(r.task_id)}`,
     task_title: title,
     actor_email: r.actor_email == null ? null : String(r.actor_email),
     actor_name: name,
@@ -122,29 +138,65 @@ function bellItem(r: Record<string, unknown>): BellItem | null {
   }
 }
 
+/** Phase 3 (0129): notifications about a note or thread exist only after this marker. */
+const NOTES_MARKER = "0129_codex_notes"
+
+/**
+ * SQL: phase 3 notification rows (a note or a thread, no task) matching
+ * `where`, shaped like the task rows: task_id 0, the note's title or the
+ * thread's client or MBA as `task_title`, plus target and scope columns. A
+ * note that was deleted drops out.
+ */
+function targetRowsSql(columns: SQL, where: SQL): SQL {
+  return sql`
+    SELECT ${columns}, 0::bigint AS task_id,
+           CASE WHEN n.target_kind = 'note' THEN cn.title
+                ELSE coalesce(
+                  (SELECT m.mba_number FROM public.media_plan_masters m
+                    WHERE split_part(n.target_ref, ':', 1) = 'mba' AND lower(m.mba_number) = split_part(n.target_ref, ':', 2) LIMIT 1),
+                  (SELECT c.mp_client_name FROM public.clients c
+                    WHERE split_part(n.target_ref, ':', 1) = 'client' AND c.id::text = split_part(n.target_ref, ':', 2)),
+                  split_part(n.target_ref, ':', 2)) || ' thread'
+           END AS task_title,
+           n.target_kind, n.target_ref, cn.scope_kind, cn.scope_ref
+      FROM public.codex_notifications n
+      LEFT JOIN public.codex_notes cn ON n.target_kind = 'note' AND cn.id::text = n.target_ref AND cn.deleted_at IS NULL
+      LEFT JOIN public.team_members tm ON lower(tm.email) = n.actor_email
+     WHERE n.task_id IS NULL AND n.target_kind IS NOT NULL AND (n.target_kind = 'thread' OR cn.id IS NOT NULL) AND ${where}`
+}
+
 /** The viewer's bell: newest first, the unread count and their digest switch. */
 export async function listBell(viewerEmail: string, limit = BELL_LIMIT_DEFAULT, database: Db = db): Promise<BellPayload> {
   const take = Math.min(Math.max(1, Math.trunc(limit) || BELL_LIMIT_DEFAULT), BELL_LIMIT_MAX)
   const viewer = await bellPerson(database, viewerEmail)
   const identity = await loadAccessIdentity(database)
+  const targets = await isMarkerApplied(NOTES_MARKER, database)
+  const mine = addressedTo(sql`n.recipient_email`, viewer, identity)
+  const bellColumns = sql`n.id, n.kind, n.actor_email, tm.name AS actor_roster_name, n.created_at, n.created_at::text AS created_at_text, n.read_at::text AS read_at`
   const rows = executeRows(
     await database.execute(sql`
-      SELECT n.id, n.kind, n.task_id, t.title AS task_title, n.actor_email, tm.name AS actor_roster_name,
-             n.created_at::text AS created_at, n.read_at::text AS read_at
-        FROM public.codex_notifications n
-        JOIN public.tasks t ON t.id = n.task_id
-        LEFT JOIN public.team_members tm ON lower(tm.email) = n.actor_email
-       WHERE ${addressedTo(sql`n.recipient_email`, viewer, identity)} AND ${visibleToRecipient(sql`${viewer}`, identity)}
-       ORDER BY n.created_at DESC, n.id DESC
+      SELECT b.id, b.kind, b.task_id, b.task_title, b.actor_email, b.actor_roster_name, b.created_at_text AS created_at, b.read_at,
+             b.target_kind, b.target_ref, b.scope_kind, b.scope_ref
+        FROM (
+          SELECT ${bellColumns}, n.task_id, t.title AS task_title,
+                 NULL::text AS target_kind, NULL::text AS target_ref, NULL::text AS scope_kind, NULL::text AS scope_ref
+            FROM public.codex_notifications n
+            JOIN public.tasks t ON t.id = n.task_id
+            LEFT JOIN public.team_members tm ON lower(tm.email) = n.actor_email
+           WHERE ${mine} AND ${visibleToRecipient(sql`${viewer}`, identity)}
+          ${targets ? sql`UNION ALL ${targetRowsSql(bellColumns, mine)}` : sql``}
+        ) b
+       ORDER BY b.created_at DESC, b.id DESC
        LIMIT ${take}
     `)
   )
   const [unread] = executeRows(
     await database.execute(sql`
-      SELECT count(*)::int AS n
-        FROM public.codex_notifications n
-        JOIN public.tasks t ON t.id = n.task_id
-       WHERE ${addressedTo(sql`n.recipient_email`, viewer, identity)} AND n.read_at IS NULL AND ${visibleToRecipient(sql`${viewer}`, identity)}
+      SELECT (SELECT count(*)::int
+                FROM public.codex_notifications n
+                JOIN public.tasks t ON t.id = n.task_id
+               WHERE ${mine} AND n.read_at IS NULL AND ${visibleToRecipient(sql`${viewer}`, identity)})
+           + ${targets ? sql`(SELECT count(*)::int FROM (${targetRowsSql(sql`n.id`, sql`${mine} AND n.read_at IS NULL`)}) x)` : sql`0`} AS n
     `)
   )
   const prefs = await database
@@ -254,24 +306,33 @@ export type DigestResult = { people: number; sent: number; failed: number; quiet
 export async function loadDigestBatch(now: Date, database: Db = db): Promise<{ digests: DigestEmail[]; prefs: Map<string, PrefRow> }> {
   const since = new Date(now.getTime() - DIGEST_LOOKBACK_DAYS * 86_400_000).toISOString()
   const identity = await loadAccessIdentity(database)
+  const targets = await isMarkerApplied(NOTES_MARKER, database)
+  const waiting = sql`n.read_at IS NULL AND n.email_digest_at IS NULL
+         AND n.created_at <= greatest(${now.toISOString()}::timestamptz, now()) AND n.created_at >= ${since}::timestamptz
+         AND EXISTS (SELECT 1 FROM public.team_members r WHERE lower(r.email) = n.recipient_email AND r.active IS NOT FALSE)`
+  const digestColumns = sql`n.id, n.recipient_email, n.kind, n.actor_email, tm.name AS actor_roster_name, n.created_at, n.created_at::text AS created_at_text`
   const rows = executeRows(
     await database.execute(sql`
-      SELECT n.id, n.recipient_email, n.kind, n.task_id, t.title AS task_title, n.actor_email, tm.name AS actor_roster_name,
-             n.created_at::text AS created_at
-        FROM public.codex_notifications n
-        JOIN public.tasks t ON t.id = n.task_id
-        LEFT JOIN public.team_members tm ON lower(tm.email) = n.actor_email
-       WHERE n.read_at IS NULL AND n.email_digest_at IS NULL
-         AND n.created_at <= greatest(${now.toISOString()}::timestamptz, now()) AND n.created_at >= ${since}::timestamptz
-         AND ${visibleToRecipient(sql`n.recipient_email`, identity)}
-         AND EXISTS (SELECT 1 FROM public.team_members r WHERE lower(r.email) = n.recipient_email AND r.active IS NOT FALSE)
-       ORDER BY n.recipient_email, n.created_at, n.id
+      SELECT d.id, d.recipient_email, d.kind, d.task_id, d.task_title, d.actor_email, d.actor_roster_name, d.created_at_text AS created_at,
+             d.target_kind, d.target_ref, d.scope_kind, d.scope_ref
+        FROM (
+          SELECT ${digestColumns}, n.task_id, t.title AS task_title,
+                 NULL::text AS target_kind, NULL::text AS target_ref, NULL::text AS scope_kind, NULL::text AS scope_ref
+            FROM public.codex_notifications n
+            JOIN public.tasks t ON t.id = n.task_id
+            LEFT JOIN public.team_members tm ON lower(tm.email) = n.actor_email
+           WHERE ${waiting} AND ${visibleToRecipient(sql`n.recipient_email`, identity)}
+          ${targets ? sql`UNION ALL ${targetRowsSql(digestColumns, waiting)}` : sql``}
+        ) d
+       ORDER BY d.recipient_email, d.created_at, d.id
        LIMIT ${DIGEST_ROWS_MAX}
     `)
   )
   const digestRows: DigestRow[] = []
   for (const r of rows) {
     if (!isNotificationKind(r.kind)) continue
+    const path = rowPath(r)
+    if (path === null) continue
     digestRows.push({
       id: Number(r.id),
       recipient_email: String(r.recipient_email),
@@ -280,6 +341,7 @@ export async function loadDigestBatch(now: Date, database: Db = db): Promise<{ d
       task_title: String(r.task_title ?? ""),
       actor_name: actorName(r.actor_email, r.actor_roster_name),
       created_at: String(r.created_at ?? ""),
+      ...(path ? { path } : {}),
     })
   }
   const digests = groupDigest(digestRows)
