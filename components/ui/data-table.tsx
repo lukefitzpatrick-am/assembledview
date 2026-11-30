@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import {
   getCoreRowModel,
   useReactTable,
@@ -43,7 +44,8 @@ export interface DataTableProps<T> {
   columns: DataTableColumn<T>[]
   rows: T[]
   getRowId: (row: T) => string
-  onRowClick?: (row: T) => void
+  /** Each row opens this page: a real link in the first cell (keyboard, new tab), and a click anywhere on the row. */
+  rowHref?: (row: T) => string
   initialSort?: { id: string; direction: "asc" | "desc" }
   stickyHeader?: boolean
   maxHeight?: string
@@ -113,37 +115,40 @@ function columnClassName<T>(column: DataTableColumn<T>): string {
   )
 }
 
-function FirstCellActivator({
+function FirstCellLink({
   align,
-  onActivate,
+  href,
   children,
 }: {
   align: "left" | "right" | "center"
-  onActivate: () => void
+  href: string
   children: React.ReactNode
 }) {
   return (
-    <button
-      type="button"
+    <Link
+      href={href}
+      data-row-link=""
       className={cn(
-        "block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "block w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left",
       )}
-      onClick={(event) => {
-        event.stopPropagation()
-        onActivate()
-      }}
     >
       {children}
-    </button>
+    </Link>
   )
+}
+
+/** A plain click on the row, not on a control inside it; modified clicks belong to the link. */
+function isPlainRowClick(event: React.MouseEvent): boolean {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false
+  return !(event.target as Element).closest("a,button,input,select,textarea,[role=menuitem]")
 }
 
 export function DataTable<T>({
   columns,
   rows,
   getRowId,
-  onRowClick,
+  rowHref,
   initialSort,
   stickyHeader = true,
   maxHeight,
@@ -244,11 +249,19 @@ export function DataTable<T>({
               ) : (
                 table.getRowModel().rows.map((tableRow) => {
                   const row = tableRow.original
+                  const href = rowHref?.(row)
                   return (
                     <TableRow
                       key={getRowId(row)}
-                      className={onRowClick ? "cursor-pointer" : undefined}
-                      onClick={onRowClick ? () => onRowClick(row) : undefined}
+                      className={href ? "cursor-pointer" : undefined}
+                      onClick={
+                        href
+                          ? (event) => {
+                              // The row's own first-cell link does the navigating, so a row click and a link click are one path.
+                              if (isPlainRowClick(event)) event.currentTarget.querySelector<HTMLAnchorElement>("a[data-row-link]")?.click()
+                            }
+                          : undefined
+                      }
                     >
                       {columns.map((column, index) => {
                         const content = column.cell
@@ -256,13 +269,10 @@ export function DataTable<T>({
                           : displayValue(column.accessor(row))
                         return (
                           <TableCell key={column.id} className={columnClassName(column)}>
-                            {onRowClick && index === 0 ? (
-                              <FirstCellActivator
-                                align={column.align ?? "left"}
-                                onActivate={() => onRowClick(row)}
-                              >
+                            {href && index === 0 ? (
+                              <FirstCellLink align={column.align ?? "left"} href={href}>
                                 {content}
-                              </FirstCellActivator>
+                              </FirstCellLink>
                             ) : (
                               content
                             )}
