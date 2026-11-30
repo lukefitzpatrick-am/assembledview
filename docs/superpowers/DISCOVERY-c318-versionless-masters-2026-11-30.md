@@ -1,6 +1,6 @@
 # C-318: plan masters with no version
 
-Status: proposed (waiting on Luke for Q1 and the go to run the SQL)
+Status: approved 1 Dec 2026 (Q1: keep golf022; Q2: yes, archive the rows first). Archive table: migration 0134 `deleted_records_archive`.
 
 ## What was found (read-only, live Supabase, 30 Nov 2026)
 
@@ -30,7 +30,7 @@ The three real duplicates also have a My Hours task each (penfold024, golf030, b
 `db/migrations/manual/2026-11-30_C318_versionless_masters_SUPABASE.sql` (not run).
 
 - Step 0 lists the rows.
-- Step 1 deletes the 14 in one guarded transaction. It stops if any target has gained a version or a new reference. It runs only once, because a `migration_markers` key records the run.
+- Step 1 copies every row it will delete (the 14 masters, 3 My Hours links, and the draft and presence rows that cascade) into `deleted_records_archive` (migration 0134, run first), then deletes the 14, in one guarded transaction. It stops unless the archived count equals the deleted count. It stops if any target has gained a version or a new reference. It runs only once, because a `migration_markers` key records the run.
 - Step 2 checks the result.
 
 ## Questions for Luke
