@@ -10,7 +10,8 @@ import {
   useReactTable,
   type ColumnDef,
 } from "@tanstack/react-table"
-import { ArrowDown, ArrowUp, FolderKanban, Inbox, ListTodo, PlusCircle, Trash2, Users, LayoutTemplate, CalendarRange } from "lucide-react"
+import { ArrowDown, ArrowUp, FolderKanban, Inbox, ListTodo, PlusCircle, Trash2, Users, LayoutTemplate, CalendarRange, ClipboardList } from "lucide-react"
+import dynamic from "next/dynamic"
 import { isValid, parseISO } from "date-fns"
 import { formatDueYmd, isOverdueYmd, toSydneyCivilYmd } from "@/lib/codex/dueDate"
 import { MediaPlanEditorHero } from "@/components/mediaplans/MediaPlanEditorHero"
@@ -37,6 +38,23 @@ import { CodexSearchDialog } from "@/components/tasks/CodexSearchDialog"
 import { NotificationBell } from "@/components/tasks/NotificationBell"
 import { MyWorkTabs } from "@/components/tasks/MyWorkTabs"
 import { WorkloadPanel } from "@/components/tasks/WorkloadPanel"
+
+/** For you (roadmap phase 1, codex_inbox_v2): loaded only when shown. */
+const InboxV2Panel = dynamic(() => import("@/components/tasks/InboxV2Panel"), {
+  ssr: false,
+  loading: () => <p className="text-sm text-muted-foreground">Loading…</p>,
+})
+
+/** Work view (roadmap phase 1, codex_work_views): loaded only when shown. */
+const WorkViewCard = dynamic(() => import("@/components/tasks/WorkViewCard"), { ssr: false })
+/** Microsoft 365 connection and new task from email (phase 2, codex_m365): loaded only with the switch on. */
+const M365Panel = dynamic(() => import("@/components/tasks/M365Panel"), { ssr: false })
+
+/** Triage tab (roadmap phase 1, codex_triage): loaded only when shown. */
+const TriagePanel = dynamic(() => import("@/components/tasks/TriagePanel"), {
+  ssr: false,
+  loading: () => <p className="text-sm text-muted-foreground">Loading…</p>,
+})
 import { SavedViewsMenu } from "@/components/tasks/SavedViewsMenu"
 import {
   filtersFromQueryString,
@@ -490,12 +508,40 @@ export function TasksPageClient({
   const urlFilters = parseTasksFilterParams(seededSearchParams)
   /** Projects tab (B39): only with codex_projects on; `?tab=projects` opens it. */
   const projectsOn = clientFeatureOn("codex_projects")
+  /** Triage tab (roadmap phase 1, P1-5): only with codex_triage on; `?tab=triage` opens it. */
+  const triageOn = clientFeatureOn("codex_triage")
+  /** Inbox v2 (roadmap phase 1, P1-6): the For you list at the top of Inbox. */
+  const inboxV2On = clientFeatureOn("codex_inbox_v2")
+  /** Work view (roadmap phase 1, P1-7): above the list when filtered to one client or MBA. */
+  const workViewsOn = clientFeatureOn("codex_work_views")
+  const workLinksOn = clientFeatureOn("codex_links")
+  const m365On = clientFeatureOn("codex_m365")
+  /** The email a new task is being made from (title from its subject; linked once the task is saved). */
+  const [emailTask, setEmailTask] = useState<{ id: string; subject: string } | null>(null)
   const [mainTab, setMainTab] = useState<
-    "tasks" | "team" | "templates" | "inbox" | "projects" | "workload"
+    "tasks" | "team" | "templates" | "inbox" | "projects" | "workload" | "triage"
   >(() => {
     const tab = seededSearchParams.get("tab")
+    if (triageOn && tab === "triage") return "triage"
     return projectsOn && (tab === "projects" || tab === "workload") ? tab : "tasks"
   })
+  /** Capture (roadmap phase 1, P1-4): `c` on the Tasks tab puts the cursor in quick add. */
+  useEffect(() => {
+    if (!workLinksOn && !triageOn && !inboxV2On && !workViewsOn) return
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== "c" || ev.ctrlKey || ev.metaKey || ev.altKey || mainTab !== "tasks") return
+      const t = ev.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName))) return
+      if (document.querySelector('[role="dialog"]')) return
+      const input = document.getElementById("task-quick-add")
+      if (input instanceof HTMLInputElement) {
+        ev.preventDefault()
+        input.focus()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [mainTab, workLinksOn, triageOn, inboxV2On, workViewsOn])
 
   type InboxProposalRow = {
     id: number
@@ -2896,6 +2942,7 @@ export function TasksPageClient({
           <span className="inline-flex flex-wrap items-center gap-2">
             {/* Codex bell (B41): only with codex_notifications and codex_projects on. */}
             <NotificationBell />
+            {m365On ? <M365Panel onNewTaskFromEmail={(hit) => setEmailTask({ id: hit.id, subject: hit.subject })} /> : null}
             {/* Codex search (F8): only when codex_search is on. */}
             {clientFeatureOn("codex_search") ? (
               <CodexSearchDialog
@@ -2936,7 +2983,8 @@ export function TasksPageClient({
             v === "team" ||
             v === "templates" ||
             v === "inbox" ||
-            ((v === "projects" || v === "workload") && projectsOn)
+            ((v === "projects" || v === "workload") && projectsOn) ||
+            (v === "triage" && triageOn)
           ) {
             setMainTab(v)
           }
@@ -2960,6 +3008,14 @@ export function TasksPageClient({
               ) : null}
             </span>
           </TabsTrigger>
+          {triageOn ? (
+            <TabsTrigger value="triage">
+              <span className="inline-flex items-center gap-1.5">
+                <ClipboardList className="h-3.5 w-3.5" aria-hidden />
+                Triage
+              </span>
+            </TabsTrigger>
+          ) : null}
           {projectsOn ? (
             <TabsTrigger value="projects">
               <span className="inline-flex items-center gap-1.5">
@@ -2992,6 +3048,19 @@ export function TasksPageClient({
 
         <TabsContent value="tasks" className="mt-6 space-y-6">
           <div className="mx-auto max-w-6xl space-y-6">
+          {workViewsOn && mbaFilter.trim() ? (
+            <WorkViewCard kind="mba" refValue={mbaFilter.trim()} label={mbaFilter.trim()} linksOn={workLinksOn} />
+          ) : workViewsOn && /^[1-9]\d*$/.test(clientId.trim()) ? (
+            <WorkViewCard
+              kind="client"
+              refValue={clientId.trim()}
+              label={(() => {
+                const c = clients.find((x) => String(x.id) === clientId.trim())
+                return (c ? getClientDisplayName(c) : "") || `Client ${clientId.trim()}`
+              })()}
+              linksOn={workLinksOn}
+            />
+          ) : null}
           <TaskQuickAdd
             team={teamMembers
               .filter((member) => member.active)
@@ -3317,6 +3386,16 @@ export function TasksPageClient({
         </TabsContent>
 
         <TabsContent value="inbox" className="mt-6 space-y-6">
+          {inboxV2On ? (
+            <InboxV2Panel
+              active={mainTab === "inbox"}
+              onChanged={() => {
+                void fetchInbox()
+                void refreshInboxBadge()
+                void fetchTasks()
+              }}
+            />
+          ) : null}
           {inboxStaleCount > 0 ? (
             <div className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-card px-4 py-3 shadow-e0">
               <p className="text-sm text-foreground">
@@ -3541,6 +3620,18 @@ export function TasksPageClient({
               meEmail={meEmail}
               clients={clients.map((c) => ({ id: c.id, name: getClientDisplayName(c) || `Client ${c.id}` }))}
             />
+          </TabsContent>
+        ) : null}
+
+        {triageOn ? (
+          <TabsContent value="triage" className="mt-6 space-y-6">
+            <div className="mx-auto max-w-6xl">
+              <TriagePanel
+                active={mainTab === "triage"}
+                people={teamMembers.filter((m) => m.active).map((m) => ({ email: m.email, name: m.name }))}
+                onChanged={() => void fetchTasks()}
+              />
+            </div>
           </TabsContent>
         ) : null}
 
@@ -3772,6 +3863,36 @@ export function TasksPageClient({
           void fetchTasks()
         }}
       />
+
+      {m365On ? (
+        <TaskFormDialog
+          open={emailTask != null}
+          onOpenChange={(open) => {
+            if (!open) setEmailTask(null)
+          }}
+          task={null}
+          clients={clients}
+          teamMembers={teamMembers}
+          templates={templates}
+          createPrefill={emailTask ? { title: emailTask.subject.slice(0, 200) } : null}
+          onCreated={async (taskId) => {
+            if (!emailTask) return
+            const res = await fetch(`/api/codex/tasks/${taskId}/links`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ kind: "m365_mail", ref: emailTask.id }),
+            }).catch(() => null)
+            if (!res?.ok) {
+              const body = (await res?.json().catch(() => null)) as { message?: string } | null
+              toast({ title: "Task created, email not linked", description: body?.message || "Link it from the task's Links.", variant: "destructive" })
+            }
+          }}
+          onSaved={() => {
+            setEmailTask(null)
+            void fetchTasks()
+          }}
+        />
+      ) : null}
 
       {composeParams ? (
         <TasksComposeFromLink

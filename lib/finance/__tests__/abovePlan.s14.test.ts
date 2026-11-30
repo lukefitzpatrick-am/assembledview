@@ -70,3 +70,11 @@ test("planBillingTotalCents sums every billing month, fee included, in cents", (
   assert.equal(planBillingTotalCents(version), 100000 + 50000)
   assert.equal(planBillingTotalCents({ id: 1 }), 0)
 })
+
+test("invoicedOfPlan: percent of plan, above plan only past the $1 tolerance", async () => {
+  const { invoicedOfPlan } = await import("../abovePlan")
+  assert.deepEqual(invoicedOfPlan(50000, 150000), { invoiced_cents: 50000, plan_total_cents: 150000, invoiced_pct: 33, above_plan_cents: 0 })
+  assert.equal(invoicedOfPlan(150100, 150000).above_plan_cents, 0, "$1 over is rounding")
+  assert.equal(invoicedOfPlan(150101, 150000).above_plan_cents, 101)
+  assert.deepEqual(invoicedOfPlan(2000, 0), { invoiced_cents: 2000, plan_total_cents: 0, invoiced_pct: null, above_plan_cents: 2000 })
+})

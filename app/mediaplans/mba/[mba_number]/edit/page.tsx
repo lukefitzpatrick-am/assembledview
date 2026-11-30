@@ -506,6 +506,7 @@ import {
   type PageField,
   type PlanCampaignStepId,
 } from "@/app/mediaplans/_form/planFormChrome"
+import { PlanCodexPanel } from "@/app/mediaplans/_form/PlanCodexPanel"
 import {
   loadedLinesByBillingKey,
   mediaKeyMap,
@@ -9927,6 +9928,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   }
 
   const wizardStatusPanel = (
+    <>
     <PlanWizardSaveMessages
       issues={builderIssues}
       extraProblemTexts={extraProblemTexts}
@@ -9962,6 +9964,8 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       })}
       isSaving={isSaving}
     />
+    <PlanCodexPanel mbaNumber={mbaNumber} />
+    </>
   )
 
   const publishedTipLabel = `v${selectedVersionNumber ?? mediaPlan?.version_number ?? "?"}`

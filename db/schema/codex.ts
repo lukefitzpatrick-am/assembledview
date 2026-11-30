@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm"
 import {
   bigint,
   boolean,
+  check,
   date,
   foreignKey,
   index,
@@ -15,9 +16,11 @@ import {
   numeric,
   pgTable,
   primaryKey,
+  smallint,
   text,
   time,
   timestamp,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core"
 import { publishers } from "./ported"
@@ -612,3 +615,72 @@ export const codexUserPrefs = pgTable("codex_user_prefs", {
     .notNull()
     .defaultNow(),
 })
+
+/*
+ * Codex links (migration 0127, roadmap phase 1). A work item (from_kind /
+ * from_id) linked to an app entity, a URL or (phase 2) a Microsoft 365
+ * object (to_kind / to_ref). No FK: lib/codex/linksRepo.ts checks the
+ * target at write time. Read only behind the switch codex_links, which
+ * needs marker 0127_codex_links, so this mirror deploys in any order.
+ */
+export const codexLinks = pgTable(
+  "codex_links",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    fromKind: text("from_kind").notNull(),
+    fromId: bigint("from_id", { mode: "number" }).notNull(),
+    toKind: text("to_kind").notNull(),
+    toRef: text("to_ref").notNull(),
+    label: text("label"),
+    ownerEmail: text("owner_email"),
+    createdByEmail: text("created_by_email").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check("codex_links_from_kind_check", sql`${table.fromKind} IN ('task', 'note', 'decision', 'thread')`),
+    check(
+      "codex_links_to_kind_check",
+      sql`${table.toKind} IN ('client', 'mba', 'line', 'billing', 'meeting', 'task', 'url', 'm365_mail', 'm365_message', 'm365_file')`,
+    ),
+    check("codex_links_to_ref_check", sql`length(${table.toRef}) BETWEEN 1 AND 2000`),
+    check("codex_links_label_check", sql`${table.label} IS NULL OR length(${table.label}) <= 300`),
+    check("codex_links_owner_check", sql`(${table.toKind} LIKE 'm365\\_%') = (${table.ownerEmail} IS NOT NULL)`),
+    unique("codex_links_pair_unique").on(table.fromKind, table.fromId, table.toKind, table.toRef),
+    index("idx_codex_links_target").on(table.toKind, table.toRef),
+  ],
+)
+
+/**
+ * Codex phase 2 (0128, AUTHOR ONLY): one row per person who connected
+ * Microsoft 365. Read only behind the switch codex_m365 (marker
+ * 0128_codex_m365). The refresh token is AES-256-GCM (lib/m365/tokenCrypto.ts).
+ */
+export const codexM365Connections = pgTable(
+  "codex_m365_connections",
+  {
+    ownerEmail: text("owner_email").primaryKey(),
+    tenantId: text("tenant_id").notNull(),
+    msUserId: text("ms_user_id").notNull(),
+    msAccount: text("ms_account").notNull(),
+    refreshTokenEnc: text("refresh_token_enc").notNull(),
+    tokenIv: text("token_iv").notNull(),
+    keyVersion: smallint("key_version").notNull(),
+    scopes: text("scopes").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true, mode: "string" }),
+  },
+  (table) => [
+    check(
+      "codex_m365_owner_lower_check",
+      sql`${table.ownerEmail} = lower(${table.ownerEmail}) AND length(${table.ownerEmail}) BETWEEN 3 AND 320`,
+    ),
+    check("codex_m365_key_version_check", sql`${table.keyVersion} >= 1`),
+    check(
+      "codex_m365_token_check",
+      sql`length(${table.refreshTokenEnc}) BETWEEN 16 AND 16000 AND length(${table.tokenIv}) BETWEEN 8 AND 64`,
+    ),
+  ],
+)

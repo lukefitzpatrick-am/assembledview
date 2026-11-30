@@ -1,6 +1,7 @@
 import { monthExGstFromScheduleEntry } from "@/lib/finance/computeBillableAlignedMbaTotal"
 import { computeCampaignFinancialsFromVersion } from "@/lib/finance/computeCampaignFinancialsFromVersion"
 import { toCents } from "@/lib/money"
+import { budgetUsedPct } from "@/lib/money/rates"
 
 /** Rounding between keyed Xero invoices and the plan; the $1 the Xero match and clearance use. */
 const ABOVE_PLAN_TOLERANCE_CENTS = 100
@@ -56,3 +57,26 @@ export type AbovePlanHold = {
   /** The latest reason, when it no longer covers the amount above plan. */
   reason: AbovePlanReason | null
 }
+
+export type InvoicedOfPlan = {
+  invoiced_cents: number
+  plan_total_cents: number
+  /** Whole percent of the plan invoiced; null with no plan total. */
+  invoiced_pct: number | null
+  /** Invoiced beyond the plan total, over the $1 tolerance; else 0. */
+  above_plan_cents: number
+}
+
+/** Codex work view (billing option A): sent invoices so far against the published plan's billing total. */
+export function invoicedOfPlan(invoicedCents: number, planTotalCents: number): InvoicedOfPlan {
+  const over = invoicedCents - planTotalCents
+  return {
+    invoiced_cents: invoicedCents,
+    plan_total_cents: planTotalCents,
+    invoiced_pct: planTotalCents > 0 ? Math.round(budgetUsedPct(invoicedCents, planTotalCents)) : null,
+    above_plan_cents: over > ABOVE_PLAN_TOLERANCE_CENTS ? over : 0,
+  }
+}
+
+/** What the work view's billing read returns for one MBA. */
+export type MbaInvoicedView = { mba_number: string; published: false } | ({ mba_number: string; published: true } & InvoicedOfPlan)

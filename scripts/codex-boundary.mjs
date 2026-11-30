@@ -29,6 +29,7 @@ export const CODEX_READ_MODULES = [
   "estimateParse.ts",
   "estimatedMinutesColumn.ts",
   "helpRoster.ts",
+  "myOpenTasks.ts",
   "notificationsEmail.ts",
   "projects.ts",
   "queryHelpers.ts",
@@ -41,6 +42,7 @@ export const CODEX_READ_MODULES = [
   "systemActors.ts",
   "taskVisibility.ts",
   "types.ts",
+  "workView.ts",
 ].map((f) => `lib/codex/${f}`)
 
 /** Read modules that take types (never values) from a write module. */
