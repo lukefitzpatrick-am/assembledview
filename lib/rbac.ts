@@ -22,6 +22,7 @@ const DEFAULT_CLIENT_SLUG_NAMESPACE = 'https://assembledview.com/client_slug';
 const ALT_CLIENT_SLUG_NAMESPACE = 'https://assembledview.com.au/client_slug';
 const DEFAULT_CLIENT_SLUGS_NAMESPACE = 'https://assembledview.com/client_slugs';
 const ALT_CLIENT_SLUGS_NAMESPACE = 'https://assembledview.com.au/client_slugs';
+const MBA_NUMBERS_CLAIM_CANDIDATES = ['https://assembledview.com/mba_numbers', 'https://assembledview.com.au/mba_numbers'];
 
 // Build a list of namespace candidates so both .com and .com.au claims work.
 function buildNamespaceCandidates(
@@ -440,12 +441,18 @@ export function getUserClientSlugs(user: User | null | undefined): string[] {
  */
 export function getUserMbaNumbers(user: User | null | undefined): string[] {
   if (!user) return [];
-  const mbaNumbers = user['app_metadata']?.mba_numbers;
-  if (!mbaNumbers) return [];
-  if (Array.isArray(mbaNumbers)) {
-    return mbaNumbers.filter((mba): mba is string => typeof mba === 'string' && mba.trim().length > 0);
+  // The login Action sends the list as a namespaced claim; app_metadata is kept for older sessions (C-457).
+  const fromClaim = getClaimArray(user, MBA_NUMBERS_CLAIM_CANDIDATES);
+  const fromApp = coerceToStringArray(user['app_metadata']?.mba_numbers);
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of [...fromClaim, ...fromApp]) {
+    const mba = typeof raw === 'string' ? raw.trim() : '';
+    if (!mba || seen.has(mba.toLowerCase())) continue;
+    seen.add(mba.toLowerCase());
+    out.push(mba);
   }
-  return [];
+  return out;
 }
 
 /**

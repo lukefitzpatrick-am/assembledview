@@ -5,6 +5,7 @@ import type { User } from "@auth0/nextjs-auth0/types"
 import {
   canAccessPage,
   getUserClientSlugs,
+  getUserMbaNumbers,
   getHighestRole,
   getUserRoles,
   hasRole,
@@ -52,5 +53,17 @@ describe("rbac fail-closed unknown / removed roles", () => {
     assert.deepEqual(getUserRoles(user), [])
     assert.equal(userHasAdminAccess(user), false)
     assert.deepEqual(getUserClientSlugs(user), [])
+  })
+
+  it("reads a client's MBA list from the token claim the login Action sends (C-457)", () => {
+    const user = {
+      sub: "auth0|c",
+      "https://assembledview.com/roles": ["client"],
+      "https://assembledview.com/mba_numbers": ["acme001", " ", "ACME002"],
+    } as unknown as User
+    assert.deepEqual(getUserMbaNumbers(user), ["acme001", "ACME002"])
+    const both = { ...user, app_metadata: { mba_numbers: ["acme001", "acme003"] } } as unknown as User
+    assert.deepEqual(getUserMbaNumbers(both), ["acme001", "ACME002", "acme003"])
+    assert.deepEqual(getUserMbaNumbers({ sub: "x", user_metadata: { mba_numbers: ["evil001"] } } as unknown as User), [])
   })
 })
