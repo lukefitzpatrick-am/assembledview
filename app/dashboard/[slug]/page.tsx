@@ -41,6 +41,13 @@ export default async function ClientDashboard({ params, searchParams }: ClientDa
   }
 
 
+  // Every login has a role; a session with neither is not staff (C-455).
+
+
+  if (role === null) redirect('/unauthorized')
+
+
+
   if (role === 'client') {
     if (userClientSlugs.length === 0) {
       console.error('[dashboard/[slug]] Client user missing client_slug in app_metadata', {

@@ -100,6 +100,12 @@ export async function resolveClientMbaScope(
   const slugs = getUserClientSlugs(user as Parameters<typeof getUserClientSlugs>[0])
   const slug = slugs[0] ?? null
 
+  // A session with neither role is refused outright, even with an MBA list (C-455).
+  if (!isClient) {
+    console.warn("[checkClientMbaAccess] Session with no recognised role", { email })
+    return { ok: false, response: forbiddenResponse() }
+  }
+
   const mbaList = getUserMbaNumbers(user as Parameters<typeof getUserMbaNumbers>[0])
   if (mbaList.length > 0) {
     const normalized = new Set(mbaList.map((mba) => mba.toLowerCase()))
@@ -112,14 +118,6 @@ export async function resolveClientMbaScope(
       slug,
       slugs,
     }
-  }
-
-  // Non-client without mba_numbers: deny (no identifier fallback for staff-shaped sessions).
-  if (!isClient) {
-    console.warn("[checkClientMbaAccess] Non-admin session missing mba_numbers", {
-      email,
-    })
-    return { ok: false, response: forbiddenResponse() }
   }
 
   if (slugs.length === 0) {

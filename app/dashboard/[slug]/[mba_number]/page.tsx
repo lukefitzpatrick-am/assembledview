@@ -322,6 +322,9 @@ export default async function CampaignDetailPage({ params, searchParams }: Campa
   // Log for debugging
 
   // Enforce tenant safety: client users can only access their own slugs
+  // Every login has a role; a session with neither is not staff (C-455).
+  if (role === null) redirect("/unauthorized")
+
   if (role === "client") {
     if (userClientSlugs.length === 0) {
       console.error("[dashboard/[slug]/[mba_number]] Client user missing client_slug in app_metadata", {
