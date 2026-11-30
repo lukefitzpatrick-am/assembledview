@@ -50,7 +50,7 @@ Both run once a day from `/api/cron/relabel-drift` (`15 21 * * *` UTC, 07:15 Mel
 
 ## Screen and routes
 
-- `/data-quality` (`app/data-quality/page.tsx`, `components/dataQuality/DataQualityClient.tsx`). Admin only (the one staff role, and the one unscoped role); a client, or an admin viewing as a client, is sent to `/unauthorized`. In the route manifest, not in the palette or sidebar yet.
+- `/data-quality` (`app/data-quality/page.tsx`, `components/dataQuality/DataQualityClient.tsx`). Admin only (the one staff role, and the one unscoped role); a client, or an admin viewing as a client, is sent to `/unauthorized`. In the sidebar's Work group (before Relabels) and Ctrl K; the sidebar hides it while `data_quality_queue` is off (the switch is browser-visible for that).
 - Filters: owner (all, Mine, unassigned, each person), rule, client, Overdue only. The ops list (`getOpsEmailRecipients`, Luke by default) opens on every owner's overdue items; everyone else opens on their own (Mine). Overdue items come first, oldest first within each group.
 - Each row: plan and client, line, rule and message, owner, days open with Overdue, the fix link, Resolve (asks first in the shared `Dialog`), Dismiss (the shared `Dialog`, reason on the field through `useFieldErrors`). Results go through `announce()`.
 - `GET /api/data-quality` (open items), `PATCH /api/data-quality/[id]` (`{ action: "resolve" }` or `{ action: "dismiss", reason }`). Both `requireRole(["admin"])`, then the switch.

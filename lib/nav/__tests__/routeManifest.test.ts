@@ -150,7 +150,7 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
           "/finance/reports/plan-reconciliation",
         ],
       },
-      { id: "work", label: "Work", paths: ["/tasks", "/client", "/publishers", "/pacing/admin/relabels"] },
+      { id: "work", label: "Work", paths: ["/tasks", "/client", "/publishers", "/data-quality", "/pacing/admin/relabels"] },
       {
         id: "admin",
         label: "Admin",

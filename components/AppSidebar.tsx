@@ -25,6 +25,7 @@ import { useAuthContext } from "@/contexts/AuthContext"
 import { getClientDisplayName, slugifyClientNameForUrl } from "@/lib/clients/slug"
 import { coalescedGetJson } from "@/lib/api/coalescedGetJson"
 import { cn } from "@/lib/utils"
+import { clientFeatureOn } from "@/lib/features/client"
 import {
   buildClientMenuItems,
   clientBottomNavItems,
@@ -185,7 +186,10 @@ export function AppSidebar({
     const groups = getAdminSidebarGroups().map((group) => ({
       ...group,
       items: group.items.filter(
-        (item) => item.path !== "/pacing/admin/relabels" || canSeeRelabelNav(userRoles),
+        (item) =>
+          (item.path !== "/pacing/admin/relabels" || canSeeRelabelNav(userRoles)) &&
+          // The page is not found with the switch off, so no link to it then.
+          (item.path !== "/data-quality" || clientFeatureOn("data_quality_queue")),
       ),
     }))
     // Codex: only with CODEX_V2 on and a role in CODEX_SHADOW_ROLES.

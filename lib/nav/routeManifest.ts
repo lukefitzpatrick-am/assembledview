@@ -139,7 +139,8 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
     // H5 A: day-to-day work tools out of Admin; Admin keeps only admin tools.
     id: "work",
     label: "Work",
-    paths: ["/tasks", "/client", "/publishers", "/pacing/admin/relabels"],
+    // UX1 D4 A: Data quality is the one inbox for delivery that matches no line; Relabels stays last (H5).
+    paths: ["/tasks", "/client", "/publishers", "/data-quality", "/pacing/admin/relabels"],
   },
   {
     id: "admin",
@@ -699,7 +700,9 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     path: "/data-quality",
     label: "Data quality",
     title: "Data quality",
-    inPalette: false,
+    icon: "Shield",
+    inPalette: true,
+    inSidebar: true,
     roles: ["admin"],
     searchTerms: "data quality queue problems owner overdue",
   },
@@ -707,7 +710,7 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     path: "/pacing/admin/unmapped-placements",
     label: "Unmapped CM360",
     title: "Pacing · Unmapped CM360",
-    inPalette: false,
+    inPalette: true,
     roles: ["admin"],
     group: "pacing",
     searchTerms: "unmapped cm360 placements",
