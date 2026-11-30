@@ -44,7 +44,7 @@ export type NoteSummary = {
   editing_name: string | null
 }
 
-export type NoteVersionSummary = { version: number; title: string; saved_by_email: string; saved_by_name: string | null; saved_at: string }
+type NoteVersionSummary = { version: number; title: string; saved_by_email: string; saved_by_name: string | null; saved_at: string }
 
 export type NoteDetail = NoteSummary & {
   /** The version shown (the current one unless another was asked for). */

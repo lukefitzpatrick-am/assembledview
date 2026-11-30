@@ -29,7 +29,7 @@ import type { RosterPerson } from "@/lib/codex/rosterResolve"
 import { nameFor, rosterNameMap, scopeExists, writeTargetNotifications } from "@/lib/codex/scopeRepo"
 import { normaliseEmail } from "@/lib/email/address"
 
-export type ThreadMessage = {
+type ThreadMessage = {
   id: number
   body: string | null
   mentions: CommentMention[]

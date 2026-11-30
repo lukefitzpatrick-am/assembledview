@@ -21,9 +21,9 @@ export function parseScope(kind: unknown, ref: unknown): CodexScope | null {
 // Notes
 // ---------------------------------------------------------------------------
 
-export const NOTE_TITLE_MAX = 200
-export const NOTE_BODY_MAX = 100_000
-export const COMMENT_BODY_MAX = 10_000
+const NOTE_TITLE_MAX = 200
+const NOTE_BODY_MAX = 100_000
+const COMMENT_BODY_MAX = 10_000
 /** How long opening the editor holds the note; typing renews it. */
 export const NOTE_LOCK_MS = 2 * 60 * 1000
 
@@ -125,10 +125,10 @@ export function newlyMentioned(previous: readonly string[], next: readonly strin
 // Decisions
 // ---------------------------------------------------------------------------
 
-export const DECISION_TEXT_MAX = 500
-export const DECISION_RATIONALE_MAX = 4000
-export const DECISION_OPTIONS_MAX = 10
-export const DECISION_OPTION_MAX = 200
+const DECISION_TEXT_MAX = 500
+const DECISION_RATIONALE_MAX = 4000
+const DECISION_OPTIONS_MAX = 10
+const DECISION_OPTION_MAX = 200
 
 export type DecisionInput = {
   question: string

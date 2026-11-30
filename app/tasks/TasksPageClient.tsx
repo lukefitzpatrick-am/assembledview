@@ -49,6 +49,8 @@ const InboxV2Panel = dynamic(() => import("@/components/tasks/InboxV2Panel"), {
 const WorkViewCard = dynamic(() => import("@/components/tasks/WorkViewCard"), { ssr: false })
 /** Microsoft 365 connection and new task from email (phase 2, codex_m365): loaded only with the switch on. */
 const M365Panel = dynamic(() => import("@/components/tasks/M365Panel"), { ssr: false })
+/** Notes, decisions and thread (phase 3, codex_notes): loaded only when shown. */
+const ScopeNotesPanel = dynamic(() => import("@/components/tasks/ScopeNotesPanel"), { ssr: false })
 
 /** Triage tab (roadmap phase 1, codex_triage): loaded only when shown. */
 const TriagePanel = dynamic(() => import("@/components/tasks/TriagePanel"), {
@@ -515,6 +517,8 @@ export function TasksPageClient({
   /** Work view (roadmap phase 1, P1-7): above the list when filtered to one client or MBA. */
   const workViewsOn = clientFeatureOn("codex_work_views")
   const workLinksOn = clientFeatureOn("codex_links")
+  /** Notes, decisions and the thread on the filtered client or MBA (phase 3, codex_notes). */
+  const notesOn = clientFeatureOn("codex_notes")
   const m365On = clientFeatureOn("codex_m365")
   /** The email a new task is being made from (title from its subject; linked once the task is saved). */
   const [emailTask, setEmailTask] = useState<{ id: string; subject: string } | null>(null)
@@ -684,6 +688,15 @@ export function TasksPageClient({
   const [mbaPlans, setMbaPlans] = useState<MbaPlanRow[]>([])
 
   const [clients, setClients] = useState<ClientOption[]>([])
+  /** The client or MBA the list is filtered to, for the work view and phase 3 notes. */
+  const workScope: { kind: "client" | "mba"; ref: string; label: string } | null = (() => {
+    const mba = mbaFilter.trim()
+    if (mba) return { kind: "mba", ref: mba, label: mba }
+    const id = clientId.trim()
+    if (!/^[1-9]\d*$/.test(id)) return null
+    const c = clients.find((x) => String(x.id) === id)
+    return { kind: "client", ref: id, label: (c ? getClientDisplayName(c) : "") || `Client ${id}` }
+  })()
   const [clientsError, setClientsError] = useState<string | null>(null)
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([])
   const [teamLoading, setTeamLoading] = useState(true)
@@ -3048,17 +3061,17 @@ export function TasksPageClient({
 
         <TabsContent value="tasks" className="mt-6 space-y-6">
           <div className="mx-auto max-w-6xl space-y-6">
-          {workViewsOn && mbaFilter.trim() ? (
-            <WorkViewCard kind="mba" refValue={mbaFilter.trim()} label={mbaFilter.trim()} linksOn={workLinksOn} />
-          ) : workViewsOn && /^[1-9]\d*$/.test(clientId.trim()) ? (
-            <WorkViewCard
-              kind="client"
-              refValue={clientId.trim()}
-              label={(() => {
-                const c = clients.find((x) => String(x.id) === clientId.trim())
-                return (c ? getClientDisplayName(c) : "") || `Client ${clientId.trim()}`
-              })()}
-              linksOn={workLinksOn}
+          {workScope && workViewsOn ? (
+            <WorkViewCard kind={workScope.kind} refValue={workScope.ref} label={workScope.label} linksOn={workLinksOn} />
+          ) : null}
+          {workScope && notesOn && user?.email ? (
+            <ScopeNotesPanel
+              kind={workScope.kind}
+              refValue={workScope.ref}
+              label={workScope.label}
+              viewerEmail={user.email}
+              initialNoteId={/^[1-9]\d*$/.test(seededSearchParams.get("note") ?? "") ? Number(seededSearchParams.get("note")) : null}
+              initialThread={seededSearchParams.get("thread") === "1"}
             />
           ) : null}
           <TaskQuickAdd

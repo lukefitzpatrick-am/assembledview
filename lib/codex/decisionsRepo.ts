@@ -37,7 +37,7 @@ export type CodexDecision = {
   created_at: string
 }
 
-export type DecisionFailure = { ok: false; reason: "scope_not_found" | "invalid_plan_version" | "invalid_supersedes" | "already_superseded"; message: string }
+type DecisionFailure = { ok: false; reason: "scope_not_found" | "invalid_plan_version" | "invalid_supersedes" | "already_superseded"; message: string }
 
 const DECISIONS_MAX = 200
 
