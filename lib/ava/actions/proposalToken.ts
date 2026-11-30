@@ -21,7 +21,7 @@ const MAX_ASK_LENGTH = 1_000
 /** A proposal waits 30 minutes for its confirm. */
 export const PROPOSAL_TTL_MS = 30 * 60 * 1000
 
-export type AvaActionName = "codex_task_create"
+export type AvaActionName = "codex_task_create" | "m365_mail_draft"
 
 type ProposalPayload<D> = { v: 1; action: AvaActionName; sub: string; email: string; ask: string | null; iat: number; exp: number; data: D }
 

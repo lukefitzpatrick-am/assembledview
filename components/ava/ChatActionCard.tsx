@@ -5,7 +5,7 @@ import type { AvaActionProposal } from "@/lib/ava/tools/types"
 
 export type ChatActionState = "open" | "working" | "done" | "dismissed"
 
-/** R4: an AVA proposal the person confirms. Nothing happens until Create. */
+/** R4: an AVA proposal the person confirms. Nothing happens until they press the confirm button. */
 export function ChatActionCard({
   proposal,
   state,
@@ -17,24 +17,48 @@ export function ChatActionCard({
   onCreate: () => void
   onDismiss: () => void
 }) {
-  const s = proposal.summary
-  const facts = [s.clientName, s.mbaNumber, s.dueOn ? `due ${s.dueOn}` : null, `for ${s.assigneeEmail}`].filter(Boolean).join(" · ")
+  const isMail = proposal.action === "m365_mail_draft"
+  const copy = isMail
+    ? { kicker: "Email draft (not saved yet)", confirm: "Save draft in Outlook", done: "Saved in your Outlook Drafts.", undone: "Not saved." }
+    : { kicker: "New task (not created yet)", confirm: "Create", done: "Created.", undone: "Not created." }
   return (
     <div className="flex w-full min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-3 py-3 shadow-e1">
-      <p className="text-xs text-muted-foreground">New task (not created yet)</p>
-      <p className="text-sm font-medium text-foreground">{s.title}</p>
-      <p className="text-xs text-muted-foreground">{facts}</p>
+      <p className="text-xs text-muted-foreground">{copy.kicker}</p>
+      {proposal.action === "m365_mail_draft" ? (
+        <>
+          <p className="text-sm font-medium text-foreground">{proposal.summary.subject}</p>
+          <p className="break-words text-xs text-muted-foreground">
+            To {proposal.summary.to.join(", ")}
+            {proposal.summary.cc.length ? ` · Cc ${proposal.summary.cc.join(", ")}` : ""}
+          </p>
+          <p className="whitespace-pre-wrap break-words text-xs text-foreground">{proposal.summary.preview}</p>
+        </>
+      ) : (
+        <>
+          <p className="text-sm font-medium text-foreground">{proposal.summary.title}</p>
+          <p className="text-xs text-muted-foreground">
+            {[
+              proposal.summary.clientName,
+              proposal.summary.mbaNumber,
+              proposal.summary.dueOn ? `due ${proposal.summary.dueOn}` : null,
+              `for ${proposal.summary.assigneeEmail}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </>
+      )}
       {state === "done" ? (
-        <p className="text-xs text-foreground">Created.</p>
+        <p className="text-xs text-foreground">{copy.done}</p>
       ) : state === "dismissed" ? (
-        <p className="text-xs text-muted-foreground">Not created.</p>
+        <p className="text-xs text-muted-foreground">{copy.undone}</p>
       ) : (
         <div className="flex justify-end gap-2">
           <Button type="button" size="sm" variant="ghost" disabled={state === "working"} onClick={onDismiss}>
             Not now
           </Button>
           <Button type="button" size="sm" disabled={state === "working"} onClick={onCreate}>
-            Create
+            {copy.confirm}
           </Button>
         </div>
       )}

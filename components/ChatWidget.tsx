@@ -715,16 +715,22 @@ export function ChatWidget({
         body: JSON.stringify({ token: proposal.token }),
       })
       const body = (await res.json().catch(() => ({}))) as { taskId?: number; href?: string; error?: string; message?: string }
-      if (res.ok && body.href) {
+      if (res.ok) {
         setActionState(messageIdx, "done")
-        appendAssistantNote(`Task created: [${proposal.summary.title}](${body.href})`)
+        appendAssistantNote(
+          proposal.action === "m365_mail_draft"
+            ? body.href
+              ? `Draft saved in Outlook: [${proposal.summary.subject}](${body.href}). Send it from Outlook.`
+              : "Draft saved in your Outlook Drafts. Send it from Outlook."
+            : `Task created: [${proposal.summary.title}](${body.href ?? "/tasks"})`,
+        )
         return
       }
       setActionState(messageIdx, body.error === "already_done" ? "done" : res.status === 409 ? "dismissed" : "open")
-      appendAssistantNote(body.message ?? "The task wasn't created. Try again.")
+      appendAssistantNote(body.message ?? "That didn't go through. Try again.")
     } catch {
       setActionState(messageIdx, "open")
-      appendAssistantNote("The task wasn't created. Try again.")
+      appendAssistantNote("That didn't go through. Try again.")
     }
   }
 

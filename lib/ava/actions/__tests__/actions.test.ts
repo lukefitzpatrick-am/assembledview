@@ -34,6 +34,8 @@ test("proposal token: verifies for its person, refuses others, tampering and age
   assert.deepEqual(verifyProposal(token, { sub: "auth0|sam" }, {}, now), { ok: false, reason: "invalid" })
 })
 
+const REQ = new Request("http://localhost/api/ava/actions/confirm", { method: "POST" })
+
 function deps(over: Partial<ConfirmDeps> = {}) {
   const log: Array<[string, unknown]> = []
   const d: ConfirmDeps = {
@@ -47,6 +49,10 @@ function deps(over: Partial<ConfirmDeps> = {}) {
     finish: async (id, r) => {
       log.push(["finish", r.status])
     },
+    saveDraft: async () => {
+      log.push(["draft", "me"])
+      return { ok: true, id: "AAMk1", webLink: "https://outlook.office.com/x" }
+    },
     createTask: async (_p, actor) => {
       log.push(["create", actor])
       return { ok: true, id: 99 }
@@ -58,39 +64,39 @@ function deps(over: Partial<ConfirmDeps> = {}) {
 
 test("confirm: creates once through the app writer as the confirmer, and logs it", async () => {
   const { d, log } = deps()
-  const out = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "Sam@X.au" }, d)
-  assert.deepEqual(out, { status: 200, body: { ok: true, action: "codex_task_create", taskId: 99, href: "/tasks/99" } })
+  const out = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "Sam@X.au" }, REQ, d)
+  assert.deepEqual(out, { status: 200, body: { ok: true, action: "codex_task_create", href: "/tasks/99" } })
   assert.deepEqual(log, [["claim", "sam@x.au"], ["create", "sam@x.au"], ["finish", "applied"]])
 })
 
 test("confirm: switch off, someone else's token, a replay and a refusal write nothing extra", async () => {
   const off = deps({ switchOn: async () => false })
-  assert.equal((await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, off.d)).status, 404)
+  assert.equal((await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, REQ, off.d)).status, 404)
   assert.deepEqual(off.log, [])
 
   const other = deps()
-  assert.equal((await confirmAvaAction(sign(), { sub: "auth0|kim", email: "k" }, other.d)).status, 403)
+  assert.equal((await confirmAvaAction(sign(), { sub: "auth0|kim", email: "k" }, REQ, other.d)).status, 403)
   assert.deepEqual(other.log, [])
 
   const replay = deps({ claim: async () => null })
-  const again = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, replay.d)
+  const again = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, REQ, replay.d)
   assert.equal(again.status, 409)
   assert.equal(again.body.ok === false && again.body.error, "already_done")
   assert.deepEqual(replay.log, [])
 
   // A retry after a refusal or failure must not say the task exists.
   const retry = deps({ claim: async () => null, claimedStatus: async () => "refused" })
-  const r2 = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, retry.d)
+  const r2 = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, REQ, retry.d)
   assert.equal(r2.body.ok === false && r2.body.error, "not_applied")
   assert.deepEqual(retry.log, [])
 
   const refused = deps({ createTask: async () => ({ ok: false, error: "That client no longer exists." }) })
-  const r = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, refused.d)
+  const r = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, REQ, refused.d)
   assert.equal(r.status, 422)
   assert.deepEqual(refused.log.at(-1), ["finish", "refused"])
 
   const boom = deps({ createTask: async () => { throw new Error("db down") } })
-  await assert.rejects(confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, boom.d))
+  await assert.rejects(confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, REQ, boom.d))
   assert.deepEqual(boom.log.at(-1), ["finish", "failed"])
 })
 
@@ -123,7 +129,7 @@ test("checkTaskFields and pickClient", () => {
 
 test("confirm: a failed log write after the create still reports the task", async () => {
   const { d, log } = deps({ finish: async () => { throw new Error("log down") } })
-  const out = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, d)
+  const out = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, REQ, d)
   assert.equal(out.status, 200)
   assert.deepEqual(log.map(([k]) => k), ["claim", "create"])
 })

@@ -23,10 +23,10 @@ export async function POST(request: NextRequest) {
   if (!sub || !email) return NextResponse.json({ ok: false, error: "no_identity" }, { status: 403 })
   const body = (await request.json().catch(() => null)) as { token?: unknown } | null
   try {
-    const outcome = await confirmAvaAction(body?.token, { sub, email })
+    const outcome = await confirmAvaAction(body?.token, { sub, email }, request)
     return NextResponse.json(outcome.body, { status: outcome.status })
   } catch (error) {
     console.error("[AVA actions] confirm failed", error)
-    return NextResponse.json({ ok: false, error: "failed", message: "The task wasn't created. Try again from Tasks." }, { status: 500 })
+    return NextResponse.json({ ok: false, error: "failed", message: "That didn't go through. Try again." }, { status: 500 })
   }
 }

@@ -101,6 +101,12 @@ export const CODEX_SERVER_WRITERS = [
     why: "a task AVA proposed, created only after the person confirms it (Luke, 30 Nov: R4 and the C-200 exception)",
   },
   {
+    file: "lib/ava/actions/mailDraft.ts",
+    may: { "lib/codex/m365Token.ts": ["getGraphAccessToken"] },
+    callers: { "lib/ava/actions/confirm.ts": ["saveOutlookDraft", "MailDraftResult"] },
+    why: "an Outlook draft AVA proposed, saved in the person's own mailbox with Mail.ReadWrite only after they confirm it; never sends (Luke, 30 Nov: R8 and the named exception)",
+  },
+  {
     file: "app/api/cron/codex-recurring/route.ts",
     may: { "lib/codex/runRecurring.ts": ["runCodexRecurring"] },
     callers: {},

@@ -8,7 +8,7 @@ import { m365SwitchGuard, m365RedirectUri } from "../_gate"
 export const runtime = "nodejs"
 
 /**
- * GET /api/codex/m365/connect[?feature=mail|files] (phase 2, switch
+ * GET /api/codex/m365/connect[?feature=mail|files|mail_drafts] (phase 2, switch
  * codex_m365): starts Microsoft sign-in for the session's person. Asks for
  * the base scopes, the ones already granted and the feature's scope
  * (incremental consent). The state and PKCE verifier go in a sealed
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   const config = codexM365Config()
   if (!config) return jsonError(503, "not_configured", "Microsoft 365 isn't set up for this app yet.")
   const feature = new URL(request.url).searchParams.get("feature")
-  if (feature != null && !isM365Feature(feature)) return jsonError(400, "invalid_feature", "Ask for mail or files.")
+  if (feature != null && !isM365Feature(feature)) return jsonError(400, "invalid_feature", "Ask for mail, files or mail_drafts.")
   try {
     const existing = await readM365Connection(email)
     const scopes = mergeScopes(existing?.scopes ?? [], feature ? [M365_FEATURE_SCOPES[feature]] : [])

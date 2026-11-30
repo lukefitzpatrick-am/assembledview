@@ -624,6 +624,20 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "ava_mail_drafts",
+    label: "Ava: Outlook drafts",
+    description:
+      "Ava can write an email for you to send. Nothing is saved until you press Save draft in Outlook on the card in the chat; the draft then goes to your own Outlook Drafts through your Microsoft 365 connection in Tasks (Mail.ReadWrite), and you send it from Outlook. Ava never sends mail. Never in a chat that read captured text, never on /tasks. Needs Microsoft 365 in Tasks (codex_m365), the Mail.ReadWrite permission on the Entra app, and migration 0131. Off: Ava can't draft emails.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: false,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["codex_m365"],
+    requiresMarker: "0131_ava_action_log",
+  },
+  {
     key: "ava_taint_record",
     label: "Ava: server taint record",
     description:

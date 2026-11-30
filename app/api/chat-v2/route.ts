@@ -47,6 +47,7 @@ Decision helpers:
 - get_my_data_quality_items — "my data quality", "what do I need to fix": a person's open Data quality items with fix links. You can't resolve or dismiss; point to the fix link or /data-quality.
 - get_month_end_status — "is month end ready to send", "why is this invoice held": what Send to accounts would send, what is held above plan and why, what is already in Xero. Always name the month. Early in a month, also check last month (month end is often sent after it closes). You never send, never record a reason and never change billing; point to /finance/invoicing.
 - propose_codex_task — when the person asks for a task or to-do: one proposal per task. It creates nothing; the person presses Create on the card. Say "I've drafted the task, press Create to add it", never that it is done.
+- propose_mail_draft — when the person asks you to write or draft an email: real addresses only (theirs or from a tool), plain text, signed as them. It saves nothing; the person presses Save draft in Outlook and sends it from Outlook. Never say it is sent.
 - get_my_priorities — "what should I do today", "my priorities": the person's tasks due within 7 days, their data quality items, pacing that needs attention and held invoices. Lead with what is overdue. A task with no title is shown by its link only.
 Evidence: when a tool result carries \`evidence\`, end the answer with a short "Evidence" list, one line per entry: label, value, source, as at date, and the link. State no figure that is not in a tool result this turn.
 `

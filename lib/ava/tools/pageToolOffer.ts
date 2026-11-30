@@ -22,7 +22,7 @@ const MBA_DETAIL = /^\/mediaplans\/mba\/[^/]+\/?$/
  * lib/features/server (lib/ava/tools/toolFlags.ts) and passes them in. With
  * none passed (tests, pure callers) the env value is the fallback.
  */
-export type AvaToolFlags = { billingRevisions: boolean; trueUp: boolean; dataQuery?: boolean; sharepoint?: boolean; helpers?: boolean; taskProposals?: boolean }
+export type AvaToolFlags = { billingRevisions: boolean; trueUp: boolean; dataQuery?: boolean; sharepoint?: boolean; helpers?: boolean; taskProposals?: boolean; mailDrafts?: boolean }
 
 function envToolFlags(): AvaToolFlags {
   return {
@@ -32,6 +32,7 @@ function envToolFlags(): AvaToolFlags {
     sharepoint: featureEnvValue("ava_sharepoint"),
     helpers: featureEnvValue("ava_helpers"),
     taskProposals: featureEnvValue("ava_task_proposals"),
+    mailDrafts: featureEnvValue("ava_mail_drafts"),
   }
 }
 
@@ -62,6 +63,9 @@ export const HELPER_TOOLS = new Set(["get_pacing_attention", "get_my_data_qualit
 
 /** propose_codex_task: ava_task_proposals on. A write tag: never tainted, never on an unknown route or /tasks. */
 const TASK_PROPOSAL_TOOLS = new Set(["propose_codex_task"])
+
+/** propose_mail_draft: ava_mail_drafts on (R8). A write tag, like task proposals. */
+const MAIL_DRAFT_TOOLS = new Set(["propose_mail_draft"])
 
 /** Pathname from PageContext.route — string or `{ pathname }`. Empty/absent → undefined. */
 export function pageContextRoutePathname(
@@ -155,7 +159,8 @@ export function avaToolDefinitionsForPage<T extends { name: string }>(
       (flags.dataQuery === true || !DATA_QUERY_TOOLS.has(t.name)) &&
       (flags.sharepoint === true || !SHAREPOINT_TOOLS.has(t.name)) &&
       (flags.helpers === true || !HELPER_TOOLS.has(t.name)) &&
-      (flags.taskProposals === true || !TASK_PROPOSAL_TOOLS.has(t.name)),
+      (flags.taskProposals === true || !TASK_PROPOSAL_TOOLS.has(t.name)) &&
+      (flags.mailDrafts === true || !MAIL_DRAFT_TOOLS.has(t.name)),
   )
   const tagOf = scope.tagOf ?? avaToolTag
   let out = offerForSurface(offered, pageContext)

@@ -78,11 +78,18 @@ export type AvaToolContext = {
 };
 
 /** An AVA proposal the person confirms in the chat card (R4). The token is signed by the app. */
-export type AvaActionProposal = {
-  action: "codex_task_create";
-  summary: { title: string; clientName: string; mbaNumber: string | null; dueOn: string | null; assigneeEmail: string };
-  token: string;
-};
+export type AvaActionProposal =
+  | {
+      action: "codex_task_create";
+      summary: { title: string; clientName: string; mbaNumber: string | null; dueOn: string | null; assigneeEmail: string };
+      token: string;
+    }
+  | {
+      /** R8: an Outlook draft; the person sends it from Outlook. */
+      action: "m365_mail_draft";
+      summary: { to: string[]; cc: string[]; subject: string; preview: string };
+      token: string;
+    };
 
 export type AvaToolResult = {
   content: string;

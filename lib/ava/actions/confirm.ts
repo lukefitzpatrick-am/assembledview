@@ -10,29 +10,44 @@ import { isFeatureOn } from "@/lib/features/server"
 
 import { claimedStatus, claimProposal, finishAction } from "./actionLog"
 import { createTaskFromAvaProposal, type CodexTaskResult } from "./codexTask"
-import type { CodexTaskProposal } from "./types"
-import { verifyProposal, type VerifiedProposal } from "./proposalToken"
+import type { MailDraftResult } from "./mailDraft"
+import type { CodexTaskProposal, MailDraftProposal } from "./types"
+import { verifyProposal, type AvaActionName, type VerifiedProposal } from "./proposalToken"
 
 export type ConfirmOutcome =
-  | { status: 200; body: { ok: true; action: "codex_task_create"; taskId: number; href: string } }
+  | { status: 200; body: { ok: true; action: AvaActionName; href: string | null } }
   | { status: 400 | 403 | 404 | 409 | 410 | 422; body: { ok: false; error: string; message: string } }
 
 export type ConfirmDeps = {
-  switchOn: () => Promise<boolean>
-  verify: (token: unknown, who: { sub: string }) => VerifiedProposal<CodexTaskProposal>
+  switchOn: (action: AvaActionName) => Promise<boolean>
+  verify: (token: unknown, who: { sub: string }) => VerifiedProposal<CodexTaskProposal | MailDraftProposal>
   claim: typeof claimProposal
   claimedStatus: typeof claimedStatus
   finish: typeof finishAction
   createTask: (p: CodexTaskProposal, actorEmail: string) => Promise<CodexTaskResult>
+  saveDraft: (p: MailDraftProposal, request: Request) => Promise<MailDraftResult>
 }
 
+/** Each action has its own switch (R4, R8). */
+const ACTION_SWITCH: Record<AvaActionName, Parameters<typeof isFeatureOn>[0]> = {
+  codex_task_create: "ava_task_proposals",
+  m365_mail_draft: "ava_mail_drafts",
+}
+
+type Applied = { ok: true; resultRef: string; href: string | null } | { ok: false; error: string }
+
 const LIVE: ConfirmDeps = {
-  switchOn: () => isFeatureOn("ava_task_proposals"),
-  verify: (token, who) => verifyProposal<CodexTaskProposal>(token, who),
+  switchOn: (action) => isFeatureOn(ACTION_SWITCH[action]),
+  verify: (token, who) => verifyProposal<CodexTaskProposal | MailDraftProposal>(token, who),
   claim: claimProposal,
   claimedStatus,
   finish: finishAction,
   createTask: createTaskFromAvaProposal,
+  // Lazy: the Graph token module pulls in the Auth0 client.
+  saveDraft: async (p, request) => {
+    const { saveOutlookDraft } = await import("./mailDraft")
+    return saveOutlookDraft(p, request)
+  },
 }
 
 const fail = (status: 400 | 403 | 404 | 409 | 410 | 422, error: string, message: string): ConfirmOutcome => ({
@@ -43,17 +58,20 @@ const fail = (status: 400 | 403 | 404 | 409 | 410 | 422, error: string, message:
 export async function confirmAvaAction(
   token: unknown,
   who: { sub: string; email: string },
+  request: Request,
   deps: ConfirmDeps = LIVE,
 ): Promise<ConfirmOutcome> {
-  if (!(await deps.switchOn())) return fail(404, "off", "Ava task proposals are turned off.")
   const verified = deps.verify(token, { sub: who.sub })
+  // The switch is checked before anything about the token is said.
   if (!verified.ok) {
+    if (!(await deps.switchOn("codex_task_create")) && !(await deps.switchOn("m365_mail_draft"))) return fail(404, "off", "Ava actions are turned off.")
     if (verified.reason === "expired") return fail(410, "expired", "This proposal is more than 30 minutes old. Ask Ava again.")
     if (verified.reason === "not_yours") return fail(403, "not_yours", "This proposal was made for someone else.")
     return fail(400, "invalid", "This proposal can't be read. Ask Ava again.")
   }
   const { payload, hash } = verified
-  if (payload.action !== "codex_task_create") return fail(400, "invalid", "Ava can't do that action.")
+  if (!(payload.action in ACTION_SWITCH)) return fail(400, "invalid", "Ava can't do that action.")
+  if (!(await deps.switchOn(payload.action))) return fail(404, "off", "This Ava action is turned off.")
   const me = who.email.trim().toLowerCase()
   const logId = await deps.claim({
     action: payload.action,
@@ -64,25 +82,32 @@ export async function confirmAvaAction(
     confirmedByEmail: me,
   })
   if (logId == null) {
-    // A proposal applies once. Only a row that created (or is creating) the task means "already created".
+    // A proposal applies once. Only a row that applied (or is applying) means "already done".
     const prior = await deps.claimedStatus(hash)
-    if (prior === "applied" || prior === "applying") return fail(409, "already_done", "This task was already created.")
+    if (prior === "applied" || prior === "applying") return fail(409, "already_done", "This was already done.")
     return fail(409, "not_applied", "This proposal didn't go through, so it can't be used again. Ask Ava again.")
   }
-  let result: CodexTaskResult
+  let applied: Applied
   try {
-    result = await deps.createTask(payload.data, me)
+    applied =
+      payload.action === "m365_mail_draft"
+        ? await deps.saveDraft(payload.data as MailDraftProposal, request).then((r): Applied =>
+            r.ok ? { ok: true, resultRef: `outlook:${r.id}`, href: r.webLink } : r,
+          )
+        : await deps.createTask(payload.data as CodexTaskProposal, me).then((r): Applied =>
+            r.ok ? { ok: true, resultRef: `task:${r.id}`, href: `/tasks/${r.id}` } : r,
+          )
   } catch (err) {
     await deps.finish(logId, { status: "failed", error: err instanceof Error ? err.message : String(err) })
     throw err
   }
-  if (!result.ok) {
-    await deps.finish(logId, { status: "refused", error: result.error })
-    return fail(422, "refused", result.error)
+  if (!applied.ok) {
+    await deps.finish(logId, { status: "refused", error: applied.error })
+    return fail(422, "refused", applied.error)
   }
-  // The task exists now: a failed log write must not report it as not created.
-  await deps.finish(logId, { status: "applied", resultRef: `task:${result.id}` }).catch((err) => {
-    console.error("[ava] action log: task created but the log write failed", { logId, taskId: result.id, err })
+  // The write happened: a failed log write must not report it as not done.
+  await deps.finish(logId, { status: "applied", resultRef: applied.resultRef }).catch((err) => {
+    console.error("[ava] action log: applied but the log write failed", { logId, resultRef: applied.resultRef, err })
   })
-  return { status: 200, body: { ok: true, action: "codex_task_create", taskId: result.id, href: `/tasks/${result.id}` } }
+  return { status: 200, body: { ok: true, action: payload.action, href: applied.href } }
 }

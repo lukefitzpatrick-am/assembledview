@@ -28,7 +28,7 @@ const MIN_MATCH_CHARS = 40
 const MATCH_DAYS = 30
 const KEEP_DAYS = 90
 /** The key for a request that sent no usable chat id. */
-export const NO_CONVERSATION_ID = "none"
+const NO_CONVERSATION_ID = "none"
 
 const keyFor = (conversationId: string) => conversationId || NO_CONVERSATION_ID
 const folded = (text: string) => text.replace(/\s+/g, " ").trim()

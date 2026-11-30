@@ -85,6 +85,7 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   get_my_priorities: { access: "read" },
   // Writes nothing itself, but leads to a write once confirmed: tagged write so taint and /tasks drop it.
   propose_codex_task: { access: "write" },
+  propose_mail_draft: { access: "write" },
 }
 
 /** The registry's tags. Unknown names return undefined (treated as write). */

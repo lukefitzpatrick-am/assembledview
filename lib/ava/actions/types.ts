@@ -7,3 +7,11 @@ export type CodexTaskProposal = {
   dueOn: string | null
   assigneeEmail: string
 }
+
+/** An Outlook draft AVA proposed (R8); signed into the proposal token. The person sends it from Outlook. */
+export type MailDraftProposal = {
+  to: string[]
+  cc: string[]
+  subject: string
+  body: string
+}
