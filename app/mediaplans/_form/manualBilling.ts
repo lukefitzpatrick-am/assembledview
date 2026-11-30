@@ -1,3 +1,4 @@
+import { parseMoney } from "@/lib/money/parse"
 import { applyBillingLineMode } from "@/lib/billing/applyBillingLineMode"
 import type { PrebillScope } from "@/lib/billing/prebillScope"
 import type { BillingLineItem, BillingMonth } from "@/lib/billing/types"
@@ -22,7 +23,7 @@ import { cloneBillingMonths } from "./billingMonths"
  */
 
 const money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" })
-const num = (v: unknown) => parseFloat(String(v ?? "").replace(/[^0-9.-]/g, "")) || 0
+const num = (v: unknown) => parseMoney(v) ?? 0
 
 export type BillingCostKey = "fee" | "adServing" | "production"
 

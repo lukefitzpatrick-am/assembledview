@@ -3,12 +3,15 @@ import type { BillingBurst } from "@/lib/billing/types"
 import type { LineItem } from "@/lib/generateMediaPlan"
 import { PLAN_CHANNEL_KEYS, type PlanChannelKey, type PlanChannelRecord } from "./planChannels"
 
+/** A container's media line rows, as it reports them (shapes differ per channel). */
+type MediaLineRow = Record<string, unknown>
+
 type ChannelData = {
   total: number
   feeTotal: number
   bursts: BillingBurst[]
   items: LineItem[]
-  mediaLineItems: any[]
+  mediaLineItems: MediaLineRow[]
 }
 
 type Setter<T> = (next: SetStateAction<T>) => void
@@ -18,12 +21,12 @@ export type PlanChannel = ChannelData & {
   setFeeTotal: Setter<number>
   setBursts: Setter<BillingBurst[]>
   setItems: Setter<LineItem[]>
-  setMediaLineItems: Setter<any[]>
+  setMediaLineItems: Setter<MediaLineRow[]>
   /** Container callbacks. Each writes and marks only on a change by content. */
   onTotalChange: (totalMedia: number, totalFee: number) => void
   onBurstsChange: (bursts: BillingBurst[]) => void
   onItemsChange: (items: LineItem[]) => void
-  onMediaLineItemsChange: (lineItems: any[]) => void
+  onMediaLineItemsChange: (lineItems: MediaLineRow[]) => void
 }
 
 /** How each page marks the plan when a container reports a change. */
@@ -110,7 +113,7 @@ export function usePlanChannels(marks: PlanChannelMarks): PlanChannelRecord<Plan
             write(key, "items", items)
             marksRef.current.itemsChanged(key)
           },
-          onMediaLineItemsChange: (lineItems: any[]) => {
+          onMediaLineItemsChange: (lineItems: MediaLineRow[]) => {
             const changed = !same(latest.current[key].mediaLineItems, lineItems)
             if (changed) write(key, "mediaLineItems", lineItems)
             marksRef.current.mediaLinesReported(key, changed)

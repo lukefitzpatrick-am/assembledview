@@ -41,7 +41,7 @@ export type PlanPageContext = {
 
 export function buildPlanPageContext(args: {
   mode: "create" | "edit"
-  values: Record<string, any>
+  values: Record<string, unknown>
   clientName: string | undefined
   clientSlug: string | undefined
   /** The page's channel toggles; Fixed Fee is not a channel and is left out. */
@@ -173,7 +173,7 @@ export function buildPlanPageContext(args: {
       clientSlug,
       clientName,
       ...(mode === "edit" ? { mbaNumber } : {}),
-      campaignName: values.mp_campaignname,
+      campaignName: typeof values.mp_campaignname === "string" ? values.mp_campaignname : undefined,
       mediaTypes: enabled.map((medium) => medium.label),
       ...(versionNumber !== undefined ? { versionNumber } : {}),
       ...(enabledMediaTypes.length ? { enabledMediaTypes } : {}),

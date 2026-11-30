@@ -126,11 +126,11 @@ export async function downloadNamingConventions(args: {
           ? "Naming conventions downloaded (AI-cleaned tokens)"
           : "Naming conventions downloaded (auto slugs)",
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Naming download error:", error)
     toast({
       title: "Error",
-      description: error?.message || "Failed to download naming conventions",
+      description: (error instanceof Error && error.message) || "Failed to download naming conventions",
       variant: "destructive",
     })
   } finally {
