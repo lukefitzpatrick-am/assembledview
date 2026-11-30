@@ -35,7 +35,7 @@ type InboxProposalInput = {
   created_at: string
 }
 export type InboxProposalGroupInput = { note_id: number; meeting_title: string | null; proposals: InboxProposalInput[] }
-export type InboxBellInput = { id: number; task_id: number; task_title: string; text: string; created_at: string; read_at: string | null }
+export type InboxBellInput = { id: number; task_id: number; task_title: string; text: string; created_at: string; read_at: string | null; href?: string }
 export type InboxTaskInput = { id: number; title: string; created_at: string; status?: string; mba_number?: string | null }
 
 export const INBOX_KIND_LABEL: Record<InboxEntryKind, string> = {
@@ -78,7 +78,8 @@ export function fromBell(items: readonly InboxBellInput[]): InboxEntry[] {
     title: n.text,
     detail: n.task_title,
     at: n.created_at,
-    href: `/tasks/${n.task_id}`,
+    // Phase 3 note and thread rows carry their own link (no task).
+    href: n.href ?? `/tasks/${n.task_id}`,
     unread: n.read_at == null,
   }))
 }

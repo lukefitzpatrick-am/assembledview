@@ -58,3 +58,8 @@ test("typing in a field, or Enter on a button, link or tab, is never a shortcut"
   assert.equal(isTypingTarget({ tagName: "BODY" }), false)
   assert.equal(isTypingTarget(null), false)
 })
+
+test("a note or thread notification opens where it points, not a task", () => {
+  const [entry] = fromBell([{ id: 6, task_id: 0, task_title: "Brief", text: "Olive mentioned you", created_at: "2026-11-30T00:00:00Z", read_at: null, href: "/tasks?mba=golf025&note=7" }])
+  assert.equal(entry?.href, "/tasks?mba=golf025&note=7")
+})

@@ -23,6 +23,7 @@ import {
   unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core"
+import { mediaPlanVersions } from "./planCore"
 import { publishers } from "./ported"
 
 export type CodexTaskStatus =
@@ -593,10 +594,17 @@ export const codexNotifications = pgTable(
     readAt: timestamp("read_at", { withTimezone: true, mode: "string" }),
     teamsSentAt: timestamp("teams_sent_at", { withTimezone: true, mode: "string" }),
     emailDigestAt: timestamp("email_digest_at", { withTimezone: true, mode: "string" }),
+    /** 0129: a notification about a note or a thread instead of a task (task_id NULL). */
+    targetKind: text("target_kind").$type<"note" | "thread">(),
+    targetRef: text("target_ref"),
   },
   (table) => [
     index("idx_codex_notifications_recipient_read").on(table.recipientEmail, table.readAt),
     index("idx_codex_notifications_task_id").on(table.taskId),
+    check(
+      "codex_notifications_target_check",
+      sql`(${table.targetKind} IS NULL AND ${table.targetRef} IS NULL) OR (${table.targetKind} IN ('note', 'thread') AND ${table.targetRef} IS NOT NULL AND length(${table.targetRef}) BETWEEN 1 AND 100)`,
+    ),
   ],
 )
 
@@ -682,5 +690,156 @@ export const codexM365Connections = pgTable(
       "codex_m365_token_check",
       sql`length(${table.refreshTokenEnc}) BETWEEN 16 AND 16000 AND length(${table.tokenIv}) BETWEEN 8 AND 64`,
     ),
+  ],
+)
+
+/** Codex phase 3 (0129, AUTHOR ONLY): what notes, decisions and threads belong to. */
+export type CodexScopeKind = "client" | "mba"
+
+/**
+ * Codex phase 3 (0129): a note or brief on one client (scope_ref the client
+ * id) or MBA (scope_ref the MBA number, lower case). The body lives in
+ * codex_note_versions. One editor at a time (lock_email, lock_until).
+ * Read only behind the switch codex_notes (marker 0129_codex_notes).
+ */
+export const codexNotes = pgTable(
+  "codex_notes",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    scopeKind: text("scope_kind").$type<CodexScopeKind>().notNull(),
+    scopeRef: text("scope_ref").notNull(),
+    title: text("title").notNull(),
+    ownerEmail: text("owner_email").notNull(),
+    currentVersion: integer("current_version").notNull().default(1),
+    lockEmail: text("lock_email"),
+    lockUntil: timestamp("lock_until", { withTimezone: true, mode: "string" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true, mode: "string" }),
+  },
+  (table) => [
+    check("codex_notes_scope_check", sql`(${table.scopeKind} = 'client' AND ${table.scopeRef} ~ '^[1-9][0-9]{0,18}$') OR (${table.scopeKind} = 'mba' AND ${table.scopeRef} = lower(${table.scopeRef}) AND length(${table.scopeRef}) BETWEEN 1 AND 64)`),
+    check("codex_notes_title_check", sql`length(btrim(${table.title})) BETWEEN 1 AND 200`),
+    check("codex_notes_version_check", sql`${table.currentVersion} >= 1`),
+    check("codex_notes_lock_check", sql`(${table.lockEmail} IS NULL) = (${table.lockUntil} IS NULL)`),
+    index("idx_codex_notes_scope").on(table.scopeKind, table.scopeRef, table.updatedAt.desc()),
+  ],
+)
+
+/** Codex phase 3 (0129): every save of a note. Never updated or deleted (trigger codex_note_versions_no_change). */
+export const codexNoteVersions = pgTable(
+  "codex_note_versions",
+  {
+    noteId: bigint("note_id", { mode: "number" })
+      .notNull()
+      .references(() => codexNotes.id),
+    version: integer("version").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    savedByEmail: text("saved_by_email").notNull(),
+    savedAt: timestamp("saved_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: "codex_note_versions_pkey", columns: [table.noteId, table.version] }),
+    check("codex_note_versions_version_check", sql`${table.version} >= 1`),
+    check("codex_note_versions_title_check", sql`length(btrim(${table.title})) BETWEEN 1 AND 200`),
+    check("codex_note_versions_body_check", sql`length(${table.body}) <= 100000`),
+  ],
+)
+
+/** Codex phase 3 (0129): comments on a note, shaped like task_comments. */
+export const codexNoteComments = pgTable(
+  "codex_note_comments",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    noteId: bigint("note_id", { mode: "number" })
+      .notNull()
+      .references(() => codexNotes.id),
+    body: text("body").notNull(),
+    authorEmail: text("author_email").notNull(),
+    authorName: text("author_name"),
+    mentions: jsonb("mentions").notNull().default(sql`'[]'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("codex_note_comments_body_check", sql`length(btrim(${table.body})) BETWEEN 1 AND 10000`),
+    check("codex_note_comments_mentions_check", sql`jsonb_typeof(${table.mentions}) = 'array'`),
+    index("idx_codex_note_comments_note").on(table.noteId, table.createdAt),
+  ],
+)
+
+/**
+ * Codex phase 3 (0129): a decision on one client or MBA. Never updated or
+ * deleted (trigger codex_decisions_no_change). A later decision supersedes
+ * one through supersedes_id (at most one successor each).
+ */
+export const codexDecisions = pgTable(
+  "codex_decisions",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    scopeKind: text("scope_kind").$type<CodexScopeKind>().notNull(),
+    scopeRef: text("scope_ref").notNull(),
+    question: text("question").notNull(),
+    options: jsonb("options").notNull().default(sql`'[]'::jsonb`),
+    choice: text("choice").notNull(),
+    rationale: text("rationale"),
+    decidedByEmail: text("decided_by_email").notNull(),
+    decidedOn: date("decided_on", { mode: "string" }).notNull(),
+    planVersionId: bigint("plan_version_id", { mode: "number" }).references(() => mediaPlanVersions.id),
+    supersedesId: bigint("supersedes_id", { mode: "number" }),
+    createdByEmail: text("created_by_email").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({ columns: [table.supersedesId], foreignColumns: [table.id], name: "codex_decisions_supersedes_id_fkey" }),
+    check("codex_decisions_scope_check", sql`(${table.scopeKind} = 'client' AND ${table.scopeRef} ~ '^[1-9][0-9]{0,18}$') OR (${table.scopeKind} = 'mba' AND ${table.scopeRef} = lower(${table.scopeRef}) AND length(${table.scopeRef}) BETWEEN 1 AND 64)`),
+    check("codex_decisions_question_check", sql`length(btrim(${table.question})) BETWEEN 1 AND 500`),
+    check("codex_decisions_choice_check", sql`length(btrim(${table.choice})) BETWEEN 1 AND 500`),
+    check("codex_decisions_rationale_check", sql`${table.rationale} IS NULL OR length(${table.rationale}) <= 4000`),
+    check("codex_decisions_options_check", sql`jsonb_typeof(${table.options}) = 'array' AND jsonb_array_length(${table.options}) <= 10`),
+    check("codex_decisions_not_self", sql`${table.supersedesId} IS NULL OR ${table.supersedesId} <> ${table.id}`),
+    unique("codex_decisions_supersedes_unique").on(table.supersedesId),
+    index("idx_codex_decisions_scope").on(table.scopeKind, table.scopeRef, table.decidedOn.desc()),
+  ],
+)
+
+/** Codex phase 3 (0129): the one discussion thread per client or MBA. */
+export const codexThreadMessages = pgTable(
+  "codex_thread_messages",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    scopeKind: text("scope_kind").$type<CodexScopeKind>().notNull(),
+    scopeRef: text("scope_ref").notNull(),
+    body: text("body").notNull(),
+    mentions: jsonb("mentions").notNull().default(sql`'[]'::jsonb`),
+    authorEmail: text("author_email").notNull(),
+    authorName: text("author_name"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    editedAt: timestamp("edited_at", { withTimezone: true, mode: "string" }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true, mode: "string" }),
+  },
+  (table) => [
+    check("codex_thread_messages_scope_check", sql`(${table.scopeKind} = 'client' AND ${table.scopeRef} ~ '^[1-9][0-9]{0,18}$') OR (${table.scopeKind} = 'mba' AND ${table.scopeRef} = lower(${table.scopeRef}) AND length(${table.scopeRef}) BETWEEN 1 AND 64)`),
+    check("codex_thread_messages_body_check", sql`length(btrim(${table.body})) BETWEEN 1 AND 10000`),
+    check("codex_thread_messages_mentions_check", sql`jsonb_typeof(${table.mentions}) = 'array'`),
+    index("idx_codex_thread_messages_scope").on(table.scopeKind, table.scopeRef, table.createdAt.desc()),
+  ],
+)
+
+/** Codex phase 3 (0129): who follows a client or MBA thread. */
+export const codexThreadFollowers = pgTable(
+  "codex_thread_followers",
+  {
+    scopeKind: text("scope_kind").$type<CodexScopeKind>().notNull(),
+    scopeRef: text("scope_ref").notNull(),
+    email: text("email").notNull(),
+    reason: text("reason").$type<"manual" | "posted" | "mentioned" | "unfollowed">().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: "codex_thread_followers_pkey", columns: [table.scopeKind, table.scopeRef, table.email] }),
+    check("codex_thread_followers_scope_check", sql`${table.scopeKind} IN ('client', 'mba')`),
+    check("codex_thread_followers_email_check", sql`${table.email} = lower(${table.email}) AND length(${table.email}) BETWEEN 3 AND 320`),
+    check("codex_thread_followers_reason_check", sql`${table.reason} IN ('manual', 'posted', 'mentioned', 'unfollowed')`),
   ],
 )
