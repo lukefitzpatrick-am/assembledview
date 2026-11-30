@@ -83,7 +83,14 @@ const ensureMasterSchema = z.object({
 })
 
 export const plansSaveBodySchema = z.object({
-  masterId: z.number().int().positive(),
+  /** 0 only with `validateOnly` (create's first save, before a master exists). */
+  masterId: z.number().int().nonnegative(),
+  /**
+   * C-318: run the body refusals (buy type, burst dates, publisher guard,
+   * fixed cost date) and write nothing. Create's first save asks this before
+   * it writes the master, so a server refusal leaves no master behind.
+   */
+  validateOnly: z.literal(true).optional(),
   mbaNumber: z.string().min(1),
   versionNumber: z.number().int().positive(),
   mode: z.enum(["draft", "new_version", "publish"]),

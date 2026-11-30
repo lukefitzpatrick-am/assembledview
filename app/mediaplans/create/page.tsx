@@ -4036,6 +4036,75 @@ function CreateMediaPlan() {
    * refused (the modal and toast already say why); handleSaveAll then stops,
    * so the page stays dirty and on create (C-164). Throws for anything else.
    */
+  /** The version save's body; the first save's dry run sends it too (C-318). */
+  const createSaveRequestBody = (
+    masterId: number,
+    fv: MediaPlanFormValues,
+    mbaNum: string,
+    clientName: string,
+    prepared: NonNullable<ReturnType<typeof buildCreateVersionLines>>,
+  ) => {
+    const { shouldEnableProduction, feeLoadingForSave, modeResolved, lineItemsForSave } = prepared
+    const budgetCents = dollarsToCampaignBudgetCents(fv.mp_campaignbudget)
+    return assemblePlansSaveRequestBody(
+      {
+        masterId,
+        mbaNumber: mbaNum,
+        versionNumber: modeResolved.versionNumber,
+        mode: modeResolved.mode,
+        baseVersionId: draftBaseVersionId,
+        tipVersionIdAtLoad: null,
+        campaignName: fv.mp_campaignname ?? null,
+        campaignStartDate: toDateOnlyString(fv.mp_campaigndates_start),
+        campaignEndDate: toDateOnlyString(fv.mp_campaigndates_end),
+        brand: fv.mp_brand ?? null,
+        clientContact: fv.mp_clientcontact ?? null,
+        poNumber: fv.mp_ponumber ?? null,
+        campaignBudgetCents: budgetCents,
+        fixedFee: Boolean(fv.mp_fixedfee),
+        // Create: first save has no prior table to destroy — authoritative.
+        billingOverrides: { authoritative: true, clearedLineIds: [] },
+        channelFlags: planSaveChannelFlags(fv, shouldEnableProduction),
+        lineItems: lineItemsForSave,
+        // Full MBA only on create: partial MBAs are chosen on edit after the first save.
+        mbaScope: CREATE_PAGE_FULL_MBA_SCOPE,
+        ingestStageId: ingestStageIdRef.current || undefined,
+        ensureMaster: {
+          mbaNumber: mbaNum,
+          mpClientName: clientName,
+          campaignName: fv.mp_campaignname ?? null,
+          campaignStatus: mapCampaignStatusForPersist(fv.mp_campaignstatus),
+          campaignStartDate: toDateOnlyString(fv.mp_campaigndates_start),
+          campaignEndDate: toDateOnlyString(fv.mp_campaigndates_end),
+          campaignBudgetCents: budgetCents,
+          clientId: selectedClientId
+            ? Number(selectedClientId) || null
+            : null,
+        },
+      },
+      {
+        feeLoading: feeLoadingForSave,
+        adservaudio,
+        adservvideo,
+        adservdisplay,
+        adservimp,
+      }
+    )
+  }
+
+  const showCreateSaveRefusal = (result: Parameters<typeof handlePlanSaveRefusal>[0]) =>
+    handlePlanSaveRefusal(result, {
+      mode: "create",
+      updateSaveStatus,
+      setSaveStatus,
+      toast,
+      setStaleCompare: planDraft.setStaleCompare,
+      setMissingBuyTypeLineIds,
+      setMissingBurstDateLineIds,
+      setPublisherGuardBlocked,
+      setPublishCheck,
+    })
+
   const handleSaveMediaPlanVersion = async (
     masterId: number,
   ): Promise<"ok" | "failed"> => {
@@ -4063,67 +4132,13 @@ function CreateMediaPlan() {
       const mbaNum = String(fv.mba_number)
       const prepared = buildCreateVersionLines(fv, mbaNum)
       if (!prepared) return "failed"
-      const { shouldEnableProduction, feeLoadingForSave, snapshots, modeResolved, lineItemsForSave } = prepared
-      const budgetCents = dollarsToCampaignBudgetCents(fv.mp_campaignbudget)
+      const { snapshots, modeResolved } = prepared
       const saveResult = await postPlansSave(
-        assemblePlansSaveRequestBody(
-          {
-            masterId: Number(masterId),
-            mbaNumber: mbaNum,
-            versionNumber: modeResolved.versionNumber,
-            mode: modeResolved.mode,
-            baseVersionId: draftBaseVersionId,
-            tipVersionIdAtLoad: null,
-            campaignName: fv.mp_campaignname ?? null,
-            campaignStartDate: toDateOnlyString(fv.mp_campaigndates_start),
-            campaignEndDate: toDateOnlyString(fv.mp_campaigndates_end),
-            brand: fv.mp_brand ?? null,
-            clientContact: fv.mp_clientcontact ?? null,
-            poNumber: fv.mp_ponumber ?? null,
-            campaignBudgetCents: budgetCents,
-            fixedFee: Boolean(fv.mp_fixedfee),
-            // Create: first save has no prior table to destroy — authoritative.
-            billingOverrides: { authoritative: true, clearedLineIds: [] },
-            channelFlags: planSaveChannelFlags(fv, shouldEnableProduction),
-            lineItems: lineItemsForSave,
-            // Full MBA only on create: partial MBAs are chosen on edit after the first save.
-            mbaScope: CREATE_PAGE_FULL_MBA_SCOPE,
-            ingestStageId: ingestStageIdRef.current || undefined,
-            ensureMaster: {
-              mbaNumber: mbaNum,
-              mpClientName: clientName,
-              campaignName: fv.mp_campaignname ?? null,
-              campaignStatus: mapCampaignStatusForPersist(fv.mp_campaignstatus),
-              campaignStartDate: toDateOnlyString(fv.mp_campaigndates_start),
-              campaignEndDate: toDateOnlyString(fv.mp_campaigndates_end),
-              campaignBudgetCents: budgetCents,
-              clientId: selectedClientId
-                ? Number(selectedClientId) || null
-                : null,
-            },
-          },
-          {
-            feeLoading: feeLoadingForSave,
-            adservaudio,
-            adservvideo,
-            adservdisplay,
-            adservimp,
-          }
-        )
+        createSaveRequestBody(Number(masterId), fv, mbaNum, clientName, prepared),
       )
 
       if (!saveResult.ok) {
-        const refusal = handlePlanSaveRefusal(saveResult, {
-          mode: "create",
-          updateSaveStatus,
-          setSaveStatus,
-          toast,
-          setStaleCompare: planDraft.setStaleCompare,
-          setMissingBuyTypeLineIds,
-          setMissingBurstDateLineIds,
-          setPublisherGuardBlocked,
-          setPublishCheck,
-        })
+        const refusal = showCreateSaveRefusal(saveResult)
         if (refusal === "session_expired") throw new WriteSessionExpiredError()
         return "failed"
       }
@@ -4268,7 +4283,20 @@ const handleSaveAll = async (opts?: {
     if (mediaPlanIdRef.current == null) {
       const fv = form.getValues()
       try {
-        if (!buildCreateVersionLines(fv, String(fv.mba_number ?? ""))) return
+        const mbaNum = String(fv.mba_number ?? "")
+        const prepared = buildCreateVersionLines(fv, mbaNum)
+        if (!prepared) return
+        // The server's refusals too (buy type, burst dates, publisher guard,
+        // fixed cost date): asked with nothing written, before the master.
+        const clientName = String(fv.mp_client_name ?? "").trim()
+        const check = await postPlansSave({
+          ...createSaveRequestBody(0, fv, mbaNum, clientName, prepared),
+          validateOnly: true,
+        })
+        if (!check.ok) {
+          showCreateSaveRefusal(check)
+          return
+        }
       } catch (err: unknown) {
         // As the version save shows a throw from the same build.
         const message = err instanceof Error ? err.message : String(err)
