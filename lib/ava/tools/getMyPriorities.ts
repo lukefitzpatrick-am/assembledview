@@ -54,8 +54,9 @@ export const getMyPrioritiesTool: AvaTool = {
       content: jsonContent({
         tasks: { unavailable: "Not read yet. Your tasks are on /tasks." },
         dataQuality: trim(dataQuality, ["items"]),
-        pacing: trim(pacing, ["behind", "overPacing"]),
-        monthEnd: trim(monthEnd, ["held", "alreadyInXero"]),
+        // Not per person: pacing covers the clients this person can see (or the page's client), month end the whole agency.
+        pacingForYourClients: trim(pacing, ["behind", "overPacing"]),
+        monthEndThisMonthAllClients: trim(monthEnd, ["held", "alreadyInXero"]),
         evidence,
       }),
     }

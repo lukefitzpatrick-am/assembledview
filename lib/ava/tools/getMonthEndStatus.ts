@@ -33,6 +33,7 @@ export function shapeMonthEndStatus(
   filter: MonthEndFilter,
   holdSwitchOn: boolean,
   now: Date,
+  accountsEmailSet = true,
 ) {
   const rows = pack.rows.filter((r) => matches(r, filter))
   const held = pack.held.filter((h) => matches(h, filter))
@@ -52,10 +53,13 @@ export function shapeMonthEndStatus(
     ready: {
       invoices: preview.invoiceCount,
       totalExGst: round2(preview.totalExGst),
-      byType: preview.totalsByType,
+      byType: Object.fromEntries(
+        Object.entries(preview.totalsByType).map(([type, t]) => [type, { count: t.count, total: round2(t.total) }]),
+      ),
       withBlockers: preview.blockers.slice(0, MAX_LIST).map((r) => ({ mba: r.mbaNumber, client: r.clientName, blockers: r.blockers })),
     },
     holdCheck: holdSwitchOn ? "on" : "off: nothing is held above plan",
+    ...(accountsEmailSet ? {} : { sendBlocked: "Send to accounts is not set up on this deployment (no accounts email), so nothing can be sent yet." }),
     held: held.slice(0, MAX_LIST).map((h) => ({
       mba: h.mbaNumber,
       client: h.clientName,
@@ -102,7 +106,8 @@ export const getMonthEndStatusTool: AvaTool = {
       const [loaded, holdSwitchOn] = await Promise.all([loadAccountsPack(month), isFeatureOn("billing_above_plan_hold")])
       if ("ok" in loaded) return { content: `Month end could not load: ${loaded.error}`, isError: true }
       const filter = { mba: asString(args.mba)?.trim().toLowerCase(), client: asString(args.client)?.trim().toLowerCase() }
-      return { content: jsonContent(shapeMonthEndStatus(month, loaded, filter, holdSwitchOn, new Date())) }
+      const accountsEmailSet = Boolean(process.env.ACCOUNTS_NOTIFY_EMAIL?.trim())
+      return { content: jsonContent(shapeMonthEndStatus(month, loaded, filter, holdSwitchOn, new Date(), accountsEmailSet)) }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       return { content: `Failed to load month end: ${message}`, isError: true }

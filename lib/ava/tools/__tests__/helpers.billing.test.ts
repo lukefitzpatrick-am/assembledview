@@ -70,4 +70,6 @@ test("shapeMonthEndStatus: ready totals, holds in dollars, filters, no reason te
   const tea = shapeMonthEndStatus("2026-11", pack, { client: "tea" }, true, now)
   assert.deepEqual([tea.ready.invoices, tea.held.length, tea.alreadyInXero.length], [1, 0, 1])
   assert.match(shapeMonthEndStatus("2026-11", { ...pack, held: [] }, {}, false, now).holdCheck, /off/)
+  assert.equal(all.sendBlocked, undefined)
+  assert.match(String(shapeMonthEndStatus("2026-11", pack, {}, true, now, false).sendBlocked), /not set up/)
 })
