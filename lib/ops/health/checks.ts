@@ -15,6 +15,8 @@ import {
   worstStatus,
 } from "./status"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { loadWebVitalsP75 } from "@/lib/vitals/store.server"
+import { webVitalsCheck } from "@/lib/vitals/summary"
 import { addDaysISO } from "@/lib/dates/civil"
 
 const SEARCH_FACT = "ASSEMBLEDVIEW.MART.SEARCH_PACING_FACT"
@@ -355,14 +357,25 @@ export async function checkXeroStageFailures(
   }
 }
 
+/** D6 A: p75 Web Vitals per page for the last day (lib/vitals). */
+async function checkWebVitals(): Promise<OpsCheckResult> {
+  try {
+    return webVitalsCheck(await loadWebVitalsP75())
+  } catch (err) {
+    console.error("[ops-health] web vitals read failed", err)
+    return { name: "Web Vitals (last day, p75)", status: "amber", detail: "Could not read web_vitals." }
+  }
+}
+
 export async function runOpsHealthChecks(now: Date = new Date()) {
   const asOfDate = getMelbourneTodayISO(now)
 
-  const [platformChecks, methodology, xeroSync, xeroFailures] = await Promise.all([
+  const [platformChecks, methodology, xeroSync, xeroFailures, vitals] = await Promise.all([
     checkWarehouseAndVolume(asOfDate),
     checkPlanningMethodology(),
     checkXeroSyncFreshness(now),
     checkXeroStageFailures(now),
+    checkWebVitals(),
   ])
 
   return {
@@ -374,6 +387,7 @@ export async function runOpsHealthChecks(now: Date = new Date()) {
       methodology,
       xeroSync,
       xeroFailures,
+      vitals,
     ],
   }
 }

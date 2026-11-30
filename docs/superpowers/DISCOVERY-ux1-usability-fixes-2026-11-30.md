@@ -12,13 +12,14 @@ Source: the 29 Nov usability and sync review (https://claude.ai/artifact/ESmjJai
 | 3 | Campaigns rows: the first cell is a real link (Ctrl or middle click opens a new tab); a plain row click follows it. Create campaign buttons are links | none (behaviour fix) |
 | D1 A | Twelve guard and fix switches that were never set are on by default in code, so they go on with the release. The Admin Features page can still turn any one off. List and reasons: project files `usability-review-2026-11-29/D1-switches-never-set-2026-11-30.md`. `publish_validation` and `billed_months_choice` stay off: their descriptions carry a check to do first (S1 SELECT and plan owner fixes; the V48 finance check), which is Luke's call | the twelve, now `defaultOn: true` |
 | 6 (HELP2) | Disabled buttons and menu items show why on screen (`disabledReason`), at 13 places where the reason blocks a task: finance (Edit with no MBA, In Xero Accept, row menus, forecast export and snapshot), ingest (Re-run audit, Load lines), planning audiences, AVA actions, plan draft View changes, the plan Files menu and the expert grid week menu. Two AVA buttons that share one reason show it once. Finance info tips open on click | none |
+| 9 (D6 A, item 21 A) | Web Vitals kept 35 days in a new `web_vitals` table (migration 0129, authored, Luke applies) by route pattern; the daily ops-health email gets a p75 line per page with the worst five. Until 0129 runs the line says so and nothing else changes | none |
 | 4 nav (D4 A) | Data quality in the Work group and Ctrl K; Unmapped CM360 in Ctrl K | the sidebar link follows `data_quality_queue` |
 
 ## Corrections to the review (found while building)
 
 - Item 3: keyboard users could already open a plan from the list (the first cell was a button). What was missing was a link: no new tab, no link semantics.
 - Item 5: most section pages fetch in the browser and show their own `LoadingState`; the root `error.tsx` renders inside the app shell, not over it. Section `loading.tsx`/`error.tsx` would add little. Dropped unless a server-rendered page shows a blank wait.
-- Item 9 / D6 A: a daily Web Vitals summary cannot be built without storing the readings. Vercel keeps runtime logs one day and the app cannot read them back. Needs either a small table (a migration Luke applies) or Vercel Speed Insights. Back to Luke.
+- Item 9 / D6 A: a daily Web Vitals summary cannot be built without storing the readings (Luke chose a table, 30 Nov; built). Vercel keeps runtime logs one day and the app cannot read them back. Needs either a small table (a migration Luke applies) or Vercel Speed Insights. Back to Luke.
 
 ## Held
 
