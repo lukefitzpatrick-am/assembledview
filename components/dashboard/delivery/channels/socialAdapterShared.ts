@@ -1,4 +1,5 @@
 import { channelMediaTypeColour } from "./channelMediaTypeColour"
+import type { SocialPlatform } from "@/lib/pacing/social/types"
 import type { PacingRow as CombinedPacingRow } from "@/lib/snowflake/pacing-service"
 import type { KPITargetsMap } from "@/lib/kpi/deliveryTargets"
 import { normaliseRatioTarget } from "@/lib/kpi/normaliseRatioTarget"
@@ -93,7 +94,7 @@ function cleanLineId(v: unknown): string | null {
   return s
 }
 
-export function socialBreakdownNoun(platform: "meta" | "tiktok" | "reddit"): {
+export function socialBreakdownNoun(platform: SocialPlatform): {
   singular: string
   plural: string
 } {
@@ -149,7 +150,7 @@ export function groupPacingRowsByAdSet(rows: AdSetFactRow[]): EntityBreakdownRow
 
 /** Undefined when every matched row lacks entityId — caller must not pass an empty table. */
 export function socialEntityBreakdownProps(
-  platform: "meta" | "tiktok" | "reddit",
+  platform: SocialPlatform,
   matchedRows: AdSetFactRow[],
   knownPlanLineIds: string[],
 ): LineItemBlockProps["entityBreakdown"] | undefined {
@@ -297,7 +298,7 @@ function buildKpiTiles(input: {
 
 export function buildSocialChannelSectionForPlatform(input: {
   key: ChannelKey
-  platform: "meta" | "tiktok" | "reddit"
+  platform: SocialPlatform
   title: string
   lineItems: SocialLineItem[]
   snowflakeRows: CombinedPacingRow[]
@@ -580,7 +581,9 @@ export function buildSocialChannelSectionForPlatform(input: {
         ? [{ label: "Meta connected", tone: "meta" }]
         : platform === "tiktok"
           ? [{ label: "TikTok connected", tone: "tiktok" }]
-          : [{ label: "Reddit connected", tone: "reddit" }],
+          : platform === "reddit"
+            ? [{ label: "Reddit connected", tone: "reddit" }]
+            : [{ label: "Pinterest connected", tone: "pinterest" }],
     mediaTypeColour,
     aggregate: {
       summaryChips,

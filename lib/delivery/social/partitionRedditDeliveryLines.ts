@@ -18,9 +18,25 @@ export function partitionRedditDeliveryLines(
   items: SocialLineItem[],
   rows: FactRow[],
 ): { live: SocialLineItem[]; awaiting: SocialLineItem[] } {
+  return partitionSocialDeliveryLines(items, rows, "reddit")
+}
+
+/** Pinterest (PIN2): the same rule as Reddit, on channel "pinterest". */
+export function partitionPinterestDeliveryLines(
+  items: SocialLineItem[],
+  rows: FactRow[],
+): { live: SocialLineItem[]; awaiting: SocialLineItem[] } {
+  return partitionSocialDeliveryLines(items, rows, "pinterest")
+}
+
+function partitionSocialDeliveryLines(
+  items: SocialLineItem[],
+  rows: FactRow[],
+  channel: "reddit" | "pinterest",
+): { live: SocialLineItem[]; awaiting: SocialLineItem[] } {
   const idsWithRows = new Set<string>()
   for (const row of rows) {
-    if (String(row.channel ?? "").toLowerCase() !== "reddit") continue
+    if (String(row.channel ?? "").toLowerCase() !== channel) continue
     const id = cleanPacingLineItemId(row.lineItemId)
     if (id) idsWithRows.add(id)
   }

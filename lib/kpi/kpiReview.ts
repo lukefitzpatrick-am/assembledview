@@ -96,7 +96,7 @@ export type KpiReviewGroup = {
 export const VTR_THREE_SECOND_LABEL = "VTR (3-second views)"
 
 /** Families whose VTR is 3-second views ÷ impressions (C1b 22 Oct, Reddit 23 Oct 2026). */
-const THREE_SECOND_VTR_FAMILIES = new Set(["social-meta", "social-tiktok", "social-reddit"])
+const THREE_SECOND_VTR_FAMILIES = new Set(["social-meta", "social-tiktok", "social-reddit", "social-pinterest"])
 
 export function vtrIsThreeSecondViews(family: string): boolean {
   return THREE_SECOND_VTR_FAMILIES.has(family)

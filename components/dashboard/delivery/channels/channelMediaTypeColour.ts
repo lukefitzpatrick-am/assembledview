@@ -8,6 +8,7 @@ export function channelMediaRegistryKey(key: ChannelKey): string {
     case "social-meta":
     case "social-tiktok":
     case "social-reddit":
+    case "social-pinterest":
       return "socialmedia"
     case "search":
       return "search"

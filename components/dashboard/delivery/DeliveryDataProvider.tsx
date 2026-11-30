@@ -16,6 +16,7 @@ type DeliveryDataProviderProps = {
   metaLineItemIds: string[]
   tiktokLineItemIds: string[]
   redditLineItemIds: string[]
+  pinterestLineItemIds: string[]
   progDisplayLineItemIds: string[]
   progVideoLineItemIds: string[]
   progOohLineItemIds: string[]
@@ -88,6 +89,7 @@ export default function DeliveryDataProvider({
   metaLineItemIds,
   tiktokLineItemIds,
   redditLineItemIds,
+  pinterestLineItemIds,
   progDisplayLineItemIds,
   progVideoLineItemIds,
   progOohLineItemIds,
@@ -117,6 +119,7 @@ export default function DeliveryDataProvider({
         ...(metaLineItemIds ?? []),
         ...(tiktokLineItemIds ?? []),
         ...(redditLineItemIds ?? []),
+        ...(pinterestLineItemIds ?? []),
         ...(progDisplayLineItemIds ?? []),
         ...(progVideoLineItemIds ?? []),
         ...(progOohLineItemIds ?? []),
@@ -125,19 +128,20 @@ export default function DeliveryDataProvider({
         .map((id) => cleanId(id))
         .filter(Boolean) as string[]
     )
-  }, [metaLineItemIds, tiktokLineItemIds, redditLineItemIds, progDisplayLineItemIds, progVideoLineItemIds, progOohLineItemIds, directDigitalLineItemIds])
+  }, [metaLineItemIds, tiktokLineItemIds, redditLineItemIds, pinterestLineItemIds, progDisplayLineItemIds, progVideoLineItemIds, progOohLineItemIds, directDigitalLineItemIds])
 
   const allIdsKey = useMemo(() => {
     return [
       `meta:${metaLineItemIds.join(",")}`,
       `tiktok:${tiktokLineItemIds.join(",")}`,
       `reddit:${redditLineItemIds.join(",")}`,
+      `pinterest:${pinterestLineItemIds.join(",")}`,
       `pd:${progDisplayLineItemIds.join(",")}`,
       `pv:${progVideoLineItemIds.join(",")}`,
       `po:${progOohLineItemIds.join(",")}`,
       `dd:${directDigitalLineItemIds.join(",")}`,
     ].join("|")
-  }, [metaLineItemIds, tiktokLineItemIds, redditLineItemIds, progDisplayLineItemIds, progVideoLineItemIds, progOohLineItemIds, directDigitalLineItemIds])
+  }, [metaLineItemIds, tiktokLineItemIds, redditLineItemIds, pinterestLineItemIds, progDisplayLineItemIds, progVideoLineItemIds, progOohLineItemIds, directDigitalLineItemIds])
 
   const normalizedSearchLineItemIds = useMemo(() => {
     const ids = (searchLineItemIds ?? [])
