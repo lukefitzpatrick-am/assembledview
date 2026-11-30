@@ -1,5 +1,6 @@
 import type { Components } from "react-markdown"
 import ReactMarkdown from "react-markdown"
+import { safeHref } from "@/lib/security/safeMarkdown"
 
 import { cn } from "@/lib/utils"
 import {
@@ -23,11 +24,6 @@ const MARKDOWN_ELEMENTS = [
   "pre",
 ] as const
 
-function safeHref(url: string): string {
-  const trimmed = url.trim()
-  if (/^(https?:|mailto:)/i.test(trimmed)) return trimmed
-  return ""
-}
 
 const proseComponents: Components = {
   h1: ({ children }) => (

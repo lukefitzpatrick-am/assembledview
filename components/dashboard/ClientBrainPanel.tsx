@@ -1,6 +1,7 @@
 "use client"
 
 import ReactMarkdown from "react-markdown"
+import { UNTRUSTED_MARKDOWN_PROPS } from "@/lib/security/safeMarkdown"
 import { Brain } from "lucide-react"
 
 import { AvaCreateClientBrainAction } from "@/components/ava/AvaSkillActionSets"
@@ -63,6 +64,8 @@ export function ClientBrainPanel({
       {brain ? (
         <div className="space-y-3 text-sm text-foreground">
           <ReactMarkdown
+            {...UNTRUSTED_MARKDOWN_PROPS}
+            disallowedElements={[...UNTRUSTED_MARKDOWN_PROPS.disallowedElements]}
             components={{
               h1: ({ children }) => (
                 <h3 className="text-base font-semibold text-foreground">{children}</h3>
