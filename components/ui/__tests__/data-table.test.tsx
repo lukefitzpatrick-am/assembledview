@@ -149,3 +149,21 @@ describe("DataTable markup", () => {
     expect(tag).toContain('disabled=""')
   })
 })
+
+describe("DataTable rowHref", () => {
+  it("renders the first cell as a real link to the row's page, once per row", () => {
+    const html = renderToStaticMarkup(
+      <DataTable columns={columns} rows={rows} getRowId={(row) => row.id} rowHref={(row) => `/things/${row.id}`} />,
+    )
+    const tbody = html.slice(html.indexOf("<tbody"), html.indexOf("</tbody>"))
+
+    expect(tbody.match(/<a /g)?.length).toBe(2)
+    expect(tbody).toMatch(/<a data-row-link=""[^>]*href="\/things\/b">Cedar<\/a>/)
+    expect(tbody).not.toContain("<button")
+  })
+
+  it("leaves rows plain with no rowHref", () => {
+    const html = renderToStaticMarkup(<DataTable columns={columns} rows={rows} getRowId={(row) => row.id} />)
+    expect(html.slice(html.indexOf("<tbody"))).not.toContain("<a ")
+  })
+})

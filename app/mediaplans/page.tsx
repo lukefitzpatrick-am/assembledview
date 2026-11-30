@@ -575,13 +575,11 @@ function MediaPlansPageInner() {
               <Download className="mr-2 h-4 w-4" />
               Export CSV
             </Button>
-            <Button
-              type="button"
-              className="h-9 whitespace-nowrap"
-              onClick={() => router.push("/mediaplans/create")}
-            >
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Create campaign
+            <Button asChild className="h-9 whitespace-nowrap">
+              <Link href="/mediaplans/create">
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Create campaign
+              </Link>
             </Button>
           </>
         }
@@ -649,9 +647,11 @@ function MediaPlansPageInner() {
             emptyTitle="No campaigns yet"
             emptyMessage="Create a media plan to get started."
             emptyAction={
-              <Button type="button" onClick={() => router.push("/mediaplans/create")}>
-                <PlusCircle className="mr-2 h-4 w-4" />
-                Create campaign
+              <Button asChild>
+                <Link href="/mediaplans/create">
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  Create campaign
+                </Link>
               </Button>
             }
             filteredEmptyTitle="No campaigns match these filters"
@@ -691,7 +691,7 @@ function MediaPlansPageInner() {
                   columns={tableColumns}
                   rows={visiblePlans}
                   getRowId={(plan) => String(plan.id)}
-                  onRowClick={(plan) => router.push(campaignEditHref(plan))}
+                  rowHref={campaignEditHref}
                 />
               )
             }
