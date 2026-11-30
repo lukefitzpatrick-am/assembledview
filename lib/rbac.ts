@@ -240,7 +240,7 @@ function getUserRolesWithSource(user: User | null | undefined): { roles: UserRol
   // (never elevate to admin via a removed/unknown role).
   const permissionValues = coerceToStringArray((user as Record<string, unknown>).permissions);
   if (permissionValues.length > 0) {
-    const hasAdminPerm = permissionValues.some((p) => p.startsWith('write:users') || p.startsWith('delete:users'));
+    const hasAdminPerm = permissionValues.some((p) => p === 'write:users' || p === 'delete:users');
     if (hasAdminPerm) return { roles: ['admin'], source: 'permissions' };
   }
 

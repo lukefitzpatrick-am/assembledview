@@ -66,4 +66,10 @@ describe("rbac fail-closed unknown / removed roles", () => {
     assert.deepEqual(getUserMbaNumbers(both), ["acme001", "ACME002", "acme003"])
     assert.deepEqual(getUserMbaNumbers({ sub: "x", user_metadata: { mba_numbers: ["evil001"] } } as unknown as User), [])
   })
+  it("infers admin only from the exact user-admin permissions (C-458)", () => {
+    const withPerms = (permissions: string[]) => ({ sub: "auth0|p", permissions }) as unknown as User
+    assert.deepEqual(getUserRoles(withPerms(["write:users"])), ["admin"])
+    assert.deepEqual(getUserRoles(withPerms(["delete:users"])), ["admin"])
+    assert.deepEqual(getUserRoles(withPerms(["write:users_profile", "delete:users_sessions", "read:users"])), [])
+  })
 })
