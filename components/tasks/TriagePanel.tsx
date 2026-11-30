@@ -295,7 +295,7 @@ function TriageMeetingBlock({
 
 type LoadState = { kind: "loading" } | { kind: "ready"; data: TriageData } | { kind: "error"; message: string }
 
-export function TriagePanel({
+function TriagePanel({
   active,
   people,
   onChanged,

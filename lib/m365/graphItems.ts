@@ -13,12 +13,12 @@
  *
  * Errors carry only Microsoft's error code (M365AuthError), never a body.
  */
-import { MS_GRAPH_BASE_URL } from "@/lib/config/endpoints"
+import { MS_GRAPH_BASE_URL, TEAMS_WEB_ORIGIN } from "@/lib/config/endpoints"
 import { M365AuthError } from "@/lib/m365/delegatedAuth"
 import type { GraphTransport, GraphTransportResponse } from "@/lib/m365/graphTransport"
 
-export const MAIL_SEARCH_MAX = 15
-export const MAIL_QUERY_MAX = 120
+const MAIL_SEARCH_MAX = 15
+const MAIL_QUERY_MAX = 120
 
 /** A Graph message id (REST or immutable): base64 characters, as Graph returns them. */
 export const MAIL_ID_RE = /^[A-Za-z0-9+/_=-]{20,512}$/
@@ -151,7 +151,7 @@ export function parseTeamsMessageLink(raw: unknown): string | null {
     if (v && /^[A-Za-z0-9-]{1,64}$/.test(v)) keep.set(key, v)
   }
   const qs = keep.toString()
-  return `https://teams.microsoft.com/l/message/${encodeURIComponent(thread)}/${m[2]}${qs ? `?${qs}` : ""}`
+  return `${TEAMS_WEB_ORIGIN}/l/message/${encodeURIComponent(thread)}/${m[2]}${qs ? `?${qs}` : ""}`
 }
 
 // --- Files ----------------------------------------------------------------

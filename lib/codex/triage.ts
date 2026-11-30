@@ -8,11 +8,11 @@
 import { toMelbourneDateString } from "@/lib/dates/melbourne"
 
 export const TRIAGE_STALE_DAYS_DEFAULT = 30
-export const TRIAGE_STALE_DAYS_MAX = 365
+const TRIAGE_STALE_DAYS_MAX = 365
 /** The read returns at most this many open meeting actions. */
 export const TRIAGE_TASKS_MAX = 1000
 /** Plans suggested per meeting. */
-export const TRIAGE_SUGGESTIONS_MAX = 3
+const TRIAGE_SUGGESTIONS_MAX = 3
 
 export type TriageTask = {
   id: number

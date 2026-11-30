@@ -21,7 +21,7 @@ import { createFetchGraphTransport, type GraphTransport } from "@/lib/m365/graph
 import { openToken, sealToken } from "@/lib/m365/tokenCrypto"
 import { readM365Connection, touchM365Connection, type M365Connection } from "@/lib/codex/m365Repo"
 
-export const ACCESS_TOKEN_SKEW_MS = 60_000
+const ACCESS_TOKEN_SKEW_MS = 60_000
 
 export type GraphTokenResult =
   | { ok: true; accessToken: string; ownerEmail: string; account: string }
@@ -33,7 +33,7 @@ export type GraphTokenResult =
       reason: "not_signed_in" | "not_configured" | "not_connected" | "consent_needed" | "reconnect"
     }
 
-export type M365TokenDeps = {
+type M365TokenDeps = {
   sessionEmail: (request: Request) => Promise<string | null>
   config: () => M365DelegatedConfig | null
   transport: GraphTransport
@@ -46,7 +46,7 @@ export type M365TokenDeps = {
 type Cached = { accessToken: string; expiresAtMs: number }
 
 /** The token service over `deps`. The live one is `getGraphAccessToken` below. */
-export function createGraphTokenService(deps: M365TokenDeps) {
+function createGraphTokenService(deps: M365TokenDeps) {
   const cache = new Map<string, Cached>()
   const keyFor = (owner: string, scopes: readonly string[]) =>
     `${owner}\n${[...scopes].map((s) => s.toLowerCase()).sort().join(" ")}`

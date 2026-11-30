@@ -9,10 +9,10 @@
  * owner from the session.
  */
 
-export const LINK_FROM_KINDS = ["task", "note", "decision", "thread"] as const
+const LINK_FROM_KINDS = ["task", "note", "decision", "thread"] as const
 export type LinkFromKind = (typeof LINK_FROM_KINDS)[number]
 
-export const LINK_TO_KINDS = [
+const LINK_TO_KINDS = [
   "client",
   "mba",
   "line",
@@ -31,11 +31,11 @@ export const LINK_WRITABLE_KINDS = ["client", "mba", "line", "billing", "meeting
 export type LinkWritableKind = (typeof LINK_WRITABLE_KINDS)[number]
 
 /** Microsoft 365 kinds (phase 2, switch codex_m365). Each carries an owner: the session that added it. */
-export const M365_LINK_KINDS = ["m365_mail", "m365_message", "m365_file"] as const
+const M365_LINK_KINDS = ["m365_mail", "m365_message", "m365_file"] as const
 export type M365LinkKind = (typeof M365_LINK_KINDS)[number]
 
 export const LINK_LABEL_MAX = 300
-export const LINK_URL_MAX = 2000
+const LINK_URL_MAX = 2000
 /** One item keeps at most this many links. */
 export const LINKS_PER_ITEM_MAX = 50
 
@@ -65,15 +65,11 @@ const MBA_RE = /^[A-Za-z0-9][A-Za-z0-9._ -]{0,39}$/
 const LINE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/
 const ANGLE_RE = /[<>]/
 
-export function isLinkToKind(value: unknown): value is LinkToKind {
-  return typeof value === "string" && (LINK_TO_KINDS as readonly string[]).includes(value)
-}
-
 export function isM365LinkKind(value: unknown): value is M365LinkKind {
   return typeof value === "string" && (M365_LINK_KINDS as readonly string[]).includes(value)
 }
 
-export function isLinkWritableKind(value: unknown): value is LinkWritableKind {
+function isLinkWritableKind(value: unknown): value is LinkWritableKind {
   return typeof value === "string" && (LINK_WRITABLE_KINDS as readonly string[]).includes(value)
 }
 
@@ -112,7 +108,7 @@ export function parseLinkRef(kind: LinkWritableKind, raw: unknown): string | nul
 }
 
 /** A label: one line, trimmed, capped, no angle brackets. Empty is null. */
-export function parseLinkLabel(raw: unknown): string | null | undefined {
+function parseLinkLabel(raw: unknown): string | null | undefined {
   if (raw == null) return null
   if (typeof raw !== "string") return undefined
   const label = raw.replace(/\s+/g, " ").trim()

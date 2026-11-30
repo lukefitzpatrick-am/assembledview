@@ -158,7 +158,7 @@ export function M365PanelView({
 }
 
 /** The header button and dialog. `onNewTaskFromEmail` opens the new-task form for that email. */
-export function M365Panel({ onNewTaskFromEmail }: { onNewTaskFromEmail: (hit: MailHit) => void }) {
+function M365Panel({ onNewTaskFromEmail }: { onNewTaskFromEmail: (hit: MailHit) => void }) {
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<M365Status | null>(null)

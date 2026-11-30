@@ -20,7 +20,7 @@ export function WorkViewCardView({ view, label, linked }: { view: WorkView; labe
 }
 
 /** Hidden while loading and when the read fails (switch off or unknown MBA). */
-export function WorkViewCard({
+function WorkViewCard({
   kind,
   refValue,
   label,

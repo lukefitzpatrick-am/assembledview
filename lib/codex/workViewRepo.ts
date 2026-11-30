@@ -17,10 +17,10 @@ import type { WorkView } from "@/lib/codex/workView"
 
 const { tasks, clientNotes, mediaPlanMasters } = schema
 
-export const WORK_MEETINGS_MAX = 10
-export const WORK_PLANS_MAX = 10
+const WORK_MEETINGS_MAX = 10
+const WORK_PLANS_MAX = 10
 
-export type { WorkMeeting, WorkPlan, WorkView } from "@/lib/codex/workView"
+export type { WorkView } from "@/lib/codex/workView"
 
 /** Null when the MBA is unknown. `today` is the Sydney civil date (YYYY-MM-DD). */
 export async function readWorkView(

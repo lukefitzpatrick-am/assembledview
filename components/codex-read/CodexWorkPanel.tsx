@@ -13,7 +13,7 @@ import { clientFeatureOn } from "@/lib/features/client"
 import { codexGet } from "@/lib/codex/readFetch"
 import type { WorkLinkedTask, WorkView } from "@/lib/codex/workView"
 
-export function CodexWorkPanel({
+function CodexWorkPanel({
   kind,
   refValue,
   label,

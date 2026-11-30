@@ -5,7 +5,7 @@
  * lib/codex/workViewRepo.ts.
  */
 
-export type WorkMeeting = {
+type WorkMeeting = {
   id: number
   title: string | null
   meeting_date: string | null
@@ -13,7 +13,7 @@ export type WorkMeeting = {
   open_actions: number
 }
 
-export type WorkPlan = {
+type WorkPlan = {
   mba_number: string
   campaign_name: string | null
   start_date: string | null

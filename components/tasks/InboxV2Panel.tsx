@@ -114,7 +114,7 @@ async function getJson<T>(url: string): Promise<T | null> {
   return res.ok ? ((await res.json()) as T) : null
 }
 
-export function InboxV2Panel({ active, onChanged }: { active: boolean; onChanged?: () => void }) {
+function InboxV2Panel({ active, onChanged }: { active: boolean; onChanged?: () => void }) {
   const { toast } = useToast()
   const router = useRouter()
   const bellOn = clientFeatureOn("codex_notifications")

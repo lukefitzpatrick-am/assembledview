@@ -77,7 +77,7 @@ async function visibleLiveTask(database: DbExecutor, taskId: number, viewerEmail
  * The stored ref for a target that exists, else null. MBA numbers match
  * case-insensitively and come back as the master spells them.
  */
-export async function resolveLinkTarget(
+async function resolveLinkTarget(
   database: DbExecutor,
   kind: LinkWritableKind | M365LinkKind,
   ref: string,

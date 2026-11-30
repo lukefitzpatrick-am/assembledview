@@ -26,7 +26,7 @@ export type InboxEntry = {
   status?: string
 }
 
-export type InboxProposalInput = {
+type InboxProposalInput = {
   id: number
   proposed_title: string
   proposed_assignee_email: string | null

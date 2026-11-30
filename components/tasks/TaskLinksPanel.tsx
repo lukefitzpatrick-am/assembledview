@@ -50,7 +50,7 @@ const REF_PLACEHOLDER: Record<AddKind, string> = {
   billing: "Billing record id",
   meeting: "Meeting id",
   task: "Task id",
-  url: "https://…",
+  url: "Web address",
   m365_mail: "Search your email",
   m365_file: "SharePoint or OneDrive file address or sharing link",
   m365_message: "Teams message link (Copy link)",

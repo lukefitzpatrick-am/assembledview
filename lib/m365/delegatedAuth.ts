@@ -17,13 +17,10 @@ type Env = Record<string, string | undefined>
 export type M365DelegatedConfig = { tenantId: string; clientId: string; clientSecret: string }
 
 /** Asked at Connect: who the person is, and a refresh token. */
-export const M365_BASE_SCOPES = ["openid", "profile", "offline_access", "User.Read"] as const
+const M365_BASE_SCOPES = ["openid", "profile", "offline_access", "User.Read"] as const
 /** Asked the first time a feature is used (incremental consent). */
 export const M365_FEATURE_SCOPES = { mail: "Mail.ReadBasic", files: "Files.Read" } as const
 export type M365Feature = keyof typeof M365_FEATURE_SCOPES
-
-/** Where the person removes consent after Disconnect. */
-export const M365_MY_APPS_URL = "https://myapps.microsoft.com"
 
 export function isM365Feature(value: unknown): value is M365Feature {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(M365_FEATURE_SCOPES, value)

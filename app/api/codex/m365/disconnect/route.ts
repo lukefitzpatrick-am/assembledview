@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { deleteM365Connection } from "@/lib/codex/m365Repo"
 import { forgetGraphAccessTokens } from "@/lib/codex/m365Token"
-import { M365_MY_APPS_URL } from "@/lib/m365/delegatedAuth"
+import { M365_MY_APPS_URL } from "@/lib/config/endpoints"
 import { jsonError, requireCodexInternalAccess, sessionEmail } from "../../_shared"
 import { m365SwitchGuard } from "../_gate"
 
