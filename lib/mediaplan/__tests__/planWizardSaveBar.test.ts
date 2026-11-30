@@ -335,12 +335,10 @@ describe("edit page wiring (SF-1)", () => {
   it("bar: flag-on primary is Publish split; Save draft and MBA download stay distinct", () => {
     const bar = sliceBottomBar(readFileSync(EDIT_PAGE, "utf8"))
     assert.match(bar, /PlanWizardBottomBar/)
-    assert.match(bar, /intent: "publish", download: true/)
-    assert.match(bar, /onPublishAndExit/)
+    // S3 A2.5: the publish routes and the explicit Publish rule are `_form/planSaveBarRoutes`.
+    assert.match(bar, /\{\.\.\.planSaveBarRoutes\(handleSaveAll, isPublished\)\}/)
     assert.match(bar, /onSaveDraftAndExit/)
     assert.match(bar, /handleGenerateMBA/)
-    assert.match(bar, /showExplicitPublishButton\(isPublished\)/)
-    assert.match(bar, /SAVE_PUBLISHES_IMMEDIATELY/)
     assert.match(bar, /showPlanDraftSaveButton\(/)
     assert.match(
       bar,
@@ -401,15 +399,14 @@ describe("SM-30: create bar is the edit bar", () => {
     for (const src of [createSrc, editSrc]) {
       const bar = sliceBottomBar(src)
       assert.match(bar, /<PlanWizardBottomBar/)
-      assert.match(bar, /intent: "publish", download: true/)
-      assert.match(bar, /onPublishAndExit/)
+      // S3 A2.5: one set of save routes for both bars.
+      assert.match(bar, /\{\.\.\.planSaveBarRoutes\(handleSaveAll, isPublished\)\}/)
       assert.match(bar, /onSaveDraftAndExit/)
-      assert.match(bar, /showExplicitPublishButton\(/)
       // H3: create shows no Save draft (drafts live in the browser); edit keeps the rule.
       if (src === editSrc) assert.match(bar, /showPlanDraftSaveButton\(/)
       assert.match(bar, /onPublishMba=\{handleGenerateMBA\}/)
       assert.match(bar, /onDraftMba=/)
-      const publish = bar.indexOf("download: true")
+      const publish = bar.indexOf("planSaveBarRoutes(")
       const saveDraft = bar.indexOf("onSaveDraft=")
       const mba = bar.indexOf("onPublishMba=")
       assert.ok(publish >= 0 && saveDraft > publish && mba > saveDraft)

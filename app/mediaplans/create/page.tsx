@@ -232,7 +232,6 @@ import {
 import {
   resolvePostgresSaveMode,
   SAVE_PUBLISHES_IMMEDIATELY,
-  showExplicitPublishButton,
 } from "@/lib/mediaplan/resolvePostgresSaveMode"
 import {
   CREATE_SAVE_DRAFT_DISABLED_REASON,
@@ -386,6 +385,7 @@ import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
 import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
 import { PlanMbaBillingStep } from "@/app/mediaplans/_form/PlanMbaBillingStep"
 import { PlanReviewStep } from "@/app/mediaplans/_form/PlanReviewStep"
+import { planSaveBarRoutes } from "@/app/mediaplans/_form/planSaveBarRoutes"
 import type { SeedLineFeesMediaConfig } from "@/lib/billing/seedLineFees"
 import { clientFeatureOn } from "@/lib/features/client"
 import type { ClientFeeField } from "@/lib/finance/clientFeeChannels"
@@ -5050,28 +5050,12 @@ const handleSaveAll = async (opts?: {
             unallocatedTone:
               budgetRemaining === 0 ? "lime" : budgetRemainingOverspend ? "amber" : "default",
           }}
-          savePublishesImmediately={SAVE_PUBLISHES_IMMEDIATELY}
+          {...planSaveBarRoutes(handleSaveAll, isPublished)}
           isPublished={isPublished}
           primaryLabel={primarySaveLabel}
           isSaving={isWizardSaving}
           saveBarDisabled={saveBarDisabled}
           saveBarTitle={saveBarTitle}
-          onPrimary={() =>
-            void (SAVE_PUBLISHES_IMMEDIATELY
-              ? handleSaveAll({ intent: "publish", download: true })
-              : handleSaveAll())
-          }
-          onPublishAndExit={() =>
-            void handleSaveAll({ intent: "publish", exitAfter: true })
-          }
-          onSaveAndExit={() => void handleSaveAll({ exitAfter: true })}
-          showExplicitPublish={showExplicitPublishButton(isPublished)}
-          onExplicitPublish={() =>
-            void handleSaveAll({ intent: "publish", download: true })
-          }
-          onExplicitPublishAndExit={() =>
-            void handleSaveAll({ intent: "publish", exitAfter: true })
-          }
           // H3 A: create keeps drafts in this browser only (C-118), so no dead Save draft button; the status says where it is.
           showSaveDraft={false}
           onSaveDraft={() =>
