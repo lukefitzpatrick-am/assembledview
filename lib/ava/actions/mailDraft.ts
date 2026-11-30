@@ -7,6 +7,7 @@
  */
 import "server-only"
 
+import { MS_GRAPH_BASE_URL } from "@/lib/config/endpoints"
 import { createFetchGraphTransport, type GraphTransport } from "@/lib/m365/graphTransport"
 
 import type { MailDraftProposal } from "./types"
@@ -55,7 +56,7 @@ export async function saveOutlookDraft(
   if (!token.ok) return { ok: false, error: TOKEN_REFUSAL[token.reason] ?? "Microsoft 365 refused the draft." }
   const res = await (deps.transport ?? createFetchGraphTransport())({
     method: "POST",
-    url: "https://graph.microsoft.com/v1.0/me/messages",
+    url: `${MS_GRAPH_BASE_URL}/me/messages`,
     headers: { Authorization: `Bearer ${token.accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify(graphDraftBody(p)),
   })
