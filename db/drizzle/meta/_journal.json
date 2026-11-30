@@ -241,10 +241,10 @@
       "breakpoints": true
     },
     {
-      "idx": 34,
+      "idx": 40,
       "version": "7",
       "when": 1796079907443,
-      "tag": "0034_deleted_records_archive",
+      "tag": "0040_deleted_records_archive",
       "breakpoints": true
     }
   ]
