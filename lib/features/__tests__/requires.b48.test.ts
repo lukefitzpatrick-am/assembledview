@@ -29,6 +29,7 @@ const BEFORE: Record<string, (on: On) => boolean> = {
   codex_inbox_v2: (r) => r.codex_v2 && r.codex_inbox_v2,
   codex_work_views: (r) => r.codex_v2 && r.codex_work_views,
   codex_m365: (r) => r.codex_v2 && r.codex_links && r.codex_m365,
+  codex_notes: (r) => r.codex_v2 && r.codex_links && r.codex_work_views && r.codex_notes,
   codex_projects: (r) => r.codex_v2 && r.codex_projects,
   codex_contained_writes: (r) => r.codex_v2 && r.codex_contained_writes,
   codex_notifications: (r) => r.codex_v2 && r.codex_projects && r.codex_notifications,

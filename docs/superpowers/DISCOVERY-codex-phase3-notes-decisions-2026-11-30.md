@@ -1,6 +1,6 @@
 # Discovery: Codex phase 3, notes, decisions and client threads
 
-Status: draft, waiting on Luke's answers to P3-D1 to P3-D4 below. No build until he approves.
+Status: approved 30 Nov 2026 (Luke: yes to all recommended, P3-D1 to P3-D4 and the build). Building on `claude/project-thread-8i5mps`. Migration 0129 is authored only until Luke gives a named go for the live run.
 
 Roadmap: https://claude.ai/artifact/Gqq7pRQWyUawSJxe7Cczhp (phase 3 of 5). Phase 2 is built and reviewed: `DISCOVERY-codex-phase2-m365-2026-11-29.md`, branch `claude/project-thread-8i5mps`, commits `123f404..85880c1`. Clean-room as before: no Macro code, text, assets or schema. Everything sits behind a new switch that stays off.
 
@@ -80,3 +80,9 @@ Every route uses `codexFlagGuard`, then `codex_notes`, then `requireCodexInterna
 ## Confidence
 
 85%. It would rise with Luke's answers above and a look at how the team writes briefs today (one real brief or wrap report as a template).
+
+## Build notes
+
+- Every new row is scoped by `scope_kind` (`client` or `mba`) and `scope_ref` (the client id, or the MBA number in lower case), the same pair the work view uses, instead of separate `client_id` and `mba_number` columns. Decisions can sit on a client as well as an MBA.
+- Note versions and decisions are protected by a database trigger as well as the app, so "never edited" holds even for a hand-run SQL update.
+- Thread followers get their own table (`codex_thread_followers`). `codex_notifications` gains `target_kind` and `target_ref` so a mention in a note, a note comment or a thread message can notify without a task.

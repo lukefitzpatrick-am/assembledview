@@ -707,6 +707,20 @@ export const FEATURE_DEFINITIONS = [
     requires: ["codex_v2", "codex_links"],
   },
   {
+    key: "codex_notes",
+    requiresMarker: "0129_codex_notes",
+    label: "Tasks: notes, decisions and client threads",
+    description:
+      "Codex roadmap phase 3: on each client and MBA work view, notes and briefs (markdown with a preview, one editor at a time, every save kept as a version, three templates), decisions (question, options, choice, who, why and when; never edited, a later decision supersedes one) and one discussion thread per client and MBA with @mentions and follow. Needs migration 0129: until it runs this switch reads off and can't be turned on. Needs Tasks (Codex), task links and work views on. Off: no sections and every /api/codex/notes, /api/codex/decisions and /api/codex/threads route is 404.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["codex_v2", "codex_links", "codex_work_views"],
+  },
+  {
     key: "codex_inbox_v2",
     label: "Tasks: For you inbox",
     description:
