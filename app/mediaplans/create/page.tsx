@@ -15,7 +15,7 @@ import {
   type LazyExoticComponent,
   type SetStateAction,
 } from "react"
-import { Controller, useWatch, type Control } from "react-hook-form"
+import { useWatch, type Control } from "react-hook-form"
 import { format } from "date-fns"
 import {
   AlertDialog,
@@ -28,7 +28,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Field } from "@/components/ui/field"
 import { Form, FormField } from "@/components/ui/form"
@@ -37,7 +36,6 @@ import { MultiSelectCombobox, type MultiSelectOption } from "@/components/ui/mul
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ExpertApplyDirtyClearOnSave } from "@/components/mediaplans/ExpertApplyDirtyClearOnSave"
 import { CreateDraftLanding } from "@/components/mediaplans/CreateDraftLanding"
-import { MediaTypeChipRow } from "@/components/mediaplans/MediaTypeChipRow"
 import { PlanWizardBottomBar } from "@/components/mediaplans/PlanWizardBottomBar"
 import { useMediaPlanDirtyController } from "@/lib/mediaplan/useMediaPlanDirtyController"
 import {
@@ -356,7 +354,6 @@ import {
 import { AVA_DOM_ACTIONS } from "@/app/mediaplans/_form/avaDomActions"
 import { downloadDraftDocument } from "@/app/mediaplans/_form/draftDocuments"
 import {
-  getMediaTypeAccentColor,
   MediaContainerSuspenseFallback,
   PLAN_CAMPAIGN_STEPS,
   PlanStepHeading,
@@ -390,6 +387,7 @@ import {
 import { persistPlanKpis, planKpiMediaPairs } from "@/app/mediaplans/_form/planKpis"
 import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlanForm"
 import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
+import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
 import type { SeedLineFeesMediaConfig } from "@/lib/billing/seedLineFees"
 import { clientFeatureOn } from "@/lib/features/client"
 import type { ClientFeeField } from "@/lib/finance/clientFeeChannels"
@@ -5303,57 +5301,7 @@ const handleSaveAll = async (opts?: {
             />
 
             <section id="channel-allocation" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-              <PlanStepHeading step="channel-allocation" description="Select channel families and build the active media line items in one continuous flow." />
-
-              <MediaTypeChipRow
-                chips={selectedChannels.map((channel) => ({
-                  id: channel.name,
-                  label: channel.label,
-                  targetId: `media-section-${channel.name}`,
-                }))}
-              >
-                <div className="grid min-h-0 w-full grid-cols-2 content-start gap-2 md:grid-cols-3">
-                {mediaTypes.filter(medium => medium.name !== "mp_fixedfee").map((medium) => {
-                  const accentColor = getMediaTypeAccentColor(medium.name)
-                  return (
-                    <div key={medium.name} className="flex items-center gap-3 rounded-card border border-border bg-card px-3 py-2 shadow-e0">
-                      <span
-                        className="h-8 w-1.5 shrink-0 rounded-pill"
-                        style={accentColor ? { backgroundColor: accentColor } : undefined}
-                        aria-hidden="true"
-                      />
-                      <Controller
-                        control={form.control}
-                        name={medium.name as keyof MediaPlanFormValues}
-                        render={({ field }) => (
-                          <Field
-                            label={medium.label}
-                            orientation="horizontal"
-                            className="min-w-0 flex-1"
-                          >
-                            {(controlProps) => (
-                              <Switch
-                                {...controlProps}
-                                className="shrink-0"
-                                checked={!!field.value}
-                                onCheckedChange={(checked) => {
-                                  const next = Boolean(checked)
-                                  if (next === Boolean(field.value)) return
-                                  field.onChange(next)
-                                }}
-                                onBlur={field.onBlur}
-                                disabled={field.disabled}
-                                ref={field.ref}
-                              />
-                            )}
-                          </Field>
-                        )}
-                      />
-                    </div>
-                  )
-                })}
-                </div>
-              </MediaTypeChipRow>
+              <PlanChannelPicker form={form} channels={mediaTypes} />
 
             </section>
 
