@@ -3,7 +3,7 @@
  * current text, decisions (question, choice, reason) and thread messages
  * not removed. Every Codex user sees these (no private scope), so no
  * visibility rule applies. No index yet: ILIKE and full text over small
- * tables (the phase 4 index is 0132).
+ * tables. Migration 0133 adds GIN indexes on these exact expressions.
  */
 import "server-only"
 
@@ -22,7 +22,7 @@ function buildScopeSearchSql(q: string, limit: number): SQL {
       SELECT 'note' AS kind, n.id, n.scope_kind, n.scope_ref, n.title, v.body AS text, n.updated_at AS at, (n.title ILIKE ${p}) AS title_hit
         FROM public.codex_notes n
         JOIN public.codex_note_versions v ON v.note_id = n.id AND v.version = n.current_version
-       WHERE n.deleted_at IS NULL AND (n.title ILIKE ${p} OR v.body ILIKE ${p} OR ${fts(sql`n.title || ' ' || v.body`)})
+       WHERE n.deleted_at IS NULL AND (n.title ILIKE ${p} OR v.body ILIKE ${p} OR ${fts(sql`v.title || ' ' || v.body`)})
       UNION ALL
       SELECT 'decision', d.id, d.scope_kind, d.scope_ref, d.question, d.choice || ' ' || coalesce(d.rationale, ''), d.created_at, (d.question ILIKE ${p})
         FROM public.codex_decisions d

@@ -677,3 +677,23 @@ test("codex_notes (Codex phase 3): new switch, default off, no env fallback, nee
   assert.ok((CLIENT_FEATURE_KEYS as readonly string[]).includes("codex_notes"))
   assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
 })
+
+test("Codex phase 4 switches: default off, no env fallback, their requires and marker, browser only where the page needs them", () => {
+  const want: Record<string, { requires: string[]; marker?: string; client: boolean }> = {
+    codex_search_all: { requires: ["codex_v2", "codex_search", "codex_notes"], marker: "0133_codex_phase4", client: false },
+    codex_ava_memory: { requires: ["codex_v2", "codex_notes"], client: false },
+    codex_ava_drafts: { requires: ["codex_v2"], marker: "0133_codex_phase4", client: true },
+    codex_routines: { requires: ["codex_v2", "codex_notes", "codex_notifications"], marker: "0133_codex_phase4", client: true },
+  }
+  for (const [key, w] of Object.entries(want)) {
+    const def = featureDefinition(key)!
+    assert.equal(def.defaultOn, false, key)
+    assert.equal(def.envName, undefined, key)
+    assert.deepEqual(def.requires, w.requires, key)
+    assert.equal(def.requiresMarker, w.marker, key)
+    assert.equal(def.clientVisible, w.client, key)
+    assert.equal((CLIENT_FEATURE_KEYS as readonly string[]).includes(key), w.client, key)
+    assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" }, key)
+  }
+})
+

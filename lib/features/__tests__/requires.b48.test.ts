@@ -30,6 +30,11 @@ const BEFORE: Record<string, (on: On) => boolean> = {
   codex_work_views: (r) => r.codex_v2 && r.codex_work_views,
   codex_m365: (r) => r.codex_v2 && r.codex_links && r.codex_m365,
   codex_notes: (r) => r.codex_v2 && r.codex_links && r.codex_work_views && r.codex_notes,
+  // Codex phase 4 (30 Nov 2026): new switches, born with their requires.
+  codex_search_all: (r) => r.codex_v2 && r.codex_search && r.codex_links && r.codex_work_views && r.codex_notes && r.codex_search_all,
+  codex_ava_memory: (r) => r.codex_v2 && r.codex_links && r.codex_work_views && r.codex_notes && r.codex_ava_memory,
+  codex_ava_drafts: (r) => r.codex_v2 && r.codex_ava_drafts,
+  codex_routines: (r) => r.codex_v2 && r.codex_links && r.codex_work_views && r.codex_notes && r.codex_projects && r.codex_notifications && r.codex_routines,
   codex_projects: (r) => r.codex_v2 && r.codex_projects,
   codex_contained_writes: (r) => r.codex_v2 && r.codex_contained_writes,
   codex_notifications: (r) => r.codex_v2 && r.codex_projects && r.codex_notifications,

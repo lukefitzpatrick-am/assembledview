@@ -595,7 +595,7 @@ export const codexNotifications = pgTable(
     teamsSentAt: timestamp("teams_sent_at", { withTimezone: true, mode: "string" }),
     emailDigestAt: timestamp("email_digest_at", { withTimezone: true, mode: "string" }),
     /** 0129: a notification about a note or a thread instead of a task (task_id NULL). */
-    targetKind: text("target_kind").$type<"note" | "thread">(),
+    targetKind: text("target_kind").$type<"note" | "thread" | "brief">(),
     targetRef: text("target_ref"),
   },
   (table) => [
@@ -603,7 +603,7 @@ export const codexNotifications = pgTable(
     index("idx_codex_notifications_task_id").on(table.taskId),
     check(
       "codex_notifications_target_check",
-      sql`(${table.targetKind} IS NULL AND ${table.targetRef} IS NULL) OR (${table.targetKind} IN ('note', 'thread') AND ${table.targetRef} IS NOT NULL AND length(${table.targetRef}) BETWEEN 1 AND 100)`,
+      sql`(${table.targetKind} IS NULL AND ${table.targetRef} IS NULL) OR (${table.targetKind} IN ('note', 'thread', 'brief') AND ${table.targetRef} IS NOT NULL AND length(${table.targetRef}) BETWEEN 1 AND 100)`,
     ),
   ],
 )
@@ -744,6 +744,8 @@ export const codexNoteVersions = pgTable(
     check("codex_note_versions_version_check", sql`${table.version} >= 1`),
     check("codex_note_versions_title_check", sql`length(btrim(${table.title})) BETWEEN 1 AND 200`),
     check("codex_note_versions_body_check", sql`length(${table.body}) <= 100000`),
+    /** 0133: Codex search (lib/codex/scopeSearch.ts) uses this exact expression. */
+    index("idx_codex_note_versions_fts").using("gin", sql`to_tsvector('english'::regconfig, ${table.title} || ' ' || ${table.body})`),
   ],
 )
 
@@ -800,6 +802,8 @@ export const codexDecisions = pgTable(
     check("codex_decisions_not_self", sql`${table.supersedesId} IS NULL OR ${table.supersedesId} <> ${table.id}`),
     unique("codex_decisions_supersedes_unique").on(table.supersedesId),
     index("idx_codex_decisions_scope").on(table.scopeKind, table.scopeRef, table.decidedOn.desc()),
+    /** 0133: Codex search uses this exact expression. */
+    index("idx_codex_decisions_fts").using("gin", sql`to_tsvector('english'::regconfig, ${table.question} || ' ' || ${table.choice} || ' ' || coalesce(${table.rationale}, ''))`),
   ],
 )
 
@@ -823,6 +827,8 @@ export const codexThreadMessages = pgTable(
     check("codex_thread_messages_body_check", sql`length(btrim(${table.body})) BETWEEN 1 AND 10000`),
     check("codex_thread_messages_mentions_check", sql`jsonb_typeof(${table.mentions}) = 'array'`),
     index("idx_codex_thread_messages_scope").on(table.scopeKind, table.scopeRef, table.createdAt.desc()),
+    /** 0133: Codex search uses this exact expression. */
+    index("idx_codex_thread_messages_fts").using("gin", sql`to_tsvector('english'::regconfig, ${table.body})`),
   ],
 )
 
@@ -841,5 +847,52 @@ export const codexThreadFollowers = pgTable(
     check("codex_thread_followers_scope_check", sql`${table.scopeKind} IN ('client', 'mba')`),
     check("codex_thread_followers_email_check", sql`${table.email} = lower(${table.email}) AND length(${table.email}) BETWEEN 3 AND 320`),
     check("codex_thread_followers_reason_check", sql`${table.reason} IN ('manual', 'posted', 'mentioned', 'unfollowed')`),
+  ],
+)
+
+/**
+ * Codex phase 4 (0133): one row per AVA call made by Codex (an Ask AVA draft
+ * or a Monday brief summary), for the monthly cap. Cost in micro US dollars.
+ */
+export const codexAvaUsage = pgTable(
+  "codex_ava_usage",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    kind: text("kind").$type<"draft" | "brief">().notNull(),
+    actorEmail: text("actor_email"),
+    ref: text("ref").notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
+    cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
+    costMicroUsd: bigint("cost_micro_usd", { mode: "number" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("codex_ava_usage_kind_check", sql`${table.kind} IN ('draft', 'brief')`),
+    check("codex_ava_usage_ref_check", sql`length(${table.ref}) BETWEEN 1 AND 100`),
+    check("codex_ava_usage_cost_check", sql`${table.costMicroUsd} >= 0`),
+    index("idx_codex_ava_usage_created").on(table.createdAt),
+  ],
+)
+
+/** Codex phase 4 (0133): the Monday client brief, one per client per week. */
+export const codexBriefs = pgTable(
+  "codex_briefs",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    scopeKind: text("scope_kind").$type<"client">().notNull(),
+    scopeRef: text("scope_ref").notNull(),
+    weekOf: date("week_of", { mode: "string" }).notNull(),
+    body: text("body").notNull(),
+    summary: text("summary"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("codex_briefs_scope_check", sql`${table.scopeKind} = 'client' AND ${table.scopeRef} ~ '^[1-9][0-9]{0,18}$'`),
+    check("codex_briefs_body_check", sql`length(${table.body}) BETWEEN 1 AND 20000`),
+    check("codex_briefs_summary_check", sql`${table.summary} IS NULL OR length(${table.summary}) <= 2000`),
+    unique("codex_briefs_week_unique").on(table.scopeKind, table.scopeRef, table.weekOf),
   ],
 )
