@@ -202,7 +202,7 @@ export const FEATURE_DEFINITIONS = [
     description:
       "Finance > Publishers > Fixed cost margin reads each line's fixed cost from date (decision FC9, option C). On: a dated line shows \"Fixed cost from [date]\" on the line, the page and the Excel export, and each of its months is a before-the-date leg (actual) or a fixed cost from the date leg. The date's month is split by the FC6 rule: the days before the date carry their actual spend as billed, and the fixed cost leg is the month's billing less that spend, never below 0. Line, month and report totals don't change. Billing, true-up, accruals and Xero never read the date (FC3). Splitting the date's month needs the Snowflake view VW_PLATFORM_SPEND_LINE_DAY (FC9 migration); until it exists, or while the report reads platform spend from the pacing facts (fallback, when VW_PLATFORM_SPEND_LINE_MONTH can't be read), that month shows unsplit with a note. Lines costed from Xero bills show the date only (bills have no day grain). Also needs the fixed cost from a date and fixed-cost report on net media switches. Off: the report is exactly as before.",
     area: "finance",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: false,
     toggleRole: "admin",
     source: "switch",
@@ -215,7 +215,7 @@ export const FEATURE_DEFINITIONS = [
     description:
       "Finance > Publishers > Fixed cost margin (C-185). Today a platform-cost line's month with billing and no platform spend recorded counts as margin of the whole billed amount (100%). On: such a month before the current Melbourne month shows \"Billed, no spend recorded\", its margin is blank, and it is left out of margin totals and margin %. A later month is left out of margin the same way (\"Future month, no spend yet\"). The current month keeps today's rule (month to date, spend still arriving). Lines costed from Xero bills already work this way. This can move the report's margin down: a month billed before its platform spend lands leaves margin until spend is recorded. Billed and cost don't change. Billing, true-up, accruals and Xero never read it. Off: the report is exactly as before.",
     area: "finance",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: false,
     toggleRole: "admin",
     source: "switch",
@@ -302,7 +302,7 @@ export const FEATURE_DEFINITIONS = [
     description:
       "The media plan editor checks the billing schedule it loads for an old line id (pre-May ML code, no code, or the old production id) and the current id of the same line, both with money in the same month, which counts that line twice (decision Q16; hema001 v6 and v7, malay003 v4, malay004 v3 and v4 and BOSS001 v14 on 3 Nov 2026). On: a notice names each line and both amounts, the MBA billing window lists each pair with a \"duplicate of\" chip, the editor logs it to app notifications, and Save is refused until the planner chooses \"Keep the current rows\", which removes the old-id rows from this edit only. Saved data is never changed or deleted; the next save writes a new schedule from the plan lines. Off: no check, as before.",
     area: "planning",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: true,
     toggleRole: "admin",
     source: "switch",
@@ -314,7 +314,7 @@ export const FEATURE_DEFINITIONS = [
     description:
       "The finance side of the duplicate billing row check (MB-37, decision Q16; the editor side is billing_ghost_row_guard). A schedule that holds an old line id (pre-May ML code) and the current id of the same line, both with money in the same month, counts that line twice. On: the billing schedule update (Alter Billing and inline invoice amount edits, PATCH /api/mediaplans/versions/[id]/billing-schedule) is refused with a message naming each line, month and both amounts, and nothing is written; Alter Billing names the pairs and offers \"Keep the current rows\", which removes the old-id rows from that edit (and moves its original total down by the same amount) before Save; an old-id row left with money after its current-id row was zeroed is refused the same way, in Alter Billing and in the update (against the stored schedule), so the line never bills under the old id alone; and the Invoicing page flags each invoice draft that holds a doubled line, naming it, without dropping any row. Saved data is never changed by the check itself. No-code and old production ids are not checked here (the loaded lines are needed to prove them; the editor check does that). Off: as before. Nothing needs to be true first.",
     area: "finance",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: true,
     toggleRole: "admin",
     source: "switch",
@@ -326,7 +326,7 @@ export const FEATURE_DEFINITIONS = [
     description:
       "The media plan create and edit pages (DQ-5, Q33). On: every line with two bursts whose dates overlap (Sydney civil days, both ends inclusive) is listed in the builder issues, one warning per line naming the first overlap, and the save rail says how many lines overlap. Warn only: saving and publishing are never blocked. The card's own overlap banner under the bursts is already on for every channel and does not read this switch. Off: no page warning, as before. Nothing needs to be true first. Live 13 Nov 2026: 19 lines on 12 published plans overlap.",
     area: "planning",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: true,
     toggleRole: "admin",
     source: "switch",
@@ -363,7 +363,7 @@ export const FEATURE_DEFINITIONS = [
     description:
       "The media plan editor's partial MBA (decisions M8, Q11 to Q14). The partial MBA fee follows each line's fee billing months everywhere, switch or not (decision S4). On: when the working billing has no line rows the partial MBA starts from the auto billing months, not the delivery months; and the MBA billing window shows each selected month and line where billing and delivery differ, with a one-line note on the save rail. Client pays for media lines show as expected. Channels added after an old partial MBA was set show as approved. Warn only, never blocks. Off: as before.",
     area: "planning",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: true,
     toggleRole: "admin",
     source: "switch",
@@ -400,7 +400,7 @@ export const FEATURE_DEFINITIONS = [
     description:
       "Search, social, programmatic and integration lines that share a platform and bid strategy keep their own invoice row when their targeting differs (C-446, Luke 29 Nov 2026). On: the finance downloads (Clients billing review Excel and CSV, Send to accounts workbook and CSV, client hub Excel export) add the line's targeting to its description, for example \"Google Ads - AM - Maximize conversions - Pre approved keywords - Men\". Lines with the same targeting still merge, a supplier left with more than one row gets a display-only subtotal row, and invoice totals don't change. Nothing needs to be in place first. Off: those lines merge into one row per platform and bid strategy, as before.",
     area: "finance",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: true,
     toggleRole: "admin",
     source: "switch",
@@ -412,7 +412,7 @@ export const FEATURE_DEFINITIONS = [
     description:
       "A billing amount is worked out from the published plan each time it is read, and a stored copy is used only once the invoice is approved or sent (decision S12). On: the Invoiced vs expected report and Plan reconciliation read a media billing record that is not yet approved, sent to accounts, matched to a Xero invoice or billed at what the plan bills that month now (the To bill figure; nothing when the plan no longer bills the month; Plan reconciliation then shows the To bill figure as finance), not the amount stored when the record was first saved. Approved and sent records, and SOW and retainer records, keep their stored amounts, and nothing stored is changed. Nothing needs to be in place first. Off: both reports read the stored amounts, as before.",
     area: "finance",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: false,
     toggleRole: "admin",
     source: "switch",
@@ -437,7 +437,7 @@ export const FEATURE_DEFINITIONS = [
     description:
       "A media Xero invoice imported with no MBA number counts for no MBA, so per-MBA billed misses it (C-405, Luke 29 Nov 2026: match by client by month). On: such an invoice counts for an MBA when exactly one MBA of the same client has a billing record in the invoice's billing month. None or several: it stays with no MBA (never a guess, never a split). An invoice an app record is matched to is left alone, and nothing is attributed while that client has a record in that month that is sent but not yet matched (it may be the same invoice), so nothing counts twice. Changes billed per MBA in the above-plan hold and Ava's finance summary. Nothing is stored or changed. Off: as before.",
     area: "finance",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: false,
     toggleRole: "admin",
     source: "switch",
@@ -522,7 +522,7 @@ export const FEATURE_DEFINITIONS = [
     description:
       "Hub and campaign strip Delivered: the Direct (fixed-cost) leg left out only programmatic lines, so a fixed-cost social or search line with platform delivery counted its platform spend and its reported spend (BICAU001SM1 and SM2 on 3 Nov 2026). On: the Direct leg also leaves out social and search lines the snapshot already counts; plan-only social lines keep the Direct leg. Off: as before. Independent of the fixed-cost switches (Luke, 3 Nov 2026).",
     area: "reporting",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: false,
     toggleRole: "admin",
     source: "switch",
@@ -850,7 +850,7 @@ export const FEATURE_DEFINITIONS = [
     description:
       "Pacing > Relabels apply and revert (C-180). Every apply and revert already keeps one active LINE_ITEM_LABEL_MAP row per channel and platform id: apply deactivates the key's rows before it inserts, and revert restores the prior row as one new row only when nothing else is active for the key. Both then count the key's active rows in the same transaction. More than one means another change landed at the same moment. On: the apply or revert rolls back and says so (409, \"Reload and try again\"); nothing is written. Off: the count is logged (relabel_label_map_second_active_row) and the write commits, as before. Nothing needs to be true first.",
     area: "planning",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: false,
     toggleRole: "admin",
     source: "switch",
@@ -944,7 +944,7 @@ export const FEATURE_DEFINITIONS = [
     description:
       "C-434. Fireflies matches a meeting title to a client on its full name, MBA identifier, aliases and each name word of 3 or more letters. On: in a client group (same MBA identifier), only the anchor client adds single name words; other members add their full name only, so words such as \"self\", \"run\", \"campaigns\" or \"engineering\" from a sub-client name no longer attribute a meeting. The relabel client alias rule reads the same phrases, so it stops refusing a name over those words too. Changes which meetings the sync attributes by title from then on. Off: every member adds its name words, as before. Nothing needs to be true first.",
     area: "clients",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: false,
     toggleRole: "admin",
     source: "switch",

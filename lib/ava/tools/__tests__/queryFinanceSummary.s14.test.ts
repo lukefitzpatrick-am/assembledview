@@ -63,8 +63,15 @@ const context = {
 
 const priorUrl = process.env.AVA_DATABASE_URL
 process.env.AVA_DATABASE_URL = "postgres://ava-test"
-// Switches read off unless a test turns one on.
-setFeatureRowReaderForTests(async () => new Map())
+// Switches read off unless a test turns one on. C-405 is on by default since
+// UX1 D1, so its off row is explicit.
+const C405_OFF = new Map([
+  [
+    "billed_xero_by_client_month",
+    { key: "billed_xero_by_client_month", enabled: false, updatedAt: null, updatedBy: null, updatedByName: null, note: null },
+  ],
+])
+setFeatureRowReaderForTests(async () => C405_OFF)
 after(() => {
   setFeatureRowReaderForTests(null)
   setAvaDbForTests(null)
@@ -146,6 +153,6 @@ test("C-405: with billed_xero_by_client_month on, billed reads the client-and-mo
     assert.ok(sent.sql.includes(rule.sql))
     assert.match(sent.sql, /WITH finance_billing_records AS \(/)
   } finally {
-    setFeatureRowReaderForTests(async () => new Map())
+    setFeatureRowReaderForTests(async () => C405_OFF)
   }
 })

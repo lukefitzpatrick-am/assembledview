@@ -91,11 +91,11 @@ const month = (lines: FixedCostMarginLine[], m: string) => lines[0]!.months.find
 // The switch
 // ---------------------------------------------------------------------------
 
-test("registry: finance, default off, admin, page switch, no env var", () => {
+test("registry: finance, default on (UX1 D1), admin, page switch, no env var", () => {
   const def = featureDefinition("fixed_cost_margin_no_spend_yet")!
   assert.ok(def)
   assert.equal(def.area, "finance")
-  assert.equal(def.defaultOn, false)
+  assert.equal(def.defaultOn, true)
   assert.equal(def.toggleRole, "admin")
   assert.equal(def.source, "switch")
   assert.equal(def.clientVisible, false)

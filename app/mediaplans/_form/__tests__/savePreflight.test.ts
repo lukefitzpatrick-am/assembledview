@@ -67,10 +67,10 @@ const createOk: CreateSaveChecks = {
   mbaNumberProblem: null,
 }
 
-test("switch billing_ghost_row_guard: planning, admin, default off, browser visible", () => {
+test("switch billing_ghost_row_guard: planning, admin, default on (UX1 D1), browser visible", () => {
   const def = featureDefinition("billing_ghost_row_guard")
   assert.ok(def)
-  assert.equal(def!.defaultOn, false)
+  assert.equal(def!.defaultOn, true)
   assert.equal(def!.clientVisible, true)
   assert.equal(def!.toggleRole, "admin")
   assert.match(def!.description, /Saved data is never changed or deleted/)

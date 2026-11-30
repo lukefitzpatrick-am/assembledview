@@ -189,7 +189,7 @@ Edit chips (`isPartialMBA` / `partialMBASelectedLineItemIds` / `partialMBAMonthY
 
 **B21fix.** A channel the saved selection doesn't list joins the selection with every current line, so a save keeps it (`buildMbaScopeForSaveBody` sends only the selection). The alias pair also needs exactly one loaded line to ask for that number, and that line's own id to carry it (`editorClaimedLineNumber`, `loadedLinesByMedia`, from the containers' `initialLineItems`). Lines added since to an all-selected channel stay out and show in `PartialMbaAddedSinceNotice`. Both notices come from `currentLegacyPartialNotices` (the open result plus the current selection), so ticking a line in clears it.
 
-**Billing basis and guard (M8, switch `partial_mba_billing_guard`, off by default).** On: the partial panel fee follows the fee billing months (`partialFeeFromFeeMonths`), the fallback months are the auto billing months, and `PartialMbaBillingGuardNotice` lists billing against delivery per selected month and line (`lib/mediaplan/partialMbaBillingVsDelivery.ts`) with a sentence on the save rail. Other readers keep the media-share fee (MB-39). Tests: `test:partial-mba`.
+**Billing basis and guard (M8, switch `partial_mba_billing_guard`, on by default).** On: the partial panel fee follows the fee billing months (`partialFeeFromFeeMonths`), the fallback months are the auto billing months, and `PartialMbaBillingGuardNotice` lists billing against delivery per selected month and line (`lib/mediaplan/partialMbaBillingVsDelivery.ts`) with a sentence on the save rail. Other readers keep the media-share fee (MB-39). Tests: `test:partial-mba`.
 
 ## Depends on
 

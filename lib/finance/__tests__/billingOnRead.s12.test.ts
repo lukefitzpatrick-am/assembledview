@@ -30,9 +30,9 @@ test("computed cents per invoice key: integer cents, any case, summed, non-finit
   ])
 })
 
-test("billing_compute_on_read is off by default and needs nothing first", () => {
+test("billing_compute_on_read is on by default (UX1 D1) and needs nothing first", () => {
   const def = featureDefinition("billing_compute_on_read")
-  assert.equal(def?.defaultOn, false)
+  assert.equal(def?.defaultOn, true)
   assert.equal(def?.requires, undefined)
   assert.equal(def?.requiresMarker, undefined)
 })
