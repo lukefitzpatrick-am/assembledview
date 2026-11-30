@@ -13,6 +13,7 @@ import { User, Mail, Shield, Calendar, Globe } from 'lucide-react';
 import { getUserDisplayName, getUserInitials, getUserRoles } from '@/lib/rbac';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { formatDateShort } from '@/lib/format/date';
 
 export default function ProfilePage() {
   const { user, isLoading, error } = useUser();
@@ -52,7 +53,7 @@ export default function ProfilePage() {
   const displayName = getUserDisplayName(user);
   const initials = getUserInitials(user);
   const userRoles = getUserRoles(user);
-  const createdAt = user.updated_at ? new Date(user.updated_at).toLocaleDateString() : 'Unknown';
+  const createdAt = user.updated_at ? formatDateShort(user.updated_at) : 'Unknown';
 
   return (
     <PageShell width="reading">

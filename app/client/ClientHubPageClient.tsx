@@ -17,6 +17,7 @@ import { Edit, Search, Users } from "lucide-react"
 import { matchTextAny } from "@/lib/search/matchText"
 import { WebSearchListBadge } from "@/components/dashboard/WebSearchHubLink"
 import type { WebReportAdminStatus } from "@/lib/webReport/admin/status"
+import { formatMoney } from "@/lib/format/money"
 
 type ClientSortKey = "clientName" | "liveCampaigns" | "totalSpend"
 
@@ -160,7 +161,7 @@ export function ClientHubPageClient({
                         </TableCell>
                         <TableCell className="text-right tabular-nums font-medium">{row.liveCampaigns}</TableCell>
                         <TableCell className="text-right tabular-nums font-medium">
-                          ${row.totalSpend.toLocaleString()}
+                          {formatMoney(row.totalSpend)}
                         </TableCell>
                         <TableCell>
                           <Button variant="outline" size="sm" asChild className="whitespace-nowrap">

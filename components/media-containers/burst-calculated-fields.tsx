@@ -45,7 +45,7 @@ type CpcFamilyProps<T extends FieldValues> = {
 }
 
 function displayCalculated(calculatedValue: string | number): string {
-  return Number(calculatedValue).toLocaleString(undefined, { maximumFractionDigits: 0 })
+  return Number(calculatedValue).toLocaleString("en-AU", { maximumFractionDigits: 0 })
 }
 
 function titleForVariant(variant: CpcFamilyVariant, buyType: string): string {
@@ -465,7 +465,7 @@ export function TelevisionBurstTarpsField<T extends FieldValues>({
         <Input
           type="text"
           className="w-full min-w-[8rem] h-10 text-sm"
-          value={displayNumeric.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+          value={displayNumeric.toLocaleString("en-AU", { maximumFractionDigits: 0 })}
           readOnly
         />
       </FormControl>

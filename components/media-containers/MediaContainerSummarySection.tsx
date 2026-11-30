@@ -114,7 +114,7 @@ export default function MediaContainerSummarySection({
               <span className="text-sm font-semibold block">{formatAUD(line.totalCost)}</span>
               <span className="text-[11px] text-muted-foreground block truncate">
                 {formatAUD(line.media)} media · {formatAUD(line.fee)} fee ·{" "}
-                {line.deliverables.toLocaleString(undefined, { maximumFractionDigits: 0 })}{" "}
+                {line.deliverables.toLocaleString("en-AU", { maximumFractionDigits: 0 })}{" "}
                 {(deliverablesLabelFor?.(line.buyType) ?? "deliverables").toLowerCase()}
               </span>
             </div>
@@ -221,7 +221,7 @@ export default function MediaContainerSummarySection({
                   <div className="w-32 text-right tabular-nums shrink-0">
                     <span className="text-sm font-semibold block">{formatAUD(group.total)}</span>
                     <span className="text-[11px] text-muted-foreground">
-                      {(share * 100).toLocaleString(undefined, { maximumFractionDigits: 1 })}%
+                      {(share * 100).toLocaleString("en-AU", { maximumFractionDigits: 1 })}%
                     </span>
                   </div>
                 </div>

@@ -92,7 +92,7 @@ function formatCreatedAt(createdAt: number): string {
   if (!createdAt) return "—"
   const date = new Date(createdAt)
   if (Number.isNaN(date.getTime())) return "—"
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString("en-AU", {
     year: "numeric",
     month: "short",
     day: "numeric",

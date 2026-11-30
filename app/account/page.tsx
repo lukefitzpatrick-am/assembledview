@@ -30,6 +30,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getRouteByExactPath } from "@/lib/nav/routeManifest"
 import { resolvePublicOrigin } from "@/lib/config/endpoints"
 import { getUserDisplayName, getUserInitials, getUserRoles } from "@/lib/rbac"
+import { formatDateShort } from "@/lib/format/date"
 
 const notificationRows = [
   {
@@ -125,7 +126,7 @@ export default function AccountPage() {
   const userRoles = getUserRoles(user)
   const primaryRole = userRoles[0] ?? "No role"
   const isAdmin = userRoles.includes("admin")
-  const createdAt = user.updated_at ? new Date(user.updated_at).toLocaleDateString() : "Unknown"
+  const createdAt = user.updated_at ? formatDateShort(user.updated_at) : "Unknown"
 
   const handlePasswordChange = () => {
     window.open(

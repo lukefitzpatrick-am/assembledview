@@ -4386,7 +4386,7 @@ export function ExpertGrid<TRow extends ExpertScheduleRowCommon>({
                             >
                               {qtySum === 0
                                 ? "—"
-                                : qtySum.toLocaleString(undefined, {
+                                : qtySum.toLocaleString("en-AU", {
                                     maximumFractionDigits: 2,
                                   })}
                             </div>
@@ -5702,7 +5702,7 @@ export function ExpertGrid<TRow extends ExpertScheduleRowCommon>({
                         <div className="flex h-full items-center justify-end">
                           {containerTotals.sumQty === 0
                             ? "—"
-                            : containerTotals.sumQty.toLocaleString(undefined, {
+                            : containerTotals.sumQty.toLocaleString("en-AU", {
                                 maximumFractionDigits: 2,
                               })}
                         </div>
@@ -5760,7 +5760,7 @@ export function ExpertGrid<TRow extends ExpertScheduleRowCommon>({
               <span className="inline-flex items-baseline gap-2 rounded-full border border-border/70 bg-background/80 px-3 py-1 text-xs shadow-sm">
                 <span className="text-muted-foreground">Total Deliverables</span>
                 <span className="font-semibold tabular-nums text-foreground">
-                  {containerTotals.sumQty.toLocaleString(undefined, {
+                  {containerTotals.sumQty.toLocaleString("en-AU", {
                     maximumFractionDigits: 2,
                   })}
                 </span>

@@ -5,6 +5,7 @@ import * as RechartsPrimitive from "recharts"
 
 import { chartContainerRechartsClassNames } from "@/lib/charts/theme"
 import { cn } from "@/lib/utils"
+import { formatNumberAU } from "@/lib/format/chartFormat"
 
 /** shadcn `ChartTooltipContent` shell (kept local; chart tooltips also use `UnifiedTooltip` in feature charts). */
 const CHART_TOOLTIP_CONTENT_CLASS =
@@ -259,7 +260,7 @@ const ChartTooltipContent = React.forwardRef<
                     </span>
                   ) : item.value != null && item.value !== "" ? (
                     <span className="font-mono font-medium tabular-nums text-foreground">
-                      {item.value.toLocaleString()}
+                      {typeof item.value === "number" ? formatNumberAU(item.value) : item.value}
                     </span>
                   ) : null}
                 </div>

@@ -433,6 +433,7 @@ pct === 100 → fee = 0 (division guard)
 - Screen reader messages go through `announce()` (`components/ui/announcer.tsx`): one polite and one assertive live region, mounted once by `ClientLayout`. A second `Announcer` renders nothing. Each call is read once; the same words said again are read again. The regions carry the `aria-live` attribute so a modal window (which hides the page with `aria-hidden`) leaves them readable. Toasts announce themselves and are for action results only.
 - In-app help (switch `in_app_help`) has one content source, `lib/help/topics.ts`: page topics keyed by `routeManifest` path, inline tips keyed by a typed id. A `?` help tip is a click toggletip (`HelpTip`), never a hover-only tooltip. Topics on `/dashboard/*` and `/knowledge/*` are written for clients.
 - (Full normative doc: `docs/design-refresh/SYSTEM_RULES.md`.)
+- Numbers and dates never follow the browser locale: use `lib/format` (`formatNumberAU`, `formatDateShort`, `formatMoney`) or pass `"en-AU"`. `lib/format/__tests__/noBrowserLocale.ux2.test.ts` fails on a bare `toLocaleString()`.
 
 ## Site Watch (Roz)
 

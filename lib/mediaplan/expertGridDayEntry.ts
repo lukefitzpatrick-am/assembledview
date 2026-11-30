@@ -82,7 +82,7 @@ export function budgetCellDisplay(
   if (!Number.isFinite(qty) || qty === 0) return ""
   const cost = expertCellBudget(buyType, unitRate, qty, fees.budgetIncludesFees, fees.feePct)
   if (!Number.isFinite(cost) || cost === 0) return ""
-  return (Math.round(cost * 100) / 100).toLocaleString(undefined, {
+  return (Math.round(cost * 100) / 100).toLocaleString("en-AU", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   })

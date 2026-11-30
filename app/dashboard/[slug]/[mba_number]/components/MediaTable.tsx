@@ -17,6 +17,7 @@ import { EmptyState } from '@/components/ui/states'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { matchText } from '@/lib/search/matchText'
 import { isFixedCostBuyTypeText } from '@/components/dashboard/delivery/shared/clientLineLabels'
+import { formatNumberAU } from "@/lib/format/chartFormat"
 
 interface MediaTableProps {
   lineItems: Record<string, NormalisedLineItem[]>
@@ -345,7 +346,7 @@ export default function MediaTable({ lineItems }: MediaTableProps) {
                           <TableCell>
                             {formatDate(group.groupStartDate)} - {formatDate(group.groupEndDate)}
                           </TableCell>
-                          <TableCell className="num">{group.totalDeliverables.toLocaleString()}</TableCell>
+                          <TableCell className="num">{formatNumberAU(group.totalDeliverables)}</TableCell>
                           <TableCell className="num font-medium">{formatCurrency(group.totalMedia)}</TableCell>
                           <TableCell>
                             <Badge variant="secondary">{group.bursts.length} {group.bursts.length === 1 ? 'burst' : 'bursts'}</Badge>
@@ -385,7 +386,7 @@ export default function MediaTable({ lineItems }: MediaTableProps) {
                                 </div>
                               </TableCell>
                               <TableCell className="num text-sm">
-                                {(burst.deliverables ?? 0).toLocaleString()}
+                                {formatNumberAU(burst.deliverables ?? 0)}
                               </TableCell>
                               <TableCell className="num text-sm font-medium">
                                 {formatCurrency(burstDeliverablesAmount)}

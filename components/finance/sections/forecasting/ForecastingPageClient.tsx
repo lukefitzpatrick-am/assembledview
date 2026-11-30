@@ -70,6 +70,7 @@ import {
   forecastLoadResultDisposition,
   shouldAutoReloadForecast,
 } from "@/lib/finance/forecast/loadForecastGuards"
+import { formatNumberAU } from "@/lib/format/chartFormat"
 
 const money = (n: number) =>
   formatCurrencyFull(n, {
@@ -922,7 +923,7 @@ export default function ForecastingPageClient() {
                 </p>
                 <p>
                   <span className="font-medium text-foreground">Line rows:</span>{" "}
-                  <span className="num">{snapshotBanner.line_count.toLocaleString()}</span> (month-normalized)
+                  <span className="num">{formatNumberAU(snapshotBanner.line_count)}</span> (month-normalized)
                 </p>
                 {snapshotBanner.persisted ? (
                   <p className="text-muted-foreground">

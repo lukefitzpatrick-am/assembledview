@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import type { ClientHubSummary } from '@/lib/types/dashboard'
 import { WebSearchListBadge } from '@/components/dashboard/WebSearchHubLink'
 import type { WebReportAdminStatus } from '@/lib/webReport/admin/status'
+import { formatMoney } from "@/lib/format/money"
 
 function clientInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)
@@ -58,7 +59,7 @@ export function ClientHubCard({
           </div>
           <div className="flex justify-between gap-2 text-sm">
             <span className="text-muted-foreground">FY spend</span>
-            <span className="num font-semibold">${row.totalSpend.toLocaleString()}</span>
+            <span className="num font-semibold">{formatMoney(row.totalSpend)}</span>
           </div>
           <WebSearchListBadge slug={row.slug} status={webStatus} />
         </CardContent>
