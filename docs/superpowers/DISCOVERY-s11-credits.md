@@ -1,6 +1,6 @@
 # S11 Adjust with a credit (C-321, C-163, S14 Q2)
 
-Status: BUILT behind `billing_credits` (off), 30 Nov 2026, after Luke accepted every recommended answer below. Turn on only after Andrew's team confirms answers 3 and 5. Built as option B; what was built differs from the sketch below in one way: the `credit` choice carries exactly as keep and credits only what open months can't absorb, from the invoiced months it corrects, so the plan schedule's invoiced month shows what the client pays after the credit. No migration.
+Status: BUILT behind `billing_credits` (off), 30 Nov 2026, after Luke accepted every recommended answer below. Luke confirmed answers 3 and 5 himself on 1 Dec 2026 (month raised; the app stays ex-GST for everything); turn on after his smoke. Built as option B; what was built differs from the sketch below in one way: the `credit` choice carries exactly as keep and credits only what open months can't absorb, from the invoiced months it corrects, so the plan schedule's invoiced month shows what the client pays after the credit. No migration.
 
 ## The problem in plain words
 
