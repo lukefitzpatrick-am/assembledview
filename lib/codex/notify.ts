@@ -39,7 +39,7 @@ import { SYSTEM_ACTORS } from "@/lib/codex/systemActors"
 import { loadAccessIdentity } from "@/lib/codex/taskVisibility"
 import { normaliseEmail } from "@/lib/email/address"
 
-const { codexNotifications, codexActivity, taskFollowers, codexProjects, codexProjectMembers } = schema
+const { codexActivity, taskFollowers, codexProjects, codexProjectMembers } = schema
 
 // ---------------------------------------------------------------------------
 // Task facts
@@ -235,10 +235,13 @@ export async function writeNotifications(database: DbExecutor, event: NotifyEven
         `)
       )
       if (told.length > 0) continue
-      const [row] = await database
-        .insert(codexNotifications)
-        .values({ recipientEmail: r.email, kind: r.kind, taskId: task.id, actorEmail: actor })
-        .returning({ id: codexNotifications.id })
+      // Raw SQL with named columns: the Drizzle mirror also has target_kind and target_ref (0129), which may not be live yet.
+      const [row] = executeRows(
+        await database.execute(sql`
+          INSERT INTO public.codex_notifications (recipient_email, kind, task_id, actor_email)
+          VALUES (${r.email}, ${r.kind}, ${task.id}::bigint, ${actor}) RETURNING id
+        `)
+      )
       await database.insert(codexActivity).values({
         entityType: "task_reminder",
         entityId: task.id,
@@ -262,7 +265,10 @@ export async function writeNotifications(database: DbExecutor, event: NotifyEven
       )
       written += rows.length
     } else {
-      await database.insert(codexNotifications).values({ recipientEmail: r.email, kind: r.kind, taskId: task.id, actorEmail: actor })
+      await database.execute(sql`
+        INSERT INTO public.codex_notifications (recipient_email, kind, task_id, actor_email)
+        VALUES (${r.email}, ${r.kind}, ${task.id}::bigint, ${actor})
+      `)
       written += 1
     }
   }
