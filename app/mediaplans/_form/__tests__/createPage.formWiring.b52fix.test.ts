@@ -7,7 +7,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { callText, entries, OVER_BUDGET, pageSource } from "./pageWiringSource"
+import { callText, count, entries, OVER_BUDGET, pageSource } from "./pageWiringSource"
 
 const page = pageSource("app/mediaplans/create/page.tsx")
 const save = page.slice(page.indexOf("const handleSaveAll = async"), page.indexOf("\n};\n", page.indexOf("const handleSaveAll = async")))
@@ -94,4 +94,11 @@ test("B58fix R2: Publish and leave in the unsaved changes window is disabled whi
   const dialog = page.slice(start, page.indexOf("/>", start))
   assert.match(dialog, /saveDisabled=\{saveBlockedByClientsError \|\| datesOutOfOrder \|\| mbaNumberLoading\}/)
   assert.match(dialog, /: datesOutOfOrder\n\s+\? END_BEFORE_START_MESSAGE\n/)
+})
+
+test("S3 A1 (C-354): the form comes from usePlanForm, and Save shows the header messages before the preflight", () => {
+  assert.equal(count(page, 'usePlanForm("create")'), 1)
+  assert.equal(count(page, "useForm<"), 0)
+  const header = save.indexOf("void showHeaderIssues()")
+  assert.ok(header > 0 && header < save.indexOf("const saveStop = planSavePreflight("))
 })

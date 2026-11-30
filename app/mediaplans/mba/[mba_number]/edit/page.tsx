@@ -15,9 +15,7 @@ import {
   type SetStateAction,
 } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { Controller, useForm, useWatch } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import * as z from "zod"
+import { Controller, useWatch } from "react-hook-form"
 import { format } from "date-fns"
 import { CampaignStatusControl } from "@/components/campaign/CampaignStatusControl"
 import { Button } from "@/components/ui/button"
@@ -39,7 +37,6 @@ import {
   isCampaignBudgetOverspend,
 } from "@/lib/mediaplan/campaignBudgetRemaining"
 import { LazyMountWhenVisible } from "@/components/media-containers/LazyMountWhenVisible"
-import { defaultCampaignDateRange } from "@/lib/mediaplan/campaignDatePresets"
 import { Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { CampaignExportsSection } from "@/components/dashboard/CampaignExportsSection"
@@ -114,6 +111,7 @@ import {
   removedLineChannels,
 } from "@/app/mediaplans/_form/savePlanResponse"
 import { persistPlanKpis } from "@/app/mediaplans/_form/planKpis"
+import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlanForm"
 import { SavingModal, type SaveStatusItem } from "@/components/ui/saving-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { MediaPlanLoadModal } from "@/components/mediaplans/MediaPlanLoadModal"
@@ -253,7 +251,6 @@ import {
 } from "@/lib/mediaplan/missingBurstDatesGate"
 import {
   END_BEFORE_START_MESSAGE,
-  campaignDateOrderSuperRefine,
   lineGroupsHaveEndBeforeStart,
 } from "@/lib/mediaplan/dateOrder"
 import { useCampaignDateOrderError } from "@/lib/mediaplan/useCampaignDateOrderError"
@@ -718,11 +715,6 @@ const MEDIA_TYPE_KEYS = [
 
 type MediaTypeKey = typeof MEDIA_TYPE_KEYS[number];
 
-// Create a type for the media fields
-type MediaFields = {
-  [K in MediaTypeKey]: boolean;
-};
-
 // Create a type for the form field names
 type FormFieldName = keyof MediaPlanFormValues;
 
@@ -742,44 +734,7 @@ type PageContext = {
   pageText?: { title?: string; headings?: string[]; breadcrumbs?: string[] };
 };
 
-const mediaPlanSchema = z.object({
-  mp_clientname: z.string().min(1, "Client name is required"),
-  mp_campaignstatus: z.string().min(1, "Campaign status is required"),
-  mp_campaignname: z.string().min(1, "Campaign name is required"),
-  mp_campaigndates_start: z.date(),
-  mp_campaigndates_end: z.date(),
-  mp_brand: z.string(),
-  mp_clientcontact: z.string().min(1, "Client contact is required"),
-  mp_ponumber: z.string(),
-  mp_campaignbudget: z.number(),
-  mbaidentifier: z.string(),
-  mbanumber: z.string(),
-  mp_plannumber: z.string(),
-  // Media types
-  ...Object.fromEntries(
-    MEDIA_TYPE_KEYS.map(key => [key, z.boolean()])
-  ) as { [K in MediaTypeKey]: z.ZodBoolean },
-  /**
-   * mp_fixedfee — Client billed on fixed-fee structure (server field `fixed_fee`).
-   * The client pays a fixed amount regardless of actual media costs.
-   * Affects pacing display rules in delivery/cost reporting.
-   * Independent of mp_production.
-   */
-  mp_fixedfee: z.boolean(),
-  lineItems: z.array(
-    z.object({
-      bursts: z.array(
-        z.object({
-          startDate: z.string(),
-          endDate: z.string(),
-          budget: z.string(),
-        })
-      ),
-    })
-  ),
-}).superRefine(campaignDateOrderSuperRefine)
-
-type MediaPlanFormValues = z.infer<typeof mediaPlanSchema>
+type MediaPlanFormValues = PlanFormValues
 
 /** Client fee fields come from CLIENT_FEE_CHANNELS (B22); applyClientFees reads them. */
 interface Client extends Partial<Record<ClientFeeField, number | null>> {
@@ -1649,28 +1604,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     runWithGateClosed,
   } = dirty
 
-  const form = useForm<MediaPlanFormValues>({
-    resolver: zodResolver(mediaPlanSchema),
-    defaultValues: {
-      mp_clientname: "",
-      mp_campaignstatus: "",
-      mp_campaignname: "",
-      mp_campaigndates_start: defaultCampaignDateRange().start,
-      mp_campaigndates_end: defaultCampaignDateRange().end,
-      mp_brand: "",
-      mp_clientcontact: "",
-      mp_ponumber: "",
-      mp_campaignbudget: 0,
-      mbaidentifier: "",
-      mbanumber: "",
-      mp_plannumber: "",
-      ...Object.fromEntries(
-        MEDIA_TYPE_KEYS.map(key => [key, false])
-      ) as MediaFields,
-      mp_fixedfee: false,
-      lineItems: [],
-    },
-  })
+  const { form, showHeaderIssues } = usePlanForm("edit")
 
   const [clientBootstrapDone, setClientBootstrapDone] = useState(false)
 
@@ -1733,7 +1667,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   }, [form, markUnsavedChanges])
 
   // --- KPI: watch form client name, load client KPIs when it changes (Stage 2) ---
-  const kpiClientNameWatch = useWatch({ control: form.control, name: "mp_clientname" })
+  const kpiClientNameWatch = useWatch({ control: form.control, name: "mp_client_name" })
   useEffect(() => {
     if (!kpiClientNameWatch) return
     getClientKPIs(kpiClientNameWatch)
@@ -1795,7 +1729,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     if (kpiRebuildTimerRef.current) clearTimeout(kpiRebuildTimerRef.current)
     kpiRebuildTimerRef.current = setTimeout(() => {
       const fv = form.getValues()
-      if (!fv.mp_clientname) return
+      if (!fv.mp_client_name) return
 
       if (editLineItemCount === 0) {
         setKpiRows([])
@@ -1825,8 +1759,8 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           influencers: { media: channels.influencers.mediaLineItems, export: channels.influencers.items },
           production: { media: channels.production.mediaLineItems, export: channels.production.items },
         }),
-        clientName: fv.mp_clientname,
-        mbaNumber: fv.mbanumber ?? mbaNumber ?? "",
+        clientName: fv.mp_client_name,
+        mbaNumber: fv.mba_number ?? mbaNumber ?? "",
         versionNumber:
           selectedVersionNumber ?? parseInt(String(fv.mp_plannumber ?? "1"), 10),
         campaignName: fv.mp_campaignname ?? "",
@@ -2045,7 +1979,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     watchedCampaignStatus ?? mediaPlan?.campaign_status ?? mediaPlan?.mp_campaignstatus
   )
   const draftBlocksDownloadMessage = DRAFT_BLOCKS_DOWNLOAD_MESSAGE
-  const watchedClientName = useWatch({ control: form.control, name: 'mp_clientname' })
+  const watchedClientName = useWatch({ control: form.control, name: 'mp_client_name' })
   // totalInvestment is wired from mbaScopeTotals.nettExGst (total investment, ex GST).
   const budgetRemaining = useMemo(
     () => editPageBudgetRemaining(campaignBudget, totalInvestment),
@@ -2990,7 +2924,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         const normalizedCampaignStatus = normaliseStatus(rawCampaignStatus) || "draft"
         
         const formData = {
-          mp_clientname: data.mp_client_name || data.client_name || data.mp_clientname || "",
+          mp_client_name: data.mp_client_name || data.client_name || data.mp_clientname || "",
           mp_campaignstatus: normalizedCampaignStatus,
           mp_campaignname: data.campaign_name || data.mp_campaignname || "",
           mp_campaigndates_start: parseDate(data.campaign_start_date),
@@ -3000,7 +2934,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           mp_ponumber: data.po_number || data.mp_ponumber || "",
           mp_campaignbudget: Number(data.mp_campaignbudget) || Number(data.campaign_budget) || 0,
           mbaidentifier: data.mbaidentifier || "", // Will be set from client lookup if needed
-          mbanumber: data.mba_number || data.mbanumber || mbaNumber || "",
+          mba_number: data.mba_number || data.mbanumber || mbaNumber || "",
           mp_plannumber: String(loadedVersionNumber ?? 1),
           mp_television: Boolean(data.mp_television),
           mp_radio: Boolean(data.mp_radio),
@@ -3960,10 +3894,10 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         months: workingBillingMonths,
         channels,
         isChannelOn: (flag) => Boolean(fv[flag as keyof typeof fv]),
-        client: fv.mp_clientname || "",
+        client: fv.mp_client_name || "",
         brand: fv.mp_brand || "",
         campaignName: fv.mp_campaignname || "",
-        mbaNumber: fv.mbanumber || mbaNumber || "",
+        mbaNumber: fv.mba_number || mbaNumber || "",
         planVersion: fv.mp_plannumber || "",
         start: fv.mp_campaigndates_start,
         end: fv.mp_campaigndates_end,
@@ -6010,7 +5944,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       rows,
       identity:
         mbaNumber?.trim() && Number.isFinite(version)
-          ? { mp_client_name: fv.mp_clientname, mba_number: mbaNumber, version_number: version, campaign_name: fv.mp_campaignname }
+          ? { mp_client_name: fv.mp_client_name, mba_number: mbaNumber, version_number: version, campaign_name: fv.mp_campaignname }
           : null,
       channels,
       toast,
@@ -6081,6 +6015,8 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         toast({ title: published.title, description: published.description })
       }
     }
+    // C-354: header messages show under their fields; the checks below decide the save.
+    void showHeaderIssues()
     const saveStop = planSavePreflight({
       mode: "edit",
       clientsBlocked: saveBlockedByClientsError,
@@ -6861,7 +6797,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         const kpiPayload: CampaignKPI[] = buildCampaignKpiSavePayload({
           kpiRows,
           identity: {
-            mp_client_name: formValues.mp_clientname,
+            mp_client_name: formValues.mp_client_name,
             mba_number: mbaNumber,
             version_number: numericSavedVersion,
             campaign_name: formValues.mp_campaignname,
@@ -6940,7 +6876,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     await waitForStateFlush()
 
     const fv = form.getValues()
-    const mbaNum = fv.mbanumber || mbaNumber
+    const mbaNum = fv.mba_number || mbaNumber
 
     if (!mbaNum) {
       throw new Error("MBA number is required to generate MBA")
@@ -6994,7 +6930,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     const fileName =
       response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ||
       planDocumentFileName({
-        clientName: fv.mp_clientname || "client",
+        clientName: fv.mp_client_name || "client",
         campaignName: fv.mp_campaignname || "campaign",
         kind: "mba",
         draft: false,
@@ -7008,7 +6944,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   ): Promise<Record<string, unknown>> => {
     await waitForStateFlush()
     const formValues = form.getValues()
-    const mbaNum = String(mbaNumber || formValues.mbanumber || "").trim()
+    const mbaNum = String(mbaNumber || formValues.mba_number || "").trim()
     if (!mbaNum) {
       throw new Error("MBA number is required to generate a draft")
     }
@@ -7207,9 +7143,9 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       }
     )
     const clientName =
-      typeof formValues.mp_clientname === "string"
-        ? formValues.mp_clientname.trim()
-        : String(formValues.mp_clientname || "").trim()
+      typeof formValues.mp_client_name === "string"
+        ? formValues.mp_client_name.trim()
+        : String(formValues.mp_client_name || "").trim()
     let publishers: Publisher[] | undefined
     if (kind === "aa_media_plan") {
       const pubRes = await fetch("/api/publishers")
@@ -7354,10 +7290,10 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           latestVersionNumber ??
           "1"));
 
-    const mba = String(fv.mbanumber || fv.mbaidentifier || mbaNumber || "").trim()
+    const mba = String(fv.mba_number || fv.mbaidentifier || mbaNumber || "").trim()
     const globals = extractPlanGlobals(
       {
-        mp_client_name: fv.mp_clientname || "",
+        mp_client_name: fv.mp_client_name || "",
         mp_brand: fv.mp_brand || "",
         mp_campaignname: fv.mp_campaignname || "",
         campaign_start_date: toDateOnlyString(fv.mp_campaigndates_start),
@@ -7450,7 +7386,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         .replace(/\s+/g, "-")
       saveAs(
         zipBlob,
-        `${fv.mp_clientname || "client"}-${campaignNameSafe || "campaign"}-all-files.zip`
+        `${fv.mp_client_name || "client"}-${campaignNameSafe || "campaign"}-all-files.zip`
       )
       setModalLoading(false)
       setModalOpen(false)
@@ -8539,8 +8475,8 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     return buildPlanPageContext({
       mode: "edit",
       values,
-      clientName: values.mp_clientname,
-      clientSlug: values.mp_clientname ? clientNameToSlug(values.mp_clientname) : undefined,
+      clientName: values.mp_client_name,
+      clientSlug: values.mp_client_name ? clientNameToSlug(values.mp_client_name) : undefined,
       toggles: mediaTypes,
       pathname,
       mbaNumber,
@@ -9341,7 +9277,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
               <div className="grid w-full flex-1 grid-cols-1 gap-4 px-6 pb-6 md:grid-cols-2 xl:grid-cols-4">
               <FormField
                 control={form.control}
-                name="mp_clientname"
+                name="mp_client_name"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-sm font-medium text-muted-foreground">
@@ -9568,7 +9504,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
 
               <FormField
                 control={form.control}
-                name="mbanumber"
+                name="mba_number"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-sm font-medium text-muted-foreground">MBA Number</FormLabel>
