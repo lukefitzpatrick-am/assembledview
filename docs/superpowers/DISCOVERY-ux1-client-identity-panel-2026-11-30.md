@@ -1,6 +1,6 @@
 # UX1 item 8: client identity panel
 
-Status: DISCOVERY, read only, 30 Nov 2026. Waiting on Luke's go (questions below). Nothing is built.
+Status: BUILT, 30 Nov 2026. Luke picked the recommended answers (I1 A, I2 A, I3 B, later). Shipped as a pack for the release after 1 Dec; Luke smokes the hub by hand.
 
 Source: the 29 Nov usability and sync review, item 8. A client's names live in at least seven places, each with its own admin screen, so a missing link shows up later as an unmatched Xero invoice or missing delivery.
 

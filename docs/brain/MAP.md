@@ -156,6 +156,8 @@ Three related-but-distinct stores, all joined on `publishers.id` and never on di
 
 `slug` **is** tenant identity (`lib/clients/slug.ts`); the `legalsuper → legal_super` override is load-bearing. Pacing uses a different slugifier — do not merge them casually.
 
+The client hub's Identity section (admin only, read only) shows each system a client's name has to match: app record, Xero, ad platforms (new accounts and the old `clients.id*` fields marked "old field"), web report, MyHours, Fireflies, Microsoft 365 and finance owner. `lib/clients/identity.server.ts` `loadClientIdentity` reads them in parallel; a missing table makes that row "not ready", never a broken page. `lib/clients/identity.ts` `buildIdentityRows` turns them into rows, missing first, each linking to the screen that fixes it.
+
 ## 9. Codex (tasks, time, meetings)
 
 `/tasks`, `/tasks/[id]`, `/tasks/projects/[id]` (project board, B39; `?view=list` the list, B40), `/admin/fireflies-unattributed`, `/admin/myhours-mapping`.

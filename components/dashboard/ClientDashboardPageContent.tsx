@@ -19,6 +19,8 @@ import { RecentInsightsPanel } from "@/components/insights/RecentInsightsPanel"
 import { ClientMeetingsSection } from "@/components/dashboard/ClientMeetingsSection"
 import dynamic from "next/dynamic"
 import { clientFeatureOn } from "@/lib/features/client"
+import { ClientIdentitySection } from "@/components/client-hub/ClientIdentitySection"
+import type { ClientIdentityRow } from "@/lib/clients/identity"
 import { ClientBrainSlideOver } from "@/components/dashboard/modals/ClientBrainSlideOver"
 import { ClientDetailsSlideOver } from "@/components/dashboard/modals/ClientDetailsSlideOver"
 import {
@@ -81,6 +83,8 @@ export interface ClientDashboardPageContentProps {
   webReportStatus?: WebReportAdminStatus | null
   /** Client hub only: extra admin actions (View as client). */
   extraHubActions?: ReactNode
+  /** UX1 item 8: the client hub's Identity rows (admin hub only). */
+  identityRows?: ClientIdentityRow[] | null
 }
 
 /** `/api/dashboard/[slug]/delivered` response shape — see `getDeliveredTotalsForClient`. */
@@ -177,6 +181,7 @@ export function ClientDashboardPageContent({
   accountsContactEmail,
   webReportStatus = null,
   extraHubActions = null,
+  identityRows = null,
 }: ClientDashboardPageContentProps) {
   const isAdmin = campaignLinkMode === "adminHub"
   const clientIdRaw = clientData.clientRecord?.id
@@ -601,6 +606,12 @@ export function ClientDashboardPageContent({
         {isClientHub && isAdmin && clientIdForInsights != null && clientFeatureOn("codex_work_views") ? (
           <motion.section variants={sectionVariants} className="mt-8 w-full lg:mt-10">
             <CodexWorkPanel kind="client" refValue={String(clientIdForInsights)} label="Work in Tasks" showMeetings={false} />
+          </motion.section>
+        ) : null}
+
+        {isClientHub && isAdmin && identityRows && identityRows.length > 0 ? (
+          <motion.section variants={sectionVariants} className="mt-8 w-full lg:mt-10">
+            <ClientIdentitySection rows={identityRows} />
           </motion.section>
         ) : null}
 

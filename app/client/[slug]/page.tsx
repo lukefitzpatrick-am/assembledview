@@ -8,6 +8,7 @@ import { hasRole } from '@/lib/rbac'
 import { ClientDashboardPageContent } from '@/components/dashboard/ClientDashboardPageContent'
 import { loadWebReportStatusForClientId } from '@/lib/webReport/admin/statusLoad'
 import { ViewAsStartButton } from '@/components/view-as/ViewAsDialog'
+import { loadClientIdentity } from '@/lib/clients/identity.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,10 +52,17 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
   }
 
   const slugClientId = Number(slugRow?.id)
-  const webStatus =
-    Number.isFinite(slugClientId) && slugClientId > 0
-      ? await loadWebReportStatusForClientId(slugClientId)
-      : null
+  const hasClientId = Number.isFinite(slugClientId) && slugClientId > 0
+  const [webStatus, identity] = await Promise.all([
+    hasClientId ? loadWebReportStatusForClientId(slugClientId) : null,
+    // UX1 item 8: a failed read hides the Identity section, never the hub.
+    hasClientId
+      ? loadClientIdentity(slugClientId, slug).catch((err) => {
+          console.error('[client-hub] identity read failed', err)
+          return null
+        })
+      : null,
+  ])
 
   const clientLogo =
     typeof clientRecord?.logo === 'string' && clientRecord.logo.trim()
@@ -77,6 +85,7 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
       accountsContactEmail={process.env.ACCOUNTS_CONTACT_EMAIL?.trim() || null}
       webReportStatus={webStatus?.ok ? webStatus.status : null}
       extraHubActions={<ViewAsStartButton slug={slug} clientName={clientData.clientName} />}
+      identityRows={identity}
     />
   )
 }
