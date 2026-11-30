@@ -163,3 +163,16 @@ test("fill refusal: once per form, same client, never over Search or Social work
   assert.match(planOutlineFillRefusal({ ...base, earlierFill: true }) ?? "", /already filled/)
   assert.match(planOutlineFillRefusal({ ...base, otherLines: [{ buyType: "cpc", bursts: [{ budget: "100" }] }] }) ?? "", /already has lines/)
 })
+
+test("fill lines: BVOD and prog audio lines; a buy type outside the paid set is left blank", () => {
+  const r = checkPlanOutline(
+    { ...CURATIF, lines: [{ channel: "mp_bvod", totalBudget: 2000, buyType: "CPM", rates: { cpm: 30 }, ratesFrom: "instruction" }, { channel: "mp_progaudio", totalBudget: 1000, buyType: "completed_listens" }] },
+    "Curatif",
+  )
+  assert.ok(r.ok)
+  const fill = planOutlineFill({ ...r.outline, clientId: 1 }, new Set(["mp_bvod", "mp_progaudio"]))
+  const bvod = fill.lines.bvod![0] as { buy_type: string; bursts: Record<string, string>[] }
+  assert.equal(bvod.buy_type, "cpm")
+  assert.deepEqual(bvod.bursts, [{ startDate: "2027-01-01", endDate: "2027-07-31", budget: "2000", buyAmount: "30" }])
+  assert.equal((fill.lines.progAudio![0] as { buy_type: string }).buy_type, "")
+})

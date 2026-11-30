@@ -1,7 +1,8 @@
 /**
  * R7: what Fill form on AVA's outline card sets on the create form. Pure. The
  * create page applies it with the same setters as the planner prefill. Digital
- * lines (search, social, programmatic, display, video, audio, BVOD) go in as loaded lines (the container's own hydrate path):
+ * lines (search, social, programmatic, display, video, audio, BVOD) go in as
+ * loaded lines (the container's own hydrate path):
  * one burst per month at the monthly budget, or one burst for a total, with
  * the outline's fees flag; the form works out fees, media and deliverables.
  * Other channels get a target only.
