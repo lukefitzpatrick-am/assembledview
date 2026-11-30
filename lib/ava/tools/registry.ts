@@ -50,6 +50,7 @@ import { getPacingAttentionTool } from "./getPacingAttention";
 import { getMyDataQualityItemsTool } from "./getMyDataQualityItems";
 import { getMonthEndStatusTool } from "./getMonthEndStatus";
 import { getMyPrioritiesTool } from "./getMyPriorities";
+import { proposeCodexTaskTool } from "./proposeCodexTask";
 import { queryDataTool } from "./queryData";
 import { searchClientFilesTool } from "./searchClientFiles";
 
@@ -97,6 +98,7 @@ const AVA_TOOLS: AvaTool[] = [
   getMyDataQualityItemsTool,
   getMonthEndStatusTool,
   getMyPrioritiesTool,
+  proposeCodexTaskTool,
 ];
 
 const registeredNames = AVA_TOOLS.map((t) => t.definition.name);

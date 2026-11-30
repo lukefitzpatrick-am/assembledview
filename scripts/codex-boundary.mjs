@@ -92,6 +92,15 @@ export const CODEX_SERVER_WRITERS = [
     why: "meeting action items: the Inbox accept and the Fireflies sync",
   },
   {
+    file: "lib/ava/actions/codexTask.ts",
+    may: {
+      "lib/codex/repo.ts": ["createTask"],
+      "lib/codex/assigneeWrite.ts": ["resolveAssigneeForWrite"],
+    },
+    callers: { "lib/ava/actions/confirm.ts": ["createTaskFromAvaProposal", "CodexTaskResult"] },
+    why: "a task AVA proposed, created only after the person confirms it (Luke, 30 Nov: R4 and the C-200 exception)",
+  },
+  {
     file: "app/api/cron/codex-recurring/route.ts",
     may: { "lib/codex/runRecurring.ts": ["runCodexRecurring"] },
     callers: {},

@@ -20,7 +20,7 @@ import {
 import { avaToolTag, taintsConversation, type AvaToolTagLookup } from "./tools/toolAccess";
 import { frameCaptureToolOutput } from "./taintRules";
 import type AvaTool from "./tools/types";
-import type { AvaToolContext } from "./tools/types";
+import type { AvaActionProposal, AvaToolContext } from "./tools/types";
 import type { PageContext } from "@/lib/ava/types";
 import type { ChatFileAttachment, ChatInterviewQuestion, FormPatch } from "@/lib/ava/types";
 import type { CapturedLineItemsLoad } from "@/lib/ava/autopopulate/types";
@@ -87,6 +87,8 @@ export type AvaAgentResult = {
   attachments: ChatFileAttachment[] | null;
   /** Display-only; never written into Anthropic message history. */
   questions: ChatInterviewQuestion[] | null;
+  /** An AVA proposal for the chat card (R4); the person confirms it there. */
+  actionProposal: AvaActionProposal | null;
   toolCalls: Array<{ name: string; input: unknown; resultPreview: string }>;
   /** Staged ingest id was sent but the package is missing or past expires_at. */
   ingestStageMissing?: boolean;
@@ -243,6 +245,7 @@ function finishTurn(
     questions: context.capturedQuestions?.length
       ? context.capturedQuestions
       : null,
+    actionProposal: context.capturedActionProposal ?? null,
     toolCalls,
     ingestStageMissing: context.ingestStageMissing === true,
     usage,

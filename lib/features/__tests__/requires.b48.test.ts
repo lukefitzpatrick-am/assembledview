@@ -44,6 +44,8 @@ const BEFORE: Record<string, (on: On) => boolean> = {
   client_alias_on_relabel: (r) => r.unmapped_delivery && r.unmatched_delivery_queue && r.client_alias_on_relabel,
   // S17 Q1 (29 Nov 2026): new switch, born with its requires; no old rule to keep.
   data_quality_owner_emails: (r) => r.data_quality_queue && r.data_quality_owner_emails,
+  // AVA 2.3: new switch, born with its requires; no old rule to keep.
+  ava_task_proposals: (r) => r.codex_v2 && r.ava_task_proposals,
 }
 
 function closure(key: string, out = new Set<string>()): Set<string> {

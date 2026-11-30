@@ -22,7 +22,7 @@ const MBA_DETAIL = /^\/mediaplans\/mba\/[^/]+\/?$/
  * lib/features/server (lib/ava/tools/toolFlags.ts) and passes them in. With
  * none passed (tests, pure callers) the env value is the fallback.
  */
-export type AvaToolFlags = { billingRevisions: boolean; trueUp: boolean; dataQuery?: boolean; sharepoint?: boolean; helpers?: boolean }
+export type AvaToolFlags = { billingRevisions: boolean; trueUp: boolean; dataQuery?: boolean; sharepoint?: boolean; helpers?: boolean; taskProposals?: boolean }
 
 function envToolFlags(): AvaToolFlags {
   return {
@@ -31,6 +31,7 @@ function envToolFlags(): AvaToolFlags {
     dataQuery: featureEnvValue("ava_data_query"),
     sharepoint: featureEnvValue("ava_sharepoint"),
     helpers: featureEnvValue("ava_helpers"),
+    taskProposals: featureEnvValue("ava_task_proposals"),
   }
 }
 
@@ -58,6 +59,9 @@ const SHAREPOINT_TOOLS = new Set(["search_client_files"])
 
 /** AVA phase 1 decision helpers: ava_helpers on. Not on /tasks (not on its allowlist). */
 export const HELPER_TOOLS = new Set(["get_pacing_attention", "get_my_data_quality_items", "get_month_end_status", "get_my_priorities"])
+
+/** propose_codex_task: ava_task_proposals on. A write tag: never tainted, never on an unknown route or /tasks. */
+export const TASK_PROPOSAL_TOOLS = new Set(["propose_codex_task"])
 
 /** Pathname from PageContext.route — string or `{ pathname }`. Empty/absent → undefined. */
 export function pageContextRoutePathname(
@@ -150,7 +154,8 @@ export function avaToolDefinitionsForPage<T extends { name: string }>(
       (trueUpOk || !TRUE_UP_TOOLS.has(t.name)) &&
       (flags.dataQuery === true || !DATA_QUERY_TOOLS.has(t.name)) &&
       (flags.sharepoint === true || !SHAREPOINT_TOOLS.has(t.name)) &&
-      (flags.helpers === true || !HELPER_TOOLS.has(t.name)),
+      (flags.helpers === true || !HELPER_TOOLS.has(t.name)) &&
+      (flags.taskProposals === true || !TASK_PROPOSAL_TOOLS.has(t.name)),
   )
   const tagOf = scope.tagOf ?? avaToolTag
   let out = offerForSurface(offered, pageContext)

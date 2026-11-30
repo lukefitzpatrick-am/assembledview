@@ -624,6 +624,20 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "ava_task_proposals",
+    label: "Ava: propose tasks",
+    description:
+      "Ava can propose a Tasks item (title, client, plan, due date, assignee). Nothing is created until you press Create on the card in the chat; then the task is made through Tasks with you as creator, source ava, and logged in ava_action_log. Never in a chat that read captured text, never on /tasks. Needs Tasks (codex_v2) and migration 0131. Off: Ava can't propose tasks.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: false,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["codex_v2"],
+    requiresMarker: "0131_ava_action_log",
+  },
+  {
     key: "ava_panel",
     label: "Ava: docked panel",
     description:

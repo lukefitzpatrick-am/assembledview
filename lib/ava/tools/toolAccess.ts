@@ -83,6 +83,8 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   get_my_data_quality_items: { access: "read" },
   get_month_end_status: { access: "read" },
   get_my_priorities: { access: "read" },
+  // Writes nothing itself, but leads to a write once confirmed: tagged write so taint and /tasks drop it.
+  propose_codex_task: { access: "write" },
 }
 
 /** The registry's tags. Unknown names return undefined (treated as write). */

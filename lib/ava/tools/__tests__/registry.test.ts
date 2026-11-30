@@ -60,6 +60,7 @@ test("ava tool catalog: names unique and complete", () => {
     "get_my_data_quality_items",
     "get_month_end_status",
     "get_my_priorities",
+    "propose_codex_task",
   ])
 })
 

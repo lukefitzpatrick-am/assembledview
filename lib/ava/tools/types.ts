@@ -71,6 +71,17 @@ export type AvaToolContext = {
     radio?: Record<string, unknown>[];
     ooh?: Record<string, unknown>[];
   } | null;
+  /** The person's latest message this turn (the "ask" an action records). */
+  lastUserMessage?: string | null;
+  /** Side-channel: one AVA action proposal for the chat card (never model-facing). */
+  capturedActionProposal?: AvaActionProposal | null;
+};
+
+/** An AVA proposal the person confirms in the chat card (R4). The token is signed by the app. */
+export type AvaActionProposal = {
+  action: "codex_task_create";
+  summary: { title: string; clientName: string; mbaNumber: string | null; dueOn: string | null; assigneeEmail: string };
+  token: string;
 };
 
 export type AvaToolResult = {

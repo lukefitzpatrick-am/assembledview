@@ -16,7 +16,7 @@
 
 export const APP_SIGNING_SECRET_MIN_LENGTH = 32
 
-export type SigningPurpose = "view-as" | "billing-revision-preview" | "ava-taint" | "m365-token"
+export type SigningPurpose = "view-as" | "billing-revision-preview" | "ava-taint" | "m365-token" | "ava-action"
 
 type Env = Record<string, string | undefined>
 
@@ -31,6 +31,8 @@ export const SIGNING_PURPOSES: Record<SigningPurpose, { legacyEnv: string | null
   "ava-taint": { legacyEnv: null, legacyMinLength: 32 },
   // Codex phase 2: the encryption key for stored Microsoft 365 refresh tokens (HKDF, lib/m365/tokenCrypto.ts).
   "m365-token": { legacyEnv: null, legacyMinLength: 32 },
+  // AVA action proposals a person confirms (R4, lib/ava/actions/proposalToken.ts).
+  "ava-action": { legacyEnv: null, legacyMinLength: 32 },
 }
 
 export function derivationMessage(purpose: SigningPurpose): string {

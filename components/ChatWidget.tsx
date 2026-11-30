@@ -34,6 +34,8 @@ import { AvaMediaMathPanel } from "@/components/ava/AvaMediaMathPanel"
 import { ScenarioPlannerDrawer } from "@/components/pacing/scenario/ScenarioPlannerDrawer"
 import { ChatAssistantTurn } from "@/components/ava/ChatAssistantTurn"
 import { ChatThinkingIndicator } from "@/components/ava/ChatThinkingIndicator"
+import { ChatActionCard, type ChatActionState } from "@/components/ava/ChatActionCard"
+import type { AvaActionProposal } from "@/lib/ava/tools/types"
 import { ChatUserMessage } from "@/components/ava/ChatUserMessage"
 import { ChatQuestionCard, type ChatQuestionCardState } from "@/components/ChatQuestionCard"
 import {
@@ -147,6 +149,9 @@ type ChatUiMessage = {
   attachments?: ChatFileAttachment[]
   /** Display-only interview cards; never sent back to /api/chat-v2. */
   questions?: ChatQuestionCardState[]
+  /** R4: an AVA proposal the person confirms here; never sent back to /api/chat-v2. */
+  actionProposal?: AvaActionProposal
+  actionState?: ChatActionState
 }
 
 const TURN_SEPARATOR_GAP_MS = 10 * 60 * 1000
@@ -616,6 +621,10 @@ export function ChatWidget({
         createdAt: Date.now(),
         ...(parsedReply.attachments?.length ? { attachments: parsedReply.attachments } : {}),
         ...(parsedReply.questions?.length ? { questions: parsedReply.questions } : {}),
+        // The server sends none for a tainted turn; the client checks too.
+        ...(bridgeWritesAllowed && data?.actionProposal?.token
+          ? { actionProposal: data.actionProposal as AvaActionProposal, actionState: "open" as const }
+          : {}),
       }
       setMessages((prev) => [...prev, assistantMessage])
 
@@ -679,6 +688,35 @@ export function ChatWidget({
   }
 
   sendMessageRef.current = sendMessage
+
+  function setActionState(messageIdx: number, state: ChatActionState) {
+    setMessages((prev) => prev.map((m, i) => (i === messageIdx ? { ...m, actionState: state } : m)))
+  }
+
+  // R4: the person's Create press is the confirm; the app writes and logs it.
+  async function confirmAction(messageIdx: number) {
+    const proposal = messages[messageIdx]?.actionProposal
+    if (!proposal || messages[messageIdx]?.actionState !== "open") return
+    setActionState(messageIdx, "working")
+    try {
+      const res = await fetch("/api/ava/actions/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: proposal.token }),
+      })
+      const body = (await res.json().catch(() => ({}))) as { taskId?: number; href?: string; message?: string }
+      if (res.ok && body.href) {
+        setActionState(messageIdx, "done")
+        appendAssistantNote(`Task created: [${proposal.summary.title}](${body.href})`)
+        return
+      }
+      setActionState(messageIdx, res.status === 409 ? "done" : "open")
+      appendAssistantNote(body.message ?? "The task wasn't created. Try again.")
+    } catch {
+      setActionState(messageIdx, "open")
+      appendAssistantNote("The task wasn't created. Try again.")
+    }
+  }
 
   async function handlePlanFileSelected(file: File | null) {
     if (!file || isSending || isParsingPlan) return
@@ -988,6 +1026,16 @@ export function ChatWidget({
                               />
                             ))
                           : undefined
+                      }
+                      actionSlot={
+                        msg.actionProposal && msg.actionState ? (
+                          <ChatActionCard
+                            proposal={msg.actionProposal}
+                            state={msg.actionState}
+                            onCreate={() => void confirmAction(idx)}
+                            onDismiss={() => setActionState(idx, "dismissed")}
+                          />
+                        ) : undefined
                       }
                       filesSlot={
                         msg.attachments?.length

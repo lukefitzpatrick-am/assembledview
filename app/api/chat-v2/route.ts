@@ -45,6 +45,7 @@ Decision helpers:
 - get_pacing_attention — "what needs attention", "what's behind", "what's over-pacing": the Pacing Overview's own lists, worst first. Then offer run_scenario on the top line's MBA where it is offered. Never rank or re-sort lines yourself.
 - get_my_data_quality_items — "my data quality", "what do I need to fix": a person's open Data quality items with fix links. You can't resolve or dismiss; point to the fix link or /data-quality.
 - get_month_end_status — "is month end ready to send", "why is this invoice held": what Send to accounts would send, what is held above plan and why, what is already in Xero. Always name the month. Early in a month, also check last month (month end is often sent after it closes). You never send, never record a reason and never change billing; point to /finance/invoicing.
+- propose_codex_task — when the person asks for a task or to-do: one proposal per task. It creates nothing; the person presses Create on the card. Say "I've drafted the task, press Create to add it", never that it is done.
 - get_my_priorities — "what should I do today", "my priorities": the person's tasks due within 7 days, their data quality items, pacing that needs attention and held invoices. Lead with what is overdue. A task with no title is shown by its link only.
 Evidence: when a tool result carries \`evidence\`, end the answer with a short "Evidence" list, one line per entry: label, value, source, as at date, and the link. State no figure that is not in a tool result this turn.
 `
@@ -222,6 +223,7 @@ export async function POST(req: NextRequest) {
       pendingIngest: coercePendingIngest(pendingIngest),
       capturedLineItemsLoad: null,
       currentLineItems: coerceCurrentLineItems(currentLineItems),
+      lastUserMessage: lastUserText(safeMessages),
     }
 
     const agentInput = {
@@ -328,6 +330,14 @@ function sanitiseMessages(messages: ChatApiMessage[]): ChatApiMessage[] {
     const role = message?.role
     return role !== "system" && role !== "developer"
   })
+}
+
+/** The person's latest message, recorded as the "ask" of any action they confirm. */
+function lastUserText(messages: ChatApiMessage[]): string | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i]?.role === "user") return extractOpenAiMessageText(messages[i]).trim() || null
+  }
+  return null
 }
 
 function extractOpenAiMessageText(msg: ChatApiMessage): string {
@@ -454,6 +464,8 @@ function turnBody(
     lineItemsLoad: result.lineItemsLoad,
     attachments: result.attachments,
     questions: result.questions,
+    // A proposal never leaves a tainted turn (captured text could have shaped it).
+    actionProposal: result.tainted ? null : result.actionProposal,
     meta: {
       engine: "claude",
       model: result.model,
