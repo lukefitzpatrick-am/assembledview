@@ -535,11 +535,11 @@ test("B54: publish_validation is off by default, a planning switch sent to the b
   }
 })
 
-test("B56: billed_months_choice is off by default, a finance switch the browser never reads, no env, owned by Luke", async () => {
+test("B56: billed_months_choice is on by default (Luke, 30 Nov 2026), a finance switch the browser never reads, no env, owned by Luke", async () => {
   const key = "billed_months_choice" as const
   const def = featureDefinition(key)!
   assert.ok(def, key)
-  assert.equal(def.defaultOn, false)
+  assert.equal(def.defaultOn, true)
   assert.equal(def.envName, undefined)
   assert.equal(def.source, "switch")
   assert.equal(def.toggleRole, "admin")
@@ -547,11 +547,13 @@ test("B56: billed_months_choice is off by default, a finance switch the browser 
   assert.equal(def.clientVisible, false)
   assert.equal(def.owner, "Luke")
   assert.equal("requires" in def, false)
-  // V48: built; the admin page says to turn it on only after the finance check (no hard block exists for that).
-  assert.match(def.description, /^Turn on only after the finance check with Andrew's team \(V48\)\. /)
+  // V48: built and confirmed by Luke; a row still turns it off.
+  assert.match(def.description, /^On by default: Luke confirmed the V48 keep rule on 30 Nov 2026\. /)
   try {
     setFeatureRowReaderForTests(async () => new Map())
-    assert.equal(await isFeatureOn(key, {}), false)
+    assert.equal(await isFeatureOn(key, {}), true, "no row: the default")
+    setFeatureRowReaderForTests(async () => new Map([[key, row(key, false)]]))
+    assert.equal(await isFeatureOn(key, {}), false, "a row off still turns it off")
     setFeatureRowReaderForTests(async () => new Map([[key, row(key, true)]]))
     assert.equal(await isFeatureOn(key, {}), true)
   } finally {
