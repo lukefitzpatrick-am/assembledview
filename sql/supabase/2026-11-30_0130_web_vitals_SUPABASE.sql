@@ -1,6 +1,6 @@
--- 0129_web_vitals: guarded run file for Luke.
+-- 0130_web_vitals: guarded run file for Luke.
 -- Luke runs this by hand in the Supabase SQL Editor.
--- Same DDL as db/migrations/0129_web_vitals.sql (the repo copy, AUTHOR ONLY).
+-- Same DDL as db/migrations/0130_web_vitals.sql (the repo copy, AUTHOR ONLY).
 --
 -- What it does
 --   Adds an empty table, public.web_vitals, so Core Web Vitals readings are
@@ -8,7 +8,7 @@
 --   2026). One row per reading: metric, value, rating and the route pattern
 --   (never a concrete path, so no plan or client id). RLS on, no policies, no
 --   ava_readonly grant: only the app's server connection reads and writes it.
---   Touches no other table. Writes the marker 0129_web_vitals.
+--   Touches no other table. Writes the marker 0130_web_vitals.
 --
 -- Run order
 --   1. Run the BEFORE block. Check every expected value.
@@ -17,7 +17,7 @@
 --   3. Run the AFTER block. Check every expected value.
 
 -- ===================== BEFORE (read only) =====================
-SELECT key FROM public.migration_markers WHERE key = '0129_web_vitals';   -- expect 0 rows
+SELECT key FROM public.migration_markers WHERE key = '0130_web_vitals';   -- expect 0 rows
 SELECT to_regclass('public.web_vitals') AS web_vitals;                    -- expect null
 
 -- ===================== CHANGE (one DO block) =====================
@@ -25,8 +25,8 @@ DO $$
 DECLARE
   n_cols integer;
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.migration_markers WHERE key = '0129_web_vitals') THEN
-    RAISE NOTICE '0129 already applied - no-op';
+  IF EXISTS (SELECT 1 FROM public.migration_markers WHERE key = '0130_web_vitals') THEN
+    RAISE NOTICE '0130 already applied - no-op';
     RETURN;
   END IF;
 
@@ -57,12 +57,12 @@ BEGIN
   END IF;
 
   INSERT INTO public.migration_markers (key, note)
-  VALUES ('0129_web_vitals', 'web_vitals (Core Web Vitals by route, D6 A). Empty, RLS on, no ava grant.');
+  VALUES ('0130_web_vitals', 'web_vitals (Core Web Vitals by route, D6 A). Empty, RLS on, no ava grant.');
 END
 $$;
 
 -- ===================== AFTER (read only) =====================
-SELECT key FROM public.migration_markers WHERE key = '0129_web_vitals';   -- expect 1 row
+SELECT key FROM public.migration_markers WHERE key = '0130_web_vitals';   -- expect 1 row
 SELECT count(*) AS rows FROM public.web_vitals;                           -- expect 0
 SELECT relrowsecurity FROM pg_class WHERE oid = 'public.web_vitals'::regclass;   -- expect true
 SELECT count(*) AS policies FROM pg_policies WHERE tablename = 'web_vitals';     -- expect 0

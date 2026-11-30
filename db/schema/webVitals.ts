@@ -1,5 +1,5 @@
 /**
- * web_vitals (migration 0129, D6 A). SQL is source of truth.
+ * web_vitals (migration 0130, D6 A). SQL is source of truth.
  * Core Web Vitals readings by route pattern (never a concrete path), kept 35
  * days. Written by /api/vitals, read and pruned by the daily ops-health run
  * (lib/vitals/store.server.ts). RLS on; no ava_readonly grant.

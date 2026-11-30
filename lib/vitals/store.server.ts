@@ -1,6 +1,6 @@
 /**
  * D6 A: keep Web Vitals past Vercel's one day of logs (web_vitals, migration
- * 0129). Readings are stored by route pattern, never the concrete path. Until
+ * 0130). Readings are stored by route pattern, never the concrete path. Until
  * the table exists both calls skip it: the insert is dropped (the log line
  * stays) and the summary reports the table missing.
  */

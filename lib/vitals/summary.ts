@@ -35,10 +35,10 @@ function show(r: Rated): string {
   return `${r.route} ${r.metric} ${value} (${r.samples})`
 }
 
-/** null rows: the table isn't there yet (migration 0129 not applied). */
+/** null rows: the table isn't there yet (migration 0130 not applied). */
 export function webVitalsCheck(rows: VitalsP75Row[] | null): OpsCheckResult {
   if (rows === null) {
-    return { name: NAME, status: "amber", detail: "Not stored yet: migration 0129 (web_vitals) is not applied." }
+    return { name: NAME, status: "amber", detail: "Not stored yet: migration 0130 (web_vitals) is not applied." }
   }
   const rated = rows
     .filter((r) => r.samples >= MIN_SAMPLES)
