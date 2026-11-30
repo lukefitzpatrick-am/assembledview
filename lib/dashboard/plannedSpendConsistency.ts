@@ -23,6 +23,7 @@
 
 import { clampMonthlyAmountsToRange } from "@/lib/dashboard/clientDateRange"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { mbaJoinKey } from "@/lib/mediaplan/mbaNumber"
 
 /** Client-safe mirror of `isBookedApprovedCompleted` (`lib/api/dashboard/shared.ts`).
  * Commercial inclusion only (booked|approved|completed) — not tip picking.
@@ -39,6 +40,36 @@ import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 export function isPlannedBasisCampaignStatus(status: string | null | undefined): boolean {
   const normalized = typeof status === "string" ? status.trim().toLowerCase() : ""
   return normalized === "booked" || normalized === "approved" || normalized === "completed"
+}
+
+/**
+ * Per MBA, the highest-version plan that counts commercially (booked | approved | completed).
+ * A newer draft or planned version does not hide it. A newer cancelled version does (C-30):
+ * a cancelled campaign has no live row.
+ */
+export function pickHighestPlannedBasisVersionPerMba<
+  T extends { mp_mba_number: string; mp_version: number | string; mp_campaignstatus: string },
+>(plans: readonly T[]): T[] {
+  const byMba = new Map<string, T[]>()
+  for (const plan of plans) {
+    const key = mbaJoinKey(plan.mp_mba_number)
+    if (!key) continue
+    const list = byMba.get(key) ?? []
+    list.push(plan)
+    byMba.set(key, list)
+  }
+  const version = (p: T) => Number(p.mp_version) || 0
+  const out: T[] = []
+  for (const [, group] of byMba) {
+    const eligible = group.filter((p) => isPlannedBasisCampaignStatus(p.mp_campaignstatus))
+    if (eligible.length === 0) continue
+    const best = eligible.reduce((a, b) => (version(a) >= version(b) ? a : b))
+    const cancelledLater = group.some(
+      (p) => p.mp_campaignstatus?.trim().toLowerCase() === "cancelled" && version(p) > version(best),
+    )
+    if (!cancelledLater) out.push(best)
+  }
+  return out
 }
 
 /**

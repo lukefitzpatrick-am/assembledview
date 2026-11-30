@@ -28,7 +28,7 @@ import { campaignMediaTypeTagLabels } from "@/lib/dashboard/campaignMediaTypeTag
 import { format } from "date-fns"
 import { safeFormatDate } from "@/lib/dashboard/safeFormatDate"
 import { formatMoney, formatMoneyCompact } from "@/lib/format/money"
-import { isPlannedBasisCampaignStatus } from "@/lib/dashboard/plannedSpendConsistency"
+import { pickHighestPlannedBasisVersionPerMba } from "@/lib/dashboard/plannedSpendConsistency"
 import { mbaJoinKey } from "@/lib/mediaplan/mbaNumber"
 import { CampaignRowActions, hasPublishedVersionFromPointer } from "@/components/campaign/CampaignRowActions"
 import { CampaignStatusBadge } from "@/components/campaign/CampaignStatusBadge"
@@ -320,29 +320,10 @@ const getLatestPlanVersions = (plans: MediaPlan[]): MediaPlan[] => {
  *   - where is it in time        → resolveCampaignPhase (CampaignStatusBadge)
  *
  * A newer draft must not hide an approved/booked/completed version used for live metrics.
+ * A newer cancelled version does (C-30).
  */
-function getHighestBookedApprovedCompletedVersionPerMba(plans: MediaPlan[]): MediaPlan[] {
-  const byMba = new Map<string, MediaPlan[]>()
-  for (const plan of plans) {
-    const key = mbaJoinKey(plan.mp_mba_number)
-    if (!key) continue
-    const list = byMba.get(key) ?? []
-    list.push(plan)
-    byMba.set(key, list)
-  }
-  const out: MediaPlan[] = []
-  for (const [, group] of byMba) {
-    const eligible = group.filter((p) => isPlannedBasisCampaignStatus(p.mp_campaignstatus))
-    if (eligible.length === 0) continue
-    const best = eligible.reduce((a, b) => {
-      const va = Number(a.mp_version) || 0
-      const vb = Number(b.mp_version) || 0
-      return va >= vb ? a : b
-    })
-    out.push(best)
-  }
-  return out
-}
+const getHighestBookedApprovedCompletedVersionPerMba = (plans: MediaPlan[]): MediaPlan[] =>
+  pickHighestPlannedBasisVersionPerMba(plans)
 
 function OverviewCampaignPhaseBadge({ plan }: { plan: MediaPlan }) {
   return (
