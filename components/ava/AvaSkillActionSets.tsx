@@ -99,6 +99,7 @@ export function AvaCreativeSkillActions({
         label="Video script"
         message={AVA_SKILL_MESSAGES.videoScript}
         disabledReason={reason}
+        reasonShownElsewhere
       />
     </>
   )

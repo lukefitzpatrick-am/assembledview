@@ -579,3 +579,4 @@ pct === 100 → fee = 0 (division guard)
 - Core Web Vitals go to our own logs only (`/api/vitals`, `[web-vitals]` lines, H4 A): metric, value, rating and the page path without its query. No third-party analytics.
 - Settled guard and fix switches are on by default in code (`defaultOn: true`). A `feature_switches` row still overrides the default, so the Admin Features page stays the off lever. Never ask a person to turn on a settled switch.
 - A prog-only delivery source row (Listnr) never applies to a direct digital line; callers that know the line channel pass it to `lookupActiveDeliverySource`.
+- A disabled control that has a reason shows it on screen (`disabledReason` on `Button` or `DropdownMenuItem`), never only in a hover `title`. Help that a user needs opens on click (`HelpTip`, finance `InfoTip`), not on hover.

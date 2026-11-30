@@ -152,9 +152,8 @@ describe("RowActionMenu", () => {
     expect(item).not.toBeNull()
     expect(item?.textContent).toContain("Unapprove")
     expect(item?.getAttribute("aria-disabled")).toBe("true")
-    const reasonHost =
-      item?.closest("[title]") ?? item
-    expect(reasonHost?.getAttribute("title")).toBe("Already sent to finance")
+    // HELP2: the reason is on screen in the item, not a hover title.
+    expect(item?.querySelector("[data-disabled-reason]")?.textContent).toBe("Already sent to finance")
     act(() => {
       ;(item as HTMLElement).click()
     })

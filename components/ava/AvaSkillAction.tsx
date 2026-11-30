@@ -1,12 +1,6 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { openAvaChat } from "@/lib/assistantBridge"
 import { useAuthContext } from "@/contexts/AuthContext"
 import { cn } from "@/lib/utils"
@@ -17,8 +11,10 @@ type AvaSkillActionProps = {
   className?: string
   variant?: "outline" | "ghost" | "secondary"
   size?: "sm" | "default"
-  /** When set, the control is disabled and the reason is shown in a tooltip. */
+  /** When set, the control is disabled and the reason is shown under it (HELP2). */
   disabledReason?: string
+  /** A sibling already shows the same reason: keep it as a hover title only. */
+  reasonShownElsewhere?: boolean
   /** When set, runs instead of opening AVA chat. */
   onActivate?: () => void
 }
@@ -34,6 +30,7 @@ export function AvaSkillAction({
   variant = "outline",
   size = "sm",
   disabledReason,
+  reasonShownElsewhere = false,
   onActivate,
 }: AvaSkillActionProps) {
   const { isAdmin, isLoading } = useAuthContext()
@@ -41,14 +38,15 @@ export function AvaSkillAction({
 
   const disabled = Boolean(disabledReason)
 
-  const button = (
+  return (
     <Button
       type="button"
       variant={variant}
       size={size}
       className={cn("text-xs", className)}
       disabled={disabled}
-      title={disabledReason}
+      disabledReason={reasonShownElsewhere ? undefined : disabledReason}
+      title={reasonShownElsewhere ? disabledReason : undefined}
       onClick={() => {
         if (disabled) return
         if (onActivate) {
@@ -60,20 +58,5 @@ export function AvaSkillAction({
     >
       {label}
     </Button>
-  )
-
-  if (!disabledReason) return button
-
-  return (
-    <TooltipProvider delayDuration={200}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className="inline-flex">{button}</span>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p>{disabledReason}</p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
   )
 }

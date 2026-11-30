@@ -758,7 +758,7 @@ export function UploadAudienceDialog({
                 (step === 2 && !canNext2) ||
                 (step === 3 && !canNext3)
               }
-              title={
+              disabledReason={
                 step === 3 && !canNext3
                   ? "No scoreable channels yet — map at least one planning leaf before continuing."
                   : undefined

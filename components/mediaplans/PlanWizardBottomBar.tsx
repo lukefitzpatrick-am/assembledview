@@ -172,6 +172,8 @@ export function PlanWizardBottomBar({
     onSelect: () => void
     disabled?: boolean
     title?: string
+    /** Shown under the item while it is disabled (HELP2). */
+    reason?: string
     busy?: boolean
   }
   const fileItems: FileItem[] = []
@@ -182,6 +184,7 @@ export function PlanWizardBottomBar({
       onSelect: draftMba,
       disabled: mbaBusy || downloadsLocked || draftDownloadsBlocked,
       title: draftDownloadTitle,
+      reason: draftDownloadsBlocked ? END_BEFORE_START_MESSAGE : undefined,
       busy: mbaBusy,
     })
     fileItems.push({
@@ -190,6 +193,7 @@ export function PlanWizardBottomBar({
       onSelect: draftMediaPlan,
       disabled: downloadsBusy || draftDownloadsBlocked,
       title: draftDownloadTitle,
+      reason: draftDownloadsBlocked ? END_BEFORE_START_MESSAGE : undefined,
       busy: isDownloading,
     })
     if (!draftAaHidden) {
@@ -199,6 +203,7 @@ export function PlanWizardBottomBar({
         onSelect: draftAa,
         disabled: aaDisabled || draftDownloadsBlocked,
         title: draftDownloadTitle,
+        reason: draftDownloadsBlocked ? END_BEFORE_START_MESSAGE : undefined,
         busy: isDownloadingAa,
       })
     }
@@ -210,6 +215,7 @@ export function PlanWizardBottomBar({
       onSelect: onPublishMba,
       disabled: mbaBusy || downloadsLocked || !isPublished,
       title: unpublishedTitle,
+      reason: unpublishedTitle,
       busy: mbaBusy,
     })
     fileItems.push({
@@ -218,6 +224,7 @@ export function PlanWizardBottomBar({
       onSelect: onDownloadMediaPlan,
       disabled: mediaPlanDisabled,
       title: gateDownloadsOnPublish ? unpublishedTitle : undefined,
+      reason: gateDownloadsOnPublish ? unpublishedTitle : undefined,
       busy: isDownloading,
     })
     fileItems.push({
@@ -226,6 +233,7 @@ export function PlanWizardBottomBar({
       onSelect: onDownloadAa,
       disabled: aaDisabled,
       title: gateDownloadsOnPublish ? unpublishedTitle : undefined,
+      reason: gateDownloadsOnPublish ? unpublishedTitle : undefined,
       busy: isDownloadingAa,
     })
   }
@@ -342,6 +350,7 @@ export function PlanWizardBottomBar({
               key={item.key}
               disabled={item.disabled}
               title={item.title}
+              disabledReason={item.reason}
               className="cursor-pointer"
               onSelect={() => {
                 if (item.disabled) return

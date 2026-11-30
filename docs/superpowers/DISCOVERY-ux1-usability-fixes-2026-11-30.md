@@ -1,6 +1,6 @@
 # UX1 usability fixes, batch 1
 
-Status: batch 1 and the D1 batch built 30 Nov 2026; items 5, 9 and the Differs badge held (below).
+Status: batch 1, the D1 batch and HELP2 built 30 Nov 2026; items 5, 9 and the Differs badge held (below).
 
 Source: the 29 Nov usability and sync review (https://claude.ai/artifact/ESmjJaiwwkL6bi1S2LQSjX). Luke accepted all six recommended answers (D1 to D6) on 30 Nov.
 
@@ -11,6 +11,7 @@ Source: the 29 Nov usability and sync review (https://claude.ai/artifact/ESmjJai
 | 1 (D2 A, D3 A) | Weekly Xero check email: open Differs and unmatched recent Xero invoices, to each client's finance owner and the ops list, Monday on the overdue-digest run | `xero_differs_digest`, off |
 | 3 | Campaigns rows: the first cell is a real link (Ctrl or middle click opens a new tab); a plain row click follows it. Create campaign buttons are links | none (behaviour fix) |
 | D1 A | Twelve guard and fix switches that were never set are on by default in code, so they go on with the release. The Admin Features page can still turn any one off. List and reasons: project files `usability-review-2026-11-29/D1-switches-never-set-2026-11-30.md`. `publish_validation` and `billed_months_choice` stay off: their descriptions carry a check to do first (S1 SELECT and plan owner fixes; the V48 finance check), which is Luke's call | the twelve, now `defaultOn: true` |
+| 6 (HELP2) | Disabled buttons and menu items show why on screen (`disabledReason`), at 13 places where the reason blocks a task: finance (Edit with no MBA, In Xero Accept, row menus, forecast export and snapshot), ingest (Re-run audit, Load lines), planning audiences, AVA actions, plan draft View changes, the plan Files menu and the expert grid week menu. Two AVA buttons that share one reason show it once. Finance info tips open on click | none |
 | 4 nav (D4 A) | Data quality in the Work group and Ctrl K; Unmapped CM360 in Ctrl K | the sidebar link follows `data_quality_queue` |
 
 ## Corrections to the review (found while building)
@@ -22,7 +23,8 @@ Source: the 29 Nov usability and sync review (https://claude.ai/artifact/ESmjJai
 ## Held
 
 - Differs count badge on In Xero and the sidebar: needs a new admin read on every page load. The email covers the job; revisit if the email is ignored.
-- Items 6 (HELP2), 7 (AVA streaming), 8 (client identity panel), 10 (Xero draft push discovery, after C-403): next batches.
+- HELP2 left alone: the plan bar's Save draft and Publish reasons and the create page's client lock (the plan form thread owns both, H3), Campaigns row download (a split button), pagination ("first page"), "not wired yet" placeholders on the client dashboard, filter Reset, and controls where `title` is a label, not a reason.
+- Items 7 (AVA streaming), 8 (client identity panel), 10 (Xero draft push discovery, after C-403): next batches.
 - D1 retire step: deleting each switch's off path waits until the switches have run on in production for a while.
 
 ## Confidence

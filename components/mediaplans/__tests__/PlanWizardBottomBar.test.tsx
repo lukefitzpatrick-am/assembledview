@@ -29,7 +29,14 @@ function buttonByLabel(root: ParentNode, label: string) {
 }
 
 function itemText(el: Element): string {
-  return el.textContent?.replace(/\s+/g, " ").trim() ?? ""
+  // The label only: a disabled item's reason line (HELP2) is checked on its own.
+  const copy = el.cloneNode(true) as Element
+  copy.querySelectorAll("[data-disabled-reason]").forEach((n) => n.remove())
+  return copy.textContent?.replace(/\s+/g, " ").trim() ?? ""
+}
+
+function reasonText(el: Element | undefined): string | undefined {
+  return el?.querySelector("[data-disabled-reason]")?.textContent ?? undefined
 }
 
 function menuItemByLabel(root: ParentNode, label: string) {
@@ -312,6 +319,7 @@ describe("PlanWizardBottomBar", () => {
       expect(item).toBeTruthy()
       expect(itemDisabled(item)).toBe(true)
       expect(item?.getAttribute("title")).toBe(END_BEFORE_START_MESSAGE)
+      expect(reasonText(item)).toBe(END_BEFORE_START_MESSAGE)
     }
     const exportDraft = menuItemByLabel(document.body, "Export draft")
     expect(exportDraft).toBeTruthy()
@@ -337,6 +345,7 @@ describe("PlanWizardBottomBar", () => {
       expect(item).toBeTruthy()
       expect(itemDisabled(item)).toBe(true)
       expect(item?.getAttribute("title")).toBe(END_BEFORE_START_MESSAGE)
+      expect(reasonText(item)).toBe(END_BEFORE_START_MESSAGE)
     }
     for (const label of [
       "Published MBA (v3)",

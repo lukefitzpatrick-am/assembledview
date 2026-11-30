@@ -315,7 +315,10 @@ describe("PlanDraftActiveBanner compact", () => {
     )
     expect(view).toBeTruthy()
     expect((view as HTMLButtonElement).disabled).toBe(true)
-    expect(view!.getAttribute("title")).toBe("No published version to compare")
+    // HELP2: the reason is on screen and the button points at it.
+    const reasonId = view!.getAttribute("aria-describedby")
+    expect(reasonId).toBeTruthy()
+    expect(container.querySelector(`[id="${reasonId}"]`)?.textContent).toBe("No published version to compare")
     act(() => {
       view!.click()
     })

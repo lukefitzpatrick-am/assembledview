@@ -102,10 +102,8 @@ export function InXeroMatchRow({
         type="button"
         size="sm"
         disabled={busy || !canAccept}
-        title={
-          canAccept
-            ? undefined
-            : "Need a single approved invoice and a single Xero draft"
+        disabledReason={
+          !busy && !canAccept ? "Needs one approved invoice and one Xero draft" : undefined
         }
         onClick={onAccept}
       >

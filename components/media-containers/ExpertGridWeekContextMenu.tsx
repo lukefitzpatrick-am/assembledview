@@ -38,9 +38,8 @@ function MenuItem({
       type="button"
       role="menuitem"
       disabled={disabled}
-      title={disabled ? disabledReason : undefined}
       className={cn(
-        "flex w-full cursor-pointer items-center rounded-input px-2 py-1.5 text-sm outline-none",
+        "flex w-full cursor-pointer flex-wrap items-center rounded-input px-2 py-1.5 text-left text-sm outline-none",
         "hover:bg-accent hover:text-accent-foreground",
         "focus-visible:ring-1 focus-visible:ring-ring",
         "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
@@ -52,6 +51,9 @@ function MenuItem({
     >
       <span>{label}</span>
       <span className="ml-auto pl-6 text-xs text-muted-foreground">{shortcut}</span>
+      {disabled && disabledReason ? (
+        <span className="basis-full text-xs leading-snug text-muted-foreground">{disabledReason}</span>
+      ) : null}
     </button>
   )
 }

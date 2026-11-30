@@ -155,7 +155,7 @@ export function PlanDraftActiveBanner(props: {
           variant="outline"
           className={props.compact ? "h-8 w-full" : undefined}
           disabled={viewChangesDisabled}
-          title={viewChangesReason}
+          disabledReason={viewChangesReason}
           aria-disabled={viewChangesDisabled ? true : undefined}
           onClick={() => {
             if (viewChangesDisabled) return
