@@ -179,6 +179,9 @@ describe("F14 d: links and images stripped", () => {
   it("reference definitions and HTML anchors go whole, whatever the target (T10, T11)", () => {
     assert.equal(stripLinksAndImages("[r]: //x"), "[link removed]")
     assert.equal(stripLinksAndImages("[r]: mailto:a@x"), "[link removed]")
+    // L9: a definition whose target sits on the next line goes too.
+    assert.equal(stripLinksAndImages("see [x]\n\n[x]:\n   odd.example"), "see [x]\n\n[link removed]")
+    assert.equal(stripLinksAndImages("[x]:\n<odd.example>"), "[link removed]")
     assert.equal(stripLinksAndImages("<a href=//x>t</a>"), "t")
     assert.equal(stripLinksAndImages('<a href="#">t</a> and <A HREF=x>u</A>'), "t and u")
   })

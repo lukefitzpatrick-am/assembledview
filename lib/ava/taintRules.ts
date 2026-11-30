@@ -136,8 +136,8 @@ export function stripLinksAndImages(text: string): string {
   // HTML images; HTML a tags go (open and close), the link text stays.
   out = out.replace(/<img\b[^>]*>/gi, IMAGE_REMOVED)
   out = out.replace(/<\/?a\b[^>]*>/gi, "")
-  // Reference definitions: [id]: url
-  out = out.replace(/^[ \t]*\[[^\]]+\]:[ \t]*\S+.*$/gm, LINK_REMOVED)
+  // Reference definitions: [id]: url, the url on the same or the next line.
+  out = out.replace(/^[ \t]*\[[^\]]+\]:[ \t]*(?:\r?\n[ \t]*)?\S.*$/gm, LINK_REMOVED)
   // Markdown links, inline and reference: keep the text.
   out = out.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
   out = out.replace(/\[([^\]]+)\]\[[^\]]*\]/g, "$1")
