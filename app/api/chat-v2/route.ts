@@ -23,6 +23,7 @@ import {
 import { runAvaAgent } from "@/lib/ava/agentLoop"
 import type { AvaToolContext, PendingIngest, PendingParsedPlan } from "@/lib/ava/tools/types"
 import { normaliseConversationId, normaliseRoutePath } from "@/lib/ava/conversationScope"
+import { recordTaint, serverTaint } from "@/lib/ava/taintRecord"
 import { finaliseTaintedReply, resolveConversationTaint } from "@/lib/ava/taintRules"
 import { signTaintMarker, verifyTaintMarker } from "@/lib/ava/taintMarker"
 import { isFeatureOn } from "@/lib/features/server"
@@ -195,13 +196,20 @@ export async function POST(req: NextRequest) {
     const user = session.user as { sub?: string; email?: string }
     const taintSubject = typeof user.sub === "string" && user.sub ? user.sub : String(user.email ?? "")
     // Captured text in this conversation (F14 b): marker or history notice. Fail closed.
-    const incomingTaint = resolveConversationTaint({
+    const clientTaint = resolveConversationTaint({
       marker: body.taintMarker,
       conversationId,
       sub: taintSubject,
       messages: safeMessages,
       checkMarker: (marker) => verifyTaintMarker(marker),
     })
+    // 4.1 (C-195): with ava_taint_record on, the server's own record taints too, whatever the browser sent.
+    const taintRecordOn = await isFeatureOn("ava_taint_record")
+    const serverTainted =
+      taintRecordOn && !clientTaint.tainted
+        ? await serverTaint({ sub: taintSubject, conversationId, messages: safeMessages })
+        : false
+    const incomingTaint = serverTainted ? { tainted: true, reason: "server_record" } : clientTaint
     if (incomingTaint.reason !== "clean" && incomingTaint.reason !== "marker" && incomingTaint.reason !== "history_notice") {
       console.warn("[AVA v2] taint marker", { reason: incomingTaint.reason, tainted: incomingTaint.tainted })
     }
@@ -236,8 +244,14 @@ export async function POST(req: NextRequest) {
       routeUnknown: clientRoute === undefined,
       tainted: incomingTaint.tainted,
     }
-    const finish = (result: Awaited<ReturnType<typeof runAvaAgent>>) =>
-      turnBody(result, incomingTaint.reason, taintSubject, conversationId)
+    const finish = async (result: Awaited<ReturnType<typeof runAvaAgent>>) => {
+      const out = turnBody(result, incomingTaint.reason, taintSubject, conversationId)
+      // Every reply of a tainted chat is recorded, so its history taints any later turn.
+      if (taintRecordOn && result.tainted) {
+        await recordTaint({ sub: taintSubject, conversationId, replyText: out.replyText })
+      }
+      return out
+    }
 
     if (body.stream === true && (await isFeatureOn("ava_streaming"))) {
       return streamTurn(req.signal, (signal, onToolStart, onText) =>
@@ -245,7 +259,7 @@ export async function POST(req: NextRequest) {
       )
     }
     // No signal here: with streaming off a closed tab lets the turn finish, as before.
-    return NextResponse.json(finish(await runAvaAgent(agentInput)))
+    return NextResponse.json(await finish(await runAvaAgent(agentInput)))
   } catch (error) {
     console.error("[AVA v2]", error)
     if (error instanceof ValidationError) {

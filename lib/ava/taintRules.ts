@@ -18,17 +18,14 @@
  */
 
 /**
- * Does the server keep its own taint record per conversation and owner? (M1, C-195)
+ * May a registry tool read captured text yet? (M1, C-195)
  *
- * No. Ava conversations are not stored server-side (no table, no Blob): the
- * history, the marker and the notice all come from the client. A client that
- * drops both the marker and the notice line gets a clean turn. That is
- * acceptable only while no tool reads captured text, so no registry tool may
- * carry a `capture` tag until both are true:
- *   1. the server records taint against the conversation id and owner, and
- *      the route trusts that record over anything the client sends (then this
- *      becomes true and the marker and notice are belt and braces);
- *   2. APP_SIGNING_SECRET is confirmed set in production.
+ * Not yet. The server's own record is built (lib/ava/taintRecord.ts, table
+ * ava_taint_records, 0132) and `/api/chat-v2` trusts it over the client when
+ * switch `ava_taint_record` is on. This becomes true, and capture tags are
+ * allowed, only once Luke has applied 0132, turned `ava_taint_record` on in
+ * production and confirmed APP_SIGNING_SECRET is set there (the marker and
+ * notice are then belt and braces).
  * Pinned by lib/ava/__tests__/taintPreconditions.test.ts.
  */
 export const AVA_SERVER_TAINT_RECORD = false as boolean
@@ -49,6 +46,12 @@ function messageText(content: unknown): string {
         : "",
     )
     .join("")
+}
+
+/** The text of every assistant turn in the history, oldest first. */
+export function assistantTexts(messages: readonly TaintHistoryMessage[] | null | undefined): string[] {
+  if (!Array.isArray(messages)) return []
+  return messages.filter((m) => m?.role === "assistant").map((m) => messageText(m.content))
 }
 
 /** True when any assistant turn in the history carries the taint notice. */
