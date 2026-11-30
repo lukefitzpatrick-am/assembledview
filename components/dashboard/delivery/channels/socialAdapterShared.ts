@@ -176,7 +176,7 @@ function buildKpiTiles(input: {
   sectionKey: string
   plannedSpendByLineId: Record<string, number>
   isAdmin: boolean
-  /** Meta, TikTok and Reddit: VTR is 3-second views ÷ impressions (C1b). */
+  /** Meta, TikTok, Reddit and Pinterest: VTR is 3-second views ÷ impressions (C1b). */
   vtrThreeSecondViews: boolean
 }): KpiTileProps[] {
   const {
