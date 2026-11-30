@@ -8,7 +8,7 @@ import "server-only"
 
 import { isFeatureOn } from "@/lib/features/server"
 
-import { claimProposal, finishAction } from "./actionLog"
+import { claimedStatus, claimProposal, finishAction } from "./actionLog"
 import { createTaskFromAvaProposal, type CodexTaskResult } from "./codexTask"
 import type { CodexTaskProposal } from "./types"
 import { verifyProposal, type VerifiedProposal } from "./proposalToken"
@@ -21,6 +21,7 @@ export type ConfirmDeps = {
   switchOn: () => Promise<boolean>
   verify: (token: unknown, who: { sub: string }) => VerifiedProposal<CodexTaskProposal>
   claim: typeof claimProposal
+  claimedStatus: typeof claimedStatus
   finish: typeof finishAction
   createTask: (p: CodexTaskProposal, actorEmail: string) => Promise<CodexTaskResult>
 }
@@ -29,6 +30,7 @@ const LIVE: ConfirmDeps = {
   switchOn: () => isFeatureOn("ava_task_proposals"),
   verify: (token, who) => verifyProposal<CodexTaskProposal>(token, who),
   claim: claimProposal,
+  claimedStatus,
   finish: finishAction,
   createTask: createTaskFromAvaProposal,
 }
@@ -61,17 +63,26 @@ export async function confirmAvaAction(
     proposedByEmail: payload.email,
     confirmedByEmail: me,
   })
-  if (logId == null) return fail(409, "already_done", "This task was already created.")
+  if (logId == null) {
+    // A proposal applies once. Only a row that created (or is creating) the task means "already created".
+    const prior = await deps.claimedStatus(hash)
+    if (prior === "applied" || prior === "applying") return fail(409, "already_done", "This task was already created.")
+    return fail(409, "not_applied", "This proposal didn't go through, so it can't be used again. Ask Ava again.")
+  }
+  let result: CodexTaskResult
   try {
-    const result = await deps.createTask(payload.data, me)
-    if (!result.ok) {
-      await deps.finish(logId, { status: "refused", error: result.error })
-      return fail(422, "refused", result.error)
-    }
-    await deps.finish(logId, { status: "applied", resultRef: `task:${result.id}` })
-    return { status: 200, body: { ok: true, action: "codex_task_create", taskId: result.id, href: `/tasks/${result.id}` } }
+    result = await deps.createTask(payload.data, me)
   } catch (err) {
     await deps.finish(logId, { status: "failed", error: err instanceof Error ? err.message : String(err) })
     throw err
   }
+  if (!result.ok) {
+    await deps.finish(logId, { status: "refused", error: result.error })
+    return fail(422, "refused", result.error)
+  }
+  // The task exists now: a failed log write must not report it as not created.
+  await deps.finish(logId, { status: "applied", resultRef: `task:${result.id}` }).catch((err) => {
+    console.error("[ava] action log: task created but the log write failed", { logId, taskId: result.id, err })
+  })
+  return { status: 200, body: { ok: true, action: "codex_task_create", taskId: result.id, href: `/tasks/${result.id}` } }
 }

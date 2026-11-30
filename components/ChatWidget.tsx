@@ -704,13 +704,13 @@ export function ChatWidget({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token: proposal.token }),
       })
-      const body = (await res.json().catch(() => ({}))) as { taskId?: number; href?: string; message?: string }
+      const body = (await res.json().catch(() => ({}))) as { taskId?: number; href?: string; error?: string; message?: string }
       if (res.ok && body.href) {
         setActionState(messageIdx, "done")
         appendAssistantNote(`Task created: [${proposal.summary.title}](${body.href})`)
         return
       }
-      setActionState(messageIdx, res.status === 409 ? "done" : "open")
+      setActionState(messageIdx, body.error === "already_done" ? "done" : res.status === 409 ? "dismissed" : "open")
       appendAssistantNote(body.message ?? "The task wasn't created. Try again.")
     } catch {
       setActionState(messageIdx, "open")

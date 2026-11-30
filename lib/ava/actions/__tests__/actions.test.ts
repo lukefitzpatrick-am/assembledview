@@ -43,6 +43,7 @@ function deps(over: Partial<ConfirmDeps> = {}) {
       log.push(["claim", input.confirmedByEmail])
       return 11
     },
+    claimedStatus: async () => "applied",
     finish: async (id, r) => {
       log.push(["finish", r.status])
     },
@@ -72,8 +73,16 @@ test("confirm: switch off, someone else's token, a replay and a refusal write no
   assert.deepEqual(other.log, [])
 
   const replay = deps({ claim: async () => null })
-  assert.equal((await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, replay.d)).status, 409)
+  const again = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, replay.d)
+  assert.equal(again.status, 409)
+  assert.equal(again.body.ok === false && again.body.error, "already_done")
   assert.deepEqual(replay.log, [])
+
+  // A retry after a refusal or failure must not say the task exists.
+  const retry = deps({ claim: async () => null, claimedStatus: async () => "refused" })
+  const r2 = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, retry.d)
+  assert.equal(r2.body.ok === false && r2.body.error, "not_applied")
+  assert.deepEqual(retry.log, [])
 
   const refused = deps({ createTask: async () => ({ ok: false, error: "That client no longer exists." }) })
   const r = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, refused.d)
@@ -110,4 +119,19 @@ test("checkTaskFields and pickClient", () => {
   assert.equal(pickClient(clients, "golf-co", null)?.id, 7)
   assert.equal(pickClient(clients, "anything", 8)?.id, 8)
   assert.equal(pickClient(clients, undefined, null), null)
+})
+
+test("confirm: a failed log write after the create still reports the task", async () => {
+  const { d, log } = deps({ finish: async () => { throw new Error("log down") } })
+  const out = await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, d)
+  assert.equal(out.status, 200)
+  assert.deepEqual(log.map(([k]) => k), ["claim", "create"])
+})
+
+test("proposal token: a long ask is cut so the token still verifies", () => {
+  const ask = "\u0001\n".repeat(4000)
+  const token = signProposal({ action: "codex_task_create", sub: "auth0|sam", email: "s", ask, data: DATA }, ENV, now)!
+  const v = verifyProposal<CodexTaskProposal>(token, { sub: "auth0|sam" }, ENV, now)
+  assert.equal(v.ok, true)
+  assert.equal(v.ok && v.payload.ask?.length, 1000)
 })

@@ -40,6 +40,16 @@ export async function claimProposal(input: ClaimInput): Promise<number | null> {
   return rows[0]?.id ?? null
 }
 
+/** The status of the row already holding this proposal's hash, or null when none. */
+export async function claimedStatus(hash: string): Promise<string | null> {
+  const rows = await getDb()
+    .select({ status: schema.avaActionLog.status })
+    .from(schema.avaActionLog)
+    .where(eq(schema.avaActionLog.proposalHash, hash))
+    .limit(1)
+  return rows[0]?.status ?? null
+}
+
 export async function finishAction(
   id: number,
   result: { status: "applied"; resultRef: string } | { status: "failed" | "refused"; error: string },

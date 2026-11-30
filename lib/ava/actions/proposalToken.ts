@@ -15,7 +15,9 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto"
 import { signingKeyForSync } from "@/lib/security/signingSecretNode"
 
 const PREFIX = "p1"
-const MAX_TOKEN_LENGTH = 8_000
+const MAX_TOKEN_LENGTH = 16_000
+/** The person's words kept with a proposal (signed, then logged). Short, so the token stays well under the cap. */
+const MAX_ASK_LENGTH = 1_000
 /** A proposal waits 30 minutes for its confirm. */
 export const PROPOSAL_TTL_MS = 30 * 60 * 1000
 
@@ -34,7 +36,7 @@ export function signProposal<D>(
 ): string | null {
   const key = signingKeyForSync("ava-action", env)
   if (!key) return null
-  const payload: ProposalPayload<D> = { v: 1, ...input, iat: now.getTime(), exp: now.getTime() + PROPOSAL_TTL_MS }
+  const payload: ProposalPayload<D> = { v: 1, ...input, ask: input.ask?.slice(0, MAX_ASK_LENGTH) ?? null, iat: now.getTime(), exp: now.getTime() + PROPOSAL_TTL_MS }
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url")
   return `${PREFIX}.${body}.${mac(body, key)}`
 }

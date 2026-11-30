@@ -81,7 +81,9 @@ export const proposeCodexTaskTool: AvaTool = {
       getMelbourneTodayISO(),
     )
     if (!fields.ok) return { content: fields.error, isError: true }
-    const mba = asString(args.mba)?.trim() || context.mbaNumber?.trim() || null
+    const named = asString(args.client)?.trim()
+    // The page's plan is the default only when the person named no client.
+    const mba = asString(args.mba)?.trim() || (named ? null : context.mbaNumber?.trim()) || null
     const byMbaId = mba ? await clientIdForMba(mba) : null
     if (mba && byMbaId == null) return { content: `I can't find plan ${mba}.`, isError: true }
     const client = pickClient(await getCachedClients(), asString(args.client) ?? context.clientSlug, byMbaId)
