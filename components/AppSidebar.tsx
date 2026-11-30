@@ -46,6 +46,7 @@ import {
   type NavLink,
 } from "@/lib/nav/routeManifest"
 import { withCodexNav } from "@/lib/nav/codexNav"
+import { TasksUnreadBadge } from "@/components/codex-read/TasksUnreadBadge"
 import { isClientsBillingPath } from "@/lib/finance/sections/nav"
 import { financeHref } from "@/lib/finance/sections/financeHref"
 import { useFinanceScopeApplied } from "@/lib/finance/sections/useFinanceScope"
@@ -105,6 +106,7 @@ function NavRow({
             aria-hidden
           />
           <span className={cn("min-w-0 truncate", muted && "text-[13px]")}>{item.label}</span>
+          {item.path === "/tasks" ? <TasksUnreadBadge /> : null}
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>
