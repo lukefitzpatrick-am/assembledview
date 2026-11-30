@@ -1369,7 +1369,11 @@ export async function requestHelp(
       throw new CodexHelpError("Task not found.", 404)
     }
     if (parent.parentTaskId != null) {
-      throw new CodexHelpError("Cannot ask for help on a help request.")
+      throw new CodexHelpError(
+        parent.taskType === "help"
+          ? "Cannot ask for help on a help request."
+          : "Cannot ask for help on a subtask."
+      )
     }
     if (parent.status === "done") {
       throw new CodexHelpError(HELP_ON_DONE_MESSAGE)

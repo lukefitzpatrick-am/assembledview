@@ -196,6 +196,16 @@ describe("codex task detail store on Postgres (0118 applied)", { skip }, () => {
       const helpDetail = await getTask(help, database)
       assert.equal(helpDetail?.parent?.id, parent)
     })
+
+    it("C-233: ask for help on a subtask names a subtask; on a help child names a help request", async () => {
+      const parent = await newTask("Asks twice")
+      const help = await newTask("Help: Asks twice", { parent, type: "help" })
+      const sub = await newTask("Sub of asks twice", { parent, type: "subtask" })
+      const ask = (id: number) =>
+        requestHelp(id, { assigneeEmail: MIA, ask: "Please look" }, { email: OWNER }, database)
+      await assert.rejects(ask(sub), { message: "Cannot ask for help on a subtask." })
+      await assert.rejects(ask(help), { message: "Cannot ask for help on a help request." })
+    })
   })
 
   describe("subtasks (B40-03)", () => {
