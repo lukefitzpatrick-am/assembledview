@@ -235,7 +235,7 @@ erDiagram
 - `PACING_FACT` — programmatic + ad-serving delivery. MERGE from `VW_PACING_DV360` ∪ `VW_PACING_TABOOLA` ∪ `VW_PACING_CM360` ∪ `VW_PACING_PARTNER_FILE` ∪ `VW_PACING_PARTNER_OOH` (`TSK_REFRESH_PACING_FACT`)
   - DV360 (`VW_PACING_DV360`, FX1 2026-10-20): `LINE_ITEM_ID` is the old-style plan id (`BICAU002PV1`), else the new-style id (MBA of 3 to 6 letters + 3 digits, then a line code and number: `hartm001pd1`, `golf025pv1`), else the stable entity key. `ENTITY_ID` / `PLATFORM_LINE_ITEM_ID` is `md5(lower(advertiser_name) | lower(insertion_order) | lower(line_item_name))`, one per DV360 line item. Never `FIVETRAN_ID`, which changes on every raw row. The rekey and 2026 rebuild is `sql/snowflake/mart/migrations/2026-10-20_fx1_dv360_rekey_and_rebuild_ACCOUNTADMIN.sql`.
   - Legacy rows: `PACING_FACT` still holds `Social - Meta` (2024-01-11 to 2026-03-19, about $2.84M) and `Social - TikTok` (2025-07-21 to 2026-03-19, about $55k) rows from before social moved to `SOCIAL_PACING_FACT`. They duplicate `SOCIAL_PACING_FACT` (for example `hartm0011` = `hartm001sm1` to the cent). Never read, relabel or sum them; social delivery comes from `SOCIAL_PACING_FACT` only.
-- `SEARCH_PACING_FACT`, `SOCIAL_PACING_FACT` — search / social delivery (Fivetran-fed). `SOCIAL_PACING_FACT` is filled by `TSK_REFRESH_SOCIAL_PACING_FACT` from `VW_PACING_TIKTOK`, `VW_PACING_META`, and `VW_PACING_REDDIT`
+- `SEARCH_PACING_FACT`, `SOCIAL_PACING_FACT` — search / social delivery (Fivetran-fed). `SOCIAL_PACING_FACT` is filled by `TSK_REFRESH_SOCIAL_PACING_FACT` from `VW_PACING_TIKTOK`, `VW_PACING_META`, `VW_PACING_REDDIT`, and `VW_PACING_PINTEREST` (PIN1)
 - `META_BASIC_AD_SET_TEST`
 - `VW_PACING_FACT_CM360_DRIFT`: read-only check, one row per CM360 placement and day where `PACING_FACT` `Ad Serving - CM360` differs from `CM_360_PACING` (`DRIFT_KIND`, `IN_REFRESH_WINDOW`, `IMPRESSIONS_RATIO`); a `CM360_MANUAL_ROWS` key and day is left out only when CM360 has no row for it, so a raw and manual overlap shows as drift (`sql/snowflake/mart/views/vw_pacing_fact_cm360_drift.sql`, AUTHOR ONLY, C-180). Read by the pacing digest (Tue and Fri 09:30 AEDT, 08:30 AEST) Data checks section (`lib/ops/digest/dataChecks.ts`, switch `pacing_digest_data_checks`), which says "check not available" until the view exists.
 - `V_PLATFORM_ADVERTISERS` — distinct CM360 and DV360 advertiser names for the last 365 days (`sql/snowflake/mart/views/v_platform_advertisers.sql`, AUTHOR ONLY). Excludes `BidManager_Advertiser_DO_NOT_EDIT*`. The view owner reads the raw schemas. `AV_APP_READ_ROLE` has SELECT on the view only.
@@ -285,6 +285,10 @@ Vistar exchange reports (`SOURCE = 'Vistar'`) and hand-supplied Vistar files (`S
 ### MART.VW_PACING_REDDIT
 
 Same column list as `VW_PACING_TIKTOK` (`CHANNEL` = `'Social - Reddit'`). Capture: `sql/snowflake/mart/views/vw_pacing_reddit.sql` (rev 2, live). Reads `REDDIT_ADS.AD_GROUP_REPORT` (spend ÷ 1e6, `video_watched_3_seconds`) joined to `AD_GROUP` / `CAMPAIGN` and `AD_REPORTING_STAGING.REDDIT_ADS__AD_GROUP_REPORT` for conversions. Feeds `SOCIAL_PACING_FACT` via `TSK_REFRESH_SOCIAL_PACING_FACT`.
+
+### MART.VW_PACING_PINTEREST
+
+Same column list as `VW_PACING_TIKTOK` (`CHANNEL` = `'Social - Pinterest'`). Capture: `sql/snowflake/mart/views/vw_pacing_pinterest.sql` (rev 1, PIN1, authored; apply with `migrations/2026-11-30_PIN1_*`). Reads `PINTEREST_ADS.AD_GROUP_REPORT` (daily; `SPEND_IN_MICRO_DOLLAR` ÷ 1e6; paid `IMPRESSION_1` and `CLICKTHROUGH_1`; `VIDEO_3_SEC_VIEWS_1`; no conversion columns, so `RESULTS` is 0) with the latest `AD_GROUP_HISTORY` / `CAMPAIGN_HISTORY` name. Line id is the trailing `-` token of the ad group name. Feeds `SOCIAL_PACING_FACT` via `TSK_REFRESH_SOCIAL_PACING_FACT`.
 
 ### MART.FIXED_COST_* (filled by `SP_REFRESH_FIXED_COST_REPORTED_DAILY`)
 
