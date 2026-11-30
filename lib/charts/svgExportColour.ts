@@ -1,47 +1,56 @@
 const PAINT_ATTRS = ["fill", "stroke", "color", "stop-color", "flood-color"] as const
 
-const CSS_VAR = /var\(\s*(--[\w-]+)\s*\)/g
-
 type Paintable = {
   getAttribute(name: string): string | null
   setAttribute(name: string, value: string): void
   querySelectorAll(selector: string): Iterable<Paintable>
 }
 
-/** A colour a standalone SVG can paint. A raw HSL component list is not one. */
-export function isCssPaint(value: string): boolean {
-  const trimmed = value.trim()
-  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(trimmed)) return true
-  return /^(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\(/i.test(trimmed)
+/** The live node's computed value of a CSS property (concrete, never var()). */
+export type ComputedReader = (live: Paintable, property: string) => string
+
+const readComputed: ComputedReader = (live, property) =>
+  getComputedStyle(live as unknown as Element).getPropertyValue(property)
+
+function concrete(value: string): string | null {
+  const v = value.trim()
+  return v && !v.includes("var(") ? v : null
 }
 
-export function resolveCssVarsInValue(value: string, read: (name: string) => string): string {
-  return value.replace(CSS_VAR, (full, name: string) => {
-    const next = read(name).trim()
-    return isCssPaint(next) ? next : full
-  })
-}
-
-export function readCssToken(name: string, root: Element = document.documentElement): string {
-  return getComputedStyle(root).getPropertyValue(name)
-}
-
-/** Replace `var(--token)` paints on an SVG with the token's colour. Non-colours stay. */
+/**
+ * C-46: replace `var(--token)` paints on a cloned SVG with the computed value
+ * of the same node in the live SVG, so a standalone export carries concrete
+ * colours. Covers fill, stroke, color, stop-color and flood-color attributes
+ * and inline style declarations. `clone` must be a deep clone of `live`
+ * (nodes pair up in document order). A value with no computed value stays.
+ */
 export function resolveSvgCssColours(
-  svg: Paintable,
-  read: (name: string) => string = readCssToken,
+  clone: Paintable,
+  live: Paintable,
+  read: ComputedReader = readComputed,
 ): void {
-  const nodes = [svg, ...svg.querySelectorAll("*")]
-  for (const node of nodes) {
+  const cloned = [clone, ...clone.querySelectorAll("*")]
+  const lived = [live, ...live.querySelectorAll("*")]
+  cloned.forEach((node, i) => {
+    const source = lived[i]
+    if (!source) return
     for (const attr of PAINT_ATTRS) {
       const raw = node.getAttribute(attr)
       if (!raw || !raw.includes("var(")) continue
-      const next = resolveCssVarsInValue(raw, read)
-      if (next !== raw) node.setAttribute(attr, next)
+      const next = concrete(read(source, attr))
+      if (next) node.setAttribute(attr, next)
     }
     const style = node.getAttribute("style")
-    if (!style || !style.includes("var(")) continue
-    const next = resolveCssVarsInValue(style, read)
+    if (!style || !style.includes("var(")) return
+    const next = style
+      .split(";")
+      .map((decl) => {
+        const at = decl.indexOf(":")
+        if (at < 0 || !decl.includes("var(")) return decl
+        const value = concrete(read(source, decl.slice(0, at).trim().toLowerCase()))
+        return value ? `${decl.slice(0, at + 1)} ${value}` : decl
+      })
+      .join(";")
     if (next !== style) node.setAttribute("style", next)
-  }
+  })
 }

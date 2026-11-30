@@ -300,7 +300,7 @@ export async function captureNodePng(
   const svg = el.querySelector("svg")
   if (svg) {
     const clone = svg.cloneNode(true) as SVGSVGElement
-    resolveSvgCssColours(clone)
+    resolveSvgCssColours(clone, svg)
     const rect = svg.getBoundingClientRect()
     const w = rect.width || 600
     const h = rect.height || 400

@@ -5,15 +5,17 @@ import { resolveSvgCssColours } from "../svgExportColour"
 
 type Fake = {
   attrs: Map<string, string>
+  computed: Map<string, string>
   children: Fake[]
   getAttribute(name: string): string | null
   setAttribute(name: string, value: string): void
   querySelectorAll(selector: string): Fake[]
 }
 
-function paintable(attrs: Record<string, string>, children: Fake[] = []): Fake {
-  const node: Fake = {
+function node(attrs: Record<string, string>, children: Fake[] = [], computed: Record<string, string> = {}): Fake {
+  return {
     attrs: new Map(Object.entries(attrs)),
+    computed: new Map(Object.entries(computed)),
     children,
     getAttribute(name) {
       return this.attrs.get(name) ?? null
@@ -25,25 +27,22 @@ function paintable(attrs: Record<string, string>, children: Fake[] = []): Fake {
       return this.children.flatMap((child) => [child, ...child.querySelectorAll("*")])
     },
   }
-  return node
 }
 
-test("export colours are hex or rgb, not var()", () => {
-  const line = paintable({
-    stroke: "var(--av-ink)",
-    fill: "var(--av-chart-1)",
-    style: "stop-color: var(--av-chart-3)",
-  })
-  const svg = paintable({ stroke: "var(--border)" }, [line])
-  resolveSvgCssColours(svg, (name) => {
-    if (name === "--av-ink") return "#0F1D13"
-    if (name === "--av-chart-1") return "rgb(36, 102, 70)"
-    if (name === "--av-chart-3") return "#B5D337"
-    return "40 25% 86%"
-  })
-  assert.equal(line.attrs.get("stroke"), "#0F1D13")
+const read = (live: unknown, property: string) => (live as Fake).computed.get(property) ?? ""
+
+test("C-46: export paints take the live node's computed colour, not var()", () => {
+  const attrs = { stroke: "var(--av-ink)", fill: "hsl(var(--primary))", style: "stop-color: var(--av-chart-3); opacity: 0.5" }
+  const live = node({ stroke: "var(--border)" }, [
+    node(attrs, [], { stroke: "rgb(15, 29, 19)", fill: "rgb(36, 102, 70)", "stop-color": "rgb(181, 211, 55)" }),
+  ], { stroke: "rgb(222, 215, 200)" })
+  const line = node(attrs)
+  const clone = node({ stroke: "var(--border)", fill: "var(--unset)" }, [line])
+  resolveSvgCssColours(clone, live, read)
+  assert.equal(clone.attrs.get("stroke"), "rgb(222, 215, 200)")
+  assert.equal(clone.attrs.get("fill"), "var(--unset)", "no computed value: left as it was")
+  assert.equal(line.attrs.get("stroke"), "rgb(15, 29, 19)")
   assert.equal(line.attrs.get("fill"), "rgb(36, 102, 70)")
-  assert.equal(line.attrs.get("style"), "stop-color: #B5D337")
-  assert.equal(svg.attrs.get("stroke"), "var(--border)")
-  assert.doesNotMatch(`${line.attrs.get("stroke")} ${line.attrs.get("fill")} ${line.attrs.get("style")}`, /var\(/)
+  assert.equal(line.attrs.get("style"), "stop-color: rgb(181, 211, 55); opacity: 0.5")
+  assert.equal(live.children[0]!.attrs.get("stroke"), "var(--av-ink)", "the live chart is untouched")
 })
