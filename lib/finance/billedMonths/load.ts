@@ -54,8 +54,10 @@ export async function loadBilledMonthsBase(
       SELECT invoice_key, mba_number, billing_month, approved_at, exported_at,
              matched_xero_invoice_id, billed, billed_at, ${RECORD_XERO_STATUS_SQL} AS xero_status
       FROM finance_billing_records
-      WHERE lower(mba_number) = lower(${mba})
-         OR lower(invoice_key) LIKE ${`media:${mba.toLowerCase()}:%`}
+      WHERE (lower(mba_number) = lower(${mba})
+         OR lower(invoice_key) LIKE ${`media:${mba.toLowerCase()}:%`})
+        -- S11: a credit note invoices no plan month, so it locks none.
+        AND lower(coalesce(invoice_key, '')) NOT LIKE 'credit:%'
     `),
   ).map((r) => ({
     invoiceKey: str(r.invoice_key),

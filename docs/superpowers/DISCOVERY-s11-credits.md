@@ -1,6 +1,6 @@
 # S11 Adjust with a credit (C-321, C-163, S14 Q2)
 
-Status: DISCOVERY, not built. Luke chose option B (a credit as its own finance record) on 29 Nov 2026. The build waits on Luke's answers to the six money questions below (sent 30 Nov 2026 with recommended answers). Written 29 Nov 2026 from `main` at e86a93b; brought up to date 30 Nov 2026 against the release branch at 1fcb25d.
+Status: BUILT behind `billing_credits` (off), 30 Nov 2026, after Luke accepted every recommended answer below. Turn on only after Andrew's team confirms answers 3 and 5. Built as option B; what was built differs from the sketch below in one way: the `credit` choice carries exactly as keep and credits only what open months can't absorb, from the invoiced months it corrects, so the plan schedule's invoiced month shows what the client pays after the credit. No migration.
 
 ## The problem in plain words
 

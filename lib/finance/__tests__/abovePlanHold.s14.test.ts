@@ -61,12 +61,13 @@ const records = [
 type Billed = { mba: string; billing_month: string; cents: string | number }
 type Reason = { record_id: number; reason: string; covers_cents: number; by_name: string | null; at: string }
 
-function fakeExec(billed: Billed[], reasons: Reason[] = []) {
+function fakeExec(billed: Billed[], reasons: Reason[] = [], credits: Billed[] = []) {
   const sent: Array<{ sql: string; params: unknown[] }> = []
   const exec = {
     execute: async (q: SQL) => {
       const r = dialect.sqlToQuery(q)
       sent.push(r)
+      if (r.sql.includes("'credit:%'")) return credits
       return r.sql.includes("billing_above_plan_reasons") ? reasons : billed
     },
   }
@@ -180,4 +181,35 @@ test("C-405: attributeByClientMonth reads billed with no-MBA Xero invoices given
   await splitAbovePlanHolds(exec, { rows: [row({})], records, versions: [version], attributeByClientMonth: true })
   // The scope runs on the attributed MBA (rule run on Postgres in billedSent.c405.db).
   assert.match(sent[0]!.sql, /^\s*SELECT[\s\S]*FROM \(WITH finance_billing_records AS \([\s\S]*\),\s*scoped AS \(/)
+})
+
+test("S11 (S14 Q2): an approved credit note for the MBA in the same send releases the hold, and goes itself", async () => {
+  // $1,500 plan; $1,200 already billed; the $1,000 May record is $700 above plan.
+  const { exec } = fakeExec([{ mba: "ac-001", billing_month: "2026-04", cents: "120000" }])
+  const held = await splitAbovePlanHolds(exec, { rows: [row({})], records, versions: [version] })
+  assert.equal(held.held.length, 1)
+  // A $700 credit note in the same pack: billed so far is $500, so May's $1,000 is within plan.
+  const credit = row({ invoiceKey: "credit:AC-001:2026-05:v3", billingType: "credit", persistedId: 13, total: -700 })
+  const out = await splitAbovePlanHolds(fakeExec([{ mba: "ac-001", billing_month: "2026-04", cents: "120000" }]).exec, {
+    rows: [row({}), credit],
+    records,
+    versions: [version],
+  })
+  assert.deepEqual(out.held, [])
+  assert.deepEqual(out.rows.map((r) => r.invoiceKey), ["media:AC-001:2026-05", "credit:AC-001:2026-05:v3"])
+  // A smaller credit only lowers the amount above plan.
+  const small = await splitAbovePlanHolds(fakeExec([{ mba: "ac-001", billing_month: "2026-04", cents: "120000" }]).exec, {
+    rows: [row({}), row({ invoiceKey: "credit:AC-001:2026-05:v3", billingType: "credit", persistedId: 13, total: -200 })],
+    records,
+    versions: [version],
+  })
+  assert.equal(small.held[0]?.abovePlanCents, 50_000)
+})
+
+test("S11 (review): an approved, unsent credit note from another month also counts against the hold", async () => {
+  const out = await splitAbovePlanHolds(
+    fakeExec([{ mba: "ac-001", billing_month: "2026-04", cents: "120000" }], [], [{ mba: "ac-001", billing_month: "2026-06", cents: "-70000" }]).exec,
+    { rows: [row({})], records, versions: [version] },
+  )
+  assert.deepEqual(out.held, [])
 })

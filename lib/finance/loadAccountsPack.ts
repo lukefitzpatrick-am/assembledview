@@ -10,6 +10,7 @@ import {
 } from "@/lib/finance/excelFinanceExport"
 import type { AbovePlanHold } from "@/lib/finance/abovePlan"
 import { splitAbovePlanHolds } from "@/lib/finance/abovePlanHold.server"
+import { loadCreditRecordsForMonth } from "@/lib/finance/credits"
 import { loadComposedBillingRecordsForMonth } from "@/lib/finance/loadComposedBillingMonth"
 import { leaveOutRowsInXero } from "@/lib/finance/packInXero.server"
 import { isFeatureOn } from "@/lib/features/server"
@@ -29,6 +30,8 @@ export type LoadedAccountsPack = {
   inXero: PackInXero[]
   /** C-403: approved rows that must be approved again before they can go. Never in `rows`. */
   reapprove: PackReapprove[]
+  /** S11 (switch `billing_credits`): credit notes raised this month, not yet approved. Never in `rows`. */
+  creditsToApprove: BillingRecord[]
   records: BillingRecord[]
   metaByClientId: Map<number, FinanceExcelClientMeta>
 }
@@ -47,6 +50,9 @@ export async function loadAccountsPack(
   if (!loaded.ok) {
     return { ok: false, status: loaded.status, error: loaded.error }
   }
+  // S11: credit notes are their own records, never derived from a schedule. Approved ones go like any record.
+  const credits = (await isFeatureOn("billing_credits")) ? await loadCreditRecordsForMonth(db, month) : []
+  const records = [...loaded.records, ...credits]
 
   const metaByClientId = new Map<number, FinanceExcelClientMeta>()
   const legalNameByClientId = new Map<number, string>()
@@ -65,16 +71,16 @@ export async function loadAccountsPack(
 
   const { rows: xeroRows, inXero } = await leaveOutRowsInXero(
     db,
-    packRowsFromBillingRecords(loaded.records, month, { linkedClientIds, legalNameByClientId }),
+    packRowsFromBillingRecords(records, month, { linkedClientIds, legalNameByClientId }),
   )
   // C-403: send the approved amount and the lines stored at approval.
   const approved = (await isFeatureOn("billing_send_approved_lines"))
     ? applyApprovedLines({
         rows: xeroRows,
-        records: loaded.records,
+        records,
         storedById: await loadApprovedLines(db, xeroRows),
       })
-    : { rows: xeroRows, records: loaded.records, reapprove: [] }
+    : { rows: xeroRows, records, reapprove: [] }
   const packRows = approved.rows
   // S14: the one choke point to Xero. Preview and send both read the pack from here.
   // The hold reads the amount sent (`row.total`).
@@ -92,6 +98,7 @@ export async function loadAccountsPack(
     held,
     inXero,
     reapprove: approved.reapprove,
+    creditsToApprove: credits.filter((c) => !c.approved_at && !c.exported_at),
     records: approved.records.filter((record) => keys.has(record.invoice_key?.trim() ?? "")),
     metaByClientId,
   }

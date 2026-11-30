@@ -114,12 +114,15 @@ import { readDeliveryFlags } from "@/lib/delivery/deliveryFlags.server"
 import { isFeatureOn } from "@/lib/features/server"
 import { publishRefusal } from "@/lib/mediaplan/publishValidation.server"
 import { billingCellsOf, carryHolds, carryKeptMonths } from "@/lib/finance/billedMonths/billedMonths"
-import { monthShort } from "@/lib/finance/revisions/panelModel"
+import { centsLabel, monthShort } from "@/lib/finance/revisions/panelModel"
+import { billedSentSql } from "@/lib/finance/billedSent"
+import { rowsOf } from "@/lib/xero/dbRows"
 import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 import { monthRange } from "@/lib/finance/trueUp/compute"
 import { computeBillingOverrideDateBasis, type BurstDateLike } from "@/lib/finance/billingOverrideDateBasis"
 import type { BilledMonthsChoice } from "@/lib/finance/billedMonths/choice"
 import { baseCells, billedMonthsGate } from "@/lib/finance/billedMonths/server"
+import { writeCreditRecord } from "@/lib/finance/credits"
 import { isUniqueViolation } from "@/lib/db/pgError"
 
 export { classifySaveUniqueViolation } from "@/lib/data/classifySaveUniqueViolation"
@@ -941,6 +944,7 @@ export async function savePlanVersion(
   // Read once before the transaction (cached switch read, never inside the txn).
   const feeSnapshotWriteOnce = await getFeeSnapshotWriteOnce()
   const billedMonthsOn = input.mode === "publish" && (await isFeatureOn("billed_months_choice"))
+  const creditsOn = billedMonthsOn && (await isFeatureOn("billing_credits"))
   // C-417: planned deliverables (and the ad serving they price) follow the same switch as the editor.
   const { oneNetMedia } = await readDeliveryFlags()
 
@@ -1253,10 +1257,12 @@ export async function savePlanVersion(
         candidateSchedule: billingSchedule,
         choice: input.billedMonthsChoice,
         choiceAllowed: true,
+        creditsOn,
       })
       if (billed.decision.kind === "refuse") {
         throw new SavePlanError(billed.decision.code, billed.decision.message, undefined, {
           billedMonths: billed.decision.billedMonths,
+          creditsAvailable: creditsOn,
         })
       }
       if (billed.decision.kind === "keep" && billed.base && billed.check) {
@@ -1286,8 +1292,15 @@ export async function savePlanVersion(
           candidate,
           openMonths,
           scopeMonths: selectedMonthYears?.length ? selectedMonthYears.map((m) => normalizeMonthKey(m) || m) : null,
+          credit: billed.decision.credit,
+          creditsOn,
         })
-        if (!carry.ok) throw new SavePlanError(carry.code, carry.message, undefined, { billedMonths: billed.check.months.filter((m) => m.changed) })
+        if (!carry.ok) {
+          throw new SavePlanError(carry.code, carry.message, undefined, {
+            billedMonths: billed.check.months.filter((m) => m.changed),
+            creditsAvailable: creditsOn,
+          })
+        }
 
         const canon = (id: string | null) => toBillingOverrideLineItemId(String(id ?? "").trim())
         const carried = (r: { lineItemId: string | null; component: string | null }) =>
@@ -1369,12 +1382,57 @@ export async function savePlanVersion(
           keptViolations.length > 0 ||
           keptBilling.failureReason ||
           !after ||
-          !carryHolds({ overrides: carry.overrides, invoiced, base, after })
+          !carryHolds({ overrides: carry.overrides, invoiced, base, after, credits: carry.credits })
         ) {
           throw new SavePlanError(
             "BILLED_MONTHS_KEEP_FAILED",
             `The billed rows for ${billed.decision.months.map(monthShort).join(", ")} could not be carried exactly. Nothing was saved.`,
           )
+        }
+        // S11: what open months could not absorb is owed back on a credit note, written with the version.
+        if (carry.credits.length > 0) {
+          // A credit moves real money: only from a month whose published plan is what was invoiced (within $1).
+          const sent = rowsOf<{ billing_month: string; cents: string | number | null }>(
+            await tx.execute(sql`
+              SELECT b.billing_month, sum(b.cents) AS cents
+              FROM (${billedSentSql(sql`lower(btrim(finance_billing_records.mba_number)) = lower(${input.mbaNumber.trim()})`)}) b
+              GROUP BY 1`),
+          )
+          for (const month of [...new Set(carry.credits.map((c) => c.month))].sort()) {
+            const planned = base.filter((c) => String(c.month).slice(0, 7) === month).reduce((s, c) => s + (Number(c.amountCents) || 0), 0)
+            const invoicedCents = Number(sent.find((r) => String(r.billing_month).slice(0, 7) === month)?.cents ?? 0)
+            if (Math.abs(planned - invoicedCents) > 100) {
+              throw new SavePlanError(
+                "BILLED_MONTHS_KEEP_FAILED",
+                `${monthShort(month)} was invoiced at ${centsLabel(invoicedCents)} but the published plan bills ${centsLabel(planned)} there, so a credit can't be worked out from the plan. Bring the month into line with the true-up first. Nothing was saved.`,
+                undefined,
+                { billedMonths: billed.check.months.filter((m) => m.changed), creditsAvailable: creditsOn },
+              )
+            }
+          }
+          const [master] = await tx
+            .select({
+              clientId: schema.mediaPlanMasters.clientId,
+              clientName: schema.mediaPlanMasters.mpClientName,
+              campaignName: schema.mediaPlanMasters.campaignName,
+            })
+            .from(schema.mediaPlanMasters)
+            .where(eq(schema.mediaPlanMasters.id, input.masterId))
+          await writeCreditRecord(tx, {
+            mbaNumber: input.mbaNumber,
+            versionNumber,
+            raisedMonth: currentMonth,
+            clientsId: master?.clientId ?? null,
+            clientName: master?.clientName ?? null,
+            campaignName: master?.campaignName ?? input.campaignName ?? null,
+            credits: carry.credits,
+            labels: new Map(
+              input.lineItems.map((l) => [
+                toBillingOverrideLineItemId(String(l.lineItemId ?? "")),
+                { mediaType: l.mediaType, description: [l.platform, l.mediaType].filter(Boolean).join(" ") || String(l.lineItemId) },
+              ]),
+            ),
+          })
         }
         billingSchedule = financials.billingSchedule
         scheduleRows = reconcileOverrideSources(

@@ -66,6 +66,7 @@ export async function loadClearanceMonths(): Promise<ClearanceMonthLoad[]> {
       ON i.xero_invoice_id = r.matched_xero_invoice_id
     WHERE r.exported_at IS NOT NULL
       AND coalesce(r.invoice_key, '') NOT LIKE 'xero:%'
+      AND lower(coalesce(r.invoice_key, '')) NOT LIKE 'credit:%'
       AND r.billing_month IS NOT NULL
   `))
   const ids = billing.map((row) => Number(row.id)).filter((id) => Number.isFinite(id))

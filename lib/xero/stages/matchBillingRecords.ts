@@ -91,6 +91,8 @@ async function loadMatchInputs(): Promise<{
       FROM finance_billing_records
       WHERE invoice_key IS NOT NULL
         AND invoice_key NOT LIKE 'xero:%'
+        -- S11: a credit note is never matched to an invoice; the true-up links a keyed credit note by hand.
+        AND lower(invoice_key) NOT LIKE 'credit:%'
       ORDER BY invoice_key
     `),
     db.execute(sql`

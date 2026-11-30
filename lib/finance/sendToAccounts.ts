@@ -26,9 +26,10 @@ export class AccountsPackEmailError extends Error {
   }
 }
 
-const PACK_TYPES = new Set(["media", "sow", "retainer"])
+const PACK_TYPES = new Set(["media", "sow", "retainer", "credit"])
 
-export type PackBillingType = "media" | "sow" | "retainer"
+/** `credit` (S11): a credit note for accounts to key, a negative total. */
+export type PackBillingType = "media" | "sow" | "retainer" | "credit"
 
 export type AccountsPackRow = {
   invoiceKey: string
@@ -130,12 +131,19 @@ export function accountsPackSubject(monthLabel: string, count: number, totalExGs
   return `AssembledView billing pack ${monthLabel} - ${count} invoices - $${money} ex-GST`
 }
 
-export function accountsPackBody(blockers: AccountsPackRow[]): string {
+export function accountsPackBody(blockers: AccountsPackRow[], creditNotes = 0): string {
   const lines = [
     "Key the drafts from the CSV.",
     "Put the MBA or scope id in brackets in the Reference.",
     "Do not authorise until the clearance email.",
   ]
+  // S11: credit note rows (billing_type credit) are keyed as credit notes, GST as on the invoice each names.
+  if (creditNotes > 0) {
+    lines.push(
+      "",
+      `${creditNotes} ${creditNotes === 1 ? "row is a credit note" : "rows are credit notes"} (billing_type credit, negative amounts): key each as a Xero credit note against the invoice its lines name, with the same GST treatment as that invoice.`,
+    )
+  }
   if (blockers.length === 0) return lines.join("\n")
   lines.push("", "Blockers are included in the pack:")
   for (const row of blockers) {
@@ -208,6 +216,7 @@ function emptyTotals(): AccountsPackTotals {
     media: { count: 0, total: 0 },
     sow: { count: 0, total: 0 },
     retainer: { count: 0, total: 0 },
+    credit: { count: 0, total: 0 },
   }
 }
 
@@ -297,7 +306,7 @@ export async function runSendToAccounts(input: {
   })
   const cc = input.deps.financeEmail?.trim() || undefined
   const subject = accountsPackSubject(preview.monthLabel, preview.invoiceCount, preview.totalExGst)
-  const text = accountsPackBody(preview.blockers)
+  const text = accountsPackBody(preview.blockers, preview.totalsByType.credit.count)
   try {
     await input.deps.sendEmail({
       to,

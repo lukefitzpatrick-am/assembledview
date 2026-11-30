@@ -45,7 +45,7 @@ export function receivableReviewStatusLabel(record: BillingRecord): string {
 }
 
 /**
- * Invoice-style workbook bytes: Media + Scopes + one sheet per retainer.
+ * Invoice-style workbook bytes: Media + Scopes + one sheet per retainer + Credit notes (S11).
  * Shared by the accounts pack (server) and the review download (browser).
  * Caller supplies legal name + ABN (empty legal already fallen back to display name).
  * Does not download, does not fetch and does not stamp `exported_at`.
@@ -63,6 +63,7 @@ export async function buildReceivablesWorkbookBytes(
   const media = rows.filter((r) => r.billing_type === "media")
   const sow = rows.filter((r) => r.billing_type === "sow")
   const retainer = rows.filter((r) => r.billing_type === "retainer")
+  const credit = rows.filter((r) => r.billing_type === "credit")
 
   if (media.length > 0) {
     await writeMediaFinanceWorksheet(
@@ -99,6 +100,15 @@ export async function buildReceivablesWorkbookBytes(
         ...(review ? { status: receivableReviewStatusLabel(r) } : {}),
       })
     }
+  }
+
+  // S11: credit notes for accounts to key in Xero, negative lines, linked to the invoices they correct.
+  if (credit.length > 0) {
+    await writeSowFinanceWorksheet(
+      workbook,
+      "Credit notes",
+      billingRecordsToFinanceCampaigns(credit, metaByClientId, campaignOptions)
+    )
   }
 
   if (workbook.worksheets.length === 0) {

@@ -3,7 +3,8 @@
 /**
  * S2 A: asked when a publish would change months already invoiced. Lists each
  * month (billed, this version, change) and the two choices, with keep
- * selected. "Adjust with a credit" is shown and disabled until S11.
+ * selected. "Adjust with a credit" (S11) can be chosen only when the server
+ * says billing credits are on; otherwise it is shown and disabled.
  * Mounted once on each plan page; `postPlansSave` asks it.
  */
 import { useEffect, useRef, useState } from "react"
@@ -18,7 +19,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { CREDIT_UNAVAILABLE_REASON, type BilledMonth, type BilledMonthsChoice } from "@/lib/finance/billedMonths/choice"
+import { CREDIT_HELP, CREDIT_UNAVAILABLE_REASON, type BilledMonth, type BilledMonthsChoice } from "@/lib/finance/billedMonths/choice"
 import { centsLabel, monthShort } from "@/lib/finance/revisions/panelModel"
 import { registerBilledMonthsChooser } from "@/lib/mediaplan/billedMonthsChoicePrompt"
 
@@ -30,16 +31,18 @@ function changeLabel(m: BilledMonth): string {
 export function BilledMonthsChoiceHost() {
   const [months, setMonths] = useState<BilledMonth[] | null>(null)
   const [choice, setChoice] = useState<BilledMonthsChoice>("keep")
+  const [creditsAvailable, setCreditsAvailable] = useState(false)
   const answer = useRef<((c: BilledMonthsChoice | null) => void) | null>(null)
 
   useEffect(
     () =>
       registerBilledMonthsChooser(
-        (m) =>
+        (m, opts) =>
           new Promise((resolve) => {
             answer.current?.(null)
             answer.current = resolve
             setChoice("keep")
+            setCreditsAvailable(opts?.creditsAvailable === true)
             setMonths(m)
           }),
       ),
@@ -104,20 +107,21 @@ export function BilledMonthsChoiceHost() {
               </span>
             </span>
           </label>
-          <label className="flex items-start gap-2 text-sm text-muted-foreground">
+          <label className={`flex items-start gap-2 text-sm${creditsAvailable ? "" : " text-muted-foreground"}`}>
             <input
               type="radio"
               name="billed-months-choice"
               value="credit"
               checked={choice === "credit"}
-              disabled
+              disabled={!creditsAvailable}
+              onChange={() => setChoice("credit")}
               aria-describedby="billed-months-credit-help"
               className="mt-1"
             />
             <span>
               <span className="font-medium">Adjust with a credit</span>
-              <span id="billed-months-credit-help" className="block">
-                {CREDIT_UNAVAILABLE_REASON}
+              <span id="billed-months-credit-help" className="block text-muted-foreground">
+                {creditsAvailable ? CREDIT_HELP : CREDIT_UNAVAILABLE_REASON}
               </span>
             </span>
           </label>
@@ -125,8 +129,8 @@ export function BilledMonthsChoiceHost() {
 
         <AlertDialogFooter>
           <AlertDialogCancel onClick={() => finish(null)}>Cancel</AlertDialogCancel>
-          <AlertDialogAction disabled={choice !== "keep"} onClick={() => finish(choice)}>
-            Publish, keeping billed rows
+          <AlertDialogAction disabled={choice === "credit" && !creditsAvailable} onClick={() => finish(choice)}>
+            {choice === "credit" ? "Publish with a credit note" : "Publish, keeping billed rows"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

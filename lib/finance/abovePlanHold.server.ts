@@ -2,6 +2,8 @@
  * S14 A (switch `billing_above_plan_hold`, needs migration 0121): a media
  * record above plan is held at Send to accounts, the one path from the app to
  * Xero, until a finance reason covers it. Called only with the switch on.
+ * An approved credit note for the same MBA in the same send (S11) counts as
+ * billed, so it releases the hold as a reason does (S14 Q2).
  */
 import "server-only"
 
@@ -65,7 +67,23 @@ export async function splitAbovePlanHolds(
 
   const billedMonth = new Map<string, number>()
   const billedTotal = new Map<string, number>()
-  for (const b of billed) {
+  // S11 (S14 Q2): an approved credit counts as billed straight away, so it can release the hold: one in this
+  // send, and one approved but not sent in any month (a sent one is already in `billed`).
+  const packCredits = input.rows.filter((r) => r.billingType === "credit")
+  const approvedCredits = rowsOf<{ mba: string; billing_month: string; cents: string | number }>(
+    await exec.execute(sql`
+      SELECT lower(btrim(mba_number)) AS mba, btrim(billing_month) AS billing_month, approved_amount_cents AS cents
+      FROM finance_billing_records
+      WHERE lower(invoice_key) LIKE 'credit:%'
+        AND approved_at IS NOT NULL AND exported_at IS NULL AND approved_amount_cents IS NOT NULL
+        AND lower(btrim(mba_number)) IN (${sql.join(mbas.map((m) => sql`${m}`), sql`, `)})
+        ${packCredits.length ? sql`AND invoice_key NOT IN (${sql.join(packCredits.map((r) => sql`${r.invoiceKey}`), sql`, `)})` : sql``}`),
+  )
+  const credits = [
+    ...packCredits.map((r) => ({ mba: mbaKey(r.mbaNumber), billing_month: r.billingMonth, cents: toCents(r.total) })),
+    ...approvedCredits,
+  ]
+  for (const b of [...billed, ...credits]) {
     const cents = Number(b.cents)
     billedMonth.set(`${b.mba}|${b.billing_month}`, (billedMonth.get(`${b.mba}|${b.billing_month}`) ?? 0) + cents)
     billedTotal.set(b.mba, (billedTotal.get(b.mba) ?? 0) + cents)

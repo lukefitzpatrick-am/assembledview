@@ -207,14 +207,30 @@ test("decide: a line-only change with the same month total still asks (B56fix R8
   assert.ok(stamp.kind === "refuse" && stamp.code === "BILLED_MONTHS_CHANGED")
 })
 
-test("decide: keep keeps the changed months; credit is refused with the S11 reason", () => {
+test("decide: keep keeps the changed months; credit is refused with the S11 reason while billing_credits is off", () => {
   assert.deepEqual(decideBilledMonths({ on: true, check: changed, choice: "keep", choiceAllowed: true }), {
     kind: "keep",
     months: ["2026-09"],
+    credit: false,
   })
   const c = decideBilledMonths({ on: true, check: changed, choice: "credit", choiceAllowed: true })
   assert.ok(c.kind === "refuse" && c.code === "BILLED_MONTHS_CREDIT_UNAVAILABLE")
   assert.ok(c.kind === "refuse" && c.message.includes(CREDIT_UNAVAILABLE_REASON))
+})
+
+test("decide (S11): with billing_credits on, credit keeps with credit; keep stays keep; a stored version still refuses", () => {
+  assert.deepEqual(decideBilledMonths({ on: true, check: changed, choice: "credit", choiceAllowed: true, creditsOn: true }), {
+    kind: "keep",
+    months: ["2026-09"],
+    credit: true,
+  })
+  assert.deepEqual(decideBilledMonths({ on: true, check: changed, choice: "keep", choiceAllowed: true, creditsOn: true }), {
+    kind: "keep",
+    months: ["2026-09"],
+    credit: false,
+  })
+  const stamp = decideBilledMonths({ on: true, check: changed, choice: "credit", choiceAllowed: false, creditsOn: true })
+  assert.ok(stamp.kind === "refuse" && stamp.code === "BILLED_MONTHS_CHANGED")
 })
 
 test("decide: a path that cannot keep refuses a change even with keep", () => {
@@ -241,16 +257,24 @@ function candidateBlob(): BillingMonth[] {
 const dollarCell = (lineItemId: string, month: string, dollars: number, component = "media"): BillingCell =>
   cell(lineItemId, month, Math.round(dollars * 100), component)
 
-/** Carry one plan: Sep invoiced, Oct and Nov open. */
-function carry(base: BillingCell[], candidate: BillingCell[], openMonths = ["2026-10", "2026-11"]) {
-  const check = checkBilledMonths({ invoiced: [{ month: "2026-09", reasons: ["sent_to_accounts"] }], base, candidate })
+/** Carry one plan: Sep invoiced (or `invoiced`), Oct and Nov open. */
+function carry(
+  base: BillingCell[],
+  candidate: BillingCell[],
+  openMonths = ["2026-10", "2026-11"],
+  opts: { credit?: boolean; invoiced?: string[] } = {},
+) {
+  const invoiced = opts.invoiced ?? ["2026-09"]
+  const check = checkBilledMonths({ invoiced: invoiced.map((month) => ({ month, reasons: ["sent_to_accounts" as const] })), base, candidate })
   return carryKeptMonths({
-    invoiced: ["2026-09"],
+    invoiced,
     changed: check.months.filter((m) => m.changed),
     base,
     candidate,
     openMonths,
     scopeMonths: null,
+    credit: opts.credit,
+    creditsOn: opts.credit,
   })
 }
 
@@ -372,4 +396,68 @@ test("carry: penfold022 pulling Dec into an invoiced Nov carries the pulled mone
   const after: BillingCell[] = out.overrides.flatMap((o) => o.months.map((m) => dollarCell(o.lineItemId, m.month, m.amount, o.component)))
   assert.ok(carryHolds({ overrides: out.overrides, invoiced: ["2026-11"], base, after }))
   assert.ok(!carryHolds({ overrides: out.overrides, invoiced: ["2026-11"], base, after: candidate }))
+})
+
+/** The billing cells the carried overrides bill. */
+const candidateFrom = (overrides: Array<{ lineItemId: string; component: string; months: Array<{ month: string; amount: number }> }>) =>
+  overrides.flatMap((o) => o.months.map((m) => dollarCell(o.lineItemId, m.month, m.amount, o.component)))
+
+test("carry (S11): a cut below what is invoiced is credited only with credit; open months absorb first", () => {
+  // Tip Sep $3,000 invoiced. New version: Sep $1,000, Oct $500, Nov $700 ($2,200 total).
+  const base = [dollarCell("L1", "2026-09", 3000)]
+  const candidate = [dollarCell("L1", "2026-09", 1000), dollarCell("L1", "2026-10", 500), dollarCell("L1", "2026-11", 700)]
+  const keep = carry(base, candidate)
+  assert.ok(!keep.ok && /not switched on yet \(S11\)/.test(keep.message))
+  const out = carry(base, candidate, undefined, { credit: true })
+  assert.ok(out.ok)
+  // Oct and Nov go to $0 first, then Sep comes down by the $800 left: the credit note.
+  assert.deepEqual(out.overrides[0]!.months, [
+    { month: "2026-09", amount: 2200 },
+    { month: "2026-10", amount: 0 },
+    { month: "2026-11", amount: 0 },
+  ])
+  assert.equal(out.overrides[0]!.reason, "V48 carry from Sep 2026, credit against Sep 2026")
+  assert.deepEqual(out.credits, [{ lineItemId: "L1", component: "media", month: "2026-09", cents: 80_000 }])
+  // The line bills its total once: $3,000 invoiced less the $800 credit, plus $0.
+  assert.equal(billed(out.overrides[0]!.months), 2200)
+  assert.ok(carryHolds({ overrides: out.overrides, invoiced: ["2026-09"], base, after: candidateFrom(out.overrides), credits: out.credits }))
+  assert.ok(!carryHolds({ overrides: out.overrides, invoiced: ["2026-09"], base, after: candidateFrom(out.overrides) }))
+})
+
+test("carry (S11): a line cut to $0 with no open month is credited in full; nothing credited when keep would do", () => {
+  const out = carry([dollarCell("L1", "2026-09", 3000)], [], [], { credit: true })
+  assert.ok(out.ok)
+  assert.deepEqual(out.credits, [{ lineItemId: "L1", component: "media", month: "2026-09", cents: 300_000 }])
+  assert.deepEqual(out.overrides[0]!.months, [{ month: "2026-09", amount: 0 }])
+  // Money added with no open month still has nowhere to go.
+  const added = carry([dollarCell("L1", "2026-09", 3000)], [dollarCell("L1", "2026-09", 4000)], [], { credit: true })
+  assert.ok(!added.ok && added.code === "BILLED_MONTHS_NO_OPEN_MONTH")
+  // The C-322 probe needs no credit even when credit is chosen.
+  const probe = carry([dollarCell("L1", "2026-09", 3000), dollarCell("L1", "2026-10", 3100)], [dollarCell("L1", "2026-10", 6100)], undefined, { credit: true })
+  assert.ok(probe.ok)
+  assert.deepEqual(probe.credits, [])
+  assert.equal(probe.overrides[0]!.reason, "V48 carry from Sep 2026")
+})
+
+test("carry (S11): two invoiced months are credited where the new version cut them, latest first, then down to $0", () => {
+  // Tip Aug $3,000 and Sep $3,100 invoiced, no open month. New: Aug $2,000, Sep $2,000 ($4,000).
+  const base = [dollarCell("L1", "2026-08", 3000), dollarCell("L1", "2026-09", 3100)]
+  const out = carry(base, [dollarCell("L1", "2026-08", 2000), dollarCell("L1", "2026-09", 2000)], [], { credit: true, invoiced: ["2026-08", "2026-09"] })
+  assert.ok(out.ok)
+  assert.deepEqual(out.credits, [
+    { lineItemId: "L1", component: "media", month: "2026-09", cents: 110_000 },
+    { lineItemId: "L1", component: "media", month: "2026-08", cents: 100_000 },
+  ])
+  // New: Aug $0, Sep $1,000: each month comes down to what the new version bills there, $5,100 credited.
+  const deeper = carry(base, [dollarCell("L1", "2026-09", 1000)], [], { credit: true, invoiced: ["2026-08", "2026-09"] })
+  assert.ok(deeper.ok)
+  assert.equal(deeper.credits.reduce((s, c) => s + c.cents, 0), 510_000)
+  assert.deepEqual(deeper.overrides[0]!.months, [
+    { month: "2026-08", amount: 0 },
+    { month: "2026-09", amount: 1000 },
+  ])
+  // Fee is credited by its own cells.
+  const fee = carry([dollarCell("L1", "2026-09", 100, "fee")], [dollarCell("L1", "2026-09", 40, "fee")], [], { credit: true })
+  assert.ok(fee.ok)
+  assert.deepEqual(fee.credits, [{ lineItemId: "L1", component: "fee", month: "2026-09", cents: 6_000 }])
 })

@@ -33,6 +33,8 @@ export async function billedMonthsGate(
     candidateSchedule: unknown
     choice: BilledMonthsChoice | null | undefined
     choiceAllowed: boolean
+    /** S11, switch `billing_credits`. */
+    creditsOn?: boolean
   },
 ): Promise<{ decision: BilledMonthsDecision; base: BilledMonthsBase | null; check: BilledMonthsCheck | null; lockedMonths: MonthKey[] }> {
   if (!args.on) return { decision: { kind: "go" }, base: null, check: null, lockedMonths: [] }
@@ -44,7 +46,7 @@ export async function billedMonthsGate(
     candidate: billingCellsOf(args.candidateSchedule) ?? [],
   })
   return {
-    decision: decideBilledMonths({ on: true, check, choice: args.choice, choiceAllowed: args.choiceAllowed }),
+    decision: decideBilledMonths({ on: true, check, choice: args.choice, choiceAllowed: args.choiceAllowed, creditsOn: args.creditsOn }),
     base,
     check,
     lockedMonths,

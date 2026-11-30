@@ -200,8 +200,10 @@ export async function loadRevisionContext(
       })
       .from(schema.financeBillingRecords)
       .where(
-        sql`lower(${schema.financeBillingRecords.mbaNumber}) = lower(${mba})
-            OR lower(${schema.financeBillingRecords.invoiceKey}) LIKE ${`media:${mba.toLowerCase()}:%`}`,
+        // S11: a credit note invoices no plan month, so it locks none.
+        sql`(lower(${schema.financeBillingRecords.mbaNumber}) = lower(${mba})
+            OR lower(${schema.financeBillingRecords.invoiceKey}) LIKE ${`media:${mba.toLowerCase()}:%`})
+            AND lower(coalesce(${schema.financeBillingRecords.invoiceKey}, '')) NOT LIKE 'credit:%'`,
       )
   ).map((r) => ({ ...r, id: Number(r.id) }))
 

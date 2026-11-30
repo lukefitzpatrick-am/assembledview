@@ -34,9 +34,25 @@ const TYPE_LABEL: Record<string, string> = {
   media: "Media",
   sow: "Scopes",
   retainer: "Retainers",
+  credit: "Credit notes",
 }
 
-type PackPreview = AccountsPackPreview & { held?: AbovePlanHold[]; inXero?: PackInXero[]; reapprove?: PackReapprove[] }
+/** S11: a credit note raised this month that a finance admin has not approved yet. */
+type CreditToApprove = {
+  invoiceKey: string
+  clientName: string
+  mbaNumber: string | null
+  total: number
+  notes: string | null
+  lines: Array<{ description: string | null; amount: number }>
+}
+
+type PackPreview = AccountsPackPreview & {
+  held?: AbovePlanHold[]
+  inXero?: PackInXero[]
+  reapprove?: PackReapprove[]
+  creditsToApprove?: CreditToApprove[]
+}
 
 const REASON_MAX = 2000
 
@@ -111,6 +127,60 @@ function HeldAbovePlanItem({ hold, month, onReleased }: { hold: AbovePlanHold; m
           {saving ? "Saving…" : "Store reason and include"}
         </Button>
       </form>
+    </li>
+  )
+}
+
+/** S11: one credit note to approve (finance admins only reach this dialog). Approved, it goes in this pack. */
+function CreditToApproveItem({ credit, month, onApproved }: { credit: CreditToApprove; month: string; onApproved: () => void }) {
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const who = `${credit.clientName || "Client"}${credit.mbaNumber ? ` (${credit.mbaNumber})` : ""}`
+
+  const approve = async () => {
+    if (saving) return
+    setSaving(true)
+    setError(null)
+    try {
+      const res = await fetch("/api/finance/credits/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month, invoiceKey: credit.invoiceKey }),
+      })
+      const body = (await res.json()) as { message?: string; error?: string }
+      if (!res.ok) {
+        setError(body.message || body.error || "Could not approve the credit note.")
+        return
+      }
+      onApproved()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not approve the credit note.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <li className="space-y-1.5 rounded-md border border-border p-2">
+      <p className="text-foreground">
+        {who}: credit note <span className="num">{formatAUD(credit.total)}</span>
+      </p>
+      {credit.notes ? <p className="text-[12px] text-muted-foreground">{credit.notes}</p> : null}
+      <ul className="space-y-0.5 text-[12px] text-muted-foreground">
+        {credit.lines.map((line, i) => (
+          <li key={i} className="num">
+            {line.description || "Credit"} · {formatAUD(line.amount)}
+          </li>
+        ))}
+      </ul>
+      {error ? (
+        <p role="alert" className="text-[12px] text-status-critical-fg">
+          {error}
+        </p>
+      ) : null}
+      <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => void approve()}>
+        {saving ? "Approving…" : "Approve and include"}
+      </Button>
     </li>
   )
 }
@@ -210,13 +280,27 @@ export function SendToAccountsButton({ fy, month, monthLabel, disabled, onSent }
                 {count} {count === 1 ? "invoice" : "invoices"} · {formatAUD(preview.totalExGst)} ex-GST
               </p>
               <ul className="space-y-0.5 text-muted-foreground">
-                {(["media", "sow", "retainer"] as const).map((type) => (
+                {(["media", "sow", "retainer", "credit"] as const)
+                  .filter((type) => type !== "credit" || (preview.totalsByType.credit?.count ?? 0) > 0)
+                  .map((type) => (
                   <li key={type} className="num">
                     {TYPE_LABEL[type]} · {preview.totalsByType[type].count} ·{" "}
                     {formatAUD(preview.totalsByType[type].total)}
                   </li>
                 ))}
               </ul>
+              {preview.creditsToApprove?.length ? (
+                <section aria-labelledby="credits-to-approve" className="space-y-1.5">
+                  <h3 id="credits-to-approve" className="text-sm font-medium text-foreground">
+                    Credit notes to approve · {preview.creditsToApprove.length} not in this pack
+                  </h3>
+                  <ul className="max-h-64 space-y-2 overflow-y-auto text-sm">
+                    {preview.creditsToApprove.map((credit) => (
+                      <CreditToApproveItem key={credit.invoiceKey} credit={credit} month={month} onApproved={() => void loadPreview()} />
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
               {preview.held?.length ? (
                 <section aria-labelledby="held-above-plan" className="space-y-1.5">
                   <h3 id="held-above-plan" className="flex items-center text-sm font-medium text-status-critical-fg">

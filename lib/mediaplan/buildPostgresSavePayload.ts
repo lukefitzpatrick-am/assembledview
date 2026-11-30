@@ -377,6 +377,8 @@ export type PlansSaveResponse = {
   lineItemIds?: string[]
   /** S2 A — 409 BILLED_MONTHS_* lists each changed invoiced month. */
   billedMonths?: BilledMonth[]
+  /** S11: `billing_credits` is on, so the billed months question may offer a credit. */
+  creditsAvailable?: boolean
   /** O4 — AUTO-line server correction vs pre-save preview (toast, never silent). */
   billingCorrection?: {
     correctedLineCount: number
@@ -452,7 +454,7 @@ export async function postPlansSave(
   const data = (await res.json().catch(() => ({}))) as PlansSaveResponse
   // S2 A: the publish changes invoiced months. Ask once, then send the choice.
   if (res.status === 409 && data?.code === "BILLED_MONTHS_CHOICE_REQUIRED" && !body.billedMonthsChoice) {
-    const choice = await chooseBilledMonths(data.billedMonths ?? [])
+    const choice = await chooseBilledMonths(data.billedMonths ?? [], { creditsAvailable: data.creditsAvailable === true })
     if (choice) return postPlansSave({ ...body, billedMonthsChoice: choice })
     return { ok: false, status: res.status, data: { ...data, error: BILLED_MONTHS_NOT_CHOSEN } }
   }

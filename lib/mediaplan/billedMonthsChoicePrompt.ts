@@ -5,7 +5,10 @@
  */
 import type { BilledMonth, BilledMonthsChoice } from "@/lib/finance/billedMonths/choice"
 
-type Chooser = (months: BilledMonth[]) => Promise<BilledMonthsChoice | null>
+/** `creditsAvailable`: the server has `billing_credits` on (S11), so "Adjust with a credit" can be chosen. */
+export type ChooserOptions = { creditsAvailable?: boolean }
+
+type Chooser = (months: BilledMonth[], opts?: ChooserOptions) => Promise<BilledMonthsChoice | null>
 
 let chooser: Chooser | null = null
 
@@ -17,6 +20,6 @@ export function registerBilledMonthsChooser(fn: Chooser): () => void {
   }
 }
 
-export function chooseBilledMonths(months: BilledMonth[]): Promise<BilledMonthsChoice | null> {
-  return chooser ? chooser(months) : Promise.resolve(null)
+export function chooseBilledMonths(months: BilledMonth[], opts?: ChooserOptions): Promise<BilledMonthsChoice | null> {
+  return chooser ? chooser(months, opts) : Promise.resolve(null)
 }

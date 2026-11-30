@@ -361,12 +361,25 @@ export const FEATURE_DEFINITIONS = [
     key: "billed_months_choice",
     label: "Publishing over invoiced months: keep billed rows",
     description:
-      "On by default: Luke confirmed the V48 keep rule on 30 Nov 2026. A new published version that would change a month already invoiced must say what happens to it (decision S2 A). Invoiced means a finance record for the MBA and month that was sent to accounts, matched to a Xero invoice, marked billed, or a Xero invoice raised outside the app; with FINANCE_PERIODS on, a closed period too. Approved and not sent is not invoiced. On: the plan page's Save and Publish lists each changed invoiced month with what it billed and what the new version would bill, and asks to keep the billed rows (selected) or adjust with a credit (shown, not available until credits are built, S11). Keep (V48 A) leaves the invoiced months exactly as billed and moves each line's difference to its next open month (not invoiced, not locked, not past), as billing overrides, so every line still bills its total once and the next save does not ask again. Refused, with nothing written: a cut below what is already invoiced (until credits are built, S11), a change to ad serving in an invoiced month, and a partial MBA line that also bills outside the MBA's months. Without a choice the save route answers 409 and writes nothing. Billing revisions and the PATCH publish stamp cannot keep, so they refuse a change to an invoiced month (true-ups and their undo are exempt: a true-up sets invoiced months to what Xero invoiced, its undo puts back what was there). Off: nothing is read and every publish goes on as before, replacing invoiced months' billing. The gate compares a new version with the published tip, so plans whose published billing already differs from what was invoiced (the S2 SELECT on the finance billing module page: 94 plans on 30 Nov 2026) are not asked about that gap; the true-up still sees it.",
+      "On by default: Luke confirmed the V48 keep rule on 30 Nov 2026. A new published version that would change a month already invoiced must say what happens to it (decision S2 A). Invoiced means a finance record for the MBA and month that was sent to accounts, matched to a Xero invoice, marked billed, or a Xero invoice raised outside the app; with FINANCE_PERIODS on, a closed period too. Approved and not sent is not invoiced. On: the plan page's Save and Publish lists each changed invoiced month with what it billed and what the new version would bill, and asks to keep the billed rows (selected) or adjust with a credit (S11, available only with billing_credits on). Keep (V48 A) leaves the invoiced months exactly as billed and moves each line's difference to its next open month (not invoiced, not locked, not past), as billing overrides, so every line still bills its total once and the next save does not ask again. Refused, with nothing written: a cut below what is already invoiced unless the planner chooses adjust with a credit (billing_credits), a change to ad serving in an invoiced month, and a partial MBA line that also bills outside the MBA's months. Without a choice the save route answers 409 and writes nothing. Billing revisions and the PATCH publish stamp cannot keep, so they refuse a change to an invoiced month (true-ups and their undo are exempt: a true-up sets invoiced months to what Xero invoiced, its undo puts back what was there). Off: nothing is read and every publish goes on as before, replacing invoiced months' billing. The gate compares a new version with the published tip, so plans whose published billing already differs from what was invoiced (the S2 SELECT on the finance billing module page: 94 plans on 30 Nov 2026) are not asked about that gap; the true-up still sees it.",
     area: "finance",
     defaultOn: true,
     clientVisible: false,
     toggleRole: "admin",
     source: "switch",
+    owner: "Luke",
+  },
+  {
+    key: "billing_credits",
+    label: "Billing credits: credit notes for money owed back (S11)",
+    description:
+      "Off by default. Turn on only after Andrew's team confirms a credit counts in the month it is raised and that GST follows the invoice it corrects. On: when a new published version cuts a line below what is already invoiced, the planner can choose Adjust with a credit. Invoiced months keep their billed rows, the difference moves to open months as with keep, and what open months can't absorb comes off the invoiced months and is owed back on a credit note: its own finance record, dated the month it is raised, linked to the invoices it corrects, with one negative line per plan line. A finance admin approves it on Send to accounts, which lists it for accounts to key as a credit note in Xero (the app never writes to Xero). An approved credit counts against the above-plan hold in the same send. Off: Adjust with a credit is shown but refused, as before. Needs billed_months_choice on. Turn on xero_credit_notes too, so keyed credit notes show on the true-up.",
+    area: "finance",
+    defaultOn: false,
+    clientVisible: false,
+    toggleRole: "finance_admin",
+    source: "switch",
+    requires: ["billed_months_choice"],
     owner: "Luke",
   },
   {

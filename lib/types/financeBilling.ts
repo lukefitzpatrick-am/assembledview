@@ -3,8 +3,8 @@ import type { ReportLine } from "@/lib/finance/extractReportLinesFromBillingSche
 import type { ReportDimension } from "@/lib/finance/report/types"
 import type { ReportMetricKey } from "@/lib/finance/report/metrics"
 
-/** `payable` = publisher/delivery view from `media_plan_versions.deliverySchedule`, not `billingSchedule`. */
-export type BillingType = "media" | "sow" | "retainer" | "payable"
+/** `payable` = publisher/delivery view from `media_plan_versions.deliverySchedule`, not `billingSchedule`. `credit` = an S11 credit note record (`lib/finance/credits.ts`), never derived from a schedule. */
+export type BillingType = "media" | "sow" | "retainer" | "payable" | "credit"
 
 export type BillingStatus =
   | "draft"

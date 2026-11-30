@@ -10,7 +10,9 @@
  *
  * `keep` (V48 A) leaves those months as billed and carries each line's
  * difference to its next open months as billing overrides (`carryKeptMonths`).
- * `credit` is not available until S11 bills negative lines.
+ * `credit` (S11, switch `billing_credits`) carries the same way, and the part
+ * of a cut that open months can't absorb comes off the invoiced months and is
+ * owed back on a credit note (`CreditLine`).
  */
 import { toBillingOverrideLineItemId } from "@/lib/finance/manualBillingOverridesUi"
 import { centsLabel, monthShort } from "@/lib/finance/revisions/panelModel"
@@ -116,8 +118,11 @@ export type CarryOverride = {
   reason: string
 }
 
+/** S11: cents owed back for one line and component, against one invoiced month. Always positive. */
+export type CreditLine = { lineItemId: string; component: "media" | "fee"; month: MonthKey; cents: number }
+
 export type CarryResult =
-  | { ok: true; overrides: CarryOverride[] }
+  | { ok: true; overrides: CarryOverride[]; credits: CreditLine[] }
   | { ok: false; code: "BILLED_MONTHS_NO_OPEN_MONTH" | "BILLED_MONTHS_KEEP_FAILED"; message: string }
 
 function cellsByMonth(cells: readonly BillingCell[], key: string): Map<MonthKey, number> {
@@ -137,9 +142,12 @@ const sumOf = (m: Map<MonthKey, number>) => [...m.values()].reduce((s, v) => s +
  * an invoiced month: every invoiced month bills what the published tip billed,
  * the other months bill the new version, and the difference to the new
  * version's line total goes to the first open month (a reduction comes off the
- * open months in order, down to $0). What cannot be placed is refused: a
- * credit needs S11. A change to ad serving in an invoiced month is refused:
- * there is no ad serving override to carry it with (C-444).
+ * open months in order, down to $0). With `credit` (S11), a cut the open
+ * months can't absorb comes off the invoiced months, first down to what the
+ * new version bills there, latest month first, then down to $0, and each
+ * amount taken is a credit line. Without it, that cut is refused. A change to
+ * ad serving in an invoiced month is refused: there is no ad serving override
+ * to carry it with (C-444).
  */
 export function carryKeptMonths(args: {
   /** Every invoiced month of the MBA. */
@@ -152,6 +160,10 @@ export function carryKeptMonths(args: {
   openMonths: readonly MonthKey[]
   /** A partial MBA's selected months (`YYYY-MM`), or null for the whole plan. */
   scopeMonths: readonly MonthKey[] | null
+  /** S11: the planner chose "Adjust with a credit" and `billing_credits` is on. */
+  credit?: boolean
+  /** S11: `billing_credits` is on (only the refusal's wording reads it). */
+  creditsOn?: boolean
 }): CarryResult {
   const fail = (code: "BILLED_MONTHS_NO_OPEN_MONTH" | "BILLED_MONTHS_KEEP_FAILED", message: string): CarryResult => ({
     ok: false,
@@ -190,6 +202,7 @@ export function carryKeptMonths(args: {
 
   const invoiced = new Set(args.invoiced)
   const overrides: CarryOverride[] = []
+  const credits: CreditLine[] = []
   for (const [key, changedMonths] of [...monthsByKey.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const [lineItemId, component] = key.split("|") as [string, string]
     if (component !== "media" && component !== "fee") continue
@@ -202,7 +215,8 @@ export function carryKeptMonths(args: {
     }
     let diff = sumOf(candidate) - sumOf(months)
     const open = args.openMonths.filter((m) => !invoiced.has(m))
-    if (diff !== 0 && open.length === 0) {
+    // A cut with credit on needs no open month: the invoiced months take it.
+    if (open.length === 0 && (diff > 0 || (diff < 0 && !args.credit))) {
       return fail("BILLED_MONTHS_NO_OPEN_MONTH", `Line ${lineItemId} (${component}) has no open month left to carry ${centsLabel(Math.abs(diff))} into.`)
     }
     if (diff > 0) months.set(open[0]!, (months.get(open[0]!) ?? 0) + diff)
@@ -211,6 +225,20 @@ export function carryKeptMonths(args: {
       const take = Math.min(months.get(m) ?? 0, -diff)
       if (take > 0) months.set(m, (months.get(m) ?? 0) - take)
       diff += take
+    }
+    // S11: what open months can't absorb comes off the invoiced months and is credited.
+    const invoicedDesc = [...invoiced].filter((m) => months.has(m)).sort().reverse()
+    for (const floor of [(m: MonthKey) => Math.max(0, candidate.get(m) ?? 0), () => 0]) {
+      for (const m of invoicedDesc) {
+        if (diff >= 0 || !args.credit) break
+        const take = Math.min(Math.max(0, (months.get(m) ?? 0) - floor(m)), -diff)
+        if (take <= 0) continue
+        months.set(m, (months.get(m) ?? 0) - take)
+        const prior = credits.find((c) => c.lineItemId === lineItemId && c.component === component && c.month === m)
+        if (prior) prior.cents += take
+        else credits.push({ lineItemId, component, month: m, cents: take })
+        diff += take
+      }
     }
     // An override covers the whole plan but a partial MBA's sum rule checks only its months: refuse rather than drop or double the rest.
     if (args.scopeMonths && [...months].some(([m, cents]) => cents !== 0 && !args.scopeMonths!.includes(m))) {
@@ -222,30 +250,38 @@ export function carryKeptMonths(args: {
     if (diff < 0) {
       return fail(
         "BILLED_MONTHS_KEEP_FAILED",
-        `Line ${lineItemId} (${component}) comes to ${centsLabel(-diff)} less than its invoiced months and open months can absorb. That needs a credit, which is not built yet (S11).`,
+        `Line ${lineItemId} (${component}) comes to ${centsLabel(-diff)} less than its invoiced months and open months can absorb. ${
+          args.creditsOn ? "That needs a credit: publish again and choose Adjust with a credit." : "That needs a credit, which is not switched on yet (S11)."
+        }`,
       )
     }
+    const credited = credits.filter((c) => c.lineItemId === lineItemId && c.component === component).map((c) => c.month)
     overrides.push({
       lineItemId,
       component,
       months: [...months.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, cents]) => ({ month, amount: cents / 100 })),
-      reason: `V48 carry from ${[...new Set(changedMonths)].sort().map(monthShort).join(", ")}`,
+      reason:
+        `V48 carry from ${[...new Set(changedMonths)].sort().map(monthShort).join(", ")}` +
+        (credited.length > 0 ? `, credit against ${credited.sort().map(monthShort).join(", ")}` : ""),
     })
   }
-  return { ok: true, overrides }
+  return { ok: true, overrides, credits }
 }
 
-/** Read-back for a carry: each carried line and component bills the tip's cells in every invoiced month. */
+/** Read-back for a carry: each carried line and component bills the tip's cells, less any credit, in every invoiced month. */
 export function carryHolds(args: {
   overrides: readonly CarryOverride[]
   invoiced: readonly MonthKey[]
   base: readonly BillingCell[]
   after: readonly BillingCell[]
+  credits?: readonly CreditLine[]
 }): boolean {
   return args.overrides.every((o) => {
     const key = `${o.lineItemId}|${o.component}`
     const base = cellsByMonth(args.base, key)
     const after = cellsByMonth(args.after, key)
-    return args.invoiced.every((m) => (base.get(m) ?? 0) === (after.get(m) ?? 0))
+    const credited = (m: MonthKey) =>
+      (args.credits ?? []).filter((c) => c.lineItemId === o.lineItemId && c.component === o.component && c.month === m).reduce((s, c) => s + c.cents, 0)
+    return args.invoiced.every((m) => (base.get(m) ?? 0) - credited(m) === (after.get(m) ?? 0))
   })
 }

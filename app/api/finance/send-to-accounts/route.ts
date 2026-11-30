@@ -74,6 +74,19 @@ export async function GET(request: NextRequest) {
       ...(loaded.held.length ? { held: loaded.held } : {}),
       ...(loaded.inXero.length ? { inXero: loaded.inXero } : {}),
       ...(loaded.reapprove.length ? { reapprove: loaded.reapprove } : {}),
+      // S11: credit notes waiting for a finance admin's approval (switch billing_credits).
+      ...(loaded.creditsToApprove?.length
+        ? {
+            creditsToApprove: loaded.creditsToApprove.map((c) => ({
+              invoiceKey: c.invoice_key,
+              clientName: c.client_name,
+              mbaNumber: c.mba_number,
+              total: c.total,
+              notes: c.notes,
+              lines: c.line_items.map((l) => ({ description: l.description, amount: l.amount })),
+            })),
+          }
+        : {}),
     })
   } catch (error) {
     console.error("GET /api/finance/send-to-accounts:", error)

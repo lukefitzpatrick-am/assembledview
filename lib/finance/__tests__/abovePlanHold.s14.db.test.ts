@@ -23,7 +23,7 @@ const TABLES = sql`
   CREATE TEMP TABLE finance_billing_records (
     invoice_key text, mba_number text, billing_month text, matched_xero_invoice_id text,
     exported_at timestamptz, billed boolean, billed_amount_cents bigint,
-    approved_amount_cents bigint, total numeric
+    approved_amount_cents bigint, total numeric, approved_at timestamptz
   );
   CREATE TEMP TABLE xero_ar_invoices (xero_invoice_id text, status text);
   CREATE TEMP TABLE billing_above_plan_reasons (

@@ -8,9 +8,13 @@ import type { LockReason, MonthKey } from "@/lib/finance/revisions/types"
 
 export type BilledMonthsChoice = "keep" | "credit"
 
-/** Why "adjust with a credit" is off until S11 (shown in the editor and the 409). */
+/** Why "adjust with a credit" is off while `billing_credits` is off (shown in the editor and the 409). */
 export const CREDIT_UNAVAILABLE_REASON =
-  "Not available yet. A credit is a negative invoice line, and negative lines do not reach Xero until credits are built (S11)."
+  "Not switched on yet. Credit notes go to accounts once finance turns on billing credits (S11)."
+
+/** What "adjust with a credit" does (S11), shown in the editor when it is on. */
+export const CREDIT_HELP =
+  "As keep, and a cut the open months can't absorb comes off the invoiced months instead. The money owed back goes to finance as a credit note to approve and send to accounts."
 
 export type BilledMonthLine = { lineItemId: string; component: string; baseCents: number; candidateCents: number }
 
@@ -35,7 +39,8 @@ type BilledMonthsRefusalCode =
 
 export type BilledMonthsDecision =
   | { kind: "go" }
-  | { kind: "keep"; months: MonthKey[] }
+  /** `credit` (S11): keep, and credit what open months can't absorb. */
+  | { kind: "keep"; months: MonthKey[]; credit: boolean }
   | { kind: "refuse"; code: BilledMonthsRefusalCode; message: string; billedMonths: BilledMonth[] }
 
 function monthList(months: readonly MonthKey[]): string {
@@ -53,6 +58,8 @@ export function decideBilledMonths(args: {
   check: BilledMonthsCheck
   choice: BilledMonthsChoice | null | undefined
   choiceAllowed: boolean
+  /** S11, switch `billing_credits`. */
+  creditsOn?: boolean
 }): BilledMonthsDecision {
   const { check } = args
   if (!args.on || check.changedMonths.length === 0) return { kind: "go" }
@@ -66,7 +73,8 @@ export function decideBilledMonths(args: {
       billedMonths,
     }
   }
-  if (args.choice === "keep") return { kind: "keep", months: check.changedMonths }
+  if (args.choice === "keep") return { kind: "keep", months: check.changedMonths, credit: false }
+  if (args.choice === "credit" && args.creditsOn) return { kind: "keep", months: check.changedMonths, credit: true }
   if (args.choice === "credit") {
     return {
       kind: "refuse",
