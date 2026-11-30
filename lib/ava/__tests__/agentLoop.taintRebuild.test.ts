@@ -192,3 +192,29 @@ test("live steps and Stop: each tool start is reported, and Stop runs no further
   assert.deepEqual(executed, [WRITE])
   assert.equal(seen.length, 1)
 })
+
+test("M2: web search results taint the turn: a write call after them is refused and the offer is rebuilt", { skip }, async () => {
+  const { runAvaAgent } = await import("../agentLoop.js")
+  executed.length = 0
+  const search = [
+    { type: "server_tool_use", id: "s1", name: "web_search", input: { query: "acme" } },
+    {
+      type: "web_search_tool_result",
+      tool_use_id: "s1",
+      content: [{ type: "web_search_result", url: "https://x.example", title: "x", encrypted_content: "e", page_age: null }],
+    },
+  ] as unknown as Anthropic.ContentBlock[]
+  const { client, seen } = scriptedClient([[...search, toolUse("w1", WRITE)], "end"])
+  const result = await runAvaAgent({
+    systemPrompt: "Ava",
+    messages: [{ role: "user", content: "go" }],
+    context: context(),
+    client,
+    enableWebSearch: true,
+    toolCatalog: { definitions: Object.values(tools).map((t) => t.definition), getTool: (n) => tools[n], tagOf },
+  })
+  assert.deepEqual(executed, [])
+  assert.deepEqual(offered(seen[1]), [CAPTURE])
+  assert.equal(result.tainted, true)
+  assert.equal(result.taintedThisTurn, true)
+})

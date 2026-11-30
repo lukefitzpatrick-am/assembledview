@@ -146,6 +146,20 @@ function buildTools(
   return [...definitions, WEB_SEARCH_TOOL];
 }
 
+function hasWebSearchResult(content: unknown): boolean {
+  return (
+    Array.isArray(content) &&
+    content.some(
+      (block) =>
+        !!block &&
+        typeof block === "object" &&
+        ((block as { type?: unknown }).type === "web_search_tool_result" ||
+          ((block as { type?: unknown }).type === "server_tool_use" &&
+            (block as { name?: unknown }).name === "web_search")),
+    )
+  );
+}
+
 function isClientToolUse(
   block: Anthropic.ContentBlock,
 ): block is Anthropic.ToolUseBlock {
@@ -344,6 +358,15 @@ export async function runAvaAgent(
       };
 
       accumulateUsage(usage, response.usage);
+
+      // Web pages are untrusted text: a search result taints the turn like a capture
+      // tool, before any tool call in the same response runs (M2).
+      if (!taint.tainted && hasWebSearchResult(response.content)) {
+        taint.tainted = true;
+        taint.taintedThisTurn = true;
+        tools = offerTools();
+        offeredNames = namesOf(tools);
+      }
 
       const stopReason = response.stop_reason;
 
