@@ -58,8 +58,8 @@ import {
   homeMediaSpendLabel,
   homePlatformDeliveryLabel,
   homeStartsWithinLabel,
+  isCampaignDueToStart,
   isCampaignLiveOn,
-  isCampaignUpcoming,
   platformLiveFromPortfolioBody,
   sortCampaignsStartingSoon,
 } from "@/lib/dashboard/homeBrief"
@@ -1407,7 +1407,10 @@ export default function DashboardOverview({
 
     const getCampaignsDueToStart = () => {
       const todayIso = getMelbourneTodayISO()
-      return latestPlans.filter((plan) => isCampaignUpcoming(plan.mp_campaigndates_start, todayIso, 10))
+      const live = new Set(getLiveCampaigns().map((plan) => mbaJoinKey(plan.mp_mba_number)))
+      return latestPlans.filter((plan) =>
+        isCampaignDueToStart(plan.mp_campaigndates_start, todayIso, 10, live.has(mbaJoinKey(plan.mp_mba_number))),
+      )
     }
 
     const getCampaignsFinishedRecently = () => {
@@ -1884,9 +1887,11 @@ export default function DashboardOverview({
   const getCampaignsDueToStart = () => {
     const todayIso = getMelbourneTodayISO()
     const latestPlans = getLatestPlanVersions(mediaPlans)
+    const live = new Set(unfilteredLiveCampaigns.map((plan) => mbaJoinKey(plan.mp_mba_number)))
 
     return latestPlans.filter((plan) => {
-      if (!isCampaignUpcoming(plan.mp_campaigndates_start, todayIso, 10)) return false
+      const isLive = live.has(mbaJoinKey(plan.mp_mba_number))
+      if (!isCampaignDueToStart(plan.mp_campaigndates_start, todayIso, 10, isLive)) return false
       return campaignOverlapsAuFinancialYear(
         plan.mp_campaigndates_start,
         plan.mp_campaigndates_end,

@@ -112,6 +112,20 @@ export function isCampaignUpcoming(
   return days === undefined || s <= addIsoDays(todayIso, days)
 }
 
+/**
+ * "Due to start" list: upcoming, plus a plan starting today that is not already in
+ * the live list (a draft or planned plan starting today stays visible) (C-356).
+ */
+export function isCampaignDueToStart(
+  start: string | null | undefined,
+  todayIso: string,
+  days: number | undefined,
+  isLive: boolean,
+): boolean {
+  if (isCampaignUpcoming(start, todayIso, days)) return true
+  return !isLive && campaignDateOnly(start) === todayIso
+}
+
 /** Start date ascending, then campaign name. Missing dates sort last. */
 export function sortCampaignsStartingSoon<
   T extends { mp_campaigndates_start?: string | null; mp_campaignname?: string | null },

@@ -50,7 +50,7 @@ import DateRangeSelector from "@/components/dashboard/shared/DateRangeSelector"
 import { applyAssumedToHubTotals, EMPTY_DELIVERED_TOTALS_WITH_AS_OF } from "@/lib/delivery/deliveredTotals"
 import { formatDateShort } from "@/lib/format/date"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
-import { isCampaignUpcoming } from "@/lib/dashboard/homeBrief"
+import { isCampaignDueToStart } from "@/lib/dashboard/homeBrief"
 import type { WebReportAdminStatus } from "@/lib/webReport/admin/status"
 import type { Campaign as LegacyCampaign, ClientDashboardData as LegacyClientDashboardData } from "@/lib/types/dashboard"
 
@@ -275,7 +275,7 @@ export function ClientDashboardPageContent({
   const upcomingCampaigns = useMemo(() => {
     const todayIso = getMelbourneTodayISO()
     return allCampaigns
-      .filter((campaign) => campaign.status === "planned" && isCampaignUpcoming(campaign.launchDate, todayIso))
+      .filter((campaign) => campaign.status === "planned" && isCampaignDueToStart(campaign.launchDate, todayIso, undefined, false))
       .sort((a, b) => new Date(a.launchDate || "").getTime() - new Date(b.launchDate || "").getTime())
   }, [allCampaigns])
 
