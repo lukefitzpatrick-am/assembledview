@@ -1,6 +1,6 @@
 # AVA roadmap: prominent, evidence-backed, acting on natural language
 
-Status: Phase 1 approved (R1) and partly built behind switches that stay off: 1.1, 1.2, 1.3 (evidence lists), 1.4 (tool steps and Stop; reply text not streamed), 1.5 (docked panel, header button, Ask Ava in the palette, helper starter prompts), 1.7, 1.8. 1.6, 1.9 and 1.10 wait on the read-function decision. Gates R2 to R10 still open.
+Status: Approved. R1 on 29 Nov; R2 to R10, the fixed-helper read rule and the two C-200 and Graph exceptions as recommended on 30 Nov. Phase 1 built behind switches that stay off (1.1 to 1.10; 1.4 tool steps and Stop first). Phases 2 to 4 in progress. The action log is migration 0131 (0130 was used and withdrawn).
 Date: 29 Nov 2026
 Builds on: `AVA Documents and Decisions` research page (29 Nov) and the usability and sync review (29 Nov, items 7 and AVA rows).
 Repo read at `060811a` (head of the pending release branch).
@@ -66,7 +66,7 @@ AVA never: publishes a plan; sends to accounts; approves or un-approves a billin
 
 | # | Capability | Effort | Risk | Depends on | Gate |
 |---|---|---|---|---|---|
-| 3.1 | Action link table `ava_action_log`, migration 0130 (authored, Luke applies) | S | low | none | R4 |
+| 3.1 | Action link table `ava_action_log`, migration 0131 (authored, Luke applies) | S | low | none | R4 |
 | 3.2 | Tier A: draft plan from a brief, saved as a draft version | L | medium | `plan_drafts` on, 3.1 | R7 |
 | 3.3 | Tier B: natural-language edits to a draft plan, through the form | M | medium | existing form patch, 3.1 | R1 |
 | 3.4 | Tier C: billing timing, prebill and underspend proposals with the second-look threshold | M | high, money | existing revision tools, 3.1 | R5, R6 |
