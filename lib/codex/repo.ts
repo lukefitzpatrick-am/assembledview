@@ -2315,6 +2315,20 @@ export async function deleteComment(
       .limit(1)
     if (!before) return false
 
+    // C-244: drop the comment's "mentioned" and "commented" notifications.
+    // They carry no comment id, but createCommentWithMentions writes them in
+    // the comment's transaction, so they share its created_at (now()) and
+    // author. Follows stay: a follower row keeps one reason, not the comment.
+    if (await isMarkerApplied(PROJECTS_MARKER, tx)) {
+      await tx.execute(sql`
+        DELETE FROM public.codex_notifications n
+         USING public.task_comments c
+         WHERE c.id = ${commentId}::bigint AND c.task_id = ${taskId}::bigint
+           AND n.task_id = c.task_id AND n.kind IN ('mentioned', 'commented')
+           AND n.actor_email = c.author_email AND n.created_at = c.created_at
+      `)
+    }
+
     // Hard delete — no deleted_at on task_comments (see Stage 1 note above).
     await tx
       .delete(taskComments)

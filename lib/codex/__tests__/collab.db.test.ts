@@ -23,7 +23,7 @@ import type { Db } from "@/db"
 import { classifyTestDatabaseUrl } from "../../testing/testDatabaseGuard"
 import { setFeatureRowReaderForTests } from "../../features/server.js"
 import type { FeatureRow } from "../../features/registry.js"
-import { updateTask } from "../repo.js"
+import { deleteComment, updateTask } from "../repo.js"
 import { createProject } from "../projectsRepo.js"
 import {
   checkCanAttach,
@@ -226,6 +226,18 @@ describe("codex comments, followers, attachments and notifications on Postgres (
     const listed = await listCommentsWithMentions(id, JOSH, database)
     assert.ok(listed.ok)
     assert.equal(listed.items[0]!.mentions!.length, 2)
+  })
+
+  it("C-244: deleting a comment drops its mentioned and commented notifications, keeps the others and the follows", async () => {
+    const id = await newTask("Tidy bell", { project: publicProject, creator: OWNER })
+    const kept = await comment(id, MIA, "First, @josh.patel")
+    const gone = await comment(id, MIA, "Second, @ellie.ward")
+    assert.ok(kept.ok && gone.ok)
+    assert.deepEqual(await notes(id), [`${JOSH}:mentioned`, `${OWNER}:commented`, `${ELLIE}:mentioned`, `${JOSH}:commented`, `${OWNER}:commented`])
+    assert.equal(await deleteComment(id, gone.comment.id, MIA, database), true)
+    assert.deepEqual(await notes(id), [`${JOSH}:mentioned`, `${OWNER}:commented`])
+    const followers = await client`SELECT email FROM public.task_followers WHERE task_id = ${id} ORDER BY email`
+    assert.deepEqual(followers.map((f) => f.email), [ELLIE, JOSH, MIA])
   })
 
   it("notify off writes the comment and follows but no notifications", async () => {

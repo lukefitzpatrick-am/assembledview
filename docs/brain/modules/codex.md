@@ -157,7 +157,7 @@ Routes under `app/api/codex/`:
 | GET, POST | `/api/codex/tasks/[id]/checklist` | `listChecklistItems`, `createChecklistItem` / `reorderChecklistItems` (`ordered_ids`) |
 | PATCH, DELETE | `/api/codex/tasks/[id]/checklist/[itemId]` | `updateChecklistItem`, `deleteChecklistItem` |
 | GET, POST | `/api/codex/tasks/[id]/comments` | `listComments`, `createComment`; with `codex_projects` on after 0118 `listCommentsWithMentions`, `createCommentWithMentions` (mentions, follows, notifications; `unresolved_mentions`; a private project's task 404 to people who cannot see it) |
-| DELETE | `/api/codex/tasks/[id]/comments/[commentId]` | `deleteComment` (no edit) |
+| DELETE | `/api/codex/tasks/[id]/comments/[commentId]` | `deleteComment` (no edit; also deletes the comment's "mentioned" and "commented" notifications, C-244) |
 | GET | `/api/codex/tasks/[id]/activity` | `listTaskActivity` (requires live task) |
 | GET, POST | `/api/codex/team` | `listTeamMembers`, `createTeamMember` |
 | PATCH | `/api/codex/team/[id]` | `updateTeamMember` |
