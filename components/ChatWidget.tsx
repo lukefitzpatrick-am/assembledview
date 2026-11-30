@@ -683,12 +683,7 @@ export function ChatWidget({
       // C-504: lines wait on the card's Load press (loadFromCard), never on the model's confirm alone.
       const didApplyLines = Boolean(assistantMessage.lineItemsLoad)
 
-      // Legacy fallback (secondary): action JSON embedded in replyText, or response includes { action: ... }.
-      // Never in a tainted conversation: the reply text is built from captured text.
-      if (bridgeWritesAllowed && !didApplyPatch && !didApplyLines) {
-        await maybeHandleAssistantAction(parsedReply.replyText, appendAssistantNote)
-        await maybeHandleAssistantActionObject(data, appendAssistantNote)
-      }
+      // No free-form actions: a reply never names a page action to run (M4).
     } catch (err) {
       if (conversationIdRef.current !== sentConversationId) return
       if (err instanceof DOMException && err.name === "AbortError") {
@@ -1552,51 +1547,3 @@ async function maybeApplyPatch({
   return true
 }
 
-function extractActionFromReply(reply: string): any | null {
-  if (!reply) return null
-  const fence = /```json\s*([\s\S]*?)\s*```/i.exec(reply)
-  const candidate = fence ? fence[1] : reply
-  try {
-    const parsed = JSON.parse(candidate)
-    if (parsed && typeof parsed === "object" && "action" in parsed) return parsed
-  } catch {
-    // ignore
-  }
-  return null
-}
-
-async function maybeHandleAssistantAction(reply: string, appendAssistantNote: (content: string) => void) {
-  const action = extractActionFromReply(reply)
-  if (!action?.action) return
-
-  const ctx = getAssistantContext()
-  const actions = ctx?.actions
-  const handler = actions?.[action.action as keyof typeof actions]
-  if (typeof handler !== "function") return
-
-  try {
-    const result = await handler(action as any)
-    if (result) {
-      appendAssistantNote(String(result))
-    }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Action failed"
-    appendAssistantNote(`Action error: ${message}`)
-  }
-}
-
-async function maybeHandleAssistantActionObject(data: any, appendAssistantNote: (content: string) => void) {
-  if (!data || typeof data !== "object" || Array.isArray(data) || typeof data.action !== "string") return
-  const ctx = getAssistantContext()
-  const actions = ctx?.actions
-  const handler = actions?.[data.action as keyof typeof actions]
-  if (typeof handler !== "function") return
-
-  try {
-    const result = await handler(data as any)
-    if (result) appendAssistantNote(String(result))
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Action failed"
-    appendAssistantNote(`Action error: ${message}`)
-  }
-}
