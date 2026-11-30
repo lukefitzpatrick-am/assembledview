@@ -18,7 +18,8 @@ export default async function PacingAdminRelabelsPage({
     redirect("/auth/login?returnTo=/pacing/admin/relabels")
   }
   const roles = getUserRoles(session.user)
-  if (roles.includes("client")) {
+  // Staff only: admin, and never a client (C-455).
+  if (!roles.includes("admin") || roles.includes("client")) {
     redirect("/unauthorized")
   }
 

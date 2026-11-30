@@ -274,3 +274,14 @@ describe("S15: checkClientMbaAccess flags admin, the one internal export audienc
     assert.deepEqual(result, { ok: true, isClient: true })
   })
 })
+
+describe("C-455: a session with no role is refused, even with an MBA list", () => {
+  it("no role plus mba_numbers is 403, not a staff-shaped allow", async () => {
+    const result = await checkClientMbaAccess(req(), "golf001", {
+      getSession: async () => ({ user: { email: "n@example.com", app_metadata: { mba_numbers: ["golf001"] } } }),
+      fetchClientGroupByUrlSlug: fetchGolfGroup,
+    })
+    assert.equal(result.ok, false)
+    assert.equal(!result.ok && result.response.status, 403)
+  })
+})

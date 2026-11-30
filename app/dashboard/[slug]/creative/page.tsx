@@ -29,6 +29,11 @@ export default async function ClientCreativePage({ params }: ClientCreativePageP
   const role = getPrimaryRole(user)
   const userClientSlugs = getUserClientSlugs(user)
 
+  // Every login has a role; a session with neither is not staff (C-455).
+
+  if (role === null) redirect("/unauthorized")
+
+
   if (role === "client") {
     if (userClientSlugs.length === 0) {
       notFound()

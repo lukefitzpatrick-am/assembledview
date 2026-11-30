@@ -21,6 +21,9 @@ const DEBUG_AUTH_ENABLED = process.env.NEXT_PUBLIC_DEBUG_AUTH === 'true';
 
 const normalizePath = (p: string) => (p !== '/' && p.endsWith('/') ? p.slice(0, -1) : p);
 
+/** Whole-segment prefix: `/api/auth` covers `/api/auth/x`, never `/api/authors`. */
+const isUnder = (p: string, prefix: string) => p === prefix || p.startsWith(`${prefix}/`);
+
 // C-310: the screenshot provider loads the signed creative frame with no session.
 // The route refuses a missing, bad or expired signature before any read.
 const SIGNED_FRAME_PATH = /^\/api\/creative-assets\/[1-9]\d*\/frame$/;
@@ -110,7 +113,7 @@ async function authGate(request: NextRequest, event?: NextFetchEvent): Promise<N
 
   const pathname = normalizePath(request.nextUrl.pathname);
   const isApiRoute = pathname.startsWith('/api');
-  const isAuthApi = pathname.startsWith('/api/auth');
+  const isAuthApi = isUnder(pathname, '/api/auth');
 
   // Signing out always ends a client view.
   if (pathname === '/auth/logout') {
@@ -118,10 +121,10 @@ async function authGate(request: NextRequest, event?: NextFetchEvent): Promise<N
   }
 
   if (
-    pathname.startsWith('/_next') ||
-    pathname.startsWith('/auth') ||
+    isUnder(pathname, '/_next') ||
+    isUnder(pathname, '/auth') ||
     isAuthApi ||
-    pathname.startsWith('/api/cron') ||
+    isUnder(pathname, '/api/cron') ||
     // Browsers send violation reports without a session; the route rate-limits and logs only.
     // Open only while the policy is sent: switched off, it is gated like any API route.
     (pathname === CSP_REPORT_PATH && featureEnvValue('security_headers')) ||

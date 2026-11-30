@@ -1226,11 +1226,11 @@ export function resolveDocumentTitle(pathname: string): string {
 
 /**
  * Sidebar visibility for `/pacing/admin/relabels`.
- * Same staff rule as the page and `requireRelabelAccess`: authenticated users
- * who are not client-role. Client-role sessions never see the entry.
+ * Staff rule for the relabel page and nav: admin, and not a client (the page
+ * fence sends any client-role session elsewhere). No role sees nothing (C-455).
  */
 export function canSeeRelabelNav(roles: readonly string[] | null | undefined): boolean {
-  return !roles?.includes("client")
+  return Boolean(roles?.includes("admin")) && !roles?.includes("client")
 }
 
 function rolesAllow(entry: RouteManifestEntry, isAdmin: boolean): boolean {

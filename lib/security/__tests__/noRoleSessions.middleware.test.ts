@@ -54,3 +54,13 @@ test("admin and client sessions still reach API routes", { skip }, async () => {
     assert.equal(res.status, 200)
   }
 })
+
+test("auth and cron exemptions cover whole segments only", { skip }, async () => {
+  const { middleware } = await import("../../../middleware")
+  currentSession = null
+  for (const path of ["/api/authors", "/api/cronjobs", "/api/auth-extra"]) {
+    assert.equal((await middleware(req(path))).status, 401, path)
+  }
+  currentSession = { user: NOROLE }
+  assert.equal((await middleware(req("/api/authors"))).status, 403)
+})

@@ -4,6 +4,7 @@ import { auth0 } from "@/lib/auth0"
 import { getPacingClientScopeIds } from "@/lib/pacing/pacingScopeServer"
 import { PacingFilterProvider } from "@/lib/pacing/usePacingFilterStore"
 import { getUserRoles } from "@/lib/rbac"
+import { canSeeRelabelNav } from "@/lib/nav/routeManifest"
 import { CampaignDetailProvider } from "@/components/pacing/detail/CampaignDetailContext"
 import { ScenarioPlannerProvider } from "@/components/pacing/scenario/ScenarioPlannerContext"
 import { PacingShell } from "@/components/pacing/PacingShell"
@@ -18,7 +19,7 @@ export default async function PacingShellLayout({ children }: { children: ReactN
   const assignedStr = scope === null ? [] : scope.map(String)
   const roles = getUserRoles(user)
   const isAdmin = roles.includes("admin")
-  const canRelabel = !roles.includes("client")
+  const canRelabel = canSeeRelabelNav(roles)
 
   return (
     <PacingFilterProvider initialAssignedClientIds={assignedStr}>
