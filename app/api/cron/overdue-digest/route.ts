@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { assertCronSecret } from "@/lib/auth/assertCronSecret"
 import { runOverdueDigest } from "@/lib/finance/overdueDigest"
 import { runXeroDiffersDigest } from "@/lib/finance/xeroDiffersDigest"
+import { logJob } from "@/lib/log"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -21,17 +22,17 @@ export async function GET(request: Request) {
     )
   }
 
-  // UX1: the Monday Xero check email rides this run (after the Xero sync); its failure never stops the digest.
-  const xeroCheck = await runXeroDiffersDigest().catch((err: unknown) => {
-    console.error("[overdue-digest] xero check email failed", err)
-    return null
-  })
+  let overdue: Response
   try {
-    const result = await runOverdueDigest()
-    return NextResponse.json({ ...result, xeroCheck })
+    overdue = NextResponse.json(await runOverdueDigest())
   } catch (err) {
     const message = err instanceof Error ? err.message : "Overdue digest failed"
     console.error("[overdue-digest]", err)
-    return NextResponse.json({ status: "error", message }, { status: 500 })
+    overdue = NextResponse.json({ status: "error", message }, { status: 500 })
   }
+  // UX1: the Monday Xero check email rides this run (after the Xero sync), after the digest so it can never stop it.
+  await runXeroDiffersDigest()
+    .then((result) => logJob(JSON.stringify({ event: "xero_differs_digest", ...result })))
+    .catch((err: unknown) => console.error("[overdue-digest] xero check email failed", err))
+  return overdue
 }

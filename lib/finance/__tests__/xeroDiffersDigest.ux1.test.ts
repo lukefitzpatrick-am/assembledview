@@ -83,7 +83,7 @@ describe("UX1 buildXeroDiffersEmails", () => {
     assert.equal(sam.unlinked, 0)
     assert.match(sam.text, /Simmone Logue \(SML001\): INV-1 in Xero \$13,297\.55, expected \$13,716\.84, Xero is -\$419\.29/)
     assert.equal(sam.subject, "Xero check: 1 differ")
-    assert.match(sam.html, /https:\/\/av\.example\/finance\/xero/)
+    assert.match(sam.html, /https:\/\/av\.example\/finance\/in-xero/)
     const ops = emails[2]
     assert.equal(ops.differs, 2)
     assert.equal(ops.unlinked, 1)
@@ -150,5 +150,15 @@ describe("UX1 runXeroDiffersDigest", () => {
     })
     assert.deepEqual(claims, [["2026-11-30", ["sam@example.com", "luke@example.com"]]])
     assert.deepEqual(result, { sent: 1, failed: 1 })
+  })
+})
+
+describe("UX1 groupDiffers unknown records", () => {
+  it("an invoice where any matched record has no expected amount is left out, never a part sum", () => {
+    const out = groupDiffers([
+      rec({ xeroInvoiceId: "p", xeroCents: 90_000, approvedAmountCents: 10_000 }),
+      rec({ xeroInvoiceId: "p", xeroCents: 90_000 }),
+    ])
+    assert.deepEqual(out, [])
   })
 })

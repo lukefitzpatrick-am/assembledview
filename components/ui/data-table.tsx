@@ -141,7 +141,10 @@ function FirstCellLink({
 /** A plain click on the row, not on a control inside it; modified clicks belong to the link. */
 function isPlainRowClick(event: React.MouseEvent): boolean {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false
-  return !(event.target as Element).closest("a,button,input,select,textarea,[role=menuitem]")
+  const target = event.target as Element
+  // React clicks bubble out of portals (dialogs, popovers) opened from a row; those are not row clicks.
+  if (!event.currentTarget.contains(target)) return false
+  return !target.closest("a,button,input,select,textarea,label,[role=menuitem]")
 }
 
 export function DataTable<T>({

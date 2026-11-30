@@ -41,12 +41,17 @@ export type DiffersInvoice = Who & {
 
 export type XeroDiffersEmail = { to: string; subject: string; html: string; text: string; differs: number; unlinked: number }
 
-/** One line per Xero invoice; drops any that now agree within the $1 tolerance or have no expected amount. */
+/** One line per Xero invoice; drops any that now agree within the $1 tolerance or where any record has no expected amount. */
 export function groupDiffers(rows: readonly DiffersRow[]): DiffersInvoice[] {
   const byInvoice = new Map<string, DiffersInvoice>()
+  // As the matcher's own sum: one record with no expected amount leaves the whole invoice unknown, never a part sum.
+  const unknown = new Set<string>()
   for (const row of rows) {
     const expected = expectedAmount(row)
-    if (!expected) continue
+    if (!expected) {
+      unknown.add(row.xeroInvoiceId)
+      continue
+    }
     const hit = byInvoice.get(row.xeroInvoiceId)
     if (hit) {
       hit.expectedCents += expected.cents
@@ -66,6 +71,7 @@ export function groupDiffers(rows: readonly DiffersRow[]): DiffersInvoice[] {
     })
   }
   return [...byInvoice.values()]
+    .filter((inv) => !unknown.has(inv.xeroInvoiceId))
     .filter((inv) => Math.abs(inv.xeroCents - inv.expectedCents) > XERO_MATCH_TOLERANCE_CENTS)
     .sort((a, b) => Math.abs(b.xeroCents - b.expectedCents) - Math.abs(a.xeroCents - a.expectedCents))
 }
@@ -90,7 +96,7 @@ function unlinkedLine(row: UnlinkedRow): string {
 }
 
 function build(to: string, differs: DiffersInvoice[], unlinked: UnlinkedRow[], base: string, whose: string): XeroDiffersEmail {
-  const link = base ? `${base}/finance/xero` : ""
+  const link = base ? `${base}/finance/in-xero` : ""
   const intro = `This week's Xero check for ${whose}. Amounts exclude GST.`
   const sections: Array<{ title: string; note: string; lines: string[] }> = [
     {
