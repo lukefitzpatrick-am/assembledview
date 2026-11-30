@@ -17,18 +17,16 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Controller, useWatch } from "react-hook-form"
 import { format } from "date-fns"
-import { CampaignStatusControl } from "@/components/campaign/CampaignStatusControl"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import { Field } from "@/components/ui/field"
+import { Form, FormField } from "@/components/ui/form"
 import { Combobox } from "@/components/ui/combobox"
 import { MultiSelectCombobox, type MultiSelectOption } from "@/components/ui/multi-select-combobox"
-import { SingleDatePicker } from "@/components/ui/single-date-picker"
-import { CampaignDatePresetBar } from "@/components/mediaplans/CampaignDatePresetBar"
 import { ExpertApplyDirtyClearOnSave } from "@/components/mediaplans/ExpertApplyDirtyClearOnSave"
 import { useMediaPlanDirtyController } from "@/lib/mediaplan/useMediaPlanDirtyController"
 import { parseSavedBillingForEditor } from "@/lib/mediaplan/parseSavedBillingForEditor"
@@ -52,7 +50,6 @@ import { useIsAdmin } from "@/contexts/AuthContext"
 import { MediaTypeChipRow } from "@/components/mediaplans/MediaTypeChipRow"
 import { PlanWizardBottomBar } from "@/components/mediaplans/PlanWizardBottomBar"
 import { formatAUD, formatMoney } from "@/lib/format/money"
-import { MoneyInput } from "@/components/ui/MoneyInput"
 import {
   billingMonthsHaveDetailedLineItems,
   computeLineItemTotalsFromDeliveryMonths,
@@ -112,6 +109,7 @@ import {
 } from "@/app/mediaplans/_form/savePlanResponse"
 import { persistPlanKpis } from "@/app/mediaplans/_form/planKpis"
 import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlanForm"
+import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
 import { SavingModal, type SaveStatusItem } from "@/components/ui/saving-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { MediaPlanLoadModal } from "@/components/mediaplans/MediaPlanLoadModal"
@@ -9257,289 +9255,56 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       >
           <Form {...form}>
           <form className="space-y-6">
-            <section id="campaign-setup" className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-            <PlanStepHeading step="campaign-setup" description="Set the core campaign details and planning model before allocating channels." />
-            <div className="grid grid-cols-1 gap-6">
-            <div
-              id="builder-section-campaign"
-              className="flex h-full min-w-0 flex-col gap-4 overflow-visible rounded-card border border-border bg-surface-panel shadow-e0 scroll-mt-24"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 bg-muted/20 px-6 pb-3 pt-5">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Campaign Details</h3>
-                <CampaignDatePresetBar
-                  onApply={({ start, end }) => {
-                    form.setValue("mp_campaigndates_start", start, { shouldDirty: true, shouldValidate: true })
-                    form.setValue("mp_campaigndates_end", end, { shouldDirty: true, shouldValidate: true })
-                    markUnsavedChanges()
-                  }}
+            <PlanCampaignSetup
+              mode="edit"
+              form={form}
+              status={{ mbaNumber, persisted: true, startDate: campaignStartDate, endDate: campaignEndDate }}
+              planVersionFallback={String(selectedVersionNumber ?? mediaPlan?.version_number ?? 1)}
+              onDatesPreset={markUnsavedChanges}
+              clientField={
+                <FormField
+                  control={form.control}
+                  name="mp_client_name"
+                  render={({ field, fieldState }) => (
+                    <Field
+                      label="Client Name"
+                      required
+                      error={fieldState.error?.message}
+                      description={
+                        clientsError ? undefined : (
+                          <span className="text-[11px]">Client cannot be changed for existing campaigns.</span>
+                        )
+                      }
+                    >
+                      {(controlProps) => (
+                        <>
+                          <Input {...controlProps} {...field} disabled />
+                          {clientsError ? (
+                            <p role="alert" className="text-sm text-status-critical-fg">
+                              {clientsError}{" "}
+                              <button
+                                type="button"
+                                className="underline"
+                                onClick={() => {
+                                  setClientsError(null)
+                                  void fetchClientsList<Client>().then((result) => {
+                                    const ui = applyClientsFetchResult(result)
+                                    setClients(ui.clients)
+                                    setClientsError(ui.clientsError)
+                                  })
+                                }}
+                              >
+                                Retry
+                              </button>
+                            </p>
+                          ) : null}
+                        </>
+                      )}
+                    </Field>
+                  )}
                 />
-              </div>
-              <div className="grid w-full flex-1 grid-cols-1 gap-4 px-6 pb-6 md:grid-cols-2 xl:grid-cols-4">
-              <FormField
-                control={form.control}
-                name="mp_client_name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-muted-foreground">
-                      Client Name <span className="text-tone-critical-fg" aria-hidden>*</span>
-                    </FormLabel>
-                    <FormControl>
-                      <Input {...field} disabled />
-                    </FormControl>
-                    {clientsError ? (
-                      <p role="alert" className="text-sm text-tone-critical-fg">
-                        {clientsError}{" "}
-                        <button
-                          type="button"
-                          className="underline"
-                          onClick={() => {
-                            setClientsError(null)
-                            void fetchClientsList<Client>().then((result) => {
-                              const ui = applyClientsFetchResult(result)
-                              setClients(ui.clients)
-                              setClientsError(ui.clientsError)
-                            })
-                          }}
-                        >
-                          Retry
-                        </button>
-                      </p>
-                    ) : (
-                      <FormDescription className="text-[11px]">
-                        Client cannot be changed for existing campaigns.
-                      </FormDescription>
-                    )}
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_campaignname"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-muted-foreground">
-                      Campaign Name <span className="text-tone-critical-fg" aria-hidden>*</span>
-                    </FormLabel>
-                    <FormControl>
-                      <Input {...field} value={String(field.value)} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_brand"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-muted-foreground">Brand</FormLabel>
-                    <FormControl>
-                      <Input {...field} value={String(field.value)} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_campaignstatus"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-muted-foreground">Campaign Status</FormLabel>
-                    <FormControl>
-                      <CampaignStatusControl
-                        mbaNumber={mbaNumber}
-                        persisted={true}
-                        status={String(field.value ?? "")}
-                        startDate={campaignStartDate}
-                        endDate={campaignEndDate}
-                        onStatusCommitted={(next) => {
-                          form.setValue("mp_campaignstatus", next, {
-                            shouldDirty: false,
-                            shouldValidate: true,
-                          })
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_clientcontact"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-muted-foreground">Client Contact</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_ponumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-muted-foreground">PO Number</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <div id="builder-field-campaign-dates" className="sm:col-span-2 scroll-mt-24">
-                <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="mp_campaigndates_start"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-muted-foreground">
-                      Campaign Start Date <span className="text-tone-critical-fg" aria-hidden>*</span>
-                    </FormLabel>
-                    <FormControl>
-                      <SingleDatePicker
-                        ref={field.ref}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        value={field.value}
-                        onChange={field.onChange}
-                        className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
-                        calendarContext="general"
-                        dateFormat="PPP"
-                        placeholder={<span>Pick a date</span>}
-                        iconClassName="ml-auto h-4 w-4 opacity-50"
-                        isDateDisabled={(date) => date > new Date("2100-01-01")}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_campaigndates_end"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-muted-foreground">
-                      Campaign End Date <span className="text-tone-critical-fg" aria-hidden>*</span>
-                    </FormLabel>
-                    <FormControl>
-                      <SingleDatePicker
-                        ref={field.ref}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        value={field.value}
-                        onChange={field.onChange}
-                        className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
-                        calendarContext="general"
-                        dateFormat="PPP"
-                        placeholder={<span>Pick a date</span>}
-                        iconClassName="ml-auto h-4 w-4 opacity-50"
-                        isDateDisabled={(date) => date > new Date("2100-01-01")}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-                </div>
-              </div>
-
-              <FormField
-                control={form.control}
-                name="mp_campaignbudget"
-                render={({ field }) => (
-                  <FormItem id="builder-field-campaign-budget" className="scroll-mt-24">
-                    <FormLabel className="text-sm font-medium text-muted-foreground">
-                      Campaign Budget <span className="text-tone-critical-fg" aria-hidden>*</span>
-                    </FormLabel>
-                    <FormControl>
-                      <MoneyInput
-                        ref={field.ref}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 max-[375px]:min-h-11 md:text-sm"
-                        value={field.value}
-                        onChange={(v) => field.onChange(v ?? 0)}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mbaidentifier"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-muted-foreground">MBA Identifier</FormLabel>
-                    <div
-                      className={cn(
-                        "flex h-10 w-full items-center rounded-md border border-border/40 bg-muted/30 px-3 py-2 text-sm text-foreground",
-                        !field.value && "text-muted-foreground"
-                      )}
-                    >
-                      <span className="truncate">{field.value || "No client selected"}</span>
-                    </div>
-                    <FormDescription className="text-[11px]">
-                      This field is automatically populated based on the selected client.
-                    </FormDescription>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mba_number"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-muted-foreground">MBA Number</FormLabel>
-                    <div
-                      className={cn(
-                        "flex h-10 w-full items-center rounded-md border border-border/40 bg-muted/30 px-3 py-2 text-sm text-foreground",
-                        !field.value && "text-muted-foreground"
-                      )}
-                    >
-                      <span className="truncate tabular-nums">{field.value || "No MBA Number generated"}</span>
-                    </div>
-                    <FormDescription className="text-[11px]">
-                      This field is automatically generated when the campaign is saved.
-                    </FormDescription>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_plannumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-muted-foreground">Media Plan Version</FormLabel>
-                    <div className="flex h-10 w-full items-center rounded-md border border-border/40 bg-muted/30 px-3 py-2 text-sm text-foreground">
-                      <span className="truncate">{field.value || String(selectedVersionNumber ?? mediaPlan?.version_number ?? 1)}</span>
-                    </div>
-                    <FormDescription className="text-[11px]">This is the media plan version you are editing.</FormDescription>
-                  </FormItem>
-                )}
-              />
-              </div>
-            </div>
-            </div>
-            </section>
+              }
+            />
 
             <section id="channel-allocation" className="scroll-mt-[18px] space-y-6">
           <PlanStepHeading step="channel-allocation" description="Select channel families and build the active media line items in one continuous flow." />
