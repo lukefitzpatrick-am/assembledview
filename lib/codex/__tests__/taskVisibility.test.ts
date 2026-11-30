@@ -57,6 +57,7 @@ const READERS: Record<string, ReaderEntry> = {
   "lib/codex/searchRepo.ts#buildMeetingSearchSql": { rule: "shared", via: ["visible"], reason: "a meeting's task count; searchCodex passes the rule" },
   "lib/codex/notificationsRepo.ts#listBell": { rule: "shared", reason: "the bell" },
   "lib/codex/notificationsRepo.ts#loadDigestBatch": { rule: "shared", reason: "the email digest, per recipient" },
+  "lib/codex/myOpenTasks.ts#listMyOpenTasksDue": { rule: "shared", reason: "AVA My priorities: the person's open tasks due soon" },
   "lib/myhours/timeSummary.ts#getTeamWeekTimeSummary": { rule: "shared", reason: "Team tab open and overdue counts" },
   "lib/codex/estimatedMinutesColumn.ts#sumOpenEstimatedMinutesByAssignee": { rule: "shared", via: ["visible"], reason: "Team tab estimates; getTeamWeekTimeSummary passes the rule" },
   "lib/fireflies/proposalRepo.ts#listProposedInbox": { rule: "shared", reason: "the Inbox duplicate flag" },
@@ -111,6 +112,7 @@ const READERS: Record<string, ReaderEntry> = {
   },
   "lib/codex/repo.ts#findGeneratedRecurringTask": { rule: "exempt", reason: SYSTEM },
   "lib/codex/repo.ts#latestRecurringInstanceDueYmd": { rule: "exempt", reason: SYSTEM },
+  "lib/codex/notificationsRepo.ts#targetRowsSql": { rule: "exempt", reason: "phase 3 note and thread bell rows only (task_id IS NULL): no task to hide" },
   "lib/codex/notificationsRepo.ts#generateDueReminders": { rule: "exempt", reason: `${SYSTEM}; recipients through writeNotifications (canSeeTask)` },
   "lib/codex/notify.ts#loadTaskFactsMany": { rule: "exempt", reason: "task facts for the notification writer and loadVisibleTask, which apply canSeeTask" },
   "lib/codex/notify.ts#loadFollowerRows": { rule: "exempt", reason: "follower rows of a task the caller loaded visible" },
@@ -158,11 +160,11 @@ test("every task-table read is classified, per function, and every shared read a
   assert.deepEqual(checkReaders(reads, READERS, source), [])
 })
 
-test("the allowlist: 87 readers (21 shared, 12 project, 54 exempt), and no view or function over task tables yet", () => {
+test("the allowlist: 89 readers (22 shared, 12 project, 55 exempt), and no view or function over task tables yet", () => {
   const count = (rule: string) => Object.values(READERS).filter((e) => e.rule === rule).length
   assert.deepEqual(
     { all: Object.keys(READERS).length, shared: count("shared"), project: count("project"), exempt: count("exempt") },
-    { all: 87, shared: 21, project: 12, exempt: 54 }
+    { all: 89, shared: 22, project: 12, exempt: 55 }
   )
   // A new view or set-returning function over a task table joins RELATIONS and its readers must be listed.
   assert.deepEqual(RELATIONS, [])
