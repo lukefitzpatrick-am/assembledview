@@ -627,7 +627,7 @@ export const FEATURE_DEFINITIONS = [
     key: "ava_taint_record",
     label: "Ava: server taint record",
     description:
-      "The server keeps its own record of Ava chats that read captured text (mail, Teams, meeting notes): each reply in such a chat is stored as a hash against you and the chat. A later turn whose chat or earlier replies match is read only, whatever the browser sends. Stores no reply text. Needs migration 0132. Off: taint rides only on the browser's marker and notice, as before.",
+      "The server keeps its own record of Ava chats that read captured text (mail, Teams, meeting notes): each reply in such a chat is stored as a hash against you and the chat. A later turn in that chat is read only even if the browser drops its marker and notice, and so is a new chat that carries those replies (40 characters or more, last 30 days). Stores no reply text; rows go after 90 days. Needs migration 0132. Off: taint rides only on the browser's marker and notice, as before.",
     area: "platform",
     defaultOn: false,
     clientVisible: false,

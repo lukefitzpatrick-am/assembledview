@@ -1,5 +1,5 @@
 {
-  "id": "5d25ee0b-ba28-4fcd-8a3f-bbfa46d723ab",
+  "id": "b425907a-15f6-4c45-a315-6ace956ce3af",
   "prevId": "ea33670e-ddfd-4414-8fcc-7409f2e0fd8b",
   "version": "7",
   "dialect": "postgresql",
@@ -18160,8 +18160,8 @@
         }
       },
       "indexes": {
-        "idx_ava_taint_records_conversation": {
-          "name": "idx_ava_taint_records_conversation",
+        "idx_ava_taint_records_hash": {
+          "name": "idx_ava_taint_records_hash",
           "columns": [
             {
               "expression": "owner_sub",
@@ -18170,7 +18170,13 @@
               "nulls": "last"
             },
             {
-              "expression": "conversation_id",
+              "expression": "reply_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -18190,6 +18196,7 @@
           "nullsNotDistinct": false,
           "columns": [
             "owner_sub",
+            "conversation_id",
             "reply_hash"
           ]
         }

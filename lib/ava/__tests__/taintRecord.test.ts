@@ -14,7 +14,7 @@ function memoryStore() {
     anyMatch: async (sub, conversationId, hashes) =>
       rows.some((r) => r.sub === sub && (r.conversationId === conversationId || hashes.includes(r.hash))),
     insert: async (sub, conversationId, hash) => {
-      if (!rows.some((r) => r.sub === sub && r.hash === hash)) rows.push({ sub, conversationId, hash })
+      if (!rows.some((r) => r.sub === sub && r.conversationId === conversationId && r.hash === hash)) rows.push({ sub, conversationId, hash })
     },
   }
   return { rows, store }
@@ -61,4 +61,16 @@ test("a failed read is tainted, and no person is tainted", async () => {
 test("replyHash folds whitespace only", () => {
   assert.equal(replyHash("a  b\r\nc "), replyHash("a b c"))
   assert.notEqual(replyHash("a b c"), replyHash("a b d"))
+})
+
+test("a short reply taints only its own chat; a chat with no id is still recorded", async () => {
+  const { rows, store } = memoryStore()
+  await recordTaint({ sub: "auth0|sam", conversationId: "c1", replyText: "Done." }, store)
+  const history = [{ role: "assistant", content: "Done." }]
+  assert.equal(await serverTaint({ sub: "auth0|sam", conversationId: "c1", messages: history }, store), true)
+  assert.equal(await serverTaint({ sub: "auth0|sam", conversationId: "c9", messages: history }, store), false)
+
+  await recordTaint({ sub: "auth0|sam", conversationId: "", replyText: REPLY }, store)
+  assert.equal(rows.at(-1)?.conversationId, "none")
+  assert.equal(await serverTaint({ sub: "auth0|sam", conversationId: "", messages: [] }, store), true)
 })

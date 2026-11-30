@@ -21,7 +21,7 @@ export const avaTaintRecords = pgTable(
     check("ava_taint_records_owner_check", sql`length(${table.ownerSub}) BETWEEN 1 AND 300`),
     check("ava_taint_records_conversation_check", sql`length(${table.conversationId}) BETWEEN 1 AND 200`),
     check("ava_taint_records_hash_check", sql`${table.replyHash} ~ '^[0-9a-f]{64}$'`),
-    unique("ava_taint_records_reply_unique").on(table.ownerSub, table.replyHash),
-    index("idx_ava_taint_records_conversation").on(table.ownerSub, table.conversationId),
+    unique("ava_taint_records_reply_unique").on(table.ownerSub, table.conversationId, table.replyHash),
+    index("idx_ava_taint_records_hash").on(table.ownerSub, table.replyHash, table.createdAt),
   ],
 )

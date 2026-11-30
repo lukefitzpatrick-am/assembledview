@@ -43,9 +43,9 @@ BEGIN
     CONSTRAINT ava_taint_records_owner_check CHECK (length(owner_sub) BETWEEN 1 AND 300),
     CONSTRAINT ava_taint_records_conversation_check CHECK (length(conversation_id) BETWEEN 1 AND 200),
     CONSTRAINT ava_taint_records_hash_check CHECK (reply_hash ~ '^[0-9a-f]{64}$'),
-    CONSTRAINT ava_taint_records_reply_unique UNIQUE (owner_sub, reply_hash)
+    CONSTRAINT ava_taint_records_reply_unique UNIQUE (owner_sub, conversation_id, reply_hash)
   );
-  CREATE INDEX idx_ava_taint_records_conversation ON public.ava_taint_records (owner_sub, conversation_id);
+  CREATE INDEX idx_ava_taint_records_hash ON public.ava_taint_records (owner_sub, reply_hash, created_at);
   COMMENT ON TABLE public.ava_taint_records IS
     'AVA taint record (4.1, C-195): one row per Ava reply given in a chat that read captured text. Owner sub, chat id and the SHA-256 of the reply text (no text). The server trusts it over what the browser sends.';
   ALTER TABLE public.ava_taint_records ENABLE ROW LEVEL SECURITY;
@@ -75,5 +75,5 @@ SELECT conname FROM pg_constraint
   -- ava_taint_records_owner_check, ava_taint_records_pkey, ava_taint_records_reply_unique
 SELECT indexname FROM pg_indexes
  WHERE schemaname = 'public' AND tablename = 'ava_taint_records' ORDER BY indexname; -- expect 3 rows:
-  -- ava_taint_records_pkey, ava_taint_records_reply_unique, idx_ava_taint_records_conversation
+  -- ava_taint_records_pkey, ava_taint_records_reply_unique, idx_ava_taint_records_hash
 SELECT key FROM public.migration_markers WHERE key = '0132_ava_taint_records'; -- expect 1 row

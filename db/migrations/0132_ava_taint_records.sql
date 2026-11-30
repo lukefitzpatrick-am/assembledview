@@ -8,8 +8,10 @@
 -- chat read captured (untrusted) text only from what the browser sends back.
 -- This table is the server's own record: one row per tainted reply, keyed by
 -- the person (Auth0 sub), the chat id and a hash of the reply text. A later
--- turn is tainted when its chat id, or any earlier reply in its history,
--- matches a row for that person, whatever the browser sends.
+-- turn is tainted when its chat id matches a row for that person, or when an
+-- earlier reply of 40 or more characters in its history matches one from the
+-- last 30 days (a new chat id carrying old replies verbatim). Rows older than
+-- 90 days are removed as new ones are written.
 -- No reply text is stored, only its SHA-256.
 --
 -- RLS on, no policies (server connection only), no ava_readonly grant.
@@ -39,9 +41,9 @@ BEGIN
     CONSTRAINT ava_taint_records_owner_check CHECK (length(owner_sub) BETWEEN 1 AND 300),
     CONSTRAINT ava_taint_records_conversation_check CHECK (length(conversation_id) BETWEEN 1 AND 200),
     CONSTRAINT ava_taint_records_hash_check CHECK (reply_hash ~ '^[0-9a-f]{64}$'),
-    CONSTRAINT ava_taint_records_reply_unique UNIQUE (owner_sub, reply_hash)
+    CONSTRAINT ava_taint_records_reply_unique UNIQUE (owner_sub, conversation_id, reply_hash)
   );
-  CREATE INDEX idx_ava_taint_records_conversation ON public.ava_taint_records (owner_sub, conversation_id);
+  CREATE INDEX idx_ava_taint_records_hash ON public.ava_taint_records (owner_sub, reply_hash, created_at);
   COMMENT ON TABLE public.ava_taint_records IS
     'AVA taint record (4.1, C-195): one row per Ava reply given in a chat that read captured text. Owner sub, chat id and the SHA-256 of the reply text (no text). The server trusts it over what the browser sends.';
   ALTER TABLE public.ava_taint_records ENABLE ROW LEVEL SECURITY;

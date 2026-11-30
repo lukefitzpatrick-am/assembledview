@@ -17,7 +17,7 @@ import { getMyDataQualityItemsTool } from "./getMyDataQualityItems"
 import { getPacingAttentionTool } from "./getPacingAttention"
 import { jsonContent } from "./helpers"
 import type AvaTool from "./types"
-import type { AvaToolContext } from "./types"
+import type { AvaToolContext, AvaToolResult } from "./types"
 
 const TOP = 5
 
@@ -76,26 +76,34 @@ export const getMyPrioritiesTool: AvaTool = {
       "The signed-in person's priorities today, read only: their open tasks due within 7 days (overdue first, with links), their open Data quality items, pacing lines behind or over-pacing, and invoices held at month end. Use for \"what should I do today\", \"my priorities\", \"what's on my plate\". Each part says if it is unavailable.",
     input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
   },
-  async execute(_input, context) {
-    if (!context.roles.includes("admin")) return { content: "Priorities are for staff only.", isError: true }
-    const safe = (p: Promise<PartResult>) =>
-      p.catch((err): PartResult => ({ ok: false, unavailable: err instanceof Error ? err.message : String(err) }))
-    const [tasks, dataQuality, pacing, monthEnd] = await Promise.all([
-      safe(myTasks(context)),
-      safe(runPart(getMyDataQualityItemsTool, { owner: "me" }, context)),
-      safe(runPart(getPacingAttentionTool, { limit: TOP }, context)),
-      safe(runPart(getMonthEndStatusTool, {}, context)),
-    ])
-    const evidence = [tasks, dataQuality, pacing, monthEnd].flatMap((p) => (p.ok ? (p.data.evidence ?? []) : []))
-    return {
-      content: jsonContent({
-        tasks: trim(tasks, ["tasks"]),
-        dataQuality: trim(dataQuality, ["items"]),
-        // Not per person: pacing covers the clients this person can see (or the page's client), month end the whole agency.
-        pacingForYourClients: trim(pacing, ["behind", "overPacing"]),
-        monthEndThisMonthAllClients: trim(monthEnd, ["held", "alreadyInXero"]),
-        evidence,
-      }),
-    }
-  },
+  execute: (_input, context) => readMyPriorities(context, { pacing: true }),
+}
+
+/**
+ * The read behind get_my_priorities, also used by the dashboard's My day
+ * (`/api/ava/my-priorities`), which shows no pacing and so skips that part.
+ */
+export async function readMyPriorities(context: AvaToolContext, opts: { pacing: boolean }): Promise<AvaToolResult> {
+  if (!context.roles.includes("admin")) return { content: "Priorities are for staff only.", isError: true }
+  const safe = (p: Promise<PartResult>) =>
+    p.catch((err): PartResult => ({ ok: false, unavailable: err instanceof Error ? err.message : String(err) }))
+  const [tasks, dataQuality, pacing, monthEnd] = await Promise.all([
+    safe(myTasks(context)),
+    safe(runPart(getMyDataQualityItemsTool, { owner: "me" }, context)),
+    opts.pacing
+      ? safe(runPart(getPacingAttentionTool, { limit: TOP }, context))
+      : Promise.resolve<PartResult>({ ok: false, unavailable: "Not read here." }),
+    safe(runPart(getMonthEndStatusTool, {}, context)),
+  ])
+  const evidence = [tasks, dataQuality, pacing, monthEnd].flatMap((p) => (p.ok ? (p.data.evidence ?? []) : []))
+  return {
+    content: jsonContent({
+      tasks: trim(tasks, ["tasks"]),
+      dataQuality: trim(dataQuality, ["items"]),
+      // Not per person: pacing covers the clients this person can see (or the page's client), month end the whole agency.
+      pacingForYourClients: trim(pacing, ["behind", "overPacing"]),
+      monthEndThisMonthAllClients: trim(monthEnd, ["held", "alreadyInXero"]),
+      evidence,
+    }),
+  }
 }

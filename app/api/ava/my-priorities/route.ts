@@ -5,7 +5,7 @@
  */
 import { NextRequest, NextResponse } from "next/server"
 
-import { getMyPrioritiesTool } from "@/lib/ava/tools/getMyPriorities"
+import { readMyPriorities } from "@/lib/ava/tools/getMyPriorities"
 import type { AvaToolContext } from "@/lib/ava/tools/types"
 import { isFeatureOn } from "@/lib/features/server"
 import { getUserClientSlugs, getUserMbaNumbers } from "@/lib/rbac"
@@ -39,7 +39,8 @@ export async function GET(request: NextRequest) {
     currentLineItems: null,
   }
   try {
-    const result = await getMyPrioritiesTool.execute({}, context)
+    // My day shows no pacing (the dashboard has its own list), so that read is skipped.
+    const result = await readMyPriorities(context, { pacing: false })
     if (result.isError) return NextResponse.json({ error: result.content }, { status: 403 })
     return NextResponse.json(JSON.parse(result.content), { headers: { "Cache-Control": "no-store" } })
   } catch (error) {
