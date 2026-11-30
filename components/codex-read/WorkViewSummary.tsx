@@ -3,13 +3,14 @@
 /**
  * The client or MBA work view (Codex roadmap phase 1, P1-7), read only and
  * drawn the same in Tasks, on the MBA plan page and on Client Hub: plans live
- * now or next with open task counts and live pacing on demand, recent meetings
+ * now or next with open task counts, live pacing and billing (admins) on demand, recent meetings
  * with their open actions, and the tasks linked to it. Presentational; the
  * loaders are `components/tasks/WorkViewCard.tsx` (in Tasks) and
  * `CodexWorkPanel.tsx` (outside Tasks, through codexGet).
  */
 import { Briefcase } from "lucide-react"
 
+import { MbaBillingChip } from "@/components/codex-read/MbaBillingChip"
 import { MbaPacingChip } from "@/components/codex-read/MbaPacingChip"
 import { workTasksHref, type WorkLinkedTask, type WorkView } from "@/lib/codex/workView"
 
@@ -70,6 +71,7 @@ export function WorkViewSummary({
                       {dayLabel(p.start_date)} to {p.end_date ? dayLabel(p.end_date) : "open"} · {p.open_tasks} open
                     </span>
                     <MbaPacingChip mbaNumber={p.mba_number} />
+                    <MbaBillingChip mbaNumber={p.mba_number} />
                   </div>
                 </li>
               ))}
