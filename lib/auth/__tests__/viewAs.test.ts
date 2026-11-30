@@ -69,7 +69,6 @@ const ADMIN_SHAPES: Array<[string, Record<string, unknown>]> = [
   ["namespaced singular role", { "https://assembledview.com/role": "admin" }],
   ["app_metadata.role", { app_metadata: { role: "admin" } }],
   ["app_metadata.roles", { app_metadata: { roles: ["admin", "client"] } }],
-  ["user_metadata.role", { user_metadata: { role: "admin" } }],
   ["permissions only", { permissions: ["write:users", "delete:users"] }],
   [
     "everything at once, with real client claims",

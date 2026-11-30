@@ -72,9 +72,8 @@ export async function requireCodexInternalAccess(request: Request): Promise<Code
 
 1. **Namespaced custom claims** — `https://assembledview.com/roles` (and `.au`, singular `/role`, env overrides)
 2. Else **`app_metadata.role` / `app_metadata.roles`**
-3. Else **`user_metadata.role` / `user_metadata.roles`**
-4. Else infer admin from **`permissions`** starting with `write:users` / `delete:users`
-5. Else `[]`
+3. Else infer admin from **`permissions`** starting with `write:users` / `delete:users`
+4. Else `[]` (`user_metadata` is never read, C-454)
 
 It does **not** read Auth0’s Management-API “roles” array as a separate channel — only whatever lands on the session/ID-token user object under those claim paths / metadata keys.
 
@@ -84,7 +83,7 @@ It does **not** read Auth0’s Management-API “roles” array as a separate ch
 
 | Difference | Effect |
 |---|---|
-| `requireAdmin(..., { allowEmails })` email allowlist | Some admin APIs can grant without `admin` role; **Codex has no allowlist** → 403 |
+| `requireAdmin(..., { allowEmails })` email allowlist | No admin API passes an allow list any more (refresh-slug dropped it, C-455) |
 | Flag off | Codex **404**, other admin APIs still 200 |
 | Client `useUser()` missing namespaced claims | Sidebar may hide `/tasks`; **server** still uses full session — does not by itself 403 API if server claims include `admin` |
 

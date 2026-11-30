@@ -67,7 +67,7 @@ describe("getUserClientSlugs union + primary", () => {
     assert.equal(getUserClientIdentifier(user), "golf-australia")
   })
 
-  it("unions namespaced claims with app_metadata and user_metadata, lowercased and deduped", () => {
+  it("unions namespaced claims with app_metadata, lowercased and deduped, and ignores user_metadata", () => {
     const user = asUser({
       [SLUGS_CLAIM]: ["PGA-Australia"],
       [SLUG_CLAIM]: "golf-australia",
@@ -75,7 +75,7 @@ describe("getUserClientSlugs union + primary", () => {
         client_slugs: ["golf-australia", "go-golfer"],
         client_slug: "golf-australia",
       },
-      user_metadata: { client_slug: "Golf-Australia" },
+      user_metadata: { client_slug: "Someone-Else" },
     })
     assert.deepEqual(getUserClientSlugs(user), [
       "golf-australia",
