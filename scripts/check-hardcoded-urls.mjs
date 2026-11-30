@@ -11,7 +11,7 @@
  *   - xmlns="http://www.w3.org/..."
  *   - dynamic-host templates (`https://${…}`)
  *   - scheme-only strings used for startsWith / normalisation (`"https://"`)
- *   - Auth0 claim-namespace URIs (assembledview.com(.au)/(roles|client…))
+ *   - Auth0 claim-namespace URIs (assembledview.com(.au)/(roles|client…|mba_numbers))
  */
 import fs from "node:fs"
 import path from "node:path"
@@ -35,7 +35,7 @@ const ENDPOINTS_REL = path.join("lib", "config", "endpoints.ts")
 const URL_IN_LITERAL = /https?:\/\/[^\s`'"]+/g
 
 const AUTH0_CLAIM_NS =
-  /^https:\/\/assembledview\.com(\.au)?\/(roles|client|client_slug|client_slugs)$/
+  /^https:\/\/assembledview\.com(\.au)?\/(roles|client|client_slug|client_slugs|mba_numbers)$/
 
 const DOCS_HOST =
   /(?:docs\.|\/docs\/|auth0\.com\/docs|ga-dev-tools\.google)/i
