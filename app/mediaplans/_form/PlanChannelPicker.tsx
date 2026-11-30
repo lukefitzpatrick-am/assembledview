@@ -1,5 +1,6 @@
 "use client"
 
+import { useMemo } from "react"
 import { Controller, useWatch, type UseFormReturn } from "react-hook-form"
 
 import { MediaTypeChipRow } from "@/components/mediaplans/MediaTypeChipRow"
@@ -28,8 +29,13 @@ export function PlanChannelPicker(props: {
   onChannelEnabled?: (flag: ChannelFlag) => void
 }) {
   const { form } = props
-  const channels = props.channels.filter((c): c is { name: ChannelFlag; label: string } => CHANNEL_FLAGS.has(c.name))
-  const values = useWatch({ control: form.control, name: channels.map((c) => c.name) })
+  // Stable arrays: useWatch resubscribes whenever `name` changes identity.
+  const channels = useMemo(
+    () => props.channels.filter((c): c is { name: ChannelFlag; label: string } => CHANNEL_FLAGS.has(c.name)),
+    [props.channels]
+  )
+  const names = useMemo(() => channels.map((c) => c.name), [channels])
+  const values = useWatch({ control: form.control, name: names })
   const chips = channels
     .filter((_, i) => Boolean(values[i]))
     .map((c) => ({ id: c.name, label: c.label, targetId: `media-section-${c.name}` }))
