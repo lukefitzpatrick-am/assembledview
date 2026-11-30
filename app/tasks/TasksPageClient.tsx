@@ -17,7 +17,6 @@ import { formatDueYmd, isOverdueYmd, toSydneyCivilYmd } from "@/lib/codex/dueDat
 import { MediaPlanEditorHero } from "@/components/mediaplans/MediaPlanEditorHero"
 import { useUser } from "@/components/AuthWrapper"
 import { TaskAskHelpButton } from "@/components/tasks/TaskAskHelpDialog"
-import { ProjectsPanel } from "@/components/tasks/ProjectsPanel"
 import { TaskBoard, visibleBoardStatuses } from "@/components/tasks/TaskBoard"
 import { TaskBulkBar } from "@/components/tasks/TaskBulkBar"
 import { TaskDetailSlideOver } from "@/components/tasks/TaskDetailSlideOver"
@@ -32,15 +31,12 @@ import { RosterInitialsGaps } from "@/components/tasks/RosterInitialsGaps"
 import type { InitialsGap } from "@/lib/codex/rosterRules"
 import { TemplateFormDialog } from "@/components/tasks/TemplateFormDialog"
 import { TaskQuickAdd } from "@/components/tasks/TaskQuickAdd"
-import { TimesheetDraftsPanel } from "@/components/tasks/TimesheetDraftsPanel"
 import { Auth0RosterSyncButton } from "@/components/tasks/Auth0RosterSyncButton"
 import { CodexSearchDialog } from "@/components/tasks/CodexSearchDialog"
 import { NotificationBell } from "@/components/tasks/NotificationBell"
-import { CodexTour } from "@/components/tasks/CodexTour"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { taskColumnVisibility } from "@/lib/codex/phoneLayout"
 import { MyWorkTabs } from "@/components/tasks/MyWorkTabs"
-import { WorkloadPanel } from "@/components/tasks/WorkloadPanel"
 
 /** For you (roadmap phase 1, codex_inbox_v2): loaded only when shown. */
 const InboxV2Panel = dynamic(() => import("@/components/tasks/InboxV2Panel"), {
@@ -56,6 +52,14 @@ const M365Panel = dynamic(() => import("@/components/tasks/M365Panel"), { ssr: f
 const ScopeNotesPanel = dynamic(() => import("@/components/tasks/ScopeNotesPanel"), { ssr: false })
 /** Codex phase 4: the Monday brief a bell or digest link opens (codex_routines). */
 const BriefCard = dynamic(() => import("@/components/tasks/BriefCard"), { ssr: false })
+
+/** Phase 5: tab panels not on screen when Tasks opens load only when their tab is shown. */
+const TAB_LOADING = () => <p className="text-sm text-muted-foreground">Loading…</p>
+const ProjectsPanel = dynamic(() => import("@/components/tasks/ProjectsPanel").then((m) => m.ProjectsPanel), { ssr: false, loading: TAB_LOADING })
+const WorkloadPanel = dynamic(() => import("@/components/tasks/WorkloadPanel").then((m) => m.WorkloadPanel), { ssr: false, loading: TAB_LOADING })
+const TimesheetDraftsPanel = dynamic(() => import("@/components/tasks/TimesheetDraftsPanel").then((m) => m.TimesheetDraftsPanel), { ssr: false, loading: TAB_LOADING })
+/** Phase 5 first-run tour (codex_onboarding): loaded only on the client, where it reads browser storage. */
+const CodexTour = dynamic(() => import("@/components/tasks/CodexTour").then((m) => m.CodexTour), { ssr: false })
 
 /** Triage tab (roadmap phase 1, codex_triage): loaded only when shown. */
 const TriagePanel = dynamic(() => import("@/components/tasks/TriagePanel"), {
