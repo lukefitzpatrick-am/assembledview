@@ -51,6 +51,8 @@ const WorkViewCard = dynamic(() => import("@/components/tasks/WorkViewCard"), { 
 const M365Panel = dynamic(() => import("@/components/tasks/M365Panel"), { ssr: false })
 /** Notes, decisions and thread (phase 3, codex_notes): loaded only when shown. */
 const ScopeNotesPanel = dynamic(() => import("@/components/tasks/ScopeNotesPanel"), { ssr: false })
+/** Codex phase 4: the Monday brief a bell or digest link opens (codex_routines). */
+const BriefCard = dynamic(() => import("@/components/tasks/BriefCard"), { ssr: false })
 
 /** Triage tab (roadmap phase 1, codex_triage): loaded only when shown. */
 const TriagePanel = dynamic(() => import("@/components/tasks/TriagePanel"), {
@@ -519,6 +521,7 @@ export function TasksPageClient({
   const workLinksOn = clientFeatureOn("codex_links")
   /** Notes, decisions and the thread on the filtered client or MBA (phase 3, codex_notes). */
   const notesOn = clientFeatureOn("codex_notes")
+  const routinesOn = clientFeatureOn("codex_routines")
   const m365On = clientFeatureOn("codex_m365")
   /** The email a new task is being made from (title from its subject; linked once the task is saved). */
   const [emailTask, setEmailTask] = useState<{ id: string; subject: string } | null>(null)
@@ -3063,6 +3066,9 @@ export function TasksPageClient({
           <div className="mx-auto max-w-6xl space-y-6">
           {workScope && workViewsOn ? (
             <WorkViewCard kind={workScope.kind} refValue={workScope.ref} label={workScope.label} linksOn={workLinksOn} />
+          ) : null}
+          {routinesOn && /^[1-9]\d*$/.test(seededSearchParams.get("brief") ?? "") ? (
+            <BriefCard key={seededSearchParams.get("brief")} briefId={Number(seededSearchParams.get("brief"))} />
           ) : null}
           {workScope && notesOn && user?.email ? (
             <ScopeNotesPanel

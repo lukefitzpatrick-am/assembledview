@@ -47,6 +47,7 @@ export const NOTIFICATION_KINDS = [
   "completed",
   "due_tomorrow",
   "overdue",
+  "brief",
 ] as const
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
@@ -232,6 +233,7 @@ const VERB: Record<NotificationKind, string> = {
   completed: "completed",
   due_tomorrow: "",
   overdue: "",
+  brief: "",
 }
 
 /** One line: `Mia Tran mentioned you on "Book OOH"`. */
@@ -239,6 +241,7 @@ export function notificationText(kind: NotificationKind, actorName: string | nul
   const quoted = `"${title || "Untitled task"}"`
   if (kind === "due_tomorrow") return `${quoted} is due tomorrow`
   if (kind === "overdue") return `${quoted} is overdue`
+  if (kind === "brief") return `Monday brief for ${title || "a client"} is ready`
   const who = actorName?.trim() || "Someone"
   if (kind === "assigned") return `${who} assigned you ${quoted}`
   if (kind === "reassigned") return `${who} reassigned ${quoted} to someone else`
@@ -321,6 +324,11 @@ export type DigestTask = { task_id: number; title: string; lines: string[]; late
  * a target that can't be placed.
  */
 export function targetPath(targetKind: string, targetRef: string, scopeKind: string | null, scopeRef: string | null): string | null {
+  if (targetKind === "brief") {
+    // Phase 4 (0133): target_ref is client:<client id>:<brief id>.
+    const m = /^client:([1-9]\d{0,18}):([1-9]\d{0,18})$/.exec(targetRef)
+    return m ? `/tasks?client=${m[1]}&brief=${m[2]}` : null
+  }
   const kind = targetKind === "thread" ? targetRef.split(":")[0] : scopeKind
   const ref = targetKind === "thread" ? targetRef.slice(targetRef.indexOf(":") + 1) : scopeRef
   if ((kind !== "client" && kind !== "mba") || !ref) return null

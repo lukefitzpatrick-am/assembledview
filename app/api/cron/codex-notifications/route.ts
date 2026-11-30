@@ -7,6 +7,7 @@ import { isMelbourneCronHour } from "@/lib/cron/melbourneCrons"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { buildCodexDigestHtml } from "@/lib/codex/notificationsEmail"
 import { runDailyNotifications } from "@/lib/codex/notificationsRepo"
+import { runMondayBriefs } from "@/lib/codex/mondayBrief"
 import { logJob } from "@/lib/log"
 
 export const dynamic = "force-dynamic"
@@ -19,7 +20,9 @@ export const preferredRegion = ["syd1"]
  * UTC; only the run in the Melbourne 08:00 hour (08:30 in AEDT and AEST)
  * acts (`lib/cron/melbourneCrons`, S31). First the due tomorrow and overdue reminders, then one email digest
  * per person that already carries them (quiet hours and the per-person switch
- * respected; `runDailyNotifications`).
+ * respected; `runDailyNotifications`). On a Melbourne Monday with
+ * codex_routines on (phase 4), the client briefs are written first
+ * (`runMondayBriefs`), so they are in that morning's digest.
  * Auth: CRON_SECRET. Off (codex_notifications, which needs 0118): skipped, 200.
  * `?now=` (ISO) sets the clock for a local run.
  */
@@ -38,13 +41,14 @@ export async function GET(request: Request) {
     if (!isMelbourneCronHour("/api/cron/codex-notifications", now)) return NextResponse.json({ status: "skipped", reason: "not_melbourne_0800_hour" })
     const appBaseUrl = process.env.APP_BASE_URL ?? ""
     const asOf = getMelbourneTodayISO(now)
+    const briefs = (await isFeatureOn("codex_routines")) ? await runMondayBriefs(now) : null
     // Reminders then the digest, in one store call, so today's reminders are in today's email.
     const { reminders, digest } = await runDailyNotifications(
       now,
       ({ to, subject, html }) => sendHtmlEmail({ to, subject, html }),
       (d) => buildCodexDigestHtml(d, { appBaseUrl, asOf })
     )
-    const body = { status: "ok", reminders, digest }
+    const body = { status: "ok", reminders, digest, ...(briefs ? { briefs } : {}) }
     logJob(JSON.stringify({ event: "codex_notifications", ...body }))
     return NextResponse.json(body)
   } catch (err) {

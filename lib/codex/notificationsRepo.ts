@@ -151,6 +151,7 @@ function targetRowsSql(columns: SQL, where: SQL): SQL {
   return sql`
     SELECT ${columns}, 0::bigint AS task_id,
            CASE WHEN n.target_kind = 'note' THEN cn.title
+                WHEN n.target_kind = 'brief' THEN (SELECT c.mp_client_name FROM public.clients c WHERE c.id::text = split_part(n.target_ref, ':', 2))
                 ELSE coalesce(
                   (SELECT m.mba_number FROM public.media_plan_masters m
                     WHERE split_part(n.target_ref, ':', 1) = 'mba' AND lower(m.mba_number) = split_part(n.target_ref, ':', 2) LIMIT 1),
@@ -162,7 +163,7 @@ function targetRowsSql(columns: SQL, where: SQL): SQL {
       FROM public.codex_notifications n
       LEFT JOIN public.codex_notes cn ON n.target_kind = 'note' AND cn.id::text = n.target_ref AND cn.deleted_at IS NULL
       LEFT JOIN public.team_members tm ON lower(tm.email) = n.actor_email
-     WHERE n.task_id IS NULL AND n.target_kind IS NOT NULL AND (n.target_kind = 'thread' OR cn.id IS NOT NULL) AND ${where}`
+     WHERE n.task_id IS NULL AND n.target_kind IS NOT NULL AND (n.target_kind IN ('thread', 'brief') OR cn.id IS NOT NULL) AND ${where}`
 }
 
 /** The viewer's bell: newest first, the unread count and their digest switch. */

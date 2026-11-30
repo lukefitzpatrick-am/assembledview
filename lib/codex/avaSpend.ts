@@ -12,7 +12,7 @@ import "server-only"
 
 import { sql } from "drizzle-orm"
 
-import { getDb } from "@/db"
+import { getDb, type Db } from "@/db"
 import { executeRows } from "@/lib/codex/estimatedMinutesColumn"
 import { isMarkerApplied } from "@/lib/db/markers"
 
@@ -37,13 +37,11 @@ export function microUsdToAud(micro: number): number {
   return (micro / 1_000_000) * CODEX_AUD_PER_USD
 }
 
-type Executor = { execute: (q: ReturnType<typeof sql>) => Promise<unknown> }
-
 export type CodexAvaSpend = { spent_aud: number; cap_aud: number; reached: boolean }
 
 /** This Melbourne month's spend. Null before migration 0133 (nothing to count). */
-export async function readCodexAvaSpend(database: Executor = getDb() as unknown as Executor): Promise<CodexAvaSpend | null> {
-  if (!(await isMarkerApplied(CODEX_PHASE4_MARKER))) return null
+export async function readCodexAvaSpend(database: Db = getDb()): Promise<CodexAvaSpend | null> {
+  if (!(await isMarkerApplied(CODEX_PHASE4_MARKER, database))) return null
   const [row] = executeRows(
     await database.execute(sql`
       SELECT coalesce(sum(cost_micro_usd), 0)::bigint AS micro FROM public.codex_ava_usage

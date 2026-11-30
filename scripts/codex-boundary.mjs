@@ -119,9 +119,9 @@ export const CODEX_SERVER_WRITERS = [
   },
   {
     file: "app/api/cron/codex-notifications/route.ts",
-    may: { "lib/codex/notificationsRepo.ts": ["runDailyNotifications"] },
+    may: { "lib/codex/notificationsRepo.ts": ["runDailyNotifications"], "lib/codex/mondayBrief.ts": ["runMondayBriefs"] },
     callers: {},
-    why: "the daily cron writes due reminders and marks digests sent",
+    why: "the daily cron writes due reminders and marks digests sent; on Mondays, the client briefs first (phase 4)",
   },
 ]
 

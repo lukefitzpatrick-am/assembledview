@@ -11,6 +11,7 @@ import {
   isQuietHours,
   nextFollowReason,
   notificationText,
+  targetPath,
   recipientsFor,
   reminderDates,
   taskChangeEvents,
@@ -212,3 +213,11 @@ test("words for every kind; digest on by default", () => {
   assert.equal(digestEnabled({}), true)
   assert.equal(digestEnabled({ email_digest: false }), false)
 })
+
+test("phase 4 brief: its words and its link to the client's brief in Tasks; a malformed ref links nowhere", () => {
+  assert.equal(notificationText("brief", null, "Golf Australia"), "Monday brief for Golf Australia is ready")
+  assert.equal(targetPath("brief", "client:42:7", null, null), "/tasks?client=42&brief=7")
+  assert.equal(targetPath("brief", "client:42", null, null), null)
+  assert.equal(targetPath("brief", "mba:golf025:7", null, null), null)
+})
+
