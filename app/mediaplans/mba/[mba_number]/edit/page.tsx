@@ -82,6 +82,7 @@ import { toast } from "@/components/ui/use-toast"
 import { useConfirm } from "@/hooks/use-confirm"
 import { overBudgetQuestion } from "@/app/mediaplans/_form/overBudgetQuestion"
 import { usePlanChannels } from "@/app/mediaplans/_form/usePlanChannels"
+import { PlanVersionChanges } from "@/app/mediaplans/_form/PlanVersionChanges"
 import {
   applyPrebillMeta,
   clearPrebillMeta,
@@ -902,6 +903,8 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     mba_scope?: unknown
   }>>([])
   const versionsMetaLoadedRef = useRef(false)
+  /** The read-only Changes panel (saved versions only). */
+  const [versionChangesOpen, setVersionChangesOpen] = useState(false)
   const versionsMetaInflightRef = useRef<Promise<void> | null>(null)
   const ingestStageIdRef = useRef<string | null>(null)
   const [latestVersionNumber, setLatestVersionNumber] = useState<number>(1)
@@ -8839,6 +8842,12 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     <>
       <ExpertApplyDirtyClearOnSave hasUnsavedChanges={hasUnsavedChanges} />
       {wizardDraftDialogs}
+      <PlanVersionChanges
+        open={versionChangesOpen}
+        onOpenChange={setVersionChangesOpen}
+        mbaNumber={mbaNumber}
+        startVersion={selectedVersionNumber ?? null}
+      />
       <Dialog open={rollbackModalOpen} onOpenChange={setRollbackModalOpen}>
         <DialogContent className="overflow-hidden p-0 sm:max-w-lg">
           <div className="h-1 bg-primary" />
@@ -8880,6 +8889,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                 showDraftBadge={Boolean(planDraft.activeDraft)}
                 versionSelect={
                   latestVersionNumber > 1 ? (
+                    <>
                     <Combobox
                       value={selectedVersionNumber ? String(selectedVersionNumber) : ""}
                       onValueChange={handleVersionSelect}
@@ -8913,6 +8923,16 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                             : []
                       }
                     />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() => setVersionChangesOpen(true)}
+                    >
+                      Changes
+                    </Button>
+                    </>
                   ) : undefined
                 }
               />
