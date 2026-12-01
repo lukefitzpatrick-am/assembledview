@@ -12,6 +12,8 @@
 --   billing_above_plan_reasons_append_only(). Touches no rows.
 --   Writes the marker 0135_revoke_api_role_table_privileges.
 --
+-- Not covered: functions keep Postgres's default EXECUTE for PUBLIC (only a
+-- SECURITY DEFINER function would matter; 0092 locks the one there is).
 -- Not covered: default privileges owned by supabase_admin. Only that role
 -- can change them; objects the app creates are owned by postgres.
 --

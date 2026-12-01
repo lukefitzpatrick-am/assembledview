@@ -12,12 +12,18 @@
 -- reads and writes; this removes the grants too.
 -- Also pins the search_path of the one public function without it.
 -- ava_readonly, service_role and postgres are unchanged.
+-- Functions keep Postgres's default EXECUTE for PUBLIC; only SECURITY DEFINER
+-- functions would matter, and 0092 already locks the one there is.
 
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.migration_markers WHERE key = '0135_revoke_api_role_table_privileges') THEN
     RAISE NOTICE '0135 already applied - no-op';
     RETURN;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+             AND roles && ARRAY['anon','authenticated','public']::name[]) THEN
+    RAISE EXCEPTION '0135 stopped: a policy names anon, authenticated or public. Nothing done.';
   END IF;
 
   REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
