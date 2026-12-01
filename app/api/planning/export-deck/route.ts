@@ -7,6 +7,7 @@ import {
 } from "@/lib/planning/export/buildPlannerDeck"
 import { checkExportDeckRateLimit } from "@/lib/planning/exportDeckRateLimit"
 import { requireRole } from "@/lib/requireRole"
+import { contentDisposition } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -208,7 +209,7 @@ export async function POST(request: NextRequest) {
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Disposition": contentDisposition("attachment", filename),
         "Cache-Control": "no-store",
       },
     })

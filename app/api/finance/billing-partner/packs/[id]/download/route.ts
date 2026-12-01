@@ -5,6 +5,7 @@ import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { BillingPartnerPackError } from "@/lib/finance/billingPartner/errors"
 import { readPackDownload } from "@/lib/finance/billingPartner/packStore"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { contentDisposition } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -36,7 +37,7 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": blobResult.blob.contentType || "application/zip",
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Disposition": contentDisposition("attachment", filename),
         "Cache-Control": "no-store",
       },
     })

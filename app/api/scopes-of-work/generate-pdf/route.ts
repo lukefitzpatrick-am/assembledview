@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { generateScopeOfWork } from "@/lib/generateScopeOfWork"
 import { requireRole } from "@/lib/requireRole"
 import { fetchScopeOfWorkByIdFromPostgres } from "@/lib/data/writeScopeOfWork"
+import { contentDisposition } from "@/lib/http/contentDisposition"
 
 const SMART_DOUBLE_QUOTES = new Set(["\u201C", "\u201D", "\u201E", "\u201F", "\u2033", "\u2036"])
 const SMART_SINGLE_QUOTES = new Set(["\u2018", "\u2019", "\u201A", "\u201B", "\u2032", "\u2035"])
@@ -103,7 +104,7 @@ export async function POST(req: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Disposition": contentDisposition("attachment", filename),
       },
     })
   } catch (error) {

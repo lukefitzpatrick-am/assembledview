@@ -47,6 +47,6 @@ for (const { at, label, stamp, name } of INSTANTS) {
     )
     assert.equal(res.status, 200)
     assert.equal(decks[0]?.generatedAtLabel, label)
-    assert.match(res.headers.get("Content-Disposition") ?? "", new RegExp(`-client-a-${stamp}\\.pptx"$`))
+    assert.match(res.headers.get("Content-Disposition") ?? "", new RegExp(`-client-a-${stamp}\\.pptx"; `))
   })
 }

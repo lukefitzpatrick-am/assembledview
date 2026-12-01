@@ -25,6 +25,11 @@ describe("contentDisposition", () => {
     expect(contentDisposition("attachment", "it's (1)*.pdf")).toContain("filename*=UTF-8''it%27s%20%281%29%2A.pdf")
   })
 
+  it("does not throw on a broken UTF-16 name", () => {
+    expect(() => contentDisposition("attachment", "a\uD800b.pdf")).not.toThrow()
+    expect(contentDisposition("attachment", "a\uD800b.pdf")).toContain("filename*=UTF-8''a%EF%BF%BDb.pdf")
+  })
+
   it("falls back to a default name when empty", () => {
     expect(contentDisposition("attachment", "  ")).toBe(`attachment; filename="download"; filename*=UTF-8''download`)
   })
