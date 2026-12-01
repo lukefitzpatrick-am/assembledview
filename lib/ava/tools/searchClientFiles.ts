@@ -29,6 +29,7 @@ import { extractSpecPdfText } from "@/lib/specs/parsePdfText"
 
 import { jsonContent, resolveScopedClientSlug } from "./helpers"
 import { parseZodOrError } from "./postgresShared"
+import { assertXlsxWithin, assertZipWithin, readZipEntryCapped } from "@/lib/security/zipLimits"
 import type AvaTool from "./types"
 import type { AvaToolContext, AvaToolResult } from "./types"
 
@@ -37,14 +38,17 @@ const MAX_BYTES = 15 * 1024 * 1024
 const HITS = 25
 const UNZIPPED_CAP = 50 * 1024 * 1024
 
-/** Zip entries over the cap are refused before they inflate (zip bombs). */
-async function loadZip(bytes: Buffer): Promise<JSZip> {
+/** An office file (a zip) checked to unpack within the cap in total, by counted bytes. */
+async function loadOfficeZip(bytes: Buffer): Promise<JSZip> {
   const zip = await JSZip.loadAsync(bytes)
-  for (const f of Object.values(zip.files)) {
-    const size = (f as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0
-    if (size > UNZIPPED_CAP) throw new Error(`File part ${f.name} is too large to read.`)
-  }
+  await assertZipWithin(zip, { maxTotalBytes: UNZIPPED_CAP, maxEntryBytes: UNZIPPED_CAP, maxEntries: 5000 })
   return zip
+}
+
+/** One part of an office file as text, inflated with a counted cap (the sizes a zip declares can lie). */
+async function zipPartText(zip: JSZip, name: string): Promise<string | null> {
+  const entry = zip.file(name)
+  return entry ? new TextDecoder().decode(await readZipEntryCapped(entry, UNZIPPED_CAP)) : null
 }
 
 const searchClientFilesInput = z.object({
@@ -80,22 +84,23 @@ export async function fileText(name: string, bytes: Buffer): Promise<string | nu
   if (["txt", "csv", "md", "json"].includes(ext)) return bytes.toString("utf8")
   if (ext === "pdf") return (await extractSpecPdfText(bytes)).text
   if (ext === "docx") {
-    const xml = await (await loadZip(bytes)).file("word/document.xml")?.async("string")
+    const xml = await zipPartText(await loadOfficeZip(bytes), "word/document.xml")
     return xml ? stripXml(xml, "w:p") : null
   }
   if (ext === "pptx") {
-    const zip = await loadZip(bytes)
+    const zip = await loadOfficeZip(bytes)
     const slides = Object.keys(zip.files)
       .filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))
       .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]))
     let out = ""
     for (const [i, f] of slides.entries()) {
       if (out.length > TEXT_CAP) break
-      out += `${out ? "\n\n" : ""}Slide ${i + 1}\n${stripXml(await zip.file(f)!.async("string"), "a:p")}`
+      out += `${out ? "\n\n" : ""}Slide ${i + 1}\n${stripXml((await zipPartText(zip, f)) ?? "", "a:p")}`
     }
     return out
   }
   if (ext === "xlsx") {
+    await assertXlsxWithin(bytes)
     const wb = new ExcelJS.Workbook()
     await wb.xlsx.load(bytes as unknown as ArrayBuffer)
     let out = ""

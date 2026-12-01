@@ -79,3 +79,28 @@ test("noTextNote: an empty PDF reads as a probable scan, other types as empty", 
   assert.equal(noTextNote("IO.PDF"), "IO.PDF has no text layer, so it is probably a scan. Ava can't read scanned PDFs yet.")
   assert.equal(noTextNote("brief.docx"), "brief.docx has no text in it.")
 })
+
+/** Rewrites every declared uncompressed size, as a hostile file would. */
+function lieAboutSizes(buf: Buffer, size: number): Buffer {
+  const out = Buffer.from(buf)
+  for (let i = 0; i + 4 <= out.length; i++) {
+    const sig = out.readUInt32LE(i)
+    if (sig === 0x04034b50) out.writeUInt32LE(size, i + 22)
+    if (sig === 0x02014b50) out.writeUInt32LE(size, i + 24)
+  }
+  return out
+}
+
+test("L11: office files that unpack past the cap are refused by counted bytes, whatever they declare", async () => {
+  const big = new Uint8Array(51 * 1024 * 1024)
+  for (const [name, part] of [["a.docx", "word/document.xml"], ["d.pptx", "ppt/slides/slide1.xml"], ["p.xlsx", "xl/worksheets/sheet1.xml"]]) {
+    const zip = new JSZip()
+    zip.file(part, big)
+    const bytes = lieAboutSizes(await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }), 10)
+    await assert.rejects(fileText(name, bytes), { name: "ZipLimitError" }, name)
+  }
+  // Many slides that are each under the cap still count against one total.
+  const deck = new JSZip()
+  for (let i = 1; i <= 3; i++) deck.file(`ppt/slides/slide${i}.xml`, new Uint8Array(20 * 1024 * 1024))
+  await assert.rejects(fileText("many.pptx", await deck.generateAsync({ type: "nodebuffer", compression: "DEFLATE" })), { name: "ZipLimitError" })
+})
