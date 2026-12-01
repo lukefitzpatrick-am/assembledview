@@ -331,6 +331,8 @@ export function ChatWidget({
   const conversationIdRef = useRef<string>(newConversationId())
   /** Signed taint marker from the server once captured content entered this chat (F14). */
   const taintMarkerRef = useRef<string | null>(null)
+  // Security L10: preview tokens from the last reply go back with the next message only.
+  const previewTokensRef = useRef<Record<string, string> | null>(null)
   /**
    * The server said captured content entered this chat (meta.tainted, a
    * marker, or the notice in the history). No reply may drive the page
@@ -375,6 +377,7 @@ export function ChatWidget({
     if (!shouldResetConversationOnRouteChange(previous, routePath)) return
     conversationIdRef.current = newConversationId()
     taintMarkerRef.current = null
+    previewTokensRef.current = null
     conversationTaintedRef.current = false
     pendingParsedPlanRef.current = null
     pendingIngestRef.current = null
@@ -537,6 +540,8 @@ export function ChatWidget({
     // send the old history under the new conversation (F14 L4).
     const sentConversationId = conversationIdRef.current
     const sentTaintMarker = taintMarkerRef.current
+    const sentPreviewTokens = previewTokensRef.current
+    previewTokensRef.current = null
     // A request with no route gets read tools only (F14 L1): always name one.
     const sentRoute =
       routePath || (typeof window !== "undefined" ? window.location.pathname : undefined)
@@ -556,6 +561,7 @@ export function ChatWidget({
         ...(sentRoute ? { route: sentRoute } : {}),
         conversationId: sentConversationId,
         ...(sentTaintMarker ? { taintMarker: sentTaintMarker } : {}),
+        ...(sentPreviewTokens ? { previewTokens: sentPreviewTokens } : {}),
         ...(pendingParsedPlanRef.current
           ? {
               pendingParsedPlan: {
@@ -605,6 +611,8 @@ export function ChatWidget({
         throw new Error(data?.error || "Chat failed")
       }
 
+      previewTokensRef.current =
+        data?.previewTokens && typeof data.previewTokens === "object" ? (data.previewTokens as Record<string, string>) : null
       if (typeof data?.meta?.taintMarker === "string" && data.meta.taintMarker) {
         taintMarkerRef.current = data.meta.taintMarker
       }

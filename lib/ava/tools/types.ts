@@ -77,8 +77,10 @@ export type AvaToolContext = {
   capturedActionProposal?: AvaActionProposal | null;
   /** Side-channel: R7 plan outline for the chat card (create page; never model-facing). */
   capturedPlanOutline?: AvaPlanOutline | null;
-  /** Previews shown in this run (sameRunPreview.ts): their applies wait for the person's next message. */
-  previewsThisRun?: Set<import("./sameRunPreview").AvaPreviewKind>;
+  /** Preview tokens the widget sent back from the previous turn (previewToken.ts); an apply needs one. */
+  previewTokens?: Partial<Record<import("./previewToken").AvaPreviewKind, string>>;
+  /** Side-channel: preview tokens issued this run, for the next request (never model-facing). */
+  capturedPreviewTokens?: Partial<Record<import("./previewToken").AvaPreviewKind, string>>;
 };
 
 /** R7: the outline card. The person's Fill form press sets the create form; nothing is saved. */

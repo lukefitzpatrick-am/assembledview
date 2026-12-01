@@ -1,4 +1,4 @@
-import { markPreviewed } from "./sameRunPreview"
+import { issuePreview } from "./previewToken"
 import type AvaTool from "./types"
 import { lookupIngestStage, patchIngestStageReview } from "@/lib/mediaplans/ingest/ingestStageStore.server"
 import {
@@ -58,7 +58,6 @@ export const getPendingIngestReviewTool: AvaTool = {
     },
   },
   async execute(input, context) {
-    markPreviewed(context, "ingest")
     const stageId = context.pendingIngest?.stageId?.trim()
     if (!stageId) {
       return {
@@ -156,6 +155,7 @@ export const getPendingIngestReviewTool: AvaTool = {
       content = lines.join("\n")
     }
 
+    issuePreview(context, "ingest", stageId)
     return {
       content,
       isError: false,

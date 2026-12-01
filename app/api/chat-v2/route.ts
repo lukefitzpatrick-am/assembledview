@@ -22,6 +22,7 @@ import {
 } from "@/lib/ava/skills/skillGuidance"
 import { runAvaAgent } from "@/lib/ava/agentLoop"
 import type { AvaToolContext, PendingIngest, PendingParsedPlan } from "@/lib/ava/tools/types"
+import { AVA_PREVIEW_KINDS, MAX_PREVIEW_TOKEN_LENGTH } from "@/lib/ava/tools/previewToken"
 import { normaliseConversationId, normaliseRoutePath } from "@/lib/ava/conversationScope"
 import { recordTaint, serverTaint } from "@/lib/ava/taintRecord"
 import { finaliseTaintedReply, resolveConversationTaint } from "@/lib/ava/taintRules"
@@ -122,6 +123,8 @@ type ChatRequestBody = {
     fileName?: string
     summary?: PendingIngest["summary"]
   }
+  /** Preview tokens from the previous turn's reply (security L10): an apply needs one. */
+  previewTokens?: unknown
   /** Current grid line items from bridge getLineItems (adjust_line_items). */
   currentLineItems?: {
     radio?: unknown
@@ -243,6 +246,7 @@ export async function POST(req: NextRequest) {
       capturedLineItemsLoad: null,
       currentLineItems: coerceCurrentLineItems(currentLineItems),
       lastUserMessage: lastUserText(safeMessages),
+      previewTokens: coercePreviewTokens(body.previewTokens),
     }
 
     const agentInput = {
@@ -410,6 +414,16 @@ function resolveMode(mode?: ChatMode | string): ChatMode {
   return "general"
 }
 
+function coercePreviewTokens(raw: unknown): AvaToolContext["previewTokens"] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined
+  const out: NonNullable<AvaToolContext["previewTokens"]> = {}
+  for (const kind of AVA_PREVIEW_KINDS) {
+    const v = (raw as Record<string, unknown>)[kind]
+    if (typeof v === "string" && v.length <= MAX_PREVIEW_TOKEN_LENGTH) out[kind] = v
+  }
+  return out
+}
+
 function coercePendingIngest(
   raw: ChatRequestBody["pendingIngest"],
 ): PendingIngest | null {
@@ -492,6 +506,7 @@ function turnBody(
     // A proposal never leaves a tainted turn (captured text could have shaped it).
     actionProposal: result.tainted ? null : result.actionProposal,
     planOutline: result.tainted ? null : result.planOutline,
+    previewTokens: result.tainted ? null : result.previewTokens,
     meta: {
       engine: "claude",
       model: result.model,

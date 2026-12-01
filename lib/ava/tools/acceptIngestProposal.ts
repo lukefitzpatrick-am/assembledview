@@ -1,4 +1,4 @@
-import { sameRunApplyRefusal } from "./sameRunPreview"
+import { previewRefusal } from "./previewToken"
 import type AvaTool from "./types"
 import { executeIngestAccept } from "@/lib/mediaplans/ingest/executeIngestAccept"
 import { getIngestStage } from "@/lib/mediaplans/ingest/ingestStageStore.server"
@@ -32,9 +32,10 @@ export const acceptIngestProposalTool: AvaTool = {
         isError: true,
       }
     }
-    const sameRun = sameRunApplyRefusal(context, "ingest")
-    if (sameRun) return { content: sameRun, isError: true }
     const body = input as Record<string, unknown>
+    // Without confirm the shared accept refuses on its own; with it, the person must have seen the preview first.
+    const unseen = body.confirm === true ? previewRefusal(context, "ingest", context.pendingIngest?.stageId?.trim() ?? "") : null
+    if (unseen) return { content: unseen, isError: true }
     const mbaFromInput =
       typeof body.mbaNumber === "string" ? body.mbaNumber.trim() : ""
     const stageId = context.pendingIngest?.stageId?.trim()

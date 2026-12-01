@@ -3,6 +3,7 @@ import path from "node:path"
 import test from "node:test"
 import { acceptIngestProposalTool } from "../acceptIngestProposal.js"
 import { getPendingIngestReviewTool } from "../getPendingIngestReview.js"
+import { issuePreview } from "../previewToken.js"
 import type { AvaToolContext } from "../types.js"
 import { buildIngestReviewFromFile } from "@/lib/mediaplans/ingest/buildIngestReview"
 import { loadSeedPublisherProfiles } from "@/lib/mediaplans/ingest/loadPublisherProfiles"
@@ -27,8 +28,10 @@ const FIX = path.join(process.cwd(), "tests/fixtures/ava-plans")
 const QMS = "qms_strength-meals_esb-ooh.xlsx"
 const JCD = "jcd_strength-meals_ooh.xlsx"
 
+process.env.APP_SIGNING_SECRET ??= "x".repeat(40)
+
 function ctx(overrides: Partial<AvaToolContext> = {}): AvaToolContext {
-  return {
+  const c: AvaToolContext = {
     pageContext: undefined,
     clientSlug: undefined,
     mbaNumber: undefined,
@@ -48,6 +51,14 @@ function ctx(overrides: Partial<AvaToolContext> = {}): AvaToolContext {
     currentLineItems: null,
     ...overrides,
   }
+  // L10: the person saw this stage's preview in an earlier message, unless a test says otherwise.
+  const stageId = c.pendingIngest?.stageId
+  if (stageId && !("previewTokens" in overrides)) {
+    const earlier: AvaToolContext = { ...c }
+    issuePreview(earlier, "ingest", stageId)
+    c.previewTokens = earlier.capturedPreviewTokens
+  }
+  return c
 }
 
 test.beforeEach(() => {

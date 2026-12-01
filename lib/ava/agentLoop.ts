@@ -97,6 +97,8 @@ export type AvaAgentResult = {
   actionProposal: AvaActionProposal | null;
   /** R7 outline card (create page). */
   planOutline: AvaPlanOutline | null;
+  /** Preview tokens for the widget to send back with the next message (security L10). */
+  previewTokens: AvaToolContext["capturedPreviewTokens"] | null;
   toolCalls: Array<{ name: string; input: unknown; resultPreview: string }>;
   /** Staged ingest id was sent but the package is missing or past expires_at. */
   ingestStageMissing?: boolean;
@@ -255,6 +257,7 @@ function finishTurn(
       : null,
     actionProposal: context.capturedActionProposal ?? null,
     planOutline: context.capturedPlanOutline ?? null,
+    previewTokens: context.capturedPreviewTokens ?? null,
     toolCalls,
     ingestStageMissing: context.ingestStageMissing === true,
     usage,
