@@ -115,7 +115,8 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
   {
     id: "plan",
     label: "Plan",
-    paths: ["/tools/behavioural-planner", "/mediaplans", "/scopes-of-work"],
+    // UX2 (Luke, 1 Dec 2026): planners load publisher schedules, so Schedule ingest sits here, not in Admin.
+    paths: ["/tools/behavioural-planner", "/mediaplans", "/admin/schedule-ingest", "/scopes-of-work"],
   },
   {
     id: "deliver",
@@ -152,7 +153,6 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
       "/admin/m365-reconciliation",
       "/admin/myhours-mapping",
       "/admin/fireflies-unattributed",
-      "/admin/schedule-ingest",
       "/admin/reports",
       "/admin/features",
     ],
@@ -417,7 +417,7 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     roles: ["admin"],
     searchTerms:
       "schedule ingest upload qms sca jcdecaux publisher review accept panels",
-    group: "admin",
+    group: "campaigns",
   },
   {
     path: "/admin/reports",

@@ -134,7 +134,7 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
       {
         id: "plan",
         label: "Plan",
-        paths: ["/tools/behavioural-planner", "/mediaplans", "/scopes-of-work"],
+        paths: ["/tools/behavioural-planner", "/mediaplans", "/admin/schedule-ingest", "/scopes-of-work"],
       },
       { id: "deliver", label: "Deliver", paths: ["/pacing", "/creative", "/admin/web-reports"] },
       {
@@ -160,7 +160,6 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
           "/admin/m365-reconciliation",
           "/admin/myhours-mapping",
           "/admin/fireflies-unattributed",
-          "/admin/schedule-ingest",
           "/admin/reports",
           "/admin/features",
         ],

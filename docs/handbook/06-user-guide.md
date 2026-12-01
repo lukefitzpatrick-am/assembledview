@@ -55,7 +55,7 @@ Open a campaign from the list. You are editing a working copy.
 
 ### Load a publisher schedule
 
-Upload a publisher's schedule spreadsheet (Admin, Schedule ingest, or ask AVA on the plan). The app reads it into a **Parse review**:
+Upload a publisher's schedule spreadsheet (Plan, Schedule ingest, or ask AVA on the plan). The app reads it into a **Parse review**:
 
 1. Work down each row: accept, change or drop what was read.
 2. Confirm to load the accepted rows into the plan form.
