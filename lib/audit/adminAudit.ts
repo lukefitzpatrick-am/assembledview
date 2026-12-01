@@ -1,5 +1,3 @@
-import "server-only"
-
 import { sql } from "drizzle-orm"
 import type { NextRequest } from "next/server"
 
@@ -14,8 +12,9 @@ import type { NextRequest } from "next/server"
  * `finance_edits` instead. The guard test `adminAudit.guard.test.ts` fails if
  * an admin write route is not wrapped.
  *
- * The database, marker and session modules load on first use, so wrapping a
- * route adds no import-time dependency (route tests mock those modules).
+ * The database, marker and session modules (all server-only) load on first
+ * use, so wrapping a route adds no import-time dependency (route tests mock
+ * those modules, and vitest route tests need no server-only shim).
  */
 export const ADMIN_AUDIT_MARKER = "0136_admin_audit_log"
 

@@ -31,6 +31,21 @@ function localGateNames(src: string): string[] {
   return names
 }
 
+/**
+ * `export const POST = withAdminAudit(handlePOST)` (L4): the body to check is
+ * the local `handlePOST` function, up to the next top-level function or export.
+ */
+function wrappedHandlerBody(src: string, exportAt: number): string | null {
+  const line = src.slice(exportAt, src.indexOf("\n", exportAt) === -1 ? undefined : src.indexOf("\n", exportAt))
+  const wrapped = /=\s*withAdminAudit\((\w+)\)/.exec(line)
+  if (!wrapped) return null
+  const def = new RegExp(`^(?:async\\s+)?function\\s+${wrapped[1]}\\s*\\(`, "m").exec(src)
+  if (!def) return ""
+  const rest = src.slice(def.index + def[0].length)
+  const next = /^(?:export\s|(?:async\s+)?function\s)/m.exec(rest)
+  return src.slice(def.index, def.index + def[0].length + (next ? next.index : rest.length))
+}
+
 function routeFiles(dir: string): string[] {
   const out: string[] = []
   for (const name of readdirSync(dir)) {
@@ -73,7 +88,7 @@ describe("clients never write billing", () => {
       for (let i = 0; i < handlers.length; i++) {
         const start = handlers[i]!.index!
         const end = i + 1 < handlers.length ? handlers[i + 1]!.index! : route.src.length
-        const body = route.src.slice(start, end)
+        const body = wrappedHandlerBody(route.src, start) ?? route.src.slice(start, end)
         const local = localGateNames(route.src).some((name) => body.includes(`${name}(`))
         expect(STAFF_GATE.test(body) || local, `${handlers[i]![1]} in ${route.path}`).toBe(true)
       }
