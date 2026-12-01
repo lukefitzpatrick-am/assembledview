@@ -50,6 +50,24 @@ C, B first. Confidence 85%. It reaches 90% once Luke answers these:
 3. **Who can read it?** Recommend admins only, on a new Admin > Audit page with filters by person, date and screen, built after the log has run for a week.
 4. **How long to keep it?** Recommend forever, the same as plan versions. The rows are small (a busy day is a few hundred).
 
+## Luke's answers so far (1 Dec)
+
+- The audit log is visible to admins only (question 3).
+- Record saved changes only, never typing that is not saved (fits question 1).
+- "We should be able to move through different media plans to see changes, but only on saved changes." See the next section.
+
+## Stepping through a plan's saved versions
+
+What exists (checked in code, 1 Dec):
+- Every save is a new version, and all are kept (Luke, 29 Nov). Unsaved typing never becomes a version (the working-draft path is suspended, C-78).
+- The plan edit page has a "Load version" picker (`app/mediaplans/mba/[mba_number]/edit/page.tsx`, `handleVersionSelect`). Picking one asks "Unsaved changes on this page will be lost" and loads that version into the form. You can see an old version this way, but not what changed, and the form is then editable, so a save makes a new version from it.
+- `lib/finance/scheduleDiff.ts` already diffs two billing schedules (line added, removed, amount changed by month). It fed `finance_edits` `version_create_diff` rows, last written 29 Jul.
+- Nothing shows the differences between two versions.
+
+Smallest useful version (proposal): a read-only "Changes" panel on the edit page. Pick a version and it lists what changed from the version before it: lines added and removed, by line item id; changed budget, dates, buy type, rate and deliverables per line; and plan-level fields (campaign dates, status, client fee). Each version shows who saved it and when. No migration, no new writes, admins only like the rest of the edit page. It reads the two saved versions through the existing version reads, and the diff is a pure helper with tests. About 4 commits.
+
+Where it belongs: the plan forms thread. It sits on the edit page, which that thread is merging into `app/mediaplans/_form/`, so building it here would collide. This thread can supply the pure diff helper and its tests if that thread wants it.
+
 ## Build outline (after approval)
 
 Phase 1 (B): migration `admin_audit_log` (RLS on, no policy; `ava_readonly` no grant); `lib/audit/adminAudit.ts` with `withAdminAudit(handler, { action })`; wrap the admin write routes area by area; guard test over `app/api/**/route.ts`; brain: DATA-MODEL, db/README, INVARIANTS line, KNOWN-ISSUES row.
