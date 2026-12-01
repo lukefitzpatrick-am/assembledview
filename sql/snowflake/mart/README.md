@@ -62,6 +62,12 @@ two keys), and every JOIN onto that CTE matches on both channel and platform id.
   applied): the line id is looked up against published ids, any MBA length.
   Size it first with `2026-11-29_NR2_line_id_before_after_SELECT.sql`;
   `2026-11-29_NR2b_pacing_fact_history_ACCOUNTADMIN.sql` moves older history.
+- `views/vw_pacing_meta.sql`, `_tiktok`, `_reddit`, `_pinterest`, `_cm360` and
+  `_google_search_daily` (NR4, C-480, not applied): one published line id among the
+  name's segments wins, else the last segment as before. Deploy with
+  `migrations/2026-12-01_NR4_last_segment_lookup_ACCOUNTADMIN.sql` after
+  `2026-12-01_NR4_last_segment_before_after_SELECT.sql`. The old one-off
+  `scripts/snowflake/deploy-mba-case-norm.mjs` would now deploy these NR4 texts.
 - `views/vw_pacing_fact_cm360_drift.sql` (`VW_PACING_FACT_CM360_DRIFT`) lists
   every CM360 placement and day where `PACING_FACT` differs from its source:
   `CM_360_PACING` plus `CM360_MANUAL_ROWS`, where a manual file for a line and

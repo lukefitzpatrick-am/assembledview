@@ -2,7 +2,12 @@
 -- Captured from Snowflake GET_DDL on 2026-06-08. Source of truth.
 USE SCHEMA ASSEMBLEDVIEW.MART;
 
-create or replace view VW_PACING_GOOGLE_SEARCH_DAILY(
+-- NR4 (naming decision D2, Luke 1 Dec 2026): the line id is the one published line id among
+-- the name's whole segments (same rule as lib/mediaplan/lineIdInName.ts and the NR2 views),
+-- so an edit after the id (" - Copy", "-v2") still matches. Two or more published ids, or
+-- none, keep the last segment read exactly as before. Authored only; Luke applies it with
+-- migrations/2026-12-01_NR4_last_segment_lookup_ACCOUNTADMIN.sql.
+create or replace view VW_PACING_GOOGLE_SEARCH_DAILY COPY GRANTS (
 	CHANNEL,
 	DATE_DAY,
 	CUSTOMER_ID,
@@ -21,7 +26,6 @@ create or replace view VW_PACING_GOOGLE_SEARCH_DAILY(
 	MAX_FIVETRAN_SYNCED_AT,
 	UPDATED_AT
 ) as
-
 with
 
 -- ─── SEARCH BRANCH ───────────────────────────────────────────────────────────
@@ -190,10 +194,8 @@ pmax as (
         NAME,
         ID::string,
         CAMPAIGN_ID::string
-)
-
--- ─── FINAL OUTPUT ─────────────────────────────────────────────────────────────
-
+),
+nr_base (CHANNEL, DATE_DAY, CUSTOMER_ID, CAMPAIGN_NAME, LINE_ITEM_NAME, LINE_ITEM_ID, PLATFORM_LINE_ITEM_ID, CAMPAIGN_ID, AMOUNT_SPENT, IMPRESSIONS, CLICKS, CONVERSIONS, REVENUE, TOP_IMPRESSION_PERCENTAGE, ABSOLUTE_TOP_IMPRESSION_PERCENTAGE, MAX_FIVETRAN_SYNCED_AT, UPDATED_AT) as (
 select * from named
 
 union all
@@ -202,4 +204,41 @@ select * from shopping
 
 union all
 
-select * from pmax;
+select * from pmax
+),
+nr_published_ids as (
+  select distinct lower(trim(line_item_id)) as id from ASSEMBLEDVIEW.MART.XANO_LINE_ITEMS_SNAPSHOT where trim(line_item_id) <> ''
+),
+nr_name_seg as (
+  select n.nm,
+         coalesce(regexp_substr(t.value::string, '^([a-z][a-z0-9]*[0-9]{3}(prod|pb|pa|pd|po|pv|ml|tv|np|sm|ra|mg|cn|dd|da|dv|bv|it|se|oh|in)[0-9]+)[a-z]', 1, 1, 'e', 1), t.value::string) as seg
+  from (select distinct lower(trim(LINE_ITEM_NAME)) as nm from nr_base where LINE_ITEM_NAME is not null) n,
+       lateral split_to_table(regexp_replace(n.nm, '[^a-z0-9]+', ' '), ' ') t
+  where t.value <> ''
+),
+nr_name_hit as (
+  select g.nm, count(distinct p.id) as n, min(p.id) as id
+  from nr_name_seg g
+  join nr_published_ids p on p.id = g.seg
+  group by g.nm
+)
+select
+  b.CHANNEL,
+  b.DATE_DAY,
+  b.CUSTOMER_ID,
+  b.CAMPAIGN_NAME,
+  b.LINE_ITEM_NAME,
+  case when h.n = 1 then h.id else b.LINE_ITEM_ID end,
+  b.PLATFORM_LINE_ITEM_ID,
+  b.CAMPAIGN_ID,
+  b.AMOUNT_SPENT,
+  b.IMPRESSIONS,
+  b.CLICKS,
+  b.CONVERSIONS,
+  b.REVENUE,
+  b.TOP_IMPRESSION_PERCENTAGE,
+  b.ABSOLUTE_TOP_IMPRESSION_PERCENTAGE,
+  b.MAX_FIVETRAN_SYNCED_AT,
+  b.UPDATED_AT
+from nr_base b
+left join nr_name_hit h on h.nm = lower(trim(b.LINE_ITEM_NAME));
