@@ -18,7 +18,8 @@ export type PlanDocumentBlobJson = {
 function basename(filename: string): string {
   const trimmed = filename.replace(/\\/g, "/").trim()
   const parts = trimmed.split("/")
-  const last = parts[parts.length - 1]?.trim()
+  // %, # and ? would not survive the URL round trip the plan file server checks.
+  const last = parts[parts.length - 1]?.trim().replace(/[%#?]/g, "_")
   return last && last !== "." && last !== ".." ? last : "file"
 }
 
