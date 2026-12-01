@@ -12,11 +12,11 @@ async function zipOf(name: string, data: Uint8Array): Promise<Buffer> {
 }
 
 test("a zipped CSV that unpacks past the cap is refused", async () => {
-  const buf = await zipOf("report.csv", new Uint8Array(101 * 1024 * 1024))
+  const buf = await zipOf("report.csv", new Uint8Array(51 * 1024 * 1024))
   await assert.rejects(readPartnerFileMatrix(buf, "report.zip"), { name: "ZipLimitError" })
 })
 
 test("an xlsx that unpacks past the cap is refused before the spreadsheet parser loads it", async () => {
-  const buf = await zipOf("xl/worksheets/sheet1.xml", new Uint8Array(101 * 1024 * 1024))
+  const buf = await zipOf("xl/worksheets/sheet1.xml", new Uint8Array(51 * 1024 * 1024))
   await assert.rejects(readPartnerFileMatrix(buf, "report.xlsx"), { name: "ZipLimitError" })
 })

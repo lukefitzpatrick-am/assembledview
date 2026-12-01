@@ -284,7 +284,7 @@ pct === 100 → fee = 0 (division guard)
 
 - Raw lines (`ASSEMBLEDVIEW.RAW.PARTNER_FILE_LINES`) are written before parse and stay on parse failure. Never condition the line dump on parse success.
 - Mailbox messages are moved to Processed / Failed / Unrecognised. Never deleted.
-- A partner attachment that is a zip or an .xlsx is inflated with counted bytes (`lib/security/zipLimits.ts`, 100 MB, 5,000 entries) before a parser loads it; the sizes a zip declares are never trusted. A refusal is that file's parse error.
+- A partner attachment that is a zip or an .xlsx is inflated with counted bytes (`lib/security/zipLimits.ts`, 50 MB, 5,000 entries) before a parser loads it; the sizes a zip declares are never trusted. A refusal is that file's parse error.
 - Rows without a plan code load with `AV_LINE_ITEM_ID` NULL and are counted in the run summary. Never filtered away.
 - `PARTNER_DELIVERY_DAILY` load is one atomic transaction per file on one `withSnowflakeSession` connection: BEGIN → DELETE → INSERT → COMMIT. Never `querySnowflake` / `execWithRetry` for that txn (serverless is one statement per connection). Grain is `(REPORT_DATE, PARTNER_ADVERTISER_ID, PARTNER_CAMPAIGN_NAME, PARTNER_LINE_ITEM_NAME)`, not plan code.
 - Hand-supplied Vistar delivery is `SOURCE = 'Vistar manual'`, never `'Vistar'` (the feed's range replace would delete it). In `VW_PACING_PARTNER_OOH` it replaces the feed's spend and impressions for its insertion orders from the manual file's first day to its last day; plays stay the feed's. Manual files never overlap for the same insertion order: a load deletes the overlap first. Manual rows carry no `AV_LINE_ITEM_ID`, so they key to the same PACING_FACT row as the feed through `PARTNER_LINE_MAP`.

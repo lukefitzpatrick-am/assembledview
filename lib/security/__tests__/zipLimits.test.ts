@@ -45,7 +45,7 @@ test("assertZipWithin counts every entry against the total and the entry count",
   await assertZipWithin(await JSZip.loadAsync(buf), { maxTotalBytes: 2 * MB, maxEntryBytes: 1 * MB, maxEntries: 10 })
   await assert.rejects(
     assertZipWithin(await JSZip.loadAsync(buf), { maxTotalBytes: 1 * MB, maxEntryBytes: 1 * MB, maxEntries: 10 }),
-    ZipLimitError,
+    (e: Error) => e instanceof ZipLimitError && /in total/.test(e.message),
   )
   await assert.rejects(
     assertZipWithin(await JSZip.loadAsync(buf), { maxTotalBytes: 2 * MB, maxEntryBytes: 1 * MB, maxEntries: 1 }),
