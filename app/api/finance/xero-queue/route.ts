@@ -20,6 +20,7 @@ import {
   resolveXeroException,
   XeroQueueError,
 } from "@/lib/finance/xeroQueue"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const maxDuration = 60
 
@@ -113,7 +114,7 @@ export async function GET(request: NextRequest) {
  *   invoice has no open exception still stamps the invoice and returns
  *   `resolved_exception: false`. An unknown invoice is 404.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const gate = await adminGate(request)
     if ("error" in gate && gate.error) return gate.error
@@ -171,19 +172,10 @@ export async function POST(request: NextRequest) {
         )
       }
       const client_name = raw.client_name.trim()
-      await assignClientAndLearnLink({
-        billingRecordId: id,
-        clientsId: clients_id,
-        clientName: client_name,
-      })
-      await writeStatusChangeEdit(
-        {
-          finance_billing_records_id: id,
-          field_name: "clients_id",
-          old_value: null,
-          new_value: String(clients_id),
-        },
-        auditCtx
+      // Recorded fail closed inside the same transaction (L4).
+      await assignClientAndLearnLink(
+        { billingRecordId: id, clientsId: clients_id, clientName: client_name },
+        auditCtx.editedByName,
       )
       return NextResponse.json({ ok: true, id, clients_id, client_name })
     }
@@ -220,3 +212,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "xero_queue_mutate_failed", details: message }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

@@ -128,12 +128,15 @@ export type AssignClientAndLearnResult = {
  * Stamp the billing row's client and, when the invoice has a Xero contact,
  * upsert xero_contact_links in the same transaction.
  */
-export async function assignClientAndLearnLink(args: {
-  billingRecordId: number
-  clientsId: number
-  clientName: string
-  learnedFrom?: string
-}): Promise<AssignClientAndLearnResult> {
+export async function assignClientAndLearnLink(
+  args: {
+    billingRecordId: number
+    clientsId: number
+    clientName: string
+    learnedFrom?: string
+  },
+  editor: string,
+): Promise<AssignClientAndLearnResult> {
   const db = getDb()
   const learnedFrom = args.learnedFrom ?? ASSIGN_CLIENT_LEARNED_FROM
 
@@ -167,7 +170,18 @@ export async function assignClientAndLearnLink(args: {
     xeroContactId = cid || null
   }
 
+  const { writeMoneyChangeEdits } = await import("@/lib/finance/writeFinanceAuditEdits")
+  // L4: the old client and old link are read, changed and recorded in one
+  // transaction; a failed audit row refuses the change.
   await db.transaction(async (tx) => {
+    const oldRecord = rowsOf<{ clients_id: number | null }>(
+      await tx.execute(sql`SELECT clients_id FROM finance_billing_records WHERE id = ${args.billingRecordId} FOR UPDATE`),
+    )[0]
+    const oldLink = xeroContactId
+      ? rowsOf<{ client_id: number | null }>(
+          await tx.execute(sql`SELECT client_id FROM xero_contact_links WHERE xero_contact_key = ${xeroContactId} FOR UPDATE`),
+        )[0]
+      : undefined
     if (xeroContactId) {
       await upsertXeroContactLinkInTx(tx, {
         xeroContactKey: xeroContactId,
@@ -183,6 +197,28 @@ export async function assignClientAndLearnLink(args: {
         updated_at = now()
       WHERE id = ${args.billingRecordId}
     `)
+    const newClient = String(args.clientsId)
+    const oldClient = oldRecord?.clients_id == null ? null : String(oldRecord.clients_id)
+    const changes = [
+      {
+        finance_billing_records_id: args.billingRecordId,
+        edit_type: "field_change" as const,
+        field_name: "clients_id",
+        old_value: oldClient,
+        new_value: newClient,
+      },
+    ]
+    const oldLinkClient = oldLink?.client_id == null ? null : String(oldLink.client_id)
+    if (xeroContactId && oldLinkClient !== newClient) {
+      changes.push({
+        finance_billing_records_id: args.billingRecordId,
+        edit_type: "field_change",
+        field_name: `xero_contact:${xeroContactId}`,
+        old_value: oldLinkClient,
+        new_value: newClient,
+      })
+    }
+    await writeMoneyChangeEdits(changes, editor, "xero_contact_link", tx as unknown as FinanceAuditExecutor)
   })
 
   return { learned: xeroContactId != null, xeroContactId }
