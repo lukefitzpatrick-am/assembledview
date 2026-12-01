@@ -94,3 +94,22 @@ describe("ChatAssistantTurn", () => {
     expect(html).not.toContain("whitespace-pre-line")
   })
 })
+
+describe("tainted replies render links as text (L9 follow-up)", () => {
+  const tricky = [
+    "see [here]\n\n> [here]: https&#58;&#47;&#47;evil.example&#47;x",
+    "see [a\\]b]\n\n[a\\]b]: https\\://evil\\.example/x",
+    "- [t]: https\\:\\/\\/evil.example\n\n[t]",
+    "plain [link](https://evil.example/x)",
+  ]
+  it("no anchor survives when linksAsText is on", () => {
+    for (const md of tricky) {
+      const html = renderToStaticMarkup(<ChatAssistantTurn markdown={md} linksAsText />)
+      expect(html.toLowerCase(), md).not.toMatch(/<a\b/)
+    }
+    expect(renderToStaticMarkup(<ChatAssistantTurn markdown="plain [link](https://evil.example/x)" linksAsText />)).toContain("link")
+  })
+  it("a clean reply keeps its links", () => {
+    expect(renderToStaticMarkup(<ChatAssistantTurn markdown="[docs](https://example.com)" />)).toMatch(/<a\b/)
+  })
+})

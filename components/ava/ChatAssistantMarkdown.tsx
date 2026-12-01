@@ -96,11 +96,15 @@ function columnLooksNumeric(rows: string[][], col: number): boolean {
   return values.length > 0 && values.every(cellLooksNumeric)
 }
 
-export function ChatMarkdownProse({ markdown }: { markdown: string }) {
+/**
+ * `linksAsText`: a reply from a tainted conversation renders no anchors at
+ * all, only the link text, whatever markdown form the link took.
+ */
+export function ChatMarkdownProse({ markdown, linksAsText = false }: { markdown: string; linksAsText?: boolean }) {
   return (
     <div className="min-w-0 max-w-full space-y-2">
       <ReactMarkdown
-        allowedElements={[...MARKDOWN_ELEMENTS]}
+        allowedElements={linksAsText ? MARKDOWN_ELEMENTS.filter((el) => el !== "a") : [...MARKDOWN_ELEMENTS]}
         unwrapDisallowed
         urlTransform={safeHref}
         components={proseComponents}

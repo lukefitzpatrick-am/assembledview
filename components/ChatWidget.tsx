@@ -9,7 +9,7 @@ import { clientFeatureOn } from "@/lib/features/client"
 import { pageStarterChips } from "@/lib/ava/pageStarterChips"
 import { coerceChatFileAttachments } from "@/lib/ava/chatFileAttachment"
 import { newConversationId, shouldResetConversationOnRouteChange } from "@/lib/ava/conversationScope"
-import { historyHasTaintNotice } from "@/lib/ava/taintRules"
+import { AVA_TAINT_NOTICE, historyHasTaintNotice } from "@/lib/ava/taintRules"
 import { readChatTurn, toolStepLabel } from "@/lib/ava/readChatTurn"
 import {
   coerceChatInterviewQuestions,
@@ -148,6 +148,8 @@ function persistCalcOpen(open: boolean) {
 type ChatUiMessage = {
   role: "user" | "assistant"
   content: string
+  /** Reply from a tainted conversation: rendered with link text only. */
+  linksAsText?: boolean
   createdAt?: number
   /** Display-only; never sent back to /api/chat-v2. */
   attachments?: ChatFileAttachment[]
@@ -232,11 +234,13 @@ const STARTER_CHIPS: Record<ChatMode, string[]> = {
 
 function toUiMessages(messages: ChatApiMessage[]): ChatUiMessage[] {
   const out: ChatUiMessage[] = []
+  let tainted = false
   for (const msg of messages) {
     if (msg.role !== "user" && msg.role !== "assistant") continue
     const content = typeof msg.content === "string" ? msg.content : ""
     if (!content) continue
-    out.push({ role: msg.role, content })
+    if (msg.role === "assistant" && content.includes(AVA_TAINT_NOTICE)) tainted = true
+    out.push(msg.role === "assistant" && tainted ? { role: msg.role, content, linksAsText: true } : { role: msg.role, content })
   }
   return out
 }
@@ -649,6 +653,7 @@ export function ChatWidget({
         role: "assistant",
         content: parsedReply.replyText,
         createdAt: Date.now(),
+        ...(bridgeWritesAllowed ? {} : { linksAsText: true }),
         ...(parsedReply.attachments?.length ? { attachments: parsedReply.attachments } : {}),
         ...(parsedReply.questions?.length ? { questions: parsedReply.questions } : {}),
         // The server sends none for a tainted turn; the client checks too.
@@ -1134,6 +1139,7 @@ export function ChatWidget({
                   ) : (
                     <ChatAssistantTurn
                       markdown={msg.content}
+                      linksAsText={msg.linksAsText === true}
                       questionsSlot={
                         msg.questions?.length
                           ? msg.questions.map((question) => (

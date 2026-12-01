@@ -6,6 +6,8 @@ import { ChatMarkdownProse, ChatMarkdownTable } from "./ChatAssistantMarkdown"
 
 type ChatAssistantTurnProps = {
   markdown: string
+  /** The conversation is tainted: render link text only, no anchors. */
+  linksAsText?: boolean
   questionsSlot?: ReactNode
   filesSlot?: ReactNode
   /** An AVA proposal card (R4), after the turn's text. */
@@ -14,6 +16,7 @@ type ChatAssistantTurnProps = {
 
 export function ChatAssistantTurn({
   markdown,
+  linksAsText = false,
   questionsSlot,
   filesSlot,
   actionSlot,
@@ -28,7 +31,7 @@ export function ChatAssistantTurn({
     <div className="mr-auto flex w-full min-w-0 max-w-full flex-col gap-2 border-l-2 border-primary/40 pl-3 text-sm text-foreground">
       {blocks.map((block, idx) => {
         if (block.type === "markdown") {
-          return <ChatMarkdownProse key={idx} markdown={block.text} />
+          return <ChatMarkdownProse key={idx} markdown={block.text} linksAsText={linksAsText} />
         }
         if (block.type === "table") {
           return <ChatMarkdownTable key={idx} block={block} />
