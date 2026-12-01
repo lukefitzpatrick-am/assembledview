@@ -148,3 +148,110 @@ export async function writeStatusChangeEdit(
   const wrote = await insertEdits([payload], executor)
   return wrote === 1
 }
+
+/** Money changes recorded fail-closed (security review L4, phase 2). */
+export type MoneyRecordType =
+  | "billing_record"
+  | "billing_line"
+  | "xero_contact_link"
+  | "finance_period_run"
+  | "client_fee_rate"
+
+export type MoneyChange = {
+  finance_billing_records_id?: number | null
+  finance_billing_line_items_id?: number | null
+  edit_type: AuditEditPayload["edit_type"]
+  field_name: string
+  old_value: string | null
+  new_value: string | null
+}
+
+/** Text form of a stored value for old_value / new_value. */
+export function auditValueText(value: unknown): string | null {
+  if (value == null) return null
+  if (value instanceof Date) return value.toISOString()
+  if (typeof value === "string") return value
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") return String(value)
+  return JSON.stringify(value)
+}
+
+/** One field_change per field whose text differs between before and after. */
+export function fieldChanges(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  fields: readonly string[],
+  ids: Pick<MoneyChange, "finance_billing_records_id" | "finance_billing_line_items_id">,
+): MoneyChange[] {
+  const out: MoneyChange[] = []
+  for (const field of fields) {
+    const oldText = auditValueText(before[field])
+    const newText = auditValueText(after[field])
+    if (oldText === newText) continue
+    out.push({ ...ids, edit_type: "field_change", field_name: field, old_value: oldText, new_value: newText })
+  }
+  return out
+}
+
+/** The person to record: session email, else name. Null when the session has neither. */
+export function sessionEditorName(gate: unknown): string | null {
+  const user = (gate as { session?: { user?: { email?: unknown; name?: unknown } } } | null)?.session?.user
+  const email = typeof user?.email === "string" ? user.email.trim() : ""
+  if (email) return email
+  const name = typeof user?.name === "string" ? user.name.trim() : ""
+  return name || null
+}
+
+/**
+ * Writes the money change rows through `executor` (the caller's transaction,
+ * or the database for a record-then-act step). Fail closed: an insert error
+ * propagates, so the change rolls back or never starts. An empty editor is
+ * refused for the same reason.
+ */
+export async function writeMoneyChangeEdits(
+  changes: MoneyChange[],
+  editor: string,
+  recordType: MoneyRecordType,
+  executor: FinanceAuditExecutor,
+): Promise<number> {
+  if (!editor.trim()) throw new Error("finance audit: no editor for a money change")
+  if (changes.length === 0) return 0
+  const now = Date.now()
+  return insertEdits(
+    changes.map((change) => ({
+      finance_billing_records_id: change.finance_billing_records_id ?? null,
+      finance_billing_line_items_id: change.finance_billing_line_items_id ?? null,
+      edit_type: change.edit_type,
+      field_name: change.field_name,
+      old_value: change.old_value,
+      new_value: change.new_value,
+      edit_status: "published" as const,
+      edited_by: 0,
+      edited_by_name: editor.trim(),
+      published_at: now,
+      record_type: recordType,
+    })),
+    executor,
+  )
+}
+
+/**
+ * Record-then-act for the finance period run (L4): the run is many steps,
+ * not one transaction, so who started it is written first and a failed write
+ * refuses the run.
+ */
+export async function recordFinancePeriodRun(periodMonth: string | null, editor: string): Promise<void> {
+  await writeMoneyChangeEdits(
+    [
+      {
+        edit_type: "status_change",
+        field_name: `finance_period_run:${periodMonth ?? "current"}`,
+        old_value: null,
+        new_value: "run",
+      },
+    ],
+    editor,
+    "finance_period_run",
+    getDb(),
+  )
+}
+

@@ -821,7 +821,7 @@ describe("writeFinance postgres path", { skip: skipPg }, () => {
       initial_total: 100.5,
     })
     await assert.rejects(
-      () => patchFinanceBillingRecordById(Number(created.id), { total: 999.99 }),
+      () => patchFinanceBillingRecordById(Number(created.id), { total: 999.99 }, "test@example.com"),
       (err: unknown) => {
         assert.ok(err instanceof FinanceBillingWriteError)
         assert.equal(err.code, "FIELD_NOT_ALLOWED")
@@ -847,7 +847,7 @@ describe("writeFinance postgres path", { skip: skipPg }, () => {
     })
     await assert.rejects(
       () =>
-        patchFinanceBillingRecordById(Number(created.id), { billed_amount_cents: 1 }),
+        patchFinanceBillingRecordById(Number(created.id), { billed_amount_cents: 1 }, "test@example.com"),
       (err: unknown) => {
         assert.ok(err instanceof FinanceBillingWriteError)
         assert.equal(err.code, "FIELD_NOT_ALLOWED")
@@ -871,7 +871,7 @@ describe("writeFinance postgres path", { skip: skipPg }, () => {
     const patched = await patchFinanceBillingRecordById(Number(created.id), {
       notes: "bookkeeper note via patch",
       po_number: "PO-77",
-    })
+    }, "test@example.com")
     assert.equal(patched.notes, "bookkeeper note via patch")
     assert.equal(patched.po_number, "PO-77")
     const echoed = await fetchFinanceBillingRecordByIdFromPostgres(Number(created.id))
@@ -894,7 +894,7 @@ describe("writeFinance postgres path", { skip: skipPg }, () => {
       finance_billing_records_id: Number(created.id),
       item_code: "FEE",
       amount: 100.5,
-    })
+    }, "test@example.com")
     await setFinanceBillingRecordApproved({
       invoiceKey: INVOICE_KEY,
       approvedBy: 7,
@@ -903,7 +903,7 @@ describe("writeFinance postgres path", { skip: skipPg }, () => {
       approvedLinesHash: HASH,
     })
     await assert.rejects(
-      () => patchFinanceBillingLineItemById(Number(line.id), { amount: 1 }),
+      () => patchFinanceBillingLineItemById(Number(line.id), { amount: 1 }, "test@example.com"),
       (err: unknown) => {
         assert.ok(err instanceof FinanceBillingWriteError)
         assert.equal(err.code, "APPROVED_FROZEN")
@@ -928,7 +928,7 @@ describe("writeFinance postgres path", { skip: skipPg }, () => {
       finance_billing_records_id: Number(created.id),
       item_code: "FEE",
       amount: 100.5,
-    })
+    }, "test@example.com")
     const lineId = Number(line.id)
     await setFinanceBillingRecordApproved({
       invoiceKey: INVOICE_KEY,
@@ -938,7 +938,7 @@ describe("writeFinance postgres path", { skip: skipPg }, () => {
       approvedLinesHash: HASH,
     })
     await assert.rejects(
-      () => deleteFinanceBillingLineItemById(lineId),
+      () => deleteFinanceBillingLineItemById(lineId, "test@example.com"),
       (err: unknown) => {
         assert.ok(err instanceof FinanceBillingWriteError)
         assert.equal(err.code, "APPROVED_FROZEN")
@@ -963,10 +963,10 @@ describe("writeFinance postgres path", { skip: skipPg }, () => {
       finance_billing_records_id: Number(created.id),
       item_code: "FEE",
       amount: 100.5,
-    })
+    }, "test@example.com")
     const lineId = Number(line.id)
     assert.equal(await lineItemRowCount(lineId), 1)
-    await deleteFinanceBillingLineItemById(lineId)
+    await deleteFinanceBillingLineItemById(lineId, "test@example.com")
     assert.equal(await lineItemRowCount(lineId), 0)
   })
 
@@ -1002,7 +1002,7 @@ describe("writeFinance postgres path", { skip: skipPg }, () => {
     const lineId = Number((lineList[0] as { id?: number } | undefined)?.id)
     assert.ok(Number.isFinite(lineId) && lineId > 0)
     await assert.rejects(
-      () => deleteFinanceBillingLineItemById(lineId),
+      () => deleteFinanceBillingLineItemById(lineId, "test@example.com"),
       (err: unknown) => {
         assert.ok(err instanceof FinanceBillingWriteError)
         assert.equal(err.code, "XERO_KEY_REFUSED")

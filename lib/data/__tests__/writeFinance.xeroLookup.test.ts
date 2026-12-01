@@ -36,7 +36,7 @@ async function expectXeroRefused(fn: () => Promise<unknown>): Promise<void> {
 
 test("patchFinanceBillingRecordById refuses a xero: parent key", { skip }, async () => {
   await expectXeroRefused(() =>
-    writeFinance!.patchFinanceBillingRecordById(1, { notes: "no" })
+    writeFinance!.patchFinanceBillingRecordById(1, { notes: "no" }, "test@example.com")
   )
 })
 
@@ -46,16 +46,16 @@ test("createFinanceBillingLineItem refuses a xero: parent key", { skip }, async 
       finance_billing_records_id: 1,
       item_code: "TV",
       amount: 10,
-    })
+    }, "test@example.com")
   )
 })
 
 test("patchFinanceBillingLineItemById refuses a xero: parent key", { skip }, async () => {
   await expectXeroRefused(() =>
-    writeFinance!.patchFinanceBillingLineItemById(1, { amount: 11 })
+    writeFinance!.patchFinanceBillingLineItemById(1, { amount: 11 }, "test@example.com")
   )
 })
 
 test("deleteFinanceBillingLineItemById refuses a xero: parent key", { skip }, async () => {
-  await expectXeroRefused(() => writeFinance!.deleteFinanceBillingLineItemById(1))
+  await expectXeroRefused(() => writeFinance!.deleteFinanceBillingLineItemById(1, "test@example.com"))
 })

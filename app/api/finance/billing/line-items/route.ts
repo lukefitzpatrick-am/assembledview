@@ -4,6 +4,7 @@ import {
   createFinanceBillingLineItem,
 } from "@/lib/data/writeFinance"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { sessionEditorName } from "@/lib/finance/writeFinanceAuditEdits"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const maxDuration = 60
@@ -11,10 +12,12 @@ export const maxDuration = 60
 async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
+  const editor = sessionEditorName(gate)
+  if (!editor) return NextResponse.json({ error: "no_editor" }, { status: 403 })
 
   try {
     const body = (await request.json()) as Record<string, unknown>
-    const payload = await createFinanceBillingLineItem(body)
+    const payload = await createFinanceBillingLineItem(body, editor)
     return NextResponse.json(payload, { status: 201 })
   } catch (error: unknown) {
     if (error instanceof FinanceBillingWriteError) {

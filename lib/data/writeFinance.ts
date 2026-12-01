@@ -20,6 +20,7 @@ import "server-only"
 import { sql } from "drizzle-orm"
 
 import { getDb, schema } from "@/db"
+import { fieldChanges, writeMoneyChangeEdits } from "@/lib/finance/writeFinanceAuditEdits"
 import {
   mapFinanceBillingLineItemFromPostgres,
   mapFinanceBillingRecordFromPostgres,
@@ -236,6 +237,49 @@ export type SetFinanceBillingRecordXeroMatchInput = {
   invoiceKey: string
   xeroInvoiceId: string
   matchedBy: "auto" | "manual"
+}
+
+/** Fields a record PATCH can change; each change is one finance_edits row (L4). */
+const PATCH_RECORD_AUDIT_FIELDS = [
+  "campaign_name",
+  "po_number",
+  "invoice_date",
+  "payment_days",
+  "payment_terms",
+  "status",
+  "notes",
+] as const
+
+/** Line item fields recorded on edit (L4). */
+const LINE_AUDIT_FIELDS = [
+  "item_code",
+  "line_type",
+  "media_type",
+  "description",
+  "publisher_name",
+  "amount",
+  "client_pays_media",
+  "sort_order",
+  "line_item_id",
+  "line_status",
+  "received_at",
+  "received_amount",
+  "note",
+  "orphaned",
+  "media_plan_version_number",
+] as const
+
+/** A line's money and identity, as the old or new value of an add or remove. */
+function lineAuditText(row: Record<string, unknown>): string {
+  return JSON.stringify({
+    item_code: row.item_code ?? null,
+    line_item_id: row.line_item_id ?? null,
+    media_type: row.media_type ?? null,
+    description: row.description ?? null,
+    publisher_name: row.publisher_name ?? null,
+    amount: row.amount ?? null,
+    received_amount: row.received_amount ?? null,
+  })
 }
 
 function rowsOf<T>(result: unknown): T[] {
@@ -995,7 +1039,8 @@ export async function materialiseAndApproveFinanceBillingRecord(
 
 export async function patchFinanceBillingRecordById(
   id: number,
-  body: Record<string, unknown>
+  body: Record<string, unknown>,
+  editor: string
 ): Promise<Record<string, unknown>> {
   if (!Number.isFinite(id) || id <= 0) {
     throw new FinanceBillingWriteError("BAD_REQUEST", "id must be a positive number")
@@ -1007,9 +1052,13 @@ export async function patchFinanceBillingRecordById(
   }
   assertAppInvoiceKey(existingKey)
 
-  const db = getDb()
-  const rows = rowsOf<Record<string, unknown>>(
-    await db.execute(sql`
+  // L4: the change and its finance_edits rows commit together or not at all.
+  const row = await getDb().transaction(async (tx) => {
+    const before = rowsOf<Record<string, unknown>>(
+      await tx.execute(sql`SELECT * FROM finance_billing_records WHERE id = ${id} FOR UPDATE`)
+    )[0]
+    const rows = rowsOf<Record<string, unknown>>(
+    await tx.execute(sql`
       UPDATE finance_billing_records SET
         campaign_name = COALESCE(${"campaign_name" in body ? String(body.campaign_name ?? "") : null}, campaign_name),
         po_number = COALESCE(${"po_number" in body ? String(body.po_number ?? "") : null}, po_number),
@@ -1023,8 +1072,18 @@ export async function patchFinanceBillingRecordById(
         AND invoice_key NOT LIKE 'xero:%'
       RETURNING *
     `)
-  )
-  const row = rows[0]
+    )
+    const after = rows[0]
+    if (after && before) {
+      await writeMoneyChangeEdits(
+        fieldChanges(before, after, PATCH_RECORD_AUDIT_FIELDS, { finance_billing_records_id: id }),
+        editor,
+        "billing_record",
+        tx
+      )
+    }
+    return after
+  })
   if (!row) {
     throw new FinanceBillingWriteError(
       "XERO_KEY_REFUSED",
@@ -1035,7 +1094,8 @@ export async function patchFinanceBillingRecordById(
 }
 
 export async function createFinanceBillingLineItem(
-  body: Record<string, unknown>
+  body: Record<string, unknown>,
+  editor: string
 ): Promise<Record<string, unknown>> {
   const parentId = numOrNull(body.finance_billing_records_id)
   if (parentId == null || parentId <= 0) {
@@ -1056,9 +1116,9 @@ export async function createFinanceBillingLineItem(
     throwApprovedMoneyFrozen("amount" in body ? "amount" : "received_amount")
   }
 
-  const db = getDb()
-  const rows = rowsOf<Record<string, unknown>>(
-    await db.execute(sql`
+  const row = await getDb().transaction(async (tx) => {
+    const rows = rowsOf<Record<string, unknown>>(
+    await tx.execute(sql`
       INSERT INTO finance_billing_line_items (
         finance_billing_records_id, item_code, line_type, media_type,
         description, publisher_name, amount, client_pays_media, sort_order,
@@ -1089,8 +1149,27 @@ export async function createFinanceBillingLineItem(
         AND approved_at IS NULL
       RETURNING *
     `)
-  )
-  const row = rows[0]
+    )
+    const inserted = rows[0]
+    if (inserted) {
+      await writeMoneyChangeEdits(
+        [
+          {
+            finance_billing_records_id: parentId,
+            finance_billing_line_items_id: Number(inserted.id),
+            edit_type: "line_add",
+            field_name: "line_item",
+            old_value: null,
+            new_value: lineAuditText(inserted),
+          },
+        ],
+        editor,
+        "billing_line",
+        tx
+      )
+    }
+    return inserted
+  })
   if (!row) {
     const retry = await loadParentStampByRecordId(parentId)
     if (retry?.approved_at) throwApprovedMoneyFrozen("amount")
@@ -1101,7 +1180,8 @@ export async function createFinanceBillingLineItem(
 
 export async function patchFinanceBillingLineItemById(
   id: number,
-  body: Record<string, unknown>
+  body: Record<string, unknown>,
+  editor: string
 ): Promise<Record<string, unknown>> {
   if (!Number.isFinite(id) || id <= 0) {
     throw new FinanceBillingWriteError("BAD_REQUEST", "id must be a positive number")
@@ -1117,10 +1197,13 @@ export async function patchFinanceBillingLineItemById(
     throwApprovedMoneyFrozen(moneyField)
   }
 
-  const db = getDb()
   const freezeMoney = moneyField != null
-  const rows = rowsOf<Record<string, unknown>>(
-    await db.execute(sql`
+  const row = await getDb().transaction(async (tx) => {
+    const before = rowsOf<Record<string, unknown>>(
+      await tx.execute(sql`SELECT * FROM finance_billing_line_items WHERE id = ${id} FOR UPDATE`)
+    )[0]
+    const rows = rowsOf<Record<string, unknown>>(
+    await tx.execute(sql`
       UPDATE finance_billing_line_items AS li SET
         item_code = COALESCE(${"item_code" in body ? String(body.item_code ?? "") : null}, li.item_code),
         line_type = COALESCE(${"line_type" in body ? String(body.line_type ?? "") : null}, li.line_type),
@@ -1145,8 +1228,21 @@ export async function patchFinanceBillingLineItemById(
         AND (${freezeMoney} = false OR r.approved_at IS NULL)
       RETURNING li.*
     `)
-  )
-  const row = rows[0]
+    )
+    const after = rows[0]
+    if (after && before) {
+      await writeMoneyChangeEdits(
+        fieldChanges(before, after, LINE_AUDIT_FIELDS, {
+          finance_billing_records_id: Number(after.finance_billing_records_id),
+          finance_billing_line_items_id: id,
+        }),
+        editor,
+        "billing_line",
+        tx
+      )
+    }
+    return after
+  })
   if (!row) {
     const retry = await loadParentStampByLineItemId(id)
     if (retry?.approved_at && moneyField) throwApprovedMoneyFrozen(moneyField)
@@ -1155,7 +1251,7 @@ export async function patchFinanceBillingLineItemById(
   return asApiLineItem(row)
 }
 
-export async function deleteFinanceBillingLineItemById(id: number): Promise<void> {
+export async function deleteFinanceBillingLineItemById(id: number, editor: string): Promise<void> {
   if (!Number.isFinite(id) || id <= 0) {
     throw new FinanceBillingWriteError("BAD_REQUEST", "id must be a positive number")
   }
@@ -1164,18 +1260,38 @@ export async function deleteFinanceBillingLineItemById(id: number): Promise<void
     throw new FinanceBillingWriteError("NOT_FOUND", `finance_billing_line_items id=${id} not found`)
   }
   assertAppInvoiceKey(parentKey)
-  const db = getDb()
-  const rows = rowsOf<{ id: number }>(
-    await db.execute(sql`
+  const rows = await getDb().transaction(async (tx) => {
+    const deleted = rowsOf<Record<string, unknown>>(
+    await tx.execute(sql`
       DELETE FROM finance_billing_line_items AS li
       USING finance_billing_records AS r
       WHERE li.id = ${id}
         AND r.id = li.finance_billing_records_id
         AND r.invoice_key NOT LIKE 'xero:%'
         AND r.approved_at IS NULL
-      RETURNING li.id
+      RETURNING li.*
     `)
-  )
+    )
+    const gone = deleted[0]
+    if (gone) {
+      await writeMoneyChangeEdits(
+        [
+          {
+            finance_billing_records_id: Number(gone.finance_billing_records_id),
+            finance_billing_line_items_id: id,
+            edit_type: "line_remove",
+            field_name: "line_item",
+            old_value: lineAuditText(gone),
+            new_value: null,
+          },
+        ],
+        editor,
+        "billing_line",
+        tx
+      )
+    }
+    return deleted
+  })
   if (rows.length > 0) return
   const retry = await loadParentStampByLineItemId(id)
   if (retry?.approved_at) throwApprovedMoneyFrozen("amount")
