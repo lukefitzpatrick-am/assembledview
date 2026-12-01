@@ -54,6 +54,13 @@ USE SCHEMA ASSEMBLEDVIEW.MART;
 -- SELECT GET_DDL('VIEW', 'ASSEMBLEDVIEW.MART.VW_PACING_GOOGLE_SEARCH_DAILY');
 -- b) Run 2026-12-01_NR4_last_segment_before_after_SELECT.sql. Expect only
 --    "newly matched" rows. Any "moves to another line": stop and send it.
+-- d) Speed. The name lookup reads every name in each view's history, so the
+--    14-day refresh filter cannot narrow it. Time this before and after; if a
+--    view is more than about 3 times slower, roll back (Before a) and send the
+--    query profile:
+-- SELECT COUNT(*) FROM VW_PACING_CM360 WHERE date_day >= DATEADD(day, -14, CURRENT_DATE());
+-- SELECT COUNT(*) FROM VW_PACING_GOOGLE_SEARCH_DAILY WHERE date_day >= DATEADD(day, -14, CURRENT_DATE());
+-- SELECT COUNT(*) FROM VW_PACING_META WHERE date_day >= DATEADD(day, -14, CURRENT_DATE());
 -- c) Row counts, to compare after (same rows, only ids move):
 -- SELECT 'meta', COUNT(*) FROM VW_PACING_META UNION ALL SELECT 'tiktok', COUNT(*) FROM VW_PACING_TIKTOK
 -- UNION ALL SELECT 'reddit', COUNT(*) FROM VW_PACING_REDDIT UNION ALL SELECT 'pinterest', COUNT(*) FROM VW_PACING_PINTEREST
@@ -788,6 +795,6 @@ left join nr_name_hit h on h.nm = lower(trim(b.LINE_ITEM_NAME));
 GRANT SELECT ON VIEW ASSEMBLEDVIEW.MART.VW_PACING_GOOGLE_SEARCH_DAILY TO ROLE CLAUDE_RW;
 
 -- ----- After -----------------------------------------------------------------
--- a) Same counts as Before c).
+-- a) Same counts as Before c), and the Before d) timings are close.
 -- b) The before/after SELECT now returns 0 rows.
 -- c) The next social, pacing and search refreshes apply it to recent days.

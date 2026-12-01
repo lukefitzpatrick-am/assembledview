@@ -106,7 +106,9 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
       })
 
       if (!response.ok) {
-        throw new Error("Failed to update client")
+        // A refused client code (D3) comes back as a 400 with the reason in `error`.
+        const body = (await response.json().catch(() => null)) as { error?: unknown } | null
+        throw new Error(typeof body?.error === "string" && body.error ? body.error : "Failed to update client")
       }
 
       setShowSuccess(true)
