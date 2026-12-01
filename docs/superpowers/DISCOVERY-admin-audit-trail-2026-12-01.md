@@ -1,6 +1,6 @@
 # Admin audit trail (security review L4)
 
-Status: discovery, waiting on Luke. No build until he picks an option.
+Status: built (option C, both phases) on 1 Dec after Luke answered 78 to 81; waiting on his smoke and SQL 0136.
 Date: 2026-12-01
 Brain: `docs/brain/MAP.md` (finance, admin), `docs/brain/modules/finance.md`, `docs/brain/INVARIANTS.md` (plan versions are the audit trail of plan changes), `docs/brain/KNOWN-ISSUES.md` C-14 (period amend audit), C-389 and C-431 (relabel log), C-493 (finance edits actor).
 
