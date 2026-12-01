@@ -32,7 +32,11 @@ function v4Private(ip: string): boolean {
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) ||
     (a === 192 && b === 0 && p[2] === 0) ||
-    (a === 198 && (b === 18 || b === 19))
+    (a === 198 && (b === 18 || b === 19)) ||
+    // documentation ranges: never a real site
+    (a === 192 && b === 0 && p[2] === 2) ||
+    (a === 198 && b === 51 && p[2] === 100) ||
+    (a === 203 && b === 0 && p[2] === 113)
   )
 }
 
@@ -43,7 +47,8 @@ export function isPrivateIp(ip: string): boolean {
   const mapped = h.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
   if (mapped) return v4Private(mapped[1])
   // ::, ::1, IPv4-mapped/translated (hex form), unique local, link-local, multicast, NAT64, site-local
-  return /^(::1?$|::ffff:|64:ff9b:|f[cd]|fe[89ab]|ff|fec|::\d)/.test(h) || h.startsWith("0:")
+  // ::, ::1, IPv4-compatible and mapped (any hex form), NAT64, 6to4, documentation, unique local, link-local, site-local, multicast
+  return /^(::|0:|64:ff9b:|2002:|2001:db8:|f[cd]|fe[89a-f]|ff)/.test(h)
 }
 
 /**
@@ -75,6 +80,13 @@ async function refusal(url: string, lookup: LookupAll): Promise<string | null> {
   return null
 }
 
+/** The URL as fetch reports it (`res.url`): parsed, encoded, fragment dropped. */
+function withoutHash(raw: string): string {
+  const u = new URL(raw)
+  u.hash = ""
+  return u.toString()
+}
+
 async function readCapped(res: Response): Promise<string> {
   if (!res.body) return ""
   const reader = res.body.getReader()
@@ -98,22 +110,29 @@ async function readCapped(res: Response): Promise<string> {
  * between the check and the connect (DNS rebinding) is not caught; the
  * sites are an admin-kept list.
  */
-export function makeFetchUrl(deps: { fetch: typeof fetch; lookup: LookupAll }): FetchUrl {
+export function makeFetchUrl(deps: { fetch: typeof fetch; lookup: LookupAll; timeoutMs?: number }): FetchUrl {
   return async (startUrl) => {
-    let url = startUrl
+    // One budget for every lookup and hop: callers plan on a fetch taking at most 30 s.
+    const signal = AbortSignal.timeout(deps.timeoutMs ?? 30_000)
+    const timedOut = new Promise<never>((_, reject) =>
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true }),
+    )
+    timedOut.catch(() => {})
+    if (!isPublicUrl(startUrl)) return { ok: false, error: "refused: not a public address" }
     try {
+      let url = withoutHash(startUrl)
       for (let hop = 0; hop <= MAX_HOPS; hop++) {
-        const refused = await refusal(url, deps.lookup)
+        const refused = await Promise.race([refusal(url, deps.lookup), timedOut])
         if (refused) return { ok: false, error: hop === 0 ? refused : "refused: redirected to a non-public address" }
         const res = await deps.fetch(url, {
           redirect: "manual",
-          signal: AbortSignal.timeout(30_000),
+          signal,
           headers: { "user-agent": SITE_WATCH_USER_AGENT, "accept-language": "en-AU,en;q=0.9" },
         })
         const location = res.headers.get("location")
         if (res.status >= 300 && res.status < 400 && location) {
           await res.body?.cancel().catch(() => {})
-          url = new URL(location, url).toString()
+          url = withoutHash(new URL(location, url).toString())
           continue
         }
         const textual = TEXT_TYPE.test(res.headers.get("content-type") ?? "")

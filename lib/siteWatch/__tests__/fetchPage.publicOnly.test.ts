@@ -41,7 +41,7 @@ test("host text forms of private addresses are refused", () => {
 })
 
 test("isPrivateIp covers v4 and v6 private, reserved and mapped answers", () => {
-  for (const ip of ["127.0.0.1", "10.0.0.1", "172.31.0.1", "192.168.1.1", "169.254.169.254", "100.64.1.1", "0.0.0.0", "::1", "::", "fe80::1", "fc00::1", "::ffff:10.0.0.1", "64:ff9b::a00:1"]) {
+  for (const ip of ["127.0.0.1", "10.0.0.1", "172.31.0.1", "192.168.1.1", "169.254.169.254", "100.64.1.1", "0.0.0.0", "::1", "::", "fe80::1", "fc00::1", "::ffff:10.0.0.1", "64:ff9b::a00:1", "::a9fe:a9fe", "::a00:1", "2002:a00:1::1", "2001:db8::1", "fec0::1", "192.0.2.1", "198.51.100.7", "203.0.113.5"]) {
     assert.equal(isPrivateIp(ip), true, ip)
   }
   for (const ip of ["8.8.8.8", "93.184.216.34", "2606:4700::1111", "172.32.0.1", "100.128.0.1"]) {
@@ -102,4 +102,38 @@ test("a name that does not resolve is refused", async () => {
   }
   const res = await makeFetchUrl({ fetch: f, lookup })("https://gone.test/")
   assert.deepEqual(res, { ok: false, error: "ENOTFOUND" })
+})
+
+test("finalUrl is the normalised URL fetch reports: encoded, no fragment, origin with a slash", async () => {
+  const { f, asked } = fakeFetch({
+    "https://site.test/": redirect("/%C3%BCber%20a#frag"),
+    "https://site.test/%C3%BCber%20a": page("x"),
+  })
+  const res = await makeFetchUrl({ fetch: f, lookup: publicDns })("https://SITE.test#top")
+  assert.equal(res.ok, true)
+  if (res.ok) assert.equal(res.finalUrl, "https://site.test/%C3%BCber%20a")
+  assert.deepEqual(asked, ["https://site.test/", "https://site.test/%C3%BCber%20a"])
+  const plain = await makeFetchUrl({ fetch: fakeFetch({ "https://site.test/%C3%BCber%20a": page("y") }).f, lookup: publicDns })("https://site.test/über a")
+  assert.equal(plain.ok && plain.finalUrl, "https://site.test/%C3%BCber%20a")
+})
+
+test("one 30 second budget covers the lookups and every hop", async () => {
+  const signals: AbortSignal[] = []
+  const f = (async (input: string | URL, init?: RequestInit) => {
+    signals.push(init!.signal!)
+    return String(input) === "https://a.test/" ? redirect("https://b.test/")() : page("ok")()
+  }) as typeof fetch
+  const res = await makeFetchUrl({ fetch: f, lookup: publicDns })("https://a.test/")
+  assert.equal(res.ok, true)
+  assert.equal(signals.length, 2)
+  assert.equal(signals[0], signals[1], "the hops share one signal")
+})
+
+test("a lookup that never answers ends with the fetch budget", async () => {
+  const { f } = fakeFetch({})
+  const never: LookupAll = () => new Promise(() => {})
+  const keepAlive = setTimeout(() => {}, 5_000) // AbortSignal.timeout does not hold the event loop open
+  const res = await makeFetchUrl({ fetch: f, lookup: never, timeoutMs: 50 })("https://slow.test/")
+  clearTimeout(keepAlive)
+  assert.deepEqual(res, { ok: false, error: "timed out after 30s" })
 })
