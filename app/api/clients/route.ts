@@ -7,6 +7,7 @@ import { isFeatureOn } from "@/lib/features/server"
 import { listClientFeeRateChanges } from "@/lib/data/clientFeeRates"
 import { CLIENT_FEE_RATE_CHANGES_KEY } from "@/lib/finance/clientFeeChannels"
 import {
+  INVALID_MBA_IDENTIFIER,
   createClientPostgresFirst,
 } from "@/lib/data/writeClients"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
@@ -59,6 +60,12 @@ async function handlePOST(req: NextRequest) {
       const details = message.replace(/^Missing required fields:\s*/, "").split(", ")
       return NextResponse.json(
         { error: "Missing required fields", details },
+        { status: 400 }
+      )
+    }
+    if (message.startsWith(INVALID_MBA_IDENTIFIER)) {
+      return NextResponse.json(
+        { error: message },
         { status: 400 }
       )
     }

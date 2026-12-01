@@ -57,7 +57,7 @@ if (!skip) {
   await mock.module!("@/lib/features/server", { namedExports: { isFeatureOn: isFeatureOnMock } })
   await mock.module!("@/lib/clients/fetchClientById", { namedExports: { fetchClientById: fetchClientByIdMock } })
   await mock.module!("@/lib/data/writeClients", {
-    namedExports: { createClientPostgresFirst: async () => ({}) },
+    namedExports: { createClientPostgresFirst: async () => ({}), INVALID_MBA_IDENTIFIER: "Invalid MBA identifier" },
   })
   await mock.module!("@/lib/cache/clientsCache", { namedExports: { getCachedClientsList: cachedListMock } })
   await mock.module!("@/lib/data/clientFeeRates", {

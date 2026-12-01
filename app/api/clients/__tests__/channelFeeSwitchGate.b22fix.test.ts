@@ -68,7 +68,10 @@ const getDbMock = () => ({
       from() {
         return {
           where() {
-            return { limit: async () => [{ id: 58 }] }
+            // awaited directly: the client code check (D3) reads every code in use
+            return Object.assign(Promise.resolve([{ id: 58, mbaidentifier: "HUMFOR" }]), {
+              limit: async () => [{ id: 58 }],
+            })
           },
         }
       },
@@ -180,4 +183,19 @@ test("a failed switch read is off: the 12 are dropped, the rest saves", { skip }
   assert.equal(w?.values.feesearch, 15)
   assert.equal("feeooh" in (w?.values ?? {}), false)
   switchThrows = false
+})
+
+test("D3: a new or changed client code that breaks the rule is a 400 and writes nothing", { skip }, async () => {
+  setSwitch(false)
+  writes.length = 0
+  const created = await listRoute!.POST(req("POST", "http://localhost/api/clients", { clientname_input: "New Co", mbaidentifier: "New Co1" }))
+  assert.equal(created.status, 400)
+  assert.match(String((await created.json()).error), /3 to 8 lower case letters/)
+  const changed = await idRoute!.PUT(req("PUT", "http://localhost/api/clients/58", { ...BASE_EDIT, mbaidentifier: "hum4" }), {
+    params: Promise.resolve({ id: "58" }),
+  })
+  assert.equal(changed.status, 400)
+  assert.equal(writes.length, 0)
+  // the existing upper case code, unchanged, still saves
+  await put(BASE_EDIT)
 })

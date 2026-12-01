@@ -14,6 +14,7 @@ import * as z from "zod"
 
 import { ABN_FORMAT_MESSAGE, isAbnBlankOrElevenDigits, normalizeAbn } from "./abn"
 import { DEFAULT_CLIENT_BRAND_COLOUR } from "./brandColour"
+import { MBA_IDENTIFIER_RE, MBA_IDENTIFIER_RULE_MESSAGE } from "./mbaIdentifierRule"
 import {
   LEGACY_FEE_FORM_FIELDS,
   LEGACY_PLATFORM_ID_FIELDS,
@@ -49,7 +50,15 @@ export const clientAddSchema = clientEditSchema
     tiktok_url: true,
     client_brain: true,
   })
-  .extend({ abn: addAbn })
+  .extend({
+    abn: addAbn,
+    // D3: a new client code is 3 to 8 lower case letters (the server also checks clashes).
+    mbaidentifier: z
+      .string()
+      .trim()
+      .min(1, "MBA Identifier is required")
+      .refine((v) => v === "" || MBA_IDENTIFIER_RE.test(v), MBA_IDENTIFIER_RULE_MESSAGE),
+  })
 
 export type ClientAddFormInput = z.input<typeof clientAddSchema>
 export type ClientAddFormValues = z.output<typeof clientAddSchema>

@@ -174,7 +174,7 @@ describe.each<FormKind>(["add", "edit"])("%s client form: brand colour box (C-17
       // The two required boxes, so a save goes through.
       for (const [name, text] of [
         ["clientname_input", "Humanforce"],
-        ["mbaidentifier", "HUMFOR"],
+        ["mbaidentifier", "humfor"], // a new code is lower case letters (D3)
       ] as const) {
         const input = box(name)
         focus(input)

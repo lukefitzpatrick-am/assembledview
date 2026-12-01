@@ -59,7 +59,7 @@ if (typeof mock.module === "function") {
     namedExports: { fetchXanoClientRowByUrlSlug: fetchRowBySlugMock },
   })
   await mock.module("@/lib/data/writeClients", {
-    namedExports: { updateClientPostgresFirst: updateClientMock },
+    namedExports: { updateClientPostgresFirst: updateClientMock, INVALID_MBA_IDENTIFIER: "Invalid MBA identifier" },
   })
 }
 

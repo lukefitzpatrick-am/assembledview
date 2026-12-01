@@ -1,7 +1,17 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireRole } from "@/lib/requireRole"
-import { updateClientPostgresFirst } from "@/lib/data/writeClients"
+import { INVALID_MBA_IDENTIFIER, updateClientPostgresFirst } from "@/lib/data/writeClients"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+
+/** D3: a refused new client code is a 400 with the reason, not a 500. */
+function invalidIdentifierResponse(error: unknown): NextResponse | null {
+  const message = error instanceof Error ? error.message : ""
+  if (!message.startsWith(INVALID_MBA_IDENTIFIER)) return null
+  return NextResponse.json(
+    { error: message },
+    { status: 400 }
+  )
+}
 
 async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -16,6 +26,8 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
     }
     return NextResponse.json(result.row)
   } catch (error) {
+    const invalid = invalidIdentifierResponse(error)
+    if (invalid) return invalid
     console.error("Failed to update client:", error)
     return NextResponse.json({ error: "Failed to update client" }, { status: 500 })
   }
@@ -34,6 +46,8 @@ async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id:
     }
     return NextResponse.json(result.row)
   } catch (error) {
+    const invalid = invalidIdentifierResponse(error)
+    if (invalid) return invalid
     console.error("Failed to patch client:", error)
     return NextResponse.json({ error: "Failed to patch client" }, { status: 500 })
   }

@@ -7,6 +7,7 @@ import "server-only"
 import { eq, sql } from "drizzle-orm"
 import { getDb, schema } from "@/db"
 import { invalidateClientsCache } from "@/lib/cache/clientsCache"
+import { newMbaIdentifierProblem } from "@/lib/clients/mbaIdentifierRule"
 import { slugifyClientNameForUrl } from "@/lib/clients/slug"
 import { invalidateCachedClients } from "@/lib/finance/xanoReferenceCache"
 import { mapClientRowFromPostgres } from "@/lib/data/readClients"
@@ -209,6 +210,25 @@ export async function syncClientsIdSequence(): Promise<void> {
   `)
 }
 
+/** Message prefix the client routes turn into a 400. */
+export const INVALID_MBA_IDENTIFIER = "Invalid MBA identifier"
+
+/**
+ * D3 / C-452: a new client code (on create, or a changed code on update) must pass
+ * newMbaIdentifierProblem. An unchanged existing code is never checked.
+ */
+async function assertNewMbaIdentifier(raw: unknown, currentId: number | null): Promise<void> {
+  const id = String(raw ?? "").trim()
+  const rows = await getDb()
+    .select({ id: schema.clients.id, mbaidentifier: schema.clients.mbaidentifier })
+    .from(schema.clients)
+    .where(sql`mbaidentifier IS NOT NULL AND btrim(mbaidentifier) <> ''`)
+  const current = rows.find((r) => Number(r.id) === currentId)
+  if (current && String(current.mbaidentifier ?? "").trim().toLowerCase() === id.toLowerCase()) return
+  const problem = newMbaIdentifierProblem(id, rows.map((r) => r.mbaidentifier))
+  if (problem) throw new Error(`${INVALID_MBA_IDENTIFIER}: ${problem}`)
+}
+
 export type ClientWriteResult = {
   row: Record<string, unknown>
 }
@@ -220,6 +240,7 @@ export async function createClientPostgresFirst(
     requireIdentity: true,
     channelFees: await channelClientFeesOnForWrite(body),
   })
+  await assertNewMbaIdentifier(snake.mbaidentifier, null)
   // Persist dashboard slug on create (unique index). Rename path preserves slug —
   // see updateClientPostgresFirst (does not auto-refresh from mp_client_name).
   if (!snake.slug) {
@@ -282,6 +303,8 @@ export async function updateClientPostgresFirst(
       row: mapClientRowFromPostgres(existing as Record<string, unknown>),
     }
   }
+
+  if (snake.mbaidentifier !== undefined) await assertNewMbaIdentifier(snake.mbaidentifier, numericId)
 
   const db = getDb()
   const [updated] = await db
