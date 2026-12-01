@@ -128,6 +128,25 @@ describe("Q9: the shared helpers", () => {
     assert.equal(reduceRowKpiStatus([{ status: "on-track" }, { status: "no-target" }]), "kpi-on-track")
   })
 
+  it("C-160: a non-finite target is unset on every channel, not off target", () => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      assert.equal(resolveRatioTarget(bad), null)
+      assert.equal(resolveDollarTarget(bad), null)
+    }
+    const t = targets({ ctr: Number.NaN, conversionRate: Number.NaN })
+    const [ctr] = buildKpiComparisons(searchRow(t))
+    assert.equal(ctr!.status, "no-target")
+    assert.equal(ctr!.variancePercent, null)
+    assert.equal(computeRowKpiStatus(searchRow(t)), "kpi-pending")
+    assert.equal(computeProgrammaticRowKpiStatus(programmaticRow(t)), "kpi-pending")
+    assert.equal(computeSocialRowKpiStatus(socialRow(t)), "kpi-pending")
+    // A NaN CTR target no longer drags a real conversion target to "mixed".
+    const mixed = targets({ ctr: Number.NaN, conversionRate: 0.02 })
+    assert.equal(computeRowKpiStatus(searchRow(mixed)), "kpi-on-track")
+    assert.equal(computeProgrammaticRowKpiStatus(programmaticRow(mixed)), "kpi-on-track")
+    assert.equal(computeSocialRowKpiStatus(socialRow(mixed)), "kpi-on-track")
+  })
+
   it("Programmatic and Social import the helpers instead of copying them", () => {
     for (const rel of [
       "lib/pacing/programmatic/computeProgrammaticKpiStatus.ts",

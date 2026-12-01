@@ -49,9 +49,14 @@ export const KPI_TOLERANCE = PACING_STATUS_THRESHOLDS.kpiTolerance;
  * passed a 0 target through as a real target, so `actual >= 0` read "on track".
  */
 
-/** campaign_kpi exports use 0 for "not set": treat 0 like null for every metric. */
+/**
+ * campaign_kpi exports use 0 for "not set": treat 0 like null for every metric.
+ * A non-finite target (NaN, Infinity) is unset too (C-160), never a benchmark.
+ */
 export function unsetAsNull(value: number | null | undefined): number | null {
-  return value === null || value === undefined || value === 0 ? null : value;
+  return value === null || value === undefined || value === 0 || !Number.isFinite(value)
+    ? null
+    : value;
 }
 
 /** Ratio target (ctr, conversion rate, vtr): unset (null or 0) → null, else decimal. */
