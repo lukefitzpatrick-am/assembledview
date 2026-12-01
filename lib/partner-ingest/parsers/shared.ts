@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs"
 import JSZip from "jszip"
+import { assertXlsxWithin, readZipEntryCapped, XLSX_LIMITS } from "@/lib/security/zipLimits"
 
 import type { PartnerRawLine } from "../types"
 
@@ -139,6 +140,7 @@ function rowCells(row: ExcelJS.Row, width: number): unknown[] {
 }
 
 async function matrixFromXlsx(buffer: Buffer): Promise<unknown[][]> {
+  await assertXlsxWithin(buffer)
   const wb = new ExcelJS.Workbook()
   await wb.xlsx.load(buffer as unknown as ExcelJS.Buffer)
   const ws = wb.worksheets[0]
@@ -196,7 +198,7 @@ async function matrixFromBuffer(buffer: Buffer, filename: string): Promise<unkno
         /\.(xlsx|csv)$/i.test(n)
     )
     if (!inner) throw new Error("zip has no .xlsx or .csv attachment")
-    const nested = await zip.files[inner]!.async("nodebuffer")
+    const nested = await readZipEntryCapped(zip.files[inner]!, XLSX_LIMITS.maxEntryBytes)
     return matrixFromBuffer(Buffer.from(nested), inner)
   }
   if (lower.endsWith(".csv")) {

@@ -5,6 +5,7 @@ import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { isCreativeBlobForMba } from "@/lib/creative/blobOwnership"
 import { getById, XanoCreativeAssetError } from "@/lib/creative/xanoCreativeAssets"
+import { readZipEntryCapped, ZipLimitError } from "@/lib/security/zipLimits"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -205,9 +206,14 @@ export async function GET(
       return previewJson({ error: "Entry not found" }, 404)
     }
 
-    const entryData = await entry.async("uint8array")
-    if (entryData.byteLength > MAX_ENTRY_BYTES) {
-      return previewJson({ error: "Entry exceeds maximum size" }, 413)
+    // L11: count the inflated bytes; the sizes the zip declares can lie.
+    let entryData: Uint8Array
+    try {
+      entryData = await readZipEntryCapped(entry, MAX_ENTRY_BYTES)
+    } catch (error) {
+      if (error instanceof ZipLimitError) return previewJson({ error: "Entry exceeds maximum size" }, 413)
+      console.error("GET /api/creative-assets/[id]/preview: entry read failed", error)
+      return previewJson({ error: "Invalid zip archive" }, 400)
     }
 
     return new NextResponse(Buffer.from(entryData), {
