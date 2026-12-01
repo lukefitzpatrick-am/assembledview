@@ -380,7 +380,7 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
       assert.deepEqual(await openDelivery(), [
         "No plan|Campaign: bic-generic-prospecting|ops@am.test|/pacing/admin/relabels?tab=unmapped",
         "pgaa001|Campaign: Brand AU|fin@am.test|/pacing/admin/relabels?tab=unmapped&mba=pgaa001",
-        "pgaa001|pgaa001sm1|fin@am.test|/pacing/admin/relabels?tab=unmapped&mba=pgaa001",
+        "pgaa001|pgaa001sm1|fin@am.test|/pacing/admin/relabels?mba=pgaa001&line=pgaa001sm1&channel=Social+-+Meta&entity=1",
       ])
       const noPlan = (await listOpenDataQualityItems(db)).find((i) => i.mbaNumber === "No plan")!
       assert.match(noPlan.message, /Generic one.*Generic two/)
@@ -429,13 +429,12 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
     assert.deepEqual(await openDelivery(), before)
   })
 
-  it("unmatched delivery: switch off reads no warehouse, writes no item, and the result is as before", async () => {
+  it("unmatched delivery: UX2 D4 A, the queue feeds Data quality even with unmatched_delivery_queue off", async () => {
     both(false)
     await plan(client, "pgaa001", 1, null, [{ id: "pgaa001sm1", publisher: "Meta" }])
     const w = warehouse(ROWS)
     const result = await runDataQualitySweep(null, db, w.query)
-    assert.deepEqual(Object.keys(result!).sort(), ["publish", "relabelDrift"])
-    assert.deepEqual(w.calls, [])
-    assert.deepEqual(await openDelivery(), [])
+    assert.deepEqual(w.calls, ["unmapped_delivery", "unmapped_delivery_lookup"])
+    assert.equal(result!.unmatchedDelivery!.written, 3)
   })
 })

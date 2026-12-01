@@ -11,7 +11,7 @@
  *   way. The queue is the list to clear before it goes on.
  * - Relabel drift: an applied relabel whose label map row is missing or points
  *   elsewhere. Legacy map rows (no relabel) are not problems and write nothing.
- * - Unmatched delivery (S5b, C-387; also needs `unmatched_delivery_queue`):
+ * - Unmatched delivery (S5b, C-387; UX2 D4 A: no longer needs `unmatched_delivery_queue`):
  *   the Relabels > Unmapped queue read (30 days of the three pacing facts),
  *   one item per plan and line where the suggestion names them, else per
  *   campaign. The plan's owner owns it; with no plan, the ops list (Luke).
@@ -33,7 +33,6 @@ import { getOpsEmailRecipients } from "@/lib/email/sendHtmlEmail"
 import { isFeatureOn } from "@/lib/features/server"
 import { publishPlanFromRows, type VersionLineRow } from "@/lib/mediaplan/publishValidation.server"
 import { validatePlanForPublish } from "@/lib/mediaplan/publishValidation"
-import { formatMoney } from "@/lib/format/money"
 import { getUnmappedDelivery, type UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
 import type { UnmappedPlacementQueryFn } from "@/lib/pacing/admin/unmappedPlacements"
 import type { RelabelDriftFinding } from "@/lib/pacing/relabel/drift"
@@ -42,6 +41,7 @@ import { querySnowflake } from "@/lib/snowflake/query"
 import { rowsOf } from "@/lib/xero/dbRows"
 
 import { recordFindings, type DataQualityFinding, type RecordResult } from "./items.server"
+import { unmatchedDeliveryFindings } from "./unmatchedFindings"
 import { PUBLISH_RULES, type DataQualityRuleKey } from "./rules"
 
 type Exec = Pick<Db, "execute">
@@ -125,46 +125,6 @@ function relabelDriftFindings(drift: readonly RelabelDriftFinding[]): DataQualit
   return [...byKey.values()]
 }
 
-/** The plan column of an unmatched delivery item whose suggestion names no plan. */
-const NO_PLAN = "No plan"
-
-/**
- * S5b: one finding per plan and line where the queue's suggestion names them
- * (a client stem from a campaign prefix is not a plan), else per campaign.
- * Entities that share a key share an item, messages joined.
- */
-function unmatchedDeliveryFindings(
-  rows: readonly UnmappedDeliveryRow[],
-  noPlanOwner: string | null,
-  testClientMbas: ReadonlySet<string>,
-): DataQualityFinding[] {
-  const byKey = new Map<string, DataQualityFinding>()
-  for (const row of rows) {
-    const plan = row.suggestion.kind === "rename" ? null : row.suggestion.mba
-    if (plan && testClientMbas.has(plan.toLowerCase())) continue // as the publish source skips them
-    const campaign = row.campaignName.trim() || `${row.channel} ${row.platformEntityId}`
-    const lineItemId = (plan && row.suggestion.lineItemId) || `Campaign: ${campaign}`.slice(0, 200)
-    const mbaNumber = plan ?? NO_PLAN
-    const message = `${row.channel} ${row.name} (${row.platformEntityId}): ${formatMoney(row.spend)} from ${row.firstDate} to ${row.lastDate} on no plan line. ${row.suggestion.action}`
-    const key = `${mbaNumber}|${lineItemId}`
-    const found = byKey.get(key)
-    if (found) {
-      found.message = `${found.message} ${message}`.slice(0, 2000)
-      continue
-    }
-    byKey.set(key, {
-      ruleKey: "delivery.unmatched",
-      mbaNumber,
-      lineItemId,
-      message: message.slice(0, 2000),
-      fixLabel: "Open the unmatched queue",
-      fixHref: relabelsHref({ tab: "unmapped", mba: plan }),
-      ...(plan ? {} : { ownerEmail: noPlanOwner }),
-    })
-  }
-  return [...byKey.values()]
-}
-
 /** S5b: MBAs of test and internal clients' plans, lower case. */
 async function testClientMbas(db: Exec): Promise<Set<string>> {
   const rows = rowsOf<{ mba: string }>(
@@ -183,9 +143,13 @@ const UNMATCHED_READ_DEADLINE_MS = 60_000
 const liveQuery: UnmappedPlacementQueryFn = (sqlText, binds, options) =>
   querySnowflake<Record<string, unknown>>(sqlText, binds, { ...options, timeoutMs: UNMATCHED_READ_DEADLINE_MS })
 
-/** S5b: the queue's rows, or null when `unmatched_delivery_queue` is off, the read fails or passes the deadline. */
+/**
+ * S5b: the queue's rows, or null when the read fails or passes the deadline.
+ * UX2 (D4 A, Luke 30 Nov 2026): Data quality is the one inbox, so the sweep
+ * reads the queue whenever `data_quality_queue` is on; `unmatched_delivery_queue`
+ * keeps only the Relabels age column, the supplier note and the digest section.
+ */
 async function readUnmatchedDelivery(query: UnmappedPlacementQueryFn, deadlineMs: number): Promise<UnmappedDeliveryRow[] | null> {
-  if (!(await isFeatureOn("unmatched_delivery_queue"))) return null
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const deadline = new Promise<never>((_, reject) => {
@@ -203,7 +167,7 @@ async function readUnmatchedDelivery(query: UnmappedPlacementQueryFn, deadlineMs
 export type SweepResult = {
   publish: RecordResult | null
   relabelDrift: RecordResult | null
-  /** S5b: absent when `unmatched_delivery_queue` is off or the queue read failed. */
+  /** S5b: absent when the queue read failed. */
   unmatchedDelivery?: RecordResult
 }
 
