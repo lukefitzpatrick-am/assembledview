@@ -109,3 +109,17 @@ test("adjust_line_items requires currentLineItems", async () => {
   assert.equal(denied.isError, true)
   assert.match(denied.content, /No current line items/)
 })
+
+test("L10: an apply in the same run as its preview is refused; a later run applies", async () => {
+  const input = { channel: "ooh", ops: [{ type: "setField", field: "market", value: "National" }] }
+  const run1 = ctx({ currentLineItems: { ooh: items } })
+  await adjustLineItemsTool.execute({ ...input, confirm: false }, run1)
+  const same = await adjustLineItemsTool.execute({ ...input, confirm: true }, run1)
+  assert.equal(same.isError, true)
+  assert.match(same.content, /next message/)
+  assert.equal(run1.capturedLineItemsLoad, null)
+  const run2 = ctx({ currentLineItems: { ooh: items } })
+  const later = await adjustLineItemsTool.execute({ ...input, confirm: true }, run2)
+  assert.equal(later.isError, false)
+  assert.ok(run2.capturedLineItemsLoad)
+})

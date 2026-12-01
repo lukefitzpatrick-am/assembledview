@@ -1,3 +1,4 @@
+import { sameRunApplyRefusal } from "./sameRunPreview"
 import type AvaTool from "./types"
 import { executeIngestAccept } from "@/lib/mediaplans/ingest/executeIngestAccept"
 import { getIngestStage } from "@/lib/mediaplans/ingest/ingestStageStore.server"
@@ -31,6 +32,8 @@ export const acceptIngestProposalTool: AvaTool = {
         isError: true,
       }
     }
+    const sameRun = sameRunApplyRefusal(context, "ingest")
+    if (sameRun) return { content: sameRun, isError: true }
     const body = input as Record<string, unknown>
     const mbaFromInput =
       typeof body.mbaNumber === "string" ? body.mbaNumber.trim() : ""

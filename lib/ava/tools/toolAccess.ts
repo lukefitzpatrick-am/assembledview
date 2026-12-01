@@ -62,7 +62,10 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   load_skill: { access: "read" },
   // Builds a deck and persists commentary into campaign_insights.
   generate_performance_report: { access: "write" },
-  get_client_brain: { access: "read" },
+  // Brain notes are free text staff and clients wrote (security M3, Luke Q72): reading them locks saving
+  // and editing for the rest of the chat, save_client_brain included. Q82 may exempt a brain save made
+  // through a card the person presses; until then the brain skill's read-then-save flow is blocked.
+  get_client_brain: { access: "read", taints: true },
   save_client_brain: { access: "write" },
   get_client_insights: { access: "read" },
   get_campaign_insights: { access: "read" },

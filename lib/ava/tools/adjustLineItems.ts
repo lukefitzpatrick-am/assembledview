@@ -1,3 +1,4 @@
+import { markPreviewed, sameRunApplyRefusal } from "./sameRunPreview"
 import type AvaTool from "./types"
 import {
   applyAdjustLineItemOps,
@@ -117,6 +118,7 @@ export const adjustLineItemsTool: AvaTool = {
 
     const confirm = body.confirm === true
     if (!confirm) {
+      markPreviewed(context, "lines")
       return {
         content: [
           "Preview (not applied yet):",
@@ -127,6 +129,8 @@ export const adjustLineItemsTool: AvaTool = {
       }
     }
 
+    const sameRun = sameRunApplyRefusal(context, "lines")
+    if (sameRun) return { content: sameRun, isError: true }
     const replace = body.replace !== false
     context.capturedLineItemsLoad = {
       channel,

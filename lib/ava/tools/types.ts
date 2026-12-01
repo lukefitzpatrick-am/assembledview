@@ -77,6 +77,8 @@ export type AvaToolContext = {
   capturedActionProposal?: AvaActionProposal | null;
   /** Side-channel: R7 plan outline for the chat card (create page; never model-facing). */
   capturedPlanOutline?: AvaPlanOutline | null;
+  /** Previews shown in this run (sameRunPreview.ts): their applies wait for the person's next message. */
+  previewsThisRun?: Set<import("./sameRunPreview").AvaPreviewKind>;
 };
 
 /** R7: the outline card. The person's Fill form press sets the create form; nothing is saved. */

@@ -1,3 +1,4 @@
+import { sameRunApplyRefusal } from "./sameRunPreview"
 import type AvaTool from "./types"
 import {
   INGEST_CHANNEL_LABEL,
@@ -100,6 +101,8 @@ export const loadIngestIntoFormTool: AvaTool = {
         isError: true,
       }
     }
+    const sameRun = sameRunApplyRefusal(context, "ingest")
+    if (sameRun) return { content: sameRun, isError: true }
 
     const stageId = context.pendingIngest?.stageId?.trim()
     if (!stageId) {

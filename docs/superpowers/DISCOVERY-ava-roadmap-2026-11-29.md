@@ -85,7 +85,7 @@ AVA never: publishes a plan; sends to accounts; approves or un-approves a billin
 
 - Tasks: AVA creates Codex tasks only through Codex's `createTask` with source `ava`, after a person confirms, and links them through `codex_links` (0127: `from_kind`, `from_id`, `to_kind` in client, mba, line, billing, note, task, m365_mail, m365_message, m365_file, `to_ref`, `label`, `created_by` from the session). The chat turn and the confirmer go in `ava_action_log`. No AVA task or link tables.
 - Microsoft 365: one server-only Graph token service owned by Codex (`codex_m365_connections`, 0128), per-user delegated tokens from the server session, never for another person. Codex owns the read scopes. AVA's only extra ask is Mail.ReadWrite for drafts; the person sends from Outlook, so no Mail.Send.
-- Numbers: AVA's KNOWN-ISSUES block is C-480 to C-499; AVA migrations are 0130 to 0132.
+- Numbers: AVA's KNOWN-ISSUES block is C-502 to C-509 (renumbered: C-480 to C-499 clashed with the naming pack); AVA migrations are 0130 to 0132.
 
 ## Gates for Luke
 
