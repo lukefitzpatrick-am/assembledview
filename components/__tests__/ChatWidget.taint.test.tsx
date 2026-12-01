@@ -227,12 +227,22 @@ describe("AVA taint marker round trip", () => {
       clearAssistantContext()
     })
 
-    it("a clean reply still runs the legacy action JSON (control)", async () => {
+    const LOAD = { channel: "radio", items: [{ network: "x" }] }
+
+    it("a clean reply still drives the page bridge (control)", async () => {
+      replies.push({ replyText: "Loaded.", lineItemsLoad: LOAD })
+      render("/mediaplans/mba/abc001/edit")
+      open()
+      await send("Load the radio lines")
+      expect(setLineItems).toHaveBeenCalledTimes(1)
+    })
+
+    it("a clean reply's action JSON never runs: replies do not name page actions (M4)", async () => {
       replies.push({ replyText: ACTION_JSON })
       render("/mediaplans/mba/abc001/edit")
       open()
       await send("Set the budget")
-      expect(setField).toHaveBeenCalledTimes(1)
+      expect(setField).not.toHaveBeenCalled()
     })
 
     it("C-504: clean lines wait for the card's Load press, and load once", async () => {
@@ -316,13 +326,13 @@ describe("AVA taint marker round trip", () => {
 
     it("a new conversation after leaving /tasks drives the page again", async () => {
       replies.push({ replyText: "Read the thread.", meta: { tainted: true, taintMarker: "t1.abc.def" } })
-      replies.push({ replyText: ACTION_JSON })
+      replies.push({ replyText: "Loaded.", lineItemsLoad: LOAD })
       render("/tasks")
       open()
       await send("Summarise the email")
       render("/mediaplans/mba/abc001/edit")
-      await send("Set the budget")
-      expect(setField).toHaveBeenCalledTimes(1)
+      await send("Load the radio lines")
+      expect(setLineItems).toHaveBeenCalledTimes(1)
     })
   })
 })
