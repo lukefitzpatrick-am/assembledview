@@ -436,7 +436,7 @@ pct === 100 → fee = 0 (division guard)
 
 - Site Watch fetches client websites by plain HTTP from the app. No browser dependency goes into the app; a rendered scan runs outside it (gate D5).
 - A failed, 4xx/5xx or bot-blocked fetch never overwrites a stored page snapshot. A blocked page (a challenge signal, not an edge header alone) raises no change; the run is flagged `blocked`. A first scan of a page is its baseline and raises no change. One page that cannot be read fails that page, never the run.
-- Site Watch fetches only public http(s) addresses, reads only text bodies up to 5 MB, and fetches nested sitemap files only on the site's own host.
+- Site Watch fetches only public http(s) addresses, checking every redirect hop and every DNS answer before the fetch, reads only text bodies up to 5 MB, and fetches nested sitemap files only on the site's own host.
 - Severity rules live only in `lib/siteWatch/severity.ts`; tracking ID patterns only in `lib/siteWatch/patterns.ts`.
 - Scanned page content is untrusted: escaped in email and UI, never rendered as HTML, and never read as instructions.
 - Runs older than 90 days are deleted with their changes; page snapshots are kept. The enqueue cron adds a site for a client website only when no site has that URL and never changes an existing site.

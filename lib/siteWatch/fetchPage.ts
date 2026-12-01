@@ -1,3 +1,5 @@
+import { lookup as dnsLookup } from "node:dns/promises"
+
 /** Plain HTTP fetch for Site Watch (brief 5.2): browser-like agent, 30 second timeout, no browser. */
 const SITE_WATCH_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 AssembledSiteWatch/1.0"
@@ -13,24 +15,64 @@ export type Fetched =
 
 export type FetchUrl = (url: string) => Promise<Fetched>
 
+/** Every address a host name resolves to (dns.lookup with all: true). */
+export type LookupAll = (host: string) => Promise<{ address: string; family: number }[]>
+
+/** Redirects are followed by hand so each hop is checked before it is fetched. */
+const MAX_HOPS = 5
+
+function v4Private(ip: string): boolean {
+  const p = ip.split(".").map(Number)
+  if (p.length !== 4 || p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true
+  const [a, b] = p
+  return (
+    a === 0 || a === 10 || a === 127 || a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) || // CGNAT
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 192 && b === 0 && p[2] === 0) ||
+    (a === 198 && (b === 18 || b === 19))
+  )
+}
+
+/** True for loopback, private, link-local, CGNAT, reserved and multicast addresses, v4 or v6 (mapped forms included). */
+export function isPrivateIp(ip: string): boolean {
+  const h = ip.replace(/^\[|\]$/g, "").toLowerCase()
+  if (!h.includes(":")) return v4Private(h)
+  const mapped = h.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
+  if (mapped) return v4Private(mapped[1])
+  // ::, ::1, IPv4-mapped/translated (hex form), unique local, link-local, multicast, NAT64, site-local
+  return /^(::1?$|::ffff:|64:ff9b:|f[cd]|fe[89ab]|ff|fec|::\d)/.test(h) || h.startsWith("0:")
+}
+
 /**
  * Refuses loopback, private and link-local destinations written as a host
- * name or literal IP. shortcut: a public name that resolves to a private IP
- * is not caught; upgrade to a DNS check if sites stop being a hand list.
+ * name or literal IP. A public name that resolves privately is caught by the
+ * DNS check in `makeFetchUrl`.
  */
 export function isPublicUrl(url: string): boolean {
   let host: string
   try {
     const u = new URL(url)
     if (u.protocol !== "http:" && u.protocol !== "https:") return false
-    host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase()
+    host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase().replace(/\.$/, "")
   } catch {
     return false
   }
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal") || (!host.includes(".") && !host.includes(":"))) return false
-  if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return false
-  if (host.includes(":") && /^(::1?$|f[cd]|fe80:|::ffff:)/.test(host)) return false
+  if (host.includes(":") || /^\d+\.\d+\.\d+\.\d+$/.test(host)) return !isPrivateIp(host)
   return true
+}
+
+/** The public checks for one hop: host text, then every DNS answer. Null when allowed, else the refusal. */
+async function refusal(url: string, lookup: LookupAll): Promise<string | null> {
+  if (!isPublicUrl(url)) return "refused: not a public address"
+  const host = new URL(url).hostname.replace(/^\[|\]$/g, "")
+  if (host.includes(":") || /^\d+\.\d+\.\d+\.\d+$/.test(host)) return null
+  const answers = await lookup(host)
+  if (answers.length === 0 || answers.some((a) => isPrivateIp(a.address))) return "refused: not a public address"
+  return null
 }
 
 async function readCapped(res: Response): Promise<string> {
@@ -49,27 +91,47 @@ async function readCapped(res: Response): Promise<string> {
   return Buffer.concat(chunks).subarray(0, MAX_BODY_BYTES).toString("utf8").replace(/\0/g, "")
 }
 
-export const fetchUrl: FetchUrl = async (url) => {
-  if (!isPublicUrl(url)) return { ok: false, error: "refused: not a public address" }
-  try {
-    const res = await fetch(url, {
-      redirect: "follow",
-      signal: AbortSignal.timeout(30_000),
-      headers: { "user-agent": SITE_WATCH_USER_AGENT, "accept-language": "en-AU,en;q=0.9" },
-    })
-    const finalUrl = res.url || url
-    if (!isPublicUrl(finalUrl)) {
-      await res.body?.cancel().catch(() => {})
-      return { ok: false, error: "refused: redirected to a non-public address" }
+/**
+ * Site Watch fetch. Redirects are followed by hand (at most MAX_HOPS) and
+ * every hop is checked by host text and DNS before it is fetched. Residual:
+ * the fetch resolves the name again, so a name that changes its answer
+ * between the check and the connect (DNS rebinding) is not caught; the
+ * sites are an admin-kept list.
+ */
+export function makeFetchUrl(deps: { fetch: typeof fetch; lookup: LookupAll }): FetchUrl {
+  return async (startUrl) => {
+    let url = startUrl
+    try {
+      for (let hop = 0; hop <= MAX_HOPS; hop++) {
+        const refused = await refusal(url, deps.lookup)
+        if (refused) return { ok: false, error: hop === 0 ? refused : "refused: redirected to a non-public address" }
+        const res = await deps.fetch(url, {
+          redirect: "manual",
+          signal: AbortSignal.timeout(30_000),
+          headers: { "user-agent": SITE_WATCH_USER_AGENT, "accept-language": "en-AU,en;q=0.9" },
+        })
+        const location = res.headers.get("location")
+        if (res.status >= 300 && res.status < 400 && location) {
+          await res.body?.cancel().catch(() => {})
+          url = new URL(location, url).toString()
+          continue
+        }
+        const textual = TEXT_TYPE.test(res.headers.get("content-type") ?? "")
+        const body = textual ? await readCapped(res) : (await res.body?.cancel().catch(() => {}), "")
+        return { ok: true, status: res.status, finalUrl: url, headers: res.headers, body }
+      }
+      return { ok: false, error: `refused: more than ${MAX_HOPS} redirects` }
+    } catch (err) {
+      const e = err as Error & { code?: string; cause?: { code?: string } }
+      return { ok: false, error: (e.name === "TimeoutError" ? "timed out after 30s" : e.code ?? e.cause?.code ?? e.message).slice(0, 200) }
     }
-    const textual = TEXT_TYPE.test(res.headers.get("content-type") ?? "")
-    const body = textual ? await readCapped(res) : (await res.body?.cancel().catch(() => {}), "")
-    return { ok: true, status: res.status, finalUrl, headers: res.headers, body }
-  } catch (err) {
-    const e = err as Error & { cause?: { code?: string } }
-    return { ok: false, error: (e.name === "TimeoutError" ? "timed out after 30s" : e.cause?.code ?? e.message).slice(0, 200) }
   }
 }
+
+export const fetchUrl: FetchUrl = makeFetchUrl({
+  fetch: (input, init) => fetch(input, init),
+  lookup: (host) => dnsLookup(host, { all: true, verbatim: true }),
+})
 
 /** True for an HTML page (or a response with no content type). */
 export function isHtml(f: Fetched): boolean {
