@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { requireFinanceAdmin } from "@/lib/requireRole"
-import { MANUAL_LINK_LEARNED_FROM, upsertXeroContactLink } from "@/lib/xero/contactLinks"
+import { linkXeroContactByHand } from "@/lib/xero/contactLinks"
+import { sessionEditorName } from "@/lib/finance/writeFinanceAuditEdits"
 import {
   findClientForContactLink,
   loadUnlinkedXeroContacts,
@@ -22,6 +23,8 @@ function parseLinkBody(body: unknown): { xeroContactId: string; clientId: number
 async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
+  const editor = sessionEditorName(gate)
+  if (!editor) return NextResponse.json({ error: "no_editor" }, { status: 403 })
 
   let body: unknown
   try {
@@ -46,11 +49,7 @@ async function handlePOST(request: NextRequest) {
     )
   }
 
-  await upsertXeroContactLink({
-    xeroContactKey: parsed.xeroContactId,
-    clientId: parsed.clientId,
-    learnedFrom: MANUAL_LINK_LEARNED_FROM,
-  })
+  await linkXeroContactByHand({ xeroContactKey: parsed.xeroContactId, clientId: parsed.clientId }, editor)
 
   const { coverage } = await loadUnlinkedXeroContacts()
   return NextResponse.json({ coverage })

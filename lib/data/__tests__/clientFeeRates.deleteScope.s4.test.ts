@@ -17,13 +17,22 @@ const skip = mockModuleSkip()
 
 let captured: SQL | undefined
 let returned: Array<{ id: number }> = []
-const getDb = mock.fn(() => ({
+const edits: Array<Record<string, unknown>> = []
+const tx = {
   delete: () => ({
     where: (where: SQL) => {
       captured = where
       return { returning: async () => returned }
     },
   }),
+  insert: () => ({
+    values: async (values: Array<Record<string, unknown>>) => {
+      edits.push(...values)
+    },
+  }),
+}
+const getDb = mock.fn(() => ({
+  transaction: async <T>(fn: (t: typeof tx) => Promise<T>) => fn(tx),
 }))
 
 if (supportsMockModule()) {
@@ -35,17 +44,22 @@ const data = supportsMockModule() ? await import("../clientFeeRates") : null
 test("delete binds the change id AND the client id in its where clause", { skip }, async () => {
   assert.ok(data)
   returned = [{ id: 41 }]
-  assert.equal(await data.deleteClientFeeRateChange(58, 41), true)
+  assert.equal(await data.deleteClientFeeRateChange(58, 41, "luke@example.com"), true)
   assert.ok(captured)
   const q = new PgDialect().sqlToQuery(captured)
   assert.match(q.sql, /"client_fee_rates"\."id" = \$\d/)
   assert.match(q.sql, /"client_fee_rates"\."client_id" = \$\d/)
   assert.match(q.sql, / and /)
   assert.deepEqual([...q.params].sort(), [41, 58])
+  // L4: the deleted change is recorded with the editor.
+  assert.equal(edits.length, 1)
+  assert.equal(edits[0]?.fieldName, "client_fee_rate:58:41")
+  assert.equal(edits[0]?.editedByName, "luke@example.com")
+  assert.equal(edits[0]?.recordType, "client_fee_rate")
 })
 
 test("no row back (another client's change, or gone) is false", { skip }, async () => {
   assert.ok(data)
   returned = []
-  assert.equal(await data.deleteClientFeeRateChange(58, 99), false)
+  assert.equal(await data.deleteClientFeeRateChange(58, 99, "luke@example.com"), false)
 })

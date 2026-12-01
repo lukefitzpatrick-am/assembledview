@@ -36,7 +36,18 @@ const executeFinanceLockMock = mock.fn(
   }),
 )
 
+let recordFails = false
+const recordRunMock = mock.fn(async (_month: string | null, _editor: string) => {
+  if (recordFails) throw new Error("finance_edits insert failed")
+})
+
 if (supportsMockModule()) {
+  await mock.module!("@/lib/finance/writeFinanceAuditEdits", {
+    namedExports: {
+      recordFinancePeriodRun: recordRunMock,
+      sessionEditorName: (gate: { session?: { user?: { email?: string } } }) => gate.session?.user?.email ?? null,
+    },
+  })
   await mock.module!("@/lib/requireRole", {
     namedExports: { requireRole: requireRoleMock },
   })
@@ -123,3 +134,19 @@ for (const mode of ["shadow", "on"] as const) {
     assert.notEqual(args.force, true)
   })
 }
+
+test("L4: the run records who started it first; a failed record refuses the run", { skip }, async () => {
+  isFinancePeriodsEnabledMock.mock.mockImplementation(() => true)
+  executeFinanceRunMock.mock.resetCalls()
+  recordRunMock.mock.resetCalls()
+  const { postRun } = await loadRoutes()
+  assert.equal((await postRun(post("/api/admin/finance-periods/run", { periodMonth: "2026-07" }))).status, 200)
+  assert.deepEqual(recordRunMock.mock.calls[0]!.arguments, ["2026-07", "admin@assembledmedia.com.au"])
+  recordFails = true
+  executeFinanceRunMock.mock.resetCalls()
+  const res = await postRun(post("/api/admin/finance-periods/run", { periodMonth: "2026-07" }))
+  recordFails = false
+  assert.equal(res.status, 500)
+  assert.equal(executeFinanceRunMock.mock.calls.length, 0)
+})
+

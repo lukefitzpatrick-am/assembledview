@@ -5,6 +5,7 @@ import { isFinancePeriodsEnabled } from "@/lib/finance/periods/flag"
 import { executeFinanceRun } from "@/lib/finance/periods/orchestrate"
 import { resolveInjectedNow } from "@/lib/finance/periods/sydneyClock"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { recordFinancePeriodRun, sessionEditorName } from "@/lib/finance/writeFinanceAuditEdits"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
@@ -30,7 +31,11 @@ async function handlePOST(request: NextRequest) {
     now?: string
   }
   const now = body.now ? new Date(body.now) : resolveInjectedNow(request)
+  const editor = sessionEditorName(gate)
+  if (!editor) return NextResponse.json({ ok: false, error: "no_editor" }, { status: 403 })
   try {
+    // L4: who ran it is recorded first; a failed record refuses the run.
+    await recordFinancePeriodRun(typeof body.periodMonth === "string" ? body.periodMonth.slice(0, 20) : null, editor)
     const result = await executeFinanceRun({
       periodMonth: body.periodMonth,
       now,

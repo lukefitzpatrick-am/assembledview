@@ -162,7 +162,7 @@ test("DELETE removes only a change of this client; another id is 404; a bad id i
   reset()
   const del = (q: string) => route!.DELETE(new NextRequest(`${URL_58}${q}`, { method: "DELETE" }), ctx())
   assert.equal((await del("?changeId=3")).status, 200)
-  assert.deepEqual(deleteMock.mock.calls[0].arguments, [58, 3])
+  assert.deepEqual(deleteMock.mock.calls[0].arguments, [58, 3, "luke@assembledmedia.com.au"])
   assert.equal((await del("?changeId=4")).status, 404)
   assert.equal((await del("?changeId=x")).status, 400)
   assert.equal((await del("")).status, 400)

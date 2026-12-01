@@ -100,7 +100,8 @@ async function handleDELETE(req: NextRequest, { params }: Ctx) {
     return NextResponse.json({ error: "Invalid change id" }, { status: 400 })
   }
   try {
-    if (!(await deleteClientFeeRateChange(ctx.clientId, id))) {
+    if (!ctx.email) return NextResponse.json({ error: "no_editor" }, { status: 403 })
+    if (!(await deleteClientFeeRateChange(ctx.clientId, id, ctx.email))) {
       return NextResponse.json({ error: "Rate change not found" }, { status: 404 })
     }
   } catch (err) {

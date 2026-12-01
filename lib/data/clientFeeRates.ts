@@ -4,6 +4,7 @@ import { and, asc, eq, inArray } from "drizzle-orm"
 
 import { getDb, schema, type Db } from "@/db"
 import { parseDateOnlyString, toDateOnlyString } from "@/lib/dates/civil"
+import { auditValueText, writeMoneyChangeEdits } from "@/lib/finance/writeFinanceAuditEdits"
 import { CLIENT_FEE_FIELDS, type ClientFeeField, type ClientFeeRateChange } from "@/lib/finance/clientFeeChannels"
 
 /**
@@ -95,12 +96,33 @@ export async function insertClientFeeRateChange(
   return toChange(row)
 }
 
-/** Deletes one change of this client. False when the client has no such change. */
-export async function deleteClientFeeRateChange(clientId: number, id: number): Promise<boolean> {
+/**
+ * Deletes one change of this client. False when the client has no such change.
+ * The deleted row goes to finance_edits in the same transaction, with the
+ * editor; a failed audit row keeps the change (L4).
+ */
+export async function deleteClientFeeRateChange(clientId: number, id: number, editor: string): Promise<boolean> {
   const t = schema.clientFeeRates
-  const rows = await getDb()
-    .delete(t)
-    .where(and(eq(t.id, id), eq(t.clientId, clientId)))
-    .returning({ id: t.id })
-  return rows.length > 0
+  return getDb().transaction(async (tx) => {
+    const rows = await tx
+      .delete(t)
+      .where(and(eq(t.id, id), eq(t.clientId, clientId)))
+      .returning()
+    const gone = rows[0]
+    if (!gone) return false
+    await writeMoneyChangeEdits(
+      [
+        {
+          edit_type: "line_remove",
+          field_name: `client_fee_rate:${clientId}:${id}`,
+          old_value: auditValueText(gone),
+          new_value: null,
+        },
+      ],
+      editor,
+      "client_fee_rate",
+      tx,
+    )
+    return true
+  })
 }

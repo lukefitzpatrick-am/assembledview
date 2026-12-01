@@ -11,6 +11,7 @@ import { sql } from "drizzle-orm"
 import { getDb } from "@/db"
 import { parseXeroInvoiceIdFromKey } from "@/lib/xero/billingStatus"
 import { rowsOf } from "@/lib/xero/dbRows"
+import type { FinanceAuditExecutor } from "@/lib/finance/writeFinanceAuditEdits"
 import {
   resolveClientFromContact,
   type AliasRow,
@@ -86,6 +87,35 @@ export async function upsertXeroContactLink(args: {
   const db = getDb()
   await db.transaction(async (tx) => {
     await upsertXeroContactLinkInTx(tx, args)
+  })
+}
+
+/**
+ * A person links a Xero contact to a client (Finance > Xero contacts). The
+ * link and its finance_edits row (old and new client id, the editor) commit
+ * together; a failed audit row refuses the link (L4).
+ */
+export async function linkXeroContactByHand(
+  args: { xeroContactKey: string; clientId: number },
+  editor: string,
+): Promise<void> {
+  const key = args.xeroContactKey.trim()
+  if (!key) return
+  // Loaded here so modules that only read links keep no finance audit import.
+  const { writeMoneyChangeEdits } = await import("@/lib/finance/writeFinanceAuditEdits")
+  await getDb().transaction(async (tx) => {
+    const before = rowsOf<{ client_id: number | null }>(
+      await tx.execute(sql`SELECT client_id FROM xero_contact_links WHERE xero_contact_key = ${key} FOR UPDATE`),
+    )[0]
+    await upsertXeroContactLinkInTx(tx, { xeroContactKey: key, clientId: args.clientId, learnedFrom: MANUAL_LINK_LEARNED_FROM })
+    const oldClient = before?.client_id == null ? null : String(before.client_id)
+    if (oldClient === String(args.clientId)) return
+    await writeMoneyChangeEdits(
+      [{ edit_type: "field_change", field_name: `xero_contact:${key}`, old_value: oldClient, new_value: String(args.clientId) }],
+      editor,
+      "xero_contact_link",
+      tx as unknown as FinanceAuditExecutor,
+    )
   })
 }
 

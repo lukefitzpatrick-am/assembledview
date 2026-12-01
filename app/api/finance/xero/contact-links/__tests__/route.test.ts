@@ -6,11 +6,13 @@ import assert from "node:assert/strict"
 import { mock, test } from "node:test"
 import { NextRequest, NextResponse } from "next/server"
 
+import { schema as realSchema } from "@/db"
 import { mockModuleSkip } from "@/lib/test/mockModuleHarness"
 
 const skip = mockModuleSkip()
 
 const queries: Array<{ text: string; values: unknown[] }> = []
+const edits: Array<Record<string, unknown>> = []
 
 function sqlText(query: unknown): string {
   const chunks = (query as { queryChunks?: unknown[] }).queryChunks
@@ -66,10 +68,18 @@ if (typeof mock.module === "function") {
   })
   await mock.module("@/db", {
     namedExports: {
+      schema: realSchema,
       getDb: () => ({
         execute,
-        transaction: async (fn: (tx: { execute: typeof execute }) => Promise<void>) => {
-          await fn({ execute })
+        transaction: async (fn: (tx: unknown) => Promise<void>) => {
+          await fn({
+            execute,
+            insert: () => ({
+              values: async (values: Array<Record<string, unknown>>) => {
+                edits.push(...values)
+              },
+            }),
+          })
         },
       }),
     },
@@ -124,6 +134,13 @@ test("POST writes one xero_contact_links row with learned_from manual_link", { s
   assert.equal(inserts[0]?.values.includes("manual_link"), true)
   assert.equal(inserts[0]?.values.includes("contact-1"), true)
   assert.equal(inserts[0]?.values.includes(9), true)
+  // L4: the link is recorded with the editor, old client none, new client 9.
+  const edit = edits.at(-1)
+  assert.equal(edit?.fieldName, "xero_contact:contact-1")
+  assert.equal(edit?.oldValue, null)
+  assert.equal(edit?.newValue, "9")
+  assert.equal(edit?.editedByName, "luke@assembledmedia.com.au")
+  assert.equal(edit?.recordType, "xero_contact_link")
   const body = (await response.json()) as { coverage?: { linked?: number; total?: number } }
   assert.equal(typeof body.coverage?.linked, "number")
   assert.equal(typeof body.coverage?.total, "number")
