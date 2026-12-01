@@ -19,6 +19,7 @@ import { writeStatusChangeEdit } from "@/lib/finance/writeFinanceAuditEdits"
 import { buildExpectedCreditNotePayload } from "@/lib/xero/matcher/creditNoteReconcile"
 import { dollarsToCents, coerceDollars } from "@/lib/xero/money"
 import { rowsOf } from "@/lib/xero/dbRows"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -27,7 +28,7 @@ function editorName(gate: unknown): string {
   return g.session?.user?.email || g.session?.user?.name || "editor"
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -286,3 +287,5 @@ async function markNotificationRead(id?: number): Promise<void> {
     /* ignore */
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

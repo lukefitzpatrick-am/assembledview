@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/requireRole"
 import { runAuth0RosterSync } from "@/lib/codex/auth0RosterSync"
 import { logJob } from "@/lib/log"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
@@ -13,7 +14,7 @@ export const preferredRegion = ["syd1"]
  * Admin-triggered Auth0 → team_members roster sync (CX2-10 Layer 2).
  * Same handler as `/api/cron/auth0-roster-sync`; gate is requireAdmin not CRON_SECRET.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth && auth.response) return auth.response
 
@@ -41,3 +42,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

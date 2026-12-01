@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireRole } from "@/lib/requireRole"
 import { readScopeOfWork } from "@/lib/data/readFinance"
 import { createScopeOfWork } from "@/lib/data/writeScopeOfWork"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export async function GET(req: NextRequest) {
   try {
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const gate = await requireRole(req, ["admin"])
     if ("response" in gate) return gate.response
@@ -83,3 +84,5 @@ export async function POST(req: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

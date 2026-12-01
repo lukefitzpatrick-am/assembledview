@@ -6,6 +6,7 @@ import { completeClaudeMessage } from "@/lib/ava/modelConfig"
 import { buildLoadSkillPayload } from "@/lib/ava/tools/loadSkill"
 import { checkInsightRateLimit } from "@/lib/planning/insightRateLimit"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -176,7 +177,7 @@ function parseBody(raw: unknown): { ok: true; body: InsightBody } | { ok: false;
 
 const FRAMING = `You are AVA generating an in-page audience insight inside the Demand Flow planner. The JSON below is the planner's full composition for this audience: Roy Morgan channel-level reach % and affinity indexes (index 100 = national base) for every channel, plus the audience definition and robustness. This is channel-consumption composition — attitudinal/behavioural variables are not in this dataset, so do not invent them; note the limit in WATCH-OUTS. When source is 'uploaded', the composition comes from a supplied Roy Morgan export, not the live warehouse wave — say so once and never claim live data. If a filter label other than 'All cases' is present, state that indexes are against that filtered base. Follow the skill's output format. Australian English. No em dashes.`
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -274,3 +275,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

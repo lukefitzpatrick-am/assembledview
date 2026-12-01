@@ -8,6 +8,7 @@ import {
 import { rewriteClientSlugFields } from "@/lib/auth/rewriteClientSlugFields"
 import { getClientDisplayName } from "@/lib/clients/slug"
 import { readClientById } from "@/lib/data/readClients"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 
@@ -16,7 +17,7 @@ const payloadSchema = z.object({
   clientId: z.coerce.number().int().positive(),
 })
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const sessionResult = await requireAdmin(request)
     if ("response" in sessionResult) return sessionResult.response
@@ -95,3 +96,4 @@ export async function POST(request: NextRequest) {
   }
 }
 
+export const POST = withAdminAudit(handlePOST)

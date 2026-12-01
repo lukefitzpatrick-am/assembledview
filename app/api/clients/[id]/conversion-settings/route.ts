@@ -8,6 +8,7 @@ import {
 } from "@/lib/clients/conversionSettingsRepo"
 import { parseConversionSettingsBody } from "@/lib/delivery/conversions/parseSettingsBody"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 }
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireRole(req, ["admin"])
   if ("response" in auth) return auth.response
 
@@ -73,3 +74,5 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return failure(err)
   }
 }
+
+export const PUT = withAdminAudit(handlePUT)

@@ -43,6 +43,7 @@ import {
   isVersionPublished,
   normalisePublishedByEmail,
 } from "@/lib/mediaplan/versionPublication"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -547,7 +548,7 @@ export async function GET(
 }
 
 // PATCH updates the Postgres media_plan_masters row (and the publish stamp).
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ mba_number: string }> }
 ) {
@@ -686,3 +687,5 @@ export async function PATCH(
     return NextResponse.json({ error: "Failed to update media plan master" }, { status: 500 })
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH)

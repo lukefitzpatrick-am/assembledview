@@ -8,6 +8,7 @@ import { sendAccountsPackEmail } from "@/lib/finance/sendAccountsPackMail"
 import { AccountsNotifyUnsetError, AccountsPackEmailError } from "@/lib/finance/sendToAccounts"
 import { writeStatusChangeEdit } from "@/lib/finance/writeFinanceAuditEdits"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -20,7 +21,7 @@ function parseMonth(value: unknown): string | null {
   return value
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
   const currentUser = await getCurrentUser(request)
@@ -100,3 +101,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "clearance_failed", message }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/requireRole"
 import { parseAvaMappingRequestBody } from "@/lib/mediaplans/ingest/avaColumnMapping"
 import { runLiveAvaColumnMappingProposals } from "@/lib/mediaplans/ingest/avaColumnMapping.server"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 
@@ -10,7 +11,7 @@ export const runtime = "nodejs"
  * One batched call, only when a required template field is unmatched and
  * leftover headers exist. Suggestion-only — never auto-applies.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth && auth.response) {
     return auth.response
@@ -40,3 +41,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

@@ -13,6 +13,7 @@ import { getDb } from "@/db"
 import { sql } from "drizzle-orm"
 import { rowsOf } from "@/lib/xero/dbRows"
 import { coerceDollars, dollarsToCents } from "@/lib/xero/money"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const maxDuration = 60
 
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
 
@@ -115,3 +116,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Failed to record match" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

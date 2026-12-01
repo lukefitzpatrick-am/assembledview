@@ -15,6 +15,7 @@ import {
 } from "@/lib/reports/deckJobs/onDemandDeckStore"
 import { runOnDemandDeck } from "@/lib/reports/deckJobs/runOnDemandDeck"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -150,7 +151,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -219,3 +220,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "create_failed" }, { status: 502 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

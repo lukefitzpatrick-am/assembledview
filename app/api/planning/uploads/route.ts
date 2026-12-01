@@ -9,6 +9,7 @@ import {
   UploadedAudienceError,
 } from "@/lib/planning/upload/uploadedAudienceRepo"
 import { validateUploadFile } from "@/lib/planning/upload/validateUploadFile"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -35,7 +36,7 @@ function pickFile(form: FormData): File | null | "too-many" {
  * POST /api/planning/uploads — stage a Roy Morgan workbook (multipart, one file).
  * Gate: admin. Response never includes blob_url / pathname.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -132,3 +133,5 @@ export async function POST(request: NextRequest) {
     return repoError(error)
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

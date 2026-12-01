@@ -8,6 +8,7 @@ import {
   createReferenceMediaDetailPostgresFirst,
   isReferenceWritePath,
 } from "@/lib/data/writeReferenceMediaDetail"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 type Params = { params: Promise<{ path: string[] }> }
 
@@ -107,18 +108,23 @@ export async function GET(request: Request, ctx: Params) {
   return proxyRequest(request, ctx, "GET")
 }
 
-export async function POST(request: Request, ctx: Params) {
+async function handlePOST(request: Request, ctx: Params) {
   return proxyRequest(request, ctx, "POST")
 }
 
-export async function PUT(request: Request, ctx: Params) {
+async function handlePUT(request: Request, ctx: Params) {
   return proxyRequest(request, ctx, "PUT")
 }
 
-export async function PATCH(request: Request, ctx: Params) {
+async function handlePATCH(request: Request, ctx: Params) {
   return proxyRequest(request, ctx, "PATCH")
 }
 
-export async function DELETE(request: Request, ctx: Params) {
+async function handleDELETE(request: Request, ctx: Params) {
   return proxyRequest(request, ctx, "DELETE")
 }
+
+export const POST = withAdminAudit(handlePOST)
+export const PUT = withAdminAudit(handlePUT)
+export const PATCH = withAdminAudit(handlePATCH)
+export const DELETE = withAdminAudit(handleDELETE)

@@ -6,6 +6,7 @@ import {
   isConstantMappingHeader,
 } from "@/lib/mediaplans/ingest/publisherProfileConfig"
 import { remapIngestColumn } from "@/lib/mediaplans/ingest/remapIngestColumn"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 
@@ -18,7 +19,7 @@ function sessionIdentity(auth: {
 }
 
 /** Remap a publisher column → writes back to publisher_profiles. */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth) {
     return auth.response
@@ -110,3 +111,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

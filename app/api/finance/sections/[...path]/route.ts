@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 async function notImplemented(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
@@ -14,18 +15,23 @@ export async function GET(request: NextRequest) {
   return notImplemented(request)
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   return notImplemented(request)
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   return notImplemented(request)
 }
 
-export async function PUT(request: NextRequest) {
+async function handlePUT(request: NextRequest) {
   return notImplemented(request)
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   return notImplemented(request)
 }
+
+export const POST = withAdminAudit(handlePOST)
+export const PATCH = withAdminAudit(handlePATCH)
+export const PUT = withAdminAudit(handlePUT)
+export const DELETE = withAdminAudit(handleDELETE)

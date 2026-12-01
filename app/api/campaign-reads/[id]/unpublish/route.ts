@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { CampaignReadError, unpublishCampaignRead } from "@/lib/campaign-read/repo"
 import { requireAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -10,7 +11,7 @@ function actorEmail(session: { user?: { email?: string | null } } | null): strin
   return typeof email === "string" && email.trim() ? email.trim().toLowerCase() : null
 }
 
-export async function POST(
+async function handlePOST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
@@ -45,3 +46,5 @@ export async function POST(
     return NextResponse.json({ error: "internal_error" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

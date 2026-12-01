@@ -9,6 +9,7 @@ import { loadKpiEditor } from "@/lib/webReport/kpis/warehouse"
 import { auth0 } from "@/lib/auth0"
 import { sydneyYmdFromUtcInstant } from "@/lib/myhours/sydneyWeek"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 }
 
-export async function POST(req: NextRequest, context: RouteContext) {
+async function handlePOST(req: NextRequest, context: RouteContext) {
   const access = await authorise(req, context)
   if ("response" in access) return access.response
   const { client, actor } = access
@@ -84,3 +85,5 @@ export async function POST(req: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: "The KPI could not be saved" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

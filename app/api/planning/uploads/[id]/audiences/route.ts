@@ -13,6 +13,7 @@ import {
   retainUploadThenCreateAudience,
   UploadedAudienceError,
 } from "@/lib/planning/upload/uploadedAudienceRepo"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -73,7 +74,7 @@ function parseOptions(value: unknown): RmMappingOptions | { error: string } {
  * POST /api/planning/uploads/[id]/audiences — persist one mapped block as an uploaded audience.
  * Re-maps server-side from stored parse_json. Never trusts a client-sent channel list.
  */
-export async function POST(request: NextRequest, context: RouteContext) {
+async function handlePOST(request: NextRequest, context: RouteContext) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -192,3 +193,5 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return repoError(error)
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

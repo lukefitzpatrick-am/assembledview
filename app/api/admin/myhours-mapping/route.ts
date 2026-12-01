@@ -4,6 +4,7 @@ import { and, desc, eq, sql } from "drizzle-orm"
 import { getDb, schema } from "@/db"
 import { requireAdmin } from "@/lib/requireRole"
 import { sydneyWeekRange } from "@/lib/myhours/sydneyWeek"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 
@@ -93,7 +94,7 @@ export async function GET(request: NextRequest) {
  * One-click assign → mapping_source 'manual' + backfill project/task rows
  * (does not overwrite existing manual rows).
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth && auth.response) return auth.response
 
@@ -159,3 +160,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

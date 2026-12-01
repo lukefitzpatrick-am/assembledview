@@ -14,6 +14,7 @@ import {
   PlatformAccountsNotReadyError,
 } from "@/lib/clients/platformAccountsRepo"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -70,7 +71,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 }
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await gate(req)
   if ("response" in auth) return auth.response
 
@@ -110,7 +111,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await gate(req)
   if ("response" in auth) return auth.response
 
@@ -156,3 +157,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return failure(err)
   }
 }
+
+export const POST = withAdminAudit(handlePOST)
+export const PATCH = withAdminAudit(handlePATCH)

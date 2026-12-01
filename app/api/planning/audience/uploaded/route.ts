@@ -8,6 +8,7 @@ import {
   UploadedAudienceError,
 } from "@/lib/planning/upload/uploadedAudienceRepo"
 import type { ReachBasis } from "@/lib/planning/types"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -25,7 +26,7 @@ function repoError(error: unknown): NextResponse {
  * Rebuilds from the saved audience row's scalars. Parent parse_json is
  * provenance only and is not loaded on this path.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -90,3 +91,5 @@ export async function POST(request: NextRequest) {
     return repoError(error)
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

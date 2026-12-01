@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireRole } from "@/lib/requireRole"
 import { updateClientPostgresFirst } from "@/lib/data/writeClients"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const gate = await requireRole(req, ["admin"])
     if ("response" in gate) return gate.response
@@ -20,7 +21,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const gate = await requireRole(req, ["admin"])
     if ("response" in gate) return gate.response
@@ -76,3 +77,6 @@ export async function GET(
     )
   }
 }
+
+export const PUT = withAdminAudit(handlePUT)
+export const PATCH = withAdminAudit(handlePATCH)

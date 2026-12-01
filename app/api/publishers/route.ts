@@ -5,6 +5,7 @@ import {
   PublisherIdentityConflictError,
 } from "@/lib/data/writePublishers"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 /** Session-auth only (middleware) — reference data for create/edit surfaces. */
 export async function GET(request: Request) {
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     // SEC-G / SEC-10: writes are staff-only; GET stays session-auth (reference data).
     const gate = await requireRole(req, ["admin"])
@@ -53,3 +54,5 @@ export async function POST(req: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

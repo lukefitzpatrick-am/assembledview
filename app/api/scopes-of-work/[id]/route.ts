@@ -4,6 +4,7 @@ import {
   fetchScopeOfWorkByIdFromPostgres,
   updateScopeOfWork,
 } from "@/lib/data/writeScopeOfWork"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export async function GET(
   request: NextRequest,
@@ -33,7 +34,7 @@ export async function GET(
   }
 }
 
-export async function PUT(
+async function handlePUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -82,3 +83,5 @@ export async function PUT(
     )
   }
 }
+
+export const PUT = withAdminAudit(handlePUT)

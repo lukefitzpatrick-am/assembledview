@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { readFinanceEdits } from "@/lib/data/readFinance"
 import { insertFinanceEdit } from "@/lib/data/writeFinance"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const maxDuration = 60
 
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
 
@@ -45,3 +46,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

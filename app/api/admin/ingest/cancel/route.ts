@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/requireRole"
 import { recordIngestRun } from "@/lib/mediaplans/ingest/ingestRuns"
 import { resolveCatalogueIdForProfileName } from "@/lib/mediaplans/ingest/publisherCatalogueJoin"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 
 /** Cancel review — writes ingest_runs, never savePlanVersion. */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth) {
     return auth.response
@@ -55,3 +56,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

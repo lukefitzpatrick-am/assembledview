@@ -12,6 +12,7 @@ import {
   saveSkippedReportRun,
 } from "@/lib/reports/reportsWorkerStore"
 import { trimReportRunError } from "@/lib/reports/runReportsWorker"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -26,7 +27,7 @@ type RouteContext = { params: Promise<{ id: string }> }
  * Generates one report_runs row now. Attempts are not incremented, so a
  * manual run does not use up the worker's three-attempt cap.
  */
-export async function POST(request: NextRequest, context: RouteContext) {
+async function handlePOST(request: NextRequest, context: RouteContext) {
   const auth = await requireAdmin(request)
   if ("response" in auth && auth.response) {
     return auth.response
@@ -94,3 +95,5 @@ export async function POST(request: NextRequest, context: RouteContext) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

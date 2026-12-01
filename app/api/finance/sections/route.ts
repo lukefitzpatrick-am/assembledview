@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 /**
  * Namespace stub for future `/api/finance/sections/*` endpoints.
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
   )
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
   return NextResponse.json(
@@ -22,3 +23,5 @@ export async function POST(request: NextRequest) {
     { status: 404 }
   )
 }
+
+export const POST = withAdminAudit(handlePOST)

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/requireRole"
 import { enqueueAdminReportRuns } from "@/lib/reports/adminReportRunsStore"
 import { periodFromYearMonth } from "@/lib/reports/selectMonthlyReportMbas"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -11,7 +12,7 @@ export const runtime = "nodejs"
  * Inserts missing report_runs for the chosen month. It does not generate
  * decks. The worker does that on the Sydney 4th and 5th.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth && auth.response) {
     return auth.response
@@ -38,3 +39,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

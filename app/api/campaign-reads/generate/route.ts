@@ -8,6 +8,7 @@ import {
 import { CampaignReadError } from "@/lib/campaign-read/repo"
 import { requireAdmin } from "@/lib/requireRole"
 import { logJob } from "@/lib/log"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -29,7 +30,7 @@ function actorEmail(session: { user?: { email?: string | null } } | null): strin
   return typeof email === "string" && email.trim() ? email.trim().toLowerCase() : null
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth) {
     const status = auth.response.status === 401 ? 401 : 403
@@ -114,3 +115,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "generate_failed" }, { status: 502 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

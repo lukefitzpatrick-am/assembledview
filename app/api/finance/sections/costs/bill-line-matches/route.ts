@@ -10,6 +10,7 @@ import {
   loadMatchPlanLines,
   ManualMatchError,
 } from "@/lib/finance/sections/fixedCostMargin/manualMatches"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const maxDuration = 30
 
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
 }
 
 /** Save a manual match for one bill line. Admin only. */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
   let body: unknown
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
 }
 
 /** Remove a saved match (`?id=`). Admin only. */
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
   const id = parseManualMatchId(request.nextUrl.searchParams.get("id"))
@@ -76,3 +77,6 @@ export async function DELETE(request: NextRequest) {
     return errorResponse(error, "DELETE")
   }
 }
+
+export const POST = withAdminAudit(handlePOST)
+export const DELETE = withAdminAudit(handleDELETE)

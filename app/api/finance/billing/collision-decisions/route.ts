@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import type { CollisionDecision } from "@/lib/billing/collisionWorksheet"
 import { writeCollisionDecisionEdits } from "@/lib/billing/writeCollisionAuditEdits.server"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -49,7 +50,7 @@ function parseChoices(raw: unknown): {
   return parsed
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -82,3 +83,5 @@ export async function POST(request: NextRequest) {
   })
   return NextResponse.json({ written })
 }
+
+export const POST = withAdminAudit(handlePOST)

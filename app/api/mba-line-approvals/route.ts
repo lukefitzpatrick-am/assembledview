@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { readMbaLineApprovals } from "@/lib/data/readApprovals"
 import { writeMbaLineApprovals } from "@/lib/data/writeApprovals"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
  * Body: { mba_number, media_plan_version, lines:[{ line_item_id, media_type, approved }] }
  * Writes Postgres.
  */
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     // Clients never write billing: staff only, before anything is read or written.
     const gate = await requireFinanceAdmin(request)
@@ -116,3 +117,5 @@ export async function PATCH(request: NextRequest) {
     )
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH)

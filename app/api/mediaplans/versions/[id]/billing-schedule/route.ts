@@ -17,6 +17,7 @@ import { recomputeAndValidateBillingScheduleOnSave } from "@/lib/finance/recompu
 import { diffBillingSchedules } from "@/lib/finance/scheduleDiff"
 import { writeScheduleDiffEdits } from "@/lib/finance/writeFinanceAuditEdits"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 /**
  * PATCH /api/mediaplans/versions/[id]/billing-schedule
@@ -30,7 +31,7 @@ import { requireFinanceAdmin } from "@/lib/requireRole"
  * also refused, an old-id row that still has money where the stored schedule
  * paired it and the sent schedule zeroed (or dropped) its current row.
  */
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -218,3 +219,5 @@ export async function PATCH(
     return NextResponse.json({ error: "Failed to patch billing schedule" }, { status: 500 })
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH)

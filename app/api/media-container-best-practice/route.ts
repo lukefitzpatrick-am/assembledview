@@ -5,6 +5,7 @@ import {
 } from "@/lib/api/mediaContainerBestPracticeCache"
 import { createMediaContainerBestPracticePostgresFirst } from "@/lib/data/writeMediaContainerBestPractice"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 /** Session-auth only (middleware) — reference data for create/edit surfaces. */
 export async function GET() {
@@ -22,7 +23,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     // SEC-G / SEC-10: writes are staff-only; keep audit stamp after the gate.
     const gate = await requireRole(req, ["admin"])
@@ -47,3 +48,5 @@ export async function POST(req: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

@@ -4,13 +4,14 @@ import { financeActorEmail } from "@/lib/finance/billingPartner/cycle"
 import { BillingPartnerPackError } from "@/lib/finance/billingPartner/errors"
 import { markPackSent } from "@/lib/finance/billingPartner/packStore"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 const PACK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export async function POST(
+async function handlePOST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
@@ -37,3 +38,5 @@ export async function POST(
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

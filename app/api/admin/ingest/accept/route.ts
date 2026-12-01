@@ -4,6 +4,7 @@ import { executeIngestAcceptWithCampaign } from "@/lib/mediaplans/ingest/execute
 import type { IngestProposal } from "@/lib/mediaplans/ingest/proposeLineItems"
 import type { FeeLoading } from "@/lib/finance/campaignFinancials.types"
 import type { SavePlanMode } from "@/lib/data/savePlan"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 
@@ -12,7 +13,7 @@ export const runtime = "nodejs"
  * Always goes through savePlanVersion — never a parallel write path.
  * Never auto-accepts; caller must POST after human confirmation.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth) {
     return auth.response
@@ -98,3 +99,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

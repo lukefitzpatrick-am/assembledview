@@ -10,6 +10,7 @@ import {
   buildBillingOverridesRefetchAnomalyPayload,
   type BillingOverridesRefetchAnomalyReason,
 } from "@/lib/billing/postPersistOverrideRefetchAnomaly"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -23,7 +24,7 @@ const ALLOWED_REASONS = new Set<BillingOverridesRefetchAnomalyReason>([
  * MB-14 — durable audit when persist succeeded but post-save refetch was empty
  * or threw. Shape mirrors xano_client_mirror_failed (audience + kind + payload).
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     // Clients never write billing: staff only, before anything is read or written.
     const gate = await requireFinanceAdmin(request)
@@ -110,3 +111,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

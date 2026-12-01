@@ -11,6 +11,7 @@ import { createMediaPlanMasterPostgresFirst } from "@/lib/data/writeMediaPlanMas
 import { readPlanMasters } from "@/lib/data/readMediaPlans"
 import { nextMbaNumberAfterTaken } from "@/lib/mediaplan/mbaNumberTaken"
 import { isUniqueViolation } from "@/lib/db/pgError"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -39,7 +40,7 @@ async function mbaNumberTakenResponse(mbaNumber: string, existingMasterId?: numb
   )
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   let mbaNumber = ""
   try {
     const gate = await requireRole(request, ["admin"])
@@ -167,3 +168,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: errorMessage }, { status: statusCode })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

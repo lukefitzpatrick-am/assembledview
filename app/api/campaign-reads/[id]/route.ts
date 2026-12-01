@@ -7,6 +7,7 @@ import {
   updateCampaignReadBeats,
 } from "@/lib/campaign-read/repo"
 import { requireAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -21,7 +22,7 @@ function parseId(raw: string): number | null {
   return Math.floor(n)
 }
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
@@ -75,3 +76,5 @@ export async function PATCH(
     return NextResponse.json({ error: "internal_error" }, { status: 500 })
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH)

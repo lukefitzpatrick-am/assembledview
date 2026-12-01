@@ -7,6 +7,7 @@ import { featureDefinition } from "@/lib/features/registry"
 import { readFeatureStates, readFeatureSwitchEvents, setFeatureSwitch } from "@/lib/features/server"
 import { requireAdmin, requireFinanceAdmin } from "@/lib/requireRole"
 import { signingKeySource } from "@/lib/security/signingSecret"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -51,7 +52,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   let body: { key?: unknown; enabled?: unknown; note?: unknown } | null
   try {
     body = (await request.json()) as typeof body
@@ -84,3 +85,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Could not change the switch." }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

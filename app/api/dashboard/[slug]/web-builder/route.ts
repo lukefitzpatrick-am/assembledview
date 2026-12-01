@@ -14,6 +14,7 @@ import {
 } from "@/lib/webReport/builder/repo"
 import { auth0 } from "@/lib/auth0"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -24,7 +25,7 @@ function actorEmail(session: { user?: { email?: string | null } } | null | undef
   return typeof email === "string" && email.trim() ? email.trim() : null
 }
 
-export async function POST(req: NextRequest, context: RouteContext) {
+async function handlePOST(req: NextRequest, context: RouteContext) {
   const session = await auth0.getSession(req)
   const gate = builderGate(session?.user)
   if (gate === "login") {
@@ -126,3 +127,5 @@ export async function POST(req: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: "The report could not be saved" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

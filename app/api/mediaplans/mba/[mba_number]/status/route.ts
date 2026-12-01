@@ -8,6 +8,7 @@ import {
 } from "@/lib/data/writeCampaignStatus"
 import { SELECTABLE_CAMPAIGN_STATUSES } from "@/lib/mediaplan/campaignStatusGuard"
 import { invalidMbaNumberResponse, parseMbaNumber } from "@/lib/mediaplan/mbaNumber"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -16,7 +17,7 @@ const patchBodySchema = z.object({
   status: z.enum(SELECTABLE_CAMPAIGN_STATUSES),
 })
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ mba_number: string }> }
 ) {
@@ -47,3 +48,5 @@ export async function PATCH(
     return NextResponse.json({ error: "Failed to update campaign status" }, { status: 500 })
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH)

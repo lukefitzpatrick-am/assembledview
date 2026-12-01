@@ -9,6 +9,7 @@ import { CLIENT_FEE_RATE_CHANGES_KEY } from "@/lib/finance/clientFeeChannels"
 import {
   createClientPostgresFirst,
 } from "@/lib/data/writeClients"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const gate = await requireRole(req, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -67,3 +68,5 @@ export async function POST(req: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

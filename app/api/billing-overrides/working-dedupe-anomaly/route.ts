@@ -16,6 +16,7 @@ import {
   type WorkingBillingAliasReconcileSource,
   type WorkingBillingAliasReconcileSummary,
 } from "@/lib/billing/workingBillingAliasReconcile"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -79,7 +80,7 @@ function parseAliasSummary(b: Record<string, unknown>): WorkingBillingAliasRecon
   }
   return { aliasAdoptions, placeholderSkips, ...(savedPairs.length > 0 ? { savedPairs } : {}) }
 }
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     // Clients never write billing: staff only, before anything is read or written.
     const gate = await requireFinanceAdmin(request)
@@ -211,3 +212,5 @@ async function persistNotification(
 
   return NextResponse.json({ ok: true, persisted: true })
 }
+
+export const POST = withAdminAudit(handlePOST)

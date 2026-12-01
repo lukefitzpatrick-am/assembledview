@@ -5,6 +5,7 @@ import {
   listPlanningAudiences,
   XanoPlanningAudienceError,
 } from "@/lib/planning/xanoPlanningAudiences"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
  * POST /api/planning/audiences — save an audience definition for a client.
  * Gate: admin | manager.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -125,3 +126,5 @@ export async function POST(request: NextRequest) {
     return xanoErrorResponse(error)
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

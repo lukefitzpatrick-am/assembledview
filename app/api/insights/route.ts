@@ -10,6 +10,7 @@ import {
   WriteInsightError,
 } from "@/lib/insights/writeCampaignInsights"
 import { requireAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -84,7 +85,7 @@ export async function GET(request: NextRequest) {
  * POST /api/insights — create a human insight (optional supersedesId).
  * Never deletes. source is always `human`; created_by is the session actor.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth) {
     const status = auth.response.status === 401 ? 401 : 403
@@ -171,3 +172,5 @@ export async function POST(request: NextRequest) {
     return writeErrorResponse(err)
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

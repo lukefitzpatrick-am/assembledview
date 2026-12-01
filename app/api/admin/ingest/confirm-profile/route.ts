@@ -5,6 +5,7 @@ import { hasUnconfirmedProposedProfile } from "@/lib/mediaplans/ingest/proposePu
 import { lookupIngestStage } from "@/lib/mediaplans/ingest/ingestStageStore.server"
 import { listPublisherProfiles } from "@/lib/mediaplans/ingest/loadPublisherProfiles.server"
 import { createAnthropicLineAuditClient } from "@/lib/mediaplans/ingest/lineAudit.server"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const maxDuration = 300
@@ -20,7 +21,7 @@ function sessionIdentity(auth: {
  * Inserts the profile, then re-parses from the staged source_file.
  * Never loads from an unconfirmed draft. No re-upload.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth) {
     return auth.response
@@ -101,3 +102,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

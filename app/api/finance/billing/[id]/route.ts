@@ -4,10 +4,11 @@ import {
   patchFinanceBillingRecordById,
 } from "@/lib/data/writeFinance"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const maxDuration = 60
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -42,3 +43,5 @@ export async function PATCH(
     )
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH)

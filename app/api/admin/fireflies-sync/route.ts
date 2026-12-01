@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/requireRole"
 import { runFirefliesSyncToPostgres } from "@/lib/fireflies/runSync"
 import { logJob } from "@/lib/log"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
@@ -13,7 +14,7 @@ export const preferredRegion = ["syd1"]
  * Admin-triggered Fireflies sync. Same handler as the cron, admin gate not CRON_SECRET.
  * Optional body: { lookbackDays?: number } — used only when no cursor exists (default 60).
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth && auth.response) return auth.response
 
@@ -58,3 +59,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

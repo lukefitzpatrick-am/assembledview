@@ -23,6 +23,7 @@ import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import type { CreativeAsset } from "@/lib/creative/types"
 import { getById, XanoCreativeAssetError } from "@/lib/creative/xanoCreativeAssets"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -246,7 +247,7 @@ function buildAnthropicMessages(
  * POST /api/creative-assets/ad-copy
  * Staff-only: AVA copy workshop (multi-turn) or legacy 3-variant one-shot.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -461,3 +462,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

@@ -13,6 +13,7 @@ import {
   validateLiveMockupTargetUrl,
 } from "@/lib/creative/liveMockup/validateTargetUrl"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -77,7 +78,7 @@ function urlErrorStatus(code: LiveMockupUrlError["code"]): number {
  * POST /api/creative-assets/live-mockup
  * Staff-only: capture a live page screenshot with optional creative slot injection.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -224,3 +225,5 @@ function friendlyUrlMessage(code: LiveMockupUrlError["code"]): string {
       return "That doesn't look like a valid https URL."
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

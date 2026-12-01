@@ -5,6 +5,7 @@ import {
   patchFinanceBillingLineItemById,
 } from "@/lib/data/writeFinance"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const maxDuration = 60
 
@@ -14,7 +15,7 @@ function writeErrorStatus(error: FinanceBillingWriteError): number {
   return 400
 }
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -43,7 +44,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -70,3 +71,6 @@ export async function DELETE(
     )
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH)
+export const DELETE = withAdminAudit(handleDELETE)

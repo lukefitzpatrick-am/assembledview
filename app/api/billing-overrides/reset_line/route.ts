@@ -6,6 +6,7 @@ import {
   BillingOverrideWriteError,
   resetBillingOverrideLine,
 } from "@/lib/data/writeBillingOverrides"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic"
  * Deletes `billing_overrides` row(s) in Postgres (X2 — Xano reset_line retired).
  * Body: { media_plan_version_id, mba_number, line_item_id, component? }
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     // Clients never write billing: staff only, before anything is read or written.
     const gate = await requireFinanceAdmin(request)
@@ -88,3 +89,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Failed to reset billing override line" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

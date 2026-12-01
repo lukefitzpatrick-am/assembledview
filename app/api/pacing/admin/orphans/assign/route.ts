@@ -4,6 +4,7 @@ import {
   assignOrphanLineItem,
   OrphanAssignValidationError,
 } from "@/lib/pacing/admin/assignOrphanLineItem";
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -17,7 +18,7 @@ type RequestBody = {
   note?: string;
 };
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const admin = await requireAdmin(request);
   if ("response" in admin) return admin.response;
 
@@ -54,3 +55,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

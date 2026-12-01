@@ -21,6 +21,7 @@ import { rerunStagedLineAuditFromSourceFile } from "@/lib/mediaplans/ingest/inge
 import { listPublisherProfiles } from "@/lib/mediaplans/ingest/loadPublisherProfiles.server"
 import { createAnthropicLineAuditClient } from "@/lib/mediaplans/ingest/lineAudit.server"
 import type { AutopopulateChannel } from "@/lib/ava/autopopulate/types"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -39,7 +40,7 @@ function asFormItems(items: unknown[]): Record<string, unknown>[] {
   )
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth) return auth.response
 
@@ -226,3 +227,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

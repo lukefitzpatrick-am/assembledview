@@ -23,6 +23,7 @@ import { isBillingMonthLocked } from "@/lib/finance/periods/lockBillingMonth"
 import { writeStatusChangeEdit } from "@/lib/finance/writeFinanceAuditEdits"
 import { addPeriodMonths } from "@/lib/finance/periods/monthKey"
 import { mediaInvoiceReference } from "@/lib/finance/periods/naturalKeys"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -65,7 +66,7 @@ export async function GET(request: NextRequest) {
 }
 
 /** Review actions + admin amend. */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
   if (!isFinancePeriodsEnabled()) {
@@ -255,3 +256,5 @@ export async function POST(request: NextRequest) {
   )
   return NextResponse.json({ ok: true, item: next })
 }
+
+export const POST = withAdminAudit(handlePOST)

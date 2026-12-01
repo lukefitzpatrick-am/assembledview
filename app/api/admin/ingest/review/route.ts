@@ -5,12 +5,13 @@ import { stageIngestReviewFromBuffer } from "@/lib/mediaplans/ingest/stageIngest
 import { createAnthropicLineAuditClient } from "@/lib/mediaplans/ingest/lineAudit.server"
 import { isPdfUpload, PDF_SCHEDULE_MAX_BYTES, pdfWorkbookFileName } from "@/lib/mediaplans/ingest/pdfSchedule"
 import { isFeatureOn } from "@/lib/features/server"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const maxDuration = 300
 
 /** Upload a publisher schedule → staged review package (no plan writes). */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth) {
     return auth.response
@@ -66,3 +67,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

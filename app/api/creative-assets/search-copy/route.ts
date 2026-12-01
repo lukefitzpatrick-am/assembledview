@@ -23,6 +23,7 @@ import {
 import { checkSearchCopyRateLimit } from "@/lib/creative/searchCopy/rateLimit"
 import { loadMiLibrary, type MiFormatRecord, type MiFormatText } from "@/lib/specs/library"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -317,7 +318,7 @@ function buildAnthropicMessages(
  * POST /api/creative-assets/search-copy
  * Staff-only: AVA Google Search copy workshop (text-only, no creative image).
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -428,3 +429,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

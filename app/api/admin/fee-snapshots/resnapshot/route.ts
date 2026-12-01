@@ -5,6 +5,7 @@ import { z } from "zod"
 import { getDb, schema } from "@/db"
 import { insertFinanceEdit } from "@/lib/data/writeFinance"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -26,7 +27,7 @@ const bodySchema = z.object({
  * assertVersionMutable here would make fee-snapshot repair impossible at 3am.
  * Does not mutate line_items / schedule_months / approved_slice.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
 
@@ -111,3 +112,5 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({ ok: true, versionId, audit: "ok" })
 }
+
+export const POST = withAdminAudit(handlePOST)

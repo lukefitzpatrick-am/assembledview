@@ -5,6 +5,7 @@ import {
   parseNamingGenerateBody,
 } from "@/lib/naming/generateFromPostedPlan"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -15,7 +16,7 @@ export const maxDuration = 120
  * Auth outside any cache. Does not persist.
  * Publishers + container best-practice are fetched server-side (body override optional).
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   // Auth gate — keep outside any cache / long work.
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
@@ -62,3 +63,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

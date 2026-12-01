@@ -7,11 +7,12 @@ import {
   lookupIngestStage,
   patchIngestStageReview,
 } from "@/lib/mediaplans/ingest/ingestStageStore.server"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 
 /** Human catalogue pick for an unknown publisher — never guess. */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)
   if ("response" in auth && auth.response) {
     return auth.response
@@ -70,3 +71,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

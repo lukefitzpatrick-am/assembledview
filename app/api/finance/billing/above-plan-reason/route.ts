@@ -7,6 +7,7 @@ import { isFeatureOn } from "@/lib/features/server"
 import { insertAbovePlanReason } from "@/lib/finance/abovePlanHold.server"
 import { loadAccountsPack } from "@/lib/finance/loadAccountsPack"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
  * is stored (409 `amount_changed`). Only a held record takes a reason, so a
  * sent invoice or a `xero:` row never gets one.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
   if (!(await isFeatureOn("billing_above_plan_hold"))) {
@@ -115,3 +116,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

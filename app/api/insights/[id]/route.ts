@@ -5,6 +5,7 @@ import {
   WriteInsightError,
 } from "@/lib/insights/writeCampaignInsights"
 import { requireAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -33,7 +34,7 @@ function writeErrorResponse(err: unknown): NextResponse {
  * PATCH /api/insights/[id] — edit in place (own + within window) or supersede.
  * There is no DELETE handler — wrong insights stay for audit.
  */
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> | { id: string } },
 ) {
@@ -94,3 +95,5 @@ export async function PATCH(
     return writeErrorResponse(err)
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH)

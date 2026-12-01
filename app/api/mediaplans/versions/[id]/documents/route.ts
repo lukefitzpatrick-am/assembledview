@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { requireRole } from "@/lib/requireRole"
 import { storePlanVersionDocuments } from "@/lib/docs/storePlanVersionDocuments"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -21,7 +22,7 @@ function isFileLike(value: unknown): value is FileLike {
  * are the contract with `uploadMediaPlanVersionDocuments` — `mp_client_name`
  * is accepted and ignored (client name lives on the master).
  */
-export async function POST(
+async function handlePOST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -73,3 +74,5 @@ export async function POST(
     return NextResponse.json({ error: "Failed to upload documents" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

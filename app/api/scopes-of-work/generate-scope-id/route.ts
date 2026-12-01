@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { fetchScopeOfWorkFromPostgres } from "@/lib/data/readFinance"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const gate = await requireRole(req, ["admin"])
     if ("response" in gate) return gate.response
@@ -53,3 +54,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Failed to generate scope ID" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

@@ -4,12 +4,13 @@ import { requireRole } from "@/lib/requireRole"
 import { isFinancePeriodsEnabled } from "@/lib/finance/periods/flag"
 import { executeFinanceLock } from "@/lib/finance/periods/orchestrate"
 import { resolveInjectedNow } from "@/lib/finance/periods/sydneyClock"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
 
 /** Admin "Lock now" override. */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -44,3 +45,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

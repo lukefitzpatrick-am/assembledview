@@ -13,6 +13,7 @@ import {
   type PlanningState,
   type ReachBasis,
 } from "@/lib/planning/types"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -105,7 +106,7 @@ function parseBody(raw: unknown): { ok: true; body: AudienceRequest } | { ok: fa
  * POST /api/planning/audience — compose reach/affinity on wc for a cell selection.
  * Gate: admin | manager. No response cache (fast aggregate).
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -149,3 +150,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

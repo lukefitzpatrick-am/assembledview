@@ -10,6 +10,7 @@ import {
 import { isUniqueViolation } from "@/lib/db/pgError"
 import { isFeatureOn } from "@/lib/features/server"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 /**
  * Client fee rate changes with an effective date (S4, client_fee_rates).
@@ -71,7 +72,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   }
 }
 
-export async function POST(req: NextRequest, { params }: Ctx) {
+async function handlePOST(req: NextRequest, { params }: Ctx) {
   const ctx = await open(req, params)
   if ("response" in ctx) return ctx.response
   const parsed = parseClientFeeRateChangeInput(await req.json().catch(() => null))
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   return afterWrite(ctx.clientId, 201)
 }
 
-export async function DELETE(req: NextRequest, { params }: Ctx) {
+async function handleDELETE(req: NextRequest, { params }: Ctx) {
   const ctx = await open(req, params)
   if ("response" in ctx) return ctx.response
   const id = Number(new URL(req.url).searchParams.get("changeId"))
@@ -108,3 +109,6 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
   }
   return afterWrite(ctx.clientId, 200)
 }
+
+export const POST = withAdminAudit(handlePOST)
+export const DELETE = withAdminAudit(handleDELETE)

@@ -22,6 +22,7 @@ import {
 import { sendInviteEmail } from '@/lib/email/inviteSender';
 import { readClientsList } from '@/lib/data/readClients';
 import { requireAdmin } from '@/lib/requireRole';
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 function deriveRoleFromAppMetadata(appMetadata: Record<string, unknown> | undefined): string | null {
   const raw = appMetadata?.role;
@@ -189,7 +190,7 @@ const ADMIN_CLIENT_CLAIM_NULLS = {
   primary_mba_number: null,
 } as const;
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const sessionResult = await requireAdmin(request);
     if ('response' in sessionResult) return sessionResult.response;
@@ -335,7 +336,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PUT(request: NextRequest) {
+async function handlePUT(request: NextRequest) {
   try {
     const sessionResult = await requireAdmin(request);
     if ('response' in sessionResult) return sessionResult.response;
@@ -411,24 +412,5 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+export const POST = withAdminAudit(handlePOST)
+export const PUT = withAdminAudit(handlePUT)

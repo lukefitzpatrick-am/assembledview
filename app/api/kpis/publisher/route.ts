@@ -14,6 +14,7 @@ import {
   mapKpiWriteCatch,
   readKpiJsonRequest,
 } from "@/lib/kpi/kpiWriteHandlers"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -60,7 +61,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -80,7 +81,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -96,3 +97,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json(mapped.body, { status: mapped.status })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)
+export const PATCH = withAdminAudit(handlePATCH)
+export const DELETE = withAdminAudit(handleDELETE)

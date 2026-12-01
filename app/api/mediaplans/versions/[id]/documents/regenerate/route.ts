@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { requireRole } from "@/lib/requireRole"
 import { regeneratePlanVersionDocuments } from "@/lib/docs/regeneratePlanVersionDocuments"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -12,7 +13,7 @@ export const maxDuration = 60
  * Rebuild MBA PDF / media plan / AA workbook from persisted published
  * version data. Admin only. File pointers only — never plan content.
  */
-export async function POST(
+async function handlePOST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -59,3 +60,5 @@ export async function POST(
     return NextResponse.json({ error: "Failed to regenerate documents" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

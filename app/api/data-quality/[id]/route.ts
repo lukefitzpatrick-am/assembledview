@@ -4,6 +4,7 @@ import { z } from "zod"
 import { closeDataQualityItem } from "@/lib/dataQuality/items.server"
 import { isFeatureOn } from "@/lib/features/server"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -17,7 +18,7 @@ const Body = z.discriminatedUnion("action", [
  * only (`admin`, unscoped); a client gets 403. Switch off: 404. An id with no
  * open item: 404.
  */
-export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+async function handlePATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const admin = await requireRole(request, ["admin"])
   if ("response" in admin) return admin.response
   if (!(await isFeatureOn("data_quality_queue"))) {
@@ -45,3 +46,5 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     return NextResponse.json({ error: "internal_error" }, { status: 500 })
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH)

@@ -6,6 +6,7 @@ import {
   updatePlanningAudience,
   XanoPlanningAudienceError,
 } from "@/lib/planning/xanoPlanningAudiences"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -56,7 +57,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
  * Detach (mba_number null/empty) forces client_visible = false server-side.
  * Gate: admin | manager.
  */
-export async function PATCH(request: NextRequest, context: RouteContext) {
+async function handlePATCH(request: NextRequest, context: RouteContext) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -138,3 +139,5 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     return xanoErrorResponse(error)
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH)

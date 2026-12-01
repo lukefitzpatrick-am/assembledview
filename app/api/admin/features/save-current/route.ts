@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import { SAVE_CURRENT_NOT_PRODUCTION_MESSAGE } from "@/lib/features/registry"
 import { saveCurrentFeatureValues } from "@/lib/features/server"
 import { requireAdmin, requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -20,7 +21,7 @@ export const dynamic = "force-dynamic"
  * environment's values into production. VERCEL_ENV is a Vercel system
  * variable, not a feature switch.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const admin = await requireAdmin(request)
   if ("response" in admin) return admin.response
   const finance = await requireFinanceAdmin(request)
@@ -39,3 +40,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Could not save the switches." }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

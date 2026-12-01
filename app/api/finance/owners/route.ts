@@ -5,6 +5,7 @@ import { hasResolvableAuditUserId } from "@/lib/auth/teamMemberAuditId"
 import { parseFinanceOwnerUpdate } from "@/lib/finance/financeOwners"
 import { readFinanceOwners, saveFinanceOwner } from "@/lib/finance/financeOwnersStore"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PUT(request: NextRequest) {
+async function handlePUT(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
 
@@ -58,3 +59,5 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "save_failed", message }, { status: 500 })
   }
 }
+
+export const PUT = withAdminAudit(handlePUT)

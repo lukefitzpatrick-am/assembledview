@@ -3,6 +3,7 @@ import { createChannelLineItemsGetHandler } from "@/lib/api/channelLineItemsGetH
 import { resolveChannelLineItemEndpoint } from "@/lib/api/fetchChannelLineItemsByMba"
 import { requireRole } from "@/lib/requireRole"
 import { logProxy403 } from "@/lib/security/logProxy403"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -89,7 +90,7 @@ function goneResponse(path: string) {
   )
 }
 
-export async function POST(request: Request, context: Ctx) {
+async function handlePOST(request: Request, context: Ctx) {
   const { path: parts } = await context.params
   const path = (parts || []).join("/")
   const denied = await requireProxyStaff(request, path || "media_plans")
@@ -97,7 +98,7 @@ export async function POST(request: Request, context: Ctx) {
   return goneResponse(path)
 }
 
-export async function PUT(request: Request, context: Ctx) {
+async function handlePUT(request: Request, context: Ctx) {
   const { path: parts } = await context.params
   const path = (parts || []).join("/")
   const denied = await requireProxyStaff(request, path || "media_plans")
@@ -105,10 +106,14 @@ export async function PUT(request: Request, context: Ctx) {
   return goneResponse(path)
 }
 
-export async function DELETE(request: Request, context: Ctx) {
+async function handleDELETE(request: Request, context: Ctx) {
   const { path: parts } = await context.params
   const path = (parts || []).join("/")
   const denied = await requireProxyStaff(request, path || "media_plans")
   if (denied) return denied
   return goneResponse(path)
 }
+
+export const POST = withAdminAudit(handlePOST)
+export const PUT = withAdminAudit(handlePUT)
+export const DELETE = withAdminAudit(handleDELETE)

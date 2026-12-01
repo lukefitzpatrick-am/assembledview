@@ -6,6 +6,7 @@ import {
   PersistedDocError,
 } from "@/lib/docs/buildMbaFromPersisted"
 import { parseMbaGenerateBody } from "@/lib/docs/mbaGenerateBody"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -20,7 +21,7 @@ export const maxDuration = 60
  * Historic cuts with no fee snapshot, no fee schedule rows, and no
  * approved_slice → 422 NO_FEE_BASIS (never render fee = 0).
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const gate = await requireRole(req, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -77,3 +78,5 @@ export async function POST(req: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

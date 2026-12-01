@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import { updateMediaContainerBestPracticePostgresFirst } from "@/lib/data/writeMediaContainerBestPractice"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     // SEC-G / SEC-10: writes are staff-only; keep audit stamp after the gate.
     const gate = await requireRole(req, ["admin"])
@@ -29,3 +30,5 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     )
   }
 }
+
+export const PUT = withAdminAudit(handlePUT)

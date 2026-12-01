@@ -6,10 +6,11 @@ import {
   normalizeInvestmentCutRequest,
 } from "@/lib/finance/sections/investment/cutQuery"
 import type { InvestmentCutRequest } from "@/lib/finance/sections/investment/cutTypes"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const maxDuration = 60
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
 
@@ -90,3 +91,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

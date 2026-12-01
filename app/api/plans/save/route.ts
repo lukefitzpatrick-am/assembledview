@@ -37,6 +37,7 @@ import {
   normalisePublishedByEmail,
   warnIfPublishMissingPublishedBy,
 } from "@/lib/mediaplan/versionPublication"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -47,7 +48,7 @@ export const maxDuration = 60
  * (`savePlanVersion`). Create and edit call it once per save (B5). There is no
  * Xano mirror and no write-backend switch (B6).
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
 
@@ -408,3 +409,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

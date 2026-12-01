@@ -4,12 +4,13 @@ import { buildBillingPartnerPack } from "@/lib/finance/billingPartner/buildPack"
 import { financeActorEmail } from "@/lib/finance/billingPartner/cycle"
 import { BillingPartnerPackError } from "@/lib/finance/billingPartner/errors"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
 
@@ -62,3 +63,5 @@ function parseVersionIds(raw: unknown): number[] | undefined {
   }
   return ids
 }
+
+export const POST = withAdminAudit(handlePOST)
