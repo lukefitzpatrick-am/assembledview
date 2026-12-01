@@ -12,10 +12,11 @@ import {
   clearFinanceBillingRecordApproval,
   loadFinanceBillingKeyStamps,
 } from "@/lib/data/writeFinance"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const maxDuration = 60
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const session = await auth0.getSession(request)
     if (!session?.user) {
@@ -135,3 +136,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "unapprove_failed", details: message }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

@@ -19,6 +19,7 @@ import {
   fetchFinanceForecastSnapshotListFromXano,
   isSnapshotStorageConfigured,
 } from "@/lib/finance/forecast/snapshot/xanoSnapshotQuery"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const maxDuration = 60
 
@@ -114,7 +115,7 @@ export async function GET(request: NextRequest) {
  * **Legacy / staging**: `{ snapshot_label, dataset, api_meta?, filter_context?, ... }`
  * — persists a client-supplied dataset (e.g. integration tests).
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const session = await auth0.getSession(request)
   if (!session?.user) {
     return noStore({ error: "unauthorised" }, { status: 401 })
@@ -424,3 +425,5 @@ async function handleLegacySuppliedDataset(
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

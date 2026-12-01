@@ -17,6 +17,7 @@ import { writeStatusChangeEdit } from "@/lib/finance/writeFinanceAuditEdits"
 import type {
   FinanceForecastTargetUpsertCell,
 } from "@/lib/types/financeForecastTargets"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const maxDuration = 60
 
@@ -188,7 +189,7 @@ export async function GET(request: NextRequest) {
  * POST — Upsert one target cell. Admin only.
  * Body: `{ client_id, financial_year_start_year|fy, line_key, month_key, amount, client_name? }`
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const session = await auth0.getSession(request)
   if (!session?.user) {
     return noStore({ error: "unauthorised" }, { status: 401 })
@@ -268,7 +269,7 @@ export async function POST(request: NextRequest) {
  * PATCH — Batch upsert target cells (grid save). Admin only.
  * Body: `{ cells: [{ client_id, financial_year_start_year|fy, line_key, month_key, amount, client_name? }, ...] }`
  */
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const session = await auth0.getSession(request)
   if (!session?.user) {
     return noStore({ error: "unauthorised" }, { status: 401 })
@@ -372,3 +373,6 @@ export async function PATCH(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAdminAudit(handlePOST)
+export const PATCH = withAdminAudit(handlePATCH)

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { TRUE_UP_COMPONENTS, type TrueUpComponent } from "@/lib/finance/trueUp/compute"
 import { gateTrueUpRoute, readJsonBody, serviceErrorResponse } from "@/lib/finance/trueUp/routeGate"
 import { recordTrueUpNote } from "@/lib/finance/trueUp/service"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -12,7 +13,7 @@ export const maxDuration = 60
  * POST { mbaNumber, component, action: explained | one_off | credit_note, asOf, from?, reasonCode?, note?, xeroInvoice? }
  * Records a ledger entry. No schedule change.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await gateTrueUpRoute(request)
   if ("response" in gate) return gate.response
   try {
@@ -51,3 +52,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

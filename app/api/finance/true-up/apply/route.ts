@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import { gateTrueUpRoute, readJsonBody, serviceErrorResponse } from "@/lib/finance/trueUp/routeGate"
 import { applyTrueUpFromToken } from "@/lib/finance/trueUp/service"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -12,7 +13,7 @@ export const maxDuration = 60
  * preview showed, and write the ledger in the same transaction.
  * 409 PREVIEW_STALE when Xero changed since the preview.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await gateTrueUpRoute(request)
   if ("response" in gate) return gate.response
   try {
@@ -37,3 +38,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

@@ -23,6 +23,7 @@ import {
   reapproveAuditOldValue,
 } from "@/lib/data/writeFinance"
 import { dollarsToCents } from "@/lib/xero/money"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 import { isMarkerApplied } from "@/lib/db/markers"
 import { APPROVED_LINES_MARKER } from "@/lib/finance/approvedPackLines"
 
@@ -38,7 +39,7 @@ function snapshotFromGrain(grain: BillingApproveGrain): {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const session = await auth0.getSession(request)
     if (!session?.user) {
@@ -233,3 +234,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "approve_failed", details: message }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

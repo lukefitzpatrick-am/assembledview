@@ -10,6 +10,7 @@ import {
 import { validateCreativeAssetCreateBody } from "@/lib/creative/types"
 import { isCreativeBlobForMba } from "@/lib/creative/blobOwnership"
 import type { CreativeAsset } from "@/lib/creative/types"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -71,7 +72,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const session = await auth0.getSession(request)
     if (!session?.user) {
@@ -111,3 +112,5 @@ export async function POST(request: NextRequest) {
     return xanoErrorResponse(error)
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

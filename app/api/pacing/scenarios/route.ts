@@ -12,6 +12,7 @@ import {
   SavedScenarioError,
 } from "@/lib/pacing/scenario/savedScenarioRepo"
 import type { ScenarioLevers, ScenarioResult } from "@/lib/pacing/scenario/types"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requirePacingAccess(request)
   if (!gate.ok) return gate.response
 
@@ -115,3 +116,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "internal_error" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

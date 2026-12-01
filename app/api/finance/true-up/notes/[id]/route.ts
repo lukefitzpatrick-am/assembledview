@@ -2,12 +2,13 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import { gateTrueUpRoute, serviceErrorResponse } from "@/lib/finance/trueUp/routeGate"
 import { undoTrueUpNote } from "@/lib/finance/trueUp/service"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 /** DELETE: remove an explained, one-off or credit-note entry (status undone). */
-export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleDELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await gateTrueUpRoute(request)
   if ("response" in gate) return gate.response
   try {
@@ -24,3 +25,5 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+
+export const DELETE = withAdminAudit(handleDELETE)

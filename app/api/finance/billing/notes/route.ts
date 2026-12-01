@@ -7,6 +7,7 @@ import { composeInvoiceKey } from "@/lib/finance/overlayFinanceStatus"
 import { writeStatusChangeEdit } from "@/lib/finance/writeFinanceAuditEdits"
 import { fetchFinanceBillingRecordByIdFromPostgres } from "@/lib/data/readFinance"
 import { setFinanceBillingRecordNotes } from "@/lib/data/writeFinance"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const maxDuration = 60
 
@@ -23,7 +24,7 @@ function normalizeNotes(raw: unknown): string | null {
   return raw.trim().slice(0, NOTES_MAX_LEN)
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const session = await auth0.getSession(request)
     if (!session?.user) {
@@ -184,3 +185,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "notes_failed", details: message }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { requireRelabelAccess } from "@/lib/pacing/relabel/auth"
 import { runRelabelApply } from "@/lib/pacing/relabel/handlers"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireRelabelAccess(request)
   if (!gate.ok) return gate.response
 
@@ -38,3 +39,5 @@ export async function POST(request: NextRequest) {
     gate.actorEmail,
   )
 }
+
+export const POST = withAdminAudit(handlePOST)

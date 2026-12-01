@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import { previewUndo } from "@/lib/finance/revisions/revisionService"
 import { gateBillingRevisionRoute, readJson } from "@/lib/finance/revisions/routeGate"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic"
  * POST { reason? }: a restore preview for one revision. It never writes.
  * Apply it with /api/finance/billing-revisions/apply like any preview.
  */
-export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const gate = await gateBillingRevisionRoute(request)
   if ("response" in gate) return gate.response
   const { id } = await context.params
@@ -33,3 +34,5 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

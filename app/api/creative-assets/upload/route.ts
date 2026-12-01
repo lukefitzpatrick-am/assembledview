@@ -7,6 +7,7 @@ import { getUserRoles } from "@/lib/rbac"
 import { createIdempotent, XanoCreativeAssetError } from "@/lib/creative/xanoCreativeAssets"
 import { parseUploadTokenPayload } from "@/lib/creative/types"
 import type { CreativeAsset } from "@/lib/creative/types"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -119,7 +120,7 @@ function xanoErrorResponse(error: unknown): NextResponse {
   return NextResponse.json({ error: "Internal server error" }, { status: 500 })
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   let body: HandleUploadBody
   try {
     body = (await request.json()) as HandleUploadBody
@@ -223,3 +224,5 @@ export async function POST(request: NextRequest) {
     return xanoErrorResponse(error)
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

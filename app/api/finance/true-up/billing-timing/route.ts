@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import { gateTrueUpRoute, readJsonBody, serviceErrorResponse } from "@/lib/finance/trueUp/routeGate"
 import { readClientBillingTimings, setClientBillingTiming } from "@/lib/finance/trueUp/service"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
 }
 
 /** PUT { clientId, timing: same_month | month_ahead | in_arrears } */
-export async function PUT(request: NextRequest) {
+async function handlePUT(request: NextRequest) {
   const gate = await gateTrueUpRoute(request)
   if ("response" in gate) return gate.response
   try {
@@ -36,3 +37,5 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+
+export const PUT = withAdminAudit(handlePUT)

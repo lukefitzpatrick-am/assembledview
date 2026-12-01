@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import { runTrueUpMonthly } from "@/lib/finance/trueUp/monthlyRun"
 import { gateTrueUpRoute, readJsonBody } from "@/lib/finance/trueUp/routeGate"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -11,7 +12,7 @@ export const maxDuration = 300
  * POST { asOf? } (finance admin, TRUE_UP_ACTIONS). Runs the true-up now:
  * saves a true_up_runs row and emails the summary to OPS_EMAIL_TO. No plan changes.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await gateTrueUpRoute(request)
   if ("response" in gate) return gate.response
   try {
@@ -27,3 +28,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "server_error", message: "Could not run the true-up." }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

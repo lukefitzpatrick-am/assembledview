@@ -11,6 +11,7 @@ import {
 } from "@/lib/creative/xanoCreativeAssets"
 import { validateCreativeAssetPatch } from "@/lib/creative/types"
 import { isCreativeBlobForMba } from "@/lib/creative/blobOwnership"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -64,7 +65,7 @@ export async function GET(
   }
 }
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -108,7 +109,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -160,3 +161,6 @@ export async function DELETE(
     return xanoErrorResponse(error)
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH)
+export const DELETE = withAdminAudit(handleDELETE)
