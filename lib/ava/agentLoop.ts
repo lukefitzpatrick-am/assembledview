@@ -146,6 +146,9 @@ function buildTools(
   return [...definitions, WEB_SEARCH_TOOL];
 }
 
+const PAUSED_SEARCH_REPLY =
+  "I stopped the web search part-way. Ask again and I will answer from what I found.";
+
 function hasWebSearchResult(content: unknown): boolean {
   return (
     Array.isArray(content) &&
@@ -378,6 +381,12 @@ export async function runAvaAgent(
 
       // Anthropic server tools (web_search) may pause until the next request.
       if (stopReason === "pause_turn") {
+        // The search tainted the turn and is no longer offered: continuing would
+        // resend an open search call without its tool. End with what we have (M2).
+        if (!offeredNames.has("web_search") && hasWebSearchResult(response.content)) {
+          const replyText = extractFirstTextBlock(response.content) ?? PAUSED_SEARCH_REPLY;
+          return finishTurn(replyText, input.context, toolCalls, usage, call, taint);
+        }
         // Full content array, thinking blocks included and unmodified.
         messages.push({
           role: "assistant",

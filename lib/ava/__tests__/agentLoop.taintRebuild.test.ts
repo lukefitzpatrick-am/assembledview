@@ -87,7 +87,7 @@ function context(): AvaToolContext {
 
 type Body = { tools?: Array<{ name?: string; type?: string }>; messages?: Anthropic.MessageParam[] }
 
-function scriptedClient(steps: Array<Anthropic.ContentBlock[] | "end">) {
+function scriptedClient(steps: Array<Anthropic.ContentBlock[] | "end" | { pause: Anthropic.ContentBlock[] }>) {
   const seen: Body[] = []
   let i = 0
   const client = {
@@ -102,6 +102,9 @@ function scriptedClient(steps: Array<Anthropic.ContentBlock[] | "end">) {
             usage: { input_tokens: 1, output_tokens: 1 },
             content: [{ type: "text", text: "Done." }],
           }
+        }
+        if (!Array.isArray(step)) {
+          return { stop_reason: "pause_turn", model: "claude-opus-5-5", usage: { input_tokens: 1, output_tokens: 1 }, content: step.pause }
         }
         return { stop_reason: "tool_use", model: "claude-opus-5-5", usage: { input_tokens: 1, output_tokens: 1 }, content: step }
       },
@@ -217,4 +220,24 @@ test("M2: web search results taint the turn: a write call after them is refused 
   assert.deepEqual(offered(seen[1]), [CAPTURE])
   assert.equal(result.tainted, true)
   assert.equal(result.taintedThisTurn, true)
+})
+
+test("M2: a search that pauses after tainting ends the turn instead of continuing without the search tool", { skip }, async () => {
+  const { runAvaAgent } = await import("../agentLoop.js")
+  executed.length = 0
+  const paused = [
+    { type: "text", text: "Searching." },
+    { type: "server_tool_use", id: "s1", name: "web_search", input: { query: "acme" } },
+  ] as unknown as Anthropic.ContentBlock[]
+  const { client, seen } = scriptedClient([{ pause: paused }, "end"])
+  const result = await runAvaAgent({
+    systemPrompt: "Ava",
+    messages: [{ role: "user", content: "go" }],
+    context: context(),
+    client,
+    enableWebSearch: true,
+    toolCatalog: { definitions: Object.values(tools).map((t) => t.definition), getTool: (n) => tools[n], tagOf },
+  })
+  assert.equal(seen.length, 1)
+  assert.equal(result.tainted, true)
 })
