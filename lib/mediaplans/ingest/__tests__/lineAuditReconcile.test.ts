@@ -29,6 +29,7 @@ import {
   patchIngestStageReview,
 } from "../ingestStageStore.server"
 import { loadIngestIntoFormTool } from "@/lib/ava/tools/loadIngestIntoForm"
+import { issuePreview } from "@/lib/ava/tools/previewToken"
 import type { AvaToolContext } from "@/lib/ava/tools/types"
 import { confirmAllGreen } from "../parseReview"
 
@@ -278,6 +279,14 @@ function withoutUnresolved(review: IngestReviewPackage): IngestReviewPackage {
   }
 }
 
+process.env.APP_SIGNING_SECRET ??= "x".repeat(40)
+/** L10: the person saw this stage's preview in an earlier message. */
+function earlierPreview(stageId: string): AvaToolContext["previewTokens"] {
+  const earlier = { userSub: "u1" } as AvaToolContext
+  issuePreview(earlier, "ingest", stageId)
+  return earlier.capturedPreviewTokens
+}
+
 function loadCtx(stageId: string, fileName: string): AvaToolContext {
   return {
     pageContext: undefined,
@@ -295,6 +304,7 @@ function loadCtx(stageId: string, fileName: string): AvaToolContext {
     capturedQuestions: null,
     pendingParsedPlan: null,
     pendingIngest: { stageId, fileName },
+    previewTokens: earlierPreview(stageId),
     capturedLineItemsLoad: null,
     currentLineItems: null,
   }
