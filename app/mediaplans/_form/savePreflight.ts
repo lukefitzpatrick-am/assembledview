@@ -188,8 +188,8 @@ function fieldStopTarget(message: string): HTMLElement | null {
 
 /**
  * Shows a stop. A field stop is said once (assertive) and focus moves to the
- * field it is about. When no field on the page shows it (a burst row on a
- * standard container shows no message), it toasts, as any other stop does.
+ * field it is about. When no field on the page shows it, it toasts, as any
+ * other stop does. A collapsed channel card still shows a burst's message (C-355).
  */
 export function showSaveStop(stop: SaveStop, toast: (message: NonNullable<SaveStop["toast"]>) => void): void {
   const target = stop.fieldMessage ? fieldStopTarget(stop.fieldMessage) : null

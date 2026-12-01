@@ -41,6 +41,7 @@ import {
 /** "television": the burst's TARPs field (it writes `tarps` and the deliverables), and only bonus locks the money. */
 type CardVariant = CpcFamilyVariant | "television"
 import { EndDateOrderMessage } from "@/components/mediaplan/EndDateOrderMessage"
+import { endIsBeforeStart } from "@/lib/mediaplan/dateOrder"
 import { formatBurstLabel } from "@/lib/bursts"
 import {
   BURST_OVERLAP_HINT,
@@ -917,6 +918,34 @@ function ExpertCardBursts<T extends FieldValues>({
 }
 
 /**
+ * C-355: a collapsed card hides its burst rows, so a loaded burst whose end is
+ * before its start would show nothing and a refused save would have no field
+ * to focus. Show the message once on the collapsed card; open, each burst shows
+ * its own under its dates.
+ */
+function ExpertCardCollapsedDateOrderMessage<T extends FieldValues>({
+  form,
+  itemsKey,
+  lineItemIndex,
+}: {
+  form: UseFormReturn<T>
+  itemsKey: string
+  lineItemIndex: number
+}) {
+  const bursts = useWatch({
+    control: form.control,
+    name: fieldName<T>(itemsKey, lineItemIndex, "bursts"),
+  }) as BurstDates[] | undefined
+  const bad = (bursts ?? []).find((b) => endIsBeforeStart(b?.startDate, b?.endDate))
+  if (!bad) return null
+  return (
+    <div className="px-6 pb-3">
+      <EndDateOrderMessage start={bad.startDate} end={bad.endDate} />
+    </div>
+  )
+}
+
+/**
  * DQ-5: visible warning when two bursts on this line overlap in dates.
  * Never blocks saving. Rendered under both the generic bursts and a custom
  * `burstsSlot` (Television, Production), so every channel card shows it.
@@ -1236,7 +1265,9 @@ export function ExpertCard<T extends FieldValues>({
           )}
           <ExpertCardBurstOverlapWarning form={form} itemsKey={itemsKey} lineItemIndex={lineItemIndex} />
         </>
-      ) : null}
+      ) : (
+        <ExpertCardCollapsedDateOrderMessage form={form} itemsKey={itemsKey} lineItemIndex={lineItemIndex} />
+      )}
 
       {footer ? (
         <CardFooter className="flex items-center justify-between border-t border-border/40 bg-muted/20 pb-4 pt-4">
