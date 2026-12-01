@@ -148,8 +148,10 @@ const liveQuery: UnmappedPlacementQueryFn = (sqlText, binds, options) =>
  * UX2 (D4 A, Luke 30 Nov 2026): Data quality is the one inbox, so the sweep
  * reads the queue whenever `data_quality_queue` is on; `unmatched_delivery_queue`
  * keeps only the Relabels age column, the supplier note and the digest section.
+ * `unmapped_delivery` (on by default) still gates it: its fix links open that tab.
  */
 async function readUnmatchedDelivery(query: UnmappedPlacementQueryFn, deadlineMs: number): Promise<UnmappedDeliveryRow[] | null> {
+  if (!(await isFeatureOn("unmapped_delivery"))) return null
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const deadline = new Promise<never>((_, reject) => {
