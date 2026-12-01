@@ -4,7 +4,9 @@
  * reads both versions; this compares them. Read-only display, so it sums the
  * burst budgets as entered and does no media or fee split.
  */
-import { parseMoneyInput } from "@/lib/format/money"
+import { formatBuyAmount, parseMoneyInput } from "@/lib/format/money"
+import { formatBurstDateLocal } from "@/lib/mediaplan/burstDate"
+import { parseBurstArray } from "@/lib/mediaplan/deriveBursts"
 
 export type VersionChangesPlan = {
   campaignName?: string | null
@@ -98,25 +100,41 @@ function money(cents: number | null | undefined): string {
   return typeof cents === "number" && Number.isFinite(cents) ? AUD.format(cents / 100) : NONE
 }
 
-type BurstSummary = { budget: number; start: string; end: string; deliverables: number; rates: string; count: number }
+type BurstSummary = {
+  budget: number
+  start: string
+  end: string
+  deliverables: number
+  rates: string
+  count: number
+  /** Each burst's dates and budget, in flight order: catches money moved between bursts. */
+  split: string
+}
 
 /** Budget, flight, deliverables and rates of a line's stored bursts. */
 export function summariseBursts(bursts: unknown): BurstSummary {
-  const list = Array.isArray(bursts) ? (bursts as Array<Record<string, unknown>>) : []
+  const list = parseBurstArray(bursts) as Array<Record<string, unknown>>
   let budget = 0
   let deliverables = 0
   const starts: string[] = []
   const ends: string[] = []
-  const rates = new Set<string>()
+  const rates = new Map<number, string>()
+  const parts: string[] = []
   for (const b of list) {
-    budget += parseMoneyInput(b.budget as string | number | null | undefined) ?? 0
+    const amount = parseMoneyInput(b.budget as string | number | null | undefined) ?? 0
+    budget += amount
     const value = Number(b.calculatedValue)
     if (Number.isFinite(value)) deliverables += value
-    if (typeof b.startDate === "string" && b.startDate) starts.push(b.startDate.slice(0, 10))
-    if (typeof b.endDate === "string" && b.endDate) ends.push(b.endDate.slice(0, 10))
+    // Melbourne civil day, so an old UTC timestamp and a date-only string agree.
+    const start = typeof b.startDate === "string" ? formatBurstDateLocal(b.startDate) : ""
+    const end = typeof b.endDate === "string" ? formatBurstDateLocal(b.endDate) : ""
+    if (start) starts.push(start)
+    if (end) ends.push(end)
+    parts.push(`${start || NONE} to ${end || NONE}: ${AUD.format(amount)}`)
     const rate = parseMoneyInput(b.buyAmount as string | number | null | undefined)
-    if (rate != null) rates.add(AUD.format(rate))
+    if (rate != null) rates.set(rate, formatBuyAmount(rate))
   }
+  parts.sort()
   starts.sort()
   ends.sort()
   return {
@@ -124,8 +142,9 @@ export function summariseBursts(bursts: unknown): BurstSummary {
     start: starts[0] ?? NONE,
     end: ends[ends.length - 1] ?? NONE,
     deliverables: Math.round(deliverables * 100) / 100,
-    rates: rates.size ? [...rates].sort().join(", ") : NONE,
+    rates: rates.size ? [...rates.entries()].sort((x, y) => x[0] - y[0]).map(([, r]) => r).join(", ") : NONE,
     count: list.length,
+    split: parts.length ? parts.join("; ") : NONE,
   }
 }
 
@@ -168,6 +187,9 @@ export function diffPlanVersions(
     changed("start", "Start", a.start, b.start, fields)
     changed("end", "End", a.end, b.end, fields)
     changed("bursts", "Bursts", String(a.count), String(b.count), fields)
+    // Same totals and flight, but money or dates moved between bursts.
+    // One burst: budget, start and end already say it all.
+    if (a.count === b.count && b.count > 1) changed("split", "Bursts", a.split, b.split, fields)
     changed("rate", "Rate", a.rates, b.rates, fields)
     changed("deliverables", "Deliverables", COUNT.format(a.deliverables), COUNT.format(b.deliverables), fields)
     if (fields.length) {

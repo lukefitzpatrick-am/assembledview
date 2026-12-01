@@ -80,7 +80,44 @@ test("bursts: totals across bursts, earliest start, latest end; empty and bad in
     { budget: "500", buyAmount: "10", calculatedValue: 50, startDate: "2026-12-10", endDate: "2026-12-20" },
     { budget: "$250.50", buyAmount: "10", calculatedValue: 25, startDate: "2026-12-01T00:00:00.000Z", endDate: "2026-12-05" },
   ])
-  assert.deepEqual(s, { budget: 750.5, start: "2026-12-01", end: "2026-12-20", deliverables: 75, rates: "$10.00", count: 2 })
-  assert.deepEqual(summariseBursts(null), { budget: 0, start: "none", end: "none", deliverables: 0, rates: "none", count: 0 })
+  assert.equal(s.budget, 750.5)
+  assert.equal(s.start, "2026-12-01")
+  assert.equal(s.end, "2026-12-20")
+  assert.equal(s.deliverables, 75)
+  assert.equal(s.rates, "$10.00")
+  assert.equal(s.count, 2)
+  assert.equal(summariseBursts(null).count, 0)
+  assert.equal(summariseBursts(null).start, "none")
+  // A JSON string of bursts reads the same as the array.
+  assert.equal(summariseBursts(JSON.stringify([{ budget: "500" }])).budget, 500)
   assert.equal(summariseBursts([{ budget: "abc", calculatedValue: "x" }]).budget, 0)
+})
+
+test("money moved between bursts is a change even when the totals match", () => {
+  const two = (a: string, b: string) =>
+    line("A1", {
+      bursts: [
+        { budget: a, buyAmount: "10", calculatedValue: 1, startDate: "2026-12-01", endDate: "2026-12-10" },
+        { budget: b, buyAmount: "10", calculatedValue: 1, startDate: "2026-12-11", endDate: "2026-12-20" },
+      ],
+    })
+  const d = diffPlanVersions({ plan, lines: [two("1000", "500")] }, { plan, lines: [two("500", "1000")] })
+  assert.equal(d.same, false)
+  const a1 = d.lines[0]!
+  assert.ok(a1.kind === "changed")
+  assert.deepEqual(a1.fields.map((f) => f.field), ["split"])
+})
+
+test("an old UTC timestamp and the Melbourne date-only string are the same day", () => {
+  const at = (start: string) =>
+    line("A1", { bursts: [{ budget: "100", buyAmount: "1", calculatedValue: 1, startDate: start, endDate: "2026-02-28" }] })
+  const d = diffPlanVersions({ plan, lines: [at("2026-01-31T13:00:00.000Z")] }, { plan, lines: [at("2026-02-01")] })
+  assert.equal(d.same, true)
+})
+
+test("rates keep up to 4 decimals and sort by value", () => {
+  const r = (rates: string[]) =>
+    summariseBursts(rates.map((buyAmount) => ({ budget: "1", buyAmount, startDate: "2026-12-01", endDate: "2026-12-02" }))).rates
+  assert.notEqual(r(["0.0125"]), r(["0.0149"]))
+  assert.equal(r(["10", "9"]), "$9.00, $10.00")
 })

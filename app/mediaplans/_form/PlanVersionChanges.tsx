@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { SlideOver } from "@/components/ui/SlideOver"
@@ -100,8 +100,9 @@ export function PlanVersionChanges(props: {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
+  // Reset while closed, so opening fetches the loaded version straight away.
   useEffect(() => {
-    if (open) setVersion(startVersion)
+    if (!open) setVersion(startVersion)
   }, [open, startVersion])
 
   const load = useCallback(
@@ -128,12 +129,19 @@ export function PlanVersionChanges(props: {
     [mbaNumber, version],
   )
 
+  const inflight = useRef<AbortController | null>(null)
+  const run = useCallback(() => {
+    inflight.current?.abort()
+    const controller = new AbortController()
+    inflight.current = controller
+    void load(controller.signal)
+  }, [load])
+
   useEffect(() => {
     if (!open || !mbaNumber) return
-    const controller = new AbortController()
-    void load(controller.signal)
-    return () => controller.abort()
-  }, [open, mbaNumber, load])
+    run()
+    return () => inflight.current?.abort()
+  }, [open, mbaNumber, run])
 
   const shown = body?.version.versionNumber ?? version
   const steps = body && shown != null ? neighbourVersions(body.versionNumbers, shown) : { previous: null, next: null }
@@ -172,7 +180,7 @@ export function PlanVersionChanges(props: {
         {loading ? (
           <LoadingState rows={4} />
         ) : error ? (
-          <ErrorState message={error} onRetry={() => void load()} />
+          <ErrorState message={error} onRetry={run} />
         ) : body ? (
           <div className="space-y-5">
             <div className="text-sm">
@@ -182,7 +190,10 @@ export function PlanVersionChanges(props: {
               </p>
             </div>
             {body.changes == null ? null : body.changes.same ? (
-              <EmptyState title="No changes" message="This save changed nothing shown here." />
+              <EmptyState
+                title="No changes"
+                message="Nothing changed in the plan details or the line items' publisher, buy type, flags, bursts, budget, rate or deliverables. Billing months, fees and other line settings are not compared."
+              />
             ) : (
               <>
                 {body.changes.plan.length > 0 ? (
