@@ -166,8 +166,12 @@ describe("CS-C1. Home overview inclusion is commercial; display is phase", () =>
       join(ROOT, "components/dashboard/DashboardOverview.tsx"),
       "utf8"
     )
-    assert.match(src, /isPlannedBasisCampaignStatus/)
+    // C-30 moved the picker to lib/dashboard/plannedSpendConsistency.ts.
+    assert.match(src, /pickHighestPlannedBasisVersionPerMba/)
     assert.equal(src.includes("isLiveOrCompletedPhase"), false)
+    const picker = readFileSync(join(ROOT, "lib/dashboard/plannedSpendConsistency.ts"), "utf8")
+    assert.match(picker, /isPlannedBasisCampaignStatus/)
+    assert.equal(picker.includes("isLiveOrCompletedPhase"), false)
     assert.match(src, /CampaignStatusBadge/)
   })
 })
