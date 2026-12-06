@@ -1,3 +1,4 @@
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { NextRequest, NextResponse } from "next/server"
 
 import { financialYearStart, defaultTrueUpAsOf, isTrueUpMonth } from "@/lib/finance/trueUp/compute"
@@ -43,7 +44,8 @@ export async function GET(request: NextRequest) {
         status: 200,
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="${trueUpCsvFilename(asOfMonth)}"`,
+          ...FILE_RESPONSE_HEADERS,
+          "Content-Disposition": contentDisposition("attachment", trueUpCsvFilename(asOfMonth)),
         },
       })
     }

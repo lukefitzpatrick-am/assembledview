@@ -272,7 +272,7 @@ export function useLegendToggle(initial: string[] = []) {
 export function exportCsv(rows: Record<string, unknown>[], filename = 'chart.csv', columns?: string[]) {
   if (!rows.length) return;
   const cols = columns ?? Object.keys(rows[0]);
-  const esc = (v: unknown) => { const s = v == null ? '' : typeof v === 'string' ? csvFormulaSafe(v) : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const esc = (v: unknown) => { const s = v == null ? '' : typeof v === 'string' ? csvFormulaSafe(v) : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   // BOM helps Excel open UTF-8 correctly; values are raw (not display-formatted).
   const csv = '\uFEFF' + [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
   triggerDownload(new Blob([csv], { type: 'text/csv;charset=utf-8' }), filename);

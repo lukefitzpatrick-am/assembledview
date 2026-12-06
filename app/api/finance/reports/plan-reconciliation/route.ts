@@ -1,3 +1,4 @@
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { NextRequest, NextResponse } from "next/server"
 
 import { buildPlanReconciliationWorkbook } from "@/lib/finance/exportPlanReconciliation"
@@ -41,7 +42,8 @@ export async function GET(request: NextRequest) {
         status: 200,
         headers: {
           "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "Content-Disposition": `attachment; filename="${planReconciliationFilename(month)}"`,
+          ...FILE_RESPONSE_HEADERS,
+          "Content-Disposition": contentDisposition("attachment", planReconciliationFilename(month)),
         },
       })
     }

@@ -1,3 +1,4 @@
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { NextRequest, NextResponse } from "next/server"
 import { generateMBA } from "@/lib/generateMBA"
 import { requireRole } from "@/lib/requireRole"
@@ -51,7 +52,8 @@ async function handlePOST(req: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${rendered.filename}"`,
+        ...FILE_RESPONSE_HEADERS,
+        "Content-Disposition": contentDisposition("attachment", rendered.filename),
         "X-Snapshot-Checksum": rendered.checksumHex,
         "X-Snapshot-Footer": rendered.footer,
         "X-Slice-Source": rendered.sliceSource,

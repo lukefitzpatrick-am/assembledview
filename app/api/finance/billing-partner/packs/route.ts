@@ -1,3 +1,4 @@
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { NextRequest, NextResponse } from "next/server"
 
 import { buildBillingPartnerPack } from "@/lib/finance/billingPartner/buildPack"
@@ -35,7 +36,8 @@ async function handlePOST(request: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        ...FILE_RESPONSE_HEADERS,
+        "Content-Disposition": contentDisposition("attachment", filename),
         "X-Billing-Partner-Pack-Id": pack.packId,
         "Cache-Control": "no-store",
       },

@@ -1,3 +1,4 @@
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { NextRequest, NextResponse } from "next/server"
 
 import {
@@ -47,7 +48,8 @@ async function handlePOST(request: NextRequest) {
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="${fileName}"`,
+        ...FILE_RESPONSE_HEADERS,
+        "Content-Disposition": contentDisposition("attachment", fileName),
         "Cache-Control": "no-store",
         "X-Naming-Tokens": tokenPath,
       },

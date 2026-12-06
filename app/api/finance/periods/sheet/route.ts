@@ -1,3 +1,4 @@
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { NextRequest, NextResponse } from "next/server"
 import { get } from "@vercel/blob"
 
@@ -45,7 +46,8 @@ export async function GET(request: NextRequest) {
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        ...FILE_RESPONSE_HEADERS,
+        "Content-Disposition": contentDisposition("attachment", filename),
       },
     })
   } catch (err) {

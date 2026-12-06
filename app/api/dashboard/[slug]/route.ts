@@ -1,3 +1,4 @@
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { NextRequest, NextResponse } from 'next/server'
 import { getClientDashboardData, exportDashboardData } from '@/lib/api/dashboard'
 import { auth0 } from '@/lib/auth0'
@@ -39,7 +40,8 @@ export async function GET(
       return new NextResponse(data, {
         headers: {
           'Content-Type': format === 'csv' ? 'text/csv' : 'application/json',
-          'Content-Disposition': `attachment; filename="dashboard-${slug}.${format}"`
+          ...FILE_RESPONSE_HEADERS,
+          "Content-Disposition": contentDisposition("attachment", `dashboard-${slug}.${format}`)
         }
       })
     }

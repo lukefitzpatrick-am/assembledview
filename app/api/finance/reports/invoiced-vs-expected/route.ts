@@ -1,3 +1,4 @@
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { NextRequest, NextResponse } from "next/server"
 
 import {
@@ -46,7 +47,8 @@ export async function GET(request: NextRequest) {
         status: 200,
         headers: {
           "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "Content-Disposition": `attachment; filename="${invoicedVsExpectedFilename(fy)}"`,
+          ...FILE_RESPONSE_HEADERS,
+          "Content-Disposition": contentDisposition("attachment", invoicedVsExpectedFilename(fy)),
         },
       })
     }

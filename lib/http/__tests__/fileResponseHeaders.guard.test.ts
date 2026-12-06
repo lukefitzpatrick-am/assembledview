@@ -23,12 +23,18 @@ test("the headers sandbox the file and stop sniffing", () => {
   assert.equal(FILE_RESPONSE_HEADERS["X-Content-Type-Options"], "nosniff")
 })
 
-test("every contentDisposition(...) response also sends FILE_RESPONSE_HEADERS", () => {
+test("every file response (a Content-Disposition header) also sends FILE_RESPONSE_HEADERS", () => {
   const missing = [...walk(join(ROOT, "app", "api")), ...walk(join(ROOT, "lib"))]
     .filter((f) => !f.endsWith(join("lib", "http", "contentDisposition.ts")))
     .filter((f) => {
       const s = readFileSync(f, "utf8")
-      return s.includes("contentDisposition(") && !s.includes("...FILE_RESPONSE_HEADERS")
+      // a header key, not a client reading response.headers.get("Content-Disposition")
+      const sends = s.includes("contentDisposition(") || /["']content-disposition["']\s*:/i.test(s)
+      if (!sends) return false
+      // per response: every Content-Disposition key has FILE_RESPONSE_HEADERS spread in the same object
+      const keys = s.match(/["']content-disposition["']\s*:/gi)?.length ?? 0
+      const spreads = s.match(/\.\.\.FILE_RESPONSE_HEADERS/g)?.length ?? 0
+      return spreads === 0 || spreads < keys
     })
     .map((f) => relative(ROOT, f))
   assert.deepEqual(missing, [])

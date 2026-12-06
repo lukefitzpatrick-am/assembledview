@@ -304,7 +304,7 @@ describe("GET AR invoice PDF", () => {
     assert.equal(res.headers.get("Content-Type"), "application/pdf")
     assert.equal(
       res.headers.get("Content-Disposition"),
-      'attachment; filename="INV-1.pdf"',
+      "attachment; filename=\"INV-1.pdf\"; filename*=UTF-8''INV-1.pdf",
     )
     assert.equal(blobTarget, PDF_FILE.pathname)
     assert.ok(res.body)
@@ -416,7 +416,7 @@ describe("GET AP bill PDF (sibling, admin-only)", () => {
     assert.equal(res.status, 200)
     assert.equal(
       res.headers.get("Content-Disposition"),
-      'attachment; filename="INV-1.pdf"',
+      "attachment; filename=\"INV-1.pdf\"; filename*=UTF-8''INV-1.pdf",
     )
   })
 

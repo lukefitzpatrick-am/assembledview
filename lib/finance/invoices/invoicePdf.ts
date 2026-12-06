@@ -1,3 +1,4 @@
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { BlobNotFoundError } from "@vercel/blob"
 import { sql } from "drizzle-orm"
 import { NextRequest, NextResponse } from "next/server"
@@ -263,7 +264,8 @@ async function streamPdf(
       status: 200,
       headers: {
         "Content-Type": blobResult.blob?.contentType || "application/pdf",
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        ...FILE_RESPONSE_HEADERS,
+        "Content-Disposition": contentDisposition("attachment", filename),
       },
     })
   } catch (error) {

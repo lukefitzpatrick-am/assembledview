@@ -110,7 +110,7 @@ export function suggestPlatformAccounts(
 
 function csvCell(raw: string): string {
   const value = csvFormulaSafe(raw)
-  if (/[",\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`
+  if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`
   return value
 }
 

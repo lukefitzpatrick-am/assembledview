@@ -1,3 +1,4 @@
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { NextRequest, NextResponse } from "next/server"
 
 import { requireRole } from "@/lib/requireRole"
@@ -41,7 +42,8 @@ export async function POST(request: NextRequest) {
     status: 200,
     headers: {
       "Content-Type": rendered.mime,
-      "Content-Disposition": `attachment; filename="${rendered.filename}"`,
+      ...FILE_RESPONSE_HEADERS,
+      "Content-Disposition": contentDisposition("attachment", rendered.filename),
       "X-Document-State": "draft",
     },
   })
