@@ -49,6 +49,7 @@ import { packageHasNoUnitTarget } from "@/lib/delivery/packageUnitTarget"
 import {
   computeLinePace,
   countsTowardsCpm,
+  linesByDeliverableUnit,
   sumLinePaces,
   untrackedLineNote,
   untrackedNote,
@@ -590,6 +591,34 @@ export function buildProgrammaticChannelSection(input: {
     sparkline: aggregatePacing.series.map((p) => Number(p.actualDeliverable ?? 0)),
     note: untrackedNote(linePaces),
   })
+  // C-41: lines with different units (Taboola clicks, DV360 impressions) get
+  // one card per unit. One unit: the card above, unchanged.
+  const unitGroups = linesByDeliverableUnit(metrics.map((m) => m.deliverableKey))
+  const deliverableCards: ProgressCardProps[] =
+    unitGroups.length > 1
+      ? unitGroups.map(({ unit, indexes }) => {
+          const paces = indexes.map((i) => linePaces[i]!)
+          const pace = sumLinePaces(paces).deliverables
+          const series = buildProgrammaticAggregatedMetrics(
+            indexes.map((i) => metrics[i]!),
+            pacingWindow.asAtISO,
+            campaignStart,
+            campaignEnd,
+            filterRange,
+          ).series
+          return paceProgressCard({
+            title: `${getProgrammaticDeliverableLabel(unit)} delivery`,
+            delivered: pace.delivered,
+            expected: pace.expected,
+            expectedToDate: pace.expectedToDate,
+            plannedTotal: pace.planned,
+            window,
+            format: formatWholeNumber,
+            sparkline: series.map((p) => Number(p.actualDeliverable ?? 0)),
+            note: untrackedNote(paces),
+          })
+        })
+      : [deliverableCard]
 
   const plannedSpendByLineId: Record<string, number> = {}
   for (const m of metrics) {
@@ -754,7 +783,7 @@ export function buildProgrammaticChannelSection(input: {
     mediaTypeColour,
     aggregate: {
       summaryChips,
-      progressCards: [spendCard, deliverableCard],
+      progressCards: [spendCard, deliverableCards[0]!, ...deliverableCards.slice(1)],
       kpiBand: {
         title: "Delivery KPIs",
         subtitle: isOohChannel

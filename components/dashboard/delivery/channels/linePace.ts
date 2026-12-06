@@ -146,6 +146,21 @@ export function sumLinePaces(paces: readonly LinePace[]): LinePace {
   return total
 }
 
+/**
+ * C-41: line indexes grouped by deliverable unit, in first-seen order. More
+ * than one group means the channel mixes units, so it gets one deliverable
+ * card per unit instead of one card summing clicks with impressions.
+ */
+export function linesByDeliverableUnit<K>(units: readonly K[]): Array<{ unit: K; indexes: number[] }> {
+  const groups = new Map<K, number[]>()
+  units.forEach((unit, index) => {
+    const list = groups.get(unit)
+    if (list) list.push(index)
+    else groups.set(unit, [index])
+  })
+  return [...groups.entries()].map(([unit, indexes]) => ({ unit, indexes }))
+}
+
 /** True when the line's spend should count towards CPM (it has impression tracking). */
 export function countsTowardsCpm(pace: LinePace): boolean {
   return pace.deliverables.tracked

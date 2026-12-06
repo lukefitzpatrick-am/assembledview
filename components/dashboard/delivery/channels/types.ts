@@ -44,8 +44,11 @@ export interface ConnectionPill {
 export interface ChannelAggregate {
   /** "Total spend $35,763" style summary chips above the progress cards. */
   summaryChips: Array<{ label: string; value: string; caption?: string }>
-  /** Two progress cards, [spend, deliverable]. */
-  progressCards: [ProgressCardProps, ProgressCardProps]
+  /**
+   * [spend, deliverable]. Programmatic and social add one deliverable card per
+   * unit when their lines mix units (C-41).
+   */
+  progressCards: [ProgressCardProps, ProgressCardProps, ...ProgressCardProps[]]
   /** Unified KPI band rolled up across all line items in this channel. */
   kpiBand: KpiBandProps
   /** Aggregate daily delivery chart inputs. */

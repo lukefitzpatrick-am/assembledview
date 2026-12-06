@@ -182,8 +182,9 @@ export function ChannelSection({ data, mbaNumber, defaultOpen = false, onRefresh
           {showAggregate ? (
             <>
               <div className="grid gap-3 md:grid-cols-2">
-                <ProgressCard {...data.aggregate.progressCards[0]} />
-                <ProgressCard {...data.aggregate.progressCards[1]} />
+                {data.aggregate.progressCards.map((card, index) => (
+                  <ProgressCard key={index} {...card} />
+                ))}
               </div>
 
               <KpiBand {...data.aggregate.kpiBand} />
