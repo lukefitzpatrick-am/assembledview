@@ -104,6 +104,6 @@ describe("shared container header and summary labels (Q84)", () => {
       /^\d+ line items?$/.test(s.textContent?.trim() ?? ""),
     )
     expect(count?.textContent?.trim()).toBe("2 line items")
-    expect(count?.className).toContain("sm:text-right")
+    expect(count?.className).toContain("ml-auto")
   }, 30_000)
 })
