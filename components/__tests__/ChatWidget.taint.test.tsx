@@ -235,6 +235,22 @@ describe("AVA taint marker round trip", () => {
       expect(setField).toHaveBeenCalledTimes(1)
     })
 
+    it("C-504: clean lines wait for the card's Load press, and load once", async () => {
+      replies.push({ replyText: "Ready.", lineItemsLoad: { channel: "radio", items: [{ network: "x" }] } })
+      render("/mediaplans/mba/abc001/edit")
+      open()
+      await send("Load it")
+      expect(setLineItems).not.toHaveBeenCalled()
+      const load = [...container.querySelectorAll("button")].find((b) => b.textContent === "Load into form")
+      expect(load).toBeTruthy()
+      await act(async () => {
+        load!.click()
+        load!.click()
+        await Promise.resolve()
+      })
+      expect(setLineItems).toHaveBeenCalledTimes(1)
+    })
+
     it("a tainted reply's action JSON, action object and line items load do nothing", async () => {
       replies.push({
         replyText: ACTION_JSON,

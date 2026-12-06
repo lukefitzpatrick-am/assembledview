@@ -36,6 +36,7 @@ import { ChatAssistantTurn } from "@/components/ava/ChatAssistantTurn"
 import { ChatThinkingIndicator } from "@/components/ava/ChatThinkingIndicator"
 import { ChatActionCard, type ChatActionState } from "@/components/ava/ChatActionCard"
 import { PlanOutlineCard } from "@/components/ava/PlanOutlineCard"
+import { LineLoadCard } from "@/components/ava/LineLoadCard"
 import type { AvaActionProposal, AvaPlanOutline } from "@/lib/ava/tools/types"
 import { ChatUserMessage } from "@/components/ava/ChatUserMessage"
 import { ChatQuestionCard, type ChatQuestionCardState } from "@/components/ChatQuestionCard"
@@ -155,6 +156,8 @@ type ChatUiMessage = {
   actionState?: ChatActionState
   /** R7: AVA's plan outline; Fill form sets the create form. Never sent back. */
   planOutline?: AvaPlanOutline
+  /** C-504: lines for the form, loaded only on the person's press. */
+  lineItemsLoad?: CapturedLineItemsLoad
 }
 
 const TURN_SEPARATOR_GAP_MS = 10 * 60 * 1000
@@ -648,6 +651,9 @@ export function ChatWidget({
         ...(bridgeWritesAllowed && data?.planOutline && Array.isArray(data.planOutline.lines)
           ? { planOutline: data.planOutline as AvaPlanOutline, actionState: "open" as const }
           : {}),
+        ...(bridgeWritesAllowed && parsedReply.lineItemsLoad?.items?.length
+          ? { lineItemsLoad: parsedReply.lineItemsLoad, actionState: "open" as const }
+          : {}),
       }
       setMessages((prev) => [...prev, assistantMessage])
 
@@ -658,14 +664,8 @@ export function ChatWidget({
         appendAssistantNote,
       })
 
-      const didApplyLines = bridgeWritesAllowed && await maybeApplyLineItemsLoad({
-        load: parsedReply.lineItemsLoad ?? null,
-        appendAssistantNote,
-      })
-      if (didApplyLines) {
-        pendingParsedPlanRef.current = null
-        setPendingParsedPlan(null)
-      }
+      // C-504: lines wait on the card's Load press (loadFromCard), never on the model's confirm alone.
+      const didApplyLines = Boolean(assistantMessage.lineItemsLoad)
 
       // Legacy fallback (secondary): action JSON embedded in replyText, or response includes { action: ... }.
       // Never in a tainted conversation: the reply text is built from captured text.
@@ -736,6 +736,22 @@ export function ChatWidget({
     } catch (error) {
       setActionState(messageIdx, "open")
       appendAssistantNote(`I couldn't fill the form: ${error instanceof Error ? error.message : "unknown error"}`)
+    } finally {
+      fillingRef.current = false
+    }
+  }
+
+  // C-504: the person's Load press puts the lines on the form; nothing is saved.
+  async function loadFromCard(messageIdx: number) {
+    const load = messages[messageIdx]?.lineItemsLoad
+    if (!load || messages[messageIdx]?.actionState !== "open" || fillingRef.current) return
+    fillingRef.current = true
+    setActionState(messageIdx, "working")
+    try {
+      await maybeApplyLineItemsLoad({ load, appendAssistantNote })
+      pendingParsedPlanRef.current = null
+      setPendingParsedPlan(null)
+      setActionState(messageIdx, "done")
     } finally {
       fillingRef.current = false
     }
@@ -1088,6 +1104,13 @@ export function ChatWidget({
                             outline={msg.planOutline}
                             state={msg.actionState}
                             onFill={() => void fillFromOutline(idx)}
+                            onDismiss={() => setActionState(idx, "dismissed")}
+                          />
+                        ) : msg.lineItemsLoad && msg.actionState ? (
+                          <LineLoadCard
+                            load={msg.lineItemsLoad}
+                            state={msg.actionState}
+                            onLoad={() => void loadFromCard(idx)}
                             onDismiss={() => setActionState(idx, "dismissed")}
                           />
                         ) : msg.actionProposal && msg.actionState ? (
