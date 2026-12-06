@@ -155,7 +155,7 @@ describe("OOH on the shared shell: names, labels and the large-format gate (W5k)
     // The card shows the saved format value, as the old container did.
     expect(host.textContent).toContain("Format: large_format")
     const summary = [...host.querySelectorAll("span")].filter((s) => /media ·/.test(s.textContent ?? ""))
-    expect(summary.map((s) => s.textContent?.replace(/^.*· /, ""))).toEqual(["4 panels", "5 deliverables"])
+    expect(summary.map((s) => s.textContent?.replace(/^.*· /, ""))).toEqual(["4 panels", "5 bonus"])
     const groupBy = host.querySelector('[role="group"][aria-label="Group spend by"]')!
     expect([...groupBy.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Network", "Placement", "Format", "Buy Type"])
   }, 30_000)

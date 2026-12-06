@@ -887,6 +887,11 @@ export function useMediaChannelContainer(
         return "Insertions"
       case "panels":
         return "Panels"
+      // Q84: bonus and package inclusions lines read as the old containers named them.
+      case "bonus":
+        return "Bonus"
+      case "package_inclusions":
+        return "Package Inclusions"
       default:
         return "Deliverables"
     }

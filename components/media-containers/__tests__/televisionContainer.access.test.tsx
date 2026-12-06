@@ -149,7 +149,7 @@ describe("Television on the shared shell: names, labels, TARPs and the exit conf
     expect(budget(2).value).toBe("$500.00")
 
     const summary = [...host.querySelectorAll("span")].filter((s) => /media ·/.test(s.textContent ?? ""))
-    expect(summary.map((s) => s.textContent?.replace(/^.*· /, ""))).toEqual(["220 tarps", "120 deliverables", "0 deliverables"])
+    expect(summary.map((s) => s.textContent?.replace(/^.*· /, ""))).toEqual(["220 tarps", "120 bonus", "0 package inclusions"])
   }, 30_000)
 
   it("gives an edited fee-inclusive row back grossed up by the channel fee on Apply", async () => {

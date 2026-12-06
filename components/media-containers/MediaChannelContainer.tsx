@@ -294,7 +294,10 @@ export default function MediaChannelContainer({
                 </div>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground tabular-nums">
+                <p className="text-sm text-muted-foreground">
+                  One card per line - or switch to Schedule grid for week quantities.
+                </p>
+                <span className="text-xs text-muted-foreground tabular-nums sm:text-right">
                   {overallTotals.lineItemTotals.length} line item
                   {overallTotals.lineItemTotals.length !== 1 ? "s" : ""}
                 </span>
