@@ -536,10 +536,12 @@ export function buildProgrammaticChannelSection(input: {
       : "Total spend"
   const isCpvSection = normalized.length > 0 && normalized.every(isCpvBuyType)
 
-  const avgDeliveryPct = paceVsExpected(
-    channelPace.deliverables.delivered,
-    channelPace.deliverables.expected,
-  ).pct
+  // Q99 (coordinator default, pending Luke): with mixed units the average adds
+  // clicks to impressions, so it shows a dash; the per-unit cards carry the figures.
+  const mixedUnits = new Set(metrics.map((m) => m.deliverableKey)).size > 1
+  const avgDeliveryPct = mixedUnits
+    ? null
+    : paceVsExpected(channelPace.deliverables.delivered, channelPace.deliverables.expected).pct
 
   const spendChip = {
     label: spendChipLabel,

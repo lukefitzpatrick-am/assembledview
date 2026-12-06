@@ -165,3 +165,21 @@ test("one unit: still two cards, the deliverable card sums every line", () => {
   assert.equal(social.aggregate.progressCards[1].plannedTotal, 200_000)
   assert.equal(social.aggregate.progressCards[1].value, "15,000")
 })
+
+test("Q99: Avg delivery is a dash on a mixed-unit programmatic channel, a figure with one unit", () => {
+  const avg = (section: ReturnType<typeof display>) =>
+    section.aggregate.summaryChips.find((c) => c.label === "Avg delivery")?.value
+  const mixed = display(
+    [progLine("TEST001PD1", "taboola", "cpc", 1_000), progLine("TEST001PD2", "dv360", "cpm", 100_000)],
+    [
+      row({ lineItemId: "TEST001PD1", amountSpent: 30, impressions: 9_000, clicks: 200 }),
+      row({ lineItemId: "TEST001PD2", amountSpent: 50, impressions: 40_000, clicks: 20 }),
+    ],
+  )
+  assert.equal(avg(mixed), "—")
+  const single = display(
+    [progLine("TEST001PD1", "dv360", "cpm", 100_000)],
+    [row({ lineItemId: "TEST001PD1", amountSpent: 30, impressions: 9_000, clicks: 5 })],
+  )
+  assert.notEqual(avg(single), "—")
+})
