@@ -8,7 +8,7 @@ import { isFeatureOn } from "@/lib/features/server"
 import { parseId } from "@/lib/codex/projects"
 import { codexFlagGuard, jsonError, requireCodexInternalAccess, sessionEmail } from "../../../../_shared"
 import { projectFailureResponse, projectsErrorResponse } from "../../../../projects/_gate"
-import { contentDisposition } from "@/lib/http/contentDisposition"
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -49,6 +49,7 @@ export async function GET(request: Request, context: RouteContext) {
       status: 200,
       headers: {
         "Content-Type": file.contentType,
+        ...FILE_RESPONSE_HEADERS,
         "Content-Disposition": contentDisposition("attachment", file.name),
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store",

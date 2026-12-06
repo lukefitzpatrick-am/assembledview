@@ -5,7 +5,7 @@ import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { parseNamingExportPath } from "@/lib/naming/parseNamingExportPath"
 import { NAMING_XLSX_CONTENT_TYPE } from "@/lib/naming/storeNamingExport"
-import { contentDisposition } from "@/lib/http/contentDisposition"
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -49,6 +49,7 @@ export async function GET(request: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": contentType,
+        ...FILE_RESPONSE_HEADERS,
         "Content-Disposition": contentDisposition("attachment", filename),
       },
     })

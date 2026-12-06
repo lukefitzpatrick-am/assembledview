@@ -7,7 +7,7 @@ import { exportAudienceFor, filterWorkbookBufferForAudience } from "@/lib/docs/e
 import { isFeatureOn } from "@/lib/features/server"
 import { MI_SHEET_AUDIENCES } from "@/lib/specs/miWorkbookSheets"
 import { parseMiExportPath } from "@/lib/specs/parseMiExportPath"
-import { contentDisposition } from "@/lib/http/contentDisposition"
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -54,6 +54,7 @@ export async function GET(request: NextRequest) {
 
     const headers = {
       "Content-Type": contentType,
+      ...FILE_RESPONSE_HEADERS,
       "Content-Disposition": contentDisposition("attachment", filename),
     }
     const audience = exportAudienceFor(access)

@@ -593,6 +593,8 @@ pct === 100 → fee = 0 (division guard)
 - Only the app frames its pages (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`).
 - Middleware lets `GET /api/creative-assets/<id>/frame` with both `exp` and `sig` through with no session, and nothing else under `creative-assets`. The route verifies the HMAC and expiry before any read (C-310).
 - `/api/csp-report` takes no session only while `security_headers` is on; switched off, middleware gates it like any other API route. It logs no query string, script sample, referrer, user agent or IP.
+- Every CSV a person downloads passes string cells through `csvFormulaSafe` (`lib/utils/csvFormulaSafe.ts`): a cell that would run as a formula gets a leading apostrophe; numbers and money strings are unchanged. A new CSV builder uses it too.
+- Every file a route returns with `contentDisposition(...)` also sends `FILE_RESPONSE_HEADERS` (a `sandbox` policy and `nosniff`), whatever the `security_headers` switch says. Guard: `lib/http/__tests__/fileResponseHeaders.guard.test.ts`.
 
 ## Legal
 

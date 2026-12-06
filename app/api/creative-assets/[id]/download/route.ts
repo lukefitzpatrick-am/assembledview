@@ -8,7 +8,7 @@ import {
   isCreativeBlobForMba,
   UNTRUSTED_FILE_HEADERS,
 } from "@/lib/creative/blobOwnership"
-import { contentDisposition } from "@/lib/http/contentDisposition"
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -76,6 +76,7 @@ export async function GET(
     const headers: Record<string, string> = {
       ...UNTRUSTED_FILE_HEADERS,
       "Content-Type": contentType,
+      ...FILE_RESPONSE_HEADERS,
       "Content-Disposition": contentDisposition(disposition, filename),
     }
     const size = blobResult.blob.size

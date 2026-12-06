@@ -12,3 +12,13 @@ export function contentDisposition(type: "attachment" | "inline", name: string):
   const encoded = encodeURIComponent(full).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
   return `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`
 }
+
+/**
+ * Sent with every file a route returns (security L2): opened directly, the file
+ * runs no script and loads nothing, and the browser never guesses its type.
+ * Applies whether or not the `security_headers` switch is on.
+ */
+export const FILE_RESPONSE_HEADERS = {
+  "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'",
+  "X-Content-Type-Options": "nosniff",
+} as const

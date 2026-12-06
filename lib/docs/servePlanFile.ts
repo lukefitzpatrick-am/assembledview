@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { isBlobInFolder } from "@/lib/creative/blobOwnership"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { parsePlanFileJson } from "@/lib/docs/planVersionFiles"
-import { contentDisposition } from "@/lib/http/contentDisposition"
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 
 function asRecord(file: unknown): Record<string, unknown> | null {
   if (!file || typeof file !== "object" || Array.isArray(file)) return null
@@ -63,6 +63,7 @@ export async function servePlanFileAttachment(file: unknown, mbaNumber: string):
   const filename = parsed.filename
   const headers: Record<string, string> = {
     "Content-Type": mimeFromFile(file, parsed.filename),
+    ...FILE_RESPONSE_HEADERS,
     "Content-Disposition": contentDisposition("attachment", filename),
     "X-Content-Type-Options": "nosniff",
   }

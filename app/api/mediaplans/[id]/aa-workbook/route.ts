@@ -13,7 +13,7 @@ import {
   unpublishedDocumentError,
 } from "@/lib/mediaplan/versionPublication"
 import { isFeatureOn } from "@/lib/features/server"
-import { contentDisposition } from "@/lib/http/contentDisposition"
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -95,6 +95,7 @@ export async function POST(
       status: 200,
       headers: {
         "Content-Type": file.mime,
+        ...FILE_RESPONSE_HEADERS,
         "Content-Disposition": contentDisposition("attachment", file.filename),
         "X-Document-State": "published",
       },

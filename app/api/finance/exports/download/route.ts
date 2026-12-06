@@ -4,7 +4,7 @@ import { BlobNotFoundError } from "@vercel/blob"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { isFinanceExportPath } from "@/lib/finance/sendToAccounts"
 import { requireFinanceAdmin } from "@/lib/requireRole"
-import { contentDisposition } from "@/lib/http/contentDisposition"
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -31,6 +31,7 @@ export async function GET(request: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": contentType,
+        ...FILE_RESPONSE_HEADERS,
         "Content-Disposition": contentDisposition("attachment", filename),
       },
     })

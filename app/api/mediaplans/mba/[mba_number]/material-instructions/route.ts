@@ -22,7 +22,7 @@ import {
   type MiPlanInput,
   type MiResolveResult,
 } from "@/lib/specs/resolve"
-import { contentDisposition } from "@/lib/http/contentDisposition"
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -125,6 +125,7 @@ async function exportWorkbook(
   return new NextResponse(buffer, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      ...FILE_RESPONSE_HEADERS,
       "Content-Disposition": contentDisposition("attachment", filename),
       "Cache-Control": "no-store",
       "X-Mi-Gap-Count": String(gapCount),
