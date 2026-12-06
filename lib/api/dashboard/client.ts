@@ -1,3 +1,4 @@
+import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 import {
   ClientDashboardData,
   Campaign,
@@ -965,6 +966,12 @@ export async function getClientHubSummariesForAdminHub(): Promise<ClientHubSumma
   }
 }
 
+/** One CSV cell: formula guard (L14), then quoted when it holds a comma, quote or line break. */
+function dashboardCsvCell(value: unknown): string {
+  const s = value == null ? '' : typeof value === 'string' ? csvFormulaSafe(value) : String(value)
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
 export async function exportDashboardData(slug: string, format: 'csv' | 'json' = 'csv'): Promise<string> {
   const data = await getClientDashboardData(slug)
   if (!data) throw new Error('Client not found')
@@ -990,7 +997,11 @@ export async function exportDashboardData(slug: string, format: 'csv' | 'json' =
   
   const allCampaigns = [...data.liveCampaignsList, ...data.planningCampaignsList, ...data.completedCampaignsList]
   allCampaigns.forEach(campaign => {
-    csvRows.push(`${campaign.mbaNumber},${campaign.campaignName},${campaign.status},${campaign.budget},${campaign.startDate},${campaign.endDate},"${campaign.mediaTypes.join('; ')}"`)
+    csvRows.push(
+      [campaign.mbaNumber, campaign.campaignName, campaign.status, campaign.budget, campaign.startDate, campaign.endDate, campaign.mediaTypes.join('; ')]
+        .map(dashboardCsvCell)
+        .join(','),
+    )
   })
 
   return csvRows.join('\n')

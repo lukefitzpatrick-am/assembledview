@@ -3,6 +3,7 @@
  * Pure: classify drafts, hash the set, and decide whether to email.
  */
 
+import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 import { createHash } from "node:crypto"
 
 import { accountsPackMonthLabel } from "@/lib/finance/sendToAccounts"
@@ -290,7 +291,7 @@ export function clearanceBody(report: ClearanceReport): string {
 }
 
 function csvCell(value: string): string {
-  return `"${value.replace(/"/g, '""')}"`
+  return `"${csvFormulaSafe(value).replace(/"/g, '""')}"`
 }
 
 export function clearanceClearedCsv(report: ClearanceReport): string {

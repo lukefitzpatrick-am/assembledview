@@ -3,6 +3,7 @@
  * Keeps IO/presentation separate from dataset calculation (`buildFinanceForecastDataset`).
  */
 
+import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 import type ExcelJS from "exceljs"
 import { format } from "date-fns"
 
@@ -130,7 +131,7 @@ function csvEscapeCell(value: string | number | boolean | null | undefined): str
     return Number.isFinite(value) ? String(value) : ""
   }
   if (typeof value === "boolean") return value ? "true" : "false"
-  const s = String(value)
+  const s = csvFormulaSafe(String(value))
   if (/[,"\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`
   return s
 }

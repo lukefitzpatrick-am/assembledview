@@ -1,3 +1,4 @@
+import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 /**
  * Case-insensitive name match from a client to CM360 / DV360 advertiser names.
  * No database or Snowflake access. The script prints the CSV; people enter the rows.
@@ -107,7 +108,8 @@ export function suggestPlatformAccounts(
   return suggestions
 }
 
-function csvCell(value: string): string {
+function csvCell(raw: string): string {
+  const value = csvFormulaSafe(raw)
   if (/[",\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`
   return value
 }

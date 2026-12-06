@@ -12,6 +12,7 @@
  * An import sums `line` and `service` rows only.
  */
 
+import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 import { billingRecordsToFinanceCampaigns } from "@/lib/finance/billingRecordToCampaignData"
 import { groupInvoiceMediaRows, type GroupInvoiceMediaRowsOptions } from "@/lib/finance/groupInvoiceMediaRows"
 import { toCents } from "@/lib/money"
@@ -32,7 +33,7 @@ export const INVOICE_LINES_CSV_HEADER = [
 ].join(",")
 
 function csvText(value: string): string {
-  return `"${value.replace(/"/g, '""')}"`
+  return `"${csvFormulaSafe(value).replace(/"/g, '""')}"`
 }
 
 function csvMoney(cents: number): string {

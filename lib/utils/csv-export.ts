@@ -1,3 +1,4 @@
+import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 /**
  * Utility functions for CSV export functionality
  */
@@ -63,8 +64,9 @@ function formatCsvField(value: unknown): string {
   if (value === null || value === undefined) {
     return '';
   } else if (typeof value === 'string') {
-    const escaped = value.replace(/"/g, '""');
-    return /[,\n"]/.test(value) ? `"${escaped}"` : escaped;
+    const safe = csvFormulaSafe(value);
+    const escaped = safe.replace(/"/g, '""');
+    return /[,\n\r"]/.test(safe) ? `"${escaped}"` : escaped;
   } else if (typeof value === 'object') {
     return `"${JSON.stringify(value).replace(/"/g, '""')}"`;
   }

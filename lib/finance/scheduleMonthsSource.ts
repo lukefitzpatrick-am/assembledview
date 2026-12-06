@@ -8,6 +8,7 @@
  * empty-divergence versions (DISPOSITIONS §E) land here.
  */
 
+import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 import { and, eq, inArray, isNotNull } from "drizzle-orm"
 import type { BillingLineItem, BillingMonth } from "@/lib/billing/types"
 import { parsePersistedBillingScheduleToMonths } from "@/lib/billing/parsePersistedBillingScheduleToMonths"
@@ -1042,7 +1043,7 @@ export async function probeFinanceScheduleDiffs(): Promise<FinanceScheduleProbeR
 }
 
 function csvEscape(value: unknown): string {
-  const s = value == null ? "" : String(value)
+  const s = value == null ? "" : typeof value === "string" ? csvFormulaSafe(value) : String(value)
   if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`
   return s
 }

@@ -7,6 +7,7 @@
  * symbol. Sign: invoiced minus scheduled. Plus = credit due, minus = charge due.
  */
 
+import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 import {
   TRUE_UP_COMPONENTS,
   TRUE_UP_COMPONENT_LABELS,
@@ -23,7 +24,7 @@ export function centsToPlain(cents: number): string {
 }
 
 function cell(value: string | number | null | undefined): string {
-  const s = value == null ? "" : String(value)
+  const s = value == null ? "" : typeof value === "string" ? csvFormulaSafe(value) : String(value)
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 

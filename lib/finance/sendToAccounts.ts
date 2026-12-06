@@ -4,6 +4,7 @@
  * email succeeds, in the caller's transaction.
  */
 
+import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 import type { BillingRecord } from "@/lib/types/financeBilling"
 
 export const ACCOUNTS_NOTIFY_UNSET_MESSAGE =
@@ -146,7 +147,7 @@ export function accountsPackBody(blockers: AccountsPackRow[]): string {
 }
 
 function csvCell(value: string): string {
-  return `"${value.replace(/"/g, '""')}"`
+  return `"${csvFormulaSafe(value).replace(/"/g, '""')}"`
 }
 
 /**
