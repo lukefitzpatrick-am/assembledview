@@ -8,7 +8,7 @@ The in-app Help panel (top bar, when the `in_app_help` switch is on) shows the s
 
 - **Sidebar.** Grouped as Plan, Deliver, Finance and Admin. Dashboards and the Knowledge Hub sit at the top.
 - **Search.** Press Ctrl K (or the Search pill in the top bar) to jump to a campaign, client, publisher or page. Type `?` in an empty search box for keyboard shortcuts.
-- **Help.** The Help button in the top bar opens a panel for the page you are on: what it is for, the steps, and things to know. Steps that point at part of the page have a Show me link that takes you there.
+- **Help.** The Help button in the top bar opens a panel for the page you are on: what it is for, the steps, and things to know. Steps that point at part of the page have a Show me link that takes you there. Staff see What's new at the top: changes from the last 30 days, and a dot on Help until you have opened it.
 - **? tips.** A small `?` beside a figure or control explains it. Click it, or tab to it and press Enter. Press Escape to close it.
 - **Colour mode.** Light or Black, top right.
 - **Ask AVA.** Admins have AVA in the bottom right corner. It can read campaigns, pacing and finance, and fill plan forms for you to check.

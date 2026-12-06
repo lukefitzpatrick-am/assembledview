@@ -1,6 +1,6 @@
 # UX2: What's new in the Help panel
 
-Status: DISCOVERY, read only, 1 Dec 2026. Luke said yes to the section (question 71, 1 Dec), built for the release after the next one. Three small picks below (W1 to W3). Nothing is built.
+Status: BUILT 7 Dec 2026 on the recommended picks (W1 A, W2 staff only, W3 dot), pending Luke's confirmation of the picks and of the first four notes' wording. Luke said yes to the section (question 71, 1 Dec).
 
 Source: the 29 Nov usability review ("People don't hear about fixes: eight release notes sat unposted", Patch Q5). Old bugs get reported again, and people keep workarounds after the fix.
 

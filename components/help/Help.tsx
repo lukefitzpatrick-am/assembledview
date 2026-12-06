@@ -2,13 +2,38 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { CircleHelp } from "lucide-react"
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { useIsAdmin } from "@/contexts/AuthContext"
 import { clientFeatureOn } from "@/lib/features/client"
 import { HELP_TIPS, helpTopicFor, type HelpTipId } from "@/lib/help/topics"
+import { formatDateShort } from "@/lib/format/date"
+import { hasUnseen, recentNotes, WHATS_NEW } from "@/lib/help/whatsNew"
+
+const SEEN_KEY = "av.help.whatsNewSeen"
+
+function readSeen(): string | null {
+  try {
+    return window.localStorage.getItem(SEEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeSeen(date: string) {
+  try {
+    window.localStorage.setItem(SEEN_KEY, date)
+  } catch {
+    // Private window or blocked storage: the dot just shows again next time.
+  }
+}
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10)
+}
 
 /** Scrolls to a step's part of the page and moves focus there (WCAG 2.4.3). */
 export function showMe(anchor: string) {
@@ -25,18 +50,41 @@ export function HelpPanel() {
   const topic = helpTopicFor(usePathname() ?? "")
   const [open, setOpen] = useState(false)
   const pending = useRef<string | null>(null)
+  // UX2: What's new, staff only (an admin viewing as a client sees none).
+  const isStaff = useIsAdmin()
+  const notes = isStaff ? recentNotes(WHATS_NEW, todayIso()) : []
+  const [unseen, setUnseen] = useState(false)
+  const newestNote = notes[0]?.date ?? null
+  useEffect(() => {
+    setUnseen(newestNote !== null && hasUnseen(notes, readSeen()))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- notes follow newestNote
+  }, [newestNote])
   if (!clientFeatureOn("in_app_help") || !topic) return null
 
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next)
+    if (next && newestNote) {
+      writeSeen(newestNote)
+      setUnseen(false)
+    }
+  }
+
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-pill bg-[var(--fill-track)] px-3 py-1.5 text-[13px] text-am-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={() => handleOpenChange(true)}
+        className="relative inline-flex items-center gap-1.5 rounded-pill bg-[var(--fill-track)] px-3 py-1.5 text-[13px] text-am-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-haspopup="dialog"
       >
         <CircleHelp className="h-4 w-4" strokeWidth={1.8} aria-hidden />
         Help
+        {unseen ? (
+          <>
+            <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-primary" aria-hidden />
+            <span className="sr-only">, new changes to read</span>
+          </>
+        ) : null}
       </button>
       <SheetContent
         className="w-full overflow-y-auto sm:max-w-md"
@@ -51,6 +99,30 @@ export function HelpPanel() {
           <SheetTitle>{topic.title}</SheetTitle>
           <SheetDescription>{topic.summary}</SheetDescription>
         </SheetHeader>
+        {notes.length > 0 ? (
+          <section className="mt-6 rounded-lg bg-muted/50 p-4" aria-labelledby="help-whats-new">
+            <h3 id="help-whats-new" className="text-sm font-semibold">What&apos;s new</h3>
+            <ul className="mt-2 space-y-3 text-sm leading-relaxed">
+              {notes.map((note) => (
+                <li key={`${note.date}-${note.text}`}>
+                  {note.text}
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {formatDateShort(note.date)}
+                    {note.href ? (
+                      <Link
+                        href={note.href}
+                        className="ml-3 font-medium underline underline-offset-2"
+                        onClick={() => setOpen(false)}
+                      >
+                        Open
+                      </Link>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {topic.steps?.length ? (
           <section className="mt-6" aria-labelledby="help-steps">
             <h3 id="help-steps" className="text-sm font-semibold">Steps</h3>
