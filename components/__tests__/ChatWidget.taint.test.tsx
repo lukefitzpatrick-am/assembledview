@@ -249,6 +249,22 @@ describe("AVA taint marker round trip", () => {
         await Promise.resolve()
       })
       expect(setLineItems).toHaveBeenCalledTimes(1)
+      expect(container.textContent).toContain("Loaded. Check the lines")
+    })
+
+    it("C-504: a card made on one plan does not load on another", async () => {
+      replies.push({ replyText: "Ready.", lineItemsLoad: { channel: "radio", items: [{ network: "x" }] } })
+      render("/mediaplans/mba/abc001/edit")
+      open()
+      await send("Load it")
+      render("/mediaplans/mba/xyz002/edit")
+      const load = [...container.querySelectorAll("button")].find((b) => b.textContent === "Load into form")
+      await act(async () => {
+        load!.click()
+        await Promise.resolve()
+      })
+      expect(setLineItems).not.toHaveBeenCalled()
+      expect(container.textContent).toContain("made for another page")
     })
 
     it("a tainted reply's action JSON, action object and line items load do nothing", async () => {

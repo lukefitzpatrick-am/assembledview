@@ -156,8 +156,9 @@ type ChatUiMessage = {
   actionState?: ChatActionState
   /** R7: AVA's plan outline; Fill form sets the create form. Never sent back. */
   planOutline?: AvaPlanOutline
-  /** C-504: lines for the form, loaded only on the person's press. */
+  /** C-504: lines for the form, loaded only on the person's press, on the page they were made for. */
   lineItemsLoad?: CapturedLineItemsLoad
+  lineItemsRoute?: string
 }
 
 const TURN_SEPARATOR_GAP_MS = 10 * 60 * 1000
@@ -652,7 +653,7 @@ export function ChatWidget({
           ? { planOutline: data.planOutline as AvaPlanOutline, actionState: "open" as const }
           : {}),
         ...(bridgeWritesAllowed && parsedReply.lineItemsLoad?.items?.length
-          ? { lineItemsLoad: parsedReply.lineItemsLoad, actionState: "open" as const }
+          ? { lineItemsLoad: parsedReply.lineItemsLoad, lineItemsRoute: sentRoute, actionState: "open" as const }
           : {}),
       }
       setMessages((prev) => [...prev, assistantMessage])
@@ -743,15 +744,24 @@ export function ChatWidget({
 
   // C-504: the person's Load press puts the lines on the form; nothing is saved.
   async function loadFromCard(messageIdx: number) {
-    const load = messages[messageIdx]?.lineItemsLoad
-    if (!load || messages[messageIdx]?.actionState !== "open" || fillingRef.current) return
+    const msg = messages[messageIdx]
+    const load = msg?.lineItemsLoad
+    if (!load || msg.actionState !== "open" || fillingRef.current) return
+    const here = routePath || (typeof window !== "undefined" ? window.location.pathname : undefined)
+    if (msg.lineItemsRoute && msg.lineItemsRoute !== here) {
+      appendAssistantNote("These lines were made for another page. Go back to that plan to load them, or ask me again here.")
+      return
+    }
     fillingRef.current = true
     setActionState(messageIdx, "working")
     try {
-      await maybeApplyLineItemsLoad({ load, appendAssistantNote })
-      pendingParsedPlanRef.current = null
-      setPendingParsedPlan(null)
-      setActionState(messageIdx, "done")
+      if (await maybeApplyLineItemsLoad({ load, appendAssistantNote })) {
+        pendingParsedPlanRef.current = null
+        setPendingParsedPlan(null)
+        setActionState(messageIdx, "done")
+      } else {
+        setActionState(messageIdx, "open")
+      }
     } finally {
       fillingRef.current = false
     }
@@ -1111,7 +1121,11 @@ export function ChatWidget({
                             load={msg.lineItemsLoad}
                             state={msg.actionState}
                             onLoad={() => void loadFromCard(idx)}
-                            onDismiss={() => setActionState(idx, "dismissed")}
+                            onDismiss={() => {
+                              pendingParsedPlanRef.current = null
+                              setPendingParsedPlan(null)
+                              setActionState(idx, "dismissed")
+                            }}
                           />
                         ) : msg.actionProposal && msg.actionState ? (
                           <ChatActionCard
@@ -1381,6 +1395,7 @@ async function maybeApplyLineItemsLoad({
   load: CapturedLineItemsLoad | null
   appendAssistantNote: (content: string) => void
 }): Promise<boolean> {
+  // True only when the lines reached the form.
   if (!load?.items?.length) return false
   const ctx = getAssistantContext()
   const setLineItems = ctx?.actions?.setLineItems
@@ -1388,7 +1403,7 @@ async function maybeApplyLineItemsLoad({
     appendAssistantNote(
       "Parsed lines are ready, but this page has not registered setLineItems yet. Open create/edit media plan and try again.",
     )
-    return true
+    return false
   }
   try {
     const note = await setLineItems({
@@ -1407,6 +1422,7 @@ async function maybeApplyLineItemsLoad({
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error"
     appendAssistantNote(`Could not load line items into the form: ${message}`)
+    return false
   }
   return true
 }
