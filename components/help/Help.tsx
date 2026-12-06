@@ -31,8 +31,9 @@ function writeSeen(date: string) {
   }
 }
 
+/** Today in Sydney, YYYY-MM-DD: notes are dated by the Australian release day. */
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10)
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())
 }
 
 /** Scrolls to a step's part of the page and moves focus there (WCAG 2.4.3). */
@@ -114,7 +115,7 @@ export function HelpPanel() {
                         className="ml-3 font-medium underline underline-offset-2"
                         onClick={() => setOpen(false)}
                       >
-                        Open
+                        Open<span className="sr-only">: {note.text}</span>
                       </Link>
                     ) : null}
                   </span>
