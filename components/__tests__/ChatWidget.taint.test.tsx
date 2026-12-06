@@ -234,6 +234,13 @@ describe("AVA taint marker round trip", () => {
       render("/mediaplans/mba/abc001/edit")
       open()
       await send("Load the radio lines")
+      expect(setLineItems).not.toHaveBeenCalled()
+      const load = [...container.querySelectorAll("button")].find((b) => b.textContent === "Load into form")
+      expect(load).toBeTruthy()
+      await act(async () => {
+        load!.click()
+        await Promise.resolve()
+      })
       expect(setLineItems).toHaveBeenCalledTimes(1)
     })
 
@@ -332,6 +339,13 @@ describe("AVA taint marker round trip", () => {
       await send("Summarise the email")
       render("/mediaplans/mba/abc001/edit")
       await send("Load the radio lines")
+      expect(setLineItems).not.toHaveBeenCalled()
+      const load = [...container.querySelectorAll("button")].find((b) => b.textContent === "Load into form")
+      expect(load).toBeTruthy()
+      await act(async () => {
+        load!.click()
+        await Promise.resolve()
+      })
       expect(setLineItems).toHaveBeenCalledTimes(1)
     })
   })
