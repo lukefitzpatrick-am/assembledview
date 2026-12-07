@@ -30,6 +30,11 @@ export type AvaToolTag = {
   capture?: true
   /** Returns free text staff or clients wrote: taints the conversation like capture, offered as before (C-372). */
   taints?: true
+  /**
+   * A write tool that only proposes: it writes nothing, and its card shows the person everything it
+   * would write and is the confirm. Still offered in a tainted chat (Q82). Never on /tasks or an unknown route.
+   */
+  proposalOnly?: true
 }
 
 export type AvaToolTagLookup = (name: string) => AvaToolTag | undefined
@@ -66,7 +71,8 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   // and editing for the rest of the chat, save_client_brain included. Q82 may exempt a brain save made
   // through a card the person presses; until then the brain skill's read-then-save flow is blocked.
   get_client_brain: { access: "read", taints: true },
-  save_client_brain: { access: "write" },
+  // Q82: proposes only; the full-text card and the person's Save press write it, even after a brain read.
+  save_client_brain: { access: "write", proposalOnly: true },
   get_client_insights: { access: "read" },
   get_campaign_insights: { access: "read" },
   query_campaign_lines: { access: "read" },
@@ -106,6 +112,12 @@ export function isReadTool(name: string, tagOf: AvaToolTagLookup = avaToolTag): 
 export function taintsConversation(name: string, tagOf: AvaToolTagLookup = avaToolTag): boolean {
   const tag = tagOf(name)
   return tag?.access === "read" && (tag.capture === true || tag.taints === true)
+}
+
+/** A write tool that only proposes through a card (Q82): offered in a tainted chat. */
+export function isProposalOnlyTool(name: string, tagOf: AvaToolTagLookup = avaToolTag): boolean {
+  const tag = tagOf(name)
+  return tag?.access === "write" && tag.proposalOnly === true && !tag.capture && !tag.taints
 }
 
 /** Capture tools must also be read tools; a capture tag on a write tool is ignored (never offered). */

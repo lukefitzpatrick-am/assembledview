@@ -15,3 +15,13 @@ export type MailDraftProposal = {
   subject: string
   body: string
 }
+
+/** A client marketing brain AVA proposed (Q82); the card shows the full text and the person presses Save. */
+export type ClientBrainProposal = {
+  clientId: number
+  clientName: string
+  brain: string
+  /** Only the links this save would write (empty fields, or any field when overwriteLinks). */
+  links: Partial<Record<import("@/lib/types/clientProfile").ClientLinkField, string>>
+  overwriteLinks: boolean
+}

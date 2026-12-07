@@ -17,14 +17,29 @@ export function ChatActionCard({
   onCreate: () => void
   onDismiss: () => void
 }) {
-  const isMail = proposal.action === "m365_mail_draft"
-  const copy = isMail
-    ? { kicker: "Email draft (not saved yet)", confirm: "Save draft in Outlook", done: "Saved in your Outlook Drafts.", undone: "Not saved." }
-    : { kicker: "New task (not created yet)", confirm: "Create", done: "Created.", undone: "Not created." }
+  const copy =
+    proposal.action === "m365_mail_draft"
+      ? { kicker: "Email draft (not saved yet)", confirm: "Save draft in Outlook", done: "Saved in your Outlook Drafts.", undone: "Not saved." }
+      : proposal.action === "client_brain_save"
+        ? { kicker: "Client brain (not saved yet). Read it all before saving.", confirm: "Save", done: "Saved to the client.", undone: "Not saved." }
+        : { kicker: "New task (not created yet)", confirm: "Create", done: "Created.", undone: "Not created." }
   return (
     <div className="flex w-full min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-3 py-3 shadow-e1">
       <p className="text-xs text-muted-foreground">{copy.kicker}</p>
-      {proposal.action === "m365_mail_draft" ? (
+      {proposal.action === "client_brain_save" ? (
+        <>
+          <p className="text-sm font-medium text-foreground">{proposal.summary.clientName}</p>
+          {/* Plain text, never rendered as markdown: no links or images from the brain become live. */}
+          <pre className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 p-2 font-sans text-xs text-foreground">
+            {proposal.summary.brain}
+          </pre>
+          {Object.keys(proposal.summary.links).length ? (
+            <p className="break-all text-xs text-muted-foreground">
+              Links: {Object.entries(proposal.summary.links).map(([k, v]) => `${k} ${v}`).join(" · ")}
+            </p>
+          ) : null}
+        </>
+      ) : proposal.action === "m365_mail_draft" ? (
         <>
           <p className="text-sm font-medium text-foreground">{proposal.summary.subject}</p>
           <p className="break-words text-xs text-muted-foreground">

@@ -88,6 +88,9 @@ test("confirm: a mail draft needs its own switch and saves once, logged with the
     createTask: async () => {
       throw new Error("not a task")
     },
+    saveBrain: async () => {
+      throw new Error("not a brain")
+    },
     saveDraft: async () => {
       log.push("draft")
       return { ok: true, id: "AAMk1", webLink: "https://outlook.office.com/x" }

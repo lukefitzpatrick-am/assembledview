@@ -10,8 +10,7 @@ import {
   avaToolTag,
   isCaptureTool,
   isReadTool,
-  type AvaToolTagLookup,
-} from "./toolAccess"
+  type AvaToolTagLookup, isProposalOnlyTool } from "./toolAccess"
 
 const MEDIA_PLAN_CREATE = /^\/mediaplans\/create\/?$/
 const MEDIA_PLAN_EDIT = /^\/mediaplans\/mba\/[^/]+\/edit\/?$/
@@ -176,8 +175,11 @@ export function avaToolDefinitionsForPage<T extends { name: string }>(
   } else {
     out = out.filter((t) => !tagOf(t.name)?.capture)
   }
-  if (scope.tainted || scope.routeUnknown) {
+  if (scope.routeUnknown) {
     out = out.filter((t) => isReadTool(t.name, tagOf))
+  } else if (scope.tainted) {
+    // Q82: a proposal-only tool stays; its card shows everything and the person's press is the confirm.
+    out = out.filter((t) => isReadTool(t.name, tagOf) || isProposalOnlyTool(t.name, tagOf))
   }
   return out
 }

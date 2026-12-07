@@ -15,13 +15,14 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto"
 import { signingKeyForSync } from "@/lib/security/signingSecretNode"
 
 const PREFIX = "p1"
-const MAX_TOKEN_LENGTH = 16_000
+/** Room for a client brain (Q82: the card shows and signs the full text). */
+const MAX_TOKEN_LENGTH = 200_000
 /** The person's words kept with a proposal (signed, then logged). Short, so the token stays well under the cap. */
 const MAX_ASK_LENGTH = 1_000
 /** A proposal waits 30 minutes for its confirm. */
 export const PROPOSAL_TTL_MS = 30 * 60 * 1000
 
-export type AvaActionName = "codex_task_create" | "m365_mail_draft"
+export type AvaActionName = "codex_task_create" | "m365_mail_draft" | "client_brain_save"
 
 type ProposalPayload<D> = { v: 1; action: AvaActionName; sub: string; email: string; ask: string | null; iat: number; exp: number; data: D }
 

@@ -57,6 +57,10 @@ function deps(over: Partial<ConfirmDeps> = {}) {
       log.push(["create", actor])
       return { ok: true, id: 99 }
     },
+    saveBrain: async (p) => {
+      log.push(["brain", p.clientId])
+      return { ok: true, clientId: p.clientId }
+    },
     ...over,
   }
   return { d, log }
@@ -140,4 +144,13 @@ test("proposal token: a long ask is cut so the token still verifies", () => {
   const v = verifyProposal<CodexTaskProposal>(token, { sub: "auth0|sam" }, ENV, now)
   assert.equal(v.ok, true)
   assert.equal(v.ok && v.payload.ask?.length, 1000)
+})
+
+test("Q82: a brain save confirms with no switch, writes once and is logged", async () => {
+  const data = { clientId: 7, clientName: "Acme", brain: "# Tone\nPlain.", links: {}, overwriteLinks: false }
+  const token = signProposal({ action: "client_brain_save", sub: "auth0|sam", email: "sam@x.au", ask: "save it", data }, ENV, now)!
+  const { d, log } = deps({ switchOn: async (a) => a === "client_brain_save" })
+  const out = await confirmAvaAction(token, { sub: "auth0|sam", email: "sam@x.au" }, REQ, d)
+  assert.deepEqual(out, { status: 200, body: { ok: true, action: "client_brain_save", href: null } })
+  assert.deepEqual(log, [["claim", "sam@x.au"], ["brain", 7], ["finish", "applied"]])
 })

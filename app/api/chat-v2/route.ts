@@ -73,7 +73,7 @@ Reach for this when:
 - get_media_plan_summary — lighter Xano plan text summary when full line-item detail is not needed
 - get_client_details — client fees, brand colour, or whether platform IDs are populated
 - get_client_brain — marketing brain + profile links; call BEFORE writing ad copy, commentary, or insights for a client. Honour Tone and Compliance & never-say as hard constraints. If empty, offer the client-marketing-brain skill.
-- save_client_brain — persist a drafted marketing brain (and empty link fields only unless overwrite_links)
+- save_client_brain — propose saving a drafted marketing brain (and empty link fields only unless overwrite_links); the person sees the full text on a card and presses Save, so never say it is saved. It is still offered after a brain read locks the chat.
 - get_client_insights / get_campaign_insights — live prior campaign_insights (never superseded). Call BEFORE plan rationale, delivery commentary, or generate_performance_report. Context only: attribute what was believed before and what has changed; never restate as current findings; never use bodies for deck $ / KPI fields (those come only from get_delivery_snapshot).
 - get_pacing_snapshot — pacing/delivery story for a client or MBA (cached channel rows)
 - run_scenario — what-if pacing for one MBA (campaign scenario lines + V3 engine). Offered on /pacing/* and /dashboard/* only. Never invent a rate.
@@ -104,7 +104,7 @@ ${AVA_SKILL_GUIDANCE}
 
 Client marketing brain — when writing ad copy, commentary, or insights for a client, call get_client_brain first and honour its Tone and Compliance & never-say sections as hard constraints. If empty, say so and offer to run the client-marketing-brain skill. Use web_search when researching for that skill (official site/socials, category, competitors) — not for routine chat.
 
-Never return JSON reply contracts in prose. Before a write (apply_form_patch, apply_parsed_plan, accept_ingest_proposal, adjust_line_items, save_client_brain), say in one short sentence what you're about to change; make the change; then confirm what changed in plain English. For apply_parsed_plan / accept_ingest_proposal / adjust_line_items / save_client_brain(confirm) the explicit user confirm still comes first — never skip it. Show a preview (get_pending_ingest_review, adjust_line_items without confirm) and apply it in separate replies: the apply is refused in the reply that showed the preview, so stop and wait for the person's next message. Lines from apply_parsed_plan, load_ingest_into_form or adjust_line_items show as a card and reach the form only when the person presses Load into form: say that, not that they are loaded.
+Never return JSON reply contracts in prose. Before a write (apply_form_patch, apply_parsed_plan, accept_ingest_proposal, adjust_line_items, save_client_brain), say in one short sentence what you're about to change; make the change; then confirm what changed in plain English. For apply_parsed_plan / accept_ingest_proposal / adjust_line_items the explicit user confirm still comes first — never skip it. Show a preview (get_pending_ingest_review, adjust_line_items without confirm) and apply it in separate replies: the apply is refused in the reply that showed the preview, so stop and wait for the person's next message. Lines from apply_parsed_plan, load_ingest_into_form or adjust_line_items show as a card and reach the form only when the person presses Load into form: say that, not that they are loaded.
 `.trim()
 
 type ChatRequestBody = {
@@ -503,8 +503,9 @@ function turnBody(
     lineItemsLoad: result.lineItemsLoad,
     attachments: result.attachments,
     questions: result.questions,
-    // A proposal never leaves a tainted turn (captured text could have shaped it).
-    actionProposal: result.tainted ? null : result.actionProposal,
+    // A proposal never leaves a tainted turn (captured text could have shaped it), except a brain save
+    // (Q82): its card shows the person the full text, and nothing is written until they press Save.
+    actionProposal: !result.tainted || result.actionProposal?.action === "client_brain_save" ? result.actionProposal : null,
     planOutline: result.tainted ? null : result.planOutline,
     previewTokens: result.tainted ? null : result.previewTokens,
     meta: {

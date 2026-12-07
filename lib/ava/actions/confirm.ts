@@ -9,9 +9,10 @@ import "server-only"
 import { isFeatureOn } from "@/lib/features/server"
 
 import { claimedStatus, claimProposal, finishAction } from "./actionLog"
+import type { ClientBrainResult } from "./clientBrain"
 import { createTaskFromAvaProposal, type CodexTaskResult } from "./codexTask"
 import type { MailDraftResult } from "./mailDraft"
-import type { CodexTaskProposal, MailDraftProposal } from "./types"
+import type { ClientBrainProposal, CodexTaskProposal, MailDraftProposal } from "./types"
 import { verifyProposal, type AvaActionName, type VerifiedProposal } from "./proposalToken"
 
 export type ConfirmOutcome =
@@ -20,25 +21,30 @@ export type ConfirmOutcome =
 
 export type ConfirmDeps = {
   switchOn: (action: AvaActionName) => Promise<boolean>
-  verify: (token: unknown, who: { sub: string }) => VerifiedProposal<CodexTaskProposal | MailDraftProposal>
+  verify: (token: unknown, who: { sub: string }) => VerifiedProposal<CodexTaskProposal | MailDraftProposal | ClientBrainProposal>
   claim: typeof claimProposal
   claimedStatus: typeof claimedStatus
   finish: typeof finishAction
   createTask: (p: CodexTaskProposal, actorEmail: string) => Promise<CodexTaskResult>
   saveDraft: (p: MailDraftProposal, request: Request) => Promise<MailDraftResult>
+  saveBrain: (p: ClientBrainProposal) => Promise<ClientBrainResult>
 }
 
-/** Each action has its own switch (R4, R8). */
-const ACTION_SWITCH: Record<AvaActionName, Parameters<typeof isFeatureOn>[0]> = {
+/** Each action has its own switch (R4, R8). A brain save has none (Q82): it replaced the direct save. */
+const ACTION_SWITCH: Record<AvaActionName, Parameters<typeof isFeatureOn>[0] | null> = {
   codex_task_create: "ava_task_proposals",
   m365_mail_draft: "ava_mail_drafts",
+  client_brain_save: null,
 }
 
 type Applied = { ok: true; resultRef: string; href: string | null } | { ok: false; error: string }
 
 const LIVE: ConfirmDeps = {
-  switchOn: (action) => isFeatureOn(ACTION_SWITCH[action]),
-  verify: (token, who) => verifyProposal<CodexTaskProposal | MailDraftProposal>(token, who),
+  switchOn: async (action) => {
+    const key = ACTION_SWITCH[action]
+    return key == null || isFeatureOn(key)
+  },
+  verify: (token, who) => verifyProposal<CodexTaskProposal | MailDraftProposal | ClientBrainProposal>(token, who),
   claim: claimProposal,
   claimedStatus,
   finish: finishAction,
@@ -47,6 +53,10 @@ const LIVE: ConfirmDeps = {
   saveDraft: async (p, request) => {
     const { saveOutlookDraft } = await import("./mailDraft")
     return saveOutlookDraft(p, request)
+  },
+  saveBrain: async (p) => {
+    const { saveClientBrainFromProposal } = await import("./clientBrain")
+    return saveClientBrainFromProposal(p)
   },
 }
 
@@ -64,7 +74,7 @@ export async function confirmAvaAction(
   const verified = deps.verify(token, { sub: who.sub })
   // The switch is checked before anything about the token is said.
   if (!verified.ok) {
-    if (!(await deps.switchOn("codex_task_create")) && !(await deps.switchOn("m365_mail_draft"))) return fail(404, "off", "Ava actions are turned off.")
+    // A brain save has no switch, so the token's own reason is always said.
     if (verified.reason === "expired") return fail(410, "expired", "This proposal is more than 30 minutes old. Ask Ava again.")
     if (verified.reason === "not_yours") return fail(403, "not_yours", "This proposal was made for someone else.")
     return fail(400, "invalid", "This proposal can't be read. Ask Ava again.")
@@ -90,7 +100,11 @@ export async function confirmAvaAction(
   let applied: Applied
   try {
     applied =
-      payload.action === "m365_mail_draft"
+      payload.action === "client_brain_save"
+        ? await deps.saveBrain(payload.data as ClientBrainProposal).then((r): Applied =>
+            r.ok ? { ok: true, resultRef: `client:${r.clientId}`, href: null } : r,
+          )
+        : payload.action === "m365_mail_draft"
         ? await deps.saveDraft(payload.data as MailDraftProposal, request).then((r): Applied =>
             r.ok ? { ok: true, resultRef: `outlook:${r.id}`, href: r.webLink } : r,
           )

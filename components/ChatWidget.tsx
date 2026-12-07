@@ -646,7 +646,8 @@ export function ChatWidget({
         ...(parsedReply.attachments?.length ? { attachments: parsedReply.attachments } : {}),
         ...(parsedReply.questions?.length ? { questions: parsedReply.questions } : {}),
         // The server sends none for a tainted turn; the client checks too.
-        ...(bridgeWritesAllowed && data?.actionProposal?.token
+        // Q82: a brain save's card may show in a locked chat; it writes nothing until the Save press.
+        ...((bridgeWritesAllowed || data?.actionProposal?.action === "client_brain_save") && data?.actionProposal?.token
           ? { actionProposal: data.actionProposal as AvaActionProposal, actionState: "open" as const }
           : {}),
         ...(bridgeWritesAllowed && data?.planOutline && Array.isArray(data.planOutline.lines)
@@ -786,7 +787,9 @@ export function ChatWidget({
             ? body.href
               ? `Draft saved in Outlook: [${proposal.summary.subject}](${body.href}). Send it from Outlook.`
               : "Draft saved in your Outlook Drafts. Send it from Outlook."
-            : `Task created: [${proposal.summary.title}](${body.href ?? "/tasks"})`,
+            : proposal.action === "client_brain_save"
+              ? `Brain saved for ${proposal.summary.clientName}.`
+              : `Task created: [${proposal.summary.title}](${body.href ?? "/tasks"})`,
         )
         return
       }

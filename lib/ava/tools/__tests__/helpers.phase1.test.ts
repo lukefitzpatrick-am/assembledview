@@ -30,11 +30,11 @@ test("helpers: offered only with ava_helpers on, and read only", () => {
   }
 })
 
-test("helpers: a tainted chat or unknown route keeps them and gains no write tool", () => {
+test("helpers: a tainted chat or unknown route keeps them and gains no write tool (Q82: a tainted chat keeps the brain-save proposal)", () => {
   for (const scope of [{ tainted: true }, { routeUnknown: true }]) {
     const offered = names(ON, "/finance", scope)
     for (const name of HELPER_TOOLS) assert.ok(offered.includes(name), name)
-    assert.deepEqual(offered.filter((n) => !isReadTool(n)), [])
+    assert.deepEqual(offered.filter((n) => !isReadTool(n)), "tainted" in scope ? ["save_client_brain"] : [])
   }
 })
 

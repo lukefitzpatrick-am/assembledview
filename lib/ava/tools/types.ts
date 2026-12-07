@@ -98,6 +98,12 @@ export type AvaActionProposal =
       action: "m365_mail_draft";
       summary: { to: string[]; cc: string[]; subject: string; preview: string };
       token: string;
+    }
+  | {
+      /** Q82: a client brain; the card shows the full text, even in a chat a brain read locked. */
+      action: "client_brain_save";
+      summary: { clientName: string; brain: string; links: Record<string, string> };
+      token: string;
     };
 
 export type AvaToolResult = {
