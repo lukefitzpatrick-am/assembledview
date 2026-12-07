@@ -6,7 +6,12 @@ import { NextRequest } from "next/server"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { getById, getPrivateBlob } = vi.hoisted(() => ({
-  getById: vi.fn(async (_id: number) => ({ mime_type: "image/png", blob_url: "creative/a.png" })),
+  getById: vi.fn(async (_id: number) => ({
+    mba_number: "acme001",
+    mime_type: "image/png",
+    blob_url: "creative/acme001/a.png",
+    blob_pathname: "creative/acme001/a.png",
+  })),
   getPrivateBlob: vi.fn(async (_url: string) => ({
     statusCode: 200,
     stream: new Response("png").body,
@@ -81,5 +86,25 @@ describe("GET /api/creative-assets/[id]/frame", () => {
     expect(res.status).toBe(200)
     expect(res.headers.get("Cache-Control")).toBe("private, no-store")
     expect(getById).toHaveBeenCalledWith(42)
+  })
+
+  it("refuses SVG and a row outside its campaign folder (SEC-A)", async () => {
+    const exp = Math.floor(Date.now() / 1000) + 120
+    const q = `?exp=${exp}&sig=${signFrameToken(42, exp)}`
+    getById.mockResolvedValueOnce({
+      mba_number: "acme001",
+      mime_type: "image/svg+xml",
+      blob_url: "creative/acme001/a.svg",
+      blob_pathname: "creative/acme001/a.svg",
+    })
+    expect((await call("42", q)).status).toBe(404)
+    getById.mockResolvedValueOnce({
+      mba_number: "acme001",
+      mime_type: "image/png",
+      blob_url: "finance-periods/2026-10/x.png",
+      blob_pathname: "finance-periods/2026-10/x.png",
+    })
+    expect((await call("42", q)).status).toBe(404)
+    expect(getPrivateBlob).not.toHaveBeenCalled()
   })
 })

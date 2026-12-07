@@ -3,6 +3,11 @@ import { NextRequest, NextResponse } from "next/server"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { getById, XanoCreativeAssetError } from "@/lib/creative/xanoCreativeAssets"
 import { verifyFrameToken } from "@/lib/creative/liveMockup/frameSign"
+import {
+  inlineSafeCreativeMime,
+  isCreativeBlobForMba,
+  UNTRUSTED_FILE_HEADERS,
+} from "@/lib/creative/blobOwnership"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -12,10 +17,6 @@ function parseId(raw: string): number | null {
   const id = Number(raw)
   if (!Number.isFinite(id) || id <= 0) return null
   return id
-}
-
-function isFrameMime(mime: string): boolean {
-  return mime.startsWith("image/") || mime.startsWith("video/")
 }
 
 /**
@@ -40,8 +41,11 @@ export async function GET(
       return NextResponse.json({ error: "unauthorized" }, { status: 401 })
     }
 
+    // Raster images and plain video only (never SVG), and only from the row's
+    // own campaign folder (SEC-A).
     const row = await getById(id)
-    if (!row || !isFrameMime(row.mime_type)) {
+    const frameType = row ? inlineSafeCreativeMime(row.mime_type) : null
+    if (!row || !frameType || !isCreativeBlobForMba(row, row.mba_number)) {
       return NextResponse.json({ error: "not_found" }, { status: 404 })
     }
 
@@ -50,12 +54,11 @@ export async function GET(
       return NextResponse.json({ error: "not_found" }, { status: 404 })
     }
 
-    const contentType = row.mime_type || blobResult.blob.contentType || "application/octet-stream"
-
     return new NextResponse(blobResult.stream, {
       status: 200,
       headers: {
-        "Content-Type": contentType,
+        ...UNTRUSTED_FILE_HEADERS,
+        "Content-Type": frameType,
         "Cache-Control": "private, no-store",
       },
     })

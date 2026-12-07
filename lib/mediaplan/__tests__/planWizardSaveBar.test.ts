@@ -335,12 +335,10 @@ describe("edit page wiring (SF-1)", () => {
   it("bar: flag-on primary is Publish split; Save draft and MBA download stay distinct", () => {
     const bar = sliceBottomBar(readFileSync(EDIT_PAGE, "utf8"))
     assert.match(bar, /PlanWizardBottomBar/)
-    assert.match(bar, /intent: "publish", download: true/)
-    assert.match(bar, /onPublishAndExit/)
+    // S3 A2.5: the publish routes and the explicit Publish rule are `_form/planSaveBarRoutes`.
+    assert.match(bar, /\{\.\.\.planSaveBarRoutes\(handleSaveAll, isPublished\)\}/)
     assert.match(bar, /onSaveDraftAndExit/)
     assert.match(bar, /handleGenerateMBA/)
-    assert.match(bar, /showExplicitPublishButton\(isPublished\)/)
-    assert.match(bar, /SAVE_PUBLISHES_IMMEDIATELY/)
     assert.match(bar, /showPlanDraftSaveButton\(/)
     assert.match(
       bar,
@@ -401,15 +399,14 @@ describe("SM-30: create bar is the edit bar", () => {
     for (const src of [createSrc, editSrc]) {
       const bar = sliceBottomBar(src)
       assert.match(bar, /<PlanWizardBottomBar/)
-      assert.match(bar, /intent: "publish", download: true/)
-      assert.match(bar, /onPublishAndExit/)
+      // S3 A2.5: one set of save routes for both bars.
+      assert.match(bar, /\{\.\.\.planSaveBarRoutes\(handleSaveAll, isPublished\)\}/)
       assert.match(bar, /onSaveDraftAndExit/)
-      assert.match(bar, /showExplicitPublishButton\(/)
       // H3: create shows no Save draft (drafts live in the browser); edit keeps the rule.
       if (src === editSrc) assert.match(bar, /showPlanDraftSaveButton\(/)
       assert.match(bar, /onPublishMba=\{handleGenerateMBA\}/)
       assert.match(bar, /onDraftMba=/)
-      const publish = bar.indexOf("download: true")
+      const publish = bar.indexOf("planSaveBarRoutes(")
       const saveDraft = bar.indexOf("onSaveDraft=")
       const mba = bar.indexOf("onPublishMba=")
       assert.ok(publish >= 0 && saveDraft > publish && mba > saveDraft)
@@ -540,45 +537,21 @@ describe("DD-3 draft downloads", () => {
     )
   })
 
+  // S3 batch 5: the stored-or-draft rules live in app/mediaplans/_form/planFileDownloads.ts
+  // (behaviour in _form/__tests__/planFileDownloads.test.ts). These pin which
+  // version each page counts as published and what it falls back to.
   it("create handleDownloadMediaPlan serves the stored file or the draft", () => {
     const createSrc = readFileSync(CREATE_PAGE, "utf8")
     const planStart = createSrc.indexOf("const handleDownloadMediaPlan = async")
-    const planEnd = createSrc.indexOf(
-      "const handleDownloadAdvertisingAssociatesMediaPlan",
-      planStart
-    )
+    const planEnd = createSrc.indexOf("const transformedMediaTypes", planStart)
     const planFn = createSrc.slice(planStart, planEnd)
     assert.ok(planStart >= 0 && planEnd > planStart)
-    assert.match(planFn, /downloadStoredPlanFile\(/)
-    assert.match(planFn, /kind:\s*"media_plan"/)
-    assert.match(planFn, /handleDraftMediaPlan\(/)
-    assert.match(planFn, /publishedVersionId/)
-    assert.match(planFn, /hasUnsavedChanges/)
-    assert.match(planFn, /NotSavedError/)
-    assert.match(planFn, /Regenerate documents from the plan list/)
-    assert.match(planFn, /NotApprovedError/)
-    assert.match(planFn, /fromPublish/)
+    assert.match(planFn, /downloadPublishedMediaPlan\(\{ versionId: opts\.versionId/)
+    assert.match(planFn, /kind:\s*"media_plan"[\s\S]{0,120}cleanPublishedVersionId\(\)[\s\S]{0,80}handleDraftMediaPlan\(/)
+    assert.match(planFn, /kind:\s*"aa_media_plan"[\s\S]{0,120}cleanPublishedVersionId\(\)[\s\S]{0,120}handleDraftAa\(/)
+    const clean = planFn.slice(planFn.indexOf("const cleanPublishedVersionId"))
+    assert.match(clean, /planDraft\.activeDraft\) \|\| hasUnsavedChanges/)
     assert.doesNotMatch(planFn, /generateMediaPlanXlsxBlob/)
-    const publishStart = planFn.indexOf("opts?.fromPublish === true")
-    const publishEnd = planFn.indexOf("const hasWorkingDraftOrDirty", publishStart)
-    const publishPath = planFn.slice(publishStart, publishEnd)
-    assert.ok(publishStart >= 0 && publishEnd > publishStart)
-    assert.match(publishPath, /downloadStoredPlanFile\(/)
-    assert.match(publishPath, /opts\.versionId/)
-    assert.match(publishPath, /kind:\s*"media_plan"/)
-    assert.match(publishPath, /setTimeout\(resolve, 2000\)/)
-    assert.match(publishPath, /NotSavedError/)
-    assert.doesNotMatch(publishPath, /hasUnsavedChanges/)
-    assert.doesNotMatch(publishPath, /handleDraftMediaPlan/)
-
-    const aaStart = planEnd
-    const aaEnd = createSrc.indexOf("const transformedMediaTypes", aaStart)
-    const aaFn = createSrc.slice(aaStart, aaEnd)
-    assert.match(aaFn, /kind:\s*"aa_media_plan"/)
-    assert.match(aaFn, /handleDraftAa\(/)
-    assert.match(aaFn, /NotSavedError/)
-    assert.match(aaFn, /NotApprovedError/)
-    assert.doesNotMatch(aaFn, /generateMediaPlanXlsxBlob/)
 
     const draftAaStart = createSrc.indexOf("const handleDraftAa = async")
     const draftAaEnd = createSrc.indexOf("const handleGenerateMBA", draftAaStart)
@@ -592,54 +565,24 @@ describe("DD-3 draft downloads", () => {
     const mbaEnd = editSrc.indexOf("const handleDownloadMediaPlan", mbaStart)
     assert.doesNotMatch(editSrc.slice(mbaStart, mbaEnd), /if \(!isPublished\)/)
     const planStart = editSrc.indexOf("const handleDownloadMediaPlan = async")
-    const planEnd = editSrc.indexOf(
-      "const handleDownloadAdvertisingAssociatesMediaPlan",
-      planStart
-    )
+    const planEnd = editSrc.indexOf("const handleDownloadNamingConventions", planStart)
     const planFn = editSrc.slice(planStart, planEnd)
-    // Unpublished still does not toast-and-return; it falls through to the draft handler.
+    assert.ok(planStart >= 0 && planEnd > planStart)
     assert.doesNotMatch(planFn, /if \(!opts\?\.fromPublish && !isPublished\)/)
-    assert.match(planFn, /downloadStoredPlanFile\(/)
-    assert.match(planFn, /kind:\s*"media_plan"/)
-    assert.match(planFn, /handleDraftMediaPlan\(/)
-    assert.match(planFn, /publishedVersionReady/)
-    assert.doesNotMatch(planFn, /hasUnsavedChanges/)
-    assert.doesNotMatch(planFn, /!hasWorkingDraftOrDirty/)
-    assert.match(planFn, /NotSavedError/)
-    assert.match(planFn, /Regenerate documents from the plan list/)
-    assert.match(planFn, /NotApprovedError/)
-    assert.match(planFn, /fromPublish/)
-    assert.doesNotMatch(planFn, /generateMediaPlanXlsxBlob/)
-    const publishStart = planFn.indexOf("opts?.fromPublish === true")
-    const publishEnd = planFn.indexOf("const publishedVersionReady", publishStart)
-    const publishPath = planFn.slice(publishStart, publishEnd)
-    assert.ok(publishStart >= 0 && publishEnd > publishStart)
-    assert.match(publishPath, /downloadStoredPlanFile\(/)
-    assert.match(publishPath, /opts\.versionId/)
-    assert.match(publishPath, /kind:\s*"media_plan"/)
-    assert.match(publishPath, /setTimeout\(resolve, 2000\)/)
-    assert.match(publishPath, /NotSavedError/)
-    assert.doesNotMatch(publishPath, /hasUnsavedChanges/)
-    assert.doesNotMatch(publishPath, /handleDraftMediaPlan/)
-
-    const aaStart = planEnd
-    const aaEnd = editSrc.indexOf("const handleDownloadNamingConventions", aaStart)
-    const aaFn = editSrc.slice(aaStart, aaEnd)
+    assert.match(planFn, /downloadPublishedMediaPlan\(\{ versionId: opts\.versionId/)
+    assert.match(planFn, /kind:\s*"media_plan"[\s\S]{0,120}publishedVersionReadyId\(\)[\s\S]{0,80}handleDraftMediaPlan\(/)
+    // The published file serves even when the form is dirty.
+    const ready = planFn.slice(planFn.indexOf("const publishedVersionReadyId"), planFn.indexOf("const handleDownloadAdvertisingAssociatesMediaPlan"))
+    assert.match(ready, /isPublished && typeof publishedVersionId === "number"/)
+    assert.doesNotMatch(planFn, /hasUnsavedChanges|hasWorkingDraftOrDirty/)
+    const aaFn = planFn.slice(planFn.indexOf("const handleDownloadAdvertisingAssociatesMediaPlan"))
     assert.match(aaFn, /kind:\s*"aa_media_plan"/)
     assert.match(aaFn, /handleDraftAa\(/)
-    assert.match(aaFn, /NotSavedError/)
-    assert.match(aaFn, /NotApprovedError/)
-    assert.match(aaFn, /publishedVersionReady/)
-    assert.doesNotMatch(aaFn, /hasUnsavedChanges/)
-    assert.doesNotMatch(aaFn, /hasWorkingDraftOrDirty/)
-    assert.match(aaFn, /downloadRenderedPublishedAa\(/)
-    assert.doesNotMatch(aaFn, /generateMediaPlanXlsxBlob/)
-    const missingStart = aaFn.indexOf("instanceof NotSavedError")
-    const missingEnd = aaFn.indexOf("console.error(error)", missingStart)
-    const missingPath = aaFn.slice(missingStart, missingEnd)
-    assert.ok(missingStart >= 0 && missingEnd > missingStart)
-    assert.match(missingPath, /downloadRenderedPublishedAa\(/)
-    assert.doesNotMatch(missingPath, /handleDraftAa/)
+    // No stored AA file: rendered from the published version, not the draft.
+    const notSaved = aaFn.slice(aaFn.indexOf("notSaved:"), aaFn.indexOf("successDescription"))
+    assert.match(notSaved, /downloadRenderedPublishedAa\(/)
+    assert.doesNotMatch(notSaved, /handleDraftAa/)
+    assert.doesNotMatch(planFn, /generateMediaPlanXlsxBlob/)
   })
 
   it("edit unpublished zip publishes first", () => {
@@ -647,7 +590,7 @@ describe("DD-3 draft downloads", () => {
     const zipAll = editSrc.indexOf("const handleSaveAndDownloadAll")
     const zipBody = editSrc.slice(
       zipAll,
-      editSrc.indexOf("const handleSearchTotalChange", zipAll)
+      editSrc.indexOf("\n  const ", zipAll + 10)
     )
     assert.match(zipBody, /handleSaveAll\(\{ intent: "publish", zipAfter: true \}\)/)
     assert.doesNotMatch(zipBody, /draftBlocksDownloadMessage/)

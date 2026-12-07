@@ -7,7 +7,9 @@ import type { RankMetric } from "@/lib/creative/performance/metrics"
 import { isMissingCreativePerformanceView } from "@/lib/creative/performance/missingView"
 import { checkCreativePerformanceRateLimit } from "@/lib/creative/performance/rateLimit"
 import { parseIsoDateOnlyStrict } from "@/lib/dashboard/campaignDateRange"
-import { getPrimaryRole, getUserClientSlugs, getUserMbaNumbers } from "@/lib/rbac"
+import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
+import { isDashboardSlugAllowed } from "@/lib/auth/dashboardSlugAccess"
+import { getUserClientSlugs, getUserRoles } from "@/lib/rbac"
 
 export const dynamic = "force-dynamic"
 
@@ -18,9 +20,8 @@ function notFound() {
 }
 
 /**
- * Campaign-page gate: a client sees only their own slugs, and only their MBA
- * list when that list is non-empty. Empty MBA list means every MBA on the slug.
- * Other roles are not slug-gated. Flag off is 404 for every role.
+ * Campaign-page gate: admin is unscoped; anyone else needs the slug and the MBA
+ * (`isDashboardSlugAllowed` + `checkClientMbaAccess`). Flag off is 404 for every role.
  */
 export async function GET(
   req: NextRequest,
@@ -35,18 +36,15 @@ export async function GET(
     return NextResponse.json({ error: "unauthorised" }, { status: 401 })
   }
 
-  if (getPrimaryRole(user) === "client") {
-    const userClientSlugs = getUserClientSlugs(user)
-    if (userClientSlugs.length === 0 || !userClientSlugs.includes(slug.toLowerCase())) {
+  // SEC-B (C-449): admin is unscoped; everyone else must hold the slug and the
+  // MBA through the shared tenant helpers, whatever the switch says.
+  const roles = getUserRoles(user)
+  if (!roles.includes("admin")) {
+    if (!isDashboardSlugAllowed({ roles, tenantSlugs: getUserClientSlugs(user), slug })) {
       return notFound()
     }
-    const userMbaNumbers = getUserMbaNumbers(user)
-    if (userMbaNumbers.length > 0) {
-      const mbaMatches = userMbaNumbers.some(
-        (mba) => mba.toLowerCase() === mba_number.toLowerCase(),
-      )
-      if (!mbaMatches) return notFound()
-    }
+    const access = await checkClientMbaAccess(req, mba_number)
+    if (!access.ok) return notFound()
   }
 
   const sessionKey = String(user.sub || user.email || "anonymous")

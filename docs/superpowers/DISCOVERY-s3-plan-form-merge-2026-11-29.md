@@ -1,6 +1,6 @@
 # S3: finish merging the plan forms (29 Nov 2026)
 
-Status: discovery done. Batch 1 (V19 A naming) and batch 2 (C-350) built on `claude/project-thread-yz5xdz`, waiting on Luke's smoke. Batches 3 to 8 wait on Luke's go for this plan. D2 and D3 below are open.
+Status: approved by Luke (29 Nov 2026: go on all batches, D1 to D4 as option A). Built: batches 1 to 6, 7a (step headings) and 8. Batch 6 was cut to the shared save steps (Luke, 29 Nov: shared steps now, one save later). The rest of batch 7 and the single save are re-planned in `DISCOVERY-s3-phase2-one-save-one-form-2026-11-29.md`.
 
 Decisions already made: S33 A (one plan form), V19 A (billing names everywhere), V36 A (`expert_package_quantity` on and `publish_validation` off until S3). Base: `main` at `e86a93b`. Built on a session branch because the cloud session can push only there; the pack applies to `localhost` with `git am`.
 

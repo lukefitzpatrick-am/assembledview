@@ -4,9 +4,6 @@
  * Callers show the message; nothing here rewrites stored dates.
  */
 
-import type { RefinementCtx } from "zod"
-import { z } from "zod"
-
 import { coerceBurstDateLocal } from "@/lib/mediaplan/burstDate"
 
 export const END_BEFORE_START_MESSAGE =
@@ -17,18 +14,6 @@ export function endIsBeforeStart(start: unknown, end: unknown): boolean {
   const endDay = coerceBurstDateLocal(end as Date | string | null | undefined)
   if (!startDay || !endDay) return false
   return endDay.getTime() < startDay.getTime()
-}
-
-export function campaignDateOrderSuperRefine(
-  data: { mp_campaigndates_start?: unknown; mp_campaigndates_end?: unknown },
-  ctx: RefinementCtx,
-): void {
-  if (!endIsBeforeStart(data.mp_campaigndates_start, data.mp_campaigndates_end)) return
-  ctx.addIssue({
-    code: z.ZodIssueCode.custom,
-    path: ["mp_campaigndates_end"],
-    message: END_BEFORE_START_MESSAGE,
-  })
 }
 
 type BurstCarrier = { bursts?: unknown }

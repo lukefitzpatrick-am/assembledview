@@ -274,6 +274,13 @@
       "when": 1796035406599,
       "tag": "0038_ava_taint_records",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796079907443,
+      "tag": "0040_deleted_records_archive",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import {
   XanoCreativeAssetError,
 } from "@/lib/creative/xanoCreativeAssets"
 import { validateCreativeAssetCreateBody } from "@/lib/creative/types"
+import { isCreativeBlobForMba } from "@/lib/creative/blobOwnership"
 import type { CreativeAsset } from "@/lib/creative/types"
 
 export const runtime = "nodejs"
@@ -87,6 +88,11 @@ export async function POST(request: NextRequest) {
     const parsed = validateCreativeAssetCreateBody(body)
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: 400 })
+    }
+
+    // SEC-A: only a file the upload route issued for this campaign's folder.
+    if (!isCreativeBlobForMba(parsed.value, parsed.value.mba_number)) {
+      return NextResponse.json({ error: "blob_not_in_campaign_folder" }, { status: 400 })
     }
 
     // SEC-G: all roles through checkClientMbaAccess (see GET).

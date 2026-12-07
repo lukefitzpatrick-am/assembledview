@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { sql } from "drizzle-orm"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import { getCurrentUser } from "@/lib/auth/getCurrentUser"
+import { requireFinanceAdmin } from "@/lib/requireRole"
 import { getDb } from "@/db"
 import {
   WORKING_BILLING_CANONICAL_DEDUPE_AUDIENCE,
@@ -80,6 +81,10 @@ function parseAliasSummary(b: Record<string, unknown>): WorkingBillingAliasRecon
 }
 export async function POST(request: NextRequest) {
   try {
+    // Clients never write billing: staff only, before anything is read or written.
+    const gate = await requireFinanceAdmin(request)
+    if ("response" in gate) return gate.response
+
     const user = await getCurrentUser(request)
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })

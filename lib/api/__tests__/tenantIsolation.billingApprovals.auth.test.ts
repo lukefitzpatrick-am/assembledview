@@ -47,11 +47,24 @@ const writeMbaLineApprovalsMock = mock.fn(async () => ({
   data: { updated: 1 },
 }))
 const dbExecuteMock = mock.fn(async () => undefined)
+// Clients never write billing: the write routes run requireFinanceAdmin first.
+// These tenant tests run behind a passed staff gate; the refusals are below.
+let financeAdminAllowed = true
+const requireFinanceAdminMock = mock.fn(async () =>
+  financeAdminAllowed
+    ? { session: { user: {} }, roles: ["admin"], clientSlug: null, grantedByAllowlist: false }
+    : { response: NextResponse.json({ error: "forbidden" }, { status: 403 }) }
+)
 
 if (supportsMockModule()) {
   await mock.module!("@/lib/auth/getCurrentUser", {
     namedExports: {
       getCurrentUser: getCurrentUserMock,
+    },
+  })
+  await mock.module!("@/lib/requireRole", {
+    namedExports: {
+      requireFinanceAdmin: requireFinanceAdminMock,
     },
   })
   await mock.module!("@/lib/auth/checkClientMbaAccess", {
@@ -222,7 +235,7 @@ test("POST replace_line — client foreign MBA → 403; write not called", { ski
   assert.equal(replaceBillingOverrideLineMock.mock.calls.length, 0)
 })
 
-test("POST replace_line — client own MBA → 200; admin foreign → 200", { skip }, async () => {
+test("POST replace_line — staff gate passed: own MBA → 200; unscoped → 200", { skip }, async () => {
   replaceBillingOverrideLineMock.mock.resetCalls()
   allowOwnMba("BICAU002")
 
@@ -266,7 +279,7 @@ test("POST reset_line — client foreign MBA → 403; write not called", { skip 
   assert.equal(resetBillingOverrideLineMock.mock.calls.length, 0)
 })
 
-test("POST reset_line — client own MBA → 200; admin foreign → 200", { skip }, async () => {
+test("POST reset_line — staff gate passed: own MBA → 200; unscoped → 200", { skip }, async () => {
   resetBillingOverrideLineMock.mock.resetCalls()
   allowOwnMba("BICAU002")
 
@@ -312,7 +325,7 @@ test("POST refetch-anomaly — client foreign MBA → 403; notify not written", 
   assert.equal(dbExecuteMock.mock.calls.length, 0)
 })
 
-test("POST refetch-anomaly — client own MBA → 200; admin foreign → 200", { skip }, async () => {
+test("POST refetch-anomaly — staff gate passed: own MBA → 200; unscoped → 200", { skip }, async () => {
   dbExecuteMock.mock.resetCalls()
   allowOwnMba("BICAU002")
 
@@ -360,7 +373,7 @@ test("POST working-dedupe-anomaly — client foreign MBA → 403; notify not wri
   assert.equal(dbExecuteMock.mock.calls.length, 0)
 })
 
-test("POST working-dedupe-anomaly — client own MBA → 200; admin foreign → 200", { skip }, async () => {
+test("POST working-dedupe-anomaly — staff gate passed: own MBA → 200; unscoped → 200", { skip }, async () => {
   allowOwnMba("BICAU002")
 
   const { POST } = await import(
@@ -555,7 +568,7 @@ test("PATCH /api/mba-line-approvals — client foreign MBA → 403; write not ca
   assert.equal(writeMbaLineApprovalsMock.mock.calls.length, 0)
 })
 
-test("PATCH /api/mba-line-approvals — client own MBA → 200; admin foreign → 200", { skip }, async () => {
+test("PATCH /api/mba-line-approvals — staff gate passed: own MBA → 200; unscoped → 200", { skip }, async () => {
   writeMbaLineApprovalsMock.mock.resetCalls()
   allowOwnMba("BICAU002")
 
@@ -589,4 +602,44 @@ test("PATCH /api/mba-line-approvals — client own MBA → 200; admin foreign �
   )
   assert.equal(admin.status, 200)
   assert.equal(writeMbaLineApprovalsMock.mock.calls.length, 1)
+})
+
+test("billing writes refuse a non-staff session before any tenant check or write", { skip }, async () => {
+  financeAdminAllowed = false
+  try {
+    checkClientMbaAccessMock.mock.resetCalls()
+    replaceBillingOverrideLineMock.mock.resetCalls()
+    resetBillingOverrideLineMock.mock.resetCalls()
+    writeMbaLineApprovalsMock.mock.resetCalls()
+    dbExecuteMock.mock.resetCalls()
+    allowAdmin()
+    const post = (path: string, body: unknown, method = "POST") =>
+      new NextRequest(`http://localhost${path}`, {
+        method,
+        body: JSON.stringify(body),
+        headers: { "content-type": "application/json" },
+      })
+    const replace = await import("../../../app/api/billing-overrides/replace_line/route.js")
+    const reset = await import("../../../app/api/billing-overrides/reset_line/route.js")
+    const refetch = await import("../../../app/api/billing-overrides/refetch-anomaly/route.js")
+    const dedupe = await import("../../../app/api/billing-overrides/working-dedupe-anomaly/route.js")
+    const approvals = await import("../../../app/api/mba-line-approvals/route.js")
+    const results = [
+      await replace.POST(post("/api/billing-overrides/replace_line", replaceBody)),
+      await reset.POST(post("/api/billing-overrides/reset_line", resetBody)),
+      await refetch.POST(post("/api/billing-overrides/refetch-anomaly", refetchAnomalyBody)),
+      await dedupe.POST(post("/api/billing-overrides/working-dedupe-anomaly", workingDedupeBody)),
+      await approvals.PATCH(
+        post("/api/mba-line-approvals", { mba_number: "hema001", media_plan_version: 42, lines: [] }, "PATCH")
+      ),
+    ]
+    assert.deepEqual(results.map((r) => r.status), [403, 403, 403, 403, 403])
+    assert.equal(checkClientMbaAccessMock.mock.calls.length, 0)
+    assert.equal(replaceBillingOverrideLineMock.mock.calls.length, 0)
+    assert.equal(resetBillingOverrideLineMock.mock.calls.length, 0)
+    assert.equal(writeMbaLineApprovalsMock.mock.calls.length, 0)
+    assert.equal(dbExecuteMock.mock.calls.length, 0)
+  } finally {
+    financeAdminAllowed = true
+  }
 })

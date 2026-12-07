@@ -68,4 +68,14 @@ describe("browser-draft campaign dates", () => {
     )
     assert.equal(diff.changeCount, 1)
   })
+
+  it("moves edit's old header names to the shared ones (S3 A1)", () => {
+    const restored = restoreDraftFormValues({ mp_clientname: "Acme", mbanumber: "ACM001", mp_campaignname: "Summer" })
+    assert.deepEqual(restored, { mp_client_name: "Acme", mba_number: "ACM001", mp_campaignname: "Summer" })
+  })
+
+  it("keeps a shared header name the draft already holds", () => {
+    const restored = restoreDraftFormValues({ mp_client_name: "New", mp_clientname: "Old", mba_number: "", mbanumber: "ACM001" })
+    assert.deepEqual(restored, { mp_client_name: "New", mba_number: "ACM001" })
+  })
 })

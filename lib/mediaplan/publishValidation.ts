@@ -21,9 +21,9 @@
  * unreadable date is left out here: publish already refuses it
  * (`missingBurstDatesGate`).
  *
- * shortcut: a package line's quantity is read from `bursts[].calculatedValue`
- * (a burst with a budget above 0 and a zero, blank or missing value). S3 adds a
- * typed quantity and unit; then this rule reads that field instead.
+ * A package line's quantity is `bursts[].calculatedValue` (a burst with a
+ * budget above 0 and a zero, blank or missing value is refused). With switch
+ * `card_package_quantity` on, the card types it there (S3 D3 A: no new field).
  */
 
 import type { BuilderIssue } from "@/lib/mediaplan/builderIssues"

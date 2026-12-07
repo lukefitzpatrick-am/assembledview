@@ -102,10 +102,14 @@ test("F1 create: draft restore keeps the held master's MBA number and client; th
 })
 
 test("F1: both pages map a 422 MASTER_ID_MISMATCH to the clear message, ahead of the generic text", () => {
-  for (const [src, page] of [[create, "create"], [edit, "edit"]] as const) {
-    const at = src.indexOf(`saveResult.data.code === MASTER_ID_MISMATCH\n            ? masterIdMismatchMessage("${page}")`)
-    assert.ok(at >= 0, `${page}: mapping present`)
-    assert.ok(at < src.indexOf('"Postgres save failed"', at), `${page}: before the generic fallback`)
+  // S3 batch 6: the mapping is shared (handlePlanSaveRefusal); each page passes its mode.
+  const shared = readFileSync(join(process.cwd(), "app/mediaplans/_form/savePlanResponse.ts"), "utf8")
+  const at = shared.indexOf("data.code === MASTER_ID_MISMATCH\n      ? masterIdMismatchMessage(ctx.mode)")
+  assert.ok(at >= 0, "mapping present")
+  assert.ok(at < shared.indexOf('"Postgres save failed"', at), "before the generic fallback")
+  // S3 C-318: create's handler is showCreateSaveRefusal (the dry run uses it too).
+  for (const [src, page, arg] of [[create, "create", "result"], [edit, "edit", "saveResult"]] as const) {
+    assert.match(src, new RegExp(`handlePlanSaveRefusal\\(${arg}, \\{\\n\\s+mode: "${page}"`), `${page}: passes its mode`)
   }
 })
 
@@ -169,10 +173,9 @@ test("B7 review 1 (create): Save refuses while an MBA number request is in fligh
   assert.ok(constFnText("handleSaveMediaPlan").includes("return await handleSaveMediaPlan()"), "the second is the retry, inside itself")
   assert.equal((create.match(/await handleSaveMediaPlanVersion\(/g) ?? []).length, 1, "one call, in handleSaveAll")
   assert.ok(saveAll.includes("await handleSaveMediaPlanVersion(newMediaPlanId)"))
+  // S3 A2.5: the bar's routes are `_form/planSaveBarRoutes` (behaviour in its test), spread with handleSaveAll.
   for (const route of [
-    'handleSaveAll({ intent: "publish", download: true })',
-    'handleSaveAll({ intent: "publish", exitAfter: true })',
-    "handleSaveAll({ exitAfter: true })",
+    "{...planSaveBarRoutes(handleSaveAll, isPublished)}",
     'handleSaveAll({ intent: "publish", zipAfter: true })',
     "handleSaveAll({ ...pending.opts, ackAaWarnings: true })",
     "onSave={() => void handleSaveAll()}",

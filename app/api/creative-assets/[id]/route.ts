@@ -10,6 +10,7 @@ import {
   XanoCreativeAssetError,
 } from "@/lib/creative/xanoCreativeAssets"
 import { validateCreativeAssetPatch } from "@/lib/creative/types"
+import { isCreativeBlobForMba } from "@/lib/creative/blobOwnership"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -117,8 +118,9 @@ export async function DELETE(
       return NextResponse.json({ error: "unauthorised" }, { status: 401 })
     }
 
+    // Staff only: a session with no recognised role is refused too.
     const roles = getUserRoles(session.user)
-    if (roles.includes("client")) {
+    if (!roles.includes("admin")) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 })
     }
 
@@ -131,6 +133,14 @@ export async function DELETE(
     const existing = await getById(id)
     if (!existing) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
+    }
+
+    // SEC-A: a row that points outside its campaign folder loses only the row;
+    // the file it names belongs to something else and is never deleted here.
+    if (!isCreativeBlobForMba(existing, existing.mba_number)) {
+      console.warn("[creative-assets] row outside its folder, blob kept", { id })
+      await remove(id)
+      return NextResponse.json({ success: true })
     }
 
     try {

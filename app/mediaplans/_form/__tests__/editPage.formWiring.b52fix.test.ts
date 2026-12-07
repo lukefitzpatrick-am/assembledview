@@ -107,7 +107,7 @@ test("R2: the loaded lines map gets each loaded state by name, and each key matc
   assert.equal(passed.length, 20)
   for (const e of passed) assert.match(e, /^\w+LineItems$/, `${e}: by name, never a renamed state`)
   // The post-save writers (`initial: set<State>`) name the loaded state of each key.
-  const writers = [...page.matchAll(/^\s+(\w+): \{ media: set\w+, initial: set(\w+LineItems) \},$/gm)]
+  const writers = [...page.matchAll(/^\s+(\w+): \{ media: channels\.\w+\.setMediaLineItems, initial: set(\w+LineItems) \},$/gm)]
   assert.equal(writers.length, 20)
   const byName = Object.fromEntries(passed.map((name) => [name, name]))
   const byKey = loadedLinesByBillingKey(byName as Parameters<typeof loadedLinesByBillingKey<string>>[0]) as Record<string, string>
@@ -198,8 +198,11 @@ test("S1: the publish check gets the posted mode, plan dates and lines, stops be
   assert.ok(page.slice(call, stop).includes("setPublishCheck(publishPreflight.check)"))
   const body = callText(page, "assemblePlansSaveRequestBody(", 0)
   assert.ok(body.includes("campaignStartDate: toDateOnlyString(formValues.mp_campaigndates_start)"), "same dates as posted")
-  assert.deepEqual(entries(callText(page, "setPublishCheck(publishCheckFromRefusal(")), ["saveResult.data.publishProblems"])
-  assert.match(page, /if \(saveResult\.data\.code === PUBLISH_VALIDATION_REFUSED\) \{\n\s+setPublishCheck\(publishCheckFromRefusal/)
+  // S3 batch 6: the refusal marks live in handlePlanSaveRefusal (behaviour in savePlanResponse.test.ts).
+  assert.ok(callText(page, "handlePlanSaveRefusal(").includes("setPublishCheck"), "the server refusal reaches the issues list")
+  // Every refusal, a lapsed session too, stops the save spinner.
+  assert.match(page, /handlePlanSaveRefusal\(saveResult, \{[\s\S]{0,500}?\}\)\n\s+setIsSaving\(false\)\n\s+return\n/)
+  assert.ok(callText(page, "handlePlanSaveRefusal(").includes("setMissingBuyTypeLineIds"), "the buy type marks reach the issues list")
 })
 
 test("X2: every client publish refusal stops before the PC4 collision worksheet writes billing overrides", () => {
@@ -245,4 +248,13 @@ test("B58fix R2: Publish and leave in the unsaved changes window is disabled whi
   const dialog = page.slice(start, page.indexOf("/>", start))
   assert.match(dialog, /saveDisabled=\{saveBlockedByDuplicates \|\| saveBlockedByClientsError \|\| datesOutOfOrder\}/)
   assert.match(dialog, /: END_BEFORE_START_MESSAGE\n\s+\}/)
+})
+
+test("S3 A1 (C-354): the form comes from usePlanForm with the shared header names, and Save shows the header messages before the preflight", () => {
+  assert.equal(count(page, 'usePlanForm("edit")'), 1)
+  assert.equal(count(page, "useForm<"), 0)
+  assert.equal(count(page, 'name="mp_clientname"') + count(page, 'name="mbanumber"'), 0)
+  const save = constFnText("handleSaveAll")
+  const header = save.indexOf("void showHeaderIssues()")
+  assert.ok(header > 0 && header < save.indexOf("const saveStop = planSavePreflight("))
 })

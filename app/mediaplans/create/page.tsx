@@ -16,9 +16,7 @@ import {
   type LazyExoticComponent,
   type SetStateAction,
 } from "react"
-import { Controller, useForm, useWatch, type Control } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import * as z from "zod"
+import { useWatch, type Control } from "react-hook-form"
 import { format } from "date-fns"
 import {
   AlertDialog,
@@ -30,35 +28,25 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { CampaignStatusControl } from "@/components/campaign/CampaignStatusControl"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Field } from "@/components/ui/field"
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import { Form, FormField } from "@/components/ui/form"
 import { Combobox } from "@/components/ui/combobox"
 import { MultiSelectCombobox, type MultiSelectOption } from "@/components/ui/multi-select-combobox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { SingleDatePicker } from "@/components/ui/single-date-picker"
-import { CampaignDatePresetBar } from "@/components/mediaplans/CampaignDatePresetBar"
 import { ExpertApplyDirtyClearOnSave } from "@/components/mediaplans/ExpertApplyDirtyClearOnSave"
 import { CreateDraftLanding } from "@/components/mediaplans/CreateDraftLanding"
-import { MediaTypeChipRow } from "@/components/mediaplans/MediaTypeChipRow"
 import { PlanWizardBottomBar } from "@/components/mediaplans/PlanWizardBottomBar"
 import { useMediaPlanDirtyController } from "@/lib/mediaplan/useMediaPlanDirtyController"
-import { applyChannelTotalPair } from "@/lib/mediaplan/channelTotalChange"
 import {
   computeCampaignBudgetRemaining,
   isCampaignBudgetOverspend,
   totalInvestmentAllocatedFromMbaScope,
 } from "@/lib/mediaplan/campaignBudgetRemaining"
-import { defaultCampaignDateRange } from "@/lib/mediaplan/campaignDatePresets"
 import { ChevronsUpDown, Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatMoney } from "@/lib/format/money"
-import { MoneyInput } from "@/components/ui/MoneyInput"
-import { CampaignExportsSection } from "@/components/dashboard/CampaignExportsSection"
 import { PlanWizardShell } from "@/components/mediaplans/PlanWizardShell"
 import { AvaMediaplanCreateActions } from "@/components/ava/AvaSkillActionSets"
 import { PlanWizardHeader } from "@/components/mediaplans/PlanWizardHeader"
@@ -72,6 +60,7 @@ import { UnsavedChangesDialog } from "@/components/mediaplans/UnsavedChangesDial
 import { toast } from "@/components/ui/use-toast"
 import { useConfirm } from "@/hooks/use-confirm"
 import { overBudgetQuestion } from "@/app/mediaplans/_form/overBudgetQuestion"
+import { usePlanChannels } from "@/app/mediaplans/_form/usePlanChannels"
 import {
   applyClientsFetchResult,
   fetchClientsList,
@@ -95,14 +84,10 @@ import { OutcomeModal } from "@/components/outcome-modal"
 import type { BillingBurst, BillingMonth, BillingLineItem } from "@/lib/billing/types" // adjust path if needed
 import { computeBillingAndDeliveryMonths } from "@/lib/billing/computeSchedule"
 import { createAdServingRateResolver } from "@/lib/billing/adServingRateResolver"
-import { billingMonthsHaveDetailedLineItems } from "@/lib/mediaplan/partialMba"
-import { MEDIA_TYPE_ID_CODES } from "@/lib/mediaplan/lineItemIds"
 import {
-  emptyLinesRemovedNotice,
   removedEmptyLineUpdates,
 } from "@/lib/mediaplan/stripEmptyLineItems"
 import { generateBillingLineItems } from "@/lib/billing/generateBillingLineItems"
-import { MbaBillingAutoCalcSummary } from "@/components/billing/MbaBillingAutoCalcSummary"
 import {
   MbaBillingModal,
   type MbaBillingScopeLine,
@@ -126,15 +111,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { prepareBillingMonthsForLineItemExport } from "@/lib/billing/prepareBillingMonthsForLineItemExport"
-import {
-  billingScheduleFileStem,
-  buildBillingScheduleExcelBlob,
-} from "@/lib/billing/exportBillingScheduleExcel"
-import {
-  billingLinesById,
-  relabelPlaceholderHeaders,
-} from "@/lib/billing/relabelPlaceholderHeaders"
 import { syncLineItemMonthlyAmountAcrossAllMonthRows } from "@/lib/billing/syncLineItemAmountAcrossMonthRows"
 import {
   applyBillingLineMode,
@@ -152,17 +128,13 @@ import {
 } from "@/lib/billing/rebalanceLineOnSchedule"
 import { getMediaTypeHeadersForSchedule } from "@/lib/billing/mediaTypeHeaders"
 import {
-  applyLineFeePrebillToMonths,
-  applyLinePrebillToMonths,
   billingOverrideLineIdsMatch,
   clearLineOverrideMeta,
   extractOverrideMonthsFromSchedule,
   listManualOverrideLineIds,
-  restoreLinePrebillSnapshot,
   sumLineFeeAcrossMonths,
   sumLineMediaAcrossMonths,
   toBillingOverrideLineItemId,
-  upsertLineOverrideMeta,
   validateManualMediaMonthsSum,
   type LineOverrideMeta,
 } from "@/lib/finance/manualBillingOverridesUi"
@@ -181,7 +153,6 @@ import {
 import {
   monthsForMbaBillingGates,
   resolveMbaBillingModalState,
-  syncBillingMonthHeadersFromLineItems,
 } from "@/lib/finance/resolveMbaBillingModalState"
 import { validateAgencyFeeMonthTotalDrift } from "@/lib/billing/validateAgencyFeeMonthTotalDrift"
 import {
@@ -217,7 +188,6 @@ import {
   queueScrollToMediaSection,
 } from "@/lib/ava/applyIngestLineItemsLoad"
 import { consumePendingParseReviewLoad } from "@/lib/mediaplans/ingest/pendingParseReviewLoad"
-import { KPISection } from "@/components/kpis/KPISection"
 import { createMediaPlanKpiHost } from "@/components/kpis/kpiHost"
 import { resolveAllKPIs } from "@/lib/kpi/resolve"
 import { mergeManualKpiOverrides } from "@/lib/kpi/recalc"
@@ -255,7 +225,6 @@ import {
 import { AaPublishWarningDialog } from "@/components/mediaplans/AaPublishWarningDialog"
 import { buildAaPublishWarnings } from "@/lib/finance/billingPartner/publishWarnings"
 import { computeCampaignFinancials } from "@/lib/finance/computeCampaignFinancials"
-import { stampClientFeePctOnLineItems } from "@/lib/finance/stampClientFeePctOnLineItems"
 import { panelIndicatorsFromCampaignFinancials } from "@/lib/finance/panelIndicatorsFromCampaignFinancials"
 import {
   channelLoadSucceededWithoutFetch,
@@ -264,7 +233,6 @@ import {
 import {
   resolvePostgresSaveMode,
   SAVE_PUBLISHES_IMMEDIATELY,
-  showExplicitPublishButton,
 } from "@/lib/mediaplan/resolvePostgresSaveMode"
 import {
   CREATE_SAVE_DRAFT_DISABLED_REASON,
@@ -277,7 +245,6 @@ import {
 } from "@/lib/mediaplan/planWizardSaveBar"
 import { planDocumentFileName } from "@/lib/docs/planDocumentFileName"
 import {
-  NotApprovedError,
   NotSavedError,
   downloadStoredPlanFile,
 } from "@/lib/docs/downloadStoredPlanFile"
@@ -297,7 +264,6 @@ import {
   publishedBillingTimingLockedMessage,
 } from "@/lib/docs/isApprovedOrBeyond"
 import {
-  applyPublishDocumentsStep,
   skipUnrunPostgresSaveSteps,
 } from "@/lib/docs/saveDocSteps"
 import {
@@ -308,37 +274,29 @@ import {
   postPlansSave,
 } from "@/lib/mediaplan/buildPostgresSavePayload"
 import {
-  MISSING_BURST_DATES,
   formatMissingBurstDatesMessage,
 } from "@/lib/mediaplan/missingBurstDatesGate"
 import {
   END_BEFORE_START_MESSAGE,
-  campaignDateOrderSuperRefine,
   lineGroupsHaveEndBeforeStart,
 } from "@/lib/mediaplan/dateOrder"
 import { useCampaignDateOrderError } from "@/lib/mediaplan/useCampaignDateOrderError"
 import {
-  MISSING_BUY_TYPE,
   formatMissingBuyTypeMessage,
 } from "@/lib/mediaplan/missingBuyTypeGate"
 import {
-  PUBLISHER_NOT_IN_PUBLISHERS,
   clearResolvedPublisherFindings,
   type PublisherGuardFinding,
 } from "@/lib/mediaplan/publisherGuard"
 import {
   publisherGuardBlockedToast,
   publisherGuardPreflight,
-  publisherWarningsToast,
 } from "@/lib/mediaplan/publisherGuardClient"
 import type { PublisherIdentityRow } from "@/lib/publisher/publisherUniqueness"
-import { PUBLISH_VALIDATION_REFUSED } from "@/lib/mediaplan/publishValidation"
 import {
   SESSION_EXPIRED_SAVE_MESSAGE,
   SESSION_EXPIRED_TITLE,
   WriteSessionExpiredError,
-  applySessionExpiredToSaveItems,
-  isUnauthorizedStatus,
   isWriteSessionExpiredError,
 } from "@/lib/auth/writeSessionExpiry"
 import { usePlanDraftSession } from "@/hooks/usePlanDraftSession"
@@ -363,14 +321,12 @@ import {
 import { buildDraftChannelApply } from "@/lib/mediaplan/drafts/applyRestore"
 import { isPlanDraftsEnabled } from "@/lib/mediaplan/drafts/flag"
 import type { PlanDraftStateV1 } from "@/lib/mediaplan/drafts/types"
-import { assignStableLineItemNumbers } from "@/lib/mediaplan/lineItemOrder"
 import {
   beginMbaNumberRequest,
   shouldSkipClientChange,
 } from "@/lib/mediaplan/mbaNumberRequestGate"
 import {
   CREATE_CLIENT_LOCKED_NOTE,
-  MASTER_ID_MISMATCH,
   heldMasterIdentityFixes,
   isAbortError,
   MBA_NUMBER_FETCH_TIMEOUT_MS,
@@ -378,17 +334,15 @@ import {
   MBA_NUMBER_TAKEN_REFETCH_MESSAGE,
   MBA_NUMBER_TIMEOUT_MESSAGE,
   MBA_NUMBER_TIMEOUT_TITLE,
-  masterIdMismatchMessage,
   mayApplyMbaNumberResponse,
   mbaNumberClientProblem,
   type HeldMasterIdentity,
 } from "@/lib/mediaplan/createHeldMaster"
 import { buildMbaBillingScopeLineLabel } from "@/lib/billing/mbaBillingScopeLineLabel"
 import { planSavePreflight, showSaveStop } from "@/app/mediaplans/_form/savePreflight"
-import { buildPlanBuilderIssues } from "@/app/mediaplans/_form/builderIssues"
+import { buildPlanBuilderIssues, datesOutsideCampaignText } from "@/app/mediaplans/_form/builderIssues"
 import {
   NO_PUBLISH_CHECK,
-  publishCheckFromRefusal,
   publishRefusedToast,
   publishValidationPreflight,
   type PlanPublishCheck,
@@ -396,7 +350,6 @@ import {
 import { AVA_DOM_ACTIONS } from "@/app/mediaplans/_form/avaDomActions"
 import { downloadDraftDocument } from "@/app/mediaplans/_form/draftDocuments"
 import {
-  getMediaTypeAccentColor,
   MediaContainerSuspenseFallback,
   PLAN_CAMPAIGN_STEPS,
   type PageField,
@@ -405,73 +358,43 @@ import {
 import { PlanCodexPanel } from "@/app/mediaplans/_form/PlanCodexPanel"
 import { mediaKeyMap, planBurstOverlapLines, planFeeSeedConfigs, type PlanChannelRecord } from "@/app/mediaplans/_form/planChannels"
 import { cloneBillingMonths } from "@/app/mediaplans/_form/billingMonths"
+import {
+  applyPrebillMeta,
+  clearPrebillMeta,
+  costPrebillMonths,
+  prebillLineMonths,
+  recalculateManualBillingTotals,
+  unprebillLineMonths,
+} from "@/app/mediaplans/_form/manualBilling"
+import { buildPlanBillingScheduleExcel } from "@/app/mediaplans/_form/billingScheduleExcel"
+import {
+  downloadNamingConventions,
+  downloadPublishedMediaPlan,
+  downloadStoredOrDraftPlanFile,
+} from "@/app/mediaplans/_form/planFileDownloads"
+import { buildPlanPageContext } from "@/app/mediaplans/_form/planPageContext"
+import {
+  announcePlanSaved,
+  finishPlanSaveNotices,
+  handlePlanSaveRefusal,
+  removedLineChannels,
+  billingKeyForRemovedLineKey,
+} from "@/app/mediaplans/_form/savePlanResponse"
+import { persistPlanKpis, planKpiMediaPairs } from "@/app/mediaplans/_form/planKpis"
+import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlanForm"
+import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
+import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
+import { PlanMbaBillingStep } from "@/app/mediaplans/_form/PlanMbaBillingStep"
+import { PlanReviewStep } from "@/app/mediaplans/_form/PlanReviewStep"
+import { planSaveBarRoutes } from "@/app/mediaplans/_form/planSaveBarRoutes"
+import { planChannelSaveSnapshots, planSaveChannelFlags } from "@/app/mediaplans/_form/planSaveLines"
 import type { SeedLineFeesMediaConfig } from "@/lib/billing/seedLineFees"
 import { clientFeatureOn } from "@/lib/features/client"
 import type { ClientFeeField } from "@/lib/finance/clientFeeChannels"
 import { planClientFeeState, useClientFeesOnPlanStart } from "@/app/mediaplans/_form/clientFees"
 
 
-const mediaPlanSchema = z.object({
-  mp_client_name: z.string().min(1, "Client name is required"),
-  mp_campaignstatus: z.string().min(1, "Campaign status is required"),
-  mp_campaignname: z.string().min(1, "Campaign name is required"),
-  mp_campaigndates_start: z.date(),
-  mp_campaigndates_end: z.date(),
-  mp_brand: z.string(),
-  mp_clientcontact: z.string().min(1, "Client contact is required"),
-  mp_ponumber: z.string(),
-  mp_campaignbudget: z.number(),
-  mbaidentifier: z.string(),
-  mba_number: z.string(),
-  mp_plannumber: z.string(),
-  mp_television: z.boolean(),
-  mp_radio: z.boolean(),
-  /**
-   * mp_production — MBA contains production line item(s).
-   * Controls production section visibility and presence-dependent calculations.
-   * Independent of mp_fixedfee.
-   */
-  mp_production: z.boolean(),
-  mp_newspaper: z.boolean(),
-  mp_magazines: z.boolean(),
-  mp_ooh: z.boolean(),
-  mp_cinema: z.boolean(),
-  mp_digidisplay: z.boolean(),
-  mp_digiaudio: z.boolean(),
-  mp_digivideo: z.boolean(),
-  mp_bvod: z.boolean(),
-  mp_integration: z.boolean(),
-  mp_search: z.boolean(),
-  mp_socialmedia: z.boolean(),
-  mp_progdisplay: z.boolean(),
-  mp_progvideo: z.boolean(),
-  mp_progbvod: z.boolean(),
-  mp_progaudio: z.boolean(),
-  mp_progooh: z.boolean(),
-  mp_influencers: z.boolean(),
-  /**
-   * mp_fixedfee — Client billed on fixed-fee structure (maps to `fixed_fee` on save).
-   * Independent of mp_production.
-   */
-  mp_fixedfee: z.boolean(),
-  billingSchedule: z.array(z.record(z.string(), z.string())).optional(),
-  lineItems: z.array(
-    z.object({
-      bursts: z.array(
-        z.object({
-          startDate: z.string(),
-          endDate: z.string(),
-          budget: z.string(),
-          clientPaysForMedia: z.boolean(),
-          feePercentage: z.number(),
-          budgetIncludesFees: z.boolean(),
-        })
-      ),
-    })
-  ),
-}).superRefine(campaignDateOrderSuperRefine)
-
-type MediaPlanFormValues = z.infer<typeof mediaPlanSchema>
+type MediaPlanFormValues = PlanFormValues
 
 type PageContext = {
   route: { pathname: string; clientSlug?: string; mbaSlug?: string };
@@ -712,134 +635,54 @@ function CreateMediaPlan() {
   }, []);
   // Search
   const [feesearch, setFeeSearch] = useState<number | null>(null)
-  const [searchTotal, setSearchTotal] = useState(0)
-  const searchTotalRef = useRef(0)
-  const [searchBursts, setSearchBursts] = useState<BillingBurst[]>([])
-  const [searchItems, setSearchItems] = useState<LineItem[]>([]);
-  const [searchFeeTotal, setSearchFeeTotal,] = useState(0);
-  const searchFeeTotalRef = useRef(0)
-  const [searchMediaLineItems, setSearchMediaLineItems] = useState<any[]>([]);
+  // Per-channel totals, bursts and line items (S3 batch 3, shared with edit).
+  const channels = usePlanChannels({
+    totalChanged: () => markUnsavedChanges(),
+    itemsChanged: () => markUnsavedChanges(),
+    mediaLinesReported: (key, changed) => {
+      if (changed) markUnsavedChanges()
+      // R7: once a container publishes the lines Fill form gave it, its resume entry is spent.
+      if (changed) dropOutlineResume(key === "socialMedia" ? "social" : key)
+    },
+    normalizeBursts: (bursts) => normalizeBursts(bursts),
+  })
 
   //Social Media
   const [feesocial, setFeeSocial] = useState<number | null>(null)
-  const [socialMediaTotal, setSocialMediaTotal] = useState<number>(0)
-  const socialMediaTotalRef = useRef(0)
-  const [socialMediaBursts, setSocialMediaBursts] = useState<BillingBurst[]>([])
-  const [socialMediaItems, setSocialMediaItems] = useState<LineItem[]>([]);
-  const [socialMediaFeeTotal, setSocialMediaFeeTotal] = useState(0);
-  const socialMediaFeeTotalRef = useRef(0)
   const [socialMediaLineItems, setSocialMediaLineItems] = useState<any[]>([]);
-  const [socialMediaMediaLineItems, setSocialMediaMediaLineItems] = useState<any[]>([]);
 
   //Influencers
   const [feeinfluencers, setFeeInfluencers] = useState<number | null>(null)
-  const [influencersTotal, setInfluencersTotal] = useState(0)
-  const influencersTotalRef = useRef(0)
-  const [influencersBursts, setInfluencersBursts] = useState<BillingBurst[]>([])
-  const [influencersItems, setInfluencersItems] = useState<LineItem[]>([])
-  const [influencersFeeTotal, setInfluencersFeeTotal] = useState(0)
-  const influencersFeeTotalRef = useRef(0)
-  const [influencersMediaLineItems, setInfluencersMediaLineItems] = useState<any[]>([])
 
   //BVOD
   const [feebvod, setFeeBVOD] = useState<number | null>(null)
-  const [bvodItems, setBVODItems] = useState<LineItem[]>([]);
-  const [bvodTotal, setBvodTotal] = useState(0);
-  const bvodTotalRef = useRef(0)
-  const [bvodBursts, setBvodBursts] = useState<BillingBurst[]>([]);
-  const [bvodFeeTotal, setBvodFeeTotal] = useState(0);
-  const bvodFeeTotalRef = useRef(0)
-  const [bvodMediaLineItems, setBvodMediaLineItems] = useState<any[]>([]);
 
   //Digi Audio
   const [feedigiaudio, setFeeDigiAudio] = useState<number | null>(null)
-  const [digiAudioTotal, setDigiAudioTotal] = useState(0)
-  const digiAudioTotalRef = useRef(0)
-  const [digiAudioFeeTotal, setDigiAudioFeeTotal] = useState(0)
-  const digiAudioFeeTotalRef = useRef(0)
-  const [digiAudioBursts, setDigiAudioBursts] = useState<BillingBurst[]>([])
-  const [digiAudioItems, setDigiAudioItems] = useState<LineItem[]>([])
-  const [digiAudioMediaLineItems, setDigiAudioMediaLineItems] = useState<any[]>([])
 
   //Digi Display
   const [feedigidisplay, setFeeDigiDisplay] = useState<number | null>(null)
-  const [digiDisplayTotal, setDigiDisplayTotal] = useState(0)
-  const digiDisplayTotalRef = useRef(0)
-  const [digiDisplayFeeTotal, setDigiDisplayFeeTotal] = useState(0)
-  const digiDisplayFeeTotalRef = useRef(0)
-  const [digiDisplayBursts, setDigiDisplayBursts] = useState<BillingBurst[]>([])
-  const [digiDisplayItems, setDigiDisplayItems] = useState<LineItem[]>([])
-  const [digiDisplayMediaLineItems, setDigiDisplayMediaLineItems] = useState<any[]>([])
 
   //Digi Video
   const [feedigivideo, setFeeDigiVideo] = useState<number | null>(null)
-  const [digiVideoTotal, setDigiVideoTotal] = useState(0)
-  const digiVideoTotalRef = useRef(0)
-  const [digiVideoFeeTotal, setDigiVideoFeeTotal] = useState(0)
-  const digiVideoFeeTotalRef = useRef(0)
-  const [digiVideoBursts, setDigiVideoBursts] = useState<BillingBurst[]>([])
-  const [digiVideoItems, setDigiVideoItems] = useState<LineItem[]>([])
-  const [digiVideoMediaLineItems, setDigiVideoMediaLineItems] = useState<any[]>([])
 
   //Prog Display
   const [feeprogdisplay, setFeeProgDisplay] = useState<number | null>(null)
-  const [progDisplayTotal, setProgDisplayTotal] = useState(0)
-  const progDisplayTotalRef = useRef(0)
-  const [progDisplayFeeTotal, setProgDisplayFeeTotal] = useState(0)
-  const progDisplayFeeTotalRef = useRef(0)
-  const [progDisplayBursts, setProgDisplayBursts] = useState<BillingBurst[]>([])
-  const [progDisplayItems, setProgDisplayItems] = useState<LineItem[]>([]);
-  const [progDisplayMediaLineItems, setProgDisplayMediaLineItems] = useState<any[]>([]);
 
   //Prog Video
   const [feeprogvideo, setFeeProgVideo] = useState<number | null>(null)
-  const [progVideoTotal, setProgVideoTotal] = useState(0)
-  const progVideoTotalRef = useRef(0)
-  const [progVideoFeeTotal, setProgVideoFeeTotal] = useState(0)
-  const progVideoFeeTotalRef = useRef(0)
-  const [progVideoBursts, setProgVideoBursts] = useState<BillingBurst[]>([])
-  const [progVideoItems, setProgVideoItems] = useState<LineItem[]>([]);
-  const [progVideoMediaLineItems, setProgVideoMediaLineItems] = useState<any[]>([]);
 
   //Prog Bvod
   const [feeprogbvod, setFeeProgBvod] = useState<number | null>(null)
-  const [progBvodTotal, setProgBvodTotal] = useState(0)
-  const progBvodTotalRef = useRef(0)
-  const [progBvodFeeTotal, setProgBvodFeeTotal] = useState(0)
-  const progBvodFeeTotalRef = useRef(0)
-  const [progBvodBursts, setProgBvodBursts] = useState<BillingBurst[]>([])
-  const [progBvodItems, setProgBvodItems] = useState<LineItem[]>([]);
-  const [progBvodMediaLineItems, setProgBvodMediaLineItems] = useState<any[]>([]);
 
   //Prog Audio
   const [feeprogaudio, setFeeProgAudio] = useState<number | null>(null)
-  const [progAudioTotal, setProgAudioTotal] = useState(0)
-  const progAudioTotalRef = useRef(0)
-  const [progAudioFeeTotal, setProgAudioFeeTotal] = useState(0)
-  const progAudioFeeTotalRef = useRef(0)
-  const [progAudioBursts, setProgAudioBursts] = useState<BillingBurst[]>([])
-  const [progAudioItems, setProgAudioItems] = useState<LineItem[]>([])
-  const [progAudioMediaLineItems, setProgAudioMediaLineItems] = useState<any[]>([])
 
   //Prog Ooh
   const [feeprogooh, setFeeProgOoh] = useState<number | null>(null)
-  const [progOohTotal, setProgOohTotal] = useState(0)
-  const progOohTotalRef = useRef(0)
-  const [progOohBursts, setProgOohBursts] = useState<BillingBurst[]>([])
-  const [progOohItems, setProgOohItems] = useState<LineItem[]>([]);
-  const [progOohFeeTotal, setProgOohFeeTotal] = useState(0);
-  const progOohFeeTotalRef = useRef(0)
-  const [progOohMediaLineItems, setProgOohMediaLineItems] = useState<any[]>([]);
 
   //Integration
   const [feeintegration, setFeeIntegration] = useState<number | null>(null)
-  const [integrationTotal, setIntegrationTotal] = useState(0)
-  const integrationTotalRef = useRef(0)
-  const [integrationFeeTotal, setIntegrationFeeTotal] = useState(0)
-  const integrationFeeTotalRef = useRef(0)
-  const [integrationBursts, setIntegrationBursts] = useState<BillingBurst[]>([])
-  const [integrationItems, setIntegrationItems] = useState<LineItem[]>([]);
-  const [integrationMediaLineItems, setIntegrationMediaLineItems] = useState<any[]>([]);
 
   //Content Creator
   const [feecontentcreator, setFeeContentCreator] = useState<number | null>(null)
@@ -848,73 +691,24 @@ function CreateMediaPlan() {
 
   //Cinema
   const [feecinema, setFeeCinema] = useState<number | null>(null)
-  const [cinemaTotal, setCinemaTotal] = useState(0)
-  const cinemaTotalRef = useRef(0)
-  const [cinemaFeeTotal, setCinemaFeeTotal] = useState(0)
-  const cinemaFeeTotalRef = useRef(0)
-  const [cinemaBursts, setCinemaBursts] = useState<BillingBurst[]>([])
-  const [cinemaItems, setCinemaItems] = useState<LineItem[]>([])
-  const [cinemaMediaLineItems, setCinemaMediaLineItems] = useState<any[]>([])
 
  // ─ Television
   const [feeTelevision, setFeeTelevision] = useState<number | null>(null)
-  const [televisionItems, setTelevisionItems] = useState<LineItem[]>([])
-  const [televisionBursts, setTelevisionBursts] = useState<BillingBurst[]>([])
-  const [televisionTotal, setTelevisionTotal] = useState(0)
-  const televisionTotalRef = useRef(0)
-  const [televisionFeeTotal, setTelevisionFeeTotal] = useState(0)
-  const televisionFeeTotalRef = useRef(0)
-  const [televisionMediaLineItems, setTelevisionMediaLineItems] = useState<any[]>([])
 
   // ─ Radio
   const [feeRadio, setFeeRadio] = useState<number | null>(null)
-  const [radioItems, setRadioItems] = useState<LineItem[]>([])
-  const [radioBursts, setRadioBursts] = useState<BillingBurst[]>([])
-  const [radioTotal, setRadioTotal] = useState(0)
-  const radioTotalRef = useRef(0)
-  const [radioFeeTotal, setRadioFeeTotal] = useState(0)
-  const radioFeeTotalRef = useRef(0)
-  const [radioMediaLineItems, setRadioMediaLineItems] = useState<any[]>([])
 
   // ─ Newspapers
   const [feeNewspapers, setFeeNewspapers] = useState<number | null>(null)
-  const [newspaperItems, setNewspaperItems] = useState<LineItem[]>([])
-  const [newspaperBursts, setNewspaperBursts] = useState<BillingBurst[]>([])
-  const [newspaperTotal, setNewspaperTotal] = useState(0)
-  const newspaperTotalRef = useRef(0)
-  const [newspaperFeeTotal, setNewspaperFeeTotal] = useState(0)
-  const newspaperFeeTotalRef = useRef(0)
-  const [newspaperMediaLineItems, setNewspaperMediaLineItems] = useState<any[]>([])
 
   // ─ Magazines
   const [feeMagazines, setFeeMagazines] = useState<number | null>(null)
-  const [magazinesItems, setMagazinesItems] = useState<LineItem[]>([])
-  const [magazinesBursts, setMagazinesBursts] = useState<BillingBurst[]>([])
-  const [magazinesTotal, setMagazinesTotal] = useState(0)
-  const magazinesTotalRef = useRef(0)
-  const [magazinesFeeTotal, setMagazinesFeeTotal] = useState(0)
-  const magazinesFeeTotalRef = useRef(0)
-  const [magazinesMediaLineItems, setMagazinesMediaLineItems] = useState<any[]>([])
 
   // ─ OOH
   const [feeOoh, setFeeOoh] = useState<number | null>(null)
-  const [oohItems, setOohItems] = useState<LineItem[]>([])
-  const [oohBursts, setOohBursts] = useState<BillingBurst[]>([])
-  const [oohTotal, setOohTotal] = useState(0)
-  const oohTotalRef = useRef(0)
-  const [oohFeeTotal, setOohFeeTotal] = useState(0)
-  const oohFeeTotalRef = useRef(0)
-  const [oohMediaLineItems, setOohMediaLineItems] = useState<any[]>([])
 
   // Production
   const [feeProduction, setFeeProduction] = useState<number | null>(null)
-  const [productionTotal, setProductionTotal] = useState(0)
-  const productionTotalRef = useRef(0)
-  const [productionBursts, setProductionBursts] = useState<BillingBurst[]>([])
-  const [productionFeeTotal, setProductionFeeTotal] = useState(0)
-  const productionFeeTotalRef = useRef(0)
-  const [productionItems, setProductionItems] = useState<LineItem[]>([])
-  const [productionMediaLineItems, setProductionMediaLineItems] = useState<any[]>([])
   const [emptyLineResume, setEmptyLineResume] = useState<Record<string, any[] | undefined>>({})
 
   //Ad Serving
@@ -1013,27 +807,7 @@ function CreateMediaPlan() {
   const kpiRowsRef = useRef<ResolvedKPIRow[]>([])
   const [kpiHostSaving, setKpiHostSaving] = useState(false)
 
-  const form = useForm<MediaPlanFormValues>({
-    resolver: zodResolver(mediaPlanSchema),
-    defaultValues: {
-      mp_client_name: "",
-      mp_campaignstatus: "",
-      mp_campaignname: "",
-      mp_campaigndates_start: defaultCampaignDateRange().start,
-      mp_campaigndates_end: defaultCampaignDateRange().end,
-      mp_brand: "",
-      mp_clientcontact: "",
-      mp_ponumber: "",
-      mp_campaignbudget: 0,
-      mbaidentifier: "",
-      mba_number: "",
-      mp_plannumber: "1",
-      ...Object.fromEntries(CREATE_MEDIA_TOGGLE_KEYS.map((k) => [k, false])),
-      mp_production: false,
-      mp_fixedfee: false,
-      billingSchedule: [],
-    },
-  })
+  const { form, showHeaderIssues } = usePlanForm("create")
 
   // VC Stage 1 — create has no published tip mid-session (first save publishes then navigates).
   // Download/docs use published_at on edit; create has nothing to gate mid-session.
@@ -1101,48 +875,48 @@ function CreateMediaPlan() {
   const burstsEndBeforeStart = useMemo(
     () =>
       lineGroupsHaveEndBeforeStart([
-        televisionMediaLineItems,
-        radioMediaLineItems,
-        newspaperMediaLineItems,
-        magazinesMediaLineItems,
-        oohMediaLineItems,
-        cinemaMediaLineItems,
-        digiDisplayMediaLineItems,
-        digiAudioMediaLineItems,
-        digiVideoMediaLineItems,
-        bvodMediaLineItems,
-        integrationMediaLineItems,
-        productionMediaLineItems,
-        searchMediaLineItems,
-        socialMediaMediaLineItems,
-        progDisplayMediaLineItems,
-        progVideoMediaLineItems,
-        progBvodMediaLineItems,
-        progAudioMediaLineItems,
-        progOohMediaLineItems,
-        influencersMediaLineItems,
+        channels.television.mediaLineItems,
+        channels.radio.mediaLineItems,
+        channels.newspaper.mediaLineItems,
+        channels.magazines.mediaLineItems,
+        channels.ooh.mediaLineItems,
+        channels.cinema.mediaLineItems,
+        channels.digiDisplay.mediaLineItems,
+        channels.digiAudio.mediaLineItems,
+        channels.digiVideo.mediaLineItems,
+        channels.bvod.mediaLineItems,
+        channels.integration.mediaLineItems,
+        channels.production.mediaLineItems,
+        channels.search.mediaLineItems,
+        channels.socialMedia.mediaLineItems,
+        channels.progDisplay.mediaLineItems,
+        channels.progVideo.mediaLineItems,
+        channels.progBvod.mediaLineItems,
+        channels.progAudio.mediaLineItems,
+        channels.progOoh.mediaLineItems,
+        channels.influencers.mediaLineItems,
       ]),
     [
-      televisionMediaLineItems,
-      radioMediaLineItems,
-      newspaperMediaLineItems,
-      magazinesMediaLineItems,
-      oohMediaLineItems,
-      cinemaMediaLineItems,
-      digiDisplayMediaLineItems,
-      digiAudioMediaLineItems,
-      digiVideoMediaLineItems,
-      bvodMediaLineItems,
-      integrationMediaLineItems,
-      productionMediaLineItems,
-      searchMediaLineItems,
-      socialMediaMediaLineItems,
-      progDisplayMediaLineItems,
-      progVideoMediaLineItems,
-      progBvodMediaLineItems,
-      progAudioMediaLineItems,
-      progOohMediaLineItems,
-      influencersMediaLineItems,
+      channels.television.mediaLineItems,
+      channels.radio.mediaLineItems,
+      channels.newspaper.mediaLineItems,
+      channels.magazines.mediaLineItems,
+      channels.ooh.mediaLineItems,
+      channels.cinema.mediaLineItems,
+      channels.digiDisplay.mediaLineItems,
+      channels.digiAudio.mediaLineItems,
+      channels.digiVideo.mediaLineItems,
+      channels.bvod.mediaLineItems,
+      channels.integration.mediaLineItems,
+      channels.production.mediaLineItems,
+      channels.search.mediaLineItems,
+      channels.socialMedia.mediaLineItems,
+      channels.progDisplay.mediaLineItems,
+      channels.progVideo.mediaLineItems,
+      channels.progBvod.mediaLineItems,
+      channels.progAudio.mediaLineItems,
+      channels.progOoh.mediaLineItems,
+      channels.influencers.mediaLineItems,
     ],
   )
   const datesOutOfOrder = campaignDatesOutOfOrder || burstsEndBeforeStart
@@ -1172,96 +946,96 @@ function CreateMediaPlan() {
 
   const builderLineItemCount = useMemo(() => {
     return (
-      televisionMediaLineItems.length +
-      radioMediaLineItems.length +
-      newspaperMediaLineItems.length +
-      magazinesMediaLineItems.length +
-      oohMediaLineItems.length +
-      cinemaMediaLineItems.length +
-      productionMediaLineItems.length +
-      digiAudioMediaLineItems.length +
-      digiDisplayMediaLineItems.length +
-      digiVideoMediaLineItems.length +
-      bvodMediaLineItems.length +
-      searchMediaLineItems.length +
+      channels.television.mediaLineItems.length +
+      channels.radio.mediaLineItems.length +
+      channels.newspaper.mediaLineItems.length +
+      channels.magazines.mediaLineItems.length +
+      channels.ooh.mediaLineItems.length +
+      channels.cinema.mediaLineItems.length +
+      channels.production.mediaLineItems.length +
+      channels.digiAudio.mediaLineItems.length +
+      channels.digiDisplay.mediaLineItems.length +
+      channels.digiVideo.mediaLineItems.length +
+      channels.bvod.mediaLineItems.length +
+      channels.search.mediaLineItems.length +
       socialMediaLineItems.length +
-      integrationMediaLineItems.length +
-      progDisplayMediaLineItems.length +
-      progVideoMediaLineItems.length +
-      progBvodMediaLineItems.length +
-      progAudioMediaLineItems.length +
-      progOohMediaLineItems.length +
-      influencersMediaLineItems.length
+      channels.integration.mediaLineItems.length +
+      channels.progDisplay.mediaLineItems.length +
+      channels.progVideo.mediaLineItems.length +
+      channels.progBvod.mediaLineItems.length +
+      channels.progAudio.mediaLineItems.length +
+      channels.progOoh.mediaLineItems.length +
+      channels.influencers.mediaLineItems.length
     )
   }, [
-    televisionMediaLineItems,
-    radioMediaLineItems,
-    newspaperMediaLineItems,
-    magazinesMediaLineItems,
-    oohMediaLineItems,
-    cinemaMediaLineItems,
-    productionMediaLineItems,
-    digiAudioMediaLineItems,
-    digiDisplayMediaLineItems,
-    digiVideoMediaLineItems,
-    bvodMediaLineItems,
-    searchMediaLineItems,
+    channels.television.mediaLineItems,
+    channels.radio.mediaLineItems,
+    channels.newspaper.mediaLineItems,
+    channels.magazines.mediaLineItems,
+    channels.ooh.mediaLineItems,
+    channels.cinema.mediaLineItems,
+    channels.production.mediaLineItems,
+    channels.digiAudio.mediaLineItems,
+    channels.digiDisplay.mediaLineItems,
+    channels.digiVideo.mediaLineItems,
+    channels.bvod.mediaLineItems,
+    channels.search.mediaLineItems,
     socialMediaLineItems,
-    integrationMediaLineItems,
-    progDisplayMediaLineItems,
-    progVideoMediaLineItems,
-    progBvodMediaLineItems,
-    progAudioMediaLineItems,
-    progOohMediaLineItems,
-    influencersMediaLineItems,
+    channels.integration.mediaLineItems,
+    channels.progDisplay.mediaLineItems,
+    channels.progVideo.mediaLineItems,
+    channels.progBvod.mediaLineItems,
+    channels.progAudio.mediaLineItems,
+    channels.progOoh.mediaLineItems,
+    channels.influencers.mediaLineItems,
   ])
 
   /** True when any included line item maps to a publisher with billing agency Advertising Associates (same inputs as save-time AA upload check). */
   const hasAdvertisingAssociatesBilling = useMemo(() => {
     const mediaItems: MediaItems = {
-      search: searchItems,
-      socialMedia: socialMediaItems,
-      digiAudio: digiAudioItems,
-      digiDisplay: digiDisplayItems,
-      digiVideo: digiVideoItems,
-      bvod: bvodItems,
-      progDisplay: progDisplayItems,
-      progVideo: progVideoItems,
-      progBvod: progBvodItems,
-      progOoh: progOohItems,
-      progAudio: progAudioItems,
-      newspaper: newspaperItems,
-      magazines: magazinesItems,
-      television: televisionItems,
-      radio: radioItems,
-      ooh: oohItems,
-      cinema: cinemaItems,
-      integration: integrationItems,
-      influencers: influencersItems,
-      production: productionItems,
+      search: channels.search.items,
+      socialMedia: channels.socialMedia.items,
+      digiAudio: channels.digiAudio.items,
+      digiDisplay: channels.digiDisplay.items,
+      digiVideo: channels.digiVideo.items,
+      bvod: channels.bvod.items,
+      progDisplay: channels.progDisplay.items,
+      progVideo: channels.progVideo.items,
+      progBvod: channels.progBvod.items,
+      progOoh: channels.progOoh.items,
+      progAudio: channels.progAudio.items,
+      newspaper: channels.newspaper.items,
+      magazines: channels.magazines.items,
+      television: channels.television.items,
+      radio: channels.radio.items,
+      ooh: channels.ooh.items,
+      cinema: channels.cinema.items,
+      integration: channels.integration.items,
+      influencers: channels.influencers.items,
+      production: channels.production.items,
     }
     return planHasAdvertisingAssociatesLineItem(mediaItems, kpiPublishers, shouldIncludeMediaPlanLineItem)
   }, [
-    searchItems,
-    socialMediaItems,
-    digiAudioItems,
-    digiDisplayItems,
-    digiVideoItems,
-    bvodItems,
-    progDisplayItems,
-    progVideoItems,
-    progBvodItems,
-    progOohItems,
-    progAudioItems,
-    newspaperItems,
-    magazinesItems,
-    televisionItems,
-    radioItems,
-    oohItems,
-    cinemaItems,
-    integrationItems,
-    productionItems,
-    influencersItems,
+    channels.search.items,
+    channels.socialMedia.items,
+    channels.digiAudio.items,
+    channels.digiDisplay.items,
+    channels.digiVideo.items,
+    channels.bvod.items,
+    channels.progDisplay.items,
+    channels.progVideo.items,
+    channels.progBvod.items,
+    channels.progOoh.items,
+    channels.progAudio.items,
+    channels.newspaper.items,
+    channels.magazines.items,
+    channels.television.items,
+    channels.radio.items,
+    channels.ooh.items,
+    channels.cinema.items,
+    channels.integration.items,
+    channels.production.items,
+    channels.influencers.items,
     kpiPublishers,
   ])
 
@@ -1279,26 +1053,26 @@ function CreateMediaPlan() {
 
       const resolved = resolveAllKPIs({
         mediaItemsByType: buildKpiLineItemsByMediaType({
-          search: { media: searchMediaLineItems, export: searchItems },
-          socialMedia: { media: socialMediaMediaLineItems, export: socialMediaItems },
-          progDisplay: { media: progDisplayMediaLineItems, export: progDisplayItems },
-          progVideo: { media: progVideoMediaLineItems, export: progVideoItems },
-          progBvod: { media: progBvodMediaLineItems, export: progBvodItems },
-          progAudio: { media: progAudioMediaLineItems, export: progAudioItems },
-          progOoh: { media: progOohMediaLineItems, export: progOohItems },
-          digiDisplay: { media: digiDisplayMediaLineItems, export: digiDisplayItems },
-          digiAudio: { media: digiAudioMediaLineItems, export: digiAudioItems },
-          digiVideo: { media: digiVideoMediaLineItems, export: digiVideoItems },
-          bvod: { media: bvodMediaLineItems, export: bvodItems },
-          integration: { media: integrationMediaLineItems, export: integrationItems },
-          television: { media: televisionMediaLineItems, export: televisionItems },
-          radio: { media: radioMediaLineItems, export: radioItems },
-          newspaper: { media: newspaperMediaLineItems, export: newspaperItems },
-          magazines: { media: magazinesMediaLineItems, export: magazinesItems },
-          ooh: { media: oohMediaLineItems, export: oohItems },
-          cinema: { media: cinemaMediaLineItems, export: cinemaItems },
-          influencers: { media: influencersMediaLineItems, export: influencersItems },
-          production: { media: productionMediaLineItems, export: productionItems },
+          search: { media: channels.search.mediaLineItems, export: channels.search.items },
+          socialMedia: { media: channels.socialMedia.mediaLineItems, export: channels.socialMedia.items },
+          progDisplay: { media: channels.progDisplay.mediaLineItems, export: channels.progDisplay.items },
+          progVideo: { media: channels.progVideo.mediaLineItems, export: channels.progVideo.items },
+          progBvod: { media: channels.progBvod.mediaLineItems, export: channels.progBvod.items },
+          progAudio: { media: channels.progAudio.mediaLineItems, export: channels.progAudio.items },
+          progOoh: { media: channels.progOoh.mediaLineItems, export: channels.progOoh.items },
+          digiDisplay: { media: channels.digiDisplay.mediaLineItems, export: channels.digiDisplay.items },
+          digiAudio: { media: channels.digiAudio.mediaLineItems, export: channels.digiAudio.items },
+          digiVideo: { media: channels.digiVideo.mediaLineItems, export: channels.digiVideo.items },
+          bvod: { media: channels.bvod.mediaLineItems, export: channels.bvod.items },
+          integration: { media: channels.integration.mediaLineItems, export: channels.integration.items },
+          television: { media: channels.television.mediaLineItems, export: channels.television.items },
+          radio: { media: channels.radio.mediaLineItems, export: channels.radio.items },
+          newspaper: { media: channels.newspaper.mediaLineItems, export: channels.newspaper.items },
+          magazines: { media: channels.magazines.mediaLineItems, export: channels.magazines.items },
+          ooh: { media: channels.ooh.mediaLineItems, export: channels.ooh.items },
+          cinema: { media: channels.cinema.mediaLineItems, export: channels.cinema.items },
+          influencers: { media: channels.influencers.mediaLineItems, export: channels.influencers.items },
+          production: { media: channels.production.mediaLineItems, export: channels.production.items },
         }),
         clientName: fv.mp_client_name,
         mbaNumber: fv.mba_number ?? "",
@@ -1316,46 +1090,46 @@ function CreateMediaPlan() {
       if (kpiRebuildTimerRef.current) clearTimeout(kpiRebuildTimerRef.current)
     }
   }, [
-    searchMediaLineItems,
-    searchItems,
-    socialMediaMediaLineItems,
-    socialMediaItems,
-    progDisplayMediaLineItems,
-    progDisplayItems,
-    progVideoMediaLineItems,
-    progVideoItems,
-    progBvodMediaLineItems,
-    progBvodItems,
-    progAudioMediaLineItems,
-    progAudioItems,
-    progOohMediaLineItems,
-    progOohItems,
-    digiDisplayMediaLineItems,
-    digiDisplayItems,
-    digiAudioMediaLineItems,
-    digiAudioItems,
-    digiVideoMediaLineItems,
-    digiVideoItems,
-    bvodMediaLineItems,
-    bvodItems,
-    integrationMediaLineItems,
-    integrationItems,
-    televisionMediaLineItems,
-    televisionItems,
-    radioMediaLineItems,
-    radioItems,
-    newspaperMediaLineItems,
-    newspaperItems,
-    magazinesMediaLineItems,
-    magazinesItems,
-    oohMediaLineItems,
-    oohItems,
-    cinemaMediaLineItems,
-    cinemaItems,
-    influencersMediaLineItems,
-    influencersItems,
-    productionMediaLineItems,
-    productionItems,
+    channels.search.mediaLineItems,
+    channels.search.items,
+    channels.socialMedia.mediaLineItems,
+    channels.socialMedia.items,
+    channels.progDisplay.mediaLineItems,
+    channels.progDisplay.items,
+    channels.progVideo.mediaLineItems,
+    channels.progVideo.items,
+    channels.progBvod.mediaLineItems,
+    channels.progBvod.items,
+    channels.progAudio.mediaLineItems,
+    channels.progAudio.items,
+    channels.progOoh.mediaLineItems,
+    channels.progOoh.items,
+    channels.digiDisplay.mediaLineItems,
+    channels.digiDisplay.items,
+    channels.digiAudio.mediaLineItems,
+    channels.digiAudio.items,
+    channels.digiVideo.mediaLineItems,
+    channels.digiVideo.items,
+    channels.bvod.mediaLineItems,
+    channels.bvod.items,
+    channels.integration.mediaLineItems,
+    channels.integration.items,
+    channels.television.mediaLineItems,
+    channels.television.items,
+    channels.radio.mediaLineItems,
+    channels.radio.items,
+    channels.newspaper.mediaLineItems,
+    channels.newspaper.items,
+    channels.magazines.mediaLineItems,
+    channels.magazines.items,
+    channels.ooh.mediaLineItems,
+    channels.ooh.items,
+    channels.cinema.mediaLineItems,
+    channels.cinema.items,
+    channels.influencers.mediaLineItems,
+    channels.influencers.items,
+    channels.production.mediaLineItems,
+    channels.production.items,
     publisherKPIs,
     clientKPIs,
     savedCampaignKPIs,
@@ -1508,26 +1282,26 @@ function CreateMediaPlan() {
         campaignStart: start,
         campaignEnd: end,
         burstsByMediaType: {
-          search: searchBursts,
-          socialMedia: socialMediaBursts,
-          progAudio: progAudioBursts,
-          cinema: cinemaBursts,
-          digiAudio: digiAudioBursts,
-          digiDisplay: digiDisplayBursts,
-          digiVideo: digiVideoBursts,
-          progDisplay: progDisplayBursts,
-          progVideo: progVideoBursts,
-          progBvod: progBvodBursts,
-          progOoh: progOohBursts,
-          television: televisionBursts,
-          radio: radioBursts,
-          newspaper: newspaperBursts,
-          magazines: magazinesBursts,
-          ooh: oohBursts,
-          bvod: bvodBursts,
-          integration: integrationBursts,
-          influencers: influencersBursts,
-          production: productionBursts,
+          search: channels.search.bursts,
+          socialMedia: channels.socialMedia.bursts,
+          progAudio: channels.progAudio.bursts,
+          cinema: channels.cinema.bursts,
+          digiAudio: channels.digiAudio.bursts,
+          digiDisplay: channels.digiDisplay.bursts,
+          digiVideo: channels.digiVideo.bursts,
+          progDisplay: channels.progDisplay.bursts,
+          progVideo: channels.progVideo.bursts,
+          progBvod: channels.progBvod.bursts,
+          progOoh: channels.progOoh.bursts,
+          television: channels.television.bursts,
+          radio: channels.radio.bursts,
+          newspaper: channels.newspaper.bursts,
+          magazines: channels.magazines.bursts,
+          ooh: channels.ooh.bursts,
+          bvod: channels.bvod.bursts,
+          integration: channels.integration.bursts,
+          influencers: channels.influencers.bursts,
+          production: channels.production.bursts,
         },
         getRateForMediaType,
         adservaudio: adservaudio ?? 0,
@@ -1553,26 +1327,26 @@ function CreateMediaPlan() {
   const grandTotal = billingMonthsCalculated.reduce((sum, m) => sum + parseFloat(m.totalAmount.replace(/[^0-9.-]/g, "")), 0);
   setBillingTotal(formatter.format(grandTotal));
 }, [
-    searchBursts,
-    socialMediaBursts,
-    progAudioBursts,
-    cinemaBursts,
-    digiAudioBursts,
-    digiDisplayBursts,
-    digiVideoBursts,
-    progDisplayBursts,
-    progVideoBursts,
-    progBvodBursts,
-    progOohBursts,
-    televisionBursts,
-    radioBursts,
-    newspaperBursts,
-    magazinesBursts,
-    oohBursts,
-    bvodBursts,
-    integrationBursts,
-    influencersBursts,
-    productionBursts,
+    channels.search.bursts,
+    channels.socialMedia.bursts,
+    channels.progAudio.bursts,
+    channels.cinema.bursts,
+    channels.digiAudio.bursts,
+    channels.digiDisplay.bursts,
+    channels.digiVideo.bursts,
+    channels.progDisplay.bursts,
+    channels.progVideo.bursts,
+    channels.progBvod.bursts,
+    channels.progOoh.bursts,
+    channels.television.bursts,
+    channels.radio.bursts,
+    channels.newspaper.bursts,
+    channels.magazines.bursts,
+    channels.ooh.bursts,
+    channels.bvod.bursts,
+    channels.integration.bursts,
+    channels.influencers.bursts,
+    channels.production.bursts,
     getRateForMediaType,
     adservaudio,
     form,
@@ -1586,52 +1360,52 @@ function CreateMediaPlan() {
       campaignStart,
       campaignEnd,
       mediaLineItems: {
-        televisionMediaLineItems,
-        radioMediaLineItems,
-        newspaperMediaLineItems,
-        magazineMediaLineItems: magazinesMediaLineItems,
-        oohMediaLineItems,
-        cinemaMediaLineItems,
-        digiDisplayMediaLineItems,
-        digiAudioMediaLineItems,
-        digiVideoMediaLineItems,
-        bvodMediaLineItems,
-        integrationMediaLineItems,
-        searchMediaLineItems,
-        socialMediaMediaLineItems,
-        progDisplayMediaLineItems,
-        progVideoMediaLineItems,
-        progBvodMediaLineItems,
-        progAudioMediaLineItems,
-        progOohMediaLineItems,
-        influencersMediaLineItems,
+        televisionMediaLineItems: channels.television.mediaLineItems,
+        radioMediaLineItems: channels.radio.mediaLineItems,
+        newspaperMediaLineItems: channels.newspaper.mediaLineItems,
+        magazineMediaLineItems: channels.magazines.mediaLineItems,
+        oohMediaLineItems: channels.ooh.mediaLineItems,
+        cinemaMediaLineItems: channels.cinema.mediaLineItems,
+        digiDisplayMediaLineItems: channels.digiDisplay.mediaLineItems,
+        digiAudioMediaLineItems: channels.digiAudio.mediaLineItems,
+        digiVideoMediaLineItems: channels.digiVideo.mediaLineItems,
+        bvodMediaLineItems: channels.bvod.mediaLineItems,
+        integrationMediaLineItems: channels.integration.mediaLineItems,
+        searchMediaLineItems: channels.search.mediaLineItems,
+        socialMediaMediaLineItems: channels.socialMedia.mediaLineItems,
+        progDisplayMediaLineItems: channels.progDisplay.mediaLineItems,
+        progVideoMediaLineItems: channels.progVideo.mediaLineItems,
+        progBvodMediaLineItems: channels.progBvod.mediaLineItems,
+        progAudioMediaLineItems: channels.progAudio.mediaLineItems,
+        progOohMediaLineItems: channels.progOoh.mediaLineItems,
+        influencersMediaLineItems: channels.influencers.mediaLineItems,
       },
-      productionLineItems: productionMediaLineItems,
+      productionLineItems: channels.production.mediaLineItems,
     })
     setDateWarning(result)
   }, [
     campaignStart,
     campaignEnd,
-    televisionMediaLineItems,
-    radioMediaLineItems,
-    newspaperMediaLineItems,
-    magazinesMediaLineItems,
-    oohMediaLineItems,
-    cinemaMediaLineItems,
-    digiDisplayMediaLineItems,
-    digiAudioMediaLineItems,
-    digiVideoMediaLineItems,
-    bvodMediaLineItems,
-    integrationMediaLineItems,
-    searchMediaLineItems,
-    socialMediaMediaLineItems,
-    progDisplayMediaLineItems,
-    progVideoMediaLineItems,
-    progBvodMediaLineItems,
-    progAudioMediaLineItems,
-    progOohMediaLineItems,
-    influencersMediaLineItems,
-    productionMediaLineItems,
+    channels.television.mediaLineItems,
+    channels.radio.mediaLineItems,
+    channels.newspaper.mediaLineItems,
+    channels.magazines.mediaLineItems,
+    channels.ooh.mediaLineItems,
+    channels.cinema.mediaLineItems,
+    channels.digiDisplay.mediaLineItems,
+    channels.digiAudio.mediaLineItems,
+    channels.digiVideo.mediaLineItems,
+    channels.bvod.mediaLineItems,
+    channels.integration.mediaLineItems,
+    channels.search.mediaLineItems,
+    channels.socialMedia.mediaLineItems,
+    channels.progDisplay.mediaLineItems,
+    channels.progVideo.mediaLineItems,
+    channels.progBvod.mediaLineItems,
+    channels.progAudio.mediaLineItems,
+    channels.progOoh.mediaLineItems,
+    channels.influencers.mediaLineItems,
+    channels.production.mediaLineItems,
   ])
 
   // B35 (DQ-5, switch burst_overlap_warning): lines with two bursts whose dates overlap,
@@ -1640,94 +1414,94 @@ function CreateMediaPlan() {
   // B52: the channel state by billing key, once. Complete by type (PlanChannelRecord).
   const mediaLineItemsByKey = useMemo(
     (): PlanChannelRecord<SeedLineFeesMediaConfig["lineItems"]> => ({
-      television: televisionMediaLineItems,
-      radio: radioMediaLineItems,
-      newspaper: newspaperMediaLineItems,
-      magazines: magazinesMediaLineItems,
-      ooh: oohMediaLineItems,
-      cinema: cinemaMediaLineItems,
-      digiDisplay: digiDisplayMediaLineItems,
-      digiAudio: digiAudioMediaLineItems,
-      digiVideo: digiVideoMediaLineItems,
-      bvod: bvodMediaLineItems,
-      integration: integrationMediaLineItems,
-      production: productionMediaLineItems,
-      search: searchMediaLineItems,
-      socialMedia: socialMediaMediaLineItems,
-      progDisplay: progDisplayMediaLineItems,
-      progVideo: progVideoMediaLineItems,
-      progBvod: progBvodMediaLineItems,
-      progAudio: progAudioMediaLineItems,
-      progOoh: progOohMediaLineItems,
-      influencers: influencersMediaLineItems,
+      television: channels.television.mediaLineItems,
+      radio: channels.radio.mediaLineItems,
+      newspaper: channels.newspaper.mediaLineItems,
+      magazines: channels.magazines.mediaLineItems,
+      ooh: channels.ooh.mediaLineItems,
+      cinema: channels.cinema.mediaLineItems,
+      digiDisplay: channels.digiDisplay.mediaLineItems,
+      digiAudio: channels.digiAudio.mediaLineItems,
+      digiVideo: channels.digiVideo.mediaLineItems,
+      bvod: channels.bvod.mediaLineItems,
+      integration: channels.integration.mediaLineItems,
+      production: channels.production.mediaLineItems,
+      search: channels.search.mediaLineItems,
+      socialMedia: channels.socialMedia.mediaLineItems,
+      progDisplay: channels.progDisplay.mediaLineItems,
+      progVideo: channels.progVideo.mediaLineItems,
+      progBvod: channels.progBvod.mediaLineItems,
+      progAudio: channels.progAudio.mediaLineItems,
+      progOoh: channels.progOoh.mediaLineItems,
+      influencers: channels.influencers.mediaLineItems,
     }),
     [
-      televisionMediaLineItems,
-      radioMediaLineItems,
-      newspaperMediaLineItems,
-      magazinesMediaLineItems,
-      oohMediaLineItems,
-      cinemaMediaLineItems,
-      digiDisplayMediaLineItems,
-      digiAudioMediaLineItems,
-      digiVideoMediaLineItems,
-      bvodMediaLineItems,
-      integrationMediaLineItems,
-      productionMediaLineItems,
-      searchMediaLineItems,
-      socialMediaMediaLineItems,
-      progDisplayMediaLineItems,
-      progVideoMediaLineItems,
-      progBvodMediaLineItems,
-      progAudioMediaLineItems,
-      progOohMediaLineItems,
-      influencersMediaLineItems,
+      channels.television.mediaLineItems,
+      channels.radio.mediaLineItems,
+      channels.newspaper.mediaLineItems,
+      channels.magazines.mediaLineItems,
+      channels.ooh.mediaLineItems,
+      channels.cinema.mediaLineItems,
+      channels.digiDisplay.mediaLineItems,
+      channels.digiAudio.mediaLineItems,
+      channels.digiVideo.mediaLineItems,
+      channels.bvod.mediaLineItems,
+      channels.integration.mediaLineItems,
+      channels.production.mediaLineItems,
+      channels.search.mediaLineItems,
+      channels.socialMedia.mediaLineItems,
+      channels.progDisplay.mediaLineItems,
+      channels.progVideo.mediaLineItems,
+      channels.progBvod.mediaLineItems,
+      channels.progAudio.mediaLineItems,
+      channels.progOoh.mediaLineItems,
+      channels.influencers.mediaLineItems,
     ]
   )
   const burstsByKey = useMemo(
     (): PlanChannelRecord<BillingBurst[]> => ({
-      television: televisionBursts,
-      radio: radioBursts,
-      newspaper: newspaperBursts,
-      magazines: magazinesBursts,
-      ooh: oohBursts,
-      cinema: cinemaBursts,
-      digiDisplay: digiDisplayBursts,
-      digiAudio: digiAudioBursts,
-      digiVideo: digiVideoBursts,
-      bvod: bvodBursts,
-      integration: integrationBursts,
-      production: productionBursts,
-      search: searchBursts,
-      socialMedia: socialMediaBursts,
-      progDisplay: progDisplayBursts,
-      progVideo: progVideoBursts,
-      progBvod: progBvodBursts,
-      progAudio: progAudioBursts,
-      progOoh: progOohBursts,
-      influencers: influencersBursts,
+      television: channels.television.bursts,
+      radio: channels.radio.bursts,
+      newspaper: channels.newspaper.bursts,
+      magazines: channels.magazines.bursts,
+      ooh: channels.ooh.bursts,
+      cinema: channels.cinema.bursts,
+      digiDisplay: channels.digiDisplay.bursts,
+      digiAudio: channels.digiAudio.bursts,
+      digiVideo: channels.digiVideo.bursts,
+      bvod: channels.bvod.bursts,
+      integration: channels.integration.bursts,
+      production: channels.production.bursts,
+      search: channels.search.bursts,
+      socialMedia: channels.socialMedia.bursts,
+      progDisplay: channels.progDisplay.bursts,
+      progVideo: channels.progVideo.bursts,
+      progBvod: channels.progBvod.bursts,
+      progAudio: channels.progAudio.bursts,
+      progOoh: channels.progOoh.bursts,
+      influencers: channels.influencers.bursts,
     }),
     [
-      televisionBursts,
-      radioBursts,
-      newspaperBursts,
-      magazinesBursts,
-      oohBursts,
-      cinemaBursts,
-      digiDisplayBursts,
-      digiAudioBursts,
-      digiVideoBursts,
-      bvodBursts,
-      integrationBursts,
-      productionBursts,
-      searchBursts,
-      socialMediaBursts,
-      progDisplayBursts,
-      progVideoBursts,
-      progBvodBursts,
-      progAudioBursts,
-      progOohBursts,
-      influencersBursts,
+      channels.television.bursts,
+      channels.radio.bursts,
+      channels.newspaper.bursts,
+      channels.magazines.bursts,
+      channels.ooh.bursts,
+      channels.cinema.bursts,
+      channels.digiDisplay.bursts,
+      channels.digiAudio.bursts,
+      channels.digiVideo.bursts,
+      channels.bvod.bursts,
+      channels.integration.bursts,
+      channels.production.bursts,
+      channels.search.bursts,
+      channels.socialMedia.bursts,
+      channels.progDisplay.bursts,
+      channels.progVideo.bursts,
+      channels.progBvod.bursts,
+      channels.progAudio.bursts,
+      channels.progOoh.bursts,
+      channels.influencers.bursts,
     ]
   )
   const burstOverlapLines = useMemo(
@@ -1746,26 +1520,26 @@ function CreateMediaPlan() {
         string,
         { bursts: BillingBurst[]; setter: (value: BillingBurst[]) => void }
       > = {
-        search: { bursts: searchBursts, setter: setSearchBursts },
-        socialMedia: { bursts: socialMediaBursts, setter: setSocialMediaBursts },
-        progAudio: { bursts: progAudioBursts, setter: setProgAudioBursts },
-        cinema: { bursts: cinemaBursts, setter: setCinemaBursts },
-        digiAudio: { bursts: digiAudioBursts, setter: setDigiAudioBursts },
-        digiDisplay: { bursts: digiDisplayBursts, setter: setDigiDisplayBursts },
-        digiVideo: { bursts: digiVideoBursts, setter: setDigiVideoBursts },
-        progDisplay: { bursts: progDisplayBursts, setter: setProgDisplayBursts },
-        progVideo: { bursts: progVideoBursts, setter: setProgVideoBursts },
-        progBvod: { bursts: progBvodBursts, setter: setProgBvodBursts },
-        progOoh: { bursts: progOohBursts, setter: setProgOohBursts },
-        television: { bursts: televisionBursts, setter: setTelevisionBursts },
-        radio: { bursts: radioBursts, setter: setRadioBursts },
-        newspaper: { bursts: newspaperBursts, setter: setNewspaperBursts },
-        magazines: { bursts: magazinesBursts, setter: setMagazinesBursts },
-        ooh: { bursts: oohBursts, setter: setOohBursts },
-        bvod: { bursts: bvodBursts, setter: setBvodBursts },
-        integration: { bursts: integrationBursts, setter: setIntegrationBursts },
-        influencers: { bursts: influencersBursts, setter: setInfluencersBursts },
-        production: { bursts: productionBursts, setter: setProductionBursts },
+        search: { bursts: channels.search.bursts, setter: channels.search.setBursts },
+        socialMedia: { bursts: channels.socialMedia.bursts, setter: channels.socialMedia.setBursts },
+        progAudio: { bursts: channels.progAudio.bursts, setter: channels.progAudio.setBursts },
+        cinema: { bursts: channels.cinema.bursts, setter: channels.cinema.setBursts },
+        digiAudio: { bursts: channels.digiAudio.bursts, setter: channels.digiAudio.setBursts },
+        digiDisplay: { bursts: channels.digiDisplay.bursts, setter: channels.digiDisplay.setBursts },
+        digiVideo: { bursts: channels.digiVideo.bursts, setter: channels.digiVideo.setBursts },
+        progDisplay: { bursts: channels.progDisplay.bursts, setter: channels.progDisplay.setBursts },
+        progVideo: { bursts: channels.progVideo.bursts, setter: channels.progVideo.setBursts },
+        progBvod: { bursts: channels.progBvod.bursts, setter: channels.progBvod.setBursts },
+        progOoh: { bursts: channels.progOoh.bursts, setter: channels.progOoh.setBursts },
+        television: { bursts: channels.television.bursts, setter: channels.television.setBursts },
+        radio: { bursts: channels.radio.bursts, setter: channels.radio.setBursts },
+        newspaper: { bursts: channels.newspaper.bursts, setter: channels.newspaper.setBursts },
+        magazines: { bursts: channels.magazines.bursts, setter: channels.magazines.setBursts },
+        ooh: { bursts: channels.ooh.bursts, setter: channels.ooh.setBursts },
+        bvod: { bursts: channels.bvod.bursts, setter: channels.bvod.setBursts },
+        integration: { bursts: channels.integration.bursts, setter: channels.integration.setBursts },
+        influencers: { bursts: channels.influencers.bursts, setter: channels.influencers.setBursts },
+        production: { bursts: channels.production.bursts, setter: channels.production.setBursts },
       }
 
       const target = targetMap[mediaType]
@@ -1793,26 +1567,47 @@ function CreateMediaPlan() {
       return `Updated ${mediaType} burst #${burstIndex + 1} budget to ${numericBudget}.`
     },
     [
-      bvodBursts,
-      cinemaBursts,
-      productionBursts,
-      digiAudioBursts,
-      digiDisplayBursts,
-      digiVideoBursts,
-      influencersBursts,
-      integrationBursts,
-      magazinesBursts,
-      newspaperBursts,
-      oohBursts,
-      progAudioBursts,
-      progBvodBursts,
-      progDisplayBursts,
-      progOohBursts,
-      progVideoBursts,
-      radioBursts,
-      searchBursts,
-      socialMediaBursts,
-      televisionBursts,
+      // Stable setters from usePlanChannels.
+      channels.bvod.setBursts,
+      channels.cinema.setBursts,
+      channels.digiAudio.setBursts,
+      channels.digiDisplay.setBursts,
+      channels.digiVideo.setBursts,
+      channels.influencers.setBursts,
+      channels.integration.setBursts,
+      channels.magazines.setBursts,
+      channels.newspaper.setBursts,
+      channels.ooh.setBursts,
+      channels.production.setBursts,
+      channels.progAudio.setBursts,
+      channels.progBvod.setBursts,
+      channels.progDisplay.setBursts,
+      channels.progOoh.setBursts,
+      channels.progVideo.setBursts,
+      channels.radio.setBursts,
+      channels.search.setBursts,
+      channels.socialMedia.setBursts,
+      channels.television.setBursts,
+      channels.bvod.bursts,
+      channels.cinema.bursts,
+      channels.production.bursts,
+      channels.digiAudio.bursts,
+      channels.digiDisplay.bursts,
+      channels.digiVideo.bursts,
+      channels.influencers.bursts,
+      channels.integration.bursts,
+      channels.magazines.bursts,
+      channels.newspaper.bursts,
+      channels.ooh.bursts,
+      channels.progAudio.bursts,
+      channels.progBvod.bursts,
+      channels.progDisplay.bursts,
+      channels.progOoh.bursts,
+      channels.progVideo.bursts,
+      channels.radio.bursts,
+      channels.search.bursts,
+      channels.socialMedia.bursts,
+      channels.television.bursts,
       calculateBillingSchedule,
     ]
   )
@@ -1845,12 +1640,12 @@ function CreateMediaPlan() {
         channelEnabled: Boolean(form.getValues(flag)),
         enableChannel: () => form.setValue(flag, true, { shouldDirty: true }),
         setMediaItems:
-          channel === "ooh" ? setOohMediaLineItems : setRadioMediaLineItems,
+          channel === "ooh" ? channels.ooh.setMediaLineItems : channels.radio.setMediaLineItems,
         markDirty: markUnsavedChanges,
         scrollToSection: queueScrollToMediaSection,
       })
     },
-    [form, markUnsavedChanges],
+    [form, markUnsavedChanges, channels.ooh.setMediaLineItems, channels.radio.setMediaLineItems],
   )
 
   // R7: Fill form on AVA's outline card. The body is set after handleClientChange below.
@@ -1872,14 +1667,14 @@ function CreateMediaPlan() {
   const handleGetLineItems = useCallback(
     async ({ channel }: { channel: "radio" | "ooh" }) => {
       if (channel === "radio") {
-        return { items: radioMediaLineItems as Record<string, unknown>[] }
+        return { items: channels.radio.mediaLineItems as Record<string, unknown>[] }
       }
       if (channel === "ooh") {
-        return { items: oohMediaLineItems as Record<string, unknown>[] }
+        return { items: channels.ooh.mediaLineItems as Record<string, unknown>[] }
       }
       throw new Error(`Unsupported channel: ${channel}`)
     },
-    [radioMediaLineItems, oohMediaLineItems],
+    [channels.radio.mediaLineItems, channels.ooh.mediaLineItems],
   )
 
   useEffect(() => {
@@ -1898,26 +1693,26 @@ function CreateMediaPlan() {
       },
       selectedMedia,
       bursts: {
-        search: summarizeBurstsForAssistant(searchBursts),
-        socialMedia: summarizeBurstsForAssistant(socialMediaBursts),
-        progAudio: summarizeBurstsForAssistant(progAudioBursts),
-        cinema: summarizeBurstsForAssistant(cinemaBursts),
-        digiAudio: summarizeBurstsForAssistant(digiAudioBursts),
-        digiDisplay: summarizeBurstsForAssistant(digiDisplayBursts),
-        digiVideo: summarizeBurstsForAssistant(digiVideoBursts),
-        progDisplay: summarizeBurstsForAssistant(progDisplayBursts),
-        progVideo: summarizeBurstsForAssistant(progVideoBursts),
-        progBvod: summarizeBurstsForAssistant(progBvodBursts),
-        progOoh: summarizeBurstsForAssistant(progOohBursts),
-        television: summarizeBurstsForAssistant(televisionBursts),
-        radio: summarizeBurstsForAssistant(radioBursts),
-        newspaper: summarizeBurstsForAssistant(newspaperBursts),
-        magazines: summarizeBurstsForAssistant(magazinesBursts),
-        ooh: summarizeBurstsForAssistant(oohBursts),
-        bvod: summarizeBurstsForAssistant(bvodBursts),
-        integration: summarizeBurstsForAssistant(integrationBursts),
-        influencers: summarizeBurstsForAssistant(influencersBursts),
-        production: summarizeBurstsForAssistant(productionBursts),
+        search: summarizeBurstsForAssistant(channels.search.bursts),
+        socialMedia: summarizeBurstsForAssistant(channels.socialMedia.bursts),
+        progAudio: summarizeBurstsForAssistant(channels.progAudio.bursts),
+        cinema: summarizeBurstsForAssistant(channels.cinema.bursts),
+        digiAudio: summarizeBurstsForAssistant(channels.digiAudio.bursts),
+        digiDisplay: summarizeBurstsForAssistant(channels.digiDisplay.bursts),
+        digiVideo: summarizeBurstsForAssistant(channels.digiVideo.bursts),
+        progDisplay: summarizeBurstsForAssistant(channels.progDisplay.bursts),
+        progVideo: summarizeBurstsForAssistant(channels.progVideo.bursts),
+        progBvod: summarizeBurstsForAssistant(channels.progBvod.bursts),
+        progOoh: summarizeBurstsForAssistant(channels.progOoh.bursts),
+        television: summarizeBurstsForAssistant(channels.television.bursts),
+        radio: summarizeBurstsForAssistant(channels.radio.bursts),
+        newspaper: summarizeBurstsForAssistant(channels.newspaper.bursts),
+        magazines: summarizeBurstsForAssistant(channels.magazines.bursts),
+        ooh: summarizeBurstsForAssistant(channels.ooh.bursts),
+        bvod: summarizeBurstsForAssistant(channels.bvod.bursts),
+        integration: summarizeBurstsForAssistant(channels.integration.bursts),
+        influencers: summarizeBurstsForAssistant(channels.influencers.bursts),
+        production: summarizeBurstsForAssistant(channels.production.bursts),
       },
     }
 
@@ -1932,32 +1727,32 @@ function CreateMediaPlan() {
       },
     })
   }, [
-    bvodBursts,
+    channels.bvod.bursts,
     campaignEnd,
     campaignStart,
-    cinemaBursts,
-    productionBursts,
-    digiAudioBursts,
-    digiDisplayBursts,
-    digiVideoBursts,
-    influencersBursts,
-    integrationBursts,
-    magazinesBursts,
-    newspaperBursts,
-    oohBursts,
-    progAudioBursts,
-    progBvodBursts,
-    progDisplayBursts,
-    progOohBursts,
+    channels.cinema.bursts,
+    channels.production.bursts,
+    channels.digiAudio.bursts,
+    channels.digiDisplay.bursts,
+    channels.digiVideo.bursts,
+    channels.influencers.bursts,
+    channels.integration.bursts,
+    channels.magazines.bursts,
+    channels.newspaper.bursts,
+    channels.ooh.bursts,
+    channels.progAudio.bursts,
+    channels.progBvod.bursts,
+    channels.progDisplay.bursts,
+    channels.progOoh.bursts,
     handleSetLineItems,
     handleGetLineItems,
     handleApplyPlanOutline,
-    progVideoBursts,
-    radioBursts,
-    searchBursts,
-    socialMediaBursts,
+    channels.progVideo.bursts,
+    channels.radio.bursts,
+    channels.search.bursts,
+    channels.socialMedia.bursts,
     summarizeBurstsForAssistant,
-    televisionBursts,
+    channels.television.bursts,
     updateBurstBudget,
     watchedCampaignBudget,
     watchedCampaignName,
@@ -2248,249 +2043,8 @@ function CreateMediaPlan() {
 
 
 
-  // Digital Media — totals live outside RHF; mark via applyChannelTotalPair (ref compare, plain setState).
-  const handleSearchTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: searchTotalRef,
-      feeRef: searchFeeTotalRef,
-      setMedia: setSearchTotal,
-      setFee: setSearchFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleSocialMediaTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: socialMediaTotalRef,
-      feeRef: socialMediaFeeTotalRef,
-      setMedia: setSocialMediaTotal,
-      setFee: setSocialMediaFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-  
-  const handleDigiAudioTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: digiAudioTotalRef,
-      feeRef: digiAudioFeeTotalRef,
-      setMedia: setDigiAudioTotal,
-      setFee: setDigiAudioFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleDigiDisplayTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: digiDisplayTotalRef,
-      feeRef: digiDisplayFeeTotalRef,
-      setMedia: setDigiDisplayTotal,
-      setFee: setDigiDisplayFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleDigiVideoTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: digiVideoTotalRef,
-      feeRef: digiVideoFeeTotalRef,
-      setMedia: setDigiVideoTotal,
-      setFee: setDigiVideoFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleBVODTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: bvodTotalRef,
-      feeRef: bvodFeeTotalRef,
-      setMedia: setBvodTotal,
-      setFee: setBvodFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleIntegrationTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: integrationTotalRef,
-      feeRef: integrationFeeTotalRef,
-      setMedia: setIntegrationTotal,
-      setFee: setIntegrationFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleProgDisplayTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: progDisplayTotalRef,
-      feeRef: progDisplayFeeTotalRef,
-      setMedia: setProgDisplayTotal,
-      setFee: setProgDisplayFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleProgVideoTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: progVideoTotalRef,
-      feeRef: progVideoFeeTotalRef,
-      setMedia: setProgVideoTotal,
-      setFee: setProgVideoFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleProgBvodTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: progBvodTotalRef,
-      feeRef: progBvodFeeTotalRef,
-      setMedia: setProgBvodTotal,
-      setFee: setProgBvodFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleProgOohTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: progOohTotalRef,
-      feeRef: progOohFeeTotalRef,
-      setMedia: setProgOohTotal,
-      setFee: setProgOohFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleProgAudioTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: progAudioTotalRef,
-      feeRef: progAudioFeeTotalRef,
-      setMedia: setProgAudioTotal,
-      setFee: setProgAudioFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
   // Offline Media
   
-  const handleCinemaTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: cinemaTotalRef,
-      feeRef: cinemaFeeTotalRef,
-      setMedia: setCinemaTotal,
-      setFee: setCinemaFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleTelevisionTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: televisionTotalRef,
-      feeRef: televisionFeeTotalRef,
-      setMedia: setTelevisionTotal,
-      setFee: setTelevisionFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleRadioTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: radioTotalRef,
-      feeRef: radioFeeTotalRef,
-      setMedia: setRadioTotal,
-      setFee: setRadioFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleNewspaperTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: newspaperTotalRef,
-      feeRef: newspaperFeeTotalRef,
-      setMedia: setNewspaperTotal,
-      setFee: setNewspaperFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleMagazinesTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: magazinesTotalRef,
-      feeRef: magazinesFeeTotalRef,
-      setMedia: setMagazinesTotal,
-      setFee: setMagazinesFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleOohTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: oohTotalRef,
-      feeRef: oohFeeTotalRef,
-      setMedia: setOohTotal,
-      setFee: setOohFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleProductionTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: productionTotalRef,
-      feeRef: productionFeeTotalRef,
-      setMedia: setProductionTotal,
-      setFee: setProductionFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
-  const handleInfluencersTotalChange = (totalMedia: number, totalFee: number) => {
-    applyChannelTotalPair({
-      mediaRef: influencersTotalRef,
-      feeRef: influencersFeeTotalRef,
-      setMedia: setInfluencersTotal,
-      setFee: setInfluencersFeeTotal,
-      totalMedia,
-      totalFee,
-      markDirty: markUnsavedChanges,
-    })
-  };
-
   const handleInvestmentChange = useCallback((channel: string, rows: any[]) => {
     const prev = investmentPerMonthByChannelRef.current
     if (JSON.stringify(prev[channel] ?? []) === JSON.stringify(rows)) return
@@ -2501,225 +2055,9 @@ function CreateMediaPlan() {
   }, [markUnsavedChanges])
 
   // New callback handlers for media line items
-  const handleTelevisionMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setTelevisionMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
-
-  const handleRadioMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setRadioMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
-
-  const handleNewspaperMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setNewspaperMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
-
-  const handleMagazinesMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setMagazinesMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
-
-  const handleOohMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setOohMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
-
-  const handleProductionMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setProductionMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
-
-  const handleProductionItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setProductionItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleCinemaMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setCinemaMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
-
-  const handleDigiAudioMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setDigiAudioMediaLineItems(lineItems);
-    if (lineItems.length > 0) dropOutlineResume("digiAudio");
-  }, [markUnsavedChanges, dropOutlineResume]);
-
-  const handleDigiDisplayMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setDigiDisplayMediaLineItems(lineItems);
-    if (lineItems.length > 0) dropOutlineResume("digiDisplay");
-  }, [markUnsavedChanges, dropOutlineResume]);
-
-  const handleDigiVideoMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setDigiVideoMediaLineItems(lineItems);
-    if (lineItems.length > 0) dropOutlineResume("digiVideo");
-  }, [markUnsavedChanges, dropOutlineResume]);
-
-  const handleBvodMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setBvodMediaLineItems(lineItems);
-    if (lineItems.length > 0) dropOutlineResume("bvod");
-  }, [markUnsavedChanges, dropOutlineResume]);
-
-  const handleProgDisplayMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setProgDisplayMediaLineItems(lineItems);
-    if (lineItems.length > 0) dropOutlineResume("progDisplay");
-  }, [markUnsavedChanges, dropOutlineResume]);
-
-  const handleProgVideoMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setProgVideoMediaLineItems(lineItems);
-    if (lineItems.length > 0) dropOutlineResume("progVideo");
-  }, [markUnsavedChanges, dropOutlineResume]);
-
-  const handleProgBvodMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setProgBvodMediaLineItems(lineItems);
-    if (lineItems.length > 0) dropOutlineResume("progBvod");
-  }, [markUnsavedChanges, dropOutlineResume]);
-
-  const handleProgAudioMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setProgAudioMediaLineItems(lineItems);
-    if (lineItems.length > 0) dropOutlineResume("progAudio");
-  }, [markUnsavedChanges, dropOutlineResume]);
-
-  const handleProgOohMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setProgOohMediaLineItems(lineItems);
-    if (lineItems.length > 0) dropOutlineResume("progOoh");
-  }, [markUnsavedChanges, dropOutlineResume]);
-
-  const handleSearchMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setSearchMediaLineItems(lineItems);
-    if (lineItems.length > 0) dropOutlineResume("search");
-  }, [markUnsavedChanges, dropOutlineResume]);
-
-  const handleSocialMediaMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setSocialMediaMediaLineItems(lineItems);
-    if (lineItems.length > 0) dropOutlineResume("social");
-  }, [markUnsavedChanges, dropOutlineResume]);
-
-  const handleIntegrationMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setIntegrationMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
-
-  const handleInfluencersMediaLineItemsChange = useCallback((lineItems: any[]) => {
-    markUnsavedChanges();
-    setInfluencersMediaLineItems(lineItems);
-  }, [markUnsavedChanges]);
-
-  const handleSearchItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setSearchItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleSocialMediaItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setSocialMediaItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleBVODItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setBVODItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleIntegrationItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setIntegrationItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleCinemaItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setCinemaItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleProgAudioItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setProgAudioItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleProgBvodItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setProgBvodItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleProgOohItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setProgOohItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleDigiAudioItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setDigiAudioItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleDigiDisplayItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setDigiDisplayItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleDigiVideoItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setDigiVideoItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleProgDisplayItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setProgDisplayItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleProgVideoItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setProgVideoItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleTelevisionItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setTelevisionItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleRadioItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setRadioItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleNewspaperItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setNewspaperItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleMagazinesItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setMagazinesItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleOohItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setOohItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleInfluencersItemsChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setInfluencersItems(items);
-  }, [markUnsavedChanges]);
-
   const handleSocialMediaLineItemsStateChange = useCallback((items: LineItem[]) => {
     markUnsavedChanges();
     setSocialMediaLineItems(items);
-  }, [markUnsavedChanges]);
-
-  const handleMagazinesLineItemsStateChange = useCallback((items: LineItem[]) => {
-    markUnsavedChanges();
-    setMagazinesItems(items);
   }, [markUnsavedChanges]);
 
   useEffect(() => {
@@ -2731,75 +2069,75 @@ function CreateMediaPlan() {
   campaignEnd,
   calculateBillingSchedule,
   //Digital Media
-  searchTotal,
-  searchFeeTotal,
-  searchBursts,
+  channels.search.total,
+  channels.search.feeTotal,
+  channels.search.bursts,
  
-  socialMediaTotal,
-  socialMediaFeeTotal,
-  socialMediaBursts,
+  channels.socialMedia.total,
+  channels.socialMedia.feeTotal,
+  channels.socialMedia.bursts,
 
 
-  digiAudioTotal,
-  digiAudioBursts,
-  digiAudioFeeTotal,
+  channels.digiAudio.total,
+  channels.digiAudio.bursts,
+  channels.digiAudio.feeTotal,
 
-  digiDisplayTotal,
-  digiDisplayBursts,
-  digiDisplayFeeTotal,
+  channels.digiDisplay.total,
+  channels.digiDisplay.bursts,
+  channels.digiDisplay.feeTotal,
 
-  digiVideoTotal,
-  digiVideoBursts,
-  digiVideoFeeTotal,
+  channels.digiVideo.total,
+  channels.digiVideo.bursts,
+  channels.digiVideo.feeTotal,
    
-  bvodTotal,
-  bvodFeeTotal,
-  bvodBursts,
+  channels.bvod.total,
+  channels.bvod.feeTotal,
+  channels.bvod.bursts,
 
-  progAudioTotal,
-  progAudioFeeTotal,
-  progAudioBursts,
+  channels.progAudio.total,
+  channels.progAudio.feeTotal,
+  channels.progAudio.bursts,
 
-  progDisplayTotal,
-  progDisplayBursts,
-  progDisplayFeeTotal,
+  channels.progDisplay.total,
+  channels.progDisplay.bursts,
+  channels.progDisplay.feeTotal,
 
-  progVideoTotal,
-  progVideoFeeTotal,
-  progVideoBursts,
+  channels.progVideo.total,
+  channels.progVideo.feeTotal,
+  channels.progVideo.bursts,
 
-  progBvodTotal,
-  progBvodBursts,
-  progBvodFeeTotal,
+  channels.progBvod.total,
+  channels.progBvod.bursts,
+  channels.progBvod.feeTotal,
 
-  progOohTotal,
-  progOohBursts,
-  progOohFeeTotal,
+  channels.progOoh.total,
+  channels.progOoh.bursts,
+  channels.progOoh.feeTotal,
 
   //Offline Media
-  cinemaTotal,
-  cinemaFeeTotal,
-  cinemaBursts,
+  channels.cinema.total,
+  channels.cinema.feeTotal,
+  channels.cinema.bursts,
 
-  televisionTotal,
-  televisionFeeTotal,
-  televisionBursts,
+  channels.television.total,
+  channels.television.feeTotal,
+  channels.television.bursts,
 
-  radioTotal,
-  radioFeeTotal,
-  radioBursts,
+  channels.radio.total,
+  channels.radio.feeTotal,
+  channels.radio.bursts,
 
-  newspaperTotal,
-  newspaperFeeTotal,
-  newspaperBursts,
+  channels.newspaper.total,
+  channels.newspaper.feeTotal,
+  channels.newspaper.bursts,
 
-  magazinesTotal,
-  magazinesFeeTotal,
-  magazinesBursts,
+  channels.magazines.total,
+  channels.magazines.feeTotal,
+  channels.magazines.bursts,
 
-  oohTotal,
-  oohFeeTotal,
-  oohBursts,
+  channels.ooh.total,
+  channels.ooh.feeTotal,
+  channels.ooh.bursts,
 
   //Ad Serving
   adservimp,
@@ -2807,7 +2145,7 @@ function CreateMediaPlan() {
   adservdisplay,
   adservvideo,
   // Production
-  productionBursts,
+  channels.production.bursts,
 ]);
 
   // in page.tsx
@@ -2866,111 +2204,10 @@ function CreateMediaPlan() {
     }
     const mbaNum = String(fv.mba_number)
     const shouldEnableProduction = Boolean(
-      fv.mp_production || (productionMediaLineItems?.length ?? 0) > 0
+      fv.mp_production || (channels.production.mediaLineItems?.length ?? 0) > 0
     )
     const feeLoadingForSave = billingSaveInputs.feeLoading
-    const snapshots = {
-      television: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(televisionMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.television),
-        "television",
-        feeLoadingForSave
-      ),
-      radio: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(radioMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.radio),
-        "radio",
-        feeLoadingForSave
-      ),
-      newspaper: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(newspaperMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.newspaper),
-        "newspaper",
-        feeLoadingForSave
-      ),
-      magazines: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(magazinesMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.magazines),
-        "magazines",
-        feeLoadingForSave
-      ),
-      ooh: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(oohMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.ooh),
-        "ooh",
-        feeLoadingForSave
-      ),
-      cinema: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(cinemaMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.cinema),
-        "cinema",
-        feeLoadingForSave
-      ),
-      digiDisplay: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digiDisplayMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalDisplay),
-        "digiDisplay",
-        feeLoadingForSave
-      ),
-      digiAudio: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digiAudioMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalAudio),
-        "digiAudio",
-        feeLoadingForSave
-      ),
-      digiVideo: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(digiVideoMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalVideo),
-        "digiVideo",
-        feeLoadingForSave
-      ),
-      bvod: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(bvodMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.bvod),
-        "bvod",
-        feeLoadingForSave
-      ),
-      integration: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(integrationMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.integration),
-        "integration",
-        feeLoadingForSave
-      ),
-      production: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(productionMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.production),
-        "production",
-        feeLoadingForSave
-      ),
-      search: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(searchMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.search),
-        "search",
-        feeLoadingForSave
-      ),
-      socialMedia: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(socialMediaMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.socialMedia),
-        "socialMedia",
-        feeLoadingForSave
-      ),
-      progDisplay: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progDisplayMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progDisplay),
-        "progDisplay",
-        feeLoadingForSave
-      ),
-      progVideo: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progVideoMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progVideo),
-        "progVideo",
-        feeLoadingForSave
-      ),
-      progBvod: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progBvodMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progBVOD),
-        "progBvod",
-        feeLoadingForSave
-      ),
-      progAudio: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progAudioMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progAudio),
-        "progAudio",
-        feeLoadingForSave
-      ),
-      progOoh: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(progOohMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progOOH),
-        "progOoh",
-        feeLoadingForSave
-      ),
-      influencers: stampClientFeePctOnLineItems(
-        assignStableLineItemNumbers(influencersMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.influencers),
-        "influencers",
-        feeLoadingForSave
-      ),
-    }
+    const snapshots = planChannelSaveSnapshots(channels, mbaNum, feeLoadingForSave)
     const createChannelLoadSucceeded = channelLoadSucceededWithoutFetch(
       CREATE_MEDIA_TYPE_CATALOG.map((entry) => entry.name).filter(
         (name) => name !== "mp_fixedfee" && Boolean(fv[name as CreateMediaTypeCatalogName])
@@ -2998,48 +2235,7 @@ function CreateMediaPlan() {
         campaignBudgetCents: dollarsToCampaignBudgetCents(fv.mp_campaignbudget),
         fixedFee: Boolean(fv.mp_fixedfee),
         billingOverrides: { authoritative: true, clearedLineIds: [] },
-        channelFlags: {
-          mp_television: Boolean(fv.mp_television),
-          mp_radio: Boolean(fv.mp_radio),
-          mp_newspaper: Boolean(fv.mp_newspaper),
-          mp_magazines: Boolean(fv.mp_magazines),
-          mp_ooh: Boolean(fv.mp_ooh),
-          mp_cinema: Boolean(fv.mp_cinema),
-          mp_digidisplay: Boolean(fv.mp_digidisplay),
-          mp_digiaudio: Boolean(fv.mp_digiaudio),
-          mp_digivideo: Boolean(fv.mp_digivideo),
-          mp_bvod: Boolean(fv.mp_bvod),
-          mp_integration: Boolean(fv.mp_integration),
-          mp_search: Boolean(fv.mp_search),
-          mp_socialmedia: Boolean(fv.mp_socialmedia),
-          mp_progdisplay: Boolean(fv.mp_progdisplay),
-          mp_progvideo: Boolean(fv.mp_progvideo),
-          mp_progbvod: Boolean(fv.mp_progbvod),
-          mp_progaudio: Boolean(fv.mp_progaudio),
-          mp_progooh: Boolean(fv.mp_progooh),
-          mp_influencers: Boolean(fv.mp_influencers),
-          mp_production: shouldEnableProduction,
-          television: Boolean(fv.mp_television),
-          radio: Boolean(fv.mp_radio),
-          newspaper: Boolean(fv.mp_newspaper),
-          magazines: Boolean(fv.mp_magazines),
-          ooh: Boolean(fv.mp_ooh),
-          cinema: Boolean(fv.mp_cinema),
-          digi_display: Boolean(fv.mp_digidisplay),
-          digi_audio: Boolean(fv.mp_digiaudio),
-          digi_video: Boolean(fv.mp_digivideo),
-          digi_bvod: Boolean(fv.mp_bvod),
-          integrations: Boolean(fv.mp_integration),
-          search: Boolean(fv.mp_search),
-          social: Boolean(fv.mp_socialmedia),
-          prog_display: Boolean(fv.mp_progdisplay),
-          prog_video: Boolean(fv.mp_progvideo),
-          prog_bvod: Boolean(fv.mp_progbvod),
-          prog_audio: Boolean(fv.mp_progaudio),
-          prog_ooh: Boolean(fv.mp_progooh),
-          influencers: Boolean(fv.mp_influencers),
-          production: shouldEnableProduction,
-        },
+        channelFlags: planSaveChannelFlags(fv, shouldEnableProduction),
         lineItems: lineItemsForSave,
         mbaScope: CREATE_PAGE_FULL_MBA_SCOPE,
         ensureMaster: {
@@ -3617,215 +2813,6 @@ function CreateMediaPlan() {
       };
     });
 
-  const handleSearchBurstsChange = (bursts: BillingBurst[]) => {
-    setSearchBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleProgAudioBurstsChange = (bursts: BillingBurst[]) => {
-    setProgAudioBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleSocialMediaBurstsChange = (bursts: BillingBurst[]) => {
-    setSocialMediaBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleCinemaBurstsChange = (bursts: BillingBurst[]) => {
-    setCinemaBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleTelevisionBurstsChange = (bursts: BillingBurst[]) => {
-    setTelevisionBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleRadioBurstsChange = (bursts: BillingBurst[]) => {
-    setRadioBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleIntegrationBurstsChange = (bursts: BillingBurst[]) => {
-    setIntegrationBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleNewspaperBurstsChange = (bursts: BillingBurst[]) => {
-    setNewspaperBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleMagazinesBurstsChange = (bursts: BillingBurst[]) => {
-    setMagazinesBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleOohBurstsChange = (bursts: BillingBurst[]) => {
-    setOohBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleProductionBurstsChange = (bursts: BillingBurst[]) => {
-    setProductionBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleInfluencersBurstsChange = (bursts: BillingBurst[]) => {
-    setInfluencersBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleDigiAudioBurstsChange = (bursts: BillingBurst[]) => {
-    setDigiAudioBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleDigiDisplayBurstsChange = (bursts: BillingBurst[]) => {
-    setDigiDisplayBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleDigiVideoBurstsChange = (bursts: BillingBurst[]) => {
-    setDigiVideoBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleProgDisplayBurstsChange = (bursts: BillingBurst[]) => {
-    setProgDisplayBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleProgVideoBurstsChange = (bursts: BillingBurst[]) => {
-    setProgVideoBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleProgBvodBurstsChange = (bursts: BillingBurst[]) => {
-    setProgBvodBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
-  const handleProgOohBurstsChange = (bursts: BillingBurst[]) => {
-    setProgOohBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
   /**
    * Partial MBAs are edit-only (Luke, 2 Nov 2026): create offers a full MBA, so
    * opening the window does no partial set-up and every save is full scope.
@@ -3844,25 +2831,25 @@ function CreateMediaPlan() {
     { lineItems: any[]; key: string }
   > {
     return {
-      mp_television: { lineItems: televisionMediaLineItems, key: "television" },
-      mp_radio: { lineItems: radioMediaLineItems, key: "radio" },
-      mp_newspaper: { lineItems: newspaperMediaLineItems, key: "newspaper" },
-      mp_magazines: { lineItems: magazinesMediaLineItems, key: "magazines" },
-      mp_ooh: { lineItems: oohMediaLineItems, key: "ooh" },
-      mp_cinema: { lineItems: cinemaMediaLineItems, key: "cinema" },
-      mp_digidisplay: { lineItems: digiDisplayMediaLineItems, key: "digiDisplay" },
-      mp_digiaudio: { lineItems: digiAudioMediaLineItems, key: "digiAudio" },
-      mp_digivideo: { lineItems: digiVideoMediaLineItems, key: "digiVideo" },
-      mp_bvod: { lineItems: bvodMediaLineItems, key: "bvod" },
-      mp_search: { lineItems: searchMediaLineItems, key: "search" },
-      mp_socialmedia: { lineItems: socialMediaMediaLineItems, key: "socialMedia" },
-      mp_progdisplay: { lineItems: progDisplayMediaLineItems, key: "progDisplay" },
-      mp_progvideo: { lineItems: progVideoMediaLineItems, key: "progVideo" },
-      mp_progbvod: { lineItems: progBvodMediaLineItems, key: "progBvod" },
-      mp_progaudio: { lineItems: progAudioMediaLineItems, key: "progAudio" },
-      mp_progooh: { lineItems: progOohMediaLineItems, key: "progOoh" },
-      mp_influencers: { lineItems: influencersMediaLineItems, key: "influencers" },
-      mp_integration: { lineItems: integrationMediaLineItems, key: "integration" },
+      mp_television: { lineItems: channels.television.mediaLineItems, key: "television" },
+      mp_radio: { lineItems: channels.radio.mediaLineItems, key: "radio" },
+      mp_newspaper: { lineItems: channels.newspaper.mediaLineItems, key: "newspaper" },
+      mp_magazines: { lineItems: channels.magazines.mediaLineItems, key: "magazines" },
+      mp_ooh: { lineItems: channels.ooh.mediaLineItems, key: "ooh" },
+      mp_cinema: { lineItems: channels.cinema.mediaLineItems, key: "cinema" },
+      mp_digidisplay: { lineItems: channels.digiDisplay.mediaLineItems, key: "digiDisplay" },
+      mp_digiaudio: { lineItems: channels.digiAudio.mediaLineItems, key: "digiAudio" },
+      mp_digivideo: { lineItems: channels.digiVideo.mediaLineItems, key: "digiVideo" },
+      mp_bvod: { lineItems: channels.bvod.mediaLineItems, key: "bvod" },
+      mp_search: { lineItems: channels.search.mediaLineItems, key: "search" },
+      mp_socialmedia: { lineItems: channels.socialMedia.mediaLineItems, key: "socialMedia" },
+      mp_progdisplay: { lineItems: channels.progDisplay.mediaLineItems, key: "progDisplay" },
+      mp_progvideo: { lineItems: channels.progVideo.mediaLineItems, key: "progVideo" },
+      mp_progbvod: { lineItems: channels.progBvod.mediaLineItems, key: "progBvod" },
+      mp_progaudio: { lineItems: channels.progAudio.mediaLineItems, key: "progAudio" },
+      mp_progooh: { lineItems: channels.progOoh.mediaLineItems, key: "progOoh" },
+      mp_influencers: { lineItems: channels.influencers.mediaLineItems, key: "influencers" },
+      mp_integration: { lineItems: channels.integration.mediaLineItems, key: "integration" },
     }
   }
 
@@ -4130,29 +3117,6 @@ function CreateMediaPlan() {
     setLineBillingMode: setManualBillingLineMode,
   })
 
-  const recalculateManualBillingTotals = (months: BillingMonth[], formatter: Intl.NumberFormat) => {
-    months.forEach((m) => {
-      const mediaTotalNumber = Object.entries(m.mediaCosts || {}).reduce((sum, [key, current]) => {
-        if (key === "production") return sum
-        return sum + (parseFloat(String(current).replace(/[^0-9.-]/g, "")) || 0)
-      }, 0)
-      const feeTotal = parseFloat(String(m.feeTotal || "$0").replace(/[^0-9.-]/g, "")) || 0
-      const adServingTotal =
-        parseFloat(String(m.adservingTechFees || "$0").replace(/[^0-9.-]/g, "")) || 0
-      const productionTotal =
-        parseFloat(String(m.production || "$0").replace(/[^0-9.-]/g, "")) || 0
-      m.mediaTotal = formatter.format(mediaTotalNumber)
-      m.totalAmount = formatter.format(
-        mediaTotalNumber + feeTotal + adServingTotal + productionTotal
-      )
-    })
-    return months.reduce(
-      (acc, m) =>
-        acc + (parseFloat(String(m.totalAmount || "$0").replace(/[^0-9.-]/g, "")) || 0),
-      0
-    )
-  }
-
   function handleManualBillingLineItemPrebill(mediaKey: string, lineItemId: string) {
     const blocked = manualBillingLineIdBlockReason(mbaNumber, [lineItemId])
     if (blocked) {
@@ -4217,53 +3181,17 @@ function CreateMediaPlan() {
       toast({ variant: "destructive", title: "Cannot prebill", description: blocked })
       return
     }
-
     rememberPrebillScope(prebillScopeMemoryRef.current, lineItemId, scope)
-
-    const copy = cloneBillingMonths(base)
-    const autoMonths =
-      manualBillingAutoReferenceMonths.length > 0 ? manualBillingAutoReferenceMonths : copy
-    const lineMediaTotal = sumLineMediaAcrossMonths(autoMonths, lineItemId)
-    const lineFeeTotal = sumLineFeeAcrossMonths(autoMonths, lineItemId)
-
-    for (const month of copy) {
-      const list = month.lineItems?.[mediaKey as keyof typeof month.lineItems] as
-        | BillingLineItem[]
-        | undefined
-      const li = list?.find((x) => billingOverrideLineIdsMatch(String(x.id ?? ""), lineItemId))
-      if (!li) continue
-      li.preBillSnapshot = li.preBillSnapshot ?? { ...(li.monthlyAmounts ?? {}) }
-    }
-
-    applyLinePrebillToMonths(copy, mediaKey, lineItemId, lineMediaTotal)
-    if (scope === "media_and_fee" && lineFeeTotal > 0.005) {
-      applyLineFeePrebillToMonths(copy, mediaKey, lineItemId, lineFeeTotal)
-    }
-
-    syncBillingMonthHeadersFromLineItems(copy)
-    const next = applyBillingLineMode(copy, lineItemId, "manual")
-    const formatter = mbaCurrencyFormatter
-    const grandTotalNumber = recalculateManualBillingTotals(next, formatter)
-    setManualBillingTotal(formatter.format(grandTotalNumber))
-    setManualBillingMonths(next)
-
-    upsertLineOverrideMeta(manualBillingOverrideMetaRef.current, lineItemId, {
-      mode: "manual",
-      reason: "prepayment",
-      dateBasis: "",
-      component: "media",
+    const { months, total, feeMoved } = prebillLineMonths({
+      months: base,
+      autoReferenceMonths: manualBillingAutoReferenceMonths,
+      mediaKey,
+      lineItemId,
+      scope,
     })
-    if (scope === "media_and_fee" && lineFeeTotal > 0.005) {
-      upsertLineOverrideMeta(manualBillingOverrideMetaRef.current, lineItemId, {
-        mode: "manual",
-        reason: "prepayment",
-        dateBasis: "",
-        component: "fee",
-      })
-    } else {
-      clearLineOverrideMeta(manualBillingOverrideMetaRef.current, lineItemId, "fee")
-    }
-
+    setManualBillingTotal(mbaCurrencyFormatter.format(total))
+    setManualBillingMonths(months)
+    applyPrebillMeta(manualBillingOverrideMetaRef.current, lineItemId, feeMoved)
     // B2a (M7, MB-24 port): Prebill changes the draft months and meta only. The
     // modal shows the draft; the pending rows the save sends change on Apply.
   }
@@ -4277,36 +3205,11 @@ function CreateMediaPlan() {
       handleManualBillingLineItemPrebill(mediaKey, lineItemId)
       return
     }
-
-    const copy = cloneBillingMonths(manualBillingMonths)
-    if (copy.length === 0) return
-    const formatter = mbaCurrencyFormatter
-    if (!restoreLinePrebillSnapshot(copy, mediaKey, lineItemId)) return
-
-    copy.forEach((month) => {
-      const monthLineItems = month?.lineItems?.[mediaKey as keyof typeof month.lineItems] as
-        | BillingLineItem[]
-        | undefined
-      if (!monthLineItems) return
-      const mediaTypeTotal = monthLineItems.reduce(
-        (sum, li) => sum + (li.monthlyAmounts?.[month.monthYear] || 0),
-        0
-      )
-      ;(month.mediaCosts as Record<string, string>)[mediaKey] = formatter.format(mediaTypeTotal)
-    })
-
-    const next = applyBillingLineMode(copy, lineItemId, "manual")
-    const grandTotalNumber = recalculateManualBillingTotals(next, formatter)
-    setManualBillingTotal(formatter.format(grandTotalNumber))
-    setManualBillingMonths(next)
-    clearLineOverrideMeta(manualBillingOverrideMetaRef.current, lineItemId, "media")
-    clearLineOverrideMeta(manualBillingOverrideMetaRef.current, lineItemId, "fee")
-    upsertLineOverrideMeta(manualBillingOverrideMetaRef.current, lineItemId, {
-      mode: "manual",
-      reason: "manual",
-      dateBasis: "",
-      component: "media",
-    })
+    const undone = unprebillLineMonths({ months: manualBillingMonths, mediaKey, lineItemId })
+    if (!undone) return
+    setManualBillingTotal(mbaCurrencyFormatter.format(undone.total))
+    setManualBillingMonths(undone.months)
+    clearPrebillMeta(manualBillingOverrideMetaRef.current, lineItemId)
     // B2a (M7): unchecking Prebill changes the draft and meta only, like edit.
   }
 
@@ -4368,41 +3271,16 @@ function CreateMediaPlan() {
     costKey: "fee" | "adServing" | "production",
     nextChecked: boolean
   ) {
-    const copy = [...manualBillingMonths]
-    if (copy.length === 0) return
-    const formatter = mbaCurrencyFormatter
-    const getValue = (m: BillingMonth) => {
-      if (costKey === "fee") return m.feeTotal || "$0.00"
-      if (costKey === "adServing") return m.adservingTechFees || "$0.00"
-      return m.production || "$0.00"
-    }
-    const setValue = (m: BillingMonth, v: string) => {
-      if (costKey === "fee") m.feeTotal = v
-      else if (costKey === "adServing") m.adservingTechFees = v
-      else {
-        m.production = v
-        if (m.mediaCosts?.production !== undefined) {
-          m.mediaCosts.production = v
-        }
-      }
-    }
-    if (nextChecked) {
-      manualBillingCostPreBillSnapshotRef.current[costKey] = copy.map((m) => getValue(m))
-      const total = copy.reduce(
-        (acc, m) => acc + (parseFloat(getValue(m).replace(/[^0-9.-]/g, "")) || 0),
-        0
-      )
-      copy.forEach((m, idx) => setValue(m, formatter.format(idx === 0 ? total : 0)))
-    } else {
-      const snapshot = manualBillingCostPreBillSnapshotRef.current[costKey]
-      if (snapshot && snapshot.length === copy.length) {
-        copy.forEach((m, idx) => setValue(m, snapshot[idx] ?? formatter.format(0)))
-      }
-      manualBillingCostPreBillSnapshotRef.current[costKey] = undefined
-    }
-    const grandTotalNumber = recalculateManualBillingTotals(copy, formatter)
-    setManualBillingTotal(formatter.format(grandTotalNumber))
-    setManualBillingMonths(copy)
+    if (manualBillingMonths.length === 0) return
+    const { months, total, snapshot } = costPrebillMonths({
+      months: manualBillingMonths,
+      costKey,
+      checked: nextChecked,
+      snapshot: manualBillingCostPreBillSnapshotRef.current[costKey],
+    })
+    manualBillingCostPreBillSnapshotRef.current[costKey] = snapshot
+    setManualBillingTotal(mbaCurrencyFormatter.format(total))
+    setManualBillingMonths(months)
     setManualBillingCostPreBill((prev) => ({ ...prev, [costKey]: nextChecked }))
   }
 
@@ -4644,74 +3522,20 @@ function CreateMediaPlan() {
       return
     }
     try {
-      let monthsForExport = billingMonths
-      if (!billingMonthsHaveDetailedLineItems(billingMonths)) {
-        const fv = form.getValues()
-        const mediaTypeMap = {
-          mp_television: { lineItems: televisionMediaLineItems, key: "television" },
-          mp_radio: { lineItems: radioMediaLineItems, key: "radio" },
-          mp_newspaper: { lineItems: newspaperMediaLineItems, key: "newspaper" },
-          mp_magazines: { lineItems: magazinesMediaLineItems, key: "magazines" },
-          mp_ooh: { lineItems: oohMediaLineItems, key: "ooh" },
-          mp_cinema: { lineItems: cinemaMediaLineItems, key: "cinema" },
-          mp_digidisplay: { lineItems: digiDisplayMediaLineItems, key: "digiDisplay" },
-          mp_digiaudio: { lineItems: digiAudioMediaLineItems, key: "digiAudio" },
-          mp_digivideo: { lineItems: digiVideoMediaLineItems, key: "digiVideo" },
-          mp_bvod: { lineItems: bvodMediaLineItems, key: "bvod" },
-          mp_search: { lineItems: searchMediaLineItems, key: "search" },
-          mp_socialmedia: { lineItems: socialMediaMediaLineItems, key: "socialMedia" },
-          mp_progdisplay: { lineItems: progDisplayMediaLineItems, key: "progDisplay" },
-          mp_progvideo: { lineItems: progVideoMediaLineItems, key: "progVideo" },
-          mp_progbvod: { lineItems: progBvodMediaLineItems, key: "progBvod" },
-          mp_progaudio: { lineItems: progAudioMediaLineItems, key: "progAudio" },
-          mp_progooh: { lineItems: progOohMediaLineItems, key: "progOoh" },
-          mp_influencers: { lineItems: influencersMediaLineItems, key: "influencers" },
-          mp_integration: { lineItems: integrationMediaLineItems, key: "integration" },
-        }
-        monthsForExport = prepareBillingMonthsForLineItemExport(
-          billingMonths,
-          mediaTypeMap,
-          (mpKey) => Boolean(fv[mpKey as keyof typeof fv])
-        )
-      }
       const fv = form.getValues()
-      const start = fv.mp_campaigndates_start
-      const end = fv.mp_campaigndates_end
-      monthsForExport = relabelPlaceholderHeaders(
-        monthsForExport,
-        billingLinesById([
-          televisionMediaLineItems,
-          radioMediaLineItems,
-          newspaperMediaLineItems,
-          magazinesMediaLineItems,
-          oohMediaLineItems,
-          cinemaMediaLineItems,
-          digiDisplayMediaLineItems,
-          digiAudioMediaLineItems,
-          digiVideoMediaLineItems,
-          bvodMediaLineItems,
-          searchMediaLineItems,
-          socialMediaMediaLineItems,
-          progDisplayMediaLineItems,
-          progVideoMediaLineItems,
-          progBvodMediaLineItems,
-          progAudioMediaLineItems,
-          progOohMediaLineItems,
-          influencersMediaLineItems,
-          integrationMediaLineItems,
-        ])
-      )
-      const blob = await buildBillingScheduleExcelBlob(monthsForExport, {
+      const { blob, fileName } = await buildPlanBillingScheduleExcel({
+        months: billingMonths,
+        channels,
+        isChannelOn: (flag) => Boolean(fv[flag as keyof typeof fv]),
         client: fv.mp_client_name || "",
         brand: fv.mp_brand || "",
         campaignName: fv.mp_campaignname || "",
         mbaNumber: fv.mba_number || "",
         planVersion: fv.mp_plannumber || "",
-        campaignStartLabel: start ? format(start, "dd/MM/yyyy") : "",
-        campaignEndLabel: end ? format(end, "dd/MM/yyyy") : "",
+        start: fv.mp_campaigndates_start,
+        end: fv.mp_campaigndates_end,
       })
-      const stem = billingScheduleFileStem(fv.mp_client_name, fv.mba_number || "Draft")
-      saveAs(blob, `${stem}.xlsx`)
+      saveAs(blob, fileName)
       toast({ title: "Downloaded", description: "Billing schedule Excel export is ready." })
     } catch (e: any) {
       toast({
@@ -4758,26 +3582,26 @@ function CreateMediaPlan() {
       baseVersionId: draftBaseVersionId,
       formValues: form.getValues() as Record<string, unknown>,
       channels: {
-        television: televisionMediaLineItems,
-        radio: radioMediaLineItems,
-        newspaper: newspaperMediaLineItems,
-        magazines: magazinesMediaLineItems,
-        ooh: oohMediaLineItems,
-        cinema: cinemaMediaLineItems,
-        digiDisplay: digiDisplayMediaLineItems,
-        digiAudio: digiAudioMediaLineItems,
-        digiVideo: digiVideoMediaLineItems,
-        bvod: bvodMediaLineItems,
-        integration: integrationMediaLineItems,
-        production: productionMediaLineItems,
-        search: searchMediaLineItems,
-        socialMedia: socialMediaMediaLineItems,
-        progDisplay: progDisplayMediaLineItems,
-        progVideo: progVideoMediaLineItems,
-        progBvod: progBvodMediaLineItems,
-        progAudio: progAudioMediaLineItems,
-        progOoh: progOohMediaLineItems,
-        influencers: influencersMediaLineItems,
+        television: channels.television.mediaLineItems,
+        radio: channels.radio.mediaLineItems,
+        newspaper: channels.newspaper.mediaLineItems,
+        magazines: channels.magazines.mediaLineItems,
+        ooh: channels.ooh.mediaLineItems,
+        cinema: channels.cinema.mediaLineItems,
+        digiDisplay: channels.digiDisplay.mediaLineItems,
+        digiAudio: channels.digiAudio.mediaLineItems,
+        digiVideo: channels.digiVideo.mediaLineItems,
+        bvod: channels.bvod.mediaLineItems,
+        integration: channels.integration.mediaLineItems,
+        production: channels.production.mediaLineItems,
+        search: channels.search.mediaLineItems,
+        socialMedia: channels.socialMedia.mediaLineItems,
+        progDisplay: channels.progDisplay.mediaLineItems,
+        progVideo: channels.progVideo.mediaLineItems,
+        progBvod: channels.progBvod.mediaLineItems,
+        progAudio: channels.progAudio.mediaLineItems,
+        progOoh: channels.progOoh.mediaLineItems,
+        influencers: channels.influencers.mediaLineItems,
       },
     })
 
@@ -4824,26 +3648,26 @@ function CreateMediaPlan() {
       keepHeldMasterIdentity()
       const { media } = buildDraftChannelApply(state.channels ?? {})
       const mediaSetters: Record<string, Dispatch<SetStateAction<any[]>>> = {
-        television: setTelevisionMediaLineItems,
-        radio: setRadioMediaLineItems,
-        newspaper: setNewspaperMediaLineItems,
-        magazines: setMagazinesMediaLineItems,
-        ooh: setOohMediaLineItems,
-        cinema: setCinemaMediaLineItems,
-        digiDisplay: setDigiDisplayMediaLineItems,
-        digiAudio: setDigiAudioMediaLineItems,
-        digiVideo: setDigiVideoMediaLineItems,
-        bvod: setBvodMediaLineItems,
-        integration: setIntegrationMediaLineItems,
-        production: setProductionMediaLineItems,
-        search: setSearchMediaLineItems,
-        socialMedia: setSocialMediaMediaLineItems,
-        progDisplay: setProgDisplayMediaLineItems,
-        progVideo: setProgVideoMediaLineItems,
-        progBvod: setProgBvodMediaLineItems,
-        progAudio: setProgAudioMediaLineItems,
-        progOoh: setProgOohMediaLineItems,
-        influencers: setInfluencersMediaLineItems,
+        television: channels.television.setMediaLineItems,
+        radio: channels.radio.setMediaLineItems,
+        newspaper: channels.newspaper.setMediaLineItems,
+        magazines: channels.magazines.setMediaLineItems,
+        ooh: channels.ooh.setMediaLineItems,
+        cinema: channels.cinema.setMediaLineItems,
+        digiDisplay: channels.digiDisplay.setMediaLineItems,
+        digiAudio: channels.digiAudio.setMediaLineItems,
+        digiVideo: channels.digiVideo.setMediaLineItems,
+        bvod: channels.bvod.setMediaLineItems,
+        integration: channels.integration.setMediaLineItems,
+        production: channels.production.setMediaLineItems,
+        search: channels.search.setMediaLineItems,
+        socialMedia: channels.socialMedia.setMediaLineItems,
+        progDisplay: channels.progDisplay.setMediaLineItems,
+        progVideo: channels.progVideo.setMediaLineItems,
+        progBvod: channels.progBvod.setMediaLineItems,
+        progAudio: channels.progAudio.setMediaLineItems,
+        progOoh: channels.progOoh.setMediaLineItems,
+        influencers: channels.influencers.setMediaLineItems,
       }
       for (const [key, rows] of Object.entries(media)) {
         mediaSetters[key]?.(rows)
@@ -4855,26 +3679,26 @@ function CreateMediaPlan() {
       keepHeldMasterIdentity()
       const { media } = buildDraftChannelApply(state.channels ?? {})
       const mediaSetters: Record<string, Dispatch<SetStateAction<any[]>>> = {
-        television: setTelevisionMediaLineItems,
-        radio: setRadioMediaLineItems,
-        newspaper: setNewspaperMediaLineItems,
-        magazines: setMagazinesMediaLineItems,
-        ooh: setOohMediaLineItems,
-        cinema: setCinemaMediaLineItems,
-        digiDisplay: setDigiDisplayMediaLineItems,
-        digiAudio: setDigiAudioMediaLineItems,
-        digiVideo: setDigiVideoMediaLineItems,
-        bvod: setBvodMediaLineItems,
-        integration: setIntegrationMediaLineItems,
-        production: setProductionMediaLineItems,
-        search: setSearchMediaLineItems,
-        socialMedia: setSocialMediaMediaLineItems,
-        progDisplay: setProgDisplayMediaLineItems,
-        progVideo: setProgVideoMediaLineItems,
-        progBvod: setProgBvodMediaLineItems,
-        progAudio: setProgAudioMediaLineItems,
-        progOoh: setProgOohMediaLineItems,
-        influencers: setInfluencersMediaLineItems,
+        television: channels.television.setMediaLineItems,
+        radio: channels.radio.setMediaLineItems,
+        newspaper: channels.newspaper.setMediaLineItems,
+        magazines: channels.magazines.setMediaLineItems,
+        ooh: channels.ooh.setMediaLineItems,
+        cinema: channels.cinema.setMediaLineItems,
+        digiDisplay: channels.digiDisplay.setMediaLineItems,
+        digiAudio: channels.digiAudio.setMediaLineItems,
+        digiVideo: channels.digiVideo.setMediaLineItems,
+        bvod: channels.bvod.setMediaLineItems,
+        integration: channels.integration.setMediaLineItems,
+        production: channels.production.setMediaLineItems,
+        search: channels.search.setMediaLineItems,
+        socialMedia: channels.socialMedia.setMediaLineItems,
+        progDisplay: channels.progDisplay.setMediaLineItems,
+        progVideo: channels.progVideo.setMediaLineItems,
+        progBvod: channels.progBvod.setMediaLineItems,
+        progAudio: channels.progAudio.setMediaLineItems,
+        progOoh: channels.progOoh.setMediaLineItems,
+        influencers: channels.influencers.setMediaLineItems,
       }
       for (const [key, rows] of Object.entries(media)) {
         mediaSetters[key]?.(rows)
@@ -5105,68 +3929,20 @@ function CreateMediaPlan() {
   const canPersistMediaPlanKpis =
     mediaPlanVersionId != null && Boolean(String(mbaNumber ?? "").trim())
 
-  const persistMediaPlanKpis = async (
-    rows: ResolvedKPIRow[],
-  ): Promise<CampaignKpiSaveResult> => {
+  const persistMediaPlanKpis = (rows: ResolvedKPIRow[]): Promise<CampaignKpiSaveResult> => {
     const fv = form.getValues()
     const mba = String(fv.mba_number ?? "").trim()
     const version = parseInt(String(fv.mp_plannumber ?? "1"), 10)
-    if (!mba || !Number.isFinite(version)) {
-      const result: CampaignKpiSaveResult = {
-        status: "error",
-        message:
-          "Could not match KPI rows to line items. Save line items first, then retry.",
-      }
-      toast({
-        variant: "destructive",
-        title: "Could not save KPIs",
-        description: result.message,
-      })
-      return result
-    }
-    const kpiPayload = buildCampaignKpiSavePayload({
-      kpiRows: rows,
-      identity: {
-        mp_client_name: fv.mp_client_name ?? "",
-        mba_number: mba,
-        version_number: version,
-        campaign_name: fv.mp_campaignname ?? "",
-      },
-      mediaPairs: {
-        search: { media: searchMediaLineItems, export: searchItems },
-        socialMedia: { media: socialMediaMediaLineItems, export: socialMediaItems },
-        progDisplay: { media: progDisplayMediaLineItems, export: progDisplayItems },
-        progVideo: { media: progVideoMediaLineItems, export: progVideoItems },
-        progBvod: { media: progBvodMediaLineItems, export: progBvodItems },
-        progAudio: { media: progAudioMediaLineItems, export: progAudioItems },
-        progOoh: { media: progOohMediaLineItems, export: progOohItems },
-        digiDisplay: { media: digiDisplayMediaLineItems, export: digiDisplayItems },
-        digiAudio: { media: digiAudioMediaLineItems, export: digiAudioItems },
-        digiVideo: { media: digiVideoMediaLineItems, export: digiVideoItems },
-        bvod: { media: bvodMediaLineItems, export: bvodItems },
-        integration: { media: integrationMediaLineItems, export: integrationItems },
-        television: { media: televisionMediaLineItems, export: televisionItems },
-        radio: { media: radioMediaLineItems, export: radioItems },
-        newspaper: { media: newspaperMediaLineItems, export: newspaperItems },
-        magazines: { media: magazinesMediaLineItems, export: magazinesItems },
-        ooh: { media: oohMediaLineItems, export: oohItems },
-        cinema: { media: cinemaMediaLineItems, export: cinemaItems },
-        influencers: { media: influencersMediaLineItems, export: influencersItems },
-        production: { media: productionMediaLineItems, export: productionItems },
-      },
+    return persistPlanKpis({
+      rows,
+      identity:
+        mba && Number.isFinite(version)
+          ? { mp_client_name: fv.mp_client_name ?? "", mba_number: mba, version_number: version, campaign_name: fv.mp_campaignname ?? "" }
+          : null,
+      channels,
+      toast,
+      onSaved: setSavedCampaignKPIs,
     })
-    const result = await saveCampaignKpisFromRows(rows, kpiPayload)
-    if (result.status === "success") {
-      setSavedCampaignKPIs(kpiPayload)
-      toast({ title: "KPIs saved" })
-    } else if (result.status === "error") {
-      toast({
-        variant: "destructive",
-        title: "Could not save KPIs",
-        description: result.message,
-      })
-    }
-    return result
   }
 
   /** Billing line inputs keyed to `mbaNum` (see `mbaNumberRenameRef`). */
@@ -5188,10 +3964,222 @@ function CreateMediaPlan() {
   }
 
   /**
+   * Create's save lines and the line-reading refusals (BOSS006, publisher
+   * guard, S1 publish validation), with their status lines and toasts. Null
+   * when a refusal stopped the save. C-318: Save runs it before the first
+   * master write too, so a refused first publish writes no master.
+   */
+  const buildCreateVersionLines = (fv: MediaPlanFormValues, mbaNum: string) => {
+    const shouldEnableProduction = Boolean(
+      fv.mp_production || (channels.production.mediaLineItems?.length ?? 0) > 0
+    )
+    // B2a fix: after the "MBA number taken" retry this closure still holds the
+    // billing lines keyed to the old number; move them so overrides and
+    // approvals land on the re-minted save lines.
+    const billingLinesForSave = billingLineInputsForMbaNumber(
+      billingSaveInputs.lineItems,
+      mbaNum
+    )
+
+    // One transactional save through POST /api/plans/save (the only save path).
+    setSaveStatus(
+      POSTGRES_SAVE_MODAL_STEPS.map((name) => ({
+        name,
+        status: "pending" as const,
+      }))
+    )
+
+    const feeLoadingForSave = billingSaveInputs.feeLoading
+    const snapshots = planChannelSaveSnapshots(channels, mbaNum, feeLoadingForSave)
+
+    const modeResolved = resolvePostgresSaveMode({
+      campaignStatus: fv.mp_campaignstatus,
+      forceIncrement: false,
+      publishedVersionNumber: 0,
+      versionRowCount: 0,
+      tipPublishedAt: null,
+    })
+
+    setSaveModeLabel(
+      formatSaveModeLabel(modeResolved.uiMode, modeResolved.versionNumber)
+    )
+
+    const createChannelLoadSucceeded = channelLoadSucceededWithoutFetch(
+      CREATE_MEDIA_TYPE_CATALOG.map((entry) => entry.name).filter(
+        (name) => name !== "mp_fixedfee" && Boolean(fv[name as CreateMediaTypeCatalogName])
+      )
+    )
+
+    const lineItemsForSave = buildSavePlanLineItemsFromSnapshots(
+      snapshots,
+      billingLinesForSave,
+      createChannelLoadSucceeded
+    )
+
+    if (
+      (modeResolved.mode === "publish" ||
+        modeResolved.mode === "new_version") &&
+      lineItemsForSave.length === 0 &&
+      [
+        fv.mp_television,
+        fv.mp_radio,
+        fv.mp_newspaper,
+        fv.mp_magazines,
+        fv.mp_ooh,
+        fv.mp_cinema,
+        fv.mp_digidisplay,
+        fv.mp_digiaudio,
+        fv.mp_digivideo,
+        fv.mp_bvod,
+        fv.mp_integration,
+        fv.mp_search,
+        fv.mp_socialmedia,
+        fv.mp_progdisplay,
+        fv.mp_progvideo,
+        fv.mp_progbvod,
+        fv.mp_progaudio,
+        fv.mp_progooh,
+        fv.mp_influencers,
+        shouldEnableProduction,
+      ].some(Boolean)
+    ) {
+      updateSaveStatus(
+        "Save plan (transactional)",
+        "error",
+        "Cannot publish version with 0 line items (BOSS006)"
+      )
+      toast({
+        variant: "destructive",
+        title: "Publish rejected — no line items",
+        description: "Enable channels need at least one line item before publish.",
+      })
+      // B6 notes F4: the later modal steps did not run.
+      skipUnrunPostgresSaveSteps(updateSaveStatus)
+      return null
+    }
+
+    updateSaveStatus("Save plan (transactional)", "pending")
+    // Guard: under SAVE_PUBLISHES_IMMEDIATELY this is unreachable on a
+    // save intent. Keep the throw — if it fires, the resolver is wrong.
+    if (modeResolved.mode == null) {
+      throw new Error("working_draft must not POST /api/plans/save")
+    }
+    setMissingBuyTypeLineIds([])
+    setMissingBurstDateLineIds([])
+    setPublisherGuardBlocked([])
+    setPublisherGuardWarnings([])
+    setPublishCheck(NO_PUBLISH_CHECK)
+    // B19 Q4: same gate as the server, before the round trip.
+    const publisherPreflight = publisherGuardPreflight(modeResolved.mode, lineItemsForSave, [
+      ...kpiPublishers,
+      ...publishersAddedHere,
+    ])
+    if (publisherPreflight.reject) {
+      setPublisherGuardBlocked(publisherPreflight.body.publisherIssues)
+      updateSaveStatus("Save plan (transactional)", "error", publisherPreflight.body.error)
+      toast({ variant: "destructive", ...publisherGuardBlockedToast(publisherPreflight.body.publisherIssues) })
+      skipUnrunPostgresSaveSteps(updateSaveStatus)
+      return null
+    }
+    // S1 A: the publish validation set, before the round trip.
+    const publishPreflight = publishValidationPreflight(
+      modeResolved.mode,
+      {
+        campaignStartDate: toDateOnlyString(fv.mp_campaigndates_start),
+        campaignEndDate: toDateOnlyString(fv.mp_campaigndates_end),
+      },
+      lineItemsForSave
+    )
+    setPublishCheck(publishPreflight.check)
+    if (publishPreflight.stop) {
+      updateSaveStatus("Save plan (transactional)", "error", publishPreflight.stop.error)
+      toast({ variant: "destructive", ...publishRefusedToast(publishPreflight.stop) })
+      skipUnrunPostgresSaveSteps(updateSaveStatus)
+      return null
+    }
+    return {
+      shouldEnableProduction,
+      feeLoadingForSave,
+      snapshots,
+      modeResolved,
+      lineItemsForSave,
+    }
+  }
+
+  /**
    * Saves the version through POST /api/plans/save. "failed" when the save was
    * refused (the modal and toast already say why); handleSaveAll then stops,
    * so the page stays dirty and on create (C-164). Throws for anything else.
    */
+  /** The version save's body; the first save's dry run sends it too (C-318). */
+  const createSaveRequestBody = (
+    masterId: number,
+    fv: MediaPlanFormValues,
+    mbaNum: string,
+    clientName: string,
+    prepared: NonNullable<ReturnType<typeof buildCreateVersionLines>>,
+  ) => {
+    const { shouldEnableProduction, feeLoadingForSave, modeResolved, lineItemsForSave } = prepared
+    const budgetCents = dollarsToCampaignBudgetCents(fv.mp_campaignbudget)
+    return assemblePlansSaveRequestBody(
+      {
+        masterId,
+        mbaNumber: mbaNum,
+        versionNumber: modeResolved.versionNumber,
+        mode: modeResolved.mode,
+        baseVersionId: draftBaseVersionId,
+        tipVersionIdAtLoad: null,
+        campaignName: fv.mp_campaignname ?? null,
+        campaignStartDate: toDateOnlyString(fv.mp_campaigndates_start),
+        campaignEndDate: toDateOnlyString(fv.mp_campaigndates_end),
+        brand: fv.mp_brand ?? null,
+        clientContact: fv.mp_clientcontact ?? null,
+        poNumber: fv.mp_ponumber ?? null,
+        campaignBudgetCents: budgetCents,
+        fixedFee: Boolean(fv.mp_fixedfee),
+        // Create: first save has no prior table to destroy — authoritative.
+        billingOverrides: { authoritative: true, clearedLineIds: [] },
+        channelFlags: planSaveChannelFlags(fv, shouldEnableProduction),
+        lineItems: lineItemsForSave,
+        // Full MBA only on create: partial MBAs are chosen on edit after the first save.
+        mbaScope: CREATE_PAGE_FULL_MBA_SCOPE,
+        ingestStageId: ingestStageIdRef.current || undefined,
+        ensureMaster: {
+          mbaNumber: mbaNum,
+          mpClientName: clientName,
+          campaignName: fv.mp_campaignname ?? null,
+          campaignStatus: mapCampaignStatusForPersist(fv.mp_campaignstatus),
+          campaignStartDate: toDateOnlyString(fv.mp_campaigndates_start),
+          campaignEndDate: toDateOnlyString(fv.mp_campaigndates_end),
+          campaignBudgetCents: budgetCents,
+          clientId: selectedClientId
+            ? Number(selectedClientId) || null
+            : null,
+        },
+      },
+      {
+        feeLoading: feeLoadingForSave,
+        adservaudio,
+        adservvideo,
+        adservdisplay,
+        adservimp,
+      }
+    )
+  }
+
+  const showCreateSaveRefusal = (result: Parameters<typeof handlePlanSaveRefusal>[0]) =>
+    handlePlanSaveRefusal(result, {
+      mode: "create",
+      updateSaveStatus,
+      setSaveStatus,
+      toast,
+      setStaleCompare: planDraft.setStaleCompare,
+      setMissingBuyTypeLineIds,
+      setMissingBurstDateLineIds,
+      setPublisherGuardBlocked,
+      setPublishCheck,
+    })
+
   const handleSaveMediaPlanVersion = async (
     masterId: number,
   ): Promise<"ok" | "failed"> => {
@@ -5216,495 +4204,44 @@ function CreateMediaPlan() {
         throw new Error("MBA number is required before saving a version.")
       }
 
-      const shouldEnableProduction = Boolean(
-        fv.mp_production || (productionMediaLineItems?.length ?? 0) > 0
-      )
       const mbaNum = String(fv.mba_number)
-      // B2a fix: after the "MBA number taken" retry this closure still holds the
-      // billing lines keyed to the old number; move them so overrides and
-      // approvals land on the re-minted save lines.
-      const billingLinesForSave = billingLineInputsForMbaNumber(
-        billingSaveInputs.lineItems,
-        mbaNum
-      )
-
-      // One transactional save through POST /api/plans/save (the only save path).
-      setSaveStatus(
-        POSTGRES_SAVE_MODAL_STEPS.map((name) => ({
-          name,
-          status: "pending" as const,
-        }))
-      )
-
-      const feeLoadingForSave = billingSaveInputs.feeLoading
-      const snapshots = {
-        television: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(televisionMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.television),
-          "television",
-          feeLoadingForSave
-        ),
-        radio: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(radioMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.radio),
-          "radio",
-          feeLoadingForSave
-        ),
-        newspaper: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(newspaperMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.newspaper),
-          "newspaper",
-          feeLoadingForSave
-        ),
-        magazines: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(magazinesMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.magazines),
-          "magazines",
-          feeLoadingForSave
-        ),
-        ooh: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(oohMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.ooh),
-          "ooh",
-          feeLoadingForSave
-        ),
-        cinema: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(cinemaMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.cinema),
-          "cinema",
-          feeLoadingForSave
-        ),
-        digiDisplay: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(digiDisplayMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalDisplay),
-          "digiDisplay",
-          feeLoadingForSave
-        ),
-        digiAudio: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(digiAudioMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalAudio),
-          "digiAudio",
-          feeLoadingForSave
-        ),
-        digiVideo: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(digiVideoMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.digitalVideo),
-          "digiVideo",
-          feeLoadingForSave
-        ),
-        bvod: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(bvodMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.bvod),
-          "bvod",
-          feeLoadingForSave
-        ),
-        integration: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(integrationMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.integration),
-          "integration",
-          feeLoadingForSave
-        ),
-        production: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(productionMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.production),
-          "production",
-          feeLoadingForSave
-        ),
-        search: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(searchMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.search),
-          "search",
-          feeLoadingForSave
-        ),
-        socialMedia: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(socialMediaMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.socialMedia),
-          "socialMedia",
-          feeLoadingForSave
-        ),
-        progDisplay: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(progDisplayMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progDisplay),
-          "progDisplay",
-          feeLoadingForSave
-        ),
-        progVideo: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(progVideoMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progVideo),
-          "progVideo",
-          feeLoadingForSave
-        ),
-        progBvod: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(progBvodMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progBVOD),
-          "progBvod",
-          feeLoadingForSave
-        ),
-        progAudio: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(progAudioMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progAudio),
-          "progAudio",
-          feeLoadingForSave
-        ),
-        progOoh: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(progOohMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.progOOH),
-          "progOoh",
-          feeLoadingForSave
-        ),
-        influencers: stampClientFeePctOnLineItems(
-          assignStableLineItemNumbers(influencersMediaLineItems, mbaNum, MEDIA_TYPE_ID_CODES.influencers),
-          "influencers",
-          feeLoadingForSave
-        ),
-      }
-
-      const modeResolved = resolvePostgresSaveMode({
-        campaignStatus: fv.mp_campaignstatus,
-        forceIncrement: false,
-        publishedVersionNumber: 0,
-        versionRowCount: 0,
-        tipPublishedAt: null,
-      })
-
-      setSaveModeLabel(
-        formatSaveModeLabel(modeResolved.uiMode, modeResolved.versionNumber)
-      )
-
-      const createChannelLoadSucceeded = channelLoadSucceededWithoutFetch(
-        CREATE_MEDIA_TYPE_CATALOG.map((entry) => entry.name).filter(
-          (name) => name !== "mp_fixedfee" && Boolean(fv[name as CreateMediaTypeCatalogName])
-        )
-      )
-
-      const lineItemsForSave = buildSavePlanLineItemsFromSnapshots(
-        snapshots,
-        billingLinesForSave,
-        createChannelLoadSucceeded
-      )
-
-      if (
-        (modeResolved.mode === "publish" ||
-          modeResolved.mode === "new_version") &&
-        lineItemsForSave.length === 0 &&
-        [
-          fv.mp_television,
-          fv.mp_radio,
-          fv.mp_newspaper,
-          fv.mp_magazines,
-          fv.mp_ooh,
-          fv.mp_cinema,
-          fv.mp_digidisplay,
-          fv.mp_digiaudio,
-          fv.mp_digivideo,
-          fv.mp_bvod,
-          fv.mp_integration,
-          fv.mp_search,
-          fv.mp_socialmedia,
-          fv.mp_progdisplay,
-          fv.mp_progvideo,
-          fv.mp_progbvod,
-          fv.mp_progaudio,
-          fv.mp_progooh,
-          fv.mp_influencers,
-          shouldEnableProduction,
-        ].some(Boolean)
-      ) {
-        updateSaveStatus(
-          "Save plan (transactional)",
-          "error",
-          "Cannot publish version with 0 line items (BOSS006)"
-        )
-        toast({
-          variant: "destructive",
-          title: "Publish rejected — no line items",
-          description: "Enable channels need at least one line item before publish.",
-        })
-        // B6 notes F4: the later modal steps did not run.
-        skipUnrunPostgresSaveSteps(updateSaveStatus)
-        return "failed"
-      }
-
-      updateSaveStatus("Save plan (transactional)", "pending")
-      const budgetCents = dollarsToCampaignBudgetCents(fv.mp_campaignbudget)
-      // Guard: under SAVE_PUBLISHES_IMMEDIATELY this is unreachable on a
-      // save intent. Keep the throw — if it fires, the resolver is wrong.
-      if (modeResolved.mode == null) {
-        throw new Error("working_draft must not POST /api/plans/save")
-      }
-      setMissingBuyTypeLineIds([])
-      setMissingBurstDateLineIds([])
-      setPublisherGuardBlocked([])
-      setPublisherGuardWarnings([])
-      setPublishCheck(NO_PUBLISH_CHECK)
-      // B19 Q4: same gate as the server, before the round trip.
-      const publisherPreflight = publisherGuardPreflight(modeResolved.mode, lineItemsForSave, [
-        ...kpiPublishers,
-        ...publishersAddedHere,
-      ])
-      if (publisherPreflight.reject) {
-        setPublisherGuardBlocked(publisherPreflight.body.publisherIssues)
-        updateSaveStatus("Save plan (transactional)", "error", publisherPreflight.body.error)
-        toast({ variant: "destructive", ...publisherGuardBlockedToast(publisherPreflight.body.publisherIssues) })
-        skipUnrunPostgresSaveSteps(updateSaveStatus)
-        return "failed"
-      }
-      // S1 A: the publish validation set, before the round trip.
-      const publishPreflight = publishValidationPreflight(
-        modeResolved.mode,
-        {
-          campaignStartDate: toDateOnlyString(fv.mp_campaigndates_start),
-          campaignEndDate: toDateOnlyString(fv.mp_campaigndates_end),
-        },
-        lineItemsForSave
-      )
-      setPublishCheck(publishPreflight.check)
-      if (publishPreflight.stop) {
-        updateSaveStatus("Save plan (transactional)", "error", publishPreflight.stop.error)
-        toast({ variant: "destructive", ...publishRefusedToast(publishPreflight.stop) })
-        skipUnrunPostgresSaveSteps(updateSaveStatus)
-        return "failed"
-      }
+      const prepared = buildCreateVersionLines(fv, mbaNum)
+      if (!prepared) return "failed"
+      const { snapshots, modeResolved } = prepared
       const saveResult = await postPlansSave(
-        assemblePlansSaveRequestBody(
-          {
-            masterId: Number(masterId),
-            mbaNumber: mbaNum,
-            versionNumber: modeResolved.versionNumber,
-            mode: modeResolved.mode,
-            baseVersionId: draftBaseVersionId,
-            tipVersionIdAtLoad: null,
-            campaignName: fv.mp_campaignname ?? null,
-            campaignStartDate: toDateOnlyString(fv.mp_campaigndates_start),
-            campaignEndDate: toDateOnlyString(fv.mp_campaigndates_end),
-            brand: fv.mp_brand ?? null,
-            clientContact: fv.mp_clientcontact ?? null,
-            poNumber: fv.mp_ponumber ?? null,
-            campaignBudgetCents: budgetCents,
-            fixedFee: Boolean(fv.mp_fixedfee),
-            // Create: first save has no prior table to destroy — authoritative.
-            billingOverrides: { authoritative: true, clearedLineIds: [] },
-            channelFlags: {
-              mp_television: Boolean(fv.mp_television),
-              mp_radio: Boolean(fv.mp_radio),
-              mp_newspaper: Boolean(fv.mp_newspaper),
-              mp_magazines: Boolean(fv.mp_magazines),
-              mp_ooh: Boolean(fv.mp_ooh),
-              mp_cinema: Boolean(fv.mp_cinema),
-              mp_digidisplay: Boolean(fv.mp_digidisplay),
-              mp_digiaudio: Boolean(fv.mp_digiaudio),
-              mp_digivideo: Boolean(fv.mp_digivideo),
-              mp_bvod: Boolean(fv.mp_bvod),
-              mp_integration: Boolean(fv.mp_integration),
-              mp_search: Boolean(fv.mp_search),
-              mp_socialmedia: Boolean(fv.mp_socialmedia),
-              mp_progdisplay: Boolean(fv.mp_progdisplay),
-              mp_progvideo: Boolean(fv.mp_progvideo),
-              mp_progbvod: Boolean(fv.mp_progbvod),
-              mp_progaudio: Boolean(fv.mp_progaudio),
-              mp_progooh: Boolean(fv.mp_progooh),
-              mp_influencers: Boolean(fv.mp_influencers),
-              mp_production: shouldEnableProduction,
-              television: Boolean(fv.mp_television),
-              radio: Boolean(fv.mp_radio),
-              newspaper: Boolean(fv.mp_newspaper),
-              magazines: Boolean(fv.mp_magazines),
-              ooh: Boolean(fv.mp_ooh),
-              cinema: Boolean(fv.mp_cinema),
-              digi_display: Boolean(fv.mp_digidisplay),
-              digi_audio: Boolean(fv.mp_digiaudio),
-              digi_video: Boolean(fv.mp_digivideo),
-              digi_bvod: Boolean(fv.mp_bvod),
-              integrations: Boolean(fv.mp_integration),
-              search: Boolean(fv.mp_search),
-              social: Boolean(fv.mp_socialmedia),
-              prog_display: Boolean(fv.mp_progdisplay),
-              prog_video: Boolean(fv.mp_progvideo),
-              prog_bvod: Boolean(fv.mp_progbvod),
-              prog_audio: Boolean(fv.mp_progaudio),
-              prog_ooh: Boolean(fv.mp_progooh),
-              influencers: Boolean(fv.mp_influencers),
-              production: shouldEnableProduction,
-            },
-            lineItems: lineItemsForSave,
-            // Full MBA only on create: partial MBAs are chosen on edit after the first save.
-            mbaScope: CREATE_PAGE_FULL_MBA_SCOPE,
-            ingestStageId: ingestStageIdRef.current || undefined,
-            ensureMaster: {
-              mbaNumber: mbaNum,
-              mpClientName: clientName,
-              campaignName: fv.mp_campaignname ?? null,
-              campaignStatus: mapCampaignStatusForPersist(fv.mp_campaignstatus),
-              campaignStartDate: toDateOnlyString(fv.mp_campaigndates_start),
-              campaignEndDate: toDateOnlyString(fv.mp_campaigndates_end),
-              campaignBudgetCents: budgetCents,
-              clientId: selectedClientId
-                ? Number(selectedClientId) || null
-                : null,
-            },
-          },
-          {
-            feeLoading: feeLoadingForSave,
-            adservaudio,
-            adservvideo,
-            adservdisplay,
-            adservimp,
-          }
-        )
+        createSaveRequestBody(Number(masterId), fv, mbaNum, clientName, prepared),
       )
 
       if (!saveResult.ok) {
-        skipUnrunPostgresSaveSteps(updateSaveStatus)
-        if (isUnauthorizedStatus(saveResult.status)) {
-          setSaveStatus((prev) =>
-            applySessionExpiredToSaveItems(prev, "Save plan (transactional)")
-          )
-          toast({
-            variant: "destructive",
-            title: SESSION_EXPIRED_TITLE,
-            description: SESSION_EXPIRED_SAVE_MESSAGE,
-          })
-          throw new WriteSessionExpiredError()
-        }
-        if (saveResult.data.code === "STALE_BASE_VERSION" && saveResult.data.compare) {
-          planDraft.setStaleCompare(saveResult.data.compare)
-          updateSaveStatus(
-            "Save plan (transactional)",
-            "error",
-            "Someone published a new version — compare and re-apply"
-          )
-          toast({
-            variant: "destructive",
-            title: "Someone published this plan while you were editing",
-            description: "Your draft is kept. Compare the two, then re-apply what you need.",
-          })
-          return "failed"
-        }
-        if (saveResult.data.code === MISSING_BUY_TYPE) {
-          const ids = saveResult.data.lineItemIds ?? []
-          setMissingBuyTypeLineIds(ids)
-          const human = formatMissingBuyTypeMessage(ids)
-          updateSaveStatus("Save plan (transactional)", "error", human)
-          toast({
-            variant: "destructive",
-            title: "Buy type required",
-            description: human,
-          })
-          return "failed"
-        }
-        if (saveResult.data.code === MISSING_BURST_DATES) {
-          const ids = saveResult.data.lineItemIds ?? []
-          setMissingBurstDateLineIds(ids)
-          const human = formatMissingBurstDatesMessage(ids)
-          updateSaveStatus("Save plan (transactional)", "error", human)
-          toast({
-            variant: "destructive",
-            title: "Burst dates required",
-            description: human,
-          })
-          return "failed"
-        }
-        if (saveResult.data.code === PUBLISHER_NOT_IN_PUBLISHERS) {
-          const issues = saveResult.data.publisherIssues ?? []
-          setPublisherGuardBlocked(issues)
-          const human = saveResult.data.error || publisherGuardBlockedToast(issues).description
-          updateSaveStatus("Save plan (transactional)", "error", human)
-          toast({ variant: "destructive", title: publisherGuardBlockedToast(issues).title, description: human })
-          return "failed"
-        }
-        if (saveResult.data.code === PUBLISH_VALIDATION_REFUSED) {
-          setPublishCheck(publishCheckFromRefusal(saveResult.data.publishProblems))
-          updateSaveStatus("Save plan (transactional)", "error", publishRefusedToast(saveResult.data).description)
-          toast({ variant: "destructive", ...publishRefusedToast(saveResult.data) })
-          return "failed"
-        }
-        const human =
-          saveResult.data.code === MASTER_ID_MISMATCH
-            ? masterIdMismatchMessage("create")
-          : saveResult.data.code === "BOSS006_EMPTY_PUBLISH"
-            ? "Cannot publish version with 0 line items (BOSS006)"
-            : saveResult.data.code === "DUPLICATE_LINE_ITEM_ID"
-              ? `Duplicate line_item_id rejected: ${saveResult.data.lineItemId ?? "(unknown)"}`
-              : saveResult.data.code === "VERSION_ALREADY_EXISTS"
-                ? saveResult.data.error || "That version number already exists"
-                : saveResult.data.code === "MISSING_CAMPAIGN_STATUS"
-                  ? "Campaign status is required on publish"
-                  : saveResult.data.error || "Postgres save failed"
-        updateSaveStatus("Save plan (transactional)", "error", human)
-        toast({ variant: "destructive", title: "Save failed", description: human })
+        const refusal = showCreateSaveRefusal(saveResult)
+        if (refusal === "session_expired") throw new WriteSessionExpiredError()
         return "failed"
       }
 
-      updateSaveStatus("Save plan (transactional)", "success")
-      applyPublishDocumentsStep(updateSaveStatus, saveResult.data.documents)
-      if (saveResult.data.documents?.status === "error") {
-        toast({
-          variant: "destructive",
-          title: "Plan saved without documents",
-          description: saveResult.data.documents.error || "Document generation failed",
-        })
-      }
-      for (const warning of saveResult.data.deliverableWarnings ?? []) {
-        toast({ title: "Check the rate", description: warning.message })
-      }
-      {
-        const warnings = saveResult.data.publisherWarnings ?? []
-        setPublisherGuardWarnings(warnings)
-        const warningToast = publisherWarningsToast(warnings)
-        if (warningToast) toast(warningToast)
-      }
+      announcePlanSaved(saveResult.data, { updateSaveStatus, toast, setPublisherGuardWarnings })
       const { updates, removedCount } = removedEmptyLineUpdates(
-        [
-          { key: "television", lines: televisionMediaLineItems },
-          { key: "radio", lines: radioMediaLineItems },
-          { key: "newspaper", lines: newspaperMediaLineItems },
-          { key: "magazines", lines: magazinesMediaLineItems },
-          { key: "ooh", lines: oohMediaLineItems },
-          { key: "cinema", lines: cinemaMediaLineItems },
-          { key: "digiDisplay", lines: digiDisplayMediaLineItems },
-          { key: "digiAudio", lines: digiAudioMediaLineItems },
-          { key: "digiVideo", lines: digiVideoMediaLineItems },
-          { key: "bvod", lines: bvodMediaLineItems },
-          { key: "integration", lines: integrationMediaLineItems },
-          { key: "production", lines: productionMediaLineItems, channel: "production" },
-          { key: "search", lines: searchMediaLineItems },
-          { key: "social", lines: socialMediaMediaLineItems },
-          { key: "progDisplay", lines: progDisplayMediaLineItems },
-          { key: "progVideo", lines: progVideoMediaLineItems },
-          { key: "progBvod", lines: progBvodMediaLineItems },
-          { key: "progAudio", lines: progAudioMediaLineItems },
-          { key: "progOoh", lines: progOohMediaLineItems },
-          { key: "influencers", lines: influencersMediaLineItems },
-        ],
+        removedLineChannels(channels),
         saveResult.data.removedIds ?? [],
       )
       if (updates.length > 0) {
         const byKey = new Map(updates.map((update) => [update.key, update.lines]))
-        const write = (key: string, setLines: (lines: any[]) => void) => {
-          const next = byKey.get(key)
-          if (next) setLines(next)
+        for (const [key, lines] of byKey) {
+          const billingKey = billingKeyForRemovedLineKey(key)
+          if (billingKey) channels[billingKey].setMediaLineItems(lines)
         }
-        write("television", setTelevisionMediaLineItems)
-        write("radio", setRadioMediaLineItems)
-        write("newspaper", setNewspaperMediaLineItems)
-        write("magazines", setMagazinesMediaLineItems)
-        write("ooh", setOohMediaLineItems)
-        write("cinema", setCinemaMediaLineItems)
-        write("digiDisplay", setDigiDisplayMediaLineItems)
-        write("digiAudio", setDigiAudioMediaLineItems)
-        write("digiVideo", setDigiVideoMediaLineItems)
-        write("bvod", setBvodMediaLineItems)
-        write("integration", setIntegrationMediaLineItems)
-        write("production", setProductionMediaLineItems)
-        write("search", setSearchMediaLineItems)
-        write("social", setSocialMediaMediaLineItems)
-        write("progDisplay", setProgDisplayMediaLineItems)
-        write("progVideo", setProgVideoMediaLineItems)
-        write("progBvod", setProgBvodMediaLineItems)
-        write("progAudio", setProgAudioMediaLineItems)
-        write("progOoh", setProgOohMediaLineItems)
-        write("influencers", setInfluencersMediaLineItems)
         setEmptyLineResume((prev) => {
           const next = { ...prev }
           for (const update of updates) next[update.key] = update.lines
           return next
         })
       }
-      if (removedCount > 0) {
-        toast({ title: emptyLinesRemovedNotice(removedCount) })
-      }
-      if (saveResult.data.ingestStageRetained) {
-        ingestStageIdRef.current = null
-      }
-      if (saveResult.data.ingestPanelError) {
-        toast({
-          variant: "destructive",
-          title: "Plan saved without panels",
-          description: saveResult.data.ingestPanelError,
-        })
-      }
-      catchPlanDraftAction(planDraft.clearAfterPublish(), toast)
+      finishPlanSaveNotices(saveResult.data, removedCount, {
+        toast,
+        clearIngestStage: () => {
+          ingestStageIdRef.current = null
+        },
+        clearDraftAfterPublish: () => planDraft.clearAfterPublish(),
+      })
 
       setMediaPlanVersionId(saveResult.data.versionId)
       if (modeResolved.mode === "publish" && saveResult.data.published) {
@@ -5727,28 +4264,7 @@ function CreateMediaPlan() {
             version_number: modeResolved.versionNumber,
             campaign_name: fv.mp_campaignname ?? "",
           },
-          mediaPairs: {
-            search: { media: snapshots.search, export: searchItems },
-            socialMedia: { media: snapshots.socialMedia, export: socialMediaItems },
-            progDisplay: { media: snapshots.progDisplay, export: progDisplayItems },
-            progVideo: { media: snapshots.progVideo, export: progVideoItems },
-            progBvod: { media: snapshots.progBvod, export: progBvodItems },
-            progAudio: { media: snapshots.progAudio, export: progAudioItems },
-            progOoh: { media: snapshots.progOoh, export: progOohItems },
-            digiDisplay: { media: snapshots.digiDisplay, export: digiDisplayItems },
-            digiAudio: { media: snapshots.digiAudio, export: digiAudioItems },
-            digiVideo: { media: snapshots.digiVideo, export: digiVideoItems },
-            bvod: { media: snapshots.bvod, export: bvodItems },
-            integration: { media: snapshots.integration, export: integrationItems },
-            television: { media: snapshots.television, export: televisionItems },
-            radio: { media: snapshots.radio, export: radioItems },
-            newspaper: { media: snapshots.newspaper, export: newspaperItems },
-            magazines: { media: snapshots.magazines, export: magazinesItems },
-            ooh: { media: snapshots.ooh, export: oohItems },
-            cinema: { media: snapshots.cinema, export: cinemaItems },
-            influencers: { media: snapshots.influencers, export: influencersItems },
-            production: { media: snapshots.production, export: productionItems },
-          },
+          mediaPairs: planKpiMediaPairs(snapshots, channels),
         })
         const kpiResult = await saveCampaignKpisFromRows(kpiRows, kpiPayload)
         updateSaveStatus(
@@ -5792,6 +4308,8 @@ const handleSaveAll = async (opts?: {
   }) => {
   // B7 review finding 1: every save route (Save, publish, save and exit, save
   // and download, the AA re-run, the unsaved-changes dialog) comes through here.
+  // C-354: header messages show under their fields; the checks below decide the save.
+  void showHeaderIssues()
   const saveStop = planSavePreflight({
     mode: "create",
     clientsBlocked: saveBlockedByClientsError,
@@ -5834,6 +4352,34 @@ const handleSaveAll = async (opts?: {
   publishZipContextRef.current = { versionId: null, documentsStatus: null }
   try {
     setIsSaveModalOpen(true);
+    // C-318: the first save runs the line refusals before it writes the master,
+    // so a refused first publish leaves no master without a version. A held
+    // master (a retry) skips this; the version save runs the same checks.
+    if (mediaPlanIdRef.current == null) {
+      const fv = form.getValues()
+      try {
+        const mbaNum = String(fv.mba_number ?? "")
+        const prepared = buildCreateVersionLines(fv, mbaNum)
+        if (!prepared) return
+        // The server's refusals too (buy type, burst dates, publisher guard,
+        // fixed cost date): asked with nothing written, before the master.
+        const clientName = String(fv.mp_client_name ?? "").trim()
+        const check = await postPlansSave({
+          ...createSaveRequestBody(0, fv, mbaNum, clientName, prepared),
+          validateOnly: true,
+        })
+        if (!check.ok) {
+          showCreateSaveRefusal(check)
+          return
+        }
+      } catch (err: unknown) {
+        // As the version save shows a throw from the same build.
+        const message = err instanceof Error ? err.message : String(err)
+        updateSaveStatus("Media Plan Version", "error", message || "Failed to save version")
+        toast({ title: "Error saving version", description: message, variant: "destructive" })
+        return
+      }
+    }
     // Initialize save status array
     setSaveStatus([{ name: 'Media Plan Master', status: 'pending' }]);
     
@@ -5974,18 +4520,18 @@ const handleSaveAll = async (opts?: {
     const { blob, fileName, tokenPath } = await fetchNamingWorkbook({
       globals,
       lineItems: {
-        search: searchItems,
-        socialMedia: socialMediaItems,
-        digiAudio: digiAudioItems,
-        digiDisplay: digiDisplayItems,
-        digiVideo: digiVideoItems,
-        bvod: bvodItems,
-        integration: integrationItems,
-        progDisplay: progDisplayItems,
-        progVideo: progVideoItems,
-        progBvod: progBvodItems,
-        progAudio: progAudioItems,
-        progOoh: progOohItems,
+        search: channels.search.items,
+        socialMedia: channels.socialMedia.items,
+        digiAudio: channels.digiAudio.items,
+        digiDisplay: channels.digiDisplay.items,
+        digiVideo: channels.digiVideo.items,
+        bvod: channels.bvod.items,
+        integration: channels.integration.items,
+        progDisplay: channels.progDisplay.items,
+        progVideo: channels.progVideo.items,
+        progBvod: channels.progBvod.items,
+        progAudio: channels.progAudio.items,
+        progOoh: channels.progOoh.items,
       },
       version,
       options: { useAva: true },
@@ -6085,176 +4631,63 @@ const handleSaveAll = async (opts?: {
     await handleSaveAll({ intent: "publish", zipAfter: true })
   }
 
-  const handleDownloadNamingConventions = async () => {
-    setIsNamingDownloading(true);
-    try {
-      const { blob, fileName, tokenPath } = await generateNamingConventionsXlsxBlob();
-      saveAs(blob, fileName);
-      toast({
-        title: "Success",
-        description:
-          tokenPath === "ai"
-            ? "Naming conventions downloaded (AI-cleaned tokens)"
-            : "Naming conventions downloaded (auto slugs)",
-      });
-    } catch (error: any) {
-      console.error("Naming download error:", error);
-      toast({
-        title: "Error",
-        description: error?.message || "Failed to download naming conventions",
-        variant: "destructive",
-      });
-    } finally {
-      setIsNamingDownloading(false);
-    }
-  };
-  
+  const handleDownloadNamingConventions = () =>
+    downloadNamingConventions({
+      generate: () => generateNamingConventionsXlsxBlob(),
+      toast,
+      save: saveAs,
+      setBusy: setIsNamingDownloading,
+    })
+
   const handleDownloadMediaPlan = async (opts?: {
     fromPublish?: boolean
     versionId?: number
   }): Promise<boolean> => {
     const quiet = opts?.fromPublish === true
-    // Publish downloads use the version id from this turn's save response.
-    // publishedVersionId and the dirty flag have not re-rendered yet.
     if (opts?.fromPublish === true) {
-      const versionId = opts.versionId
-      if (typeof versionId !== "number" || !(versionId > 0)) {
-        toast({
-          title: "File not ready",
-          description: "Regenerate documents from the plan list.",
-        })
-        return false
-      }
-      setIsDownloading(true)
-      const fetchStored = async () => {
-        try {
-          return await downloadStoredPlanFile({ versionId, kind: "media_plan" })
-        } catch (error) {
-          if (!(error instanceof NotSavedError)) throw error
-          await new Promise((resolve) => setTimeout(resolve, 2000))
-          return downloadStoredPlanFile({ versionId, kind: "media_plan" })
-        }
-      }
-      try {
-        const { blob, fileName } = await fetchStored()
-        saveAs(blob, fileName)
-        return true
-      } catch (error: unknown) {
-        if (error instanceof NotSavedError) {
-          toast({
-            title: "File not ready",
-            description: "Regenerate documents from the plan list.",
-          })
-          return false
-        }
-        console.error(error)
-        if (!quiet) {
-          toast({
-            title: "Error",
-            description: error instanceof Error ? error.message : "Failed to download media plan",
-            variant: "destructive",
-          })
-        }
-        return false
-      } finally {
-        setIsDownloading(false)
-      }
+      return downloadPublishedMediaPlan({ versionId: opts.versionId, quiet, toast, save: saveAs, setBusy: setIsDownloading })
     }
-    // Create keeps isPublished false. A publish in this session is publishedVersionId.
-    // Same dirty signal as the bottom bar: a working draft or unsaved changes.
+    return downloadStoredOrDraftPlanFile({
+      kind: "media_plan",
+      publishedVersionId: cleanPublishedVersionId(),
+      draft: () => handleDraftMediaPlan({ quiet }),
+      successDescription: "Media plan downloaded",
+      quiet,
+      toast,
+      save: saveAs,
+      setBusy: setIsDownloading,
+    })
+  }
+
+  /**
+   * Create keeps isPublished false: a publish in this session is publishedVersionId.
+   * Its stored file serves only while the plan is clean (no working draft, no
+   * unsaved changes, the bottom bar's signal); otherwise the draft.
+   */
+  const cleanPublishedVersionId = (): number | null => {
     const hasWorkingDraftOrDirty = Boolean(planDraft.activeDraft) || hasUnsavedChanges
-    const cleanPublished =
-      typeof publishedVersionId === "number" &&
-      publishedVersionId > 0 &&
-      !hasWorkingDraftOrDirty
-
-    if (!cleanPublished) {
-      return handleDraftMediaPlan({ quiet })
-    }
-
-    setIsDownloading(true)
-    try {
-      const { blob, fileName } = await downloadStoredPlanFile({
-        versionId: publishedVersionId,
-        kind: "media_plan",
-      })
-      saveAs(blob, fileName)
-      if (!quiet) {
-        toast({ title: "Success", description: "Media plan downloaded" })
-      }
-      return true
-    } catch (error: unknown) {
-      if (error instanceof NotApprovedError) {
-        return await handleDraftMediaPlan({ quiet })
-      }
-      if (error instanceof NotSavedError) {
-        toast({
-          title: "File not ready",
-          description: "Regenerate documents from the plan list.",
-        })
-        return false
-      }
-      console.error(error)
-      if (!quiet) {
-        toast({
-          title: "Error",
-          description: error instanceof Error ? error.message : "Failed to download media plan",
-          variant: "destructive",
-        })
-      }
-      return false
-    } finally {
-      setIsDownloading(false)
-    }
+    return typeof publishedVersionId === "number" && publishedVersionId > 0 && !hasWorkingDraftOrDirty
+      ? publishedVersionId
+      : null
   }
 
   const handleDownloadAdvertisingAssociatesMediaPlan = async () => {
     if (!hasAdvertisingAssociatesBilling) return
-    const hasWorkingDraftOrDirty = Boolean(planDraft.activeDraft) || hasUnsavedChanges
-    const cleanPublished =
-      typeof publishedVersionId === "number" &&
-      publishedVersionId > 0 &&
-      !hasWorkingDraftOrDirty
-
-    if (!cleanPublished) {
-      await handleDraftAa()
-      return
-    }
-
-    setIsDownloadingAa(true)
-    try {
-      const { blob, fileName } = await downloadStoredPlanFile({
-        versionId: publishedVersionId,
-        kind: "aa_media_plan",
-      })
-      saveAs(blob, fileName)
-      toast({
-        title: "Success",
-        description: "Advertising Associates media plan downloaded",
-      })
-    } catch (error: unknown) {
-      if (error instanceof NotApprovedError) {
+    await downloadStoredOrDraftPlanFile({
+      kind: "aa_media_plan",
+      publishedVersionId: cleanPublishedVersionId(),
+      draft: async () => {
         await handleDraftAa()
-        return
-      }
-      if (error instanceof NotSavedError) {
-        toast({
-          title: "File not ready",
-          description: "Regenerate documents from the plan list.",
-        })
-        return
-      }
-      console.error(error)
-      toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to download media plan",
-        variant: "destructive",
-      })
-    } finally {
-      setIsDownloadingAa(false)
-    }
+        return true
+      },
+      successDescription: "Advertising Associates media plan downloaded",
+      quiet: false,
+      toast,
+      save: saveAs,
+      setBusy: setIsDownloadingAa,
+    })
   }
-  
+
   // Transform mediaTypes to match expected format
   const transformedMediaTypes = mediaTypes.map(media => ({
     name: media.name,
@@ -6262,153 +4695,18 @@ const handleSaveAll = async (opts?: {
     lineItems: []
   }));
 
-  const handleBVODBurstsChange = (bursts: BillingBurst[]) => {
-    setBvodBursts((prev) => {
-      const next = normalizeBursts(bursts)
-      if (prev === next) return prev
-      if (prev.length === next.length && JSON.stringify(prev) === JSON.stringify(next)) {
-        return prev
-      }
-      return next
-    })
-  }
-
   const getPageContext = useCallback((): PageContext => {
-    const values = form.getValues();
-    const clientSlug = values.mp_client_name ? clientNameToSlug(values.mp_client_name) : undefined;
-    const enabledMedia = mediaTypes
-      .filter((medium) => medium.name !== "mp_fixedfee")
-      .filter((medium) => Boolean(values[medium.name as keyof MediaPlanFormValues]))
-    const enabledMediaTypes = enabledMedia.map((medium) => medium.label)
-    const enabledMediaFetchKeys = enabledMedia
-      .map((medium) => mediaKeyMap[medium.name])
-      .filter((key): key is string => Boolean(key))
-
-    const baseFields: PageField[] = [
-      {
-        id: "mp_client_name",
-        label: "Client Name",
-        type: "enum",
-        value: values.mp_client_name,
-        editable: true,
-        semanticType: "client_name",
-        group: "client",
-        source: "ui",
-        options: clients.map((client) => ({
-          label: client.mp_client_name,
-          value: client.mp_client_name,
-        })),
-        validation: { required: true },
-      },
-      {
-        id: "mp_campaignname",
-        label: "Campaign Name",
-        type: "string",
-        value: values.mp_campaignname,
-        editable: true,
-        semanticType: "campaign_name",
-        group: "campaign",
-        source: "ui",
-        validation: { required: true },
-      },
-      {
-        id: "mp_brand",
-        label: "Brand",
-        type: "string",
-        value: values.mp_brand,
-        editable: true,
-        semanticType: "brand",
-        group: "campaign",
-        source: "ui",
-      },
-      {
-        id: "mp_campaigndates_start",
-        label: "Campaign Start Date",
-        type: "date",
-        value: values.mp_campaigndates_start,
-        editable: true,
-        semanticType: "date",
-        group: "campaign",
-        source: "ui",
-        validation: { required: true },
-      },
-      {
-        id: "mp_campaigndates_end",
-        label: "Campaign End Date",
-        type: "date",
-        value: values.mp_campaigndates_end,
-        editable: true,
-        semanticType: "date",
-        group: "campaign",
-        source: "ui",
-        validation: { required: true },
-      },
-      {
-        id: "mp_clientcontact",
-        label: "Client Contact",
-        type: "string",
-        value: values.mp_clientcontact,
-        editable: true,
-        semanticType: "client_contact",
-        group: "client",
-        source: "ui",
-        validation: { required: true },
-      },
-      {
-        id: "mp_ponumber",
-        label: "PO Number",
-        type: "string",
-        value: values.mp_ponumber,
-        editable: true,
-        semanticType: "po_number",
-        group: "campaign",
-        source: "ui",
-      },
-      {
-        id: "mp_campaignbudget",
-        label: "Campaign Budget",
-        type: "number",
-        value: values.mp_campaignbudget,
-        editable: true,
-        semanticType: "budget",
-        group: "campaign",
-        source: "ui",
-      },
-    ];
-
-    const toggleFields: PageField[] = mediaTypes
-      .filter((medium) => medium.name !== "mp_fixedfee")
-      .map((medium) => ({
-        id: medium.name,
-        label: medium.label,
-        type: "boolean",
-        value: values[medium.name as keyof MediaPlanFormValues],
-        editable: true,
-        semanticType: "boolean_toggle",
-        group: "media_types",
-        source: "ui",
-      }));
-
-    return {
-      route: { pathname: pathname || "", clientSlug },
-      fields: [...baseFields, ...toggleFields],
-      generatedAt: new Date().toISOString(),
-      entities: {
-        clientSlug,
-        clientName: values.mp_client_name,
-        campaignName: values.mp_campaignname,
-        mediaTypes: enabledMediaTypes,
-        ...(enabledMediaFetchKeys.length
-          ? { enabledMediaTypes: enabledMediaFetchKeys }
-          : {}),
-      },
-      pageText: {
-        title: "Create a campaign.",
-        headings: ["Create a campaign."],
-        breadcrumbs: ["Media Plans", "Create"],
-      },
-    };
-  }, [clients, clientNameToSlug, form, mediaTypes, pathname]);
+    const values = form.getValues()
+    return buildPlanPageContext({
+      mode: "create",
+      values,
+      clientName: values.mp_client_name,
+      clientSlug: values.mp_client_name ? clientNameToSlug(values.mp_client_name) : undefined,
+      toggles: mediaTypes,
+      clientOptions: clients.map((client) => client.mp_client_name),
+      pathname,
+    })
+  }, [clients, clientNameToSlug, form, mediaTypes, pathname])
 
   useEffect(() => {
     setAssistantContext({ pageContext: getPageContext() })
@@ -6475,11 +4773,7 @@ const handleSaveAll = async (opts?: {
 
   const extraProblemTexts: string[] = []
   if (dateWarning.hasViolation) {
-    extraProblemTexts.push(
-      dateWarning.offendingCount === 1
-        ? "1 line item has flight dates outside the campaign window"
-        : `${dateWarning.offendingCount} line items have flight dates outside the campaign window`
-    )
+    extraProblemTexts.push(datesOutsideCampaignText(dateWarning.offendingCount))
   }
   if (missingBuyTypeLineIds.length > 0) {
     extraProblemTexts.push(formatMissingBuyTypeMessage(missingBuyTypeLineIds))
@@ -6611,28 +4905,12 @@ const handleSaveAll = async (opts?: {
             unallocatedTone:
               budgetRemaining === 0 ? "lime" : budgetRemainingOverspend ? "amber" : "default",
           }}
-          savePublishesImmediately={SAVE_PUBLISHES_IMMEDIATELY}
+          {...planSaveBarRoutes(handleSaveAll, isPublished)}
           isPublished={isPublished}
           primaryLabel={primarySaveLabel}
           isSaving={isWizardSaving}
           saveBarDisabled={saveBarDisabled}
           saveBarTitle={saveBarTitle}
-          onPrimary={() =>
-            void (SAVE_PUBLISHES_IMMEDIATELY
-              ? handleSaveAll({ intent: "publish", download: true })
-              : handleSaveAll())
-          }
-          onPublishAndExit={() =>
-            void handleSaveAll({ intent: "publish", exitAfter: true })
-          }
-          onSaveAndExit={() => void handleSaveAll({ exitAfter: true })}
-          showExplicitPublish={showExplicitPublishButton(isPublished)}
-          onExplicitPublish={() =>
-            void handleSaveAll({ intent: "publish", download: true })
-          }
-          onExplicitPublishAndExit={() =>
-            void handleSaveAll({ intent: "publish", exitAfter: true })
-          }
           // H3 A: create keeps drafts in this browser only (C-118), so no dead Save draft button; the status says where it is.
           showSaveDraft={false}
           onSaveDraft={() =>
@@ -6732,27 +5010,12 @@ const handleSaveAll = async (opts?: {
       >
           <Form {...form}>
           <form className="space-y-6">
-            <section id="campaign-setup" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-            <div className="mb-5 flex flex-col gap-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step 01</p>
-              <h2 className="text-xl font-semibold text-foreground">Campaign setup</h2>
-              <p className="text-sm text-muted-foreground">Set the core campaign details and planning model before allocating channels.</p>
-            </div>
-            <div className="grid grid-cols-1 gap-6">
-            <div
-              id="builder-section-campaign"
-              className="flex h-full min-w-0 flex-col gap-4 overflow-visible rounded-card border border-border bg-surface-panel shadow-e0 scroll-mt-24"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 bg-muted/20 px-6 pb-3 pt-5">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Campaign Details</h3>
-                <CampaignDatePresetBar
-                  onApply={({ start, end }) => {
-                    form.setValue("mp_campaigndates_start", start, { shouldDirty: true, shouldValidate: true })
-                    form.setValue("mp_campaigndates_end", end, { shouldDirty: true, shouldValidate: true })
-                  }}
-                />
-              </div>
-              <div className="grid w-full flex-1 grid-cols-1 gap-4 px-6 pb-6 md:grid-cols-2 xl:grid-cols-4">
+            <PlanCampaignSetup
+              mode="create"
+              form={form}
+              status={{ mbaNumber, persisted: mediaPlanId != null, startDate: campaignStart, endDate: campaignEnd }}
+              planVersionFallback="1"
+              clientField={
               <FormField
                 control={form.control}
                 name={"mp_client_name" as keyof MediaPlanFormValues}
@@ -6862,361 +5125,60 @@ const handleSaveAll = async (opts?: {
                   )
                 }}
               />
-
-              <FormField
-                control={form.control}
-                name={"mp_campaignname" as keyof MediaPlanFormValues}
-                render={({ field, fieldState }) => (
-                  <Field
-                    label="Campaign Name"
-                    required
-                    error={fieldState.error?.message}
-                  >
-                    <Input {...field} value={String(field.value)} />
-                  </Field>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name={"mp_brand" as keyof MediaPlanFormValues}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">Brand</FormLabel>
-                    <FormControl>
-                      <Input {...field} value={String(field.value)} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name={"mp_campaignstatus" as keyof MediaPlanFormValues}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">Campaign Status</FormLabel>
-                    <FormControl>
-                      <CampaignStatusControl
-                        mbaNumber={mbaNumber}
-                        persisted={mediaPlanId != null}
-                        status={String(field.value ?? "")}
-                        startDate={campaignStart}
-                        endDate={campaignEnd}
-                        onStatusCommitted={(next) => {
-                          form.setValue("mp_campaignstatus", next, {
-                            shouldDirty: false,
-                            shouldValidate: true,
-                          })
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_clientcontact"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">Client Contact</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_ponumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">PO Number</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <div id="builder-field-campaign-dates" className="sm:col-span-2 scroll-mt-24">
-                <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="mp_campaigndates_start"
-                render={({ field, fieldState }) => (
-                  <Field
-                    label="Campaign Start Date"
-                    required
-                    error={fieldState.error?.message}
-                  >
-                    {(controlProps) => (
-                      <SingleDatePicker
-                        {...controlProps}
-                        ref={field.ref}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        value={field.value}
-                        onChange={field.onChange}
-                        className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
-                        calendarContext="general"
-                        dateFormat="PPP"
-                        placeholder={<span>Pick a date</span>}
-                        iconClassName="ml-auto h-4 w-4 opacity-50"
-                        isDateDisabled={(date) => date > new Date("2100-01-01")}
-                      />
-                    )}
-                  </Field>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_campaigndates_end"
-                render={({ field, fieldState }) => (
-                  <Field
-                    label="Campaign End Date"
-                    required
-                    error={fieldState.error?.message}
-                  >
-                    {(controlProps) => (
-                      <SingleDatePicker
-                        {...controlProps}
-                        ref={field.ref}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        value={field.value}
-                        onChange={field.onChange}
-                        className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
-                        calendarContext="general"
-                        dateFormat="PPP"
-                        placeholder={<span>Pick a date</span>}
-                        iconClassName="ml-auto h-4 w-4 opacity-50"
-                        isDateDisabled={(date) => date > new Date("2100-01-01")}
-                      />
-                    )}
-                  </Field>
-                )}
-              />
-                </div>
-              </div>
-
-              <FormField
-                control={form.control}
-                name="mp_campaignbudget"
-                render={({ field, fieldState }) => (
-                  <div id="builder-field-campaign-budget" className="scroll-mt-24">
-                    <Field
-                      label="Campaign Budget"
-                      required
-                      error={fieldState.error?.message}
-                    >
-                      {(controlProps) => (
-                        <MoneyInput
-                          {...controlProps}
-                          ref={field.ref}
-                          name={field.name}
-                          onBlur={field.onBlur}
-                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 max-[375px]:min-h-11 md:text-sm"
-                          value={field.value}
-                          onChange={(v) => field.onChange(v ?? 0)}
-                        />
-                      )}
-                    </Field>
-                  </div>
-                )}
-              />
-
-              {plannerCreateTargets.length > 0 ? (
-                <PlannerCreateTargetsStrip
-                  rows={plannerCreateTargets}
-                  className="mt-2"
-                  {...(targetsFromOutline
-                    ? {
-                        title: "From Ava's outline",
-                        note: "Client, dates, channels and, when the budgets include fees, the campaign budget were filled from the outline. Digital lines (search, social, programmatic, digital display, video, audio and BVOD) were added; other channels show their target only.",
-                      }
-                    : {})}
-                />
-              ) : null}
-
-              <FormField
-                control={form.control}
-                name="mbaidentifier"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">MBA Identifier</FormLabel>
-                    <div
-                      className={cn(
-                        "flex h-10 w-full items-center rounded-md border border-border/40 bg-muted/30 px-3 py-2 text-sm text-foreground",
-                        !field.value && "text-muted-foreground"
-                      )}
-                    >
-                      <span className="truncate">{field.value || "No client selected"}</span>
-                    </div>
-                    <FormDescription className="text-[11px]">
-                      This field is automatically populated based on the selected client.
-                    </FormDescription>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mba_number"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">MBA Number</FormLabel>
-                    <div
-                      className={cn(
-                        "flex h-10 w-full items-center rounded-md border border-border/40 bg-muted/30 px-3 py-2 text-sm text-foreground",
-                        !field.value && "text-muted-foreground"
-                      )}
-                    >
-                      <span className="truncate tabular-nums">{field.value || "No MBA Number generated"}</span>
-                    </div>
-                    <FormDescription className="text-[11px]">
-                      This field is automatically generated based on the MBA Identifier.
-                    </FormDescription>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="mp_plannumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-medium text-text-secondary">Media Plan Version</FormLabel>
-                    <div className="flex h-10 w-full items-center rounded-md border border-border/40 bg-muted/30 px-3 py-2 text-sm text-foreground">
-                      <span className="truncate">1</span>
-                    </div>
-                    <FormDescription className="text-[11px]">This is the media plan version.</FormDescription>
-                  </FormItem>
-                )}
-              />
-              </div>
-            </div>
-            </div>
-            </section>
+              }
+              afterBudget={
+                plannerCreateTargets.length > 0 ? (
+                  <PlannerCreateTargetsStrip
+                    rows={plannerCreateTargets}
+                    className="mt-2"
+                    {...(targetsFromOutline
+                      ? {
+                          title: "From Ava's outline",
+                          note: "Client, dates, channels and, when the budgets include fees, the campaign budget were filled from the outline. Digital lines (search, social, programmatic, digital display, video, audio and BVOD) were added; other channels show their target only.",
+                        }
+                      : {})}
+                  />
+                ) : null
+              }
+            />
 
             <section id="channel-allocation" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-              <div className="mb-5 flex flex-col gap-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step 02</p>
-                <h2 className="text-xl font-semibold text-foreground">Channel allocation</h2>
-                <p className="text-sm text-muted-foreground">Select channel families and build the active media line items in one continuous flow.</p>
-              </div>
-
-              <MediaTypeChipRow
-                chips={selectedChannels.map((channel) => ({
-                  id: channel.name,
-                  label: channel.label,
-                  targetId: `media-section-${channel.name}`,
-                }))}
-              >
-                <div className="grid min-h-0 w-full grid-cols-2 content-start gap-2 md:grid-cols-3">
-                {mediaTypes.filter(medium => medium.name !== "mp_fixedfee").map((medium) => {
-                  const accentColor = getMediaTypeAccentColor(medium.name)
-                  return (
-                    <div key={medium.name} className="flex items-center gap-3 rounded-card border border-border bg-card px-3 py-2 shadow-e0">
-                      <span
-                        className="h-8 w-1.5 shrink-0 rounded-pill"
-                        style={accentColor ? { backgroundColor: accentColor } : undefined}
-                        aria-hidden="true"
-                      />
-                      <Controller
-                        control={form.control}
-                        name={medium.name as keyof MediaPlanFormValues}
-                        render={({ field }) => (
-                          <Field
-                            label={medium.label}
-                            orientation="horizontal"
-                            className="min-w-0 flex-1"
-                          >
-                            {(controlProps) => (
-                              <Switch
-                                {...controlProps}
-                                className="shrink-0"
-                                checked={!!field.value}
-                                onCheckedChange={(checked) => {
-                                  const next = Boolean(checked)
-                                  if (next === Boolean(field.value)) return
-                                  field.onChange(next)
-                                }}
-                                onBlur={field.onBlur}
-                                disabled={field.disabled}
-                                ref={field.ref}
-                              />
-                            )}
-                          </Field>
-                        )}
-                      />
-                    </div>
-                  )
-                })}
-                </div>
-              </MediaTypeChipRow>
+              <PlanChannelPicker form={form} channels={mediaTypes} />
 
             </section>
 
             <section id="mba-billing" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-              <div className="mb-5 flex flex-col gap-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step 03</p>
-                <h2 className="text-xl font-semibold text-foreground">MBA &amp; billing</h2>
-                <p className="text-sm text-muted-foreground">Review draft investment totals, billing months, and KPI assumptions.</p>
-              </div>
-              <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 xl:gap-7 2xl:gap-8 xl:items-stretch">
-                <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
-                    <MbaBillingAutoCalcSummary
-                    financials={campaignFinancials}
-                    panelIndicators={panelIndicators}
-                    mediaLabelByType={mediaLabelByBillingKey}
-                  />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" variant="action" onClick={handleMbaBillingModalOpen}>
-                      Open MBA &amp; billing
-                    </Button>
-                    <p className="text-xs text-muted-foreground" data-testid="create-partial-mba-note">
-                      {PARTIAL_MBA_AFTER_SAVE_NOTE} Use Edit timing for manual billing before save.
-                    </p>
-                  </div>
-                </div>
-
-                <div
-                  id="builder-section-kpis"
-                  className="flex h-full min-w-0 flex-col overflow-visible rounded-card border border-border bg-surface-panel shadow-e0 scroll-mt-24"
-                >
-                  <div className="border-b border-border bg-[var(--fill-track)] px-6 pb-3 pt-5">
-                    <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">KPIs</h3>
-                  </div>
-                  <div className="px-4 py-3 overflow-x-auto">
-                    <KPISection
-                      host={createMediaPlanKpiHost({
-                        rows: kpiRows,
-                        setRows: setKpiRows,
-                        onResetSavedLayer: handleKPIReset,
-                        persist: canPersistMediaPlanKpis ? persistMediaPlanKpis : undefined,
-                        isSaving: kpiHostSaving,
-                        setIsSaving: setKpiHostSaving,
-                      })}
-                      campaignName={watchedCampaignName}
-                      isLoading={isKPILoading}
-                      publishers={kpiPublishers}
-                      onPublisherKpiAdded={async () => {
-                        const data = await getPublisherKPIs()
-                        setPublisherKPIs(data)
-                        setKpiTrigger((t) => t + 1)
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
+              <PlanMbaBillingStep
+                summary={{
+                  financials: campaignFinancials,
+                  panelIndicators,
+                  mediaLabelByType: mediaLabelByBillingKey,
+                }}
+                onOpenBilling={handleMbaBillingModalOpen}
+                note={
+                  <p className="text-xs text-muted-foreground" data-testid="create-partial-mba-note">
+                    {PARTIAL_MBA_AFTER_SAVE_NOTE} Use Edit timing for manual billing before save.
+                  </p>
+                }
+                kpis={{
+                  host: createMediaPlanKpiHost({
+                    rows: kpiRows,
+                    setRows: setKpiRows,
+                    onResetSavedLayer: handleKPIReset,
+                    persist: canPersistMediaPlanKpis ? persistMediaPlanKpis : undefined,
+                    isSaving: kpiHostSaving,
+                    setIsSaving: setKpiHostSaving,
+                  }),
+                  campaignName: watchedCampaignName,
+                  isLoading: isKPILoading,
+                  publishers: kpiPublishers,
+                  onPublisherKpiAdded: async () => {
+                    const data = await getPublisherKPIs()
+                    setPublisherKPIs(data)
+                    setKpiTrigger((t) => t + 1)
+                  },
+                }}
+              />
             </section>
 
 <BilledMonthsChoiceHost />
@@ -7811,110 +5773,110 @@ const handleSaveAll = async (opts?: {
                   clientId: selectedClientId,
                   ...(medium.name === "mp_search" && { 
                     feesearch, 
-                    onTotalMediaChange: handleSearchTotalChange, 
-                    onBurstsChange: handleSearchBurstsChange,
+                    onTotalMediaChange: channels.search.onTotalChange, 
+                    onBurstsChange: channels.search.onBurstsChange,
                     onInvestmentChange: (rows) => handleInvestmentChange("search", rows)
                   }),
                   ...(medium.name === "mp_socialmedia" && { 
                     feesocial, 
-                    onTotalMediaChange: handleSocialMediaTotalChange,
-                    onBurstsChange: handleSocialMediaBurstsChange,
+                    onTotalMediaChange: channels.socialMedia.onTotalChange,
+                    onBurstsChange: channels.socialMedia.onBurstsChange,
                     onInvestmentChange: (rows) => handleInvestmentChange("socialmedia", rows)
                   }),
                   ...(medium.name === "mp_bvod" && { 
                     feebvod, 
-                    onTotalMediaChange: handleBVODTotalChange,
-                    onBurstsChange: handleBVODBurstsChange,
+                    onTotalMediaChange: channels.bvod.onTotalChange,
+                    onBurstsChange: channels.bvod.onBurstsChange,
                     onInvestmentChange: (rows) => handleInvestmentChange("bvod", rows)
                   }),
                   ...(medium.name === "mp_integration" && {
                     feeintegration,
-                    onTotalMediaChange: handleIntegrationTotalChange,
-                    onBurstsChange: handleIntegrationBurstsChange,
+                    onTotalMediaChange: channels.integration.onTotalChange,
+                    onBurstsChange: channels.integration.onBurstsChange,
                     onInvestmentChange: (rows) => handleInvestmentChange("integration", rows)
                   }),
                   ...(medium.name === "mp_progdisplay" && { 
                     feeprogdisplay, 
-                    onTotalMediaChange: handleProgDisplayTotalChange,
-                    onBurstsChange: handleProgDisplayBurstsChange,
+                    onTotalMediaChange: channels.progDisplay.onTotalChange,
+                    onBurstsChange: channels.progDisplay.onBurstsChange,
                     onInvestmentChange: (rows) => handleInvestmentChange("progdisplay", rows)
                   }),
                   ...(medium.name === "mp_progvideo" && { 
                     feeprogvideo, 
-                    onTotalMediaChange: handleProgVideoTotalChange,
-                    onBurstsChange: handleProgVideoBurstsChange,
+                    onTotalMediaChange: channels.progVideo.onTotalChange,
+                    onBurstsChange: channels.progVideo.onBurstsChange,
                     onInvestmentChange: (rows) => handleInvestmentChange("progvideo", rows)
                   }),
                   ...(medium.name === "mp_digiaudio" && { 
                     feedigiaudio, 
-                    onTotalMediaChange: handleDigiAudioTotalChange,
-                    onBurstsChange: handleDigiAudioBurstsChange,
+                    onTotalMediaChange: channels.digiAudio.onTotalChange,
+                    onBurstsChange: channels.digiAudio.onBurstsChange,
                     onInvestmentChange: (rows) => handleInvestmentChange("digiaudio", rows)
                   }),
                   ...(medium.name === "mp_digidisplay" && { 
                     feedigidisplay, 
-                    onTotalMediaChange: handleDigiDisplayTotalChange,
-                    onBurstsChange: handleDigiDisplayBurstsChange,
+                    onTotalMediaChange: channels.digiDisplay.onTotalChange,
+                    onBurstsChange: channels.digiDisplay.onBurstsChange,
                     onInvestmentChange: (rows) => handleInvestmentChange("digidisplay", rows)
                   }),
                   ...(medium.name === "mp_digivideo" && { 
                     feedigivideo, 
-                    onTotalMediaChange: handleDigiVideoTotalChange,
-                    onBurstsChange: handleDigiVideoBurstsChange,
+                    onTotalMediaChange: channels.digiVideo.onTotalChange,
+                    onBurstsChange: channels.digiVideo.onBurstsChange,
                     onInvestmentChange: (rows) => handleInvestmentChange("digivideo", rows)
                   }),
                   ...(medium.name === "mp_progaudio" && { 
                     feeprogaudio, 
-                    onTotalMediaChange: handleProgAudioTotalChange,
-                    onBurstsChange: handleProgAudioBurstsChange,
+                    onTotalMediaChange: channels.progAudio.onTotalChange,
+                    onBurstsChange: channels.progAudio.onBurstsChange,
                     onInvestmentChange: (rows) => handleInvestmentChange("progaudio", rows)
                   }),
                   ...(medium.name === "mp_cinema" && {
                   feecinema,
-                  onTotalMediaChange: handleCinemaTotalChange,
-                  onBurstsChange: handleCinemaBurstsChange,
+                  onTotalMediaChange: channels.cinema.onTotalChange,
+                  onBurstsChange: channels.cinema.onBurstsChange,
                   onInvestmentChange: (rows) => handleInvestmentChange("cinema", rows),
                   }),
                   ...(medium.name === "mp_television" && {
                   feeTelevision,
-                  onTotalMediaChange: handleTelevisionTotalChange,
-                  onBurstsChange: handleTelevisionBurstsChange,
+                  onTotalMediaChange: channels.television.onTotalChange,
+                  onBurstsChange: channels.television.onBurstsChange,
                   onInvestmentChange: (rows) => handleInvestmentChange("television", rows),
                   }),
                   ...(medium.name === "mp_radio" && {
                   feeRadio,
-                  onTotalMediaChange: handleRadioTotalChange,
-                  onBurstsChange: handleRadioBurstsChange,
+                  onTotalMediaChange: channels.radio.onTotalChange,
+                  onBurstsChange: channels.radio.onBurstsChange,
                   onInvestmentChange: (rows) => handleInvestmentChange("radio", rows),
                   }),
                   ...(medium.name === "mp_newspaper" && {
                   feeNewspapers,
-                  onTotalMediaChange: handleNewspaperTotalChange,
-                  onBurstsChange: handleNewspaperBurstsChange,
+                  onTotalMediaChange: channels.newspaper.onTotalChange,
+                  onBurstsChange: channels.newspaper.onBurstsChange,
                   onInvestmentChange: (rows) => handleInvestmentChange("newspaper", rows),
                   }),
                   ...(medium.name === "mp_magazines" && {
                   feeMagazines,
-                  onTotalMediaChange: handleMagazinesTotalChange,
-                  onBurstsChange: handleMagazinesBurstsChange,
+                  onTotalMediaChange: channels.magazines.onTotalChange,
+                  onBurstsChange: channels.magazines.onBurstsChange,
                   onInvestmentChange: (rows) => handleInvestmentChange("magazines", rows),
                   }),
                   ...(medium.name === "mp_ooh" && {
                   feeOoh,
-                  onTotalMediaChange: handleOohTotalChange,
-                  onBurstsChange: handleOohBurstsChange,
+                  onTotalMediaChange: channels.ooh.onTotalChange,
+                  onBurstsChange: channels.ooh.onBurstsChange,
                   onInvestmentChange: (rows) => handleInvestmentChange("ooh", rows),
                   }),
                   ...(medium.name === "mp_production" && {
                   feesearch: feeProduction,
-                  onTotalMediaChange: handleProductionTotalChange,
-                  onBurstsChange: handleProductionBurstsChange,
+                  onTotalMediaChange: channels.production.onTotalChange,
+                  onBurstsChange: channels.production.onBurstsChange,
                   onInvestmentChange: (rows) => handleInvestmentChange("production", rows),
                   }),
                   ...(medium.name === "mp_influencers" && {
                   feeinfluencers,
-                  onTotalMediaChange: handleInfluencersTotalChange,
-                  onBurstsChange: handleInfluencersBurstsChange,
+                  onTotalMediaChange: channels.influencers.onTotalChange,
+                  onBurstsChange: channels.influencers.onBurstsChange,
                   onInvestmentChange: (rows) => handleInvestmentChange("influencers", rows),
                   }),                
                   
@@ -7927,11 +5889,11 @@ const handleSaveAll = async (opts?: {
                           <SearchContainer
                             clientId={selectedClientId}
                             feesearch={feesearch || 0}
-                            onTotalMediaChange={handleSearchTotalChange}
-                            onBurstsChange={handleSearchBurstsChange}
+                            onTotalMediaChange={channels.search.onTotalChange}
+                            onBurstsChange={channels.search.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("search", rows)}
-                            onLineItemsChange={handleSearchItemsChange}
-                            onMediaLineItemsChange={handleSearchMediaLineItemsChange}
+                            onLineItemsChange={channels.search.onItemsChange}
+                            onMediaLineItemsChange={channels.search.onMediaLineItemsChange}
                             initialLineItems={emptyLineResume.search}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
@@ -7945,11 +5907,11 @@ const handleSaveAll = async (opts?: {
                         <Suspense fallback={<MediaContainerSuspenseFallback label="Production" />}>
                           <ProductionContainer
                             clientId={selectedClientId}
-                            onTotalMediaChange={handleProductionTotalChange}
-                            onBurstsChange={handleProductionBurstsChange}
+                            onTotalMediaChange={channels.production.onTotalChange}
+                            onBurstsChange={channels.production.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("production", rows)}
-                            onLineItemsChange={handleProductionItemsChange}
-                            onMediaLineItemsChange={handleProductionMediaLineItemsChange}
+                            onLineItemsChange={channels.production.onItemsChange}
+                            onMediaLineItemsChange={channels.production.onMediaLineItemsChange}
                             initialLineItems={emptyLineResume.production}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
@@ -7964,12 +5926,12 @@ const handleSaveAll = async (opts?: {
                           <SocialMediaContainer
                             clientId={selectedClientId}
                             feesocial={feesocial || 0}
-                            onTotalMediaChange={handleSocialMediaTotalChange}
-                            onBurstsChange={handleSocialMediaBurstsChange}
+                            onTotalMediaChange={channels.socialMedia.onTotalChange}
+                            onBurstsChange={channels.socialMedia.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("socialmedia", rows)}
-                            onLineItemsChange={handleSocialMediaItemsChange}
+                            onLineItemsChange={channels.socialMedia.onItemsChange}
                             onSocialMediaLineItemsChange={handleSocialMediaLineItemsStateChange}
-                            onMediaLineItemsChange={handleSocialMediaMediaLineItemsChange}
+                            onMediaLineItemsChange={channels.socialMedia.onMediaLineItemsChange}
                             initialLineItems={emptyLineResume.social}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
@@ -7984,11 +5946,11 @@ const handleSaveAll = async (opts?: {
                           <BVODContainer
                             clientId={selectedClientId}
                             feebvod={feebvod || 0}
-                            onTotalMediaChange={handleBVODTotalChange}
-                            onBurstsChange={handleBVODBurstsChange}
+                            onTotalMediaChange={channels.bvod.onTotalChange}
+                            onBurstsChange={channels.bvod.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("bvod", rows)}
-                            onLineItemsChange={handleBVODItemsChange}
-                            onMediaLineItemsChange={handleBvodMediaLineItemsChange}
+                            onLineItemsChange={channels.bvod.onItemsChange}
+                            onMediaLineItemsChange={channels.bvod.onMediaLineItemsChange}
                             initialLineItems={emptyLineResume.bvod}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
@@ -8003,11 +5965,11 @@ const handleSaveAll = async (opts?: {
                           <IntegrationContainer
                             clientId={selectedClientId}
                             feeintegration={feeintegration || 0}
-                            onTotalMediaChange={handleIntegrationTotalChange}
-                            onBurstsChange={handleIntegrationBurstsChange}
+                            onTotalMediaChange={channels.integration.onTotalChange}
+                            onBurstsChange={channels.integration.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("integration", rows)}
-                            onLineItemsChange={handleIntegrationItemsChange}
-                            onMediaLineItemsChange={handleIntegrationMediaLineItemsChange}
+                            onLineItemsChange={channels.integration.onItemsChange}
+                            onMediaLineItemsChange={channels.integration.onMediaLineItemsChange}
                             initialLineItems={emptyLineResume.integration}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
@@ -8022,11 +5984,11 @@ const handleSaveAll = async (opts?: {
                           <CinemaContainer
                             clientId={selectedClientId}
                             feecinema={feecinema || 0}
-                            onTotalMediaChange={handleCinemaTotalChange}
-                            onBurstsChange={handleCinemaBurstsChange}
+                            onTotalMediaChange={channels.cinema.onTotalChange}
+                            onBurstsChange={channels.cinema.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("cinema", rows)}
-                            onLineItemsChange={handleCinemaItemsChange}
-                            onMediaLineItemsChange={handleCinemaMediaLineItemsChange}
+                            onLineItemsChange={channels.cinema.onItemsChange}
+                            onMediaLineItemsChange={channels.cinema.onMediaLineItemsChange}
                             initialLineItems={emptyLineResume.cinema}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
@@ -8041,11 +6003,11 @@ const handleSaveAll = async (opts?: {
                           <ProgAudioContainer
                             clientId={selectedClientId}
                             feeprogaudio={feeprogaudio || 0}
-                            onTotalMediaChange={handleProgAudioTotalChange}
-                            onBurstsChange={handleProgAudioBurstsChange}
+                            onTotalMediaChange={channels.progAudio.onTotalChange}
+                            onBurstsChange={channels.progAudio.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("progaudio", rows)}
-                            onLineItemsChange={handleProgAudioItemsChange}
-                            onMediaLineItemsChange={handleProgAudioMediaLineItemsChange}
+                            onLineItemsChange={channels.progAudio.onItemsChange}
+                            onMediaLineItemsChange={channels.progAudio.onMediaLineItemsChange}
                             initialLineItems={emptyLineResume.progAudio}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
@@ -8060,11 +6022,11 @@ const handleSaveAll = async (opts?: {
                           <ProgBVODContainer
                             clientId={selectedClientId}
                             feeprogbvod={feeprogbvod || 0}
-                            onTotalMediaChange={handleProgBvodTotalChange}
-                            onBurstsChange={handleProgBvodBurstsChange}
+                            onTotalMediaChange={channels.progBvod.onTotalChange}
+                            onBurstsChange={channels.progBvod.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("progbvod", rows)}
-                            onLineItemsChange={handleProgBvodItemsChange}
-                            onMediaLineItemsChange={handleProgBvodMediaLineItemsChange}
+                            onLineItemsChange={channels.progBvod.onItemsChange}
+                            onMediaLineItemsChange={channels.progBvod.onMediaLineItemsChange}
                             initialLineItems={emptyLineResume.progBvod}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
@@ -8079,11 +6041,11 @@ const handleSaveAll = async (opts?: {
                           <ProgOOHContainer
                             clientId={selectedClientId}
                             feeprogooh={feeprogooh || 0}
-                            onTotalMediaChange={handleProgOohTotalChange}
-                            onBurstsChange={handleProgOohBurstsChange}
+                            onTotalMediaChange={channels.progOoh.onTotalChange}
+                            onBurstsChange={channels.progOoh.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("progooh", rows)}
-                            onLineItemsChange={setProgOohItems}
-                            onMediaLineItemsChange={handleProgOohMediaLineItemsChange}
+                            onLineItemsChange={channels.progOoh.setItems}
+                            onMediaLineItemsChange={channels.progOoh.onMediaLineItemsChange}
                             initialLineItems={emptyLineResume.progOoh}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
@@ -8099,11 +6061,11 @@ const handleSaveAll = async (opts?: {
                         <DigitalAudioContainer
                           clientId={selectedClientId}
                           feedigiaudio={feedigiaudio || 0}
-                          onTotalMediaChange={handleDigiAudioTotalChange}
-                          onBurstsChange={handleDigiAudioBurstsChange}
+                          onTotalMediaChange={channels.digiAudio.onTotalChange}
+                          onBurstsChange={channels.digiAudio.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("digiaudio", rows)}
-                          onLineItemsChange={setDigiAudioItems}
-                          onMediaLineItemsChange={handleDigiAudioMediaLineItemsChange}
+                          onLineItemsChange={channels.digiAudio.setItems}
+                          onMediaLineItemsChange={channels.digiAudio.onMediaLineItemsChange}
                           initialLineItems={emptyLineResume.digiAudio}
                           campaignStartDate={campaignStart}
                           campaignEndDate={campaignEnd}
@@ -8118,11 +6080,11 @@ const handleSaveAll = async (opts?: {
                         <DigitalDisplayContainer
                           clientId={selectedClientId}
                           feedigidisplay={feedigidisplay || 0}
-                          onTotalMediaChange={handleDigiDisplayTotalChange}
-                          onBurstsChange={handleDigiDisplayBurstsChange}
+                          onTotalMediaChange={channels.digiDisplay.onTotalChange}
+                          onBurstsChange={channels.digiDisplay.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("digidisplay", rows)}
-                          onLineItemsChange={setDigiDisplayItems}
-                          onMediaLineItemsChange={handleDigiDisplayMediaLineItemsChange}
+                          onLineItemsChange={channels.digiDisplay.setItems}
+                          onMediaLineItemsChange={channels.digiDisplay.onMediaLineItemsChange}
                           initialLineItems={emptyLineResume.digiDisplay}
                           campaignStartDate={campaignStart}
                           campaignEndDate={campaignEnd}
@@ -8137,11 +6099,11 @@ const handleSaveAll = async (opts?: {
                         <DigitalVideoContainer
                           clientId={selectedClientId}
                           feedigivideo={feedigivideo || 0}
-                          onTotalMediaChange={handleDigiVideoTotalChange}
-                          onBurstsChange={handleDigiVideoBurstsChange}
+                          onTotalMediaChange={channels.digiVideo.onTotalChange}
+                          onBurstsChange={channels.digiVideo.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("digivideo", rows)}
-                          onLineItemsChange={setDigiVideoItems}
-                          onMediaLineItemsChange={handleDigiVideoMediaLineItemsChange}
+                          onLineItemsChange={channels.digiVideo.setItems}
+                          onMediaLineItemsChange={channels.digiVideo.onMediaLineItemsChange}
                           initialLineItems={emptyLineResume.digiVideo}
                           campaignStartDate={campaignStart}
                           campaignEndDate={campaignEnd}
@@ -8156,11 +6118,11 @@ const handleSaveAll = async (opts?: {
                         <ProgDisplayContainer
                           clientId={selectedClientId}
                           feeprogdisplay={feeprogdisplay || 0}
-                          onTotalMediaChange={handleProgDisplayTotalChange}
-                          onBurstsChange={handleProgDisplayBurstsChange}
+                          onTotalMediaChange={channels.progDisplay.onTotalChange}
+                          onBurstsChange={channels.progDisplay.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("progdisplay", rows)}
-                          onLineItemsChange={setProgDisplayItems}
-                          onMediaLineItemsChange={handleProgDisplayMediaLineItemsChange}
+                          onLineItemsChange={channels.progDisplay.setItems}
+                          onMediaLineItemsChange={channels.progDisplay.onMediaLineItemsChange}
                           initialLineItems={emptyLineResume.progDisplay}
                           campaignStartDate={campaignStart}
                           campaignEndDate={campaignEnd}
@@ -8175,11 +6137,11 @@ const handleSaveAll = async (opts?: {
                         <ProgVideoContainer
                           clientId={selectedClientId}
                           feeprogvideo={feeprogvideo || 0}
-                          onTotalMediaChange={handleProgVideoTotalChange}
-                          onBurstsChange={handleProgVideoBurstsChange}
+                          onTotalMediaChange={channels.progVideo.onTotalChange}
+                          onBurstsChange={channels.progVideo.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("progvideo", rows)}
-                          onLineItemsChange={setProgVideoItems}
-                          onMediaLineItemsChange={handleProgVideoMediaLineItemsChange}
+                          onLineItemsChange={channels.progVideo.setItems}
+                          onMediaLineItemsChange={channels.progVideo.onMediaLineItemsChange}
                           initialLineItems={emptyLineResume.progVideo}
                           campaignStartDate={campaignStart}
                           campaignEndDate={campaignEnd}
@@ -8194,11 +6156,11 @@ const handleSaveAll = async (opts?: {
                         <TelevisionContainer
                           clientId={selectedClientId}
                           feetelevision={feeTelevision || 0}
-                          onTotalMediaChange={handleTelevisionTotalChange}
-                          onBurstsChange={handleTelevisionBurstsChange}
+                          onTotalMediaChange={channels.television.onTotalChange}
+                          onBurstsChange={channels.television.onBurstsChange}
                           onInvestmentChange={(rows) => handleInvestmentChange("television", rows)}
-                          onLineItemsChange={setTelevisionItems}
-                          onMediaLineItemsChange={handleTelevisionMediaLineItemsChange}
+                          onLineItemsChange={channels.television.setItems}
+                          onMediaLineItemsChange={channels.television.onMediaLineItemsChange}
                           initialLineItems={emptyLineResume.television}
                           campaignStartDate={campaignStart}
                           campaignEndDate={campaignEnd}
@@ -8213,11 +6175,11 @@ const handleSaveAll = async (opts?: {
                        <RadioContainer
                          clientId={selectedClientId}
                          feeradio={feeRadio || 0}
-                         onTotalMediaChange={handleRadioTotalChange}
-                         onBurstsChange={handleRadioBurstsChange}
+                         onTotalMediaChange={channels.radio.onTotalChange}
+                         onBurstsChange={channels.radio.onBurstsChange}
                          onInvestmentChange={(rows) => handleInvestmentChange("radio", rows)}
-                         onLineItemsChange={setRadioItems}
-                         onMediaLineItemsChange={handleRadioMediaLineItemsChange}
+                         onLineItemsChange={channels.radio.setItems}
+                         onMediaLineItemsChange={channels.radio.onMediaLineItemsChange}
                          campaignStartDate={campaignStart}
                          campaignEndDate={campaignEnd}
                          campaignBudget={watchedCampaignBudget}
@@ -8225,8 +6187,8 @@ const handleSaveAll = async (opts?: {
                          mediaTypes={["radio"]}
                          initialLineItems={
                            emptyLineResume.radio ??
-                           (radioMediaLineItems.length > 0
-                             ? radioMediaLineItems
+                           (channels.radio.mediaLineItems.length > 0
+                             ? channels.radio.mediaLineItems
                              : undefined)
                          }
                        />
@@ -8237,11 +6199,11 @@ const handleSaveAll = async (opts?: {
                           <NewspaperContainer
                             clientId={selectedClientId}
                             feenewspapers={feeNewspapers || 0}
-                            onTotalMediaChange={handleNewspaperTotalChange}
-                            onBurstsChange={handleNewspaperBurstsChange}
+                            onTotalMediaChange={channels.newspaper.onTotalChange}
+                            onBurstsChange={channels.newspaper.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("newspaper", rows)}
-                            onLineItemsChange={setNewspaperItems}
-                            onMediaLineItemsChange={handleNewspaperMediaLineItemsChange}
+                            onLineItemsChange={channels.newspaper.setItems}
+                            onMediaLineItemsChange={channels.newspaper.onMediaLineItemsChange}
                             initialLineItems={emptyLineResume.newspaper}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
@@ -8256,11 +6218,11 @@ const handleSaveAll = async (opts?: {
                           <MagazinesContainer
                             clientId={selectedClientId}
                             feemagazines={feeMagazines || 0}
-                            onTotalMediaChange={handleMagazinesTotalChange}
-                            onBurstsChange={handleMagazinesBurstsChange}
+                            onTotalMediaChange={channels.magazines.onTotalChange}
+                            onBurstsChange={channels.magazines.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("magazines", rows)}
-                            onLineItemsChange={setMagazinesItems}
-                            onMediaLineItemsChange={handleMagazinesMediaLineItemsChange}
+                            onLineItemsChange={channels.magazines.setItems}
+                            onMediaLineItemsChange={channels.magazines.onMediaLineItemsChange}
                             initialLineItems={emptyLineResume.magazines}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
@@ -8275,11 +6237,11 @@ const handleSaveAll = async (opts?: {
                           <OOHContainer
                             clientId={selectedClientId}
                             feeooh={feeOoh || 0}
-                            onTotalMediaChange={handleOohTotalChange}
-                            onBurstsChange={handleOohBurstsChange}
+                            onTotalMediaChange={channels.ooh.onTotalChange}
+                            onBurstsChange={channels.ooh.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("ooh", rows)}
-                            onLineItemsChange={setOohItems}
-                            onMediaLineItemsChange={handleOohMediaLineItemsChange}
+                            onLineItemsChange={channels.ooh.setItems}
+                            onMediaLineItemsChange={channels.ooh.onMediaLineItemsChange}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
                             campaignBudget={watchedCampaignBudget}
@@ -8287,8 +6249,8 @@ const handleSaveAll = async (opts?: {
                             mediaTypes={["ooh"]}
                             initialLineItems={
                               emptyLineResume.ooh ??
-                              (oohMediaLineItems.length > 0
-                                ? oohMediaLineItems
+                              (channels.ooh.mediaLineItems.length > 0
+                                ? channels.ooh.mediaLineItems
                                 : undefined)
                             }
                           />
@@ -8299,11 +6261,11 @@ const handleSaveAll = async (opts?: {
                           <InfluencersContainer
                             clientId={selectedClientId}
                             feeinfluencers={feeinfluencers || 0}
-                            onTotalMediaChange={handleInfluencersTotalChange}
-                            onBurstsChange={handleInfluencersBurstsChange}
+                            onTotalMediaChange={channels.influencers.onTotalChange}
+                            onBurstsChange={channels.influencers.onBurstsChange}
                             onInvestmentChange={(rows) => handleInvestmentChange("influencers", rows)}
-                            onLineItemsChange={setInfluencersItems}
-                            onMediaLineItemsChange={handleInfluencersMediaLineItemsChange}
+                            onLineItemsChange={channels.influencers.setItems}
+                            onMediaLineItemsChange={channels.influencers.onMediaLineItemsChange}
                             initialLineItems={emptyLineResume.influencers}
                             campaignStartDate={campaignStart}
                             campaignEndDate={campaignEnd}
@@ -8319,40 +6281,13 @@ const handleSaveAll = async (opts?: {
               return null;
             })}
             </div>
-            <section id="review-export" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
-              <div className="mb-5 flex flex-col gap-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step 04</p>
-                <h2 className="text-xl font-semibold text-foreground">Review &amp; files</h2>
-                <p className="text-sm text-muted-foreground">Generate draft files or save the campaign once allocations and billing are ready.</p>
-              </div>
-
-              {dateWarning.hasViolation ? (
-                <div className="mb-4 rounded-card border border-pacing-critical bg-pacing-critical-bg p-3 text-sm font-medium text-status-critical-fg">
-                  {dateWarning.offendingCount === 1
-                    ? "1 line item has flight dates outside the campaign window"
-                    : `${dateWarning.offendingCount} line items have flight dates outside the campaign window`}
-                </div>
-              ) : null}
-
-              <CampaignExportsSection
-                variant="inline"
-                mbaNumber={mbaNumber?.trim() ? String(mbaNumber) : "—"}
-                lineItemCount={builderLineItemCount}
-                isBusy={
-                  isDownloading ||
-                  isDownloadingAa ||
-                  isNamingDownloading ||
-                  isLoading ||
-                  isPlanSaving ||
-                  isVersionSaving
-                }
-                className="max-w-full"
-              >
-                <p className="max-w-md text-xs text-muted-foreground">
-                  Use the pinned action bar to save, publish MBA, and download campaign files.
-                </p>
-              </CampaignExportsSection>
-            </section>
+            <PlanReviewStep
+              mode="create"
+              mbaNumber={mbaNumber}
+              lineItemCount={builderLineItemCount}
+              isBusy={isDownloading || isDownloadingAa || isNamingDownloading || isLoading || isPlanSaving || isVersionSaving}
+              dateWarning={dateWarning}
+            />
           </form>
           </Form>
       </PlanWizardShell>
