@@ -239,11 +239,12 @@ export function socialPlatformCode(item: Record<string, unknown>): string {
   for (const [name, code] of SOCIAL_CODES) {
     if (fields.some((f) => f.replace(/\s+/g, "").includes(name))) return code
   }
-  if (fieldTokens(fields).includes("x")) return "tw"
   const facebook = fields.some((f) => f.includes("facebook"))
   const instagram = fields.some((f) => f.includes("instagram"))
   if (instagram && !facebook) return "ig"
   if (facebook && !instagram) return "fb"
+  // After Facebook/Instagram, so "Facebook x Instagram" stays fbig.
+  if (!facebook && fieldTokens(fields).includes("x")) return "tw"
   return "fbig"
 }
 

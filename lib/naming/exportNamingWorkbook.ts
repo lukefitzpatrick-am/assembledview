@@ -493,6 +493,8 @@ function writeChannelSheet(
   ]
   let ioNameValue = ""
   let ioNameRef = ""
+  // Every composed insertion order, so each gets its twelve budget IOs (Q114).
+  const ioByName = new Map<string, string>()
 
   for (const template of templates) {
     sheet.getCell(rowIndex, 1).value = levelHeading(template.level)
@@ -533,13 +535,21 @@ function writeChannelSheet(
     // Master file lists every month's budget IO.
     const months = hasKey("month") ? [...PICKLISTS.months] : [undefined]
 
+    const parentIos: Array<{ value: string; ref: string } | undefined> =
+      hasKey("month") && ioByName.size > 0
+        ? [...ioByName].map(([value, ref]) => ({ value, ref }))
+        : [undefined]
+
     for (const [lineIdx, line] of baseLines.entries()) {
       const platformCode = needsLines ? undefined : codes[lineIdx]
-      const parentCampaign = line?.social_code ? campaignByCode.get(line.social_code) : undefined
-      for (const size of sizes) for (const month of months) {
+      // A social ad set only takes its own platform's campaign, never another's.
+      const parentCampaign = line?.social_code
+        ? (campaignByCode.get(line.social_code) ?? { value: "", ref: "" })
+        : undefined
+      for (const parentIo of parentIos) for (const size of sizes) for (const month of months) {
         const composites = {
-          campaign_name: parentCampaign?.value ?? campaignNameValue,
-          io_name: ioNameValue,
+          campaign_name: parentCampaign ? parentCampaign.value : campaignNameValue,
+          io_name: parentIo?.value ?? ioNameValue,
         }
         const values = seedElementValues(
           template,
@@ -581,8 +591,8 @@ function writeChannelSheet(
           elementCols,
           excelRow,
           compositeRefs: {
-            campaign_name: parentCampaign?.ref || campaignNameRef || undefined,
-            io_name: ioNameRef || undefined,
+            campaign_name: (parentCampaign ? parentCampaign.ref : campaignNameRef) || undefined,
+            io_name: parentIo?.ref || ioNameRef || undefined,
           },
         })
 
@@ -656,6 +666,7 @@ function writeChannelSheet(
         if (template.level === "insertion_order" && attempt.ok) {
           ioNameValue = composed
           ioNameRef = localAbsRef(valueCol, excelRow)
+          if (!ioByName.has(composed)) ioByName.set(composed, ioNameRef)
         }
 
         rowIndex++

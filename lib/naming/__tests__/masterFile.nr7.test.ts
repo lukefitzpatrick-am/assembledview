@@ -37,6 +37,7 @@ test("socialPlatformCode: the master file codes, rd for Reddit, Meta otherwise",
   assert.equal(code("Snapchat"), "sc")
   assert.equal(code("Reddit"), "rd")
   assert.equal(code("Meta"), "fbig")
+  assert.equal(code("Facebook x Instagram"), "fbig")
   assert.equal(code("Meta", "Instagram"), "ig")
   assert.equal(code("Facebook"), "fb")
   assert.equal(code(""), "fbig")
@@ -64,11 +65,16 @@ test("Social tab: one campaign per platform, each ad set under its own platform'
   assert.ok(!strings.some((s) => s.startsWith("fbig-") && s.endsWith("-jayco001sm2")))
 })
 
-test("DV360: twelve monthly budget insertion orders, IO name then the month", async () => {
+test("DV360: twelve monthly budget insertion orders for each IO, IO name then the month", async () => {
   const workbook = await buildNamingWorkbook({
     globals,
     version: 1,
-    lineItems: { progDisplay: [{ line_item_id: "jayco001pd1", publisher: "DV360", targeting: "in_market" }] },
+    lineItems: {
+      progDisplay: [
+        { line_item_id: "jayco001pd1", publisher: "DV360", targeting: "in_market", media_type: "display" },
+        { line_item_id: "jayco001pd2", publisher: "DV360", targeting: "in_market", media_type: "display" },
+      ],
+    },
   })
   const strings = sheetStrings(workbook.getWorksheet("Prog Display")!)
   const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]

@@ -170,9 +170,13 @@ function buildPlatformState(
         baseRow({ ...seedValuesForTemplate(template, globals), platform_code: code }),
       )
     } else if (hasKey("month")) {
-      // Master file: one budget insertion order per month (Q114).
-      levels[template.level] = (PICKLISTS.months ?? []).map((month) =>
-        baseRow({ ...seedValuesForTemplate(template, globals), month }),
+      // Master file: each insertion order gets one budget IO per month (Q114).
+      // media_type is not an element here; it picks the IO name in resolveComposites.
+      const mediaTypes = [...new Set(baseLines.map((l) => l.media_type))]
+      levels[template.level] = (mediaTypes.length > 0 ? mediaTypes : [""]).flatMap((media_type) =>
+        (PICKLISTS.months ?? []).map((month) =>
+          baseRow({ ...seedValuesForTemplate(template, globals), month, ...(media_type ? { media_type } : {}) }),
+        ),
       )
     } else {
       levels[template.level] = [
@@ -306,10 +310,11 @@ export function TraffickingBuilder({ mbaNumber }: TraffickingBuilderProps) {
         try {
           const campaignRows = platformState[platform]?.levels.campaign
           const code = values.platform_code
-          const seed =
-            (code ? campaignRows?.find((r) => !r.excluded && r.values.platform_code === code) : undefined) ??
-            campaignRows?.find((r) => !r.excluded) ??
-            campaignRows?.[0]
+          // A social ad set only ever takes its own platform's campaign; none included withholds the name.
+          const seed = code
+            ? campaignRows?.find((r) => !r.excluded && r.values.platform_code === code)
+            : (campaignRows?.find((r) => !r.excluded) ?? campaignRows?.[0])
+          if (code && !seed) throw new Error("no campaign for this platform")
           const merged: Record<string, string> = { ...(seed?.values ?? {}) }
           for (const el of campaignTpl.elements) {
             if (el.source === "literal" && el.literal) merged[el.key] = el.literal
