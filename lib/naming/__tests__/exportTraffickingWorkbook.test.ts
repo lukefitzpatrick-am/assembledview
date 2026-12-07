@@ -189,6 +189,16 @@ test("buildTraffickingWorkbook: Input + platform + Rules sheets; invalid cell ma
     }
   })
   assert.equal(foundValid, true, "expected a valid composed ad_set name")
+  // D5: the Check column sits after the name and stays empty on a matching row.
+  let checkHeader = false
+  social.eachRow((row) => {
+    if (row.getCell(composedCol + 1).value === "Check") checkHeader = true
+    const last = row.getCell(composedCol).value
+    if (typeof last === "string" && last.includes("jayco001sm1") && last !== INVALID_NAME_CELL) {
+      assert.equal(row.getCell(composedCol + 1).value, null)
+    }
+  })
+  assert.equal(checkHeader, true)
   assert.equal(foundInvalid, true, "expected INVALID marker for broken row")
 
   const rules = workbook.getWorksheet("Rules")!

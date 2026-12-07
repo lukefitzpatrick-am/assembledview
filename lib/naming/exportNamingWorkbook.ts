@@ -647,7 +647,8 @@ function writeChannelSheet(
     rowIndex++ // spacer between levels
   }
 
-  for (let c = 1; c <= 14; c++) {
+  const widest = Math.max(14, ...templates.map((t) => t.elements.length + 3))
+  for (let c = 1; c <= widest; c++) {
     if (!sheet.getColumn(c).width) sheet.getColumn(c).width = 18
   }
   stampAptos(sheet)

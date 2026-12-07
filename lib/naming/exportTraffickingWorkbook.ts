@@ -2,6 +2,7 @@ import type ExcelJS from "exceljs"
 
 import { paintSandHeader, stampAptos } from "@/lib/excel/brandSheet"
 import { composeName } from "./compose"
+import { checkGeneratedName } from "./nameChecks"
 import type { BaseLineRow, NamingPlatform, PlanGlobals } from "./fromPlan"
 import { TEMPLATES } from "./templates"
 import type { NamingTemplate } from "./types"
@@ -193,6 +194,7 @@ function writeInputSheet(
 function writePlatformSheet(
   workbook: ExcelJS.Workbook,
   platform: TraffickingExportPlatform,
+  planMba: string,
 ): void {
   const sheetName = PLATFORM_SHEET_NAMES[platform.platform]
   const sheet = workbook.addWorksheet(sheetName)
@@ -205,7 +207,7 @@ function writePlatformSheet(
     rowIndex++
 
     const keys = template.elements.map((el) => el.key)
-    const headers = [...keys, "Composed name"]
+    const headers = [...keys, "Composed name", "Check"]
     headers.forEach((h, i) => {
       const cell = sheet.getCell(rowIndex, i + 1)
       cell.value = h
@@ -229,13 +231,30 @@ function writePlatformSheet(
         sheet.getCell(rowIndex, i + 1).value = raw
       })
       sheet.getCell(rowIndex, keys.length + 1).value = composed
+      // D5 (Luke, 7 Dec): warn on the row, never block the download.
+      if (attempt.ok) {
+        const warnings = checkGeneratedName({
+          name: attempt.name,
+          platform: platform.platform,
+          level: template.level,
+          isPacingGrain: template.isPacingGrain === true,
+          lineItemId: row.values.line_item_id,
+          planMba,
+        })
+        if (warnings.length > 0) {
+          const cell = sheet.getCell(rowIndex, keys.length + 2)
+          cell.value = warnings.join(" ")
+          cell.font = { bold: true, color: { argb: "FFC00000" } }
+        }
+      }
       rowIndex++
     }
 
     rowIndex++ // blank spacer between levels
   }
 
-  for (let c = 1; c <= 12; c++) {
+  const widest = Math.max(12, ...platform.levels.map((l) => l.template.elements.length + 2))
+  for (let c = 1; c <= widest; c++) {
     if (!sheet.getColumn(c).width) sheet.getColumn(c).width = 18
   }
   stampAptos(sheet)
@@ -290,7 +309,7 @@ export async function buildTraffickingWorkbook(
 
   writeInputSheet(workbook, input.globals, input.inputRows)
   for (const platform of input.platforms) {
-    writePlatformSheet(workbook, platform)
+    writePlatformSheet(workbook, platform, input.globals.mba)
   }
   writeRulesSheet(workbook)
 
