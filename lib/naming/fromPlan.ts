@@ -337,9 +337,9 @@ export function derivePlatformTabs(
   if (active.has("socialMedia")) {
     tabs.push({
       platform: "meta",
-      label: "Meta",
+      label: "Social",
       channelKeys: ["socialMedia"],
-      mappingLabels: ["Social → Meta naming"],
+      mappingLabels: ["Social → Social naming (every platform, one campaign each)"],
     })
   }
 
