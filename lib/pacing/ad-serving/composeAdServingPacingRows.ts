@@ -151,7 +151,7 @@ export function composeAdServingPacingRows(args: {
     let videoCompletes = 0;
     const activeDays = new Set<string>();
     const burstDelivery = args.currentBurstPace
-      ? row.bursts.map(() => ({ impressions: 0, clicks: 0 }))
+      ? row.bursts.map(() => ({ impressions: 0, clicks: 0, views: 0 }))
       : null;
 
     for (const fact of matched) {
@@ -163,6 +163,7 @@ export function composeAdServingPacingRows(args: {
       if (burstDelivery && bi != null) {
         burstDelivery[bi]!.impressions += num(fact.IMPRESSIONS);
         burstDelivery[bi]!.clicks += num(fact.CLICKS);
+        burstDelivery[bi]!.views += num(fact.VIDEO_3S_VIEWS);
       }
       results += num(fact.RESULTS);
       videoCompletes += num(fact.VIDEO_3S_VIEWS);
@@ -185,6 +186,9 @@ export function composeAdServingPacingRows(args: {
     } else if (row.deliverableKind === "clicks" && row.deliverableTarget > 0) {
       row.deliverableActual = clicks;
       row.deliverableProgress = clamp01(clicks / row.deliverableTarget);
+    } else if (row.deliverableKind === "views" && row.deliverableTarget > 0) {
+      row.deliverableActual = videoCompletes;
+      row.deliverableProgress = clamp01(videoCompletes / row.deliverableTarget);
     } else {
       row.deliverableActual = 0;
       row.deliverableProgress = null;

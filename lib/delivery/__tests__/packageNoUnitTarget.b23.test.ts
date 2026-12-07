@@ -39,14 +39,14 @@ describe("bookedDeliverablesFromRow (ad-serving pacing)", () => {
   const row = { buy_type: "package", bursts: packageBursts }
 
   it("off: a package quantity is an impressions target, as before", () => {
-    assert.deepEqual(bookedDeliverablesFromRow(row), { impressions: 3, clicks: 0 })
-    assert.deepEqual(bookedDeliverablesFromRow(row, OFF), { impressions: 3, clicks: 0 })
+    assert.deepEqual(bookedDeliverablesFromRow(row), { impressions: 3, clicks: 0, views: 0 })
+    assert.deepEqual(bookedDeliverablesFromRow(row, OFF), { impressions: 3, clicks: 0, views: 0 })
   })
 
   it("on: a package line has no target; other buy types keep theirs", () => {
-    assert.deepEqual(bookedDeliverablesFromRow(row, ON), { impressions: 0, clicks: 0 })
-    assert.deepEqual(bookedDeliverablesFromRow({ ...row, buy_type: "cpc" }, ON), { impressions: 0, clicks: 3 })
-    assert.deepEqual(bookedDeliverablesFromRow({ ...row, buy_type: "cpm" }, ON), { impressions: 3, clicks: 0 })
+    assert.deepEqual(bookedDeliverablesFromRow(row, ON), { impressions: 0, clicks: 0, views: 0 })
+    assert.deepEqual(bookedDeliverablesFromRow({ ...row, buy_type: "cpc" }, ON), { impressions: 0, clicks: 3, views: 0 })
+    assert.deepEqual(bookedDeliverablesFromRow({ ...row, buy_type: "cpm" }, ON), { impressions: 3, clicks: 0, views: 0 })
   })
 })
 

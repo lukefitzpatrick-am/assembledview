@@ -163,8 +163,8 @@ describe("C-187 composeAdServingPacingRows burstDelivery", () => {
       currentBurstPace: true,
     })
     assert.deepEqual(row!.burstDelivery, [
-      { impressions: 12_000, clicks: 5 },
-      { impressions: 4_000, clicks: 2 },
+      { impressions: 12_000, clicks: 5, views: 0 },
+      { impressions: 4_000, clicks: 2, views: 0 },
     ])
     assert.equal(row!.impressions, 16_700)
 
@@ -176,8 +176,8 @@ describe("C-187 composeAdServingPacingRows burstDelivery", () => {
       currentBurstPace: true,
     })
     assert.deepEqual(early!.burstDelivery, [
-      { impressions: 10_000, clicks: 5 },
-      { impressions: 0, clicks: 0 },
+      { impressions: 10_000, clicks: 5, views: 0 },
+      { impressions: 0, clicks: 0, views: 0 },
     ])
   })
 })

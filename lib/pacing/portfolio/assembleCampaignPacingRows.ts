@@ -939,7 +939,12 @@ export function assembleCampaignPacingRows(input: AssembleCampaignPacingRowsInpu
       deliverable:
         planned > 0 || finite(row.deliverableActual) > 0
           ? {
-              unit: row.deliverableKind === "clicks" ? "clicks" : "impressions",
+              unit:
+                row.deliverableKind === "clicks"
+                  ? "clicks"
+                  : row.deliverableKind === "views"
+                    ? "views"
+                    : "impressions",
               delivered: finite(row.deliverableActual),
               planned,
             }

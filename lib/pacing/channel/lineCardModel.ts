@@ -533,9 +533,14 @@ export function lineCardFromAdServing(
   const start = row.lineItemStartDate
   const end = row.lineItemEndDate
   const timePct = lineTimePct(start, end, asOf)
-  const counted = (counts: { impressions: number; clicks: number }) =>
-    row.deliverableKind === "clicks" ? counts.clicks : counts.impressions
-  const delivered = counted(row)
+  // C-187 (1): a CPV line counts views; impressions stay on the card as a metric.
+  const counted = (counts: { impressions: number; clicks: number; views?: number }) =>
+    row.deliverableKind === "clicks"
+      ? counts.clicks
+      : row.deliverableKind === "views"
+        ? (counts.views ?? 0)
+        : counts.impressions
+  const delivered = counted({ impressions: row.impressions, clicks: row.clicks, views: row.videoCompletes })
   const planned = row.deliverableTarget
   // C-187 (`burstDelivery` set only with `ad_serving_current_burst_pace` on):
   // a multi-burst line paces on its current burst, with that burst's own delivery.
@@ -544,7 +549,7 @@ export function lineCardFromAdServing(
   const paceBurst = paceIndex == null ? null : (row.bursts[paceIndex] ?? null)
   const burst = paceBurst ?? row.currentBurst
   const burstDelivered =
-    paceIndex == null ? delivered : counted(row.burstDelivery?.[paceIndex] ?? { impressions: 0, clicks: 0 })
+    paceIndex == null ? delivered : counted(row.burstDelivery?.[paceIndex] ?? { impressions: 0, clicks: 0, views: 0 })
   // P14: a package line with no unit target has no burst target either.
   const burstTarget = row.noUnitTarget ? null : (burst?.calculatedValue ?? null)
   const burstTimePct = burst ? lineTimePct(burst.startDate, burst.endDate, asOf) : 0

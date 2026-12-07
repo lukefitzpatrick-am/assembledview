@@ -68,9 +68,11 @@ export type AdServingPacingCampaignRow = {
   /** Delivery-based only: "serving" when any CM360 (or B32 partner-file) rows matched; else "no-data". */
   lineItemStatus: AdServingLineItemStatus;
 
-  /** Plan deliverable goals from bursts (impressions for CPM buys, clicks for CPC/CPA/CPL). */
+  /** Plan deliverable goals from bursts (impressions for CPM buys, clicks for CPC/CPA/CPL, views for CPV). */
   plannedImpressions: number;
   plannedClicks: number;
+  /** C-187 (1): booked views on a CPV line, else 0. Omitted on older fixtures. */
+  plannedViews?: number;
 
   impressions: number;
   clicks: number;
@@ -88,7 +90,8 @@ export type AdServingPacingCampaignRow = {
   deliverableProgress: number | null;
   deliverableActual: number;
   deliverableTarget: number;
-  deliverableKind: "impressions" | "clicks" | null;
+  /** C-187 (1): a CPV line paces on views (`videoCompletes`, CM360 or partner `VIDEO_3S_VIEWS`). */
+  deliverableKind: "impressions" | "clicks" | "views" | null;
 
   /** True when the plan budget is gross. Omitted on older fixtures. */
   budgetIncludesFees?: boolean;
@@ -114,5 +117,5 @@ export type AdServingPacingCampaignRow = {
    * `bursts` order. Set only with `ad_serving_current_burst_pace` on; the
    * line card then paces on the current burst. Omitted otherwise.
    */
-  burstDelivery?: Array<{ impressions: number; clicks: number }>;
+  burstDelivery?: Array<{ impressions: number; clicks: number; views?: number }>;
 };

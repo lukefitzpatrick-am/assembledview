@@ -63,6 +63,18 @@ let rows: unknown[] = PLAIN
 /** 37bec7e1 `resolveLiveAdServingPacingCampaignRows` output for PLAIN. */
 const PLAIN_PIN = "6541763e1443ba816cbdd954b89a56a7ec061fdfed0801cb7f2f6259b4ab2218"
 
+/**
+ * C-187 (1) (Luke, 7 Dec 2026): a CPV line now books views. Put those rows back
+ * in the 37bec7e1 shape, so the pin still proves nothing else moved.
+ */
+function asBeforeC187(out: Array<Record<string, unknown>>): unknown[] {
+  return out.map((row) => {
+    const { plannedViews, ...rest } = row
+    if (rest.deliverableKind !== "views") return rest
+    return { ...rest, plannedImpressions: plannedViews, deliverableKind: "impressions" }
+  })
+}
+
 if (supportsMockModule()) {
   await mock.module!("@/lib/pacing/plans/resolveLivePlanLineItems", {
     namedExports: {
@@ -80,7 +92,9 @@ test("B32: lines without a Channel Factory publisher map byte-identical", { skip
     allowedClientSlugs: null,
     packageNoUnitTarget: false,
   })
-  const hash = createHash("sha256").update(JSON.stringify(out)).digest("hex")
+  const hash = createHash("sha256")
+    .update(JSON.stringify(asBeforeC187(out as unknown as Array<Record<string, unknown>>)))
+    .digest("hex")
   assert.equal(hash, PLAIN_PIN)
   for (const row of out) assert.equal("publisher" in row, false, row.lineItemId)
 })

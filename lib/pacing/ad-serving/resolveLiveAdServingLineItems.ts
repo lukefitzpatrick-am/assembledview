@@ -53,7 +53,8 @@ const DIGITAL_TABLES: DigitalTableSpec[] = [
 ];
 
 /**
- * Plan deliverable totals by buy type — mirrors directDigitalAdapterShared.bookedDeliverables.
+ * Plan deliverable totals by buy type — mirrors directDigitalAdapterShared.bookedDeliverables,
+ * except a CPV line books views (C-187 (1), Luke 7 Dec 2026), not impressions.
  * P14: a package line has none when `packageNoUnitTarget` is on.
  */
 export function bookedDeliverablesFromRow(
@@ -62,17 +63,19 @@ export function bookedDeliverablesFromRow(
 ): {
   impressions: number;
   clicks: number;
+  views: number;
 } {
   const buy = String(row.buy_type ?? row.buyType ?? "")
     .trim()
     .toLowerCase();
-  if (packageHasNoUnitTarget(buy, options)) return { impressions: 0, clicks: 0 };
+  if (packageHasNoUnitTarget(buy, options)) return { impressions: 0, clicks: 0, views: 0 };
   const bursts = parseBurstsToNormalised(row.bursts_json ?? row.bursts);
   const total = bursts.reduce((sum, b) => sum + (b.calculatedValue > 0 ? b.calculatedValue : 0), 0);
   if (buy === "cpc" || buy === "cpa" || buy === "cpl") {
-    return { impressions: 0, clicks: total };
+    return { impressions: 0, clicks: total, views: 0 };
   }
-  return { impressions: total, clicks: 0 };
+  if (buy === "cpv") return { impressions: 0, clicks: 0, views: total };
+  return { impressions: total, clicks: 0, views: 0 };
 }
 
 export async function resolveLiveAdServingLineItemInputs(
@@ -121,13 +124,21 @@ function mapDigitalRowToCampaignRow(
   const partnerPublisher = adServingPartnerPublisher(channelFamily, dr.publisher, dr.platform);
 
   const deliverableKind: AdServingPacingCampaignRow["deliverableKind"] =
-    booked.impressions > 0 ? "impressions" : booked.clicks > 0 ? "clicks" : null;
+    booked.impressions > 0
+      ? "impressions"
+      : booked.clicks > 0
+        ? "clicks"
+        : booked.views > 0
+          ? "views"
+          : null;
   const deliverableTarget =
     deliverableKind === "impressions"
       ? booked.impressions
       : deliverableKind === "clicks"
         ? booked.clicks
-        : 0;
+        : deliverableKind === "views"
+          ? booked.views
+          : 0;
 
   return {
     mbaNumber: master.mba_number,
@@ -167,6 +178,7 @@ function mapDigitalRowToCampaignRow(
 
     plannedImpressions: booked.impressions,
     plannedClicks: booked.clicks,
+    plannedViews: booked.views,
 
     impressions: 0,
     clicks: 0,
