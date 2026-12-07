@@ -21,6 +21,8 @@ const calls: Array<{ fn: string; args: unknown[] }> = []
 let mode = "ok"
 /** Only createAttachment refuses (after the file is in Blob). */
 let createMode = "ok"
+/** C-242: false makes the notifications run lock look held by another run. */
+let lockFree = true
 const blobs = { put: [] as string[], del: [] as string[] }
 
 const ATT = { id: 4, task_id: 7, kind: "blob", name: "a.pdf", url: null, host: null, size_bytes: 3, content_type: "application/pdf", uploaded_by_email: "luke@x.au", created_at: "t", can_delete: true }
@@ -37,6 +39,14 @@ function plain<T>(value: T): T {
 }
 
 if (supportsMockModule()) {
+  await mock.module!("@/lib/cron/codexNotificationsRunLock", {
+    namedExports: {
+      codexNotificationsRunLock: () => ({
+        runExclusive: async <T>(fn: () => Promise<T>) =>
+          lockFree ? { acquired: true as const, value: await fn() } : { acquired: false as const },
+      }),
+    },
+  })
   await mock.module!("@/lib/auth0", { namedExports: { auth0: { getSession: async () => session } } })
   await mock.module!("@/lib/rbac", { namedExports: { getUserRoles: (u: { roles?: string[] }) => u.roles ?? [] } })
   await mock.module!("@/lib/auth/getCurrentUser", { namedExports: { getCurrentUser: async () => null } })
@@ -442,5 +452,12 @@ test("cron: secret required; off or wrong hour skipped; the Melbourne 08:00 run 
   const failed = await withSwitches({}, () => run("2026-06-15T22:30:00Z"))
   assert.equal(failed.status, 500)
   mode = "ok"
+  // C-242: a run while another holds the lock sends nothing.
+  lockFree = false
+  calls.length = 0
+  const held = await withSwitches({}, () => run("2026-06-15T22:30:00Z"))
+  assert.equal(((await held.json()) as { reason: string }).reason, "already_running")
+  assert.equal(calls.length, 0)
+  lockFree = true
   delete process.env.CRON_SECRET
 })

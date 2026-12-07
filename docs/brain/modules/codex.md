@@ -188,7 +188,7 @@ Routes under `app/api/codex/`:
 | GET | `/api/codex/notifications` | `listBell` (`?limit=` 1 to 100): items, `unread`, `email_digest` (B41, `codex_notifications`) |
 | POST | `/api/codex/notifications/read` | `markNotificationsRead` (`{ ids }` 1 to 200 of your own, or `{ all: true }`) (B41) |
 | PUT | `/api/codex/notifications/prefs` | `setEmailDigest` (`{ email_digest }`) (B41) |
-| GET, POST | `/api/cron/codex-notifications` | `runDailyNotifications` (`generateDueReminders` then `runDigest`, which carries them): `CRON_SECRET`; skipped with `codex_notifications` off, or outside the Melbourne 08:00 hour (B41) |
+| GET, POST | `/api/cron/codex-notifications` | `runDailyNotifications` (`generateDueReminders` then `runDigest`, which carries them): `CRON_SECRET`; skipped with `codex_notifications` off, or outside the Melbourne 08:00 hour (B41); one run at a time (`codexNotificationsRunLock`, transaction-scoped advisory lock), a run that finds it held returns `already_running` and sends nothing (C-242) |
 | GET | `/api/codex/workload` | `loadWorkload` (`?weeks=`; behind `codex_projects`) (B42) |
 | GET | `/api/codex/search` | `searchCodex` (`lib/codex/searchRepo.ts`): `?q=` (2 to 100 characters) `&limit=` (default 8, max 25 per group). Behind `codex_search` (404 before auth when off) |
 | GET, POST | `/api/codex/templates` | `listTemplates`, `createTemplate` |

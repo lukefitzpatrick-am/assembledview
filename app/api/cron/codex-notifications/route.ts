@@ -9,6 +9,7 @@ import { buildCodexDigestHtml } from "@/lib/codex/notificationsEmail"
 import { runDailyNotifications } from "@/lib/codex/notificationsRepo"
 import { runMondayBriefs } from "@/lib/codex/mondayBrief"
 import { logJob } from "@/lib/log"
+import { codexNotificationsRunLock } from "@/lib/cron/codexNotificationsRunLock"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
@@ -41,22 +42,28 @@ export async function GET(request: Request) {
     if (!isMelbourneCronHour("/api/cron/codex-notifications", now)) return NextResponse.json({ status: "skipped", reason: "not_melbourne_0800_hour" })
     const appBaseUrl = process.env.APP_BASE_URL ?? ""
     const asOf = getMelbourneTodayISO(now)
-    // A brief failure never stops the reminders and digest below.
-    let briefs: Awaited<ReturnType<typeof runMondayBriefs>> | { error: string } | null = null
-    if (await isFeatureOn("codex_routines")) {
-      try {
-        briefs = await runMondayBriefs(now)
-      } catch (err) {
-        console.error("[codex-notifications] briefs failed", err)
-        briefs = { error: err instanceof Error ? err.message : String(err) }
+    // C-242: a manual run at the same time as the cron would send a second digest (and write the briefs twice).
+    const run = await codexNotificationsRunLock().runExclusive(async () => {
+      // A brief failure never stops the reminders and digest below.
+      let briefs: Awaited<ReturnType<typeof runMondayBriefs>> | { error: string } | null = null
+      if (await isFeatureOn("codex_routines")) {
+        try {
+          briefs = await runMondayBriefs(now)
+        } catch (err) {
+          console.error("[codex-notifications] briefs failed", err)
+          briefs = { error: err instanceof Error ? err.message : String(err) }
+        }
       }
-    }
-    // Reminders then the digest, in one store call, so today's reminders are in today's email.
-    const { reminders, digest } = await runDailyNotifications(
-      now,
-      ({ to, subject, html }) => sendHtmlEmail({ to, subject, html }),
-      (d) => buildCodexDigestHtml(d, { appBaseUrl, asOf })
-    )
+      // Reminders then the digest, in one store call, so today's reminders are in today's email.
+      const { reminders, digest } = await runDailyNotifications(
+        now,
+        ({ to, subject, html }) => sendHtmlEmail({ to, subject, html }),
+        (d) => buildCodexDigestHtml(d, { appBaseUrl, asOf })
+      )
+      return { reminders, digest, briefs }
+    })
+    if (!run.acquired) return NextResponse.json({ status: "skipped", reason: "already_running" })
+    const { reminders, digest, briefs } = run.value
     const body = { status: "ok", reminders, digest, ...(briefs ? { briefs } : {}) }
     logJob(JSON.stringify({ event: "codex_notifications", ...body }))
     return NextResponse.json(body)
