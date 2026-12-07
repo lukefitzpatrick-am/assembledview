@@ -65,7 +65,8 @@ export const PICKLISTS: Record<string, readonly string[]> = {
     "30s",
     "6s",
   ],
-  meta_platforms: ["fbig", "fb", "ig"],
+  // Platform codes from the team's naming master file (Social sheet); fb and ig are AV's own.
+  meta_platforms: ["fbig", "fb", "ig", "pi", "tt", "li", "tw", "sc"],
   fy_quarters: FY_QUARTERS,
   meta_objectives: [
     "awareness",
