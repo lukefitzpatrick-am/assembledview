@@ -261,6 +261,7 @@ function seedElementValues(
   line: ChannelDetailRow | null,
   sizeOverride?: string,
   composites?: { campaign_name?: string; io_name?: string },
+  picks?: { platform_code?: string; month?: string },
 ): Record<string, string> {
   const values: Record<string, string> = {}
   for (const el of template.elements) {
@@ -271,6 +272,10 @@ function seedElementValues(
     if (el.source === "picklist") {
       if (el.key === "size" && sizeOverride !== undefined) {
         values[el.key] = sizeOverride
+      } else if (el.key === "platform_code" && picks?.platform_code) {
+        values[el.key] = picks.platform_code
+      } else if (el.key === "month" && picks?.month) {
+        values[el.key] = picks.month
       } else if (el.key === "geo" && line?.geo_token) {
         values[el.key] = line.geo_token
       } else {
@@ -481,6 +486,11 @@ function writeChannelSheet(
 
   let campaignNameValue = ""
   let campaignNameRef = ""
+  // Social: one campaign per platform code on the plan (master file, Q110).
+  const campaignByCode = new Map<string, { value: string; ref: string }>()
+  const socialCodes = [
+    ...new Set(detailRows.map((r) => r.social_code).filter((c): c is string => !!c)),
+  ]
   let ioNameValue = ""
   let ioNameRef = ""
 
@@ -510,19 +520,25 @@ function writeChannelSheet(
     rowIndex++
 
     const needsLines = levelNeedsLineItemSeed(template)
+    const hasKey = (key: string) => template.elements.some((el) => el.key === key)
+    const codes = hasKey("platform_code") && socialCodes.length > 0 ? socialCodes : [undefined]
     const baseLines: Array<ChannelDetailRow | null> = needsLines
       ? detailRows.length > 0
         ? detailRows
         : []
-      : [null]
+      : codes.map(() => null)
 
     const expandSizes = templateHasIabSize(template)
     const sizes = expandSizes ? [...PICKLISTS.iab_sizes] : [undefined]
+    // Master file lists every month's budget IO.
+    const months = hasKey("month") ? [...PICKLISTS.months] : [undefined]
 
-    for (const line of baseLines) {
-      for (const size of sizes) {
+    for (const [lineIdx, line] of baseLines.entries()) {
+      const platformCode = needsLines ? undefined : codes[lineIdx]
+      const parentCampaign = line?.social_code ? campaignByCode.get(line.social_code) : undefined
+      for (const size of sizes) for (const month of months) {
         const composites = {
-          campaign_name: campaignNameValue,
+          campaign_name: parentCampaign?.value ?? campaignNameValue,
           io_name: ioNameValue,
         }
         const values = seedElementValues(
@@ -531,6 +547,7 @@ function writeChannelSheet(
           line,
           size,
           composites,
+          { platform_code: platformCode, month },
         )
         const attempt = tryComposeName(template, values)
         const needsInputKeys = !attempt.ok
@@ -564,7 +581,7 @@ function writeChannelSheet(
           elementCols,
           excelRow,
           compositeRefs: {
-            campaign_name: campaignNameRef || undefined,
+            campaign_name: parentCampaign?.ref || campaignNameRef || undefined,
             io_name: ioNameRef || undefined,
           },
         })
@@ -634,6 +651,7 @@ function writeChannelSheet(
         if (template.level === "campaign" && attempt.ok) {
           campaignNameValue = composed
           campaignNameRef = localAbsRef(valueCol, excelRow)
+          if (platformCode) campaignByCode.set(platformCode, { value: composed, ref: campaignNameRef })
         }
         if (template.level === "insertion_order" && attempt.ok) {
           ioNameValue = composed

@@ -128,7 +128,6 @@ test("cm360 round-trips", () => {
       brand: "jayco",
       campaign: "jayco001",
       publisher: "nine",
-      targeting: "retargeting",
       creative_name: "hero_static",
       size: "300x250",
     },
@@ -205,6 +204,12 @@ test("dv360 round-trips", () => {
     { io_name: ioName, token: "v1" },
     "dv360/ad",
   )
+  // Master file: IO name then the month (pumpkin IO, "-jan").
+  assertRoundTrip(
+    mustGet("dv360", "budget_insertion_order"),
+    { io_name: ioName, month: "apr" },
+    "dv360/budget_insertion_order",
+  )
 })
 
 test("youtube round-trips", () => {
@@ -234,6 +239,20 @@ test("youtube round-trips", () => {
       custom: "skippable",
     },
     "youtube/insertion_order with custom",
+  )
+
+  assertRoundTrip(
+    mustGet("youtube", "budget_insertion_order"),
+    {
+      io_name: composeName(io, { brand: "jayco", campaign: "jayco001", media_type: "video" }),
+      month: "dec",
+    },
+    "youtube/budget_insertion_order",
+  )
+  assertRoundTrip(
+    mustGet("youtube", "ad_group"),
+    { brand: "jayco", campaign: "jayco001", media_type: "video", targeting: "in_market", custom: "orange" },
+    "youtube/ad_group",
   )
 
   const li = mustGet("youtube", "line_item")
@@ -350,13 +369,13 @@ test("meta round-trips", () => {
   const ad = mustGet("meta", "ad")
   assertRoundTrip(
     ad,
-    { creative_name: "hero_static", format: "static" },
-    "meta/ad without custom",
+    { ad_type: "video", content: "test", date: "12042023" },
+    "meta/ad (master file example)",
   )
   assertRoundTrip(
     ad,
-    { creative_name: "hero_video", format: "reel", custom: "ugc" },
-    "meta/ad with custom",
+    { ad_type: "instant_experience", content: "summer_sale", date: "01122026" },
+    "meta/ad multi-word ad type",
   )
 })
 
@@ -414,8 +433,11 @@ test("every template has at least one round-trip coverage", () => {
       "dv360/insertion_order",
       "dv360/line_item",
       "dv360/ad",
+      "dv360/budget_insertion_order",
       "youtube/campaign",
       "youtube/insertion_order",
+      "youtube/budget_insertion_order",
+      "youtube/ad_group",
       "youtube/line_item",
       "youtube/ad",
       "meta/campaign",
@@ -487,7 +509,7 @@ test("optional handling: compose+parse with and without each optional", () => {
         else if (el.key === "timing") base[el.key] = "fy26q1"
         else if (el.key === "objective") base[el.key] = "traffic"
         else if (el.key === "geo") base[el.key] = "nsw"
-        else if (el.key === "format") base[el.key] = "static"
+        else if (el.key === "format" || el.key === "ad_type") base[el.key] = "video"
         else if (el.key === "campaign_name" || el.key === "io_name") {
           // Build a minimal composite from sibling campaign/io template
           if (t.platform === "meta") {

@@ -144,15 +144,36 @@ function buildPlatformState(
   const templates = templatesForPlatform(tab.platform)
   const baseLines = baseRowsForPlatform(tab.platform, lineItems, tab)
   const levels: LevelRowsState = {}
+  const socialCodes = [
+    ...new Set(baseLines.map((l) => l.social_code).filter((c): c is string => !!c)),
+  ]
+  const baseRow = (values: Record<string, string>): NamingGridRow => ({
+    id: newRowId(),
+    isBase: true,
+    excluded: false,
+    values,
+  })
 
   for (const template of templates) {
+    const hasKey = (key: string) => template.elements.some((el) => el.key === key)
     if (levelNeedsLineItemSeed(template) && baseLines.length > 0) {
-      levels[template.level] = baseLines.map((line) => ({
-        id: newRowId(),
-        isBase: true,
-        excluded: false,
-        values: seedValuesForTemplate(template, globals, line),
-      }))
+      levels[template.level] = baseLines.map((line) =>
+        baseRow({
+          ...seedValuesForTemplate(template, globals, line),
+          // Not an element of the ad set: picks the line's own platform campaign (Q110).
+          ...(line.social_code ? { platform_code: line.social_code } : {}),
+        }),
+      )
+    } else if (hasKey("platform_code") && socialCodes.length > 0) {
+      // One campaign row per social platform on the plan (master file, Q110).
+      levels[template.level] = socialCodes.map((code) =>
+        baseRow({ ...seedValuesForTemplate(template, globals), platform_code: code }),
+      )
+    } else if (hasKey("month")) {
+      // Master file: one budget insertion order per month (Q114).
+      levels[template.level] = (PICKLISTS.months ?? []).map((month) =>
+        baseRow({ ...seedValuesForTemplate(template, globals), month }),
+      )
     } else {
       levels[template.level] = [
         {
@@ -284,7 +305,11 @@ export function TraffickingBuilder({ mbaNumber }: TraffickingBuilderProps) {
       if (campaignTpl) {
         try {
           const campaignRows = platformState[platform]?.levels.campaign
-          const seed = campaignRows?.find((r) => !r.excluded) ?? campaignRows?.[0]
+          const code = values.platform_code
+          const seed =
+            (code ? campaignRows?.find((r) => !r.excluded && r.values.platform_code === code) : undefined) ??
+            campaignRows?.find((r) => !r.excluded) ??
+            campaignRows?.[0]
           const merged: Record<string, string> = { ...(seed?.values ?? {}) }
           for (const el of campaignTpl.elements) {
             if (el.source === "literal" && el.literal) merged[el.key] = el.literal

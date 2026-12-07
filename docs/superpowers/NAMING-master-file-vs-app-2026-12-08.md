@@ -1,6 +1,6 @@
 # Naming master file vs the app
 
-Status: waiting on Luke, questions 110 to 117. Platform codes (below) are built.
+Status: built as NR7. Luke said yes to all recommended (8 Dec, Q110-117).
 
 The team's manual file, "Digital Naming Conventions - MASTER FILE.xlsx", is the file planners use today.
 Luke confirmed (8 Dec) that the app's naming should follow it so people can use the app instead.
@@ -40,8 +40,15 @@ lists where they still differ. Confidence in the reading of the file: 95% (formu
 
 - The Social campaign's platform code list now has the file's codes: fbig, fb, ig, pi, tt, li, tw, sc.
 
-## Held
+## Luke's answers (8 Dec, all as recommended), built in NR7
 
-- Separate TikTok, Reddit, Pinterest and LinkedIn tabs (D5 step 3 as first planned) are held: the file
-  puts every social platform on one sheet with a code (Q110). The held work is a diff in the project folder,
-  `naming-review/WIP-NR7-separate-social-tabs-HELD.diff`.
+- 110 one Social tab, one campaign per platform code, the code filled in from the line.
+- 111 Reddit is rd.
+- 112 no creative name in CM360 package/placement or DV360/YouTube IO names (app unchanged).
+- 113 CM360 ad: brand-campaign-publisher-creative-size (targeting dropped).
+- 114 DV360 and YouTube budget insertion orders (IO name-month, all twelve months) and a YouTube ad group level.
+- 115 CM360 campaign stays lower case (app unchanged).
+- 116 Social ad: ad type-content-date.
+- 117 objectives: the file's list plus sales; ad types: the file's list plus story and reel.
+
+Separate per-platform social tabs were dropped (the held diff is superseded).

@@ -50,6 +50,8 @@ export type BaseLineRow = {
   line_item_id: string
   buy_type: string
   targeting: string
+  /** Social lines only: the platform code that starts their campaign name. */
+  social_code?: string
 }
 
 const MONTHS = [
@@ -219,6 +221,32 @@ export function looksLikeNative(item: Record<string, unknown>): boolean {
   return fieldTokens(fields).some((t) => t === "native")
 }
 
+const SOCIAL_CODES: ReadonlyArray<readonly [string, string]> = [
+  ["tiktok", "tt"],
+  ["pinterest", "pi"],
+  ["linkedin", "li"],
+  ["twitter", "tw"],
+  ["snapchat", "sc"],
+  ["reddit", "rd"],
+]
+
+/**
+ * Platform code for a social line (master file Social sheet; rd is AV's own, Q111),
+ * read from its publisher/platform/site/network. Anything else is Meta.
+ */
+export function socialPlatformCode(item: Record<string, unknown>): string {
+  const fields = namingFieldValues(item)
+  for (const [name, code] of SOCIAL_CODES) {
+    if (fields.some((f) => f.replace(/\s+/g, "").includes(name))) return code
+  }
+  if (fieldTokens(fields).includes("x")) return "tw"
+  const facebook = fields.some((f) => f.includes("facebook"))
+  const instagram = fields.some((f) => f.includes("instagram"))
+  if (instagram && !facebook) return "ig"
+  if (facebook && !instagram) return "fb"
+  return "fbig"
+}
+
 function activeChannelKeys(lineItems: Record<string, unknown[]> | null | undefined): string[] {
   if (!lineItems) return []
   return Object.entries(lineItems)
@@ -250,6 +278,7 @@ function flattenChannelRows(
         line_item_id,
         buy_type: resolveBuyType(item),
         targeting: resolveTargeting(item),
+        ...(channelKey === "socialMedia" ? { social_code: socialPlatformCode(item) } : {}),
       })
     }
   }

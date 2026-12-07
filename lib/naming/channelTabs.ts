@@ -4,6 +4,7 @@ import {
   containerKeyForChannel,
   looksLikeNative,
   looksLikeYoutube,
+  socialPlatformCode,
   type ChannelKey,
 } from "./fromPlan"
 
@@ -37,6 +38,8 @@ export type ChannelDetailRow = {
   geo_token: string
   creative_name: string
   size?: string
+  /** Social lines only: the platform code that starts their campaign name. */
+  social_code?: string
 }
 
 export type TokenOverrides = Record<
@@ -254,6 +257,7 @@ function buildDetailRow(opts: {
     geo_token,
     creative_name: resolveCreativeName(item),
     size,
+    ...(channelKey === "socialMedia" ? { social_code: socialPlatformCode(item) } : {}),
   }
 }
 

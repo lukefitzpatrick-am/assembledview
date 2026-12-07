@@ -66,16 +66,19 @@ export const PICKLISTS: Record<string, readonly string[]> = {
     "6s",
   ],
   // Platform codes from the team's naming master file (Social sheet); fb and ig are AV's own.
-  meta_platforms: ["fbig", "fb", "ig", "pi", "tt", "li", "tw", "sc"],
+  // rd is AV's own for Reddit (Luke, Q111).
+  meta_platforms: ["fbig", "fb", "ig", "pi", "tt", "li", "tw", "sc", "rd"],
   fy_quarters: FY_QUARTERS,
+  // Master file objectives plus Meta's sales (Luke, Q117).
   meta_objectives: [
     "awareness",
+    "video_views",
     "traffic",
     "engagement",
     "leads",
     "conversions",
+    "app_install",
     "sales",
-    "app_promotion",
   ],
   geo: [
     "au",
@@ -90,7 +93,18 @@ export const PICKLISTS: Record<string, readonly string[]> = {
     "metro",
     "regional",
   ],
-  meta_formats: ["static", "video", "carousel", "story", "reel"],
+  // Master file ad types plus story and reel (Luke, Q117).
+  meta_formats: [
+    "image",
+    "video",
+    "collection",
+    "carousel",
+    "instant_experience",
+    "lead_gen",
+    "story",
+    "reel",
+  ],
+  months: ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"],
 }
 
 export const TEMPLATES: NamingTemplate[] = [
@@ -139,7 +153,6 @@ export const TEMPLATES: NamingTemplate[] = [
       plan("brand"),
       plan("campaign"),
       plan("publisher"),
-      plan("targeting"),
       plan("creative_name"),
       pick("size", "iab_sizes"),
     ],
@@ -163,6 +176,13 @@ export const TEMPLATES: NamingTemplate[] = [
     "dv360",
     "insertion_order",
     [plan("brand"), plan("campaign"), plan("media_type"), free("custom", { optional: true })],
+    { scope: "all programmatic channels" },
+  ),
+  // Master file monthly budget insertion orders (Luke, Q114).
+  tpl(
+    "dv360",
+    "budget_insertion_order",
+    [plan("io_name"), pick("month", "months")],
     { scope: "all programmatic channels" },
   ),
   tpl(
@@ -204,6 +224,7 @@ export const TEMPLATES: NamingTemplate[] = [
     plan("media_type"),
     free("custom", { optional: true }),
   ]),
+  tpl("youtube", "budget_insertion_order", [plan("io_name"), pick("month", "months")]),
   // DEFAULT(Q5): single custom, matching dv360
   tpl(
     "youtube",
@@ -218,6 +239,14 @@ export const TEMPLATES: NamingTemplate[] = [
     ],
     { isPacingGrain: true },
   ),
+  // Master file ad group (Luke, Q114): the line item name without the line id.
+  tpl("youtube", "ad_group", [
+    plan("brand"),
+    plan("campaign"),
+    plan("media_type"),
+    plan("targeting"),
+    free("custom", { optional: true }),
+  ]),
   tpl("youtube", "ad", [plan("io_name"), free("token")]),
 
   // --- meta ---
@@ -241,12 +270,8 @@ export const TEMPLATES: NamingTemplate[] = [
     ],
     { isPacingGrain: true },
   ),
-  // DEFAULT(Q6)
-  tpl("meta", "ad", [
-    plan("creative_name"),
-    pick("format", "meta_formats"),
-    free("custom", { optional: true }),
-  ]),
+  // Master file ad name: ad type, content, date (Luke, Q116).
+  tpl("meta", "ad", [pick("ad_type", "meta_formats"), free("content"), free("date")]),
 
   // --- search ---
   tpl("search", "campaign", [
