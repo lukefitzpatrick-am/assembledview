@@ -137,7 +137,7 @@ export function measurePickerState(
     return {
       allowed: false as const,
       reason:
-        "Agency revenue measures need client / month / FY only — not publisher, channel, or billingAgency (retainer is client-level).",
+        "Agency revenue measures need client / month / FY / billing agency — not publisher or channel (retainer is client-level).",
     }
   })()
 
@@ -180,7 +180,7 @@ export function dimPickerState(
       return {
         disabled: true,
         disabledReason:
-          "Agency revenue measures need client / month / FY only — retainer is client-level and is not prorated.",
+          "Agency revenue measures need client / month / FY / billing agency — retainer is client-level and is not prorated.",
       }
     }
   }

@@ -124,12 +124,25 @@ describe("normalizeInvestmentCutRequest agency gates", () => {
     assert.equal(q.error, "AGENCY_ECONOMICS_HISTORIC_FY_BLOCKED")
   })
 
-  it("returns AGENCY_REVENUE_GRAIN_UNSUPPORTED for billingAgency", () => {
+  it("accepts billingAgency with revenue (C-28 (3), Luke 7 Dec 2026)", () => {
     const q = normalizeInvestmentCutRequest(
       {
         fy: 2026,
         basis: "billing",
         dimensions: ["client", "billingAgency"],
+        measures: ["revenue_cents"],
+      },
+      today
+    )
+    assert.ok(!("error" in q))
+  })
+
+  it("still refuses publisher with revenue", () => {
+    const q = normalizeInvestmentCutRequest(
+      {
+        fy: 2026,
+        basis: "billing",
+        dimensions: ["publisher"],
         measures: ["revenue_cents"],
       },
       today

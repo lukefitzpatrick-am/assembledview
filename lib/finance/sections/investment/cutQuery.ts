@@ -247,11 +247,13 @@ function dimSelectSql(dim: InvestmentCutDim): { select: string; groupAlias: stri
   const publisherExpr = lineDimOrCampaignLevelSql(
     `COALESCE(${PUBLISHER_IDENTITY_SQL.trim()}, '${UNMATCHED_PUBLISHER}')`
   )
-  const billingAgencyExpr = lineDimOrCampaignLevelSql(`
+  // C-28 (3) (Luke, 7 Dec 2026): a row with no line detail has no publisher and
+  // is Assembled Media, as the billingAgency filter already reads it.
+  const billingAgencyExpr = `
 CASE
   WHEN LOWER(BTRIM(COALESCE(p.billingagency, ''))) = '${BILLING_AGENCY_AA}' THEN 'AA'
   ELSE 'AM'
-END`.trim())
+END`.trim()
 
   switch (dim) {
     case "client":

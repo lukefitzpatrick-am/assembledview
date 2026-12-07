@@ -87,7 +87,8 @@ function dimValue(fact: InvestmentCutFact, dim: InvestmentCutDim): string | numb
     case "fy":
       return fact.fy
     case "billingAgency":
-      return serviceLine ? CAMPAIGN_LEVEL_NO_LINE_DETAIL : billingAgencyOf(fact)
+      // C-28 (3): no line detail is Assembled Media, as the filter reads it (SQL twin).
+      return billingAgencyOf(fact)
     default:
       return null
   }

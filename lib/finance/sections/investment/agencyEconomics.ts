@@ -38,8 +38,16 @@ export type AgencyEconomicsMeasure = (typeof AGENCY_ECONOMICS_MEASURES)[number]
 
 const AGENCY_SET = new Set<string>(AGENCY_ECONOMICS_MEASURES)
 
-/** Dims that can carry client-level forecast revenue without prorating. */
-export const AGENCY_REVENUE_DIMS = ["client", "month", "fy"] as const
+/**
+ * Dims that can carry client-level forecast revenue without prorating.
+ * C-28 (3) (Luke, 7 Dec 2026): billingAgency too. A line's fee goes to its
+ * publisher's agency; a retainer, and a fee with no line detail, go to
+ * Assembled Media (`AGENCY_FOR_CLIENT_LEVEL_REVENUE`).
+ */
+export const AGENCY_REVENUE_DIMS = ["client", "month", "fy", "billingAgency"] as const
+
+/** C-28 (3): the billing agency that carries retainer and no-line-detail revenue. */
+export const AGENCY_FOR_CLIENT_LEVEL_REVENUE = "AM" as const
 
 export function isAgencyEconomicsMeasure(m: string): m is AgencyEconomicsMeasure {
   return AGENCY_SET.has(m)
@@ -97,7 +105,7 @@ export function validateAgencyEconomicsFy(input: {
   }
 }
 
-/** Retainer/SOW/revenue/margin only on client/month/fy dims — never prorate across publisher/channel. */
+/** Retainer/SOW/revenue/margin only on client/month/fy/billingAgency dims — never prorate across publisher/channel. */
 export function validateAgencyRevenueGrain(input: {
   dimensions: readonly InvestmentCutDim[]
   measures: readonly InvestmentCutMeasure[]
@@ -117,7 +125,7 @@ export function validateAgencyRevenueGrain(input: {
     code: "AGENCY_REVENUE_GRAIN_UNSUPPORTED",
     error: "AGENCY_REVENUE_GRAIN_UNSUPPORTED",
     message:
-      "Retainer/SOW/revenue/margin are client-level (forecast mapping) — not available by publisher, channel, or billingAgency. Use client / month / FY only.",
+      "Retainer/SOW/revenue/margin are client-level (forecast mapping) — not available by publisher or channel. Use client / month / FY / billing agency.",
     blockedDimensions: blocked,
   }
 }

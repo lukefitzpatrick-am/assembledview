@@ -7,6 +7,7 @@
 import { sql } from "drizzle-orm"
 import { getDb } from "@/db"
 import {
+  AGENCY_FOR_CLIENT_LEVEL_REVENUE,
   composeAgencyRevenueCents,
   INCLUDE_ADSERVING_IN_AGENCY_REVENUE,
   marginPct,
@@ -86,7 +87,8 @@ export type AgencyEconomicsMeta = {
 export async function attachAgencyEconomicsMeasures(
   q: InvestmentCutNormalized,
   rows: InvestmentCutRow[],
-  totals: Partial<Record<string, number>>
+  totals: Partial<Record<string, number>>,
+  loadRetainers: typeof loadRetainerCentsByClientName = loadRetainerCentsByClientName
 ): Promise<{
   rows: InvestmentCutRow[]
   totals: Partial<Record<string, number>>
@@ -102,9 +104,13 @@ export async function attachAgencyEconomicsMeasures(
   const wantsMargin = q.measures.includes("margin_pct")
   const hasMonth = q.dimensions.includes("month")
   const hasClient = q.dimensions.includes("client")
+  // C-28 (3): split by billing agency, a retainer sits on the Assembled Media row only.
+  const hasAgency = q.dimensions.includes("billingAgency")
+  const carriesRetainer = (row: InvestmentCutRow) =>
+    !hasAgency || row.dims.billingAgency === AGENCY_FOR_CLIENT_LEVEL_REVENUE
 
   const retainerByClient = wantsRetainer || wantsRevenue || wantsMargin
-    ? await loadRetainerCentsByClientName(q.from, q.to)
+    ? await loadRetainers(q.from, q.to)
     : new Map()
 
   let totalRetainer = 0
@@ -120,7 +126,7 @@ export async function attachAgencyEconomicsMeasures(
     const retainerInfo = clientName ? retainerByClient.get(clientName) : undefined
 
     let retainer = 0
-    if (hasClient && retainerInfo) {
+    if (hasClient && retainerInfo && carriesRetainer(row)) {
       retainer = hasMonth ? retainerInfo.monthlyCents : retainerInfo.rangeCents
     }
     // SOW/PRIP — forecast placeholder (always 0)
@@ -152,7 +158,9 @@ export async function attachAgencyEconomicsMeasures(
   // Clients with retainer but no booked cut row (still show revenue)
   if (hasClient && !hasMonth && (wantsRetainer || wantsRevenue || wantsMargin)) {
     const seen = new Set(
-      merged.map((r) => normalizeClientName(String(r.dims.client ?? "")))
+      merged
+        .filter(carriesRetainer)
+        .map((r) => normalizeClientName(String(r.dims.client ?? "")))
     )
     for (const [key, info] of retainerByClient) {
       if (seen.has(key)) continue
@@ -171,7 +179,12 @@ export async function attachAgencyEconomicsMeasures(
       if (wantsRevenue) measures.revenue_cents = revenue
       if (q.measures.includes("fee_cents")) measures.fee_cents = 0
       if (q.measures.includes("billable_cents") || wantsMargin) measures.billable_cents = 0
-      merged.push({ dims: { client: info.displayName }, measures })
+      merged.push({
+        dims: hasAgency
+          ? { client: info.displayName, billingAgency: AGENCY_FOR_CLIENT_LEVEL_REVENUE }
+          : { client: info.displayName },
+        measures,
+      })
     }
   }
 

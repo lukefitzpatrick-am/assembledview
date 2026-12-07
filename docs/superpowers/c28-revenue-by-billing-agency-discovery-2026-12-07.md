@@ -1,6 +1,6 @@
 # C-28 (3) — Agency revenue split by billing agency
 
-Status: discovery, waiting on Luke (Q120, Q121)
+Status: built (Luke answered Q120 and Q121 as recommended, 7 Dec 2026)
 Date: 2026-12-07
 Scope: read-only. No app code changed.
 Brain: `docs/brain/KNOWN-ISSUES.md` C-28; `lib/finance/sections/investment/agencyEconomics.ts`, `measureCatalog.ts`, `cutGrain.ts`, `cutQuery.ts`; `lib/finance/billingAgency.ts`.
