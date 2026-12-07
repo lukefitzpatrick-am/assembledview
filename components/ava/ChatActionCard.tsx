@@ -35,7 +35,9 @@ export function ChatActionCard({
           </pre>
           {Object.keys(proposal.summary.links).length ? (
             <p className="break-all text-xs text-muted-foreground">
-              Links: {Object.entries(proposal.summary.links).map(([k, v]) => `${k} ${v}`).join(" · ")}
+              Links: {Object.entries(proposal.summary.links)
+                .map(([k, v]) => `${k} ${v}${proposal.summary.replaces?.includes(k) ? " (replaces the current one)" : ""}`)
+                .join(" · ")}
             </p>
           ) : null}
         </>

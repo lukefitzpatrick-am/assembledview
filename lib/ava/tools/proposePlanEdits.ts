@@ -101,8 +101,8 @@ export const proposePlanEditsTool: AvaTool = {
     const mba = pathname ? EDIT_ROUTE.exec(pathname)?.[1] : undefined
     if (mba) {
       try {
-        const { invoiced: months } = await loadBilledMonthsBase(getDb(), { mbaNumber: decodeURIComponent(mba) })
-        invoiced = new Set(months.map((m) => m.month.slice(0, 7)))
+        const { invoiced: months, lockedMonths } = await loadBilledMonthsBase(getDb(), { mbaNumber: decodeURIComponent(mba) })
+        invoiced = new Set([...months.map((m) => m.month), ...lockedMonths].map((m) => m.slice(0, 7)))
       } catch {
         return { content: "I couldn't check which months are invoiced on this plan, so I can't propose edits. Try again shortly.", isError: true }
       }

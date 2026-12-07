@@ -39,7 +39,9 @@ export function signProposal<D>(
   if (!key) return null
   const payload: ProposalPayload<D> = { v: 1, ...input, ask: input.ask?.slice(0, MAX_ASK_LENGTH) ?? null, iat: now.getTime(), exp: now.getTime() + PROPOSAL_TTL_MS }
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url")
-  return `${PREFIX}.${body}.${mac(body, key)}`
+  const token = `${PREFIX}.${body}.${mac(body, key)}`
+  // A token verify would refuse is never handed out (a long brain in multi-byte text).
+  return token.length > MAX_TOKEN_LENGTH ? null : token
 }
 
 export type VerifiedProposal<D> = { ok: true; payload: ProposalPayload<D>; hash: string } | { ok: false; reason: "invalid" | "expired" | "not_yours" }

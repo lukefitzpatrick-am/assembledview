@@ -660,7 +660,12 @@ export function ChatWidget({
           ? { planOutline: data.planOutline as AvaPlanOutline, actionState: "open" as const }
           : {}),
         ...(bridgeWritesAllowed && data?.planEdits && Array.isArray(data.planEdits.changes) && data.planEdits.changes.length
-          ? { planEdits: data.planEdits as AvaPlanEdits, lineItemsRoute: sentRoute, actionState: "open" as const }
+          ? {
+              // The card's 30 minutes run on this browser's clock, from when it arrived.
+              planEdits: { ...(data.planEdits as AvaPlanEdits), createdAt: Date.now() },
+              lineItemsRoute: sentRoute,
+              actionState: "open" as const,
+            }
           : {}),
         ...(bridgeWritesAllowed && parsedReply.lineItemsLoad?.items?.length
           ? { lineItemsLoad: parsedReply.lineItemsLoad, lineItemsRoute: sentRoute, actionState: "open" as const }

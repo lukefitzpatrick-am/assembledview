@@ -114,7 +114,7 @@ export type AvaActionProposal =
   | {
       /** Q82: a client brain; the card shows the full text, even in a chat a brain read locked. */
       action: "client_brain_save";
-      summary: { clientName: string; brain: string; links: Record<string, string> };
+      summary: { clientName: string; brain: string; links: Record<string, string>; replaces?: string[] };
       token: string;
     };
 

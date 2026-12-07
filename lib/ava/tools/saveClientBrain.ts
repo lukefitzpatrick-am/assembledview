@@ -89,17 +89,21 @@ export const saveClientBrainTool: AvaTool = {
     const linksArg = asRecord(args.links)
     const links: Partial<Record<ClientLinkField, string>> = {}
     const skipped: ClientLinkField[] = []
+    const replaces: ClientLinkField[] = []
     for (const field of CLIENT_LINK_FIELDS) {
       const next = linkValue(linksArg[field])
       if (!next) continue
       const current = linkValue(existing[field])
       if (current && current !== next && !overwriteLinks) skipped.push(field)
-      else links[field] = next
+      else {
+        links[field] = next
+        if (current && current !== next) replaces.push(field)
+      }
     }
     const data: ClientBrainProposal = { clientId, clientName: getClientDisplayName(existing), brain, links, overwriteLinks }
     const token = signProposal({ action: "client_brain_save", sub: context.userSub, email: me, ask: context.lastUserMessage ?? null, data })
-    if (!token) return { content: "Brain saves aren't set up on this deployment (no signing key).", isError: true }
-    context.capturedActionProposal = { action: "client_brain_save", summary: { clientName: data.clientName, brain, links }, token }
+    if (!token) return { content: "I can't put this brain on a card: either brain saves aren't set up here (no signing key) or it is too long for one save. Shorten it and try again.", isError: true }
+    context.capturedActionProposal = { action: "client_brain_save", summary: { clientName: data.clientName, brain, links, replaces }, token }
     return {
       content: jsonContent({
         proposed: { client: data.clientName, characters: brain.length, links: Object.keys(links), skipped_links: skipped },

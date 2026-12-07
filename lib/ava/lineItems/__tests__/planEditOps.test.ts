@@ -112,3 +112,21 @@ test("plan edits: compact, merge and fingerprint round trip on form rows", () =>
   assert.equal((bursts[1].startDate as Date).getMonth(), 5)
   assert.equal(merged.line_item_id, "abc")
 })
+
+test("plan edits review fixes: extension capped, unreadable lines left out, untouched budgets kept as typed", () => {
+  const far = applyPlanEditOps(lines(), [{ type: "set_line_end", channel: "socialMedia", line: 1, end: "2299-12-31" }])
+  assert.equal(far.changes.length, 0)
+  assert.match(far.refusals[0], /at most 24 months/)
+
+  const rows = [
+    { bursts: [{ startDate: new Date(2026, 4, 1), endDate: null, budget: "100" }] },
+    { bursts: [{ startDate: new Date(2026, 4, 1), endDate: new Date(2026, 4, 31), budget: "-5" }] },
+    { bursts: [{ startDate: new Date(2026, 4, 1), endDate: new Date(2026, 4, 31), budget: "3333.3333" }] },
+  ]
+  const compact = compactPlanLines("search", rows)
+  assert.deepEqual(compact.map((l) => l.n), [3])
+  const { changes } = applyPlanEditOps(compact, [{ type: "set_line_end", channel: "search", line: 3, end: "2026-06-30" }])
+  const merged = mergePlanEditLine(rows[2], compact[0], changes[0].after).bursts as Record<string, unknown>[]
+  assert.equal(merged[0].budget, "3333.3333")
+  assert.equal(merged[1].budget, "3333.33")
+})

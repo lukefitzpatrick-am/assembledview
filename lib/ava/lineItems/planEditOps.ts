@@ -101,6 +101,8 @@ function monthsOf(start: string, end: string): string[] {
   return out
 }
 
+const MAX_EXTEND_MONTHS = 24
+
 const lineName = (l: PlanEditLine) => `${PLAN_EDIT_CHANNELS[l.channel].label} line ${l.n}${l.label ? ` (${l.label})` : ""}`
 
 /**
@@ -131,7 +133,7 @@ export function applyPlanEditOps(
   const invoiced = (months: string[]) => {
     const hit = months.find((m) => invoicedMonths.has(m))
     return hit
-      ? `${monthName(hit)} is already invoiced on this plan, so Ava won't change it. You can edit it by hand; publish then asks you to keep or credit it.`
+      ? `${monthName(hit)} is already invoiced or closed on this plan, so Ava won't change it. You can edit it by hand; publish then asks you to keep or credit it.`
       : null
   }
 
@@ -191,6 +193,9 @@ export function applyPlanEditOps(
           const wholeMonth = last.start.endsWith("-01") && last.end === monthEnd(last.end.slice(0, 7)) && last.start.slice(0, 7) === last.end.slice(0, 7)
           if (!wholeMonth) return `${lineName(l)} doesn't end on a whole-month burst, so Ava can't tell what each added month should cost. Add those bursts by hand.`
           if (op.end !== monthEnd(op.end.slice(0, 7))) return "Ava extends a line by whole months, so the new end must be the last day of a month."
+          if (monthsOf(last.end, op.end).length > MAX_EXTEND_MONTHS + 1) {
+            return `Ava extends a line by at most ${MAX_EXTEND_MONTHS} months at a time.`
+          }
           const added: PlanEditBurst[] = []
           for (let ym = nextMonth(last.end.slice(0, 7)); ym <= op.end.slice(0, 7); ym = nextMonth(ym)) {
             added.push({ start: `${ym}-01`, end: monthEnd(ym), cents: last.cents, src: last.src })
@@ -273,25 +278,22 @@ const parseDollars = (v: unknown) => {
 
 /** The page side: a channel's form rows as compact lines (client only: dates are read as local days). */
 export function compactPlanLines(channel: PlanEditChannel, rows: readonly Record<string, unknown>[]): PlanEditLine[] {
-  return rows.map((row, i) => {
+  return rows.flatMap((row, i) => {
     const bursts = Array.isArray(row.bursts) ? (row.bursts as Record<string, unknown>[]) : []
     const label = DESCRIPTOR_KEYS.map((k) => row[k])
       .filter((v): v is string => typeof v === "string" && v.trim() !== "")
       .slice(0, 3)
       .join(", ")
       .slice(0, 120)
-    return {
-      channel,
-      n: i + 1,
-      label,
-      buyType: String(row.buy_type ?? row.buyType ?? ""),
-      rate: String(bursts[0]?.buyAmount ?? ""),
-      bursts: bursts.flatMap((b, src) => {
-        const start = b.startDate ? formatBurstDateLocal(b.startDate as Date | string) : ""
-        const end = b.endDate ? formatBurstDateLocal(b.endDate as Date | string) : ""
-        return isYmd(start) && isYmd(end) ? [{ start, end, cents: toCents(parseDollars(b.budget)), src }] : []
-      }),
-    }
+    const compact = bursts.map((b, src) => ({
+      start: b.startDate ? formatBurstDateLocal(b.startDate as Date | string) : "",
+      end: b.endDate ? formatBurstDateLocal(b.endDate as Date | string) : "",
+      cents: toCents(parseDollars(b.budget)),
+      src,
+    }))
+    // A line with a burst Ava can't read whole (no dates, a negative budget) is left out, so Apply never drops that burst.
+    if (compact.some((b) => !isYmd(b.start) || !isYmd(b.end) || !isCents(b.cents))) return []
+    return [{ channel, n: i + 1, label, buyType: String(row.buy_type ?? row.buyType ?? ""), rate: String(bursts[0]?.buyAmount ?? ""), bursts: compact }]
   })
 }
 
@@ -299,13 +301,19 @@ export function compactPlanLines(channel: PlanEditChannel, rows: readonly Record
 export function mergePlanEditLine(row: Record<string, unknown>, before: PlanEditLine, after: PlanEditLine): Record<string, unknown> {
   const old = Array.isArray(row.bursts) ? (row.bursts as Record<string, unknown>[]) : []
   const rateChanged = after.rate !== before.rate
+  const used = new Set<number>()
   const bursts = after.bursts.map((b) => {
+    // The first burst with a src is that form burst; later ones (an extension) are copies.
+    const own = b.src != null && !used.has(b.src) ? old[b.src] : undefined
+    if (b.src != null) used.add(b.src)
     const base = (b.src != null ? old[b.src] : undefined) ?? old[old.length - 1] ?? {}
+    // An untouched budget keeps the person's own figure (the grid can hold more than cents).
+    const same = own != null && toCents(parseDollars(own.budget)) === b.cents
     return {
       ...base,
       startDate: parseBurstDateLocal(b.start),
       endDate: parseBurstDateLocal(b.end),
-      budget: String(fromCents(b.cents)),
+      budget: same ? own.budget : String(fromCents(b.cents)),
       ...(rateChanged ? { buyAmount: after.rate } : {}),
     }
   })
