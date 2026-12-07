@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation"
 import { ArrowLeft, ClipboardCopy, Download, Loader2, RotateCcw } from "lucide-react"
 
 import { BestPracticeRail } from "@/components/trafficking/BestPracticeRail"
+import { PlanUnmatchedDeliveryPanel } from "@/components/trafficking/PlanUnmatchedDeliveryPanel"
 import {
   NamingLevelGrid,
   type NamingGridRow,
@@ -788,6 +789,7 @@ export function TraffickingBuilder({ mbaNumber }: TraffickingBuilderProps) {
           </>
         }
       />
+      <PlanUnmatchedDeliveryPanel mbaNumber={mbaNumber} />
 
       {tabs.length === 0 ? (
         <div className="rounded-card border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground shadow-e1">

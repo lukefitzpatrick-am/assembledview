@@ -136,7 +136,7 @@ Fan-out from line items lives in `lib/kpi/`. `campaign_kpi.line_item_id` is the 
 
 ## 6. Trafficking & creative
 
-Naming/trafficking builder generates platform names from plan lines (`lib/naming/`). Creative assets are a Postgres row (`creative_asset`) plus a Vercel Blob file; previews, frames, live mockups and ad copy hang off `/api/creative-assets/*`.
+Naming/trafficking builder generates platform names from plan lines (`lib/naming/`). The trafficking page also lists the plan's delivery that landed on no line (D5, `PlanUnmatchedDeliveryPanel`, `/api/mediaplans/mba/[mba]/unmatched-delivery`). Creative assets are a Postgres row (`creative_asset`) plus a Vercel Blob file; previews, frames, live mockups and ad copy hang off `/api/creative-assets/*`.
 
 → `modules/trafficking-creative.md`
 
