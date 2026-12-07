@@ -27,7 +27,7 @@ export const avaActionLog = pgTable(
   (table) => [
     check(
       "ava_action_log_action_check",
-      sql`${table.action} IN ('codex_task_create', 'm365_mail_draft', 'plan_draft', 'billing_revision')`,
+      sql`${table.action} IN ('codex_task_create', 'm365_mail_draft', 'plan_draft', 'billing_revision', 'client_brain_save')`,
     ),
     check(
       "ava_action_log_status_check",

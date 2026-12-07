@@ -42,7 +42,7 @@ BEGIN
     error                     text,
     created_at                timestamptz NOT NULL DEFAULT now(),
     updated_at                timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT ava_action_log_action_check CHECK (action IN ('codex_task_create', 'm365_mail_draft', 'plan_draft', 'billing_revision')),
+    CONSTRAINT ava_action_log_action_check CHECK (action IN ('codex_task_create', 'm365_mail_draft', 'plan_draft', 'billing_revision', 'client_brain_save')),
     CONSTRAINT ava_action_log_status_check CHECK (status IN ('proposed', 'awaiting_second', 'applying', 'applied', 'failed', 'refused')),
     CONSTRAINT ava_action_log_ask_check CHECK (ask IS NULL OR length(ask) <= 4000),
     CONSTRAINT ava_action_log_second_check CHECK (second_confirmed_by_email IS NULL OR second_confirmed_by_email <> confirmed_by_email),
