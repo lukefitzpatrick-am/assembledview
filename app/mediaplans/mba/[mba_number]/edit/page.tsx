@@ -82,6 +82,7 @@ import { toast } from "@/components/ui/use-toast"
 import { useConfirm } from "@/hooks/use-confirm"
 import { overBudgetQuestion } from "@/app/mediaplans/_form/overBudgetQuestion"
 import { usePlanChannels } from "@/app/mediaplans/_form/usePlanChannels"
+import { usePlanEditBridge } from "@/app/mediaplans/_form/planEdits"
 import { PlanVersionChanges } from "@/app/mediaplans/_form/PlanVersionChanges"
 import {
   applyPrebillMeta,
@@ -8277,6 +8278,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     [channels.radio.mediaLineItems, channels.ooh.mediaLineItems],
   )
 
+  // Q85: Ava's edit card. Apply sets the loaded line state the container hydrates from (a new array re-hydrates).
+  const planEdits = usePlanEditBridge({
+    channels,
+    isOn: (key) => Boolean(form.getValues(PLAN_CHANNEL_FORM_FLAG[key])),
+    hydrate: (key, rows) =>
+      ({
+        search: setSearchLineItems,
+        socialMedia: setSocialMediaLineItems,
+        progDisplay: setProgDisplayLineItems,
+        progVideo: setProgVideoLineItems,
+        progBvod: setProgBvodLineItems,
+        progAudio: setProgAudioLineItems,
+        progOoh: setProgOohLineItems,
+        digiDisplay: setDigiDisplayLineItems,
+        digiVideo: setDigiVideoLineItems,
+        digiAudio: setDigiAudioLineItems,
+        bvod: setBvodLineItems,
+      })[key](rows),
+  })
+
   useEffect(() => {
     setAssistantContext({
       pageContext: getPageContext(),
@@ -8284,12 +8305,16 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         ...AVA_DOM_ACTIONS,
         setLineItems: handleSetLineItems,
         getLineItems: handleGetLineItems,
+        getPlanLines: planEdits.getPlanLines,
+        applyPlanEdits: planEdits.applyPlanEdits,
       },
     })
   }, [
     getPageContext,
     handleSetLineItems,
     handleGetLineItems,
+    planEdits.getPlanLines,
+    planEdits.applyPlanEdits,
   ])
 
   useEffect(() => {

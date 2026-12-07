@@ -20,7 +20,7 @@ import {
 import { avaToolTag, taintsConversation, type AvaToolTagLookup } from "./tools/toolAccess";
 import { frameCaptureToolOutput } from "./taintRules";
 import type AvaTool from "./tools/types";
-import type { AvaActionProposal, AvaPlanOutline, AvaToolContext } from "./tools/types";
+import type { AvaActionProposal, AvaPlanEdits, AvaPlanOutline, AvaToolContext } from "./tools/types";
 import type { PageContext } from "@/lib/ava/types";
 import type { ChatFileAttachment, ChatInterviewQuestion, FormPatch } from "@/lib/ava/types";
 import type { CapturedLineItemsLoad } from "@/lib/ava/autopopulate/types";
@@ -97,6 +97,8 @@ export type AvaAgentResult = {
   actionProposal: AvaActionProposal | null;
   /** R7 outline card (create page). */
   planOutline: AvaPlanOutline | null;
+  /** Q85 edit card (create and edit pages). */
+  planEdits: AvaPlanEdits | null;
   /** Preview tokens for the widget to send back with the next message (security L10). */
   previewTokens: AvaToolContext["capturedPreviewTokens"] | null;
   toolCalls: Array<{ name: string; input: unknown; resultPreview: string }>;
@@ -257,6 +259,7 @@ function finishTurn(
       : null,
     actionProposal: context.capturedActionProposal ?? null,
     planOutline: context.capturedPlanOutline ?? null,
+    planEdits: context.capturedPlanEdits ?? null,
     previewTokens: context.capturedPreviewTokens ?? null,
     toolCalls,
     ingestStageMissing: context.ingestStageMissing === true,

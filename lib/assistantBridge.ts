@@ -1,5 +1,6 @@
 import type { PageContext } from "@/lib/ava/types"
-import type { AvaPlanOutline } from "@/lib/ava/tools/types"
+import type { AvaPlanEdits, AvaPlanOutline } from "@/lib/ava/tools/types"
+import type { PlanEditLine } from "@/lib/ava/lineItems/planEditOps"
 
 type AssistantActionHandlers = {
   /**
@@ -56,6 +57,10 @@ type AssistantActionHandlers = {
   }) => Promise<{ items: Record<string, unknown>[] }> | { items: Record<string, unknown>[] }
   /** R7: Fill form on AVA's outline card (create page only). Saves nothing. */
   applyPlanOutline?: (outline: AvaPlanOutline) => Promise<string> | string
+  /** Q85: the plan's digital lines, compact, for propose_plan_edits (create and edit pages). */
+  getPlanLines?: () => PlanEditLine[]
+  /** Q85: Apply on Ava's edit card. Changes the form's lines; saves nothing. */
+  applyPlanEdits?: (edits: AvaPlanEdits) => Promise<string> | string
 }
 
 export type AssistantContext = {

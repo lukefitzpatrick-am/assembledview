@@ -662,6 +662,18 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "ava_plan_edits",
+    label: "Ava: edit a plan's lines from an instruction",
+    description:
+      "On a plan's create and edit pages, Ava turns a plain instruction (\"push social out to the end of August\", \"make March search $12k\", \"move $2k from search to social in May\", \"set social to CPM at $8.50\") into an edit card with each month before and after. It edits digital lines only (search, social, programmatic, digital display, video, audio and BVOD): a month's budget, a move between months or lines, a line's end by whole months, a burst's dates, the buy type and a rate you give. Nothing changes until you press Apply; the form then works out fees and deliverables and you press Save. Months already invoiced are refused (edit those by hand). Never in a chat that read captured text. Off: Ava can't edit plan lines.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: false,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "ava_taint_record",
     label: "Ava: server taint record",
     description:

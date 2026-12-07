@@ -37,7 +37,9 @@ import { ChatThinkingIndicator } from "@/components/ava/ChatThinkingIndicator"
 import { ChatActionCard, type ChatActionState } from "@/components/ava/ChatActionCard"
 import { PlanOutlineCard } from "@/components/ava/PlanOutlineCard"
 import { LineLoadCard } from "@/components/ava/LineLoadCard"
-import type { AvaActionProposal, AvaPlanOutline } from "@/lib/ava/tools/types"
+import { PlanEditCard } from "@/components/ava/PlanEditCard"
+import type { AvaActionProposal, AvaPlanEdits, AvaPlanOutline } from "@/lib/ava/tools/types"
+import type { PlanEditLine } from "@/lib/ava/lineItems/planEditOps"
 import { ChatUserMessage } from "@/components/ava/ChatUserMessage"
 import { ChatQuestionCard, type ChatQuestionCardState } from "@/components/ChatQuestionCard"
 import {
@@ -159,6 +161,8 @@ type ChatUiMessage = {
   /** C-504: lines for the form, loaded only on the person's press, on the page they were made for. */
   lineItemsLoad?: CapturedLineItemsLoad
   lineItemsRoute?: string
+  /** Q85: Ava's plan line edits; Apply changes the form on the page they were made for. Never sent back. */
+  planEdits?: AvaPlanEdits
 }
 
 const TURN_SEPARATOR_GAP_MS = 10 * 60 * 1000
@@ -554,6 +558,7 @@ export function ChatWidget({
         typeof getPageContext === "function" ? await getPageContext() : pageContext
 
       const currentLineItems = await collectCurrentLineItemsFromBridge()
+      const planLines = collectPlanLinesFromBridge()
 
       // The chat was reset (route left /tasks) while the page context loaded: send nothing.
       if (conversationIdRef.current !== sentConversationId) return
@@ -585,6 +590,7 @@ export function ChatWidget({
             }
           : {}),
         ...(currentLineItems ? { currentLineItems } : {}),
+        ...(planLines ? { planLines } : {}),
       }
 
       const stop = new AbortController()
@@ -652,6 +658,9 @@ export function ChatWidget({
           : {}),
         ...(bridgeWritesAllowed && data?.planOutline && Array.isArray(data.planOutline.lines)
           ? { planOutline: data.planOutline as AvaPlanOutline, actionState: "open" as const }
+          : {}),
+        ...(bridgeWritesAllowed && data?.planEdits && Array.isArray(data.planEdits.changes) && data.planEdits.changes.length
+          ? { planEdits: data.planEdits as AvaPlanEdits, lineItemsRoute: sentRoute, actionState: "open" as const }
           : {}),
         ...(bridgeWritesAllowed && parsedReply.lineItemsLoad?.items?.length
           ? { lineItemsLoad: parsedReply.lineItemsLoad, lineItemsRoute: sentRoute, actionState: "open" as const }
@@ -766,6 +775,34 @@ export function ChatWidget({
     } finally {
       fillingRef.current = false
     }
+  }
+
+  // Q85: the person's Apply press changes the form's lines on the page the card was made for. Nothing is saved.
+  function applyPlanEditsFromCard(messageIdx: number) {
+    const msg = messages[messageIdx]
+    const edits = msg?.planEdits
+    if (!edits || msg.actionState !== "open" || fillingRef.current) return
+    const here = routePath || (typeof window !== "undefined" ? window.location.pathname : undefined)
+    const apply = getAssistantContext()?.actions?.applyPlanEdits
+    if ((msg.lineItemsRoute && msg.lineItemsRoute !== here) || typeof apply !== "function") {
+      appendAssistantNote("These edits were made for another page. Go back to that plan to apply them, or ask me again here.")
+      return
+    }
+    fillingRef.current = true
+    setActionState(messageIdx, "working")
+    Promise.resolve()
+      .then(() => apply(edits))
+      .then((note) => {
+        setActionState(messageIdx, "done")
+        appendAssistantNote(note)
+      })
+      .catch((error: unknown) => {
+        setActionState(messageIdx, "open")
+        appendAssistantNote(`I couldn't apply the edits: ${error instanceof Error ? error.message : "unknown error"}`)
+      })
+      .finally(() => {
+        fillingRef.current = false
+      })
   }
 
   // R4: the person's Create press is the confirm; the app writes and logs it.
@@ -1119,6 +1156,13 @@ export function ChatWidget({
                             onFill={() => void fillFromOutline(idx)}
                             onDismiss={() => setActionState(idx, "dismissed")}
                           />
+                        ) : msg.planEdits && msg.actionState ? (
+                          <PlanEditCard
+                            edits={msg.planEdits}
+                            state={msg.actionState}
+                            onApply={() => applyPlanEditsFromCard(idx)}
+                            onDismiss={() => setActionState(idx, "dismissed")}
+                          />
                         ) : msg.lineItemsLoad && msg.actionState ? (
                           <LineLoadCard
                             load={msg.lineItemsLoad}
@@ -1366,6 +1410,18 @@ function isLineItemsLoad(value: unknown): value is CapturedLineItemsLoad {
   if (v.channel !== "radio" && v.channel !== "ooh") return false
   if (!Array.isArray(v.items)) return false
   return true
+}
+
+/** Q85: the plan's digital lines for propose_plan_edits (create and edit pages only). */
+function collectPlanLinesFromBridge(): PlanEditLine[] | null {
+  const getPlanLines = getAssistantContext()?.actions?.getPlanLines
+  if (typeof getPlanLines !== "function") return null
+  try {
+    const lines = getPlanLines()
+    return Array.isArray(lines) && lines.length > 0 ? lines : null
+  } catch {
+    return null
+  }
 }
 
 async function collectCurrentLineItemsFromBridge(): Promise<{

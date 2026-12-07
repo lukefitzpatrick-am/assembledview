@@ -77,6 +77,10 @@ export type AvaToolContext = {
   capturedActionProposal?: AvaActionProposal | null;
   /** Side-channel: R7 plan outline for the chat card (create page; never model-facing). */
   capturedPlanOutline?: AvaPlanOutline | null;
+  /** Q85: the plan's digital lines as the page sent them (bridge getPlanLines; never trusted beyond their shape). */
+  planLines?: import("../lineItems/planEditOps").PlanEditLine[] | null;
+  /** Side-channel: Q85 edit card; the person's Apply press changes the form (never model-facing). */
+  capturedPlanEdits?: AvaPlanEdits | null;
   /** Preview tokens the widget sent back from the previous turn (previewToken.ts); an apply needs one. */
   previewTokens?: Partial<Record<import("./previewToken").AvaPreviewKind, string>>;
   /** Side-channel: preview tokens issued this run, for the next request (never model-facing). */
@@ -85,6 +89,14 @@ export type AvaToolContext = {
 
 /** R7: the outline card. The person's Fill form press sets the create form; nothing is saved. */
 export type AvaPlanOutline = import("../planOutline").PlanOutline & { clientId: number };
+
+/** Q85: the edit card. Apply refuses after 30 minutes or when a channel's lines changed (fingerprints). */
+export type AvaPlanEdits = {
+  createdAt: number;
+  fingerprints: Record<string, string>;
+  changes: import("../lineItems/planEditOps").PlanEditChange[];
+  refusals: string[];
+};
 
 /** An AVA proposal the person confirms in the chat card (R4). The token is signed by the app. */
 export type AvaActionProposal =

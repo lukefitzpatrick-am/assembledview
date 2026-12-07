@@ -1,0 +1,90 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { planEditRows } from "../../../../app/mediaplans/_form/planEdits.js"
+import { compactPlanLines, planEditFingerprint } from "../../lineItems/planEditOps.js"
+import { avaToolDefinitionsForPage, type AvaToolFlags } from "../pageToolOffer.js"
+import { proposePlanEditsTool } from "../proposePlanEdits.js"
+import { isReadTool } from "../toolAccess.js"
+import type { AvaToolContext } from "../types.js"
+
+const DEFS = [{ name: "propose_plan_edits" }, { name: "get_media_plan_summary" }]
+const offered = (flags: AvaToolFlags, pathname: string, scope = {}) =>
+  avaToolDefinitionsForPage(DEFS, { route: { pathname } } as never, flags, scope).map((t) => t.name)
+const ON: AvaToolFlags = { billingRevisions: false, trueUp: false, planEdits: true }
+
+test("propose_plan_edits: create and edit pages with the switch on only, a write tag, never tainted", () => {
+  assert.equal(isReadTool("propose_plan_edits"), false)
+  assert.ok(offered(ON, "/mediaplans/create").includes("propose_plan_edits"))
+  assert.ok(offered(ON, "/mediaplans/mba/abc01/edit").includes("propose_plan_edits"))
+  assert.ok(!offered({ ...ON, planEdits: false }, "/mediaplans/create").includes("propose_plan_edits"))
+  assert.ok(!offered(ON, "/mediaplans/mba/abc01").includes("propose_plan_edits"))
+  assert.ok(!offered(ON, "/mediaplans/create", { tainted: true }).includes("propose_plan_edits"))
+  assert.ok(!offered(ON, "/mediaplans/create", { routeUnknown: true }).includes("propose_plan_edits"))
+  assert.ok(!offered(ON, "/mediaplans/create", { clientRoute: "/tasks" }).includes("propose_plan_edits"))
+})
+
+const rows = () => [
+  {
+    platform: "Google",
+    buy_type: "cpc",
+    bursts: [
+      { startDate: new Date(2026, 2, 1), endDate: new Date(2026, 2, 31), budget: "10000", buyAmount: "1.2" },
+      { startDate: new Date(2026, 3, 1), endDate: new Date(2026, 3, 30), budget: "10000", buyAmount: "1.2" },
+    ],
+  },
+]
+
+function ctx(extra: Partial<AvaToolContext> = {}): AvaToolContext {
+  return {
+    roles: ["admin"],
+    pageContext: { route: { pathname: "/mediaplans/create" } },
+    planLines: JSON.parse(JSON.stringify(compactPlanLines("search", rows()))),
+    ...extra,
+  } as unknown as AvaToolContext
+}
+
+test("propose_plan_edits: no ops lists the lines; ops in dollars become a card in cents; nothing else changes", async () => {
+  const list = await proposePlanEditsTool.execute({}, ctx())
+  assert.ok(!list.isError)
+  assert.match(String(list.content), /Search line 1 \(Google\)/)
+
+  const c = ctx()
+  const r = await proposePlanEditsTool.execute(
+    { ops: [{ type: "set_month_budget", channel: "search", line: 1, month: "2026-03", amount: 12000 }] },
+    c,
+  )
+  assert.ok(!r.isError, String(r.content))
+  const card = c.capturedPlanEdits!
+  assert.equal(card.changes[0].after.bursts[0].cents, 1_200_000)
+  assert.equal(card.fingerprints.search, planEditFingerprint(compactPlanLines("search", rows())))
+})
+
+test("propose_plan_edits: no card when every op is refused, and no lines means no tool", async () => {
+  const c = ctx()
+  const r = await proposePlanEditsTool.execute({ ops: [{ type: "set_month_budget", channel: "search", line: 4, month: "2026-03", amount: 1 }] }, c)
+  assert.equal(r.isError, true)
+  assert.equal(c.capturedPlanEdits, undefined)
+  const none = await proposePlanEditsTool.execute({ ops: [] }, ctx({ planLines: null }))
+  assert.equal(none.isError, true)
+  const staff = await proposePlanEditsTool.execute({}, ctx({ roles: ["client"] }))
+  assert.equal(staff.isError, true)
+})
+
+test("Apply: merges the card onto the rows; refuses an old card, a switched-off channel or changed lines", async () => {
+  const c = ctx()
+  await proposePlanEditsTool.execute({ ops: [{ type: "set_line_end", channel: "search", line: 1, end: "2026-05-31" }] }, c)
+  const edits = c.capturedPlanEdits!
+  const now = edits.createdAt + 1000
+  const out = planEditRows(edits, () => rows(), () => true, now)
+  const bursts = out.get("search")![0].bursts as Record<string, unknown>[]
+  assert.equal(bursts.length, 3)
+  assert.equal((bursts[2].startDate as Date).getMonth(), 4)
+  assert.equal(bursts[2].budget, "10000")
+
+  assert.throws(() => planEditRows(edits, () => rows(), () => true, edits.createdAt + 31 * 60 * 1000), /30 minutes/)
+  assert.throws(() => planEditRows(edits, () => rows(), () => false, now), /switched off/)
+  const changed = rows()
+  changed[0].bursts[0].budget = "9000"
+  assert.throws(() => planEditRows(edits, () => changed, () => true, now), /changed after/)
+})

@@ -96,6 +96,8 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   propose_mail_draft: { access: "write" },
   // Saves nothing; its card fills the create form on the person's press (R7).
   draft_plan_outline: { access: "write" },
+  // Changes nothing; its card edits the form's lines on the person's Apply press (Q85).
+  propose_plan_edits: { access: "write" },
 }
 
 /** The registry's tags. Unknown names return undefined (treated as write). */

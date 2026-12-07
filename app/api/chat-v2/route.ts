@@ -30,6 +30,7 @@ import { signTaintMarker, verifyTaintMarker } from "@/lib/ava/taintMarker"
 import { isFeatureOn } from "@/lib/features/server"
 import { streamTurn } from "@/lib/ava/streamTurn"
 import { pageContextRoutePathname } from "@/lib/ava/tools/pageToolOffer"
+import { coercePlanEditLines } from "@/lib/ava/lineItems/planEditOps"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -130,6 +131,8 @@ type ChatRequestBody = {
     radio?: unknown
     ooh?: unknown
   }
+  /** Q85: the plan's digital lines from bridge getPlanLines (propose_plan_edits). */
+  planLines?: unknown
   /** Widget pathname. /tasks publishes no PageContext; the /tasks tool allowlist reads this (F14). */
   route?: unknown
   /** Widget conversation id; a new chat gets a new id (F14). */
@@ -245,6 +248,7 @@ export async function POST(req: NextRequest) {
       pendingIngest: coercePendingIngest(pendingIngest),
       capturedLineItemsLoad: null,
       currentLineItems: coerceCurrentLineItems(currentLineItems),
+      planLines: coercePlanEditLines(body.planLines),
       lastUserMessage: lastUserText(safeMessages),
       previewTokens: coercePreviewTokens(body.previewTokens),
     }
@@ -507,6 +511,7 @@ function turnBody(
     // (Q82): its card shows the person the full text, and nothing is written until they press Save.
     actionProposal: !result.tainted || result.actionProposal?.action === "client_brain_save" ? result.actionProposal : null,
     planOutline: result.tainted ? null : result.planOutline,
+    planEdits: result.tainted ? null : result.planEdits,
     previewTokens: result.tainted ? null : result.previewTokens,
     meta: {
       engine: "claude",

@@ -61,6 +61,8 @@ import { toast } from "@/components/ui/use-toast"
 import { useConfirm } from "@/hooks/use-confirm"
 import { overBudgetQuestion } from "@/app/mediaplans/_form/overBudgetQuestion"
 import { usePlanChannels } from "@/app/mediaplans/_form/usePlanChannels"
+import { usePlanEditBridge } from "@/app/mediaplans/_form/planEdits"
+import { PLAN_CHANNEL_FORM_FLAG } from "@/app/mediaplans/_form/planChannels"
 import {
   applyClientsFetchResult,
   fetchClientsList,
@@ -1664,6 +1666,17 @@ function CreateMediaPlan() {
     void handleSetLineItems(pending)
   }, [handleSetLineItems])
 
+  // Q85: Ava's edit card. Apply sets the resume the container hydrates from; it is dropped once the container publishes.
+  const planEdits = usePlanEditBridge({
+    channels,
+    isOn: (key) => Boolean(form.getValues(PLAN_CHANNEL_FORM_FLAG[key])),
+    hydrate: (key, rows) => {
+      const resumeKey = key === "socialMedia" ? "social" : key
+      outlineResumeKeysRef.current.add(resumeKey)
+      setEmptyLineResume((prev) => ({ ...prev, [resumeKey]: rows }))
+    },
+  })
+
   const handleGetLineItems = useCallback(
     async ({ channel }: { channel: "radio" | "ooh" }) => {
       if (channel === "radio") {
@@ -1724,6 +1737,8 @@ function CreateMediaPlan() {
         setLineItems: handleSetLineItems,
         getLineItems: handleGetLineItems,
         applyPlanOutline: handleApplyPlanOutline,
+        getPlanLines: planEdits.getPlanLines,
+        applyPlanEdits: planEdits.applyPlanEdits,
       },
     })
   }, [
@@ -1747,6 +1762,8 @@ function CreateMediaPlan() {
     handleSetLineItems,
     handleGetLineItems,
     handleApplyPlanOutline,
+    planEdits.getPlanLines,
+    planEdits.applyPlanEdits,
     channels.progVideo.bursts,
     channels.radio.bursts,
     channels.search.bursts,

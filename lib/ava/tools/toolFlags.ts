@@ -10,7 +10,7 @@ import { isFeatureOn } from "@/lib/features/server"
 import type { AvaToolFlags } from "./pageToolOffer"
 
 export async function readAvaToolFlags(): Promise<AvaToolFlags> {
-  const [billingRevisions, trueUp, dataQuery, sharepoint, helpers, taskProposals, mailDrafts, planDrafts] = await Promise.all([
+  const [billingRevisions, trueUp, dataQuery, sharepoint, helpers, taskProposals, mailDrafts, planDrafts, planEdits] = await Promise.all([
     isBillingRevisionsEnabled(),
     isFeatureOn("true_up"),
     isFeatureOn("ava_data_query"),
@@ -19,6 +19,7 @@ export async function readAvaToolFlags(): Promise<AvaToolFlags> {
     isFeatureOn("ava_task_proposals"),
     isFeatureOn("ava_mail_drafts"),
     isFeatureOn("ava_plan_drafts"),
+    isFeatureOn("ava_plan_edits"),
   ])
-  return { billingRevisions, trueUp, dataQuery, sharepoint, helpers, taskProposals, mailDrafts, planDrafts }
+  return { billingRevisions, trueUp, dataQuery, sharepoint, helpers, taskProposals, mailDrafts, planDrafts, planEdits }
 }

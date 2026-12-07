@@ -62,6 +62,7 @@ test("ava tool catalog: names unique and complete", () => {
     "propose_codex_task",
     "propose_mail_draft",
     "draft_plan_outline",
+    "propose_plan_edits",
   ])
 })
 
