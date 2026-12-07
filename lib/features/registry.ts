@@ -674,6 +674,20 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "ava_inbox_scan",
+    label: "Ava: my list from mail, Teams and calendar",
+    description:
+      "Tasks > Inbox and the dashboard show \"My list\": your open tasks, meeting suggestions for you, lines and bursts on published plans starting within 10 working days, and suggestions Ava reads from your own Outlook Inbox and Sent, Teams chats (last 3 working days) and calendar (today to 5 working days ahead), in Today, This week and Later. Each person starts their own reading once with \"Read my mail and Teams\"; after that it refreshes on their first visit of the day, or Refresh. Read only, with the person's own Microsoft sign-in; only a title, a short note and the link are kept, and suggestions nobody accepts are deleted after 14 days. Accept makes a task; Dismiss hides it. Ava's chat can't read the list yet. Needs Microsoft 365 in Tasks (codex_m365), Chat.Read and Calendars.Read on the Entra app, and migration 0137. Off: no My list and no reading.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["codex_m365"],
+    requiresMarker: "0137_ava_inbox_suggestions",
+  },
+  {
     key: "ava_taint_record",
     label: "Ava: server taint record",
     description:

@@ -155,6 +155,7 @@ import {
 import { parentLinkLabel } from "@/lib/codex/taskDetail"
 import type { TeamWeekTimeSummary } from "@/lib/myhours/timeSummary"
 import { BUSINESS_TZ } from "@/lib/dates/melbourne"
+import { MyListPanel } from "@/components/ava/MyListPanel"
 
 function teamTasksHref(email: string, kind: "open" | "overdue"): string {
   const assignee = encodeURIComponent(email.trim())
@@ -526,6 +527,7 @@ export function TasksPageClient({
     "tasks" | "team" | "templates" | "inbox" | "projects" | "workload" | "triage"
   >(() => {
     const tab = seededSearchParams.get("tab")
+    if (tab === "inbox") return "inbox"
     if (triageOn && tab === "triage") return "triage"
     return projectsOn && (tab === "projects" || tab === "workload") ? tab : "tasks"
   })
@@ -3400,6 +3402,7 @@ export function TasksPageClient({
         </TabsContent>
 
         <TabsContent value="inbox" className="mt-6 space-y-6">
+          {clientFeatureOn("ava_inbox_scan") ? <MyListPanel className="rounded-card border border-border bg-card p-5 shadow-e0" /> : null}
           {inboxV2On ? (
             <InboxV2Panel
               active={mainTab === "inbox"}

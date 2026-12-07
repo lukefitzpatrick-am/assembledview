@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   const config = codexM365Config()
   if (!config) return jsonError(503, "not_configured", "Microsoft 365 isn't set up for this app yet.")
   const feature = new URL(request.url).searchParams.get("feature")
-  if (feature != null && !isM365Feature(feature)) return jsonError(400, "invalid_feature", "Ask for mail, files or mail_drafts.")
+  if (feature != null && !isM365Feature(feature)) return jsonError(400, "invalid_feature", "Ask for mail, files, mail_drafts, teams or calendar.")
   try {
     const existing = await readM365Connection(email)
     const scopes = mergeScopes(existing?.scopes ?? [], feature ? [M365_FEATURE_SCOPES[feature]] : [])

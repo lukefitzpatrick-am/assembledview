@@ -18,7 +18,7 @@ import type { ClientBrainProposal } from "../actions/types"
 import { asRecord, asString, jsonContent } from "./helpers"
 
 /** The card signs the whole text; a longer brain is refused rather than cut. */
-export const MAX_BRAIN_CHARS = 60_000
+const MAX_BRAIN_CHARS = 60_000
 
 function linkValue(raw: unknown): string {
   return typeof raw === "string" ? raw.trim() : ""

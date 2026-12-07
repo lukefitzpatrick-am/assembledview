@@ -97,7 +97,11 @@ export const CODEX_SERVER_WRITERS = [
       "lib/codex/repo.ts": ["createTask"],
       "lib/codex/assigneeWrite.ts": ["resolveAssigneeForWrite"],
     },
-    callers: { "lib/ava/actions/confirm.ts": ["createTaskFromAvaProposal", "CodexTaskResult"] },
+    callers: {
+      "lib/ava/actions/confirm.ts": ["createTaskFromAvaProposal", "CodexTaskResult"],
+      // Q88: Make a task on a My list suggestion; the person's press is the confirm.
+      "app/api/ava/my-list/suggestions/[id]/route.ts": ["createTaskFromAvaProposal"],
+    },
     why: "a task AVA proposed, created only after the person confirms it (Luke, 30 Nov: R4 and the C-200 exception)",
   },
   {
@@ -105,6 +109,12 @@ export const CODEX_SERVER_WRITERS = [
     may: { "lib/codex/m365Token.ts": ["getGraphAccessToken"] },
     callers: { "lib/ava/actions/confirm.ts": ["saveOutlookDraft", "MailDraftResult"] },
     why: "an Outlook draft AVA proposed, saved in the person's own mailbox with Mail.ReadWrite only after they confirm it; never sends (Luke, 30 Nov: R8 and the named exception)",
+  },
+  {
+    file: "lib/ava/inbox/scan.ts",
+    may: { "lib/codex/m365Token.ts": ["getGraphAccessToken"] },
+    callers: "any",
+    why: "My list reads the person's own mail, Teams and calendar with their own sign-in, on their visit only, read only (Luke, 8 Dec: Q88, Q103-108)",
   },
   {
     file: "app/api/cron/codex-recurring/route.ts",
@@ -157,6 +167,7 @@ export const CODEX_SWITCH_ALLOWLIST = [
 export const CODEX_URL_PROSE = [
   "lib/api/tenantRouteInventory.ts", // the tenant route inventory matches the prefix
   "lib/features/registry.ts", // switch descriptions
+  "components/ava/MyListPanel.tsx", // a Connect link (browser navigation to Microsoft sign-in), never fetched
 ]
 
 const MESSAGE =

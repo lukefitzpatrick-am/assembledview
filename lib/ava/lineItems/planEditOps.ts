@@ -48,7 +48,7 @@ export const isPlanEditChannel = (v: unknown): v is PlanEditChannel =>
   typeof v === "string" && Object.prototype.hasOwnProperty.call(PLAN_EDIT_CHANNELS, v)
 
 /** One burst. `src` is its index in the form's line (null: a new burst copied from the last). */
-export type PlanEditBurst = { start: string; end: string; cents: number; src: number | null }
+type PlanEditBurst = { start: string; end: string; cents: number; src: number | null }
 /** One line as the page sends it. `n` is its 1-based position in the channel. */
 export type PlanEditLine = {
   channel: PlanEditChannel
@@ -92,7 +92,7 @@ const nextMonth = (ym: string) => {
   return m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`
 }
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-export const monthName = (ym: string) => `${MONTH_NAMES[Number(ym.slice(5, 7)) - 1] ?? ym} ${ym.slice(0, 4)}`
+const monthName = (ym: string) => `${MONTH_NAMES[Number(ym.slice(5, 7)) - 1] ?? ym} ${ym.slice(0, 4)}`
 
 /** Every calendar month a date range touches. */
 function monthsOf(start: string, end: string): string[] {
