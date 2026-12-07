@@ -29,13 +29,18 @@ function day(iso: string): string {
 /** The one-click fix for a row, or null when the fix is a rename at the platform. */
 function fixFor(row: UnmappedDeliveryRow, mbaNumber: string) {
   const s = row.suggestion
-  if (s.kind === "relabel") {
-    return { href: relabelsHref({ line: s.lineItemId, channel: row.channel, entity: row.platformEntityId }), label: "Move to line" }
+  const mba = (s.mba ?? mbaNumber).toLowerCase()
+  // The suggestion can point at another plan of the client; say so on the button.
+  const other = mba !== mbaNumber.toLowerCase() ? ` on ${mba}` : ""
+  const newRelabel = (line: string | null) =>
+    relabelsHref({ tab: "new", mba, line, channel: row.channel, entity: row.platformEntityId })
+  if (s.kind === "relabel") return { href: newRelabel(s.lineItemId), label: `Move to line${other}` }
+  if (s.kind === "match") return { href: relabelsHref({ mba }), label: `Open Match${other}` }
+  if (s.kind === "add_line" && s.lineItemId) {
+    return { href: `/mediaplans/mba/${encodeURIComponent(mba)}/edit`, label: `Add the line${other}` }
   }
-  if (s.kind === "match") return { href: relabelsHref({ mba: s.mba ?? mbaNumber }), label: "Open Match" }
-  if (s.kind === "add_line") {
-    return { href: `/mediaplans/mba/${encodeURIComponent(mbaNumber)}/edit`, label: "Add the line" }
-  }
+  // add_line with no id in the name: pick the line by hand.
+  if (s.kind === "add_line") return { href: newRelabel(null), label: "Choose a line" }
   return null
 }
 
@@ -75,8 +80,8 @@ export function PlanUnmatchedDeliveryPanel({ mbaNumber }: { mbaNumber: string })
       <CardHeader>
         <CardTitle className="text-base">Delivery not on a line</CardTitle>
         <CardDescription>
-          Platform delivery in the last 30 days that carries {mbaNumber} but did not land on a plan line, unmatched for{" "}
-          {PLAN_CHECK_AFTER_DAYS} days or more. Fix it at the source where you can: put the line id in the platform name.
+          Platform delivery in the last 30 days that carries {mbaNumber} but did not land on a plan line, first seen at
+          least {PLAN_CHECK_AFTER_DAYS} days ago (warehouse data runs about a day behind). Fix it at the source where you can: put the line id in the platform name.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -88,16 +93,16 @@ export function PlanUnmatchedDeliveryPanel({ mbaNumber }: { mbaNumber: string })
           <p className="text-sm text-muted-foreground">Nothing to fix: all of this plan&apos;s delivery is on a line.</p>
         ) : (
           <div className="overflow-auto rounded-card border border-border">
-            <table className="w-full text-xs">
+            <table className="w-full text-xs" aria-label={`Delivery not on a line for ${mbaNumber}`}>
               <thead className="bg-muted/40">
                 <tr className="text-left">
-                  <th className="p-2">Platform</th>
-                  <th className="p-2">Name</th>
-                  <th className="p-2">First seen</th>
-                  <th className="p-2 text-right">Spend</th>
-                  <th className="p-2 text-right">Impressions</th>
-                  <th className="p-2">What to do</th>
-                  <th className="p-2">Fix</th>
+                  <th scope="col" className="p-2">Platform</th>
+                  <th scope="col" className="p-2">Name</th>
+                  <th scope="col" className="p-2">First seen</th>
+                  <th scope="col" className="p-2 text-right">Spend</th>
+                  <th scope="col" className="p-2 text-right">Impressions</th>
+                  <th scope="col" className="p-2">What to do</th>
+                  <th scope="col" className="p-2">Fix</th>
                 </tr>
               </thead>
               <tbody>
@@ -106,7 +111,7 @@ export function PlanUnmatchedDeliveryPanel({ mbaNumber }: { mbaNumber: string })
                   return (
                     <tr key={`${row.channel}|${row.platformEntityId}`} className="border-t border-border align-top">
                       <td className="p-2">{row.channel}</td>
-                      <td className="p-2 font-mono">{row.name}</td>
+                      <td className="p-2 font-mono break-all">{row.name}</td>
                       <td className="p-2 whitespace-nowrap">{day(row.firstDate)}</td>
                       <td className="num p-2 text-right">{formatMoney(row.spend)}</td>
                       <td className="num p-2 text-right">{numberFmt.format(row.impressions)}</td>
