@@ -35,7 +35,8 @@ export type MyList = {
 }
 
 function suggestionItem(s: InboxSuggestionRow, clientName: (id: number | null) => string | null): MyListItem {
-  const received = s.receivedAt ? s.receivedAt.slice(0, 10) : null
+  const at = s.receivedAt ? new Date(s.receivedAt.replace(" ", "T")) : null
+  const received = at && !Number.isNaN(at.getTime()) ? getMelbourneTodayISO(at) : null
   return {
     key: `suggestion:${s.id}`,
     source: s.sourceKind,
@@ -95,8 +96,8 @@ export async function readMyList(ownerEmail: string, opts: { followedMbas?: Read
     today,
     buckets: bucketMyList(open, today),
     closed: suggestions.filter((s) => s.status !== "proposed").map((s) => suggestionItem(s, clientName)),
-    lastScan: scan,
-    stale: !scan || getMelbourneTodayISO(new Date(scan.scannedAt)) !== today,
+    lastScan: scan && { ...scan, scannedAt: new Date(scan.scannedAt.replace(" ", "T")).toISOString() },
+    stale: !scan || getMelbourneTodayISO(new Date(scan.scannedAt.replace(" ", "T"))) !== today,
     clients,
     missing,
   }

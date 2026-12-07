@@ -56,7 +56,9 @@ export async function runInboxScan(request: Request, ownerEmail: string, now = n
     read("calendar", "calendar", (t) => readUpcomingCalendar(transport, t, calendarStart, calendarEnd)),
   ])
   const known = await knownRefs(ownerEmail)
-  const fresh = [...mail, ...chats, ...calendar].filter((s) => !known.has(`${s.kind}:${s.ref.slice(0, 512)}`)).slice(0, MAX_SOURCES)
+  // Each kind gets its share, so a busy inbox never pushes the calendar out.
+  const isNew = (s: InboxSource) => !known.has(`${s.kind}:${s.ref.slice(0, 512)}`)
+  const fresh = [mail, chats, calendar].flatMap((kind) => kind.filter(isNew).slice(0, MAX_SOURCES / 3))
 
   let added = 0
   try {

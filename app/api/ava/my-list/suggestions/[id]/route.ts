@@ -2,15 +2,18 @@
  * POST /api/ava/my-list/suggestions/[id] (Q88, switch ava_inbox_scan):
  * { action: "accept" | "dismiss", clientId? }. Accept makes a Tasks item for
  * the person through AVA's one Codex task writer (same checks as Create on a
- * card); a suggestion with no client needs the client the person picks.
+ * card, and one ava_action_log row); a suggestion with no client needs the
+ * client the person picks.
  * The owner's own suggestions only, each decided once.
  */
 import { NextRequest, NextResponse } from "next/server"
 
+import { claimProposal, finishAction } from "@/lib/ava/actions/actionLog"
 import { createTaskFromAvaProposal } from "@/lib/ava/actions/codexTask"
 import { decideSuggestion, finishAccept, getSuggestion } from "@/lib/ava/inbox/repo"
 import { myListGate } from "@/lib/ava/inbox/routeGate"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { isMarkerApplied } from "@/lib/db/markers"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -32,18 +35,39 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const clientId = s.clientId ?? (Number.isInteger(body.clientId) && Number(body.clientId) > 0 ? Number(body.clientId) : null)
   if (clientId == null) return NextResponse.json({ error: "Pick the client for this task." }, { status: 400 })
-  // Claim first, so a second press can't make a second task.
+  if (!(await isMarkerApplied("0131_ava_action_log"))) return NextResponse.json({ error: "Making tasks from My list needs migration 0131 first." }, { status: 503 })
+  const due = s.dueDate && s.dueDate >= getMelbourneTodayISO() ? s.dueDate : null
+  const proposal = { title: s.title, clientId, clientName: "", mbaNumber: null, dueOn: due, assigneeEmail: gate.me }
+  // Claim first (the suggestion, then its one log row), so a second press can't make a second task.
   if (!(await decideSuggestion(gate.me, id, { status: "accepted" }))) {
     return NextResponse.json({ error: "That suggestion was already handled." }, { status: 409 })
   }
+  let taskId: number | null = null
   try {
-    const due = s.dueDate && s.dueDate >= getMelbourneTodayISO() ? s.dueDate : null
-    const made = await createTaskFromAvaProposal({ title: s.title, clientId, clientName: "", mbaNumber: null, dueOn: due, assigneeEmail: gate.me }, gate.me)
-    await finishAccept(gate.me, id, made.ok ? made.id : null)
-    return made.ok ? NextResponse.json({ ok: true, taskId: made.id }) : NextResponse.json({ error: made.error }, { status: 400 })
+    const logId = await claimProposal({
+      action: "codex_task_create",
+      hash: `inbox:${gate.me}:${id}`,
+      ask: null,
+      proposal: { ...proposal, inboxSuggestionId: id, source: s.sourceKind },
+      proposedByEmail: gate.me,
+      confirmedByEmail: gate.me,
+    })
+    if (logId == null) return NextResponse.json({ error: "That suggestion was already handled." }, { status: 409 })
+    const made = await createTaskFromAvaProposal(proposal, gate.me)
+    if (made.ok) taskId = made.id
+    await finishAction(logId, made.ok ? { status: "applied", resultRef: `task:${made.id}` } : { status: "refused", error: made.error })
+    if (!made.ok) {
+      await finishAccept(gate.me, id, null)
+      return NextResponse.json({ error: made.error }, { status: 400 })
+    }
+    await finishAccept(gate.me, id, made.id)
+    return NextResponse.json({ ok: true, taskId: made.id })
   } catch (error) {
-    await finishAccept(gate.me, id, null)
+    // Put it back only when no task was made; a made task keeps the row accepted.
+    if (taskId == null) await finishAccept(gate.me, id, null).catch(() => undefined)
     console.error("[AVA] my list accept failed", error instanceof Error ? error.name : "error")
-    return NextResponse.json({ error: "The task could not be made." }, { status: 500 })
+    return taskId == null
+      ? NextResponse.json({ error: "The task could not be made." }, { status: 500 })
+      : NextResponse.json({ ok: true, taskId })
   }
 }

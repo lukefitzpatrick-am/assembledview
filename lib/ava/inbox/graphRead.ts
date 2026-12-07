@@ -71,7 +71,7 @@ export async function readRecentMail(transport: GraphTransport, token: string, s
 /** Teams 1:1 and group chats with a message since `sinceIso`: the newest messages, at most 50 in all. */
 export async function readRecentChats(transport: GraphTransport, token: string, sinceIso: string): Promise<InboxSource[]> {
   const me = str((await getJson(transport, token, `${GRAPH}/me?$select=id`)).id)
-  const chats = rows(await getJson(transport, token, `${GRAPH}/me/chats?$top=50&$expand=lastMessagePreview`))
+  const chats = rows(await getJson(transport, token, `${GRAPH}/me/chats?$top=50&$expand=lastMessagePreview&$orderby=${encodeURIComponent("lastMessagePreview/createdDateTime desc")}`))
     .filter((c) => str((c.lastMessagePreview as Json | undefined)?.createdDateTime) >= sinceIso)
     .sort((a, b) => str((b.lastMessagePreview as Json).createdDateTime).localeCompare(str((a.lastMessagePreview as Json).createdDateTime)))
     .slice(0, MAX_CHATS)
@@ -99,14 +99,15 @@ export async function readRecentChats(transport: GraphTransport, token: string, 
 /** Calendar entries from `startIso` to `endIso` (not cancelled), at most 50. */
 export async function readUpcomingCalendar(transport: GraphTransport, token: string, startIso: string, endIso: string): Promise<InboxSource[]> {
   const url = `${GRAPH}/me/calendarView?startDateTime=${encodeURIComponent(startIso)}&endDateTime=${encodeURIComponent(endIso)}&$top=${MAX_PER_KIND}&$orderby=start/dateTime&$select=id,subject,start,organizer,bodyPreview,webLink,isCancelled`
-  const events = rows(await getJson(transport, token, url, 'outlook.timezone="AUS Eastern Standard Time"'))
+  const events = rows(await getJson(transport, token, url, 'outlook.timezone="UTC"'))
   return events
     .filter((e) => e.isCancelled !== true && str(e.id))
     .map((e) => ({
       kind: "calendar" as const,
       ref: str(e.id),
       link: https(e.webLink),
-      receivedAt: str((e.start as Json | undefined)?.dateTime) || null,
+      // UTC without an offset (Prefer above): mark it so the instant is right on any server.
+      receivedAt: str((e.start as Json | undefined)?.dateTime) ? `${str((e.start as Json).dateTime).replace(/Z$/, "")}Z` : null,
       from: str((e.organizer as { emailAddress?: { name?: unknown } } | undefined)?.emailAddress?.name),
       subject: str(e.subject),
       text: str(e.bodyPreview),

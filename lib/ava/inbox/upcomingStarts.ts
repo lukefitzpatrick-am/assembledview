@@ -42,18 +42,25 @@ export function upcomingStartItems(rows: readonly Row[]): MyListItem[] {
   })
 }
 
+/** The burst's start day: a plain date as is; an older full timestamp as its Melbourne day; anything else no day. */
+const START = sql.raw(`(CASE
+  WHEN b.burst ->> 'startDate' ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN b.burst ->> 'startDate'
+  WHEN b.burst ->> 'startDate' ~ '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})$'
+    THEN (((b.burst ->> 'startDate')::timestamptz) AT TIME ZONE 'Australia/Melbourne')::date::text
+END)`)
+
 export async function readUpcomingStarts(from: string, to: string, onlyMbas?: ReadonlySet<string> | null): Promise<MyListItem[]> {
   const rows = rowsOf<Row>(
     await getDb().execute(sql`
       SELECT m.mba_number AS mba, m.mp_client_name AS client, m.campaign_name AS campaign,
              li.channel::text AS channel, li.platform, li.publisher,
              b.ord::int AS burst, jsonb_array_length(li.bursts)::int AS bursts,
-             left(b.burst ->> 'startDate', 10) AS start
+             ${START} AS start
       FROM media_plan_masters m
       JOIN media_plan_versions v ON v.id = m.published_version_id AND v.published_at IS NOT NULL
       JOIN line_items li ON li.version_id = v.id AND jsonb_typeof(li.bursts) = 'array'
       CROSS JOIN LATERAL jsonb_array_elements(li.bursts) WITH ORDINALITY AS b(burst, ord)
-      WHERE left(b.burst ->> 'startDate', 10) BETWEEN ${from} AND ${to}
+      WHERE ${START} BETWEEN ${from} AND ${to}
       ORDER BY start, m.mba_number
       LIMIT ${UPCOMING_LIMIT}
     `),

@@ -40,9 +40,10 @@ export function cleanSourceText(raw: string): string {
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ")
+    .replace(/&lt;|&gt;/g, " ")
     .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
+    // Escaped or double-escaped markup must not rebuild a <message> boundary.
+    .replace(/[<>]|&(?:lt|gt);/g, " ")
     .replace(/!\[[^\]]*]\([^)]*\)/g, " ")
     .replace(/\[([^\]]*)]\([^)]*\)/g, "$1")
     .replace(/\b(?:https?|ftp|mailto):\S+/gi, "[link]")
