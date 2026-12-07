@@ -691,6 +691,9 @@ test("buildNamingWorkbook: needs-input prompt vs INVALID for required free / har
     assert.ok(searchDataRow)
     const valueCol = keys.indexOf("Composed name (value)") + 1
     const formulaCol = keys.indexOf("Composed name (formula)") + 1
+    // D5 step 2: a Check column after the names; empty on a row with no problem.
+    assert.equal(keys.at(-1), "Check")
+    assert.equal(searchDataRow.getCell(keys.length).value ?? null, null)
     const matchCol = keys.indexOf("match_context") + 1
     assert.equal(
       searchDataRow.getCell(valueCol).value,

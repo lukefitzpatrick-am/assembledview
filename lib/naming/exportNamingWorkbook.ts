@@ -21,6 +21,7 @@ import {
 import type { PlanGlobals } from "./fromPlan"
 import { levelNeedsLineItemSeed, templatesForPlatform } from "./fromPlan"
 import { composeFormula, evaluateNamingFormula, type FormulaRefs } from "./formula"
+import { checkGeneratedName } from "./nameChecks"
 import { PICKLISTS, TEMPLATES } from "./templates"
 import type { NamingTemplate } from "./types"
 
@@ -67,6 +68,7 @@ const GLOBAL_RULES = [
   "line_item_id is ALWAYS the last element at each platform's pacing-grain level.",
   "Element values use _ internally; - is the separator; slug charset [a-z0-9_+x].",
   "Rows without line_item_id cannot sync — see Skipped rows on the Input sheet.",
+  "Check column: a red note means the name may not match its line (id missing or from another plan) or is too long for the platform. The download is never blocked.",
 ]
 
 export type NamingWorkbookInput = {
@@ -492,11 +494,13 @@ function writeChannelSheet(
       ...keys,
       "Composed name (formula)",
       "Composed name (value)",
+      "Check",
     ]
     const elementCols = new Map<string, number>()
     keys.forEach((key, i) => elementCols.set(key, i + 1))
     const formulaCol = keys.length + 1
     const valueCol = keys.length + 2
+    const checkCol = keys.length + 3
 
     headers.forEach((h, i) => {
       const cell = sheet.getCell(rowIndex, i + 1)
@@ -610,6 +614,22 @@ function writeChannelSheet(
           sheet.getCell(excelRow, formulaCol).value = INVALID_NAME_CELL
         }
         sheet.getCell(excelRow, valueCol).value = composed
+        // D5 step 2: warn on the row, never block the download.
+        const warnings = attempt.ok
+          ? checkGeneratedName({
+              name: composed,
+              platform: template.platform,
+              level: template.level,
+              isPacingGrain: Boolean(template.isPacingGrain),
+              lineItemId: line?.line_item_id,
+              planMba: globals.mba,
+            })
+          : []
+        if (warnings.length) {
+          const cell = sheet.getCell(excelRow, checkCol)
+          cell.value = warnings.join(" ")
+          cell.font = { color: { argb: "FFC00000" }, bold: true }
+        }
 
         if (template.level === "campaign" && attempt.ok) {
           campaignNameValue = composed

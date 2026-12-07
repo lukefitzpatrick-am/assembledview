@@ -1,6 +1,6 @@
 # Discovery: name check at launch (naming decision D5)
 
-Status: approved by Luke 7 Dec (questions 91 to 94: trafficking page, no email, warn not block, start with step 1). Phase 1 built (NR5); phases 2 and 3 not started. Confidence 85% on the plan as a whole; 95% that phase 1 reuses existing code.
+Status: approved by Luke 7 Dec (questions 91 to 94: trafficking page, no email, warn not block, start with step 1). Phase 1 built (NR5); phase 2 built (NR6: a Check column on each workbook tab, `lib/naming/nameChecks.ts`); phase 3 not started. Confidence 85% on the plan as a whole; 95% that phase 1 reuses existing code.
 
 ## Goal
 
