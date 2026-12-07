@@ -39,6 +39,7 @@ import { AvaMediaplanEditActions } from "@/components/ava/AvaSkillActionSets"
 import { PlanWizardHeader, PlanWizardVersionChrome } from "@/components/mediaplans/PlanWizardHeader"
 import { editCampaignLede, publishedVersionNumberForEditLede } from "@/components/layout/pageTitleCopy"
 import { PlanPresenceBanner } from "@/components/mediaplans/PlanPresenceBanner"
+import { FollowCampaignButton } from "@/components/mediaplans/FollowCampaignButton"
 import { PlanWizardShell } from "@/components/mediaplans/PlanWizardShell"
 import { PlanWizardSaveMessages } from "@/components/mediaplans/PlanWizardSaveMessages"
 import { BilledMonthsChoiceHost } from "@/components/mediaplans/BilledMonthsChoiceDialog"
@@ -8969,6 +8970,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                   <PlanPresenceBanner line={planDraft.presenceLine} />
                 ) : null}
                 </div>
+                {mbaNumber ? <FollowCampaignButton mbaNumber={String(mbaNumber)} /> : null}
                 <div
                   className="flex shrink-0 flex-wrap items-center gap-2"
                   role="group"

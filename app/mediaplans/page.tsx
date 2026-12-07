@@ -17,6 +17,7 @@ import { ListGridToggle } from "@/components/ui/list-grid-toggle"
 import { DashboardCampaignPlanCard, dashboardCampaignGridClassName } from "@/components/dashboard/DashboardEntityCards"
 import { CampaignStatusBadge } from "@/components/campaign/CampaignStatusBadge"
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table"
+import { FollowCampaignButton } from "@/components/mediaplans/FollowCampaignButton"
 import { DashboardFilterBar } from "@/components/dashboard/DashboardFilterBar"
 import { formatAUD } from "@/lib/format/money"
 import { safeFormatDate } from "@/lib/dashboard/safeFormatDate"
@@ -148,6 +149,8 @@ function MediaPlansPageInner() {
     parseAuFySearchParam(searchParams.get("fy")),
   )
   const [statusChip, setStatusChip] = useState<CampaignListChip>("all")
+  // Campaigns this person follows (0138). null hides the star column (before 0138, or the read failed).
+  const [followed, setFollowed] = useState<ReadonlySet<string> | null>(null)
   const [urlHydrated, setUrlHydrated] = useState(false)
   const [pinsHydrated, setPinsHydrated] = useState(false)
   const [savedViews, setSavedViews] = useState<SavedDashboardViewRecord[]>([])
@@ -186,6 +189,25 @@ function MediaPlansPageInner() {
     }
     return options.sort((a, b) => a.label.localeCompare(b.label))
   }, [mediaPlans])
+
+  useEffect(() => {
+    fetch("/api/mediaplans/follows")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { mbas?: string[]; ready?: boolean } | null) => {
+        if (body?.ready && body.mbas) setFollowed(new Set(body.mbas))
+      })
+      .catch((err) => console.warn("[campaigns] followed campaigns not loaded", err))
+  }, [])
+
+  const setFollowing = useCallback((mba: string, on: boolean) => {
+    setFollowed((prev) => {
+      if (!prev) return prev
+      const next = new Set(prev)
+      if (on) next.add(mba)
+      else next.delete(mba)
+      return next
+    })
+  }, [])
 
   // Fetch media plans from the API
   useEffect(() => {
@@ -355,11 +377,16 @@ function MediaPlansPageInner() {
 
   const visiblePlans = useMemo(() => {
     const matched = filterCampaignsByStatusChip(filteredPlans, statusChip)
-    return [...matched].sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0))
-  }, [filteredPlans, statusChip])
+    // Followed campaigns first, then newest first.
+    return [...matched].sort(
+      (a, b) =>
+        Number(followed?.has(b.mba_number) ?? 0) - Number(followed?.has(a.mba_number) ?? 0) ||
+        (b.created_at ?? 0) - (a.created_at ?? 0),
+    )
+  }, [filteredPlans, statusChip, followed])
 
   const tableColumns = useMemo<DataTableColumn<MediaPlan>[]>(
-    () => [
+    () => ([
       {
         id: "campaign",
         header: "Campaign",
@@ -372,6 +399,22 @@ function MediaPlansPageInner() {
             <span className="block text-xs text-muted-foreground">{plan.mp_client_name}</span>
           </span>
         ),
+      },
+      {
+        id: "follow",
+        header: "Follow",
+        accessor: (plan) => (followed?.has(plan.mba_number) ? "Following" : ""),
+        sortable: false,
+        csv: false,
+        cell: (plan) =>
+          plan.mba_number ? (
+            <FollowCampaignButton
+              mbaNumber={plan.mba_number}
+              following={followed?.has(plan.mba_number) ?? false}
+              onChange={(on) => setFollowing(plan.mba_number, on)}
+              iconOnly
+            />
+          ) : null,
       },
       {
         id: "mba",
@@ -434,8 +477,8 @@ function MediaPlansPageInner() {
           </Link>
         ),
       },
-    ],
-    [],
+    ] satisfies DataTableColumn<MediaPlan>[]).filter((column) => followed !== null || column.id !== "follow"),
+    [followed, setFollowing],
   )
 
   const clearCampaignFilters = useCallback(() => {
@@ -563,7 +606,7 @@ function MediaPlansPageInner() {
     <div className="flex h-full w-full flex-col gap-6 px-4 pb-10 pt-6 max-[375px]:pb-28 md:px-6">
       <PageHeader
         title="Campaigns"
-        lede="Every media plan, newest first. Live and Completed come from campaign dates."
+        lede="Every media plan, newest first, with the ones you follow at the top. Live and Completed come from campaign dates."
         actions={
           <>
             <Button

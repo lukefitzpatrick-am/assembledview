@@ -53,6 +53,7 @@ Helpers in play: `requireRole` / `requireAdmin` / `requireFinanceAdmin` / `check
 | `mediaplans/mba/[mba_number]/material-instructions` | GET/POST | MBA peer | `checkClientMbaAccess` | session + admin (inline) | OK |
 | `mediaplans/[id]/download` | GET | generate-pdf | `checkClientMbaAccess` | `checkClientMbaAccess` | OK |
 | `mediaplans/mba/[mba_number]/documents` | GET | MBA GET | `checkClientMbaAccess` | `checkClientMbaAccess` | OK |
+| `mediaplans/mba/[mba_number]/follow` | GET/PUT/DELETE | `mediaplans/follows` GET | `requireRole(admin)` | `requireRole(admin)` | OK (staff only; clients never follow, 0138) |
 | `mediaplans/versions/[id]/billing-schedule` | PATCH | finance peers | `requireFinanceAdmin` | `requireFinanceAdmin` | OK |
 | `mediaplans/versions/[id]/documents` | POST | download / pdf | `requireRole(admin)` | `requireRole(admin)` | OK |
 | `creative-assets/[id]` | GET/PATCH/DELETE | `creative-assets` | session + `checkClientMbaAccess` (all roles) | same | OK (SEC-G soft-spot closed) |

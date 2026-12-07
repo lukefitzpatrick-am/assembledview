@@ -226,6 +226,8 @@ pct === 100 → fee = 0 (division guard)
 - `media_plan_production` has no version FK — its MBA-only fallback must stay until Xano gains one (KI D4-K1).
 - Forecast snapshots are immutable (INSERT only). Natural comparison key: `client_id + media_plan_version_id + group_key + line_key + month_key`. Forecast month amount priority: billingSchedule → deliverySchedule → bursts.
 
+- Campaign follows are staff only: no client route reads `campaign_follows`, and a client never sees who follows a campaign. Other areas read follows through `listFollowedMbas`, never their own query.
+
 ## Naming / trafficking law
 
 - **DV360 keys (FX1, 2026-10-20).** `VW_PACING_DV360` (and Taboola and the platform spend views) take the line id from the published lookup first (NR2, C-459: the one published id among the name's whole segments; two or more is ambiguous and gets the entity key), and only when none is published fall back to the old style (`[A-Z]{3}AU[0-9]{3,}…`), then a whole segment of any MBA length + line code + number. A DV360 line item's entity key is the md5 of advertiser, insertion order and line item name. Never key a relabel or a fact row on `FIVETRAN_ID`: it changes on every raw row and on Fivetran re-syncs. `PACING_FACT` `Social - Meta` / `Social - TikTok` rows are legacy duplicates of `SOCIAL_PACING_FACT`: exclude `channel ILIKE 'Social%'` whenever reading `PACING_FACT`.

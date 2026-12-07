@@ -297,6 +297,13 @@
       "breakpoints": true
     },
     {
+      "idx": 42,
+      "version": "7",
+      "when": 1796686509630,
+      "tag": "0042_campaign_follows",
+      "breakpoints": true
+    },
+    {
       "idx": 47,
       "version": "7",
       "when": 1795947488435,
