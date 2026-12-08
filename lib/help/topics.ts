@@ -174,6 +174,8 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
       "Behind is under 90% of expected delivery, on track is 90% to 110%, ahead is over 110%, over pacing is 115% and above.",
       "Money at stake is where the line finishes if it keeps its share of expected, minus what was booked.",
       "Spend that reaches no line is on Data issues. Match it there.",
+      "Mark as actioned takes an issue off Today for 3 working days with your name on it. It comes back after that if it still needs action.",
+      "My campaigns shows the campaigns you follow or own. Switch to All campaigns to see everyone's.",
     ],
   },
   "/pacing/admin/relabels": {

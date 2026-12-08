@@ -1,10 +1,11 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { segmentChipClass } from "@/components/layout/navChip"
 import { PacingCalculateLink } from "@/components/pacing/PacingCalculateLink"
+import { pacingPageFromPath } from "@/lib/pacing/pacingPages"
 import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { AvaPacingCommentaryAction } from "@/components/ava/AvaSkillActionSets"
@@ -25,6 +26,18 @@ interface PacingShellProps {
 
 export function PacingShell({ children, canRelabel = false }: PacingShellProps) {
   const pathname = usePathname() ?? ""
+  // Q161: count each open of a Pacing page, staff only, in our own database. Never blocks the page.
+  useEffect(() => {
+    const page = pacingPageFromPath(pathname)
+    if (!canRelabel || !page) return
+    fetch("/api/pacing/page-opens", {
+      method: "POST",
+      credentials: "include",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ page }),
+    }).catch(() => undefined)
+  }, [pathname, canRelabel])
   const tabs = [
     ...baseTabs,
     // Same staff rule as Relabels and the Data issues page (admin, never client; C-455).

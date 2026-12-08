@@ -93,6 +93,8 @@ Pacing shows delivery against plan for live campaigns, to yesterday.
 
 1. **Today** is the home page. It lists the lines that need you: **Fix today** (behind, over pacing, no delivery, delivery not on a line) then **Watch this week** (ahead, or a KPI off target). Each row says the number, what to do, and the money at stake. The counters along the top filter the list.
 2. **All live lines** shows every line grouped by campaign, with a pacing bar, KPIs against target and the daily budget needed to finish. Use the **Channel** filter for one channel (it replaces the old Search, Social, Programmatic, Ad serving and Direct tabs). Expand a line to see its platform campaigns and ad sets or ad groups. **Open line** shows that line over its whole flight: delivered against plan (solid green is delivered, dashed is the plan, dashed amber is where it finishes at its current pace), each day against plan, KPIs and the platform breakdown. **Show as table** gives the same figures as a table.
+
+**My campaigns** (on Today and All live lines) shows only the campaigns you follow or own (you own a campaign when you are its client's finance owner, or published its plan). Your choice is remembered on this device. **Mark as actioned** on a Today item moves it to the Actioned list for 3 working days with your name; anyone can Undo. If it still needs action after that, it comes back.
 3. **Campaigns** shows every live campaign at a glance (it was Portfolio).
 4. **Data issues** (Admin) holds delivery that reaches no line: unmatched delivery and search orphans.
 5. Open a campaign for its detail. **Plan a scenario** tests a budget change before you make it.

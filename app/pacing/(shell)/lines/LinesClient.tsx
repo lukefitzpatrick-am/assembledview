@@ -18,6 +18,8 @@ import {
   PacingBullet,
   PlatformLevelsTable,
 } from "@/components/pacing/lines/LineParts"
+import { MyCampaignsToggle } from "@/components/pacing/lines/MyCampaignsToggle"
+import { useMyCampaigns } from "@/components/pacing/lines/useMyCampaigns"
 import { usePacingLines } from "@/components/pacing/lines/usePacingLines"
 import { downloadLineCardCsv } from "@/lib/pacing/channel/lineCardCsv"
 import { formatWholeMoney } from "@/lib/pacing/channel/lineCardFormat"
@@ -238,7 +240,7 @@ function CampaignGroup({
   )
 }
 
-export function LinesClient() {
+export function LinesClient({ isStaff }: { isStaff: boolean }) {
   const {
     data,
     lines,
@@ -248,9 +250,14 @@ export function LinesClient() {
     clientFilterUnresolved,
   } = usePacingLines()
   const filters = usePacingFilterStore((s) => s.filters)
+  const mine = useMyCampaigns(isStaff)
+  const shown = useMemo(
+    () => lines.filter((line) => mine.shows(line.mba)),
+    [lines, mine],
+  )
   const groups = useMemo(
-    () => groupByCampaign(lines, data?.countToDate ?? ""),
-    [lines, data?.countToDate],
+    () => groupByCampaign(shown, data?.countToDate ?? ""),
+    [shown, data?.countToDate],
   )
   // Groups with something to act on start open; the choice sticks for this visit.
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
@@ -275,16 +282,23 @@ export function LinesClient() {
         <p className="text-xs text-muted-foreground">
           {adminCountToLabel(data.asOfDate, data.countToDate)}
         </p>
-        {filtersOn ? (
-          <PacingFilterCount shown={lines.length} total={data.lines.length} />
+        {mine.available ? (
+          <MyCampaignsToggle
+            on={mine.on}
+            count={mine.count}
+            onChange={mine.set}
+          />
         ) : null}
-        {lines.length > 0 ? (
+        {filtersOn || mine.on ? (
+          <PacingFilterCount shown={shown.length} total={data.lines.length} />
+        ) : null}
+        {shown.length > 0 ? (
           <Button
             type="button"
             size="sm"
             variant="outline"
             className="ml-auto"
-            onClick={() => downloadLineCardCsv(lines, asOf, "lines")}
+            onClick={() => downloadLineCardCsv(shown, asOf, "lines")}
           >
             Download CSV
           </Button>
@@ -297,6 +311,11 @@ export function LinesClient() {
         />
       ) : filtersOn && lines.length === 0 ? (
         <PacingFilterEmptyState />
+      ) : shown.length === 0 ? (
+        <EmptyState
+          title="None of your campaigns is live"
+          message="No campaign you follow or own has a live line for this date. Choose All campaigns to see every line."
+        />
       ) : (
         <div className="overflow-x-auto rounded-card border border-border bg-card">
           <table className="w-full min-w-[960px] border-collapse text-sm">

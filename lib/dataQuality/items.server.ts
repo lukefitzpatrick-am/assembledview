@@ -43,23 +43,27 @@ type PlanOwner = { clientId: number | null; ownerEmail: string | null }
 const lineKey = (lineItemId: string | null) => lineItemId ?? ""
 
 /**
- * The plan owner (B60 Q1 option A): the client's finance owner, else the
- * published version's last publisher, else unassigned (null). Only active
- * team members count. Keyed by the MBA as given; a plan not found is unassigned.
+ * The plan owner (B60 Q1 option A) of the master aliased `m`: the client's
+ * finance owner, else the published version's last publisher, else null.
+ * Only active team members count. Shared with Pacing My campaigns
+ * (`lib/pacing/myCampaigns.server.ts`), so both name the same owner.
  */
+export const PLAN_OWNER_EMAIL_SQL = sql`coalesce(
+  (SELECT lower(t.email) FROM client_finance_owners f
+     JOIN team_members t ON t.id = f.team_member_id AND t.active
+    WHERE f.client_id = m.client_id),
+  (SELECT lower(t.email) FROM media_plan_versions v
+     JOIN team_members t ON lower(t.email) = lower(v.published_by) AND t.active
+    WHERE v.id = m.published_version_id))`
+
+/** `PLAN_OWNER_EMAIL_SQL` for each MBA, keyed by the MBA as given; a plan not found is unassigned. */
 async function resolvePlanOwners(db: Exec, mbaNumbers: readonly string[]): Promise<Map<string, PlanOwner>> {
   const wanted = [...new Set(mbaNumbers)]
   const out = new Map<string, PlanOwner>(wanted.map((m) => [m, { clientId: null, ownerEmail: null }]))
   if (wanted.length === 0) return out
-  const rows = rowsOf<{ mba: string; client_id: number | string | null; finance_owner: string | null; publisher: string | null }>(
+  const rows = rowsOf<{ mba: string; client_id: number | string | null; owner_email: string | null }>(
     await db.execute(sql`
-      SELECT w.mba, m.client_id,
-        (SELECT lower(t.email) FROM client_finance_owners f
-           JOIN team_members t ON t.id = f.team_member_id AND t.active
-          WHERE f.client_id = m.client_id) AS finance_owner,
-        (SELECT lower(t.email) FROM media_plan_versions v
-           JOIN team_members t ON lower(t.email) = lower(v.published_by) AND t.active
-          WHERE v.id = m.published_version_id) AS publisher
+      SELECT w.mba, m.client_id, ${PLAN_OWNER_EMAIL_SQL} AS owner_email
       FROM jsonb_array_elements_text(${JSON.stringify(wanted)}::jsonb) AS w(mba)
       JOIN media_plan_masters m ON lower(m.mba_number) = lower(w.mba)
     `),
@@ -67,7 +71,7 @@ async function resolvePlanOwners(db: Exec, mbaNumbers: readonly string[]): Promi
   for (const r of rows) {
     out.set(r.mba, {
       clientId: r.client_id == null ? null : Number(r.client_id),
-      ownerEmail: r.finance_owner ?? r.publisher ?? null,
+      ownerEmail: r.owner_email ?? null,
     })
   }
   return out
