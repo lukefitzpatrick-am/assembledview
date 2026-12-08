@@ -42,6 +42,8 @@ const RECOGNISED_GUARD_PATTERNS: { name: string; re: RegExp; bucket: Mechanism }
   { name: "serveArInvoicePdf", re: /\bserveArInvoicePdf\b/, bucket: "checkClientMbaAccess" },
   { name: "requirePacingAccess", re: /\brequirePacingAccess\b/, bucket: "checkClientMbaAccess" },
   { name: "requireRelabelAccess", re: /\brequireRelabelAccess\b/, bucket: "requireRole" },
+  /** lib/pacing/staffGate.ts: requireRole(admin) plus not client (Pacing pack 3). */
+  { name: "requirePacingStaff", re: /\brequirePacingStaff\b/, bucket: "requireRole" },
   {
     name: "createChannelLineItemsGetHandler",
     re: /\bcreateChannelLineItemsGetHandler\b/,
