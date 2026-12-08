@@ -10,15 +10,22 @@ type MyCampaignsResponse = {
 }
 
 const STORE_KEY = "pacing.myCampaigns"
-let load: Promise<MyCampaignsResponse | null> | null = null
+// One load shared by Today and All live lines for 2 minutes, so a campaign
+// followed on the plan page shows up soon without a reload. A failure is not kept.
+const LOAD_TTL_MS = 2 * 60_000
+let load: { at: number; p: Promise<MyCampaignsResponse | null> } | null = null
 
 function loadMine(): Promise<MyCampaignsResponse | null> {
-  load ??= fetch("/api/pacing/my-campaigns", { credentials: "include" })
-    .then(async (r) =>
-      r.ok ? ((await r.json()) as MyCampaignsResponse) : null,
-    )
+  if (load && Date.now() - load.at < LOAD_TTL_MS) return load.p
+  const p = fetch("/api/pacing/my-campaigns", { credentials: "include" })
+    .then(async (r) => (r.ok ? ((await r.json()) as MyCampaignsResponse) : null))
     .catch(() => null)
-  return load
+  const entry = { at: Date.now(), p }
+  load = entry
+  void p.then((json) => {
+    if (json === null && load === entry) load = null
+  })
+  return p
 }
 
 function readChoice(): "mine" | "all" | null {

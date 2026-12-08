@@ -17,12 +17,12 @@
 --
 -- Run order
 --   1. Run the BEFORE block. Check every expected value.
---   2. Run the DO block. It does nothing if both markers exist, and rolls back
---      everything if any step inside fails.
+--   2. Run the DO block. Each table is skipped if its marker exists, so a
+--      second run does nothing. It rolls back everything if any step fails.
 --   3. Run the AFTER block. Check every expected value.
 
 -- ===================== BEFORE (read only) =====================
-SELECT key FROM public.migration_markers WHERE key IN ('0140_pacing_line_actions', '0141_pacing_page_opens');   -- expect 0 rows
+SELECT key FROM public.migration_markers WHERE key IN ('0140_pacing_line_actions', '0141_pacing_page_opens');   -- expect 0 rows (1 or 2 is fine: that part is skipped)
 SELECT to_regclass('public.pacing_line_actions') AS pacing_line_actions,
        to_regclass('public.pacing_page_opens') AS pacing_page_opens;                                         -- expect null, null
 SELECT count(*) AS mba_unique FROM pg_constraint
@@ -34,14 +34,9 @@ DO $$
 DECLARE
   n_cols integer;
 BEGIN
-  IF (SELECT count(*) FROM public.migration_markers
-       WHERE key IN ('0140_pacing_line_actions', '0141_pacing_page_opens')) = 2 THEN
-    RAISE NOTICE '0140 and 0141 already applied - no-op';
-    RETURN;
-  END IF;
-
-  -- 0140
-  CREATE TABLE public.pacing_line_actions (
+  -- 0140 (skipped when its marker exists)
+  IF NOT EXISTS (SELECT 1 FROM public.migration_markers WHERE key = '0140_pacing_line_actions') THEN
+  CREATE TABLE IF NOT EXISTS public.pacing_line_actions (
     id                bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     mba_number        text NOT NULL,
     line_item_id      text NOT NULL,
@@ -64,7 +59,7 @@ BEGIN
     CONSTRAINT pacing_line_actions_dates_check CHECK (hidden_until >= actioned_on)
   );
 
-  CREATE INDEX pacing_line_actions_hidden_until_idx ON public.pacing_line_actions (hidden_until);
+  CREATE INDEX IF NOT EXISTS pacing_line_actions_hidden_until_idx ON public.pacing_line_actions (hidden_until);
 
   COMMENT ON TABLE public.pacing_line_actions IS
     'Pacing Today issues marked as actioned (Luke 8 Dec 2026, Q158): hidden for 3 working days with the name shown. Undo stamps undone_at; rows are kept. Staff only.';
@@ -79,9 +74,13 @@ BEGIN
   IF n_cols <> 12 THEN
     RAISE EXCEPTION 'expected 12 columns on pacing_line_actions, found %', n_cols;
   END IF;
+  ELSE
+    RAISE NOTICE '0140 already applied - skipped';
+  END IF;
 
-  -- 0141
-  CREATE TABLE public.pacing_page_opens (
+  -- 0141 (skipped when its marker exists)
+  IF NOT EXISTS (SELECT 1 FROM public.migration_markers WHERE key = '0141_pacing_page_opens') THEN
+  CREATE TABLE IF NOT EXISTS public.pacing_page_opens (
     email           text NOT NULL,
     page            text NOT NULL,
     day             date NOT NULL,
@@ -105,6 +104,9 @@ BEGIN
    WHERE table_schema = 'public' AND table_name = 'pacing_page_opens';
   IF n_cols <> 5 THEN
     RAISE EXCEPTION 'expected 5 columns on pacing_page_opens, found %', n_cols;
+  END IF;
+  ELSE
+    RAISE NOTICE '0141 already applied - skipped';
   END IF;
 END
 $$;

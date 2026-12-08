@@ -12,6 +12,7 @@ import { MyCampaignsToggle } from "@/components/pacing/lines/MyCampaignsToggle"
 import { useLineActions } from "@/components/pacing/lines/useLineActions"
 import { useMyCampaigns } from "@/components/pacing/lines/useMyCampaigns"
 import { usePacingLines } from "@/components/pacing/lines/usePacingLines"
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { formatDateShort } from "@/lib/format/date"
 import { markFor, type LineActionMark } from "@/lib/pacing/lines/lineActions"
 import { formatWholeMoney } from "@/lib/pacing/channel/lineCardFormat"
@@ -157,6 +158,7 @@ function IssueRow({ line, issue, asOf, onMark }: Item & { asOf: string; onMark?:
 
 /** Q158: hidden for 3 working days with the name shown. Any staff member can undo. */
 function ActionedList({ items, onUndo }: { items: Item[]; onUndo: (id: number) => Promise<void> }) {
+  const [busy, setBusy] = useState<number | null>(null)
   if (items.length === 0) return null
   return (
     <details className="rounded-card border border-border bg-card">
@@ -174,7 +176,16 @@ function ActionedList({ items, onUndo }: { items: Item[]; onUndo: (id: number) =
                 Back on Today after {formatDateShort(mark!.hiddenUntil)} if it still needs action.
               </span>
             </span>
-            <Button type="button" size="sm" variant="outline" onClick={() => void onUndo(mark!.id)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy === mark!.id}
+              onClick={() => {
+                setBusy(mark!.id)
+                void onUndo(mark!.id).finally(() => setBusy(null))
+              }}
+            >
               Undo
             </Button>
           </li>
@@ -240,12 +251,13 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
     [lines, data?.countToDate],
   )
   // Q152 My campaigns, then Q158 marks: a marked issue moves to Actioned until its window ends.
-  const { items, actioned } = useMemo(() => {
+  const { items, actioned, openEverywhere } = useMemo(() => {
     const viewDay = data?.asOfDate ?? ""
     const scoped = allIssues
       .filter((item) => mine.shows(item.line.mba))
       .map((item): Item => ({ ...item, mark: markFor(actions.marks, item.line, item.issue.kind, viewDay) }))
-    return { items: scoped.filter((item) => !item.mark), actioned: scoped.filter((item) => item.mark) }
+    const openEverywhere = allIssues.filter((item) => !markFor(actions.marks, item.line, item.issue.kind, viewDay)).length
+    return { items: scoped.filter((item) => !item.mark), actioned: scoped.filter((item) => item.mark), openEverywhere }
   }, [allIssues, actions.marks, data?.asOfDate, mine])
   const byKind = (kind: LineIssueKind) => items.filter((item) => item.issue.kind === kind)
 
@@ -254,6 +266,8 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
   if (clientFilterUnresolved) return <PacingClientFilterUnavailable />
 
   const asOf = data.countToDate
+  // A mark starts on Melbourne today, so it is offered only when viewing today.
+  const canMark = actions.ready && data.asOfDate === getMelbourneTodayISO()
   const behind = byKind("behind")
   const over = byKind("over_pacing")
   const kpiOff = byKind("kpi_off")
@@ -276,7 +290,7 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
         {mine.available ? <MyCampaignsToggle on={mine.on} count={mine.count} onChange={mine.set} /> : null}
         {mine.on ? (
           <p className="text-xs text-muted-foreground">
-            Campaigns you follow or own. {allIssues.length} lines need action across all campaigns.
+            Campaigns you follow or own. {openEverywhere} lines need action across all campaigns.
           </p>
         ) : null}
       </div>
@@ -331,7 +345,7 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
                     key={`${item.line.channel}:${item.line.lineItemId}`}
                     {...item}
                     asOf={asOf}
-                    onMark={actions.ready ? () => actions.mark(item.line, item.issue.kind) : undefined}
+                    onMark={canMark ? () => actions.mark(item.line, item.issue.kind) : undefined}
                   />
                 ))}
                 {showUnmatched ? unmatched.map((row) => <UnmatchedRow key={`${row.channel}:${row.platformEntityId}`} row={row} />) : null}
@@ -349,7 +363,7 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
                     key={`${item.line.channel}:${item.line.lineItemId}`}
                     {...item}
                     asOf={asOf}
-                    onMark={actions.ready ? () => actions.mark(item.line, item.issue.kind) : undefined}
+                    onMark={canMark ? () => actions.mark(item.line, item.issue.kind) : undefined}
                   />
                 ))}
               </ul>

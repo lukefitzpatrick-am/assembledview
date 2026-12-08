@@ -79,7 +79,8 @@ describe("Pacing pack 3 on Postgres (0140, 0141)", { skip }, () => {
     assert.equal(await opens.recordPacingPageOpen("sam@am.test", "today"), false)
   })
 
-  it("the run file applies, then is a no-op the second time", async () => {
+  it("the run file applies after 0140 alone, then is a no-op the second time", async () => {
+    await sql.unsafe(fs.readFileSync(path.join(process.cwd(), "db/migrations/0140_pacing_line_actions.sql"), "utf8"))
     await sql.unsafe(RUN_FILE)
     await sql.unsafe(RUN_FILE)
     const markers = await sql`SELECT key FROM public.migration_markers WHERE key LIKE '014%' ORDER BY key`

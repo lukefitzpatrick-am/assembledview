@@ -31,6 +31,7 @@ export async function listMyCampaigns(login: string): Promise<MyCampaigns> {
     getDb().execute(sql`
       SELECT m.mba_number AS mba
       FROM media_plan_masters m
+      -- Published plans only, on purpose: only they pace. Data quality has no such filter.
       WHERE m.published_version_id IS NOT NULL
         AND ${PLAN_OWNER_EMAIL_SQL} IN (SELECT jsonb_array_elements_text(${JSON.stringify(emails)}::jsonb))
     `),
