@@ -1,17 +1,11 @@
-import { redirect } from "next/navigation";
-import { auth0 } from "@/lib/auth0";
-import { getUserRoles } from "@/lib/rbac";
-import { OrphansClient } from "./OrphansClient";
+import { redirect } from "next/navigation"
+import { oldPacingRedirect } from "@/lib/pacing/lines/oldPacingRoutes"
 
-export default async function PacingAdminOrphansPage() {
-  const session = await auth0.getSession();
-  if (!session?.user) {
-    redirect("/auth/login?returnTo=/pacing/admin/orphans");
-  }
-  const roles = getUserRoles(session.user);
-  if (!roles.includes("admin")) {
-    redirect("/unauthorized");
-  }
-
-  return <OrphansClient />;
+/** Retired view (pacing redesign). Old links land on the view that replaced it. */
+export default async function OldPacingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  redirect(oldPacingRedirect("orphans", await searchParams))
 }

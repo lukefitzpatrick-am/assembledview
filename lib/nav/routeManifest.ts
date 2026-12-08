@@ -91,6 +91,38 @@ export const ROUTE_MANIFEST_EXCLUSIONS: ReadonlyArray<{
     reason:
       "Internal living style guide, dev only (app/(internal)/layout.tsx returns notFound in production)",
   },
+  {
+    path: "/pacing/portfolio",
+    reason: "Retired Pacing view; the page only redirects (lib/pacing/lines/oldPacingRoutes.ts)",
+  },
+  {
+    path: "/pacing/overview",
+    reason: "Retired Pacing view; the page only redirects (lib/pacing/lines/oldPacingRoutes.ts)",
+  },
+  {
+    path: "/pacing/search",
+    reason: "Retired Pacing view; the page only redirects (lib/pacing/lines/oldPacingRoutes.ts)",
+  },
+  {
+    path: "/pacing/social",
+    reason: "Retired Pacing view; the page only redirects (lib/pacing/lines/oldPacingRoutes.ts)",
+  },
+  {
+    path: "/pacing/programmatic",
+    reason: "Retired Pacing view; the page only redirects (lib/pacing/lines/oldPacingRoutes.ts)",
+  },
+  {
+    path: "/pacing/ad-serving",
+    reason: "Retired Pacing view; the page only redirects (lib/pacing/lines/oldPacingRoutes.ts)",
+  },
+  {
+    path: "/pacing/direct",
+    reason: "Retired Pacing view; the page only redirects (lib/pacing/lines/oldPacingRoutes.ts)",
+  },
+  {
+    path: "/pacing/admin/orphans",
+    reason: "Retired Pacing view; the page only redirects (lib/pacing/lines/oldPacingRoutes.ts)",
+  },
 ]
 
 /**
@@ -281,7 +313,7 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     inBottomNav: true,
     roles: ["admin"],
     group: "core",
-    // Index redirects to /pacing/portfolio — still a real route entry.
+    // Index redirects to /pacing/today — still a real route entry.
   },
   {
     path: "/tools/behavioural-planner",
@@ -619,71 +651,40 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
 
   // ── Pacing channels ────────────────────────────────────────────────
   {
-    path: "/pacing/portfolio",
-    label: "Portfolio",
-    title: "Pacing · Portfolio",
+    path: "/pacing/today",
+    label: "Today",
+    title: "Pacing · Today",
     inPalette: true,
     roles: ["admin"],
     group: "pacing",
-    searchTerms: "pacing portfolio cards",
+    searchTerms: "pacing today action list behind over pacing kpi",
   },
   {
-    path: "/pacing/overview",
-    label: "Overview",
-    title: "Pacing · Overview",
+    path: "/pacing/lines",
+    label: "All live lines",
+    title: "Pacing · All live lines",
     inPalette: true,
     roles: ["admin"],
     group: "pacing",
-    searchTerms: "pacing overview",
+    searchTerms: "pacing lines grid search social programmatic ad serving direct overview",
   },
   {
-    path: "/pacing/programmatic",
-    label: "Programmatic",
-    title: "Pacing · Programmatic",
+    path: "/pacing/campaigns",
+    label: "Campaigns",
+    title: "Pacing · Campaigns",
     inPalette: true,
     roles: ["admin"],
     group: "pacing",
+    searchTerms: "pacing campaigns portfolio cards",
   },
   {
-    path: "/pacing/social",
-    label: "Social",
-    title: "Pacing · Social",
+    path: "/pacing/data-issues",
+    label: "Data issues",
+    title: "Pacing · Data issues",
     inPalette: true,
     roles: ["admin"],
     group: "pacing",
-  },
-  {
-    path: "/pacing/search",
-    label: "Search",
-    title: "Pacing · Search",
-    inPalette: true,
-    roles: ["admin"],
-    group: "pacing",
-  },
-  {
-    path: "/pacing/direct",
-    label: "Direct",
-    title: "Pacing · Direct",
-    inPalette: true,
-    roles: ["admin"],
-    group: "pacing",
-  },
-  {
-    path: "/pacing/ad-serving",
-    label: "Ad serving",
-    title: "Pacing · Ad serving",
-    inPalette: true,
-    roles: ["admin"],
-    group: "pacing",
-  },
-  {
-    path: "/pacing/admin/orphans",
-    label: "Orphans",
-    title: "Pacing · Orphans",
-    inPalette: true,
-    roles: ["admin"],
-    group: "pacing",
-    searchTerms: "orphan line items",
+    searchTerms: "orphan line items unmatched delivery not on a line",
   },
   {
     path: "/pacing/admin/relabels",

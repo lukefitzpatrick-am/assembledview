@@ -1,10 +1,11 @@
-import { Suspense } from "react"
-import { PortfolioClient } from "./PortfolioClient"
+import { redirect } from "next/navigation"
+import { oldPacingRedirect } from "@/lib/pacing/lines/oldPacingRoutes"
 
-export default function PacingPortfolioPage() {
-  return (
-    <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
-      <PortfolioClient />
-    </Suspense>
-  )
+/** Retired view (pacing redesign). Old links land on the view that replaced it. */
+export default async function OldPacingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  redirect(oldPacingRedirect("portfolio", await searchParams))
 }

@@ -10,14 +10,12 @@ import { PageHeader } from "@/components/layout/PageHeader"
 import { AvaPacingCommentaryAction } from "@/components/ava/AvaSkillActionSets"
 import { PacingFilterToolbar } from "@/components/pacing/PacingFilterToolbar"
 
+// Q151, Q156: Today is home; the five channel tabs and Overview became one
+// grid with a Channel filter. Old links redirect (lib/pacing/lines/oldPacingRoutes.ts).
 const baseTabs = [
-  { href: "/pacing/portfolio", label: "Portfolio" },
-  { href: "/pacing/overview", label: "Overview" },
-  { href: "/pacing/search", label: "Search" },
-  { href: "/pacing/social", label: "Social" },
-  { href: "/pacing/programmatic", label: "Programmatic" },
-  { href: "/pacing/ad-serving", label: "Ad Serving" },
-  { href: "/pacing/direct", label: "Direct" },
+  { href: "/pacing/today", label: "Today" },
+  { href: "/pacing/lines", label: "All live lines" },
+  { href: "/pacing/campaigns", label: "Campaigns" },
 ] as const
 
 interface PacingShellProps {
@@ -30,7 +28,7 @@ export function PacingShell({ children, isAdmin = false, canRelabel = false }: P
   const pathname = usePathname() ?? ""
   const tabs = [
     ...baseTabs,
-    ...(isAdmin ? [{ href: "/pacing/admin/orphans", label: "Orphans" as const }] : []),
+    ...(isAdmin ? [{ href: "/pacing/data-issues", label: "Data issues" as const }] : []),
     ...(canRelabel ? [{ href: "/pacing/admin/relabels", label: "Relabels" as const }] : []),
   ]
 
@@ -45,7 +43,8 @@ export function PacingShell({ children, isAdmin = false, canRelabel = false }: P
         title="Pacing"
         lede={
           <>
-            Every live line against its plan. Behind is under 90% of expected, ahead is over 110%.{" "}
+            What needs you today, then every live line against its plan and KPIs. Behind is under 90% of
+            expected, ahead is over 110%, over pacing is 115% and above.{" "}
             <PacingCalculateLink />
           </>
         }

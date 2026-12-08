@@ -164,13 +164,15 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     title: "Pacing",
     summary: "Delivery against plan for live campaigns. Figures run to yesterday.",
     steps: [
-      { text: "Portfolio shows every live campaign at a glance. Start there." },
-      { text: "Open a channel tab for line-level pacing, or open a campaign for its detail." },
-      { text: "Use the scenario planner on a card to test a budget change before you make it." },
+      { text: "Today lists the lines that need you, worst money at stake first. Start there." },
+      { text: "All live lines shows every line grouped by campaign. Use the Channel filter for one channel." },
+      { text: "Campaigns shows each live campaign at a glance. Open one for its detail." },
+      { text: "Use Plan a scenario to test a budget change before you make it." },
     ],
     tips: [
-      "Behind is under 90% of expected delivery, on track is 90% to 110%, ahead is over 110%.",
-      "A line with no delivery may not be matched yet. Check Relabels.",
+      "Behind is under 90% of expected delivery, on track is 90% to 110%, ahead is over 110%, over pacing is 115% and above.",
+      "Money at stake is where the line finishes if it keeps its share of expected, minus what was booked.",
+      "Spend that reaches no line is on Data issues. Match it there.",
     ],
   },
   "/pacing/admin/relabels": {

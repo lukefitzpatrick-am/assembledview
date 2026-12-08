@@ -1,17 +1,11 @@
-import { Suspense } from "react";
-import { auth0 } from "@/lib/auth0";
-import { getUserRoles } from "@/lib/rbac";
-import { DirectCampaignsClient } from "./DirectCampaignsClient";
+import { redirect } from "next/navigation"
+import { oldPacingRedirect } from "@/lib/pacing/lines/oldPacingRoutes"
 
-export default async function PacingDirectCampaignsPage() {
-  const session = await auth0.getSession();
-  const user = session?.user;
-  const roles = user ? getUserRoles(user) : [];
-  const isAdmin = roles.includes("admin");
-
-  return (
-    <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
-      <DirectCampaignsClient isAdmin={isAdmin} />
-    </Suspense>
-  );
+/** Retired view (pacing redesign). Old links land on the view that replaced it. */
+export default async function OldPacingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  redirect(oldPacingRedirect("direct", await searchParams))
 }

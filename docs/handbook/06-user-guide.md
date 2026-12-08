@@ -91,12 +91,13 @@ For invoices to match their plan, put the MBA in the Xero Reference: see [Xero r
 
 Pacing shows delivery against plan for live campaigns, to yesterday.
 
-1. **Portfolio** shows every live campaign at a glance. Start there.
-2. **Overview** lists lines that need attention.
-3. The channel tabs (Direct, Programmatic, Social, Search, Ad serving) show each line's pacing.
-4. Open a campaign for its detail. The **scenario planner** on a card tests a budget change before you make it.
+1. **Today** is the home page. It lists the lines that need you: **Fix today** (behind, over pacing, no delivery, delivery not on a line) then **Watch this week** (ahead, or a KPI off target). Each row says the number, what to do, and the money at stake. The counters along the top filter the list.
+2. **All live lines** shows every line grouped by campaign, with a pacing bar, KPIs against target and the daily budget needed to finish. Use the **Channel** filter for one channel (it replaces the old Search, Social, Programmatic, Ad serving and Direct tabs).
+3. **Campaigns** shows every live campaign at a glance (it was Portfolio).
+4. **Data issues** (Admin) holds delivery that reaches no line: unmatched delivery and search orphans.
+5. Open a campaign for its detail. **Plan a scenario** tests a budget change before you make it.
 
-Status: **behind** is under 90% of expected delivery, **on track** is 90% to 110%, **ahead** is over 110%.
+Status: **behind** is under 90% of expected delivery, **on track** is 90% to 110%, **ahead** is over 110%, **over pacing** is 115% and above. Every status shows an icon and a word as well as a colour. **Money at stake** is where the line finishes if it keeps its share of expected, minus what was booked.
 
 A line with no delivery may not be matched to the plan yet. **Relabels** (Admin) attaches unmatched delivery to a plan line: pick a client or MBA on Match, preview, check the lines it moves, then apply. A relabel can be reverted. **Unmapped** lists recent delivery that matches no published line. Each row says what to do and, where it can, which line to relabel to. Where an old line id could belong to a line that already has this delivery, the row says **Check on Match** and links to the Match tab, which spots double counting. With the unmatched delivery queue switched on, it also shows how many days (within the last 30) the delivery has been unmatched. After 3 days, when the platform name has no plan line id or an old one, **Copy supplier note** gives a draft asking the supplier or trader to put the current plan line id in the name. The app does not send it. The pacing digest counts the queue and links to it. With the client alias switch on as well, the New relabel preview can offer **Save as a client alias**: tick it to save the supplier's campaign name as another name for the client when you apply. Fireflies and the Match tab then use it. A short or generic name is refused with the reason beside the box. So is one that matches another client's name or alias once case and punctuation are ignored, or one with delivery on another client's plan in the last 30 days. Moving delivery away from another client's plan is refused for that reason too. A generic name such as Always-On that matches nothing can still be saved, so check the name before you tick. With the Data quality queue on as well, each unmatched campaign or line becomes a Data quality item for the plan owner, or for Luke when no plan is named.
 

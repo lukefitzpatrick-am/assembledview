@@ -20,8 +20,6 @@ type ClientOption = { value: string; label: string }
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/
 
-const OVERVIEW_ROW_FILTER_REASON =
-  "Not available on Overview — use a channel tab"
 const ADMIN_TOOLS_FILTER_REASON =
   "Not available on admin tools — these lists are unfiltered"
 
@@ -66,25 +64,14 @@ function pacingToolbarScope(pathname: string): {
   rowFilterReason: string | undefined
   asOfReason: string | undefined
 } {
-  const isOverview =
-    pathname === "/pacing" ||
-    pathname === "/pacing/" ||
-    pathname.startsWith("/pacing/overview")
-  const isAdminTools = pathname.includes("/pacing/admin/")
+  const isAdminTools =
+    pathname.includes("/pacing/admin/") || pathname.startsWith("/pacing/data-issues")
   if (isAdminTools) {
     return {
       rowFiltersDisabled: true,
       asOfDisabled: true,
       rowFilterReason: ADMIN_TOOLS_FILTER_REASON,
       asOfReason: ADMIN_TOOLS_FILTER_REASON,
-    }
-  }
-  if (isOverview) {
-    return {
-      rowFiltersDisabled: true,
-      asOfDisabled: false,
-      rowFilterReason: OVERVIEW_ROW_FILTER_REASON,
-      asOfReason: undefined,
     }
   }
   return {
@@ -117,7 +104,7 @@ export function PacingFilterToolbar() {
 
   const isScopedTenant = assignedClientIds.length > 0
   const isPortfolio =
-    pathname === "/pacing/portfolio" || pathname.startsWith("/pacing/portfolio/")
+    pathname === "/pacing/campaigns" || pathname.startsWith("/pacing/campaigns/")
   const { rowFiltersDisabled, asOfDisabled, rowFilterReason, asOfReason } = useMemo(
     () => pacingToolbarScope(pathname),
     [pathname],
@@ -223,8 +210,8 @@ export function PacingFilterToolbar() {
           options={mediaOptions}
           values={filters.media_types}
           onValuesChange={(values) => setFilters({ media_types: values })}
-          placeholder="Media type"
-          allSelectedText="All media types"
+          placeholder="Channel"
+          allSelectedText="All channels"
           searchPlaceholder="Search…"
           buttonClassName="w-full"
           emptyMeansAll
@@ -326,8 +313,8 @@ export function PacingFilterToolbar() {
             options={mediaOptions}
             values={filters.media_types}
             onValuesChange={(values) => setFilters({ media_types: values })}
-            placeholder="Media"
-            allSelectedText="All media"
+            placeholder="Channel"
+            allSelectedText="All channels"
             searchPlaceholder="Search…"
             buttonClassName="w-full"
             emptyMeansAll
