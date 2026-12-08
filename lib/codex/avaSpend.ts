@@ -19,7 +19,7 @@ import { isMarkerApplied } from "@/lib/db/markers"
 export const CODEX_AVA_MONTHLY_CAP_AUD = 150
 /** Assumed AUD per USD. Change here if the rate moves a lot. */
 export const CODEX_AUD_PER_USD = 1.55
-export const CODEX_PHASE4_MARKER = "0133_codex_phase4"
+const CODEX_PHASE4_MARKER = "0133_codex_phase4"
 
 type Price = { input: number; output: number; cacheWrite: number; cacheRead: number }
 const OPUS: Price = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 }

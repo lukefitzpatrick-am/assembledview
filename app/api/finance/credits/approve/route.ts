@@ -19,11 +19,12 @@ import { isCreditInvoiceKey, loadCreditRecordsForMonth } from "@/lib/finance/cre
 import { writeStatusChangeEdit } from "@/lib/finance/writeFinanceAuditEdits"
 import { toCents } from "@/lib/money"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
   if (!(await isFeatureOn("billing_credits"))) {
@@ -75,3 +76,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

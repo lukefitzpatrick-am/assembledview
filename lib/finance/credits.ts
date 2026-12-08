@@ -23,9 +23,9 @@ import { monthShort } from "@/lib/finance/revisions/panelModel"
 import type { BillingLineItem, BillingRecord } from "@/lib/types/financeBilling"
 import { rowsOf } from "@/lib/xero/dbRows"
 
-export const CREDIT_KEY_PREFIX = "credit:"
+const CREDIT_KEY_PREFIX = "credit:"
 
-export function creditInvoiceKey(mbaNumber: string, raisedMonth: string, versionNumber: number): string {
+function creditInvoiceKey(mbaNumber: string, raisedMonth: string, versionNumber: number): string {
   return `${CREDIT_KEY_PREFIX}${mbaNumber.trim()}:${raisedMonth}:v${versionNumber}`
 }
 

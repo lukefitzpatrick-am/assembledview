@@ -4,6 +4,7 @@ import { listCampaignFollowers, setCampaignFollow } from "@/lib/campaignFollows/
 import { FOLLOWS_NOT_READY_RESPONSE, followerEmail, NO_EMAIL_RESPONSE } from "@/lib/campaignFollows/http"
 import { invalidMbaNumberResponse, parseMbaNumber } from "@/lib/mediaplan/mbaNumber"
 import { requireRole } from "@/lib/requireRole"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -46,10 +47,13 @@ export async function GET(request: NextRequest, ctx: Ctx) {
   return handle(request, ctx, null)
 }
 
-export async function PUT(request: NextRequest, ctx: Ctx) {
+async function handlePUT(request: NextRequest, ctx: Ctx) {
   return handle(request, ctx, true)
 }
 
-export async function DELETE(request: NextRequest, ctx: Ctx) {
+async function handleDELETE(request: NextRequest, ctx: Ctx) {
   return handle(request, ctx, false)
 }
+
+export const PUT = withAdminAudit(handlePUT)
+export const DELETE = withAdminAudit(handleDELETE)

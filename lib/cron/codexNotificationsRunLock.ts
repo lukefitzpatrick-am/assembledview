@@ -6,7 +6,7 @@ import {
 } from "@/lib/partner-ingest/runLock"
 
 /** Lock key: `hashtextextended(CODEX_NOTIFICATIONS_LOCK_NAME, 0)`. */
-export const CODEX_NOTIFICATIONS_LOCK_NAME = "assembledview:codex-notifications"
+const CODEX_NOTIFICATIONS_LOCK_NAME = "assembledview:codex-notifications"
 
 /**
  * C-242: one Codex notifications run at a time. A manual run at the same time

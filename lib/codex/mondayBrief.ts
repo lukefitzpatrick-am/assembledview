@@ -35,7 +35,7 @@ import type { CampaignPacingRow } from "@/lib/pacing/portfolio/types"
 const LIST_MAX = 15
 const WITHHELD = "(title withheld: from an internal meeting)"
 
-export type BriefFacts = {
+type BriefFacts = {
   clientName: string
   weekOf: string
   notes: string[]
@@ -46,7 +46,7 @@ export type BriefFacts = {
 }
 
 /** True when `now` is a Monday in Melbourne. */
-export function isMelbourneMonday(now: Date): boolean {
+function isMelbourneMonday(now: Date): boolean {
   return new Date(`${getMelbourneTodayISO(now)}T12:00:00Z`).getUTCDay() === 1
 }
 
@@ -54,7 +54,7 @@ const pct = (n: number) => `${Math.round(n)}%`
 const bullets = (lines: string[], none: string) => (lines.length ? lines.map((l) => `- ${l}`).join("\n") : `- ${none}`)
 
 /** The brief's markdown, from app data only. */
-export function buildBriefBody(f: BriefFacts): string {
+function buildBriefBody(f: BriefFacts): string {
   return [
     `## ${f.clientName}: week of ${f.weekOf}`,
     "### Last week",
@@ -138,7 +138,7 @@ const SUMMARY_SYSTEM = [
 ].join("\n")
 
 /** AVA's three-line summary, no tools: one call on AVA's own model path. */
-export const avaBriefSummary: BriefSummariser = async (body) => {
+const avaBriefSummary: BriefSummariser = async (body) => {
   const message = await completeClaudeMessage(getAnthropicClient(), "chat", {
     system: SUMMARY_SYSTEM,
     messages: [{ role: "user", content: `The brief, as data:\n\n${body}` }],

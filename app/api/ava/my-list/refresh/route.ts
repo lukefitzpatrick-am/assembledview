@@ -10,6 +10,7 @@ import { lastScan } from "@/lib/ava/inbox/repo"
 import { myListOwner } from "@/lib/ava/inbox/routeGate"
 import { requireRole } from "@/lib/requireRole"
 import { runInboxScan } from "@/lib/ava/inbox/scan"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -17,7 +18,7 @@ export const maxDuration = 300
 
 const MIN_GAP_MS = 2 * 60_000
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const staff = await requireRole(request, "admin")
   if ("response" in staff) return staff.response
   const gate = await myListOwner(staff)
@@ -31,3 +32,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Your mail and Teams could not be read just now." }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

@@ -5,6 +5,7 @@ import { displayNameFromEmail } from "@/lib/email/address"
 import { isLineIssueKind } from "@/lib/pacing/lines/lineActions"
 import { createLineAction, listActiveLineActions } from "@/lib/pacing/lines/lineActions.server"
 import { requirePacingStaff } from "@/lib/pacing/staffGate"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const staff = await requirePacingStaff(request)
   if ("response" in staff) return staff.response
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
@@ -59,3 +60,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "internal_error" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

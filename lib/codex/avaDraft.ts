@@ -46,7 +46,7 @@ type Runner = (input: AvaAgentInput) => Promise<Pick<Awaited<ReturnType<typeof r
 
 const cap = (s: unknown) => String(s ?? "").slice(0, TEXT_CAP)
 
-export function avaDraftSystemPrompt(kind: AvaDraftKind): string {
+function avaDraftSystemPrompt(kind: AvaDraftKind): string {
   return [
     `You are AVA, Assembled Media's assistant. Write ${KIND_ASK[kind]}, for the person who asked. They will read it, may edit it, and post it as their own comment.`,
     "Check the figures behind the task with your read tools (campaign context, pacing, delivery, the plan) for its MBA and client before you state any number. Never invent a number; if you could not check one, say so.",

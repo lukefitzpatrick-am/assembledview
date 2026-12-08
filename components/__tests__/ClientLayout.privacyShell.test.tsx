@@ -18,6 +18,7 @@ vi.mock("@/components/AppSidebar", () => ({
 
 vi.mock("@/contexts/AuthContext", () => ({
   AuthContextProvider: ({ children }: { children: React.ReactNode }) => children,
+  useIsAdmin: () => false,
   useAuthContext: () => ({
     user: null,
     isLoading: false,

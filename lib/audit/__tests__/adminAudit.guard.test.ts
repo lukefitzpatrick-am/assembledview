@@ -24,6 +24,7 @@ const EXEMPT_ROUTES: Record<string, string> = {
   "app/api/ava/actions/confirm/route.ts": "AVA confirm card; each apply is recorded with its actor in ava_action_log",
   "app/api/csp-report/route.ts": "browser reports, no person",
   "app/api/vitals/route.ts": "browser metrics, no person",
+  "app/api/pacing/page-opens/route.ts": "page open counter (Q161), not a change",
   "app/api/plans/drafts/route.ts": "unsaved working drafts (Luke: saved changes only)",
   "app/api/plans/presence/route.ts": "who-is-editing pings",
   "app/api/processPlan/route.ts": "parses an uploaded file, writes nothing",

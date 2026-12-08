@@ -15,11 +15,12 @@ import { myListOwner } from "@/lib/ava/inbox/routeGate"
 import { requireRole } from "@/lib/requireRole"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { isMarkerApplied } from "@/lib/db/markers"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const staff = await requireRole(request, "admin")
   if ("response" in staff) return staff.response
   const gate = await myListOwner(staff)
@@ -74,3 +75,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       : NextResponse.json({ ok: true, taskId })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)

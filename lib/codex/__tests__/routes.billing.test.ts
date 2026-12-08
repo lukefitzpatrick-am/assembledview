@@ -59,7 +59,7 @@ test("switches, admin only, MBA checks, the C-405 switch and 500", { skip }, asy
       assert.equal((await get("?mba=GOLF025")).status, 404, off)
     })
   }
-  await withSwitches({ codex_v2: true, codex_work_views: true }, async () => {
+  await withSwitches({ codex_v2: true, codex_work_views: true, billed_xero_by_client_month: false }, async () => {
     assert.equal((await get("?mba=GOLF025")).status, 401)
     session = { user: { email: "x@x.au", roles: ["client"] } }
     assert.equal((await get("?mba=GOLF025")).status, 403)

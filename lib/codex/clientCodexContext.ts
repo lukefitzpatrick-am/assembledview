@@ -28,7 +28,7 @@ type Executor = { execute: (q: ReturnType<typeof sql>) => Promise<unknown> }
 const MAX_DECISIONS = 30
 const MAX_NOTES = 30
 const MAX_TASKS = 40
-export const CODEX_NOTE_TEXT_MAX = 8000
+const CODEX_NOTE_TEXT_MAX = 8000
 
 export type ClientCodexContext = {
   client_id: number

@@ -16,7 +16,7 @@ import type { NextRequest } from "next/server"
  * use, so wrapping a route adds no import-time dependency (route tests mock
  * those modules, and vitest route tests need no server-only shim).
  */
-export const ADMIN_AUDIT_MARKER = "0136_admin_audit_log"
+const ADMIN_AUDIT_MARKER = "0136_admin_audit_log"
 
 export type AdminAuditRow = {
   actorSub: string

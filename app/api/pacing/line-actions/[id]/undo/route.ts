@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { undoLineAction } from "@/lib/pacing/lines/lineActions.server"
 import { requirePacingStaff } from "@/lib/pacing/staffGate"
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const dynamic = "force-dynamic"
 
 type Ctx = { params: Promise<{ id: string }> }
 
 /** Undo a Mark as actioned (Q158). Staff only. Stamps undone_at; the row is kept. */
-export async function POST(request: NextRequest, ctx: Ctx) {
+async function handlePOST(request: NextRequest, ctx: Ctx) {
   const staff = await requirePacingStaff(request)
   if ("response" in staff) return staff.response
   const id = Number((await ctx.params).id)
@@ -25,3 +26,5 @@ export async function POST(request: NextRequest, ctx: Ctx) {
     return NextResponse.json({ error: "internal_error" }, { status: 500 })
   }
 }
+
+export const POST = withAdminAudit(handlePOST)
