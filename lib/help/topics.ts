@@ -166,6 +166,7 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     steps: [
       { text: "Today lists the lines that need you, worst money at stake first. Start there." },
       { text: "All live lines shows every line grouped by campaign. Use the Channel filter for one channel." },
+      { text: "Open line shows one line over its flight: delivered against plan, its KPIs and its platform campaigns and ad sets." },
       { text: "Campaigns shows each live campaign at a glance. Open one for its detail." },
       { text: "Use Plan a scenario to test a budget change before you make it." },
     ],

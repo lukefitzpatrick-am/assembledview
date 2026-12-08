@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { ArrowDown, ArrowUp, CheckCircle2, CircleSlash, Clock, TriangleAlert, XCircle } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -112,12 +113,17 @@ export function KpiChips({ kpis }: { kpis: LineCardKpi[] }) {
   )
 }
 
-/** Plan a scenario (when the planner is on) and Open campaign. */
-export function LineActions({ line }: { line: LineCardModel }) {
+/** Open line, Plan a scenario (when the planner is on) and Open campaign. */
+export function LineActions({ line, showOpenLine = true }: { line: LineCardModel; showOpenLine?: boolean }) {
   const detail = useCampaignDetail()
   const planner = useScenarioPlanner()
   return (
     <div className="flex flex-wrap gap-2">
+      {showOpenLine ? (
+        <Button asChild size="sm" variant="outline">
+          <Link href={lineDeepDiveHref(line)}>Open line</Link>
+        </Button>
+      ) : null}
       {planner ? (
         <Button type="button" size="sm" variant="outline" onClick={() => planner.open(line.mba, { lineItemId: line.lineItemId })}>
           Plan a scenario
@@ -203,3 +209,7 @@ export function PlatformLevelsTable({ line }: { line: PacingLine }) {
   )
 }
 
+/** Link to the line deep dive. */
+function lineDeepDiveHref(line: Pick<LineCardModel, "lineItemId" | "mba">): string {
+  return `/pacing/line/${encodeURIComponent(line.lineItemId)}?mba=${encodeURIComponent(line.mba)}`
+}

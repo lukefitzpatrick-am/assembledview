@@ -42,7 +42,9 @@ const MAX_PROJECTED_SHARE = 2
  * shape, unlike a straight line. Null for counts-only lines (ad serving
  * verification) and when the pace percent is not a number ("no recompute").
  */
-export function lineMoneyAtStake(line: LineCardModel): number | null {
+export function lineMoneyAtStake(
+  line: Pick<LineCardModel, "verificationOnly" | "budget" | "linePct" | "expectedToDate" | "spend">,
+): number | null {
   if (line.verificationOnly || !(line.budget > 0) || !Number.isFinite(line.linePct)) return null
   const share = Math.min(MAX_PROJECTED_SHARE, Math.max(0, line.linePct / 100))
   const restOfPlan = Math.max(0, line.budget - line.expectedToDate)

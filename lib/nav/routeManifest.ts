@@ -669,6 +669,14 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     searchTerms: "pacing lines grid search social programmatic ad serving direct overview",
   },
   {
+    path: "/pacing/line/[lineItemId]",
+    label: "Line deep dive",
+    title: "Pacing · Line",
+    inPalette: false,
+    roles: ["admin"],
+    group: "pacing",
+  },
+  {
     path: "/pacing/campaigns",
     label: "Campaigns",
     title: "Pacing · Campaigns",
