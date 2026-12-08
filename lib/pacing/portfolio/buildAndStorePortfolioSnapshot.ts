@@ -2,6 +2,9 @@ import "server-only"
 
 import { logJob } from "@/lib/log"
 import { pacingScopeKey } from "@/lib/pacing/campaigns/pacingRowsCache"
+import { resolveAdminPacingDays } from "@/lib/pacing/countTo"
+import { linesFromBuild } from "@/lib/pacing/lines/buildPacingLines"
+import { storeLineSnapshot } from "@/lib/pacing/lines/lineSnapshotStore"
 import { buildCampaignPacingRows } from "@/lib/pacing/portfolio/buildCampaignPacingRows"
 import { countPortfolioRows } from "@/lib/pacing/portfolio/portfolioRowFlags"
 import { upsertPortfolioSnapshot } from "@/lib/pacing/portfolio/portfolioSnapshotStore"
@@ -64,6 +67,27 @@ export async function buildAndStorePortfolioSnapshot(
       durationMs,
     }),
   )
+  // Staff lines from this same build, so Today, All live lines and the line
+  // page read one row and match the stored campaign rows (0142). A failure
+  // here never fails the portfolio snapshot; the lines route builds live.
+  // Today's view only: an admin looking at an earlier day must not replace it.
+  if (
+    allowedClientSlugs === null &&
+    args.liveOnly &&
+    args.countToDate &&
+    args.asOfDate === resolveAdminPacingDays(null).asOfDate
+  ) {
+    const linesStarted = Date.now()
+    try {
+      const lines = linesFromBuild(built, args.countToDate)
+      await storeLineSnapshot({ scopeKey, asOfDate: args.asOfDate, countToDate: args.countToDate, lines })
+      console.log(
+        JSON.stringify({ event: "pacing_portfolio_stage", stage: "lines", ms: Date.now() - linesStarted, lineCount: lines.length }),
+      )
+    } catch (err) {
+      console.warn(`[pacing/portfolio] lines for the snapshot failed: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
   return stored
 }
 

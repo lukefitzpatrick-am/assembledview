@@ -16,8 +16,8 @@ const STATUS_BAND: Record<PacingLine["pace"], PacingFilterStatusBand> = {
   no_data: "no-data",
 }
 
-// shortcut: one in-memory copy per view day for 10 minutes so Today and All
-// live lines share a load. Upgrade to a stored daily build if the first load is slow.
+// One in-memory copy per view day for 10 minutes so Today and All live lines
+// share a load. Admin's first load reads the stored 8am build (0142).
 const LOAD_TTL_MS = 10 * 60_000
 const loads = new Map<string, { at: number; p: Promise<PacingLinesResponse> }>()
 

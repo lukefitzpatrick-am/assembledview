@@ -325,6 +325,13 @@
       "breakpoints": true
     },
     {
+      "idx": 46,
+      "version": "7",
+      "when": 1796695880121,
+      "tag": "0046_pacing_line_snapshots",
+      "breakpoints": true
+    },
+    {
       "idx": 47,
       "version": "7",
       "when": 1795947488435,

@@ -2,6 +2,7 @@ import "server-only";
 
 import { revalidateTag } from "next/cache";
 import { PACING_CAMPAIGNS_TAG } from "@/lib/pacing/campaigns/pacingRowsCache";
+import { clearLineSnapshots } from "@/lib/pacing/lines/lineSnapshotStore";
 import { getLiveSearchLineItemIds } from "@/lib/pacing/campaigns/liveSearchLineItems";
 import {
   sessionExecuteRows,
@@ -140,6 +141,7 @@ export async function assignOrphanLineItem(
   });
 
   revalidateTag(PACING_CAMPAIGNS_TAG);
+  await clearLineSnapshots();
 
   return {
     rowsAffected: result.rowsAffected,

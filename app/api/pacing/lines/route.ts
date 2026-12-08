@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { resolveAdminPacingDays } from "@/lib/pacing/countTo"
 import { buildPacingLines } from "@/lib/pacing/lines/buildPacingLines"
+import { readLineSnapshot, storeLineSnapshot } from "@/lib/pacing/lines/lineSnapshotStore"
 import type { PacingLinesResponse } from "@/lib/pacing/lines/types"
 import { requirePacingAccess } from "@/lib/pacing/pacingAuth"
+import { pacingScopeKey } from "@/lib/pacing/campaigns/pacingRowsCache"
 import { resolveClientSlugs } from "@/lib/pacing/scope/resolveClientSlugs"
 
 export const dynamic = "force-dynamic"
@@ -15,6 +17,9 @@ export const maxDuration = 300
  * Every line on a campaign listed on admin pacing, for Today and All live lines.
  * Query: asOfDate? (view day, Melbourne today by default). Counts to the day before.
  * Tenant scope comes from `requirePacingAccess`; only admin is unscoped.
+ * Admin reads the lines the 8am build stored for this view day (0142); on a
+ * miss it builds live and stores them for the next open. Scoped users always
+ * build live.
  */
 export async function GET(request: NextRequest) {
   const gate = await requirePacingAccess(request)
@@ -26,7 +31,13 @@ export async function GET(request: NextRequest) {
     gate.allowedClientIds === null ? null : new Set(await resolveClientSlugs(gate.allowedClientIds))
 
   try {
-    const built = await buildPacingLines({ asOfDate, countToDate, allowedClientSlugs })
+    const scopeKey = pacingScopeKey(null)
+    const stored = allowedClientSlugs === null ? await readLineSnapshot({ scopeKey, asOfDate, countToDate }) : null
+    const built = stored?.lines ?? (await buildPacingLines({ asOfDate, countToDate, allowedClientSlugs }))
+    // Store only today's view, so looking at an earlier day never replaces it.
+    if (allowedClientSlugs === null && !stored && asOfDate === resolveAdminPacingDays(null).asOfDate) {
+      await storeLineSnapshot({ scopeKey, asOfDate, countToDate, lines: built })
+    }
     // FC12 and staff-only direct metrics (actual platform, variance): a scoped
     // user gets neither. Admin is unscoped.
     const lines =

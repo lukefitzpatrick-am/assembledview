@@ -50,10 +50,21 @@ export async function buildPacingLines(args: {
     countToDate: args.countToDate,
     allowedClientSlugs: args.allowedClientSlugs,
   })
+  return linesFromBuild(built, args.countToDate)
+}
+
+/**
+ * The lines of a finished campaign build. The 8am portfolio build calls this
+ * with its own build, so the stored lines match the stored campaign rows.
+ */
+export function linesFromBuild(
+  built: Awaited<ReturnType<typeof buildCampaignPacingRows>>,
+  countToDate: string,
+): PacingLine[] {
   const listed = new Map(built.rows.map((row) => [key(row.mbaNumber), row]))
   const cards: LineCardModel[] = oneCardPerLine(linesFromSources(
     built.sources,
-    args.countToDate,
+    countToDate,
     built.feePctsByVersionId,
     built.oneNetMedia,
   ))
@@ -63,7 +74,7 @@ export async function buildPacingLines(args: {
   const reconciled = reconcileLinesToChannels(
     cards,
     built.rows.flatMap((row) => row.channels),
-    args.countToDate,
+    countToDate,
   )
   const media = mediaTypeByLineId(built.sources)
   const levels = platformLevelsByLine(built.sources)
