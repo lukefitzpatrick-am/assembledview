@@ -4,7 +4,7 @@ import { test } from "node:test"
 import type { GraphTransport } from "../../../m365/graphTransport.js"
 import { buildExtractionText, cleanSourceText, parseExtraction, type InboxSource } from "../extract.js"
 import { readRecentChats, readRecentMail, readUpcomingCalendar } from "../graphRead.js"
-import { addWorkingDays, bucketMyList, endOfWeek, type MyListItem } from "../myList.js"
+import { addWorkingDays, bucketMyList, endOfWeek, parsePgTime, type MyListItem } from "../myList.js"
 import { upcomingStartItems } from "../upcomingStarts.js"
 
 const src = (over: Partial<InboxSource> = {}): InboxSource => ({
@@ -122,4 +122,19 @@ test("graph readers: mail from Inbox and Sent, Teams messages only, calendar wit
   assert.deepEqual(c.map((s) => [s.ref, s.receivedAt]), [["e1", "2026-12-08T09:00:00Z"]])
 
   await assert.rejects(readRecentMail(fake({}).transport, "tok", "2026-12-02T00:00:00Z"))
+})
+
+test("Q105: Luke alone for 14 days from 0137, then everyone; nobody before 0137", async () => {
+  const { myListOpenTo } = await import("../pilot.js")
+  const ran = "2026-12-10 01:00:00+00"
+  const day = (n: number) => new Date(Date.parse("2026-12-10T01:00:00Z") + n * 86_400_000)
+  assert.equal(myListOpenTo("Luke.Fitzpatrick@assembledmedia.com.au", ran, day(1)), true)
+  assert.equal(myListOpenTo("sam@assembledmedia.com.au", ran, day(13)), false)
+  assert.equal(myListOpenTo("sam@assembledmedia.com.au", ran, day(14)), true)
+  assert.equal(myListOpenTo("luke.fitzpatrick@assembledmedia.com.au", null), false)
+})
+
+test("parsePgTime reads Postgres timestamptz text", () => {
+  assert.equal(parsePgTime("2026-12-07 23:50:18.5+00").toISOString(), "2026-12-07T23:50:18.500Z")
+  assert.equal(parsePgTime("2026-12-08T10:00:00+11:00").toISOString(), "2026-12-07T23:00:00.000Z")
 })

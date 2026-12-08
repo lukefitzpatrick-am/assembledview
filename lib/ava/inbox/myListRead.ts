@@ -15,7 +15,7 @@ import { getCachedClients } from "@/lib/finance/xanoReferenceCache"
 import { getClientDisplayName } from "@/lib/clients/slug"
 import { rowsOf } from "@/lib/xero/dbRows"
 
-import { addWorkingDays, bucketMyList, type MyListBuckets, type MyListItem } from "./myList"
+import { addWorkingDays, bucketMyList, parsePgTime, type MyListBuckets, type MyListItem } from "./myList"
 import { lastScan, listSuggestions, type InboxSuggestionRow } from "./repo"
 import { readUpcomingStarts } from "./upcomingStarts"
 
@@ -35,7 +35,7 @@ export type MyList = {
 }
 
 function suggestionItem(s: InboxSuggestionRow, clientName: (id: number | null) => string | null): MyListItem {
-  const at = s.receivedAt ? new Date(s.receivedAt.replace(" ", "T")) : null
+  const at = s.receivedAt ? parsePgTime(s.receivedAt) : null
   const received = at && !Number.isNaN(at.getTime()) ? getMelbourneTodayISO(at) : null
   return {
     key: `suggestion:${s.id}`,
@@ -96,8 +96,8 @@ export async function readMyList(ownerEmail: string, opts: { followedMbas?: Read
     today,
     buckets: bucketMyList(open, today),
     closed: suggestions.filter((s) => s.status !== "proposed").map((s) => suggestionItem(s, clientName)),
-    lastScan: scan && { ...scan, scannedAt: new Date(scan.scannedAt.replace(" ", "T")).toISOString() },
-    stale: !scan || getMelbourneTodayISO(new Date(scan.scannedAt.replace(" ", "T"))) !== today,
+    lastScan: scan && { ...scan, scannedAt: parsePgTime(scan.scannedAt).toISOString() },
+    stale: !scan || getMelbourneTodayISO(parsePgTime(scan.scannedAt)) !== today,
     clients,
     missing,
   }

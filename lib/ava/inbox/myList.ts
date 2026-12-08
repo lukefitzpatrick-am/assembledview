@@ -26,6 +26,11 @@ export type MyListBuckets = { today: MyListItem[]; thisWeek: MyListItem[]; later
 
 const dow = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay()
 
+/** A Postgres timestamptz as text ("2026-12-10 01:00:00.5+00") or ISO, as a Date; invalid stays invalid. */
+export function parsePgTime(text: string): Date {
+  return new Date(text.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"))
+}
+
 /** The date `n` working days (Mon to Fri) after `iso`; negative counts back. */
 export function addWorkingDays(iso: string, n: number): string {
   let d = iso

@@ -25,7 +25,7 @@ type Scan = { added: number; needs: string[]; failed: string[]; skipped?: boolea
 
 /** Q88/Q107 "My list" (switch ava_inbox_scan): the person's tasks, line starts and suggestions in three buckets. */
 export function MyListPanel({ className }: { className?: string }) {
-  const [list, setList] = useState<MyList | "loading" | "error">("loading")
+  const [list, setList] = useState<MyList | "loading" | "error" | "hidden">("loading")
   const [scan, setScan] = useState<Scan | null>(null)
   const [busy, setBusy] = useState(false)
   const autoRan = useRef(false)
@@ -33,7 +33,8 @@ export function MyListPanel({ className }: { className?: string }) {
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/ava/my-list", { cache: "no-store" })
-      setList(res.ok ? ((await res.json()) as MyList) : "error")
+      // 404: the switch is off or the person isn't in the Q105 pilot yet; show nothing.
+      setList(res.ok ? ((await res.json()) as MyList) : res.status === 404 ? "hidden" : "error")
     } catch {
       setList("error")
     }
@@ -63,6 +64,7 @@ export function MyListPanel({ className }: { className?: string }) {
     void refresh()
   }, [list, refresh])
 
+  if (list === "hidden") return null
   return (
     <div className={className ?? "rounded-card bg-card p-5"}>
       <Section
