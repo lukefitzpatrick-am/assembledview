@@ -8,6 +8,7 @@ import {
 import { buildCampaignPacingRows } from "@/lib/pacing/portfolio/buildCampaignPacingRows"
 import type { PortfolioChannelSources } from "@/lib/pacing/portfolio/loadPortfolioChannelSources"
 import { linesFromSources, oneCardPerLine, reconcileLinesToChannels } from "./buildLineCards"
+import { platformLevelsByLine } from "./platformLevels"
 import type { PacingLine } from "./types"
 
 function key(value: string): string {
@@ -65,8 +66,13 @@ export async function buildPacingLines(args: {
     args.countToDate,
   )
   const media = mediaTypeByLineId(built.sources)
-  return reconciled.map((line) => ({
-    ...line,
-    mediaType: media.get(key(line.lineItemId)) ?? line.channel,
-  }))
+  const levels = platformLevelsByLine(built.sources)
+  return reconciled.map((line) => {
+    const lineLevels = line.channel === "direct" ? undefined : levels.get(key(line.lineItemId))
+    return {
+      ...line,
+      mediaType: media.get(key(line.lineItemId)) ?? line.channel,
+      ...(lineLevels ? { levels: lineLevels } : {}),
+    }
+  })
 }

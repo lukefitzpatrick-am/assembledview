@@ -10,7 +10,10 @@ import { useScenarioPlanner } from "@/components/pacing/scenario/ScenarioPlanner
 import type { Tone } from "@/lib/design/status"
 import { formatFixedCostFromLabel } from "@/lib/mediaplan/fixedCostFrom"
 import { budgetUsedPct } from "@/lib/money/rates"
+import { formatCount, formatRateMoney, formatWholeMoney, ratioOrDash } from "@/lib/pacing/channel/lineCardFormat"
 import type { LineCardKpi, LineCardModel } from "@/lib/pacing/channel/lineCardTypes"
+import type { PlatformLevel } from "@/lib/pacing/lines/platformLevels"
+import type { PacingLine } from "@/lib/pacing/lines/types"
 import { cn } from "@/lib/utils"
 
 type PaceKey = LineCardModel["pace"] | "not_started"
@@ -151,3 +154,52 @@ export function FixedCostFromNote({ line }: { line: LineCardModel }) {
     </p>
   )
 }
+
+function LevelRow({ level, lineSpend, depth }: { level: PlatformLevel; lineSpend: number; depth: 0 | 1 }) {
+  const share = lineSpend > 0 ? budgetUsedPct(level.spend, lineSpend) : null
+  const ctr = level.impressions > 0 ? level.clicks / level.impressions : null
+  const cpc = level.clicks > 0 ? level.spend / level.clicks : null
+  return (
+    <tr className="border-t border-border">
+      <th scope="row" className={cn("px-3 py-1.5 text-left", depth === 0 ? "font-medium" : "pl-8 font-normal")}>
+        {level.name}
+      </th>
+      <td className="px-3 py-1.5 text-right tabular-nums">{formatWholeMoney(level.spend)}</td>
+      <td className="px-3 py-1.5 text-right tabular-nums">{share == null ? "—" : `${Math.round(share)}%`}</td>
+      <td className="px-3 py-1.5 text-right tabular-nums">{formatCount(level.impressions)}</td>
+      <td className="px-3 py-1.5 text-right tabular-nums">{formatCount(level.clicks)}</td>
+      <td className="px-3 py-1.5 text-right tabular-nums">{ratioOrDash(ctr)}</td>
+      <td className="px-3 py-1.5 text-right tabular-nums">{formatRateMoney(cpc)}</td>
+    </tr>
+  )
+}
+
+/** Q157 phase 1: platform campaign, then ad set or ad group. A table with a share column, not a pie. */
+export function PlatformLevelsTable({ line }: { line: PacingLine }) {
+  if (!line.levels?.length) return <p className="text-sm text-muted-foreground">No platform breakdown for this line.</p>
+  return (
+    <table className="w-full text-xs">
+      <caption className="sr-only">Platform breakdown for {line.lineItemId}</caption>
+      <thead className="text-muted-foreground">
+        <tr>
+          <th scope="col" className="px-3 py-1.5 text-left font-medium">Platform campaign, then ad set or ad group</th>
+          <th scope="col" className="px-3 py-1.5 text-right font-medium">Spend</th>
+          <th scope="col" className="px-3 py-1.5 text-right font-medium">Share of line</th>
+          <th scope="col" className="px-3 py-1.5 text-right font-medium">Impressions</th>
+          <th scope="col" className="px-3 py-1.5 text-right font-medium">Clicks</th>
+          <th scope="col" className="px-3 py-1.5 text-right font-medium">CTR</th>
+          <th scope="col" className="px-3 py-1.5 text-right font-medium">CPC</th>
+        </tr>
+      </thead>
+      <tbody>
+        {line.levels.flatMap((campaign) => [
+          <LevelRow key={campaign.id} level={campaign} lineSpend={line.spend} depth={0} />,
+          ...(campaign.children ?? []).map((child) => (
+            <LevelRow key={`${campaign.id}:${child.id}`} level={child} lineSpend={line.spend} depth={1} />
+          )),
+        ])}
+      </tbody>
+    </table>
+  )
+}
+
