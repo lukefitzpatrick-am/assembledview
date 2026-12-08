@@ -166,6 +166,7 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     steps: [
       { text: "Today lists the lines that need you, worst money at stake first. Start there." },
       { text: "All live lines shows every line grouped by campaign. Use the Channel filter for one channel." },
+      { text: "On a wide screen each line shows its last 14 days as a small line (spend, or impressions on a counts-only line). It is left off where the platform's daily figures do not add up to the line, such as fixed cost, estimated and direct lines." },
       { text: "Open line shows one line over its flight: delivered against plan, its KPIs and its platform campaigns and ad sets." },
       { text: "Campaigns shows each live campaign at a glance. Open one for its detail." },
       { text: "Use Plan a scenario to test a budget change before you make it." },

@@ -101,6 +101,8 @@ test("search composer counts to the count-to day and keeps liveness on the view 
   assert.equal(flight.spendToDateLineTotal, 200)
   // Two of ten days counted at $100 a day projects to budget: on track.
   assert.equal(flight.lineItemStatus, "on-track")
+  // Sparkline: 14 days ending on the count-to day, from the same rows.
+  assert.deepEqual(flight.recentDaily, [...Array(12).fill(0), 100, 100])
   // Starts on the view day: still listed, nothing counted, not started.
   const starting = rows.find((r) => r.lineItemId === "p1test002se1")
   assert.ok(starting)

@@ -215,3 +215,49 @@ export function PlatformLevelsTable({ line }: { line: PacingLine }) {
 function lineDeepDiveHref(line: Pick<LineCardModel, "lineItemId" | "mba">): string {
   return `/pacing/line/${encodeURIComponent(line.lineItemId)}?mba=${encodeURIComponent(line.mba)}`
 }
+
+/**
+ * The line's last 14 days, ending on the counted day: spend, or impressions on
+ * a counts-only line. Only on lines whose daily rows add up to the card
+ * (`recentDaily` is unset otherwise). The label carries the figures. A plain
+ * 14-point SVG, not the Recharts `Sparkline`: the grid can hold hundreds of
+ * rows and a chart container each would cost a resize observer per row.
+ * Same stroke as the design-system sparkline (`--av-chart-1`, 2px).
+ */
+const SPARK_W = 96
+const SPARK_H = 24
+
+/** Polyline points inside a 2px inset; a flat series sits on the baseline. */
+function sparkPoints(days: number[]): string {
+  const max = Math.max(...days, 0)
+  const step = (SPARK_W - 4) / Math.max(days.length - 1, 1)
+  return days
+    .map((value, i) => {
+      const y = max > 0 ? SPARK_H - 2 - (Math.max(value, 0) / max) * (SPARK_H - 4) : SPARK_H - 2
+      return `${(2 + i * step).toFixed(1)},${y.toFixed(1)}`
+    })
+    .join(" ")
+}
+
+export function RecentDailySparkline({ line }: { line: PacingLine }) {
+  const days = line.recentDaily
+  if (!days?.length) return null
+  const total = days.reduce((sum, value) => sum + value, 0)
+  const label = line.verificationOnly
+    ? `Impressions over the last ${days.length} days: ${formatCount(total)} in total`
+    : `Spend over the last ${days.length} days: ${formatWholeMoney(total)} in total`
+  return (
+    <span role="img" aria-label={label} title={label} className="ml-auto block w-fit">
+      <svg width={SPARK_W} height={SPARK_H} aria-hidden="true" focusable="false">
+        <polyline
+          points={sparkPoints(days)}
+          fill="none"
+          stroke="var(--av-chart-1)"
+          strokeWidth={2}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      </svg>
+    </span>
+  )
+}

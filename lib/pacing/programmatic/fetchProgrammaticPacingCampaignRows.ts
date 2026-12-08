@@ -28,6 +28,7 @@ import { endedLineStatus } from "@/lib/pacing/endedCampaigns";
 import { planCpvRateForLine } from "@/lib/pacing/kpi/planCpvRate";
 import type { CampaignKpiRow } from "@/lib/xano/campaignKpi";
 import { addDaysISO } from "@/lib/dates/civil"
+import { recentDaily } from "@/lib/pacing/recentDaily"
 
 export type FetchProgrammaticPacingCampaignRowsArgs = GetLiveProgrammaticLineItemsArgs & {
   /**
@@ -197,6 +198,7 @@ export async function fetchProgrammaticPacingCampaignRows(
       row.cpv = metrics.cpv;
       row.vtr = metrics.vtr;
       row.platformCampaigns = campaigns;
+      row.recentDaily = recentDaily(matched, countTo, (fact) => fact.AMOUNT_SPENT, windows.lineTotalStart);
 
       // Refine platform label from Snowflake campaign/entity names when plan platform is thin.
       if (matched.length > 0) {

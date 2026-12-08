@@ -150,6 +150,8 @@ test("social composer counts facts and status to the count-to day", { skip }, as
   // C2 + 23 Oct: the plan CPV rate is the target; the saved 0.10 is never read.
   assert.equal(row?.kpiTargets?.cpv ?? null, null)
   assert.equal(row?.planCpvRate, 0.05)
+  // Sparkline: 14 days ending on the count-to day, from the same facts.
+  assert.deepEqual(row?.recentDaily, [...Array(12).fill(0), 100, 100])
 
   factCalls.length = 0
   const [old] = await fetchSocialPacingCampaignRows({ asOfDate: "2026-10-22", allowedClientSlugs: null })
@@ -171,6 +173,7 @@ test("programmatic composer counts facts and status to the count-to day", { skip
   assert.ok(factCalls.every((c) => c.endDate === "2026-10-21"))
   assert.equal(row?.spendToDateLineTotal, 200)
   assert.equal(row?.lineItemStatus, "on-track")
+  assert.deepEqual(row?.recentDaily, [...Array(12).fill(0), 100, 100])
 })
 
 test("ad-serving composer counts facts to the count-to day", { skip }, async () => {
@@ -188,4 +191,5 @@ test("ad-serving composer counts facts to the count-to day", { skip }, async () 
     ["2026-10-21"],
   )
   assert.equal(row?.impressions, 20000)
+  assert.deepEqual(row?.recentDaily, [...Array(12).fill(0), 10000, 10000])
 })

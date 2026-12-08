@@ -17,6 +17,7 @@ import {
   PaceBadge,
   PacingBullet,
   PlatformLevelsTable,
+  RecentDailySparkline,
 } from "@/components/pacing/lines/LineParts"
 import { MyCampaignsToggle } from "@/components/pacing/lines/MyCampaignsToggle"
 import { useMyCampaigns } from "@/components/pacing/lines/useMyCampaigns"
@@ -149,8 +150,9 @@ function LineRow({ line, asOf }: { line: PacingLine; asOf: string }) {
           <KpiChips kpis={kpiChipsForLine(line)} />
         </td>
         <td className="hidden px-3 py-2 text-right text-sm tabular-nums xl:table-cell">
+          <RecentDailySparkline line={line} />
           {line.verificationOnly ? (
-            "—"
+            line.recentDaily ? null : "—"
           ) : (
             <>
               {formatWholeMoney(line.yesterday)}
@@ -346,7 +348,7 @@ export function LinesClient({ isStaff }: { isStaff: boolean }) {
                   scope="col"
                   className="hidden px-3 py-2 text-right font-medium xl:table-cell"
                 >
-                  Yesterday
+                  Last 14 days and yesterday
                 </th>
                 <th scope="col" className="px-3 py-2 text-right font-medium">
                   Days left

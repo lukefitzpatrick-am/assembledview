@@ -8,6 +8,7 @@ import {
 import { buildCampaignPacingRows } from "@/lib/pacing/portfolio/buildCampaignPacingRows"
 import type { PortfolioChannelSources } from "@/lib/pacing/portfolio/loadPortfolioChannelSources"
 import { linesFromSources, oneCardPerLine, reconcileLinesToChannels } from "./buildLineCards"
+import { lineDailyMatchesCard } from "./lineDeepDive"
 import { platformLevelsByLine } from "./platformLevels"
 import type { PacingLine } from "./types"
 
@@ -29,6 +30,16 @@ function mediaTypeByLineId(sources: PortfolioChannelSources): Map<string, string
   }
   for (const row of sources.adServing) {
     out.set(key(row.lineItemId), mapAdServingChannelFamilyToMediaType(row.channelFamily))
+  }
+  return out
+}
+
+/** Each line's last 14 days from its composer row (`recentDaily`), first row per line id. */
+function recentDailyByLineId(sources: PortfolioChannelSources): Map<string, number[]> {
+  const out = new Map<string, number[]>()
+  for (const row of [...sources.search, ...sources.social, ...sources.programmatic, ...sources.adServing]) {
+    const id = key(row.lineItemId)
+    if (row.recentDaily && !out.has(id)) out.set(id, row.recentDaily)
   }
   return out
 }
@@ -78,12 +89,16 @@ export function linesFromBuild(
   )
   const media = mediaTypeByLineId(built.sources)
   const levels = platformLevelsByLine(built.sources)
+  const recent = recentDailyByLineId(built.sources)
   return reconciled.map((line) => {
     const lineLevels = line.channel === "direct" ? undefined : levels.get(key(line.lineItemId))
+    // Only where the daily platform rows add up to the card, as on the line page.
+    const lineRecent = lineDailyMatchesCard(line) ? recent.get(key(line.lineItemId)) : undefined
     return {
       ...line,
       mediaType: media.get(key(line.lineItemId)) ?? line.channel,
       ...(lineLevels ? { levels: lineLevels } : {}),
+      ...(lineRecent ? { recentDaily: lineRecent } : {}),
     }
   })
 }

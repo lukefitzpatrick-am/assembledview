@@ -111,6 +111,8 @@ export type AdServingPacingCampaignRow = {
 
   /** B32: set only when the counts include Channel Factory partner-file rows. */
   deliverySource?: AdServingDeliverySource;
+  /** Daily impressions for the 14 days ending on the counted day, oldest first (`recentDaily`). Unset on rows cached before it. */
+  recentDaily?: number[];
 
   /**
    * C-187: counts inside each plan burst's dates (to the count-to day), in

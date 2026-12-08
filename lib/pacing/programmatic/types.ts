@@ -144,4 +144,6 @@ export type ProgrammaticPacingCampaignRow = {
   planCpvRate?: number | null;
 
   platformCampaigns: ProgrammaticPlatformCampaignBreakdown[];
+  /** Daily spend for the 14 days ending on the counted day, oldest first (`recentDaily`). Unset on rows cached before it. */
+  recentDaily?: number[];
 };

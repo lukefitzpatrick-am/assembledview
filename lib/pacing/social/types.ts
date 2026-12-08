@@ -136,4 +136,6 @@ export type SocialPacingCampaignRow = {
 
   // --- Three-level breakdown for UI drill-down ---
   platformCampaigns: SocialPlatformCampaignBreakdown[];
+  /** Daily spend for the 14 days ending on the counted day, oldest first (`recentDaily`). Unset on rows cached before it. */
+  recentDaily?: number[];
 };

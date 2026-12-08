@@ -20,6 +20,7 @@ import { campaignEndedBefore, endedLineStatus, isListedOnAdminPacing } from "@/l
 import { boundedMap } from "@/lib/utils/boundedMap";
 import { composerCountToISO } from "@/lib/pacing/countTo";
 import { addDaysISO } from "@/lib/dates/civil"
+import { recentDaily } from "@/lib/pacing/recentDaily"
 
 /** Parallel per-master fetches; well under Launch-plan 100 req/s ceiling. */
 const XANO_MASTER_FETCH_CONCURRENCY = 8;
@@ -395,6 +396,7 @@ export async function fetchSearchPacingCampaignRows(
 
     Object.assign(row, lineItemKpis);
     row.platformCampaigns = platformCampaigns;
+    row.recentDaily = recentDaily(matched, countTo, (fact) => fact.AMOUNT_SPENT, row.lineItemStartDate ?? lineTotalStart);
 
     row.spendRemainingCurrentBurst =
       row.currentBurst !== null

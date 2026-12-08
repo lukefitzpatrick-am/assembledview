@@ -15,6 +15,7 @@
 import { isDirectDigitalPartnerFileLine } from "@/lib/delivery/directDigitalPartnerFile";
 import { channelKeyForAdServingFamily } from "@/lib/delivery/directDigitalFeeLookup";
 import { findCurrentBurstIndex } from "@/lib/pacing/burst/currentBurst";
+import { recentDaily } from "@/lib/pacing/recentDaily";
 import type {
   AdServingChannelFamily,
   AdServingDeliverySource,
@@ -197,6 +198,7 @@ export function composeAdServingPacingRows(args: {
     const deliverySource = deliverySourceFor(cm360, partner, inWindow);
     if (deliverySource) row.deliverySource = deliverySource;
     if (burstDelivery) row.burstDelivery = burstDelivery;
+    row.recentDaily = recentDaily(matched, args.countTo, (fact) => fact.IMPRESSIONS, windowStart);
 
     out.push(row);
   }

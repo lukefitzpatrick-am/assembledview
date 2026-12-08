@@ -379,6 +379,14 @@ function randomBook(seed: number) {
   return { planRows, facts, partnerFacts }
 }
 
+/** `recentDaily` (the All live lines sparkline) came after 37bec7e1; every other field is pinned. */
+function withoutRecentDaily(rows: AdServingPacingCampaignRow[]): AdServingPacingCampaignRow[] {
+  return rows.map(({ recentDaily, ...row }) => {
+    assert.equal(recentDaily?.length, 14)
+    return row
+  })
+}
+
 test("B32: every row without a Channel Factory publisher is byte-identical to 37bec7e1 (2,000 random books)", () => {
   let compared = 0
   let partner = 0
@@ -386,13 +394,13 @@ test("B32: every row without a Channel Factory publisher is byte-identical to 37
     const book = randomBook(seed)
     const clone = () => structuredClone(book.planRows)
     const before = legacyCompose(clone(), book.facts, "2026-10-01", "2026-11-09")
-    const after = composeAdServingPacingRows({
+    const after = withoutRecentDaily(composeAdServingPacingRows({
       planRows: clone(),
       facts: book.facts,
       partnerFacts: book.partnerFacts,
       lineTotalStart: "2026-10-01",
       countTo: "2026-11-09",
-    })
+    }))
     const plain = (rows: AdServingPacingCampaignRow[]) =>
       rows.filter((row) => !isAdServingPartnerFileRow(row)).map((row) => JSON.stringify(row))
     assert.deepEqual(plain(after), plain(before), `seed ${seed}`)
@@ -416,13 +424,13 @@ test("B32: every row without a Channel Factory publisher is byte-identical to 37
 test("B32: a fixed CM360 book pins to its 37bec7e1 output hash", () => {
   const book = randomBook(424242)
   const plainRows = book.planRows.filter((row) => !isAdServingPartnerFileRow(row))
-  const out = composeAdServingPacingRows({
+  const out = withoutRecentDaily(composeAdServingPacingRows({
     planRows: structuredClone(plainRows),
     facts: book.facts,
     partnerFacts: book.partnerFacts,
     lineTotalStart: "2026-10-01",
     countTo: "2026-11-09",
-  })
+  }))
   const legacy = legacyCompose(structuredClone(plainRows), book.facts, "2026-10-01", "2026-11-09")
   const hash = (rows: unknown) => createHash("sha256").update(JSON.stringify(rows)).digest("hex")
   assert.equal(hash(out), hash(legacy))
