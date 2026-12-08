@@ -18,9 +18,9 @@
 -- bell and the digest (lib/codex/notificationsRepo.ts). Until this runs both
 -- skip plan notices and read the table as before.
 --
--- Mirror: none yet. The two columns stay out of db/schema/codex.ts until this
--- runs (Drizzle inserts name every mirrored column), see KNOWN-ISSUES C-540.
--- Drizzle 0043 is reserved for that mirror.
+-- Mirror: db/schema/codex.ts, snapshot db/drizzle/0043_codex_notifications_campaign
+-- (added once Luke applied this on 8 Dec 2026, C-540). Drizzle inserts name every
+-- mirrored column, so a database without this fails every task notice.
 
 DO $$
 BEGIN

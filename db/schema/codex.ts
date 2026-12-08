@@ -25,6 +25,7 @@ import {
 } from "drizzle-orm/pg-core"
 import { mediaPlanVersions } from "./planCore"
 import { publishers } from "./ported"
+import { mediaPlanMasters } from "./planCore"
 
 export type CodexTaskStatus =
   | "backlog"
@@ -597,6 +598,10 @@ export const codexNotifications = pgTable(
     /** 0129: a notification about a note or a thread instead of a task (task_id NULL). */
     targetKind: text("target_kind").$type<"note" | "thread" | "brief">(),
     targetRef: text("target_ref"),
+    /** 0139: a plan notice's campaign (task_id NULL); null on task notices. */
+    mbaNumber: text("mba_number").references(() => mediaPlanMasters.mbaNumber, { onDelete: "cascade", onUpdate: "cascade" }),
+    /** 0139: the plan version a plan notice is about. */
+    versionNumber: integer("version_number"),
   },
   (table) => [
     index("idx_codex_notifications_recipient_read").on(table.recipientEmail, table.readAt),
@@ -605,6 +610,8 @@ export const codexNotifications = pgTable(
       "codex_notifications_target_check",
       sql`(${table.targetKind} IS NULL AND ${table.targetRef} IS NULL) OR (${table.targetKind} IN ('note', 'thread', 'brief') AND ${table.targetRef} IS NOT NULL AND length(${table.targetRef}) BETWEEN 1 AND 100)`,
     ),
+    index("codex_notifications_mba_number_idx").on(table.mbaNumber),
+    check("codex_notifications_version_number_check", sql`${table.versionNumber} IS NULL OR ${table.versionNumber} >= 1`),
   ],
 )
 

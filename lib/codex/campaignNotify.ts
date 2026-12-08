@@ -49,7 +49,6 @@ export async function notifyCampaignChange(change: CampaignChange, database: Db 
     const mba = await canonicalMba(database, change.mbaNumber)
     if (!mba) return 0
     const kind = change.published ? "plan_published" : "plan_saved"
-    // Raw SQL: the Drizzle mirror leaves out the 0139 columns until 0139 is applied (C-540).
     const rows = executeRows(
       await database.execute(sql`
         INSERT INTO public.codex_notifications (recipient_email, kind, task_id, actor_email, mba_number, version_number)
