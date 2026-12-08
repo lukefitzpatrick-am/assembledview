@@ -1,6 +1,6 @@
 {
   "id": "ea33670e-ddfd-4414-8fcc-7409f2e0fd8b",
-  "prevId": "0ed03102-752a-4d2f-b9d3-a886cf3b79b4",
+  "prevId": "089c7e88-49e0-4ed6-9625-c985bae65bfb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1731,6 +1731,12 @@
         "approved_lines_hash": {
           "name": "approved_lines_hash",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_lines": {
+          "name": "approved_lines",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -6918,234 +6924,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.codex_links": {
-      "name": "codex_links",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "codex_links_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "from_kind": {
-          "name": "from_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_id": {
-          "name": "from_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_kind": {
-          "name": "to_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_ref": {
-          "name": "to_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "owner_email": {
-          "name": "owner_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by_email": {
-          "name": "created_by_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "idx_codex_links_target": {
-          "name": "idx_codex_links_target",
-          "columns": [
-            {
-              "expression": "to_kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "to_ref",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "codex_links_pair_unique": {
-          "name": "codex_links_pair_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "from_kind",
-            "from_id",
-            "to_kind",
-            "to_ref"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "codex_links_from_kind_check": {
-          "name": "codex_links_from_kind_check",
-          "value": "\"codex_links\".\"from_kind\" IN ('task', 'note', 'decision', 'thread')"
-        },
-        "codex_links_to_kind_check": {
-          "name": "codex_links_to_kind_check",
-          "value": "\"codex_links\".\"to_kind\" IN ('client', 'mba', 'line', 'billing', 'meeting', 'task', 'url', 'm365_mail', 'm365_message', 'm365_file')"
-        },
-        "codex_links_to_ref_check": {
-          "name": "codex_links_to_ref_check",
-          "value": "length(\"codex_links\".\"to_ref\") BETWEEN 1 AND 2000"
-        },
-        "codex_links_label_check": {
-          "name": "codex_links_label_check",
-          "value": "\"codex_links\".\"label\" IS NULL OR length(\"codex_links\".\"label\") <= 300"
-        },
-        "codex_links_owner_check": {
-          "name": "codex_links_owner_check",
-          "value": "(\"codex_links\".\"to_kind\" LIKE 'm365\\_%') = (\"codex_links\".\"owner_email\" IS NOT NULL)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.codex_m365_connections": {
-      "name": "codex_m365_connections",
-      "schema": "",
-      "columns": {
-        "owner_email": {
-          "name": "owner_email",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ms_user_id": {
-          "name": "ms_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ms_account": {
-          "name": "ms_account",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "refresh_token_enc": {
-          "name": "refresh_token_enc",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token_iv": {
-          "name": "token_iv",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key_version": {
-          "name": "key_version",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scopes": {
-          "name": "scopes",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "last_used_at": {
-          "name": "last_used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "codex_m365_owner_lower_check": {
-          "name": "codex_m365_owner_lower_check",
-          "value": "\"codex_m365_connections\".\"owner_email\" = lower(\"codex_m365_connections\".\"owner_email\") AND length(\"codex_m365_connections\".\"owner_email\") BETWEEN 3 AND 320"
-        },
-        "codex_m365_key_version_check": {
-          "name": "codex_m365_key_version_check",
-          "value": "\"codex_m365_connections\".\"key_version\" >= 1"
-        },
-        "codex_m365_token_check": {
-          "name": "codex_m365_token_check",
-          "value": "length(\"codex_m365_connections\".\"refresh_token_enc\") BETWEEN 16 AND 16000 AND length(\"codex_m365_connections\".\"token_iv\") BETWEEN 8 AND 64"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.codex_notification_prefs": {
@@ -17956,6 +17734,100 @@
         "feature_switches_note_check": {
           "name": "feature_switches_note_check",
           "value": "\"feature_switches\".\"note\" IS NULL OR length(\"feature_switches\".\"note\") <= 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.web_vitals": {
+      "name": "web_vitals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "web_vitals_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "metric": {
+          "name": "metric",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rating": {
+          "name": "rating",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "route": {
+          "name": "route",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "web_vitals_recorded_at_idx": {
+          "name": "web_vitals_recorded_at_idx",
+          "columns": [
+            {
+              "expression": "recorded_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "web_vitals_metric_check": {
+          "name": "web_vitals_metric_check",
+          "value": "\"web_vitals\".\"metric\" IN ('CLS', 'FCP', 'FID', 'INP', 'LCP', 'TTFB')"
+        },
+        "web_vitals_value_check": {
+          "name": "web_vitals_value_check",
+          "value": "\"web_vitals\".\"value\" >= 0"
+        },
+        "web_vitals_rating_check": {
+          "name": "web_vitals_rating_check",
+          "value": "\"web_vitals\".\"rating\" IN ('good', 'needs-improvement', 'poor', 'unknown')"
+        },
+        "web_vitals_route_check": {
+          "name": "web_vitals_route_check",
+          "value": "char_length(\"web_vitals\".\"route\") BETWEEN 1 AND 200"
         }
       },
       "isRLSEnabled": false

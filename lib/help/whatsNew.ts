@@ -15,21 +15,21 @@ export type WhatsNewNote = {
 
 export const WHATS_NEW: readonly WhatsNewNote[] = [
   {
-    date: "2026-12-07",
+    date: "2026-12-08",
     text: "Each client hub has an Identity panel: where the client is linked in Xero, ad platforms, MyHours and the rest, gaps first, each with a link to fix it.",
     href: "/client",
   },
   {
-    date: "2026-12-07",
+    date: "2026-12-08",
     text: "Scope of work pages and the client and publisher detail panels now ask before you leave with unsaved changes.",
   },
   {
-    date: "2026-12-07",
+    date: "2026-12-08",
     text: "Schedule ingest has moved from Admin to Plan in the sidebar.",
     href: "/admin/schedule-ingest",
   },
   {
-    date: "2026-12-07",
+    date: "2026-12-08",
     text: "Data quality now lists delivery that matches no plan line, every morning, across all channels. A simple fix opens the relabel form filled in.",
     href: "/data-quality",
   },
