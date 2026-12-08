@@ -1,6 +1,7 @@
 import { addDaysISO, daysBetweenISO } from "@/lib/dates/civil"
 import type { LineCardModel } from "@/lib/pacing/channel/lineCardTypes"
 import type { CampaignDetailDailyTableRow } from "@/lib/pacing/detail/types"
+import { PARTNER_FEED_NAME } from "@/lib/pacing/ad-serving/deliverySourceLabel"
 import { lineMoneyAtStake } from "@/lib/pacing/lines/lineIssues"
 
 /** One day of one line, from the campaign detail daily table. */
@@ -78,14 +79,35 @@ export function lineChartMetric(
 }
 
 /**
+ * True when the campaign daily rows add up to what the line card shows.
+ * They do not for direct lines (not in the daily query), estimated, modelled,
+ * assumed or reported (fixed cost) spend, or partner-file counts
+ * (Channel Factory), which come from other sources than the daily facts.
+ */
+export function lineDailyMatchesCard(
+  line: Pick<
+    LineCardModel,
+    "verificationOnly" | "channel" | "spendMode" | "fixedCost" | "platform"
+  >,
+): boolean {
+  if (line.channel === "direct") return false
+  if (line.verificationOnly) return !line.platform.startsWith(PARTNER_FEED_NAME)
+  return line.spendMode === "actual" && !line.fixedCost
+}
+
+/**
  * Cumulative and daily series for the line deep dive, from the line's first
  * burst start to its last burst end.
  *
  * The plan comes from the plan bursts, spread evenly over each burst's days.
- * For dollar lines it is scaled so expected on the last counted day equals the
- * line's own `expectedToDate`, which already carries the channel share. The
- * projection runs from today's total to `spend + money at stake` (the same
- * projected finish the action list uses), so the chart and the issue agree.
+ * For dollar lines the days to the counted day are scaled to the line's own
+ * `expectedToDate` (which carries the channel share) and the days after it to
+ * `budget - expectedToDate`, so the plan ends at booked. That is the same split
+ * `lineMoneyAtStake` uses. The projection runs from `spend` on the counted day
+ * to `budget + money at stake`, so the chart and the action list agree.
+ *
+ * With `dailyTrusted` false the delivered series is left out (the daily rows
+ * would not add up to the card's spend); the plan and projection still draw.
  */
 export function lineChartSeries(
   line: Pick<
@@ -101,6 +123,7 @@ export function lineChartSeries(
   >,
   days: readonly LineDay[],
   countTo: string,
+  dailyTrusted = true,
 ): LineChartPoint[] {
   const metric = lineChartMetric(line)
   const bursts = line.planBursts
@@ -130,35 +153,38 @@ export function lineChartSeries(
       (sum, b) => (d >= b.start && d <= b.end ? sum + b.perDay : sum),
       0,
     )
-  let rawExpectedToday = 0
-  for (let d = first; d <= Math.min(today, last); d += 1)
-    rawExpectedToday += planOn(d)
-  const scale =
-    metric === "spend" && rawExpectedToday > 0 && line.expectedToDate > 0
-      ? line.expectedToDate / rawExpectedToday
-      : 1
+  let rawToToday = 0
+  let rawAfter = 0
+  for (let d = first; d <= last; d += 1) {
+    if (d <= today) rawToToday += planOn(d)
+    else rawAfter += planOn(d)
+  }
+  // NaN expected is "no recompute": keep the raw plan rather than scale to a guess.
+  const dollars = metric === "spend"
+  const scaled =
+    dollars && Number.isFinite(line.expectedToDate) && line.budget > 0
+  const expected = scaled ? Math.max(0, line.expectedToDate) : 0
+  const scaleToToday =
+    scaled && rawToToday > 0 && expected > 0 ? expected / rawToToday : 1
+  const scaleAfter =
+    scaled && rawAfter > 0 ? Math.max(0, line.budget - expected) / rawAfter : 1
 
   const delivered = new Map(
-    days.map((day) => [
-      day.date,
-      metric === "spend" ? day.spend : day.impressions,
-    ]),
+    days.map((day) => [day.date, dollars ? day.spend : day.impressions]),
   )
-  const atStake = metric === "spend" ? lineMoneyAtStake(line) : null
+  const atStake = dollars ? lineMoneyAtStake(line) : null
   const finish = atStake == null ? null : line.budget + atStake
 
   const points: LineChartPoint[] = []
   let runDelivered = 0
   let runExpected = 0
-  let deliveredToday: number | null = null
   for (let d = first; d <= last; d += 1) {
     const date = isoFromDayNumber(d)
-    const dailyPlan = planOn(d) * scale
+    const dailyPlan = planOn(d) * (d <= today ? scaleToToday : scaleAfter)
     runExpected += dailyPlan
-    const counted = d <= today
+    const counted = dailyTrusted && d <= today
     const daily = counted ? (delivered.get(date) ?? 0) : null
     if (daily != null) runDelivered += daily
-    if (d === today) deliveredToday = runDelivered
     points.push({
       date,
       daily,
@@ -168,14 +194,13 @@ export function lineChartSeries(
       projected: null,
     })
   }
-  // Projection: from the last counted day to the end, only while the line is still running.
-  if (finish != null && deliveredToday != null && today < last) {
+  // Projection: from the card's spend on the counted day to the end, only while the line is still running.
+  if (finish != null && today >= first && today < last) {
     for (const point of points) {
       const d = dayNumber(point.date)
       if (d < today) continue
       point.projected =
-        deliveredToday +
-        ((finish - deliveredToday) * (d - today)) / (last - today)
+        line.spend + ((finish - line.spend) * (d - today)) / (last - today)
     }
   }
   return points

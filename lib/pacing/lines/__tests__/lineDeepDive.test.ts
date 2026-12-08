@@ -3,7 +3,11 @@ import { describe, it } from "node:test"
 
 import type { CampaignDetailDailyTableRow } from "@/lib/pacing/detail/types"
 
-import { lineChartSeries, lineDays } from "../lineDeepDive.js"
+import {
+  lineChartSeries,
+  lineDailyMatchesCard,
+  lineDays,
+} from "../lineDeepDive.js"
 
 function row(
   date: string,
@@ -91,6 +95,29 @@ describe("lineChartSeries", () => {
     )
     assert.equal(Math.round(pts[4]!.expected), 250)
     assert.equal(Math.round(pts[4]!.dailyPlan), 50)
+    // The rest of the plan is booked minus expected, so the plan still ends at booked.
+    assert.equal(Math.round(pts[9]!.expected), 1_000)
+  })
+
+  it("leaves delivered out when the daily rows do not match the card, projection starts at the card's spend", () => {
+    const pts = lineChartSeries(
+      { ...base, spend: 450 },
+      days,
+      "2026-12-05",
+      false,
+    )
+    assert.ok(pts.every((p) => p.delivered == null && p.daily == null))
+    assert.equal(pts[4]!.projected, 450)
+  })
+
+  it("does not count NaN expected as a scale", () => {
+    const pts = lineChartSeries(
+      { ...base, expectedToDate: Number.NaN, linePct: Number.NaN },
+      days,
+      "2026-12-05",
+    )
+    assert.equal(pts[9]!.expected, 1_000)
+    assert.ok(pts.every((p) => p.projected == null))
   })
 
   it("projects from today's total to the same finish the action list uses", () => {
@@ -125,6 +152,47 @@ describe("lineChartSeries", () => {
         "2026-12-05",
       ),
       [],
+    )
+  })
+})
+
+describe("lineDailyMatchesCard", () => {
+  const card = {
+    verificationOnly: false,
+    channel: "social" as const,
+    spendMode: "actual" as const,
+    fixedCost: false,
+    platform: "Meta",
+  }
+  it("trusts actual platform spend only", () => {
+    assert.equal(lineDailyMatchesCard(card), true)
+    assert.equal(
+      lineDailyMatchesCard({ ...card, spendMode: "estimated" }),
+      false,
+    )
+    assert.equal(lineDailyMatchesCard({ ...card, fixedCost: true }), false)
+    assert.equal(lineDailyMatchesCard({ ...card, channel: "direct" }), false)
+  })
+  it("trusts CM360 counts but not partner-reported counts", () => {
+    assert.equal(
+      lineDailyMatchesCard({
+        ...card,
+        channel: "ad-serving",
+        verificationOnly: true,
+        spendMode: null,
+        platform: "CM360",
+      }),
+      true,
+    )
+    assert.equal(
+      lineDailyMatchesCard({
+        ...card,
+        channel: "ad-serving",
+        verificationOnly: true,
+        spendMode: null,
+        platform: "Channel Factory",
+      }),
+      false,
     )
   })
 })

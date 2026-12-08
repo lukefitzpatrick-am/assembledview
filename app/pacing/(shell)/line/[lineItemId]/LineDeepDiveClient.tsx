@@ -43,10 +43,15 @@ import type { CampaignDetailPayload } from "@/lib/pacing/detail/types"
 import {
   lineChartMetric,
   lineChartSeries,
+  lineDailyMatchesCard,
   lineDays,
   type LineChartPoint,
 } from "@/lib/pacing/lines/lineDeepDive"
-import { kpiChipsForLine, lineIssue } from "@/lib/pacing/lines/lineIssues"
+import {
+  kpiChipsForLine,
+  lineIssue,
+  lineMoneyAtStake,
+} from "@/lib/pacing/lines/lineIssues"
 import type { PacingLine } from "@/lib/pacing/lines/types"
 import { usePacingFilterStore } from "@/lib/pacing/usePacingFilterStore"
 
@@ -59,6 +64,11 @@ const CUMULATIVE: ChartConfig = {
 const DAILY: ChartConfig = {
   daily: { label: "Delivered that day", color: "var(--tone-action)" },
   dailyPlan: { label: "Plan for the day", color: "hsl(var(--foreground))" },
+}
+
+/** NaN is "no recompute", not zero: show a dash. */
+function pctLabel(pct: number): string {
+  return Number.isFinite(pct) ? `${Math.round(pct)}%` : "—"
 }
 
 function Tile({
@@ -118,10 +128,12 @@ function LineCharts({
   line,
   points,
   metric,
+  dailyTrusted,
 }: {
   line: PacingLine
   points: LineChartPoint[]
   metric: "spend" | "impressions"
+  dailyTrusted: boolean
 }) {
   const [asTable, setAsTable] = useState(false)
   const money = metric === "spend"
@@ -258,43 +270,54 @@ function LineCharts({
               />
             </ComposedChart>
           </ChartContainer>
-          <h3 className="text-sm font-semibold">Each day against plan</h3>
-          <ChartContainer config={DAILY} plotHeight={200} className="w-full">
-            <ComposedChart
-              data={data}
-              margin={{ top: 8, right: 12, left: 4, bottom: 4 }}
-            >
-              <CartesianGrid vertical={false} />
-              <XAxis
-                dataKey="label"
-                tickLine={false}
-                axisLine={false}
-                minTickGap={24}
-              />
-              <YAxis
-                width={56}
-                tickLine={false}
-                axisLine={false}
-                tickFormatter={fmt}
-              />
-              <ChartTooltip content={<ChartTooltipContent />} />
-              <ChartLegend content={<ChartLegendContent />} />
-              <Bar
-                dataKey="daily"
-                fill="var(--color-daily)"
-                radius={[4, 4, 0, 0]}
-              />
-              <Line
-                dataKey="dailyPlan"
-                type="stepAfter"
-                stroke="var(--color-dailyPlan)"
-                strokeWidth={2}
-                strokeDasharray="5 4"
-                dot={false}
-              />
-            </ComposedChart>
-          </ChartContainer>
+          {dailyTrusted ? (
+            <>
+              <h3 className="text-sm font-semibold">Each day against plan</h3>
+              <ChartContainer
+                config={DAILY}
+                plotHeight={200}
+                className="w-full"
+              >
+                <ComposedChart
+                  data={data}
+                  margin={{ top: 8, right: 12, left: 4, bottom: 4 }}
+                >
+                  <CartesianGrid vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    tickLine={false}
+                    axisLine={false}
+                    minTickGap={24}
+                  />
+                  <YAxis
+                    width={56}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={fmt}
+                  />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <ChartLegend content={<ChartLegendContent />} />
+                  <Bar
+                    dataKey="daily"
+                    fill="var(--color-daily)"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Line
+                    dataKey="dailyPlan"
+                    type="stepAfter"
+                    stroke="var(--color-dailyPlan)"
+                    strokeWidth={2}
+                    strokeDasharray="5 4"
+                    dot={false}
+                  />
+                </ComposedChart>
+              </ChartContainer>
+            </>
+          ) : null}
           <p className="text-xs text-muted-foreground">
+            {dailyTrusted
+              ? ""
+              : `Daily delivery is not drawn: this line's ${money ? "spend" : "counts"} come from ${money ? "estimated, reported or direct figures" : "the partner's file"}, not the daily platform rows. Delivered to date is ${fmt(money ? line.spend : (line.impressions ?? 0))}. `}
             Solid green is delivered. Dashed dark is the plan. Dashed amber runs
             from today to where the line finishes at its current pace.
             {booked ? " The dotted line is the booked total." : ""}
@@ -333,6 +356,7 @@ export function LineDeepDiveClient() {
             line,
             lineDays(daily.payload.daily.table, line.lineItemId),
             countTo,
+            lineDailyMatchesCard(line),
           )
         : [],
     [line, daily.payload, countTo],
@@ -373,6 +397,7 @@ export function LineDeepDiveClient() {
     )
 
   const issue = lineIssue(line, countTo)
+  const stake = lineMoneyAtStake(line)
   const money = !line.verificationOnly
   return (
     <div className="space-y-4">
@@ -427,7 +452,7 @@ export function LineDeepDiveClient() {
             <Tile
               label="Expected by now"
               value={formatWholeMoney(line.expectedToDate)}
-              note={`${Math.round(line.linePct)}% delivered of expected`}
+              note={`${pctLabel(line.linePct)} delivered of expected`}
             />
             <Tile
               label="Yesterday"
@@ -445,15 +470,11 @@ export function LineDeepDiveClient() {
             />
             <Tile
               label="Money at stake"
-              value={
-                issue?.moneyAtStake == null
-                  ? "—"
-                  : formatWholeMoney(Math.abs(issue.moneyAtStake))
-              }
+              value={stake == null ? "—" : formatWholeMoney(Math.abs(stake))}
               note={
-                issue?.moneyAtStake == null
+                stake == null
                   ? "projected finish minus booked"
-                  : issue.moneyAtStake < 0
+                  : stake < 0
                     ? "short at finish"
                     : "over at finish"
               }
@@ -462,7 +483,7 @@ export function LineDeepDiveClient() {
         ) : (
           <Tile
             label="Served against expected"
-            value={`${Math.round(line.linePct)}%`}
+            value={pctLabel(line.linePct)}
             note="Counts only, no dollars"
           />
         )}
@@ -491,6 +512,7 @@ export function LineDeepDiveClient() {
           line={line}
           points={points}
           metric={lineChartMetric(line)}
+          dailyTrusted={lineDailyMatchesCard(line)}
         />
       )}
 

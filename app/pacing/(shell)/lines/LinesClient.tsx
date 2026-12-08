@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useId, useMemo, useState } from "react"
 import { ChevronDown, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
@@ -84,6 +84,7 @@ function groupByCampaign(lines: PacingLine[], asOf: string): Group[] {
 function LineRow({ line, asOf }: { line: PacingLine; asOf: string }) {
   const daysLeft = lineDaysLeft(line.lineStart, line.lineEnd, asOf)
   const [levelsOpen, setLevelsOpen] = useState(false)
+  const levelsId = `levels-${useId()}`
   const LevelsIcon = levelsOpen ? ChevronDown : ChevronRight
   return (
     <>
@@ -113,11 +114,14 @@ function LineRow({ line, asOf }: { line: PacingLine; asOf: string }) {
             <button
               type="button"
               aria-expanded={levelsOpen}
-              aria-label={`${levelsOpen ? "Hide" : "Show"} platform breakdown for ${line.lineItemId}`}
+              aria-controls={levelsId}
               onClick={() => setLevelsOpen((open) => !open)}
               className="mt-1 inline-flex min-h-9 items-center gap-1 text-xs underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <LevelsIcon aria-hidden className="h-3 w-3" />
+              <span className="sr-only">
+                {levelsOpen ? "Hide" : "Show"} for {line.lineItemId}:{" "}
+              </span>
               {line.levels.length} platform{" "}
               {line.levels.length === 1 ? "campaign" : "campaigns"}
             </button>
@@ -169,7 +173,7 @@ function LineRow({ line, asOf }: { line: PacingLine; asOf: string }) {
         </td>
       </tr>
       {levelsOpen ? (
-        <tr className="bg-muted/20">
+        <tr id={levelsId} className="bg-muted/20">
           <td colSpan={9} className="px-3 pb-3">
             <PlatformLevelsTable line={line} />
           </td>

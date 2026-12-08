@@ -182,6 +182,8 @@ function LevelRow({ level, lineSpend, depth }: { level: PlatformLevel; lineSpend
 
 /** Q157 phase 1: platform campaign, then ad set or ad group. A table with a share column, not a pie. */
 export function PlatformLevelsTable({ line }: { line: PacingLine }) {
+  // Shares only add up against actual platform spend; modelled or reported spend shows a dash.
+  const shareOf = line.spendMode === "actual" ? line.spend : 0
   if (!line.levels?.length) return <p className="text-sm text-muted-foreground">No platform breakdown for this line.</p>
   return (
     <table className="w-full text-xs">
@@ -199,9 +201,9 @@ export function PlatformLevelsTable({ line }: { line: PacingLine }) {
       </thead>
       <tbody>
         {line.levels.flatMap((campaign) => [
-          <LevelRow key={campaign.id} level={campaign} lineSpend={line.spend} depth={0} />,
+          <LevelRow key={campaign.id} level={campaign} lineSpend={shareOf} depth={0} />,
           ...(campaign.children ?? []).map((child) => (
-            <LevelRow key={`${campaign.id}:${child.id}`} level={child} lineSpend={line.spend} depth={1} />
+            <LevelRow key={`${campaign.id}:${child.id}`} level={child} lineSpend={shareOf} depth={1} />
           )),
         ])}
       </tbody>
