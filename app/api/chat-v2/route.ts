@@ -266,7 +266,8 @@ export async function POST(req: NextRequest) {
     const finish = async (result: Awaited<ReturnType<typeof runAvaAgent>>) => {
       const out = turnBody(result, incomingTaint.reason, taintSubject, conversationId)
       // Every reply of a tainted chat is recorded, so its history taints any later turn.
-      if (taintRecordOn && result.tainted) {
+      // A capture tool is offered only with the record on; read it again so a switch flip mid-turn still records (C-195).
+      if (result.tainted && (taintRecordOn || (result.taintedThisTurn && (await isFeatureOn("ava_taint_record"))))) {
         await recordTaint({ sub: taintSubject, conversationId, replyText: out.replyText })
       }
       return out

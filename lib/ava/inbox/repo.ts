@@ -122,11 +122,17 @@ export async function firstReadAt(): Promise<string | null> {
   return row?.at ?? null
 }
 
-export async function recordScan(ownerEmail: string, lastError: string | null): Promise<void> {
+/** `readSomething`: at least one source was read; the first such reading starts the Q105 clock and is never moved. */
+export async function recordScan(ownerEmail: string, lastError: string | null, readSomething: boolean): Promise<void> {
+  const error = lastError?.slice(0, 200) ?? null
+  const first = readSomething ? sql`now()` : sql`NULL`
   await getDb()
     .insert(schema.avaInboxScans)
-    .values({ ownerEmail, lastError: lastError?.slice(0, 200) ?? null })
-    .onConflictDoUpdate({ target: schema.avaInboxScans.ownerEmail, set: { scannedAt: sql`now()`, lastError: lastError?.slice(0, 200) ?? null } })
+    .values({ ownerEmail, lastError: error, firstScannedAt: first })
+    .onConflictDoUpdate({
+      target: schema.avaInboxScans.ownerEmail,
+      set: { scannedAt: sql`now()`, lastError: error, firstScannedAt: sql`COALESCE(${schema.avaInboxScans.firstScannedAt}, ${first})` },
+    })
 }
 
 /** After an accept claimed the row: links the new task, or puts the suggestion back when no task was made. */

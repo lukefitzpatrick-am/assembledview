@@ -23,17 +23,16 @@
 --    WHERE key IN ('codex_links', 'codex_m365', 'ava_taint_record');
 
 -- ===================== 1. BEFORE (read only) =====================
-SELECT to_regclass('public.ava_inbox_suggestions') AS suggestions, to_regclass('public.ava_inbox_scans') AS scans; -- expect NULL, NULL
+SELECT to_regclass('public.ava_inbox_suggestions') AS suggestions, to_regclass('public.ava_inbox_scans') AS scans; -- NULL, NULL on a first run; the names if an earlier copy ran (that's fine)
 
 -- ===================== 2. CHANGE (one DO block) =====================
 DO $$
 DECLARE
   n integer;
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.migration_markers WHERE key = '0137_ava_inbox_suggestions') THEN
-    RAISE EXCEPTION 'marker 0137_ava_inbox_suggestions already exists - nothing done';
-  END IF;
-
+  -- First run creates the tables. If an earlier copy of this file already ran, it skips to the
+  -- additions below, so running this copy is safe either way.
+  IF NOT EXISTS (SELECT 1 FROM public.migration_markers WHERE key = '0137_ava_inbox_suggestions') THEN
   CREATE TABLE public.ava_inbox_suggestions (
     id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     owner_email     text NOT NULL,
@@ -68,13 +67,18 @@ BEGIN
   CREATE TABLE public.ava_inbox_scans (
     owner_email text PRIMARY KEY,
     scanned_at  timestamptz NOT NULL DEFAULT now(),
-    first_scanned_at timestamptz NOT NULL DEFAULT now(),
+    first_scanned_at timestamptz,
     last_error  text,
     CONSTRAINT ava_inbox_scans_owner_check CHECK (owner_email = lower(owner_email)),
     CONSTRAINT ava_inbox_scans_error_check CHECK (last_error IS NULL OR length(last_error) <= 200)
   );
   COMMENT ON TABLE public.ava_inbox_scans IS 'When each person''s Ava task list was last refreshed from mail, Teams and calendar (once a day plus Refresh).';
   ALTER TABLE public.ava_inbox_scans ENABLE ROW LEVEL SECURITY;
+
+  END IF;
+
+  -- Added after the first copy of this file: the first reading that reached a source (starts Q105's two weeks).
+  ALTER TABLE public.ava_inbox_scans ADD COLUMN IF NOT EXISTS first_scanned_at timestamptz;
 
   -- Q82: brain saves are logged too. Widen 0131's check when 0131 is already in.
   IF to_regclass('public.ava_action_log') IS NOT NULL THEN
@@ -95,14 +99,18 @@ BEGIN
   INSERT INTO public.feature_switch_events (key, from_enabled, to_enabled, changed_by, changed_by_name, note)
   SELECT k, NULL, true, NULL, 'SQL 0137 (Luke)', 'Turned on by 0137, Luke Q162/Q163, 8 Dec 2026'
   FROM unnest(ARRAY['codex_links', 'codex_m365', 'ava_taint_record']) AS k
-  WHERE (SELECT updated_by_name FROM public.feature_switches f WHERE f.key = k) = 'SQL 0137 (Luke)';
+  -- Only the rows added just now (same transaction, so the same now()).
+  WHERE EXISTS (SELECT 1 FROM public.feature_switches f WHERE f.key = k AND f.updated_by_name = 'SQL 0137 (Luke)' AND f.updated_at = now());
 
   INSERT INTO public.migration_markers (key, note)
-  VALUES ('0137_ava_inbox_suggestions', 'ava_inbox_suggestions + ava_inbox_scans (Ava mail/Teams/calendar suggestions, owner only). RLS on, no policies, no ava grant. Widens ava_action_log action check for client_brain_save. Turns on codex_links, codex_m365, ava_taint_record if unset.');
+  VALUES ('0137_ava_inbox_suggestions', 'ava_inbox_suggestions + ava_inbox_scans (Ava mail/Teams/calendar suggestions, owner only). RLS on, no policies, no ava grant. Widens ava_action_log action check for client_brain_save. Turns on codex_links, codex_m365, ava_taint_record if unset.')
+  ON CONFLICT (key) DO NOTHING;
 
   -- AFTER checks inside the block: any failure rolls the whole block back.
   SELECT count(*) INTO n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ava_inbox_suggestions';
   IF n <> 15 THEN RAISE EXCEPTION 'expected 15 columns on ava_inbox_suggestions, found %', n; END IF;
+  SELECT count(*) INTO n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ava_inbox_scans';
+  IF n <> 4 THEN RAISE EXCEPTION 'expected 4 columns on ava_inbox_scans, found %', n; END IF;
   SELECT count(*) INTO n FROM pg_class WHERE oid IN ('public.ava_inbox_suggestions'::regclass, 'public.ava_inbox_scans'::regclass) AND relrowsecurity;
   IF n <> 2 THEN RAISE EXCEPTION 'RLS is not on for both tables'; END IF;
   SELECT count(*) INTO n FROM information_schema.role_table_grants
@@ -112,7 +120,7 @@ END
 $$;
 
 -- ===================== 3. AFTER (read only) =====================
-SELECT count(*) AS suggestion_rows FROM public.ava_inbox_suggestions;          -- expect 0
+SELECT count(*) AS suggestion_rows FROM public.ava_inbox_suggestions;          -- expect 0 (or what Ava has saved since)
 SELECT key FROM public.migration_markers WHERE key = '0137_ava_inbox_suggestions'; -- expect 1 row
 SELECT key, enabled, updated_by_name FROM public.feature_switches
  WHERE key IN ('codex_links', 'codex_m365', 'ava_taint_record') ORDER BY key;  -- expect 3 rows, enabled true

@@ -34,6 +34,7 @@ export async function runInboxScan(request: Request, ownerEmail: string, now = n
   const transport = createFetchGraphTransport()
   const needs: M365Feature[] = []
   const failed: string[] = []
+  let readSomething = false
 
   const read = async (feature: M365Feature, name: string, fn: (token: string) => Promise<InboxSource[]>) => {
     const token = await getGraphAccessToken(request, [M365_FEATURE_SCOPES[feature]])
@@ -43,7 +44,9 @@ export async function runInboxScan(request: Request, ownerEmail: string, now = n
     }
     if (token.ownerEmail.toLowerCase() !== ownerEmail) return []
     try {
-      return await fn(token.accessToken)
+      const out = await fn(token.accessToken)
+      readSomething = true
+      return out
     } catch {
       failed.push(name)
       return []
@@ -73,6 +76,6 @@ export async function runInboxScan(request: Request, ownerEmail: string, now = n
     failed.push("reading")
   }
   await expireSuggestions(ownerEmail)
-  await recordScan(ownerEmail, failed.length ? `failed: ${failed.join(", ")}` : null)
+  await recordScan(ownerEmail, failed.length ? `failed: ${failed.join(", ")}` : null, readSomething)
   return { added, needs, failed }
 }

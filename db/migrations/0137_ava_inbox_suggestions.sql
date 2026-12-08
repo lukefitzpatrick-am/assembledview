@@ -61,7 +61,7 @@ BEGIN
   CREATE TABLE public.ava_inbox_scans (
     owner_email text PRIMARY KEY,
     scanned_at  timestamptz NOT NULL DEFAULT now(),
-    first_scanned_at timestamptz NOT NULL DEFAULT now(),
+    first_scanned_at timestamptz,
     last_error  text,
     CONSTRAINT ava_inbox_scans_owner_check CHECK (owner_email = lower(owner_email)),
     CONSTRAINT ava_inbox_scans_error_check CHECK (last_error IS NULL OR length(last_error) <= 200)

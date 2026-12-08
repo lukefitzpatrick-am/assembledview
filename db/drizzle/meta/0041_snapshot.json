@@ -18871,8 +18871,7 @@
           "name": "first_scanned_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": false
         },
         "last_error": {
           "name": "last_error",
