@@ -1,0 +1,139 @@
+"use client"
+
+import { ArrowDown, ArrowUp, CheckCircle2, CircleSlash, Clock, TriangleAlert, XCircle } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { useCampaignDetail } from "@/components/pacing/detail/CampaignDetailContext"
+import { useScenarioPlanner } from "@/components/pacing/scenario/ScenarioPlannerContext"
+import type { Tone } from "@/lib/design/status"
+import { budgetUsedPct } from "@/lib/money/rates"
+import type { LineCardKpi, LineCardModel } from "@/lib/pacing/channel/lineCardTypes"
+import { cn } from "@/lib/utils"
+
+type PaceKey = LineCardModel["pace"] | "not_started"
+
+/** Design guide section 5: icon, word and colour together. Ahead is amber, not green. */
+const PACE: Record<PaceKey, { tone: Tone; label: string; icon: LucideIcon }> = {
+  on_track: { tone: "action", label: "On track", icon: CheckCircle2 },
+  behind: { tone: "attention", label: "Behind", icon: ArrowDown },
+  ahead: { tone: "attention", label: "Ahead", icon: ArrowUp },
+  over_pacing: { tone: "critical", label: "Over pacing", icon: TriangleAlert },
+  no_data: { tone: "critical", label: "No delivery", icon: CircleSlash },
+  not_started: { tone: "neutral", label: "Not started", icon: Clock },
+}
+
+function paceKey(line: LineCardModel): PaceKey {
+  return line.sourceState === "not_started" ? "not_started" : line.pace
+}
+
+export function paceLabelFor(line: LineCardModel): string {
+  return PACE[paceKey(line)].label
+}
+
+export function PaceBadge({ line }: { line: LineCardModel }) {
+  const { tone, label, icon: Icon } = PACE[paceKey(line)]
+  return (
+    <Badge variant={tone} size="sm" className="shrink-0 gap-1">
+      <Icon aria-hidden className="h-3 w-3" />
+      {label}
+    </Badge>
+  )
+}
+
+const BAR_FILL: Record<PaceKey, string> = {
+  on_track: "fill-tone-action",
+  behind: "fill-tone-attention",
+  ahead: "fill-tone-attention",
+  over_pacing: "fill-tone-critical",
+  no_data: "fill-tone-critical",
+  not_started: "fill-muted-foreground/40",
+}
+
+/**
+ * Bullet graph (design guide section 3). Track = booked, bar = delivered,
+ * black tick = expected, light green zone = 90 to 110% of expected.
+ */
+export function PacingBullet({ line, width = 200 }: { line: LineCardModel; width?: number }) {
+  const h = 18
+  const booked = line.budget > 0 ? line.budget : Math.max(line.spend, line.expectedToDate, 1)
+  const x = (v: number) => Math.max(0, Math.min(1, v / booked)) * width
+  const exp = line.expectedToDate
+  const label = `Delivered ${Math.round(line.linePct)}% of expected. Expected ${Math.round(budgetUsedPct(exp, booked))}% of booked by now.`
+  return (
+    <svg width={width} height={h} role="img" aria-label={label} className="block max-w-full">
+      <rect x={0} y={h / 2 - 5} width={width} height={10} rx={5} className="fill-border" />
+      {exp > 0 ? (
+        <rect x={x(exp * 0.9)} y={h / 2 - 5} width={Math.max(0, x(exp * 1.1) - x(exp * 0.9))} height={10} className="fill-tone-action/20" />
+      ) : null}
+      <rect x={0} y={h / 2 - 3} width={Math.max(2, x(line.spend))} height={6} rx={3} className={BAR_FILL[paceKey(line)]} />
+      {exp > 0 ? <rect x={x(exp) - 1} y={1} width={2} height={h - 2} className="fill-foreground" /> : null}
+    </svg>
+  )
+}
+
+/** KPI chip: tick or cross, name, actual, "target x". No target is dashed and says so. */
+export function KpiChips({ kpis }: { kpis: LineCardKpi[] }) {
+  if (kpis.length === 0) return null
+  return (
+    <ul className="flex flex-wrap gap-1" aria-label="KPIs against target">
+      {kpis.map((kpi) => {
+        const noTarget = !kpi.target || kpi.status === "no-target"
+        const off = kpi.status === "off-target"
+        const ok = kpi.status === "on-track"
+        return (
+          <li
+            key={kpi.label}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs",
+              noTarget && "border-dashed text-muted-foreground",
+              off && "border-tone-critical/40 bg-tone-critical-bg text-tone-critical-fg",
+              ok && "border-border",
+            )}
+          >
+            {ok ? <CheckCircle2 aria-hidden className="h-3 w-3 text-tone-action" /> : null}
+            {off ? <XCircle aria-hidden className="h-3 w-3 text-tone-critical" /> : null}
+            <span className="font-medium">{kpi.label}</span>
+            {kpi.delivered ? <span className="tabular-nums">{kpi.delivered}</span> : null}
+            <span className="text-muted-foreground">
+              {noTarget ? "no target set" : `${kpi.source === "benchmark" ? "benchmark" : "target"} ${kpi.target}`}
+            </span>
+            {off ? <span className="sr-only">(off target)</span> : null}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** Plan a scenario (when the planner is on) and Open campaign. */
+export function LineActions({ line }: { line: LineCardModel }) {
+  const detail = useCampaignDetail()
+  const planner = useScenarioPlanner()
+  return (
+    <div className="flex flex-wrap gap-2">
+      {planner ? (
+        <Button type="button" size="sm" variant="outline" onClick={() => planner.open(line.mba, { lineItemId: line.lineItemId })}>
+          Plan a scenario
+        </Button>
+      ) : null}
+      {detail ? (
+        <Button type="button" size="sm" variant="ghost" onClick={() => detail.open(line.mba)}>
+          Open campaign
+        </Button>
+      ) : (
+        <Button asChild size="sm" variant="ghost">
+          <a href={`/dashboard/${line.clientSlug}/${line.mba}`}>Open campaign</a>
+        </Button>
+      )}
+    </div>
+  )
+}
+
+export const CHANNEL_LABEL: Record<LineCardModel["channel"], string> = {
+  search: "Search",
+  social: "Social",
+  programmatic: "Programmatic",
+  "ad-serving": "Ad serving",
+  direct: "Direct",
+}
