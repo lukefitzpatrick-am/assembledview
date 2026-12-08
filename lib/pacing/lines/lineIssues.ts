@@ -21,22 +21,32 @@ export type LineIssue = {
   moneyAtStake: number | null
 }
 
-/** Not judged on Today: not started yet, or the campaign has ended. */
-export function isLineInFlight(line: LineCardModel): boolean {
+/**
+ * Not judged on Today: not started yet, the campaign has ended, or the line's
+ * own flight finished before the last counted day (`asOf`).
+ */
+export function isLineInFlight(line: LineCardModel, asOf: string): boolean {
   if (line.ended) return false
   if (line.sourceState === "not_started") return false
+  if (line.lineEnd && asOf && line.lineEnd < asOf) return false
   return true
 }
 
+/** A line spending faster than this share of expected is projected at this share (early-flight spikes). */
+const MAX_PROJECTED_SHARE = 2
+
 /**
- * Q160. If spend keeps the same share of expected to the end, the line
- * finishes at booked × that share. Follows the burst shape, unlike a
- * straight line. Counts-only lines (ad serving verification) have no dollars.
+ * Q160: projected finish minus booked. Spent so far, plus the rest of the
+ * plan at the line's current share of expected (capped at 2×, so one big
+ * first day does not read as many times the budget). Follows the burst
+ * shape, unlike a straight line. Null for counts-only lines (ad serving
+ * verification) and when the pace percent is not a number ("no recompute").
  */
 export function lineMoneyAtStake(line: LineCardModel): number | null {
-  if (line.verificationOnly || !(line.budget > 0)) return null
-  const share = Number.isFinite(line.linePct) ? line.linePct / 100 : 0
-  return Math.round(line.budget * share - line.budget)
+  if (line.verificationOnly || !(line.budget > 0) || !Number.isFinite(line.linePct)) return null
+  const share = Math.min(MAX_PROJECTED_SHARE, Math.max(0, line.linePct / 100))
+  const restOfPlan = Math.max(0, line.budget - line.expectedToDate)
+  return Math.round(line.spend + restOfPlan * share - line.budget)
 }
 
 /** Rounds a daily figure to a number someone would type into a platform. */
@@ -59,7 +69,31 @@ function kpiSentence(kpis: LineCardKpi[]): string {
     .join(". ")
 }
 
+/** Ad serving verification lines pace on counts, not dollars: no budget to set. */
+function countsIssue(line: LineCardModel): LineIssue | null {
+  const pct = Number.isFinite(line.linePct) ? `${Math.round(line.linePct)}% of expected` : "not measurable"
+  switch (line.pace) {
+    case "behind":
+      return { kind: "behind", urgency: "fix", what: `Served delivery is ${pct}.`, suggestion: "Check the placements are live and trafficked", moneyAtStake: null }
+    case "over_pacing":
+      return { kind: "over_pacing", urgency: "fix", what: `Served delivery is ${pct}.`, suggestion: "Check the delivery cap with the supplier", moneyAtStake: null }
+    case "ahead":
+      return { kind: "ahead", urgency: "watch", what: `Served delivery is ${pct}. Close to over pacing.`, suggestion: "Check the delivery cap with the supplier", moneyAtStake: null }
+    case "no_data":
+      return {
+        kind: "no_delivery",
+        urgency: "fix",
+        what: `Started ${line.lineStart ?? "already"}. No served delivery has landed.`,
+        suggestion: "Confirm the tags are live",
+        moneyAtStake: null,
+      }
+    default:
+      return null
+  }
+}
+
 function paceIssue(line: LineCardModel, stake: number | null): LineIssue | null {
+  if (line.verificationOnly) return countsIssue(line)
   const needed = line.perDayLeft
   const neededText = needed != null && needed > 0 ? aboutDaily(needed) : null
   switch (line.pace) {
@@ -113,8 +147,8 @@ function paceIssue(line: LineCardModel, stake: number | null): LineIssue | null 
  * Pace comes first; an off-target KPI on a line that is on pace is a watch item.
  * Rule-based only (Q159). AVA's ideas sit apart, marked as AVA's.
  */
-export function lineIssue(line: LineCardModel): LineIssue | null {
-  if (!isLineInFlight(line)) return null
+export function lineIssue(line: LineCardModel, asOf: string): LineIssue | null {
+  if (!isLineInFlight(line, asOf)) return null
   const stake = lineMoneyAtStake(line)
   const pace = paceIssue(line, stake)
   if (pace) return pace
@@ -152,7 +186,12 @@ export function kpiChipsForLine(line: LineCardModel): LineCardKpi[] {
   if (line.kpis.some((kpi) => kpi.target)) return line.kpis
   const buy = (line.buyType ?? "").trim().toLowerCase()
   if (buy === "cpc") return [rateChip("CPC", formatRateMoney(line.cpc)), rateChip("CTR", ratioOrDash(line.ctr))]
-  if (buy === "cpv") return [rateChip("CPV", formatRateMoney(safeDivide(line.spend, line.views)))]
+  if (buy === "cpv") {
+    return [
+      rateChip("CPV", formatRateMoney(safeDivide(line.spend, line.views))),
+      rateChip("View-through rate", ratioOrDash(safeDivide(line.views, line.impressions))),
+    ]
+  }
   if (buy === "cpa" || buy === "cpl" || buy.includes("conversion")) {
     return [rateChip("Cost per conversion", formatRateMoney(safeDivide(line.spend, line.conversions)))]
   }

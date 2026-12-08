@@ -13,19 +13,18 @@ export default async function PacingShellLayout({ children }: { children: ReactN
   const session = await auth0.getSession()
   const user = session?.user
   if (!user) {
-    redirect("/auth/login?returnTo=/pacing/portfolio")
+    redirect("/auth/login?returnTo=/pacing/today")
   }
   const scope = await getPacingClientScopeIds(user)
   const assignedStr = scope === null ? [] : scope.map(String)
   const roles = getUserRoles(user)
-  const isAdmin = roles.includes("admin")
   const canRelabel = canSeeRelabelNav(roles)
 
   return (
     <PacingFilterProvider initialAssignedClientIds={assignedStr}>
       <ScenarioPlannerProvider>
         <CampaignDetailProvider canRelabel={canRelabel}>
-          <PacingShell isAdmin={isAdmin} canRelabel={canRelabel}>
+          <PacingShell canRelabel={canRelabel}>
             {children}
           </PacingShell>
         </CampaignDetailProvider>

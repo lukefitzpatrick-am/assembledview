@@ -26,7 +26,13 @@ export async function GET(request: NextRequest) {
     gate.allowedClientIds === null ? null : new Set(await resolveClientSlugs(gate.allowedClientIds))
 
   try {
-    const lines = await buildPacingLines({ asOfDate, countToDate, allowedClientSlugs })
+    const built = await buildPacingLines({ asOfDate, countToDate, allowedClientSlugs })
+    // FC12 and staff-only direct metrics (actual platform, variance): a scoped
+    // user gets neither. Admin is unscoped.
+    const lines =
+      allowedClientSlugs === null
+        ? built
+        : built.map(({ fixedCostFrom: _staffOnly, ...line }) => ({ ...line, metrics: [] }))
     const body: PacingLinesResponse = { asOfDate, countToDate, lines }
     return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } })
   } catch (err) {

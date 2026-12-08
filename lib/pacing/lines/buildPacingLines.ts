@@ -7,7 +7,7 @@ import {
 } from "@/lib/pacing/filters/applyPacingRowFilters"
 import { buildCampaignPacingRows } from "@/lib/pacing/portfolio/buildCampaignPacingRows"
 import type { PortfolioChannelSources } from "@/lib/pacing/portfolio/loadPortfolioChannelSources"
-import { linesFromSources, reconcileLinesToChannels } from "./buildLineCards"
+import { linesFromSources, oneCardPerLine, reconcileLinesToChannels } from "./buildLineCards"
 import type { PacingLine } from "./types"
 
 function key(value: string): string {
@@ -17,6 +17,10 @@ function key(value: string): string {
 /** Media filter value per line id (the toolbar's Media options). */
 function mediaTypeByLineId(sources: PortfolioChannelSources): Map<string, string> {
   const out = new Map<string, string>()
+  // Direct first: a fixed-cost line also on a platform keeps the platform's channel.
+  for (const group of sources.direct) {
+    for (const line of group.lineItems) out.set(key(line.lineItemId), "direct")
+  }
   for (const row of sources.search) out.set(key(row.lineItemId), "search")
   for (const row of sources.social) out.set(key(row.lineItemId), "social")
   for (const row of sources.programmatic) {
@@ -24,9 +28,6 @@ function mediaTypeByLineId(sources: PortfolioChannelSources): Map<string, string
   }
   for (const row of sources.adServing) {
     out.set(key(row.lineItemId), mapAdServingChannelFamilyToMediaType(row.channelFamily))
-  }
-  for (const group of sources.direct) {
-    for (const line of group.lineItems) out.set(key(line.lineItemId), "direct")
   }
   return out
 }
@@ -49,12 +50,15 @@ export async function buildPacingLines(args: {
     allowedClientSlugs: args.allowedClientSlugs,
   })
   const listed = new Map(built.rows.map((row) => [key(row.mbaNumber), row]))
-  const cards: LineCardModel[] = linesFromSources(
+  const cards: LineCardModel[] = oneCardPerLine(linesFromSources(
     built.sources,
     args.countToDate,
     built.feePctsByVersionId,
     built.oneNetMedia,
-  ).filter((line) => listed.has(key(line.mba)))
+  ))
+    .filter((line) => listed.has(key(line.mba)))
+    // Direct cards never set `ended`; the listed campaign row knows.
+    .map((line) => (listed.get(key(line.mba))?.ended && !line.ended ? { ...line, ended: true } : line))
   const reconciled = reconcileLinesToChannels(
     cards,
     built.rows.flatMap((row) => row.channels),

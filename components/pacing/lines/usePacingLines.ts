@@ -16,14 +16,14 @@ const STATUS_BAND: Record<PacingLine["pace"], PacingFilterStatusBand> = {
   no_data: "no-data",
 }
 
-// shortcut: one in-memory copy per view day so Today and All live lines share
-// a load; a page reload fetches again. Upgrade to a stored daily build if the
-// first load is slow.
-const loads = new Map<string, Promise<PacingLinesResponse>>()
+// shortcut: one in-memory copy per view day for 10 minutes so Today and All
+// live lines share a load. Upgrade to a stored daily build if the first load is slow.
+const LOAD_TTL_MS = 10 * 60_000
+const loads = new Map<string, { at: number; p: Promise<PacingLinesResponse> }>()
 
 function loadLines(asOfDate: string): Promise<PacingLinesResponse> {
   const cached = loads.get(asOfDate)
-  if (cached) return cached
+  if (cached && Date.now() - cached.at < LOAD_TTL_MS) return cached.p
   const qs = new URLSearchParams({ asOfDate })
   const p = fetch(`/api/pacing/lines?${qs}`, { credentials: "include" }).then(async (r) => {
     if (!r.ok) {
@@ -32,7 +32,7 @@ function loadLines(asOfDate: string): Promise<PacingLinesResponse> {
     }
     return (await r.json()) as PacingLinesResponse
   })
-  loads.set(asOfDate, p)
+  loads.set(asOfDate, { at: Date.now(), p })
   p.catch(() => loads.delete(asOfDate))
   return p
 }

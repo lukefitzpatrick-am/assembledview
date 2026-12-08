@@ -58,7 +58,7 @@ In **`lib/pacing/media-type-config.ts`**, add the lowercase **`platform`** strin
 ## 6. Verify end-to-end
 
 1. Create **test `pacing_mappings`** for one client (platform + patterns).
-2. Confirm delivery rows in **`/pacing/overview`** and the line-item drawer.
+2. Confirm the line shows delivery on **`/pacing/lines`** (All live lines, Channel filter) and in the campaign detail.
 3. Fix any Snowflake column renames (Fivetran drift) in the stage views.
 
 ## 7. Documentation

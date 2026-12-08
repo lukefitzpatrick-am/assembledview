@@ -54,17 +54,21 @@ const BAR_FILL: Record<PaceKey, string> = {
  */
 export function PacingBullet({ line, width = 200 }: { line: LineCardModel; width?: number }) {
   const h = 18
-  const booked = line.budget > 0 ? line.budget : Math.max(line.spend, line.expectedToDate, 1)
+  const pct = Number.isFinite(line.linePct) ? line.linePct : 0
+  // Counts-only lines have no dollars: draw on shares of the flight instead.
+  const counts = line.verificationOnly || !(line.budget > 0)
+  const booked = counts ? 100 : line.budget
+  const exp = counts ? Math.min(100, Math.max(0, line.timePct)) : line.expectedToDate
+  const delivered = counts ? (exp * pct) / 100 : line.spend
   const x = (v: number) => Math.max(0, Math.min(1, v / booked)) * width
-  const exp = line.expectedToDate
-  const label = `Delivered ${Math.round(line.linePct)}% of expected. Expected ${Math.round(budgetUsedPct(exp, booked))}% of booked by now.`
+  const label = `Delivered ${Math.round(pct)}% of expected. Expected ${Math.round(budgetUsedPct(exp, booked))}% of booked by now.`
   return (
     <svg width={width} height={h} role="img" aria-label={label} className="block max-w-full">
       <rect x={0} y={h / 2 - 5} width={width} height={10} rx={5} className="fill-border" />
       {exp > 0 ? (
         <rect x={x(exp * 0.9)} y={h / 2 - 5} width={Math.max(0, x(exp * 1.1) - x(exp * 0.9))} height={10} className="fill-tone-action/20" />
       ) : null}
-      <rect x={0} y={h / 2 - 3} width={Math.max(2, x(line.spend))} height={6} rx={3} className={BAR_FILL[paceKey(line)]} />
+      <rect x={0} y={h / 2 - 3} width={Math.max(2, x(delivered))} height={6} rx={3} className={BAR_FILL[paceKey(line)]} />
       {exp > 0 ? <rect x={x(exp) - 1} y={1} width={2} height={h - 2} className="fill-foreground" /> : null}
     </svg>
   )
@@ -97,6 +101,7 @@ export function KpiChips({ kpis }: { kpis: LineCardKpi[] }) {
               {noTarget ? "no target set" : `${kpi.source === "benchmark" ? "benchmark" : "target"} ${kpi.target}`}
             </span>
             {off ? <span className="sr-only">(off target)</span> : null}
+            {ok ? <span className="sr-only">(on target)</span> : null}
           </li>
         )
       })}

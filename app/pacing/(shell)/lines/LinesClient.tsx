@@ -25,11 +25,11 @@ type Group = { mba: string; client: string; campaignName: string; lines: PacingL
 /** Worst first. A campaign shows its worst line's status (design guide section 5). */
 const SEVERITY: Record<PacingLine["pace"], number> = { no_data: 4, over_pacing: 3, behind: 2, ahead: 1, on_track: 0 }
 
-function severity(line: PacingLine): number {
-  return isLineInFlight(line) ? SEVERITY[line.pace] : -1
+function severity(line: PacingLine, asOf: string): number {
+  return isLineInFlight(line, asOf) ? SEVERITY[line.pace] : -1
 }
 
-function groupByCampaign(lines: PacingLine[]): Group[] {
+function groupByCampaign(lines: PacingLine[], asOf: string): Group[] {
   const groups = new Map<string, Group>()
   for (const line of lines) {
     const key = line.mba.toLowerCase()
@@ -39,10 +39,10 @@ function groupByCampaign(lines: PacingLine[]): Group[] {
       groups.set(key, group)
     }
     group.lines.push(line)
-    if (severity(line) > severity(group.worst)) group.worst = line
-    if (lineIssue(line)) group.needAction += 1
+    if (severity(line, asOf) > severity(group.worst, asOf)) group.worst = line
+    if (lineIssue(line, asOf)) group.needAction += 1
   }
-  for (const group of groups.values()) group.lines.sort((a, b) => severity(b) - severity(a))
+  for (const group of groups.values()) group.lines.sort((a, b) => severity(b, asOf) - severity(a, asOf))
   return [...groups.values()].sort((a, b) => b.needAction - a.needAction || a.client.localeCompare(b.client))
 }
 
@@ -58,6 +58,7 @@ function LineRow({ line, asOf }: { line: PacingLine; asOf: string }) {
           {line.buyType ? ` · ${line.buyType}` : ""}
           {line.spendMode === "estimated" ? " · Estimated from plan rate" : ""}
         </span>
+        {line.ended ? <span className="block text-xs text-muted-foreground">Ended</span> : null}
         <FixedCostFromNote line={line} />
       </th>
       <td className="px-3 py-2">
@@ -76,12 +77,18 @@ function LineRow({ line, asOf }: { line: PacingLine; asOf: string }) {
         <KpiChips kpis={kpiChipsForLine(line)} />
       </td>
       <td className="hidden px-3 py-2 text-right text-sm tabular-nums xl:table-cell">
-        {formatWholeMoney(line.yesterday)}
-        <span className="block text-xs text-muted-foreground">plan {formatWholeMoney(line.perDayPlan)} a day</span>
+        {line.verificationOnly ? (
+          "—"
+        ) : (
+          <>
+            {formatWholeMoney(line.yesterday)}
+            <span className="block text-xs text-muted-foreground">plan {formatWholeMoney(line.perDayPlan)} a day</span>
+          </>
+        )}
       </td>
       <td className="px-3 py-2 text-right text-sm tabular-nums">{daysLeft}</td>
       <td className="hidden px-3 py-2 text-right text-sm tabular-nums xl:table-cell">
-        {line.perDayLeft != null && line.perDayLeft > 0 ? formatWholeMoney(line.perDayLeft) : "—"}
+        {!line.verificationOnly && line.perDayLeft != null && line.perDayLeft > 0 ? formatWholeMoney(line.perDayLeft) : "—"}
       </td>
       <td className="px-3 py-2">
         <LineActions line={line} />
@@ -114,7 +121,7 @@ function CampaignGroup({ group, asOf, open, onToggle }: { group: Group; asOf: st
           </button>
         </th>
       </tr>
-      {open ? group.lines.map((line) => <LineRow key={line.lineItemId} line={line} asOf={asOf} />) : null}
+      {open ? group.lines.map((line) => <LineRow key={`${line.channel}:${line.lineItemId}`} line={line} asOf={asOf} />) : null}
     </tbody>
   )
 }
@@ -122,7 +129,7 @@ function CampaignGroup({ group, asOf, open, onToggle }: { group: Group; asOf: st
 export function LinesClient() {
   const { data, lines, error, retry, clientFilterPending, clientFilterUnresolved } = usePacingLines()
   const filters = usePacingFilterStore((s) => s.filters)
-  const groups = useMemo(() => groupByCampaign(lines), [lines])
+  const groups = useMemo(() => groupByCampaign(lines, data?.countToDate ?? ""), [lines, data?.countToDate])
   // Groups with something to act on start open; the choice sticks for this visit.
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
 

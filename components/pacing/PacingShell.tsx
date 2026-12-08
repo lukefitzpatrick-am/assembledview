@@ -20,15 +20,15 @@ const baseTabs = [
 
 interface PacingShellProps {
   children: ReactNode
-  isAdmin?: boolean
   canRelabel?: boolean
 }
 
-export function PacingShell({ children, isAdmin = false, canRelabel = false }: PacingShellProps) {
+export function PacingShell({ children, canRelabel = false }: PacingShellProps) {
   const pathname = usePathname() ?? ""
   const tabs = [
     ...baseTabs,
-    ...(isAdmin ? [{ href: "/pacing/data-issues", label: "Data issues" as const }] : []),
+    // Same staff rule as Relabels and the Data issues page (admin, never client; C-455).
+    ...(canRelabel ? [{ href: "/pacing/data-issues", label: "Data issues" as const }] : []),
     ...(canRelabel ? [{ href: "/pacing/admin/relabels", label: "Relabels" as const }] : []),
   ]
 

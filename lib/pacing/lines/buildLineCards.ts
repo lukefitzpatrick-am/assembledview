@@ -15,6 +15,21 @@ import {
 } from "@/lib/delivery/directDigitalFeeLookup"
 import { reconcileLineExpected } from "@/lib/spend/channelExpectedToDate"
 
+/**
+ * One card per line id. A fixed-cost line also comes back from the direct
+ * composer (fixed-cost reported spend); the platform card already carries
+ * that spend, so the direct copy is dropped. A line only on direct stays.
+ */
+export function oneCardPerLine<T extends LineCardModel>(cards: T[]): T[] {
+  const kept = new Map<string, T>()
+  for (const card of cards) {
+    const id = card.lineItemId.trim().toLowerCase()
+    const seen = kept.get(id)
+    if (!seen || (seen.channel === "direct" && card.channel !== "direct")) kept.set(id, card)
+  }
+  return cards.filter((card) => kept.get(card.lineItemId.trim().toLowerCase()) === card)
+}
+
 /** One line card per plan line across the five channel composers. */
 export function linesFromSources(
   sources: PortfolioChannelSources,

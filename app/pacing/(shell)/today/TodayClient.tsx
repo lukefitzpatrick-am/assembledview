@@ -119,7 +119,7 @@ function IssueRow({ line, issue, asOf }: Item & { asOf: string }) {
       <div className="space-y-1.5">
         <PacingBullet line={line} width={240} />
         <p className="flex justify-between text-xs tabular-nums">
-          <span>{line.spend > 0 ? `${Math.round(line.linePct)}% of expected` : "Nothing delivered"}</span>
+          <span>{line.spend > 0 || line.verificationOnly ? `${Math.round(line.linePct)}% of expected` : "Nothing delivered"}</span>
           <span className="text-muted-foreground">{daysLeft} days left</span>
         </p>
         <KpiChips kpis={kpiChipsForLine(line)} />
@@ -170,21 +170,21 @@ function UnmatchedRow({ row }: { row: UnmappedDeliveryRow }) {
   )
 }
 
-export function TodayClient({ isAdmin }: { isAdmin: boolean }) {
+export function TodayClient({ isStaff }: { isStaff: boolean }) {
   const { data, lines, error, retry, clientFilterPending, clientFilterUnresolved } = usePacingLines()
   const filters = usePacingFilterStore((s) => s.filters)
   const [counter, setCounter] = useState<Counter>("all")
-  const unmatchedAll = useUnmatched(isAdmin && clientFeatureOn("unmapped_delivery"))
+  const unmatchedAll = useUnmatched(isStaff && clientFeatureOn("unmapped_delivery"))
   // Unmatched spend has no client yet, so a client filter hides it.
   const unmatched = filters.client_ids.length > 0 ? [] : unmatchedAll
 
   const items = useMemo(
     () =>
       lines
-        .map((line) => ({ line, issue: lineIssue(line) }))
+        .map((line) => ({ line, issue: lineIssue(line, data?.countToDate ?? "") }))
         .filter((item): item is Item => item.issue != null)
         .sort((a, b) => compareIssues(a.issue, b.issue)),
-    [lines],
+    [lines, data?.countToDate],
   )
   const byKind = (kind: LineIssueKind) => items.filter((item) => item.issue.kind === kind)
 
@@ -217,7 +217,7 @@ export function TodayClient({ isAdmin }: { isAdmin: boolean }) {
         <CounterButton label="Behind" tone="attention" count={behind.length} money={`${formatWholeMoney(sumStake(behind, -1))} short by finish`} pressed={counter === "behind"} onClick={() => toggle("behind")} />
         <CounterButton label="Over pacing" tone="critical" count={over.length} money={`${formatWholeMoney(sumStake(over, 1))} over by finish`} pressed={counter === "over_pacing"} onClick={() => toggle("over_pacing")} />
         <CounterButton label="KPI off target" tone="critical" count={kpiOff.length} money={kpiNames.length ? kpiNames.join(" and ") : "None"} pressed={counter === "kpi_off"} onClick={() => toggle("kpi_off")} />
-        {isAdmin ? (
+        {isStaff ? (
           <CounterButton label="Delivery not on a line" tone="critical" count={unmatched.length} money={`${formatWholeMoney(unmatchedSpend)} unmatched spend`} pressed={counter === "unmatched"} onClick={() => toggle("unmatched")} />
         ) : null}
         <CounterButton label="No delivery yet" tone="critical" count={noDelivery.length} money={`${formatWholeMoney(sumStake(noDelivery, -1))} booked`} pressed={counter === "no_delivery"} onClick={() => toggle("no_delivery")} />
@@ -242,14 +242,14 @@ export function TodayClient({ isAdmin }: { isAdmin: boolean }) {
         <>
           <section aria-labelledby="today-fix" className="space-y-2">
             <h2 id="today-fix" className="text-base font-semibold">
-              Fix today <span className="text-sm font-normal text-muted-foreground">Sorted by money at stake. {fix.length + (showUnmatched ? unmatched.length : 0)} items.</span>
+              Fix today <span className="text-sm font-normal text-muted-foreground">Most money at stake first. {fix.length + (showUnmatched ? unmatched.length : 0)} items.</span>
             </h2>
             {fix.length === 0 && !(showUnmatched && unmatched.length) ? (
               <EmptyState title="Nothing to fix today" message="No line in this view is behind, over pacing or without delivery." />
             ) : (
               <ul className="rounded-card border border-border bg-card">
                 {fix.map((item) => (
-                  <IssueRow key={item.line.lineItemId} {...item} asOf={asOf} />
+                  <IssueRow key={`${item.line.channel}:${item.line.lineItemId}`} {...item} asOf={asOf} />
                 ))}
                 {showUnmatched ? unmatched.map((row) => <UnmatchedRow key={`${row.channel}:${row.platformEntityId}`} row={row} />) : null}
               </ul>
@@ -262,7 +262,7 @@ export function TodayClient({ isAdmin }: { isAdmin: boolean }) {
               </h2>
               <ul className="rounded-card border border-border bg-card">
                 {watch.map((item) => (
-                  <IssueRow key={item.line.lineItemId} {...item} asOf={asOf} />
+                  <IssueRow key={`${item.line.channel}:${item.line.lineItemId}`} {...item} asOf={asOf} />
                 ))}
               </ul>
             </section>
