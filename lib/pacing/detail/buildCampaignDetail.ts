@@ -6,24 +6,12 @@ import { getLatestPublishedCampaignRead } from "@/lib/campaign-read/repo"
 import { fetchAdServingPacingCampaignRows } from "@/lib/pacing/ad-serving/fetchAdServingPacingCampaignRows"
 import { fetchSearchPacingCampaignRows } from "@/lib/pacing/campaigns/fetchSearchPacingCampaignRows"
 import { pacingScopeKey } from "@/lib/pacing/campaigns/pacingRowsCache"
-import {
-  lineCardFromAdServing,
-  lineCardFromProgrammatic,
-  lineCardFromSearch,
-  lineCardFromSocial,
-  lineCardsFromDirectGroup,
-  withReconciledLineExpected,
-} from "@/lib/pacing/channel/lineCardModel"
-import { reconcileLineExpected } from "@/lib/spend/channelExpectedToDate"
+import { linesFromSources, reconcileLinesToChannels } from "@/lib/pacing/lines/buildLineCards"
 import { loadAssumedExpectedLinesByVersion } from "@/lib/spend/loadAssumedExpectedLines"
 import type { AssumedExpectedLine } from "@/lib/spend/assumedSpend"
 import type { LineCardModel } from "@/lib/pacing/channel/lineCardTypes"
 import { fetchDirectPacingRows } from "@/lib/pacing/direct/fetchDirectPacingRows"
 import { resolveAdminPacingDays } from "@/lib/pacing/countTo"
-import {
-  feePctForScheduleMedia,
-  type FeePctsByVersionId,
-} from "@/lib/delivery/directDigitalFeeLookup"
 import { loadDirectDigitalFeePctsOrGross } from "@/lib/delivery/readMbaFeeSnapshots"
 import { assembleCampaignPacingRows } from "@/lib/pacing/portfolio/assembleCampaignPacingRows"
 import { schedulesByMbaFromVersions } from "@/lib/pacing/portfolio/buildCampaignPacingRows"
@@ -112,67 +100,6 @@ function versionIdsFromSources(
     }
   }
   return [...ids]
-}
-
-function reconcileDetailLines(
-  lines: LineCardModel[],
-  channels: CampaignPacingRow["channels"] | undefined,
-  asOf: string,
-): LineCardModel[] {
-  if (!channels || channels.length === 0) return lines
-  const byId = new Map(lines.map((line) => [line.lineItemId.trim().toLowerCase(), line]))
-  const next = new Map<string, LineCardModel>()
-  for (const channel of channels) {
-    const members = channel.lineItemIds
-      .map((id) => byId.get(id.trim().toLowerCase()))
-      .filter((line): line is LineCardModel => Boolean(line && !line.verificationOnly))
-    if (members.length === 0) continue
-    const allocated = reconcileLineExpected(
-      channel.expectedToDate,
-      members.map((line) => ({
-        id: line.lineItemId,
-        lineExpected: line.expectedToDate,
-        plannedMedia: line.budget,
-      })),
-    )
-    for (const line of members) {
-      const dollars = allocated.get(line.lineItemId)
-      if (dollars == null) continue
-      next.set(line.lineItemId.trim().toLowerCase(), withReconciledLineExpected(line, dollars, asOf))
-    }
-  }
-  return lines.map((line) => next.get(line.lineItemId.trim().toLowerCase()) ?? line)
-}
-
-function linesFromSources(
-  sources: Awaited<ReturnType<typeof fetchMbaChannelRows>>,
-  asOf: string,
-  feePcts: FeePctsByVersionId,
-  oneNetMedia: boolean,
-): LineCardModel[] {
-  return [
-    ...sources.search.map((row) =>
-      lineCardFromSearch(row, asOf, feePctForScheduleMedia(feePcts, row.mediaPlanVersionId, "search"), oneNetMedia),
-    ),
-    ...sources.social.map((row) =>
-      lineCardFromSocial(
-        row,
-        asOf,
-        feePctForScheduleMedia(feePcts, row.mediaPlanVersionId, "socialMedia"),
-        oneNetMedia,
-      ),
-    ),
-    ...sources.programmatic.map((row) =>
-      lineCardFromProgrammatic(
-        row,
-        asOf,
-        feePctForScheduleMedia(feePcts, row.mediaPlanVersionId, row.channelFamily),
-        oneNetMedia,
-      ),
-    ),
-    ...sources.adServing.map((row) => lineCardFromAdServing(row, asOf)),
-    ...sources.direct.flatMap((group) => lineCardsFromDirectGroup(group, asOf)),
-  ]
 }
 
 function channelOfLine(lines: LineCardModel[], lineItemId: string): LineCardModel | undefined {
@@ -336,7 +263,7 @@ export async function buildCampaignDetail(
     pacedLinesBasis: flags.pacedLinesBasis,
   })
   const freshRow = assembled.find((item) => normMba(item.mbaNumber) === mbaKey) ?? null
-  const lines = reconcileDetailLines(builtLines, freshRow?.channels, countTo)
+  const lines = reconcileLinesToChannels(builtLines, freshRow?.channels, countTo)
   const row =
     chooseCampaignDetailRow({
       mbaNumber: mba,

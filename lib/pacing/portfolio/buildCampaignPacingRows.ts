@@ -1,7 +1,10 @@
 import "server-only"
 
 import { discardHungPostgresClient } from "@/db"
-import type { DirectDigitalFeePctsLoader } from "@/lib/delivery/directDigitalFeeLookup"
+import type {
+  DirectDigitalFeePctsLoader,
+  FeePctsByVersionId,
+} from "@/lib/delivery/directDigitalFeeLookup"
 import { loadDirectDigitalFeePctsOrGross } from "@/lib/delivery/readMbaFeeSnapshots"
 import { readPublishedOrLivePlanVersions } from "@/lib/data/readMediaPlans"
 import { fetchAdServingPacingCampaignRows } from "@/lib/pacing/ad-serving/fetchAdServingPacingCampaignRows"
@@ -26,6 +29,7 @@ import {
   loadPortfolioChannelSources,
   PORTFOLIO_OVERALL_BUDGET_MS,
   PORTFOLIO_SOURCE_TIMEOUT_MS,
+  type PortfolioChannelSources,
   type PortfolioSourceTiming,
 } from "@/lib/pacing/portfolio/loadPortfolioChannelSources"
 import type { CampaignPacingRow, CampaignScheduleInput } from "@/lib/pacing/portfolio/types"
@@ -58,6 +62,15 @@ export type BuildCampaignPacingRowsArgs = {
   loadFeePcts?: DirectDigitalFeePctsLoader
   /** `one_net_media` (M1). Unset reads the switch. */
   oneNetMedia?: boolean
+}
+
+export type BuiltCampaignPacingRows = {
+  rows: CampaignPacingRow[]
+  expectedLiveIds: string[]
+  /** The channel rows the campaigns were built from. Line views reuse them. */
+  sources: PortfolioChannelSources
+  feePctsByVersionId: FeePctsByVersionId
+  oneNetMedia: boolean
 }
 
 function logPortfolioSourceTiming(startedAt: number, sources: PortfolioSourceTiming[]): void {
@@ -174,7 +187,7 @@ export function schedulesByMbaFromVersions(
  */
 export async function buildCampaignPacingRows(
   args: BuildCampaignPacingRowsArgs,
-): Promise<{ rows: CampaignPacingRow[]; expectedLiveIds: string[] }> {
+): Promise<BuiltCampaignPacingRows> {
   const liveOnly = args.liveOnly !== false
   const useCache = args.cache !== false
   const countToDate = args.countToDate
@@ -289,6 +302,9 @@ export async function buildCampaignPacingRows(
   return {
     rows,
     expectedLiveIds: liveCampaignIdsFromVersions(versions, args.asOfDate),
+    sources,
+    feePctsByVersionId,
+    oneNetMedia: oneNetMedia ?? false,
   }
 }
 
