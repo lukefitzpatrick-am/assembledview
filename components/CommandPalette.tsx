@@ -29,7 +29,6 @@ import { ROUTE_ICON_MAP } from "@/lib/nav/routeIcons"
 import type { AdminWebReportListRow } from "@/lib/webReport/admin/list"
 import { webSearchPaletteEntries } from "@/lib/webReport/admin/search"
 import { openAvaChat } from "@/lib/assistantBridge"
-import { clientFeatureOn } from "@/lib/features/client"
 import { buildTasksComposeHref, mbaFromPath } from "@/lib/codex/composeLink"
 import { codexGet } from "@/lib/codex/readFetch"
 
