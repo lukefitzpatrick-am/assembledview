@@ -6,7 +6,8 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { lastScan } from "@/lib/ava/inbox/repo"
-import { myListGate } from "@/lib/ava/inbox/routeGate"
+import { myListOwner } from "@/lib/ava/inbox/routeGate"
+import { requireRole } from "@/lib/requireRole"
 import { runInboxScan } from "@/lib/ava/inbox/scan"
 
 export const runtime = "nodejs"
@@ -16,7 +17,9 @@ export const maxDuration = 300
 const MIN_GAP_MS = 2 * 60_000
 
 export async function POST(request: NextRequest) {
-  const gate = await myListGate(request)
+  const staff = await requireRole(request, "admin")
+  if ("response" in staff) return staff.response
+  const gate = await myListOwner(staff)
   if ("response" in gate) return gate.response
   try {
     const last = await lastScan(gate.me)

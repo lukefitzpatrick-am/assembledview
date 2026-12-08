@@ -11,7 +11,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { claimProposal, finishAction } from "@/lib/ava/actions/actionLog"
 import { createTaskFromAvaProposal } from "@/lib/ava/actions/codexTask"
 import { decideSuggestion, finishAccept, getSuggestion } from "@/lib/ava/inbox/repo"
-import { myListGate } from "@/lib/ava/inbox/routeGate"
+import { myListOwner } from "@/lib/ava/inbox/routeGate"
+import { requireRole } from "@/lib/requireRole"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { isMarkerApplied } from "@/lib/db/markers"
 
@@ -19,7 +20,9 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await myListGate(request)
+  const staff = await requireRole(request, "admin")
+  if ("response" in staff) return staff.response
+  const gate = await myListOwner(staff)
   if ("response" in gate) return gate.response
   const id = Number((await params).id)
   const body = (await request.json().catch(() => null)) as { action?: unknown; clientId?: unknown } | null

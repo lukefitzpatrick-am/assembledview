@@ -5,13 +5,16 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { readMyList } from "@/lib/ava/inbox/myListRead"
-import { myListGate } from "@/lib/ava/inbox/routeGate"
+import { myListOwner } from "@/lib/ava/inbox/routeGate"
+import { requireRole } from "@/lib/requireRole"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 export async function GET(request: NextRequest) {
-  const gate = await myListGate(request)
+  const staff = await requireRole(request, "admin")
+  if ("response" in staff) return staff.response
+  const gate = await myListOwner(staff)
   if ("response" in gate) return gate.response
   try {
     return NextResponse.json(await readMyList(gate.me), { headers: { "Cache-Control": "no-store" } })

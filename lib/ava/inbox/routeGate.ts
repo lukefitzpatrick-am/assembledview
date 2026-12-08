@@ -1,14 +1,14 @@
-/** Q88: the gate every My list route shares: staff, switch ava_inbox_scan, the session's own email. */
+/** Q88: after the route's own `requireRole(request, "admin")`, the rest of every My list gate: switch ava_inbox_scan, the session's own email. */
 import "server-only"
 
-import { NextResponse, type NextRequest } from "next/server"
+import { NextResponse } from "next/server"
 
 import { isFeatureOn } from "@/lib/features/server"
-import { requireRole } from "@/lib/requireRole"
+import type { requireRole } from "@/lib/requireRole"
 
-export async function myListGate(request: NextRequest): Promise<{ me: string } | { response: NextResponse }> {
-  const gate = await requireRole(request, "admin")
-  if ("response" in gate) return gate
+type Staff = Extract<Awaited<ReturnType<typeof requireRole>>, { session?: unknown; roles: unknown }>
+
+export async function myListOwner(gate: Staff): Promise<{ me: string } | { response: NextResponse }> {
   if (!(await isFeatureOn("ava_inbox_scan"))) return { response: NextResponse.json({ error: "off" }, { status: 404 }) }
   const email = gate.session?.user?.email
   const me = typeof email === "string" ? email.trim().toLowerCase() : ""
