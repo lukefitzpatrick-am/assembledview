@@ -13,6 +13,7 @@ import type { LineCardModel } from "@/lib/pacing/channel/lineCardTypes"
 import { fetchDirectPacingRows } from "@/lib/pacing/direct/fetchDirectPacingRows"
 import { resolveAdminPacingDays } from "@/lib/pacing/countTo"
 import { loadDirectDigitalFeePctsOrGross } from "@/lib/delivery/readMbaFeeSnapshots"
+import { sourceVersionIds } from "@/lib/pacing/portfolio/sourceVersionIds"
 import { assembleCampaignPacingRows } from "@/lib/pacing/portfolio/assembleCampaignPacingRows"
 import { schedulesByMbaFromVersions } from "@/lib/pacing/portfolio/buildCampaignPacingRows"
 import { chooseCampaignDetailRow, scheduleLoadedForMba } from "./chooseCampaignDetailRow"
@@ -83,23 +84,6 @@ async function fetchMbaChannelRows(args: {
     fetchDirectPacingRows({ ...common, includeHistorical: false }),
   ])
   return { search, social, programmatic, adServing, direct }
-}
-
-function versionIdsFromSources(
-  sources: Awaited<ReturnType<typeof fetchMbaChannelRows>>,
-): number[] {
-  const ids = new Set<number>()
-  for (const row of [
-    ...sources.search,
-    ...sources.social,
-    ...sources.programmatic,
-    ...sources.adServing,
-  ]) {
-    if (Number.isInteger(row.mediaPlanVersionId) && row.mediaPlanVersionId > 0) {
-      ids.add(row.mediaPlanVersionId)
-    }
-  }
-  return [...ids]
 }
 
 function channelOfLine(lines: LineCardModel[], lineItemId: string): LineCardModel | undefined {
@@ -230,7 +214,7 @@ export async function buildCampaignDetail(
     allowedClientSlugs: args.allowedClientSlugs,
   })
 
-  const versionIds = versionIdsFromSources(sources)
+  const versionIds = sourceVersionIds(sources)
   const [scheduleVersions, feePctsByVersionId] = await Promise.all([
     versionIds.length > 0 ? readPlanVersionSchedulesByIds(versionIds) : Promise.resolve([]),
     loadDirectDigitalFeePctsOrGross(versionIds),

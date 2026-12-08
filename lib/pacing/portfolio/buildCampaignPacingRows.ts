@@ -6,6 +6,7 @@ import type {
   FeePctsByVersionId,
 } from "@/lib/delivery/directDigitalFeeLookup"
 import { loadDirectDigitalFeePctsOrGross } from "@/lib/delivery/readMbaFeeSnapshots"
+import { sourceVersionIds } from "@/lib/pacing/portfolio/sourceVersionIds"
 import { readPublishedOrLivePlanVersions } from "@/lib/data/readMediaPlans"
 import { fetchAdServingPacingCampaignRows } from "@/lib/pacing/ad-serving/fetchAdServingPacingCampaignRows"
 import { fetchSearchPacingCampaignRows } from "@/lib/pacing/campaigns/fetchSearchPacingCampaignRows"
@@ -270,10 +271,9 @@ export async function buildCampaignPacingRows(
   const versionIds = versions
     .map((row) => Number(row.id))
     .filter((id) => Number.isInteger(id) && id > 0)
-  const feeVersionIds = [
-    ...sources.adServing.map((row) => row.mediaPlanVersionId),
-    ...versionIds,
-  ]
+  // Every version a channel row was read from, as the campaign detail reads
+  // (fee-map parity), plus the live versions.
+  const feeVersionIds = [...new Set([...sourceVersionIds(sources), ...versionIds])]
   const feePctsByVersionId = await loadDirectDigitalFeePctsOrGross(
     feeVersionIds,
     args.loadFeePcts,
