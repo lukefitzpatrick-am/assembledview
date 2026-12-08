@@ -5,7 +5,7 @@ import type { LineCardKpi, LineCardModel } from "@/lib/pacing/channel/lineCardTy
 export type LineIssueKind = "behind" | "over_pacing" | "ahead" | "kpi_off" | "no_delivery"
 
 /** Fix today, or Watch this week. */
-export type LineIssueUrgency = "fix" | "watch"
+type LineIssueUrgency = "fix" | "watch"
 
 export type LineIssue = {
   kind: LineIssueKind

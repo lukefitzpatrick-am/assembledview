@@ -14,7 +14,7 @@ import type { ProgrammaticPacingCampaignRow } from "@/lib/pacing/programmatic/ty
 
 export { normaliseRatioTarget };
 
-export type ProgrammaticKpiMetric = "ctr" | "conversionRate" | "cpv" | "vtr";
+type ProgrammaticKpiMetric = "ctr" | "conversionRate" | "cpv" | "vtr";
 
 export type ProgrammaticKpiComparison = {
   metric: ProgrammaticKpiMetric;

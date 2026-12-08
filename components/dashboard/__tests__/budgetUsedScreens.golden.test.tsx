@@ -67,11 +67,10 @@ vi.mock("@/components/client-hub/UpcomingBillingSection", () => ({ UpcomingBilli
 const { CampaignCardCompact } = await import("@/components/dashboard/CampaignCardCompact")
 const { default: CampaignDetailsModal } = await import("@/components/dashboard/campaign/CampaignDetailsModal")
 const { ClientFinanceSlideOver } = await import("@/components/dashboard/modals/ClientFinanceSlideOver")
-const { LinePacingCard } = await import("@/components/pacing/channel/LinePacingCard")
 const { CampaignBurstsTab } = await import("@/components/pacing/detail/CampaignBurstsTab")
 const { CampaignPacingCard } = await import("@/components/pacing/portfolio/CampaignPacingCard")
 const { lineCardFromSearch } = await import("@/lib/pacing/channel/lineCardModel")
-const { LINE_AS_OF, searchFixture } = await import("@/lib/pacing/channel/__tests__/fixtures")
+const { searchFixture } = await import("@/lib/pacing/channel/__tests__/fixtures")
 const { p6FixtureRows, P6_AS_OF } = await import("@/lib/pacing/portfolio/__tests__/p6Fixture")
 
 const GOLDEN = resolve(process.cwd(), "components/dashboard/__tests__/fixtures/budgetUsedScreens.golden.json")
@@ -145,7 +144,6 @@ function burstsTabTotal(used: number, budget: number): string[] {
 }
 
 function screens() {
-  const line = lineCardFromSearch(searchFixture(), LINE_AS_OF)
   const row = p6FixtureRows()[0]!
   return PAIRS.map(([used, budget]) => ({
     pair: [used, budget],
@@ -203,19 +201,6 @@ function screens() {
             spendByMediaType: [],
           }}
         />,
-      ),
-    ),
-    linePacingCard: painted(
-      renderToStaticMarkup(
-        <LinePacingCard
-          model={{ ...line, budget, spend: used, burstBudget: budget, burstSpend: used }}
-          asOf={LINE_AS_OF}
-        />,
-      ),
-    ),
-    linePacingCardNoBudget: painted(
-      renderToStaticMarkup(
-        <LinePacingCard model={{ ...line, budget: 0, spend: used, linePct: 61.5, burstBudget: 0, burstPct: 42 }} asOf={LINE_AS_OF} />,
       ),
     ),
     campaignPacingCard: painted(

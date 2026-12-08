@@ -68,27 +68,6 @@ function bandTone(band: PortfolioDisplayBand): Tone {
   return PACING_UI_STATUS[band].tone
 }
 
-function borderForTone(tone: Tone): string {
-  switch (tone) {
-    case "outcome":
-      return "border-tone-outcome"
-    case "insight":
-      return "border-tone-insight"
-    case "action":
-      return "border-tone-action"
-    case "attention":
-      return "border-tone-attention"
-    case "critical":
-      return "border-tone-critical"
-    case "neutral":
-      return "border-tone-neutral"
-    case "ink":
-      return "border-tone-ink"
-    case "cancelled":
-      return "border-tone-cancelled"
-  }
-}
-
 export function displayBandBadgeVariant(band: PortfolioDisplayBand): Tone {
   return bandTone(band)
 }
@@ -99,10 +78,6 @@ export function displayBandFillClass(band: PortfolioDisplayBand): string {
 
 export function displayBandTextClass(band: PortfolioDisplayBand): string {
   return TONE_TEXT[bandTone(band)]
-}
-
-export function displayBandBorderClass(band: PortfolioDisplayBand): string {
-  return borderForTone(bandTone(band))
 }
 
 export const CHANNEL_SOURCE_STATE_LABEL: Record<Exclude<ChannelSourceState, "reporting">, string> = {

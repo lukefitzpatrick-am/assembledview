@@ -1119,8 +1119,6 @@
   "types:components/finance/sections/LoadingState.tsx LoadingStateProps",
   "types:components/finance/sections/periods/PeriodConfirmDialog.tsx PeriodConfirmKind",
   "types:components/mediaplans/PlanWizardShell.tsx PlanWizardToolLink",
-  "types:components/pacing-search/index.ts LineItemPacingTableProps",
-  "types:components/pacing/channel/ChannelLayoutToggle.tsx ChannelLayout",
   "types:components/pacing/portfolio/PortfolioLayoutToggle.tsx PortfolioLayout",
   "types:components/pacing/scenario/ScenarioPlannerPanel.tsx ScenarioPlannerSaveInput",
   "types:components/planning/StageCompare.tsx SavedAudienceDefinition",

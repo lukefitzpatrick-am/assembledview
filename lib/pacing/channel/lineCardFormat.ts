@@ -34,23 +34,6 @@ export function kpiChip(input: {
   }
 }
 
-export function formatKpiCaption(kpi: LineCardKpi): string {
-  if (kpi.status === "no-delivery" && !kpi.delivered) return "No delivery to judge"
-  if (!kpi.target && kpi.status == null) {
-    return kpi.delivered ? `${kpi.label} · ${kpi.delivered}` : kpi.label
-  }
-  if (kpi.status === "no-target" || !kpi.target) {
-    return `${kpi.label} ${kpi.delivered} · no target saved`
-  }
-  if (kpi.source === "rate") {
-    return `${kpi.label} ${kpi.delivered} plan ${kpi.target}`
-  }
-  if (kpi.source === "benchmark") {
-    return `${kpi.label} ${kpi.delivered} vs ${kpi.target} benchmark`
-  }
-  return `${kpi.label} ${kpi.delivered} vs ${kpi.target} target`
-}
-
 export function ratioOrDash(value: number | null | undefined): string {
   return formatRatioAsPercent(value)
 }

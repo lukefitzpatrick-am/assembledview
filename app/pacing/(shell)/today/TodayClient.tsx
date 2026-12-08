@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
 import { PacingClientFilterUnavailable, PacingFilterEmptyState } from "@/components/pacing/PacingFilterResultMeta"
-import { CHANNEL_LABEL, KpiChips, LineActions, PaceBadge, PacingBullet } from "@/components/pacing/lines/LineParts"
+import { CHANNEL_LABEL, FixedCostFromNote, KpiChips, LineActions, PaceBadge, PacingBullet } from "@/components/pacing/lines/LineParts"
 import { usePacingLines } from "@/components/pacing/lines/usePacingLines"
 import { formatWholeMoney } from "@/lib/pacing/channel/lineCardFormat"
 import { lineDaysLeft } from "@/lib/pacing/channel/lineCardPace"
@@ -114,6 +114,7 @@ function IssueRow({ line, issue, asOf }: Item & { asOf: string }) {
           {line.buyType ? ` · ${line.buyType}` : ""}
         </p>
         <p className="text-sm">{issue.what}</p>
+        <FixedCostFromNote line={line} />
       </div>
       <div className="space-y-1.5">
         <PacingBullet line={line} width={240} />

@@ -13,16 +13,6 @@ export function formatRatioAsPercent(value: number | null | undefined): string {
 }
 
 /**
- * Formats a variance percentage (already in percent units, e.g. -68.9) with sign.
- * Returns "—" for null. Positive values get a "+" prefix.
- */
-export function formatVariancePercent(value: number | null | undefined): string {
-  if (value === null || value === undefined) return "—"
-  const sign = value > 0 ? "+" : ""
-  return `${sign}${value.toFixed(1)}%`
-}
-
-/**
  * Display label for a KPI metric key.
  */
 export function labelForMetric(metric: KpiComparison["metric"]): string {

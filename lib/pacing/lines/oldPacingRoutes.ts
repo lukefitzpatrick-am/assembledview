@@ -2,7 +2,7 @@
  * Where each retired Pacing view now lives (Q151, Q156). Old links keep
  * their query (filters, view day, an open campaign) and gain a Channel filter.
  */
-export const OLD_PACING_ROUTES = {
+const OLD_PACING_ROUTES = {
   portfolio: { to: "/pacing/campaigns" },
   overview: { to: "/pacing/lines" },
   search: { to: "/pacing/lines", media: ["search"] },

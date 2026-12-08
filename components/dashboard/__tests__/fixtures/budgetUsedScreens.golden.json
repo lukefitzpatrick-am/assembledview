@@ -20,32 +20,6 @@
       "text $500 spent (50%)",
       "width 50%"
     ],
-    "linePacingCard": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 50%",
-      "left 42.391304347826086%",
-      "text 48%",
-      "width 50%",
-      "left 42.391304347826086%",
-      "text 150%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
-    "linePacingCardNoBudget": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 61.5%",
-      "left 42.391304347826086%",
-      "text 62%",
-      "width 42%",
-      "left 42.391304347826086%",
-      "text 42%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
     "campaignPacingCard": [
       "width 42.391304347826086%",
       "text 42%",
@@ -77,32 +51,6 @@
       "text 123% of total budget",
       "width 100%",
       "width 100%"
-    ],
-    "linePacingCard": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 100%",
-      "left 42.391304347826086%",
-      "text 48%",
-      "width 100%",
-      "left 42.391304347826086%",
-      "text 150%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
-    "linePacingCardNoBudget": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 61.5%",
-      "left 42.391304347826086%",
-      "text 62%",
-      "width 42%",
-      "left 42.391304347826086%",
-      "text 42%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
     ],
     "campaignPacingCard": [
       "width 42.391304347826086%",
@@ -137,32 +85,6 @@
       "text $0 spent (0%)",
       "width 0%"
     ],
-    "linePacingCard": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 0%",
-      "left 42.391304347826086%",
-      "text 48%",
-      "width 0%",
-      "left 42.391304347826086%",
-      "text 150%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
-    "linePacingCardNoBudget": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 61.5%",
-      "left 42.391304347826086%",
-      "text 62%",
-      "width 42%",
-      "left 42.391304347826086%",
-      "text 42%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
     "campaignPacingCard": [
       "width 42.391304347826086%",
       "text 42%",
@@ -196,32 +118,6 @@
       "text -$50 spent (-5%)",
       "width 0%"
     ],
-    "linePacingCard": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 0%",
-      "left 42.391304347826086%",
-      "text 48%",
-      "width 0%",
-      "left 42.391304347826086%",
-      "text 150%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
-    "linePacingCardNoBudget": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 61.5%",
-      "left 42.391304347826086%",
-      "text 62%",
-      "width 42%",
-      "left 42.391304347826086%",
-      "text 42%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
     "campaignPacingCard": [
       "width 42.391304347826086%",
       "text 42%",
@@ -254,32 +150,6 @@
       "width 0%",
       "width 0%"
     ],
-    "linePacingCard": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 48.312883435582826%",
-      "left 42.391304347826086%",
-      "text 48%",
-      "width 100%",
-      "left 42.391304347826086%",
-      "text 150%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
-    "linePacingCardNoBudget": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 61.5%",
-      "left 42.391304347826086%",
-      "text 62%",
-      "width 42%",
-      "left 42.391304347826086%",
-      "text 42%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
     "campaignPacingCard": [
       "width 42.391304347826086%",
       "text 42%",
@@ -289,7 +159,7 @@
       "text 125%"
     ],
     "campaignBurstsTabTotal": [
-      "—"
+      "\u2014"
     ]
   },
   {
@@ -312,32 +182,6 @@
       "width 33.33333333333333%",
       "text $1 spent (33%)",
       "width 33.33333333333333%"
-    ],
-    "linePacingCard": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 33.33333333333333%",
-      "left 42.391304347826086%",
-      "text 48%",
-      "width 33.33333333333333%",
-      "left 42.391304347826086%",
-      "text 150%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
-    "linePacingCardNoBudget": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 61.5%",
-      "left 42.391304347826086%",
-      "text 62%",
-      "width 42%",
-      "left 42.391304347826086%",
-      "text 42%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
     ],
     "campaignPacingCard": [
       "width 42.391304347826086%",
@@ -372,32 +216,6 @@
       "text $2 spent (67%)",
       "width 66.66666666666666%"
     ],
-    "linePacingCard": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 66.66666666666666%",
-      "left 42.391304347826086%",
-      "text 48%",
-      "width 66.66666666666666%",
-      "left 42.391304347826086%",
-      "text 150%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
-    "linePacingCardNoBudget": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 61.5%",
-      "left 42.391304347826086%",
-      "text 62%",
-      "width 42%",
-      "left 42.391304347826086%",
-      "text 42%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
     "campaignPacingCard": [
       "width 42.391304347826086%",
       "text 42%",
@@ -430,32 +248,6 @@
       "width 99.9995%",
       "text $1,000 spent (100%)",
       "width 99.9995%"
-    ],
-    "linePacingCard": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 99.9995%",
-      "left 42.391304347826086%",
-      "text 48%",
-      "width 99.9995%",
-      "left 42.391304347826086%",
-      "text 150%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
-    "linePacingCardNoBudget": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 61.5%",
-      "left 42.391304347826086%",
-      "text 62%",
-      "width 42%",
-      "left 42.391304347826086%",
-      "text 42%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
     ],
     "campaignPacingCard": [
       "width 42.391304347826086%",
@@ -490,32 +282,6 @@
       "text $33 spent (33%)",
       "width 33.333%"
     ],
-    "linePacingCard": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 33.333%",
-      "left 42.391304347826086%",
-      "text 48%",
-      "width 33.333%",
-      "left 42.391304347826086%",
-      "text 150%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
-    "linePacingCardNoBudget": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 61.5%",
-      "left 42.391304347826086%",
-      "text 62%",
-      "width 42%",
-      "left 42.391304347826086%",
-      "text 42%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
     "campaignPacingCard": [
       "width 42.391304347826086%",
       "text 42%",
@@ -548,32 +314,6 @@
       "width 52.5%",
       "text $7.1K spent (53%)",
       "width 52.5%"
-    ],
-    "linePacingCard": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 52.5%",
-      "left 42.391304347826086%",
-      "text 48%",
-      "width 52.5%",
-      "left 42.391304347826086%",
-      "text 150%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
-    ],
-    "linePacingCardNoBudget": [
-      "width 42.391304347826086%",
-      "text 42%",
-      "width 61.5%",
-      "left 42.391304347826086%",
-      "text 62%",
-      "width 42%",
-      "left 42.391304347826086%",
-      "text 42%",
-      "text CTR 5.00% vs 400.00% target",
-      "text Conversion Rate 2.00% vs 150.00% target",
-      "text September burst is 150% of expected with 14 days left. Google Ads is 48% of expected."
     ],
     "campaignPacingCard": [
       "width 42.391304347826086%",

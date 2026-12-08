@@ -31,7 +31,6 @@
   "components/media-containers/ExpertCard.tsx": 2,
   "components/media-containers/SearchContainer.tsx": 1,
   "components/media-containers/burst-calculated-fields.tsx": 8,
-  "components/pacing-ad-serving/AdServingLineItemTable.tsx": 1,
   "components/planning/ExportDeckButton.tsx": 2,
   "components/planning/taxonomyGrouping.ts": 1,
   "lib/api/dashboard/shared.ts": 1,

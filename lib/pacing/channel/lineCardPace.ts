@@ -11,11 +11,6 @@ import { statusFromExpectedPct } from "@/lib/pacing/status"
 import type { ChannelSourceState } from "@/lib/pacing/portfolio/types"
 import type { LineCardBurstState, LineCardBursts, LineCardPace } from "./lineCardTypes"
 
-export function clampPct(value: number): number {
-  if (!Number.isFinite(value)) return 0
-  return Math.min(100, Math.max(0, value))
-}
-
 export function lineTimePct(
   start: string | null | undefined,
   end: string | null | undefined,

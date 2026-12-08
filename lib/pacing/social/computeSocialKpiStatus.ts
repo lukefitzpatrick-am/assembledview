@@ -14,7 +14,7 @@ import type { SocialPacingCampaignRow } from "@/lib/pacing/social/types";
 
 export { normaliseRatioTarget };
 
-export type SocialKpiMetric = "ctr" | "conversionRate" | "cpv" | "vtr";
+type SocialKpiMetric = "ctr" | "conversionRate" | "cpv" | "vtr";
 
 /**
  * Per-KPI comparison result for social pacing drill-down (2c analogue).

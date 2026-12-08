@@ -2,14 +2,16 @@
 
 import { useMemo, useState } from "react"
 import { ChevronDown, ChevronRight } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
 import {
   PacingClientFilterUnavailable,
   PacingFilterCount,
   PacingFilterEmptyState,
 } from "@/components/pacing/PacingFilterResultMeta"
-import { CHANNEL_LABEL, KpiChips, LineActions, PaceBadge, PacingBullet } from "@/components/pacing/lines/LineParts"
+import { CHANNEL_LABEL, FixedCostFromNote, KpiChips, LineActions, PaceBadge, PacingBullet } from "@/components/pacing/lines/LineParts"
 import { usePacingLines } from "@/components/pacing/lines/usePacingLines"
+import { downloadLineCardCsv } from "@/lib/pacing/channel/lineCardCsv"
 import { formatWholeMoney } from "@/lib/pacing/channel/lineCardFormat"
 import { lineDaysLeft } from "@/lib/pacing/channel/lineCardPace"
 import { adminCountToLabel } from "@/lib/pacing/countTo"
@@ -56,6 +58,7 @@ function LineRow({ line, asOf }: { line: PacingLine; asOf: string }) {
           {line.buyType ? ` · ${line.buyType}` : ""}
           {line.spendMode === "estimated" ? " · Estimated from plan rate" : ""}
         </span>
+        <FixedCostFromNote line={line} />
       </th>
       <td className="px-3 py-2">
         <PaceBadge line={line} />
@@ -135,6 +138,11 @@ export function LinesClient() {
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-xs text-muted-foreground">{adminCountToLabel(data.asOfDate, data.countToDate)}</p>
         {filtersOn ? <PacingFilterCount shown={lines.length} total={data.lines.length} /> : null}
+        {lines.length > 0 ? (
+          <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => downloadLineCardCsv(lines, asOf, "lines")}>
+            Download CSV
+          </Button>
+        ) : null}
       </div>
       {data.lines.length === 0 ? (
         <EmptyState title="No live lines" message="No line is live on a published plan for this date." />

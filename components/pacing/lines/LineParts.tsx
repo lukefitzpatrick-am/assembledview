@@ -4,9 +4,11 @@ import { ArrowDown, ArrowUp, CheckCircle2, CircleSlash, Clock, TriangleAlert, XC
 import type { LucideIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { useIsAdmin } from "@/contexts/AuthContext"
 import { useCampaignDetail } from "@/components/pacing/detail/CampaignDetailContext"
 import { useScenarioPlanner } from "@/components/pacing/scenario/ScenarioPlannerContext"
 import type { Tone } from "@/lib/design/status"
+import { formatFixedCostFromLabel } from "@/lib/mediaplan/fixedCostFrom"
 import { budgetUsedPct } from "@/lib/money/rates"
 import type { LineCardKpi, LineCardModel } from "@/lib/pacing/channel/lineCardTypes"
 import { cn } from "@/lib/utils"
@@ -25,10 +27,6 @@ const PACE: Record<PaceKey, { tone: Tone; label: string; icon: LucideIcon }> = {
 
 function paceKey(line: LineCardModel): PaceKey {
   return line.sourceState === "not_started" ? "not_started" : line.pace
-}
-
-export function paceLabelFor(line: LineCardModel): string {
-  return PACE[paceKey(line)].label
 }
 
 export function PaceBadge({ line }: { line: LineCardModel }) {
@@ -136,4 +134,15 @@ export const CHANNEL_LABEL: Record<LineCardModel["channel"], string> = {
   programmatic: "Programmatic",
   "ad-serving": "Ad serving",
   direct: "Direct",
+}
+
+/** FC11/FC12: the line reports fixed cost from a day. Staff only: clients never see the basis change. */
+export function FixedCostFromNote({ line }: { line: LineCardModel }) {
+  const isStaff = useIsAdmin()
+  if (!line.fixedCostFrom || !isStaff) return null
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="fixed-cost-from-note">
+      Fixed cost from {formatFixedCostFromLabel(line.fixedCostFrom)}. Earlier days show actual delivery.
+    </p>
+  )
 }
