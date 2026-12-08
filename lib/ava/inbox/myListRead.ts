@@ -19,7 +19,7 @@ import { addWorkingDays, bucketMyList, parsePgTime, type MyListBuckets, type MyL
 import { lastScan, listSuggestions, type InboxSuggestionRow } from "./repo"
 import { readUpcomingStarts } from "./upcomingStarts"
 
-const UPCOMING_WORKING_DAYS = 10
+export const UPCOMING_WORKING_DAYS = 10
 
 export type MyList = {
   today: string

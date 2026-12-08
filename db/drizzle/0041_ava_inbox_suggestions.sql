@@ -1,6 +1,7 @@
 CREATE TABLE "ava_inbox_scans" (
 	"owner_email" text PRIMARY KEY NOT NULL,
 	"scanned_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"first_scanned_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"last_error" text,
 	CONSTRAINT "ava_inbox_scans_owner_check" CHECK ("ava_inbox_scans"."owner_email" = lower("ava_inbox_scans"."owner_email")),
 	CONSTRAINT "ava_inbox_scans_error_check" CHECK ("ava_inbox_scans"."last_error" IS NULL OR length("ava_inbox_scans"."last_error") <= 200)

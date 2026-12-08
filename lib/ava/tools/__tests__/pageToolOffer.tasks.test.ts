@@ -164,7 +164,7 @@ describe("F14 (a) capture tools on /tasks only", () => {
     const offered = names(avaToolDefinitionsForPage(REGISTRY_PLUS_FIXTURE, pc("/tasks"), ALL_ON, { tagOf: withFixture }))
     assert.ok(offered.includes(CAPTURE_FIXTURE))
     assert.deepEqual(
-      offered.filter((n) => n !== CAPTURE_FIXTURE),
+      offered.filter((n) => n !== CAPTURE_FIXTURE && n !== "get_my_suggestions"),
       PINNED_TASKS_SET,
     )
   })
@@ -197,12 +197,12 @@ describe("F14 (a) capture tools on /tasks only", () => {
     }
   })
 
-  it("no registry tool is a capture tool today", () => {
-    for (const name of AVA_TOOL_NAMES) assert.equal(isCaptureTool(name), false, name)
+  it("get_my_suggestions (Q108) is the only registry capture tool", () => {
+    for (const name of AVA_TOOL_NAMES) assert.equal(isCaptureTool(name), name === "get_my_suggestions", name)
   })
 
-  it("C-372, M3: query_data, search_client_files and get_client_brain taint the chat; no other registry tool does", () => {
-    const tainting = new Set(["query_data", "search_client_files", "get_client_brain"])
+  it("C-372, M3: query_data, search_client_files and get_client_brain taint the chat, and the capture tool get_my_suggestions (Q108); no other registry tool does", () => {
+    const tainting = new Set(["query_data", "search_client_files", "get_client_brain", "get_my_suggestions"])
     for (const name of AVA_TOOL_NAMES) {
       assert.equal(taintsConversation(name), tainting.has(name), name)
     }

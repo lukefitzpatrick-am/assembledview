@@ -18867,6 +18867,13 @@
           "notNull": true,
           "default": "now()"
         },
+        "first_scanned_at": {
+          "name": "first_scanned_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "last_error": {
           "name": "last_error",
           "type": "text",

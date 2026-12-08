@@ -20,15 +20,15 @@
 /**
  * May a registry tool read captured text yet? (M1, C-195)
  *
- * Not yet. The server's own record is built (lib/ava/taintRecord.ts, table
- * ava_taint_records, 0132) and `/api/chat-v2` trusts it over the client when
- * switch `ava_taint_record` is on. This becomes true, and capture tags are
- * allowed, only once Luke has applied 0132, turned `ava_taint_record` on in
- * production and confirmed APP_SIGNING_SECRET is set there (the marker and
- * notice are then belt and braces).
+ * Yes (Luke, 8 Dec, Q162). The server's own record (lib/ava/taintRecord.ts,
+ * table ava_taint_records, 0132) is trusted over the client while switch
+ * `ava_taint_record` is on. The one capture tool, get_my_suggestions, is
+ * offered only while that switch is on (it can't be on before marker 0132)
+ * and the ava-taint signing key is set (pageToolOffer, toolFlags), so the
+ * record off or the key missing takes the reader away.
  * Pinned by lib/ava/__tests__/taintPreconditions.test.ts.
  */
-export const AVA_SERVER_TAINT_RECORD = false as boolean
+export const AVA_SERVER_TAINT_RECORD = true as boolean
 
 /** Appended to the reply of the turn that tainted the conversation. Detected verbatim in history. */
 export const AVA_TAINT_NOTICE =

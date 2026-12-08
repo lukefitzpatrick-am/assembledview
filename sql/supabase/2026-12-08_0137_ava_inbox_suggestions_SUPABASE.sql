@@ -10,7 +10,17 @@
 --   policies, no grant to Ava's read-only role. Touches no existing rows.
 --   If ava_action_log (0131) is already in, it also lets that log record
 --   client brain saves (Q82). Safe to run before or after 0131.
---   Nothing reads these tables until the switch ava_inbox_scan is on.
+--   Nothing reads these tables until the new code is deployed.
+--   It also turns on three switches you approved (Q162, Q163): Microsoft 365
+--   in Tasks (codex_links, codex_m365) and Ava's server taint record
+--   (ava_taint_record). Each stays off in the app until its own SQL (0127,
+--   0128, 0132) has run, so this file is safe to run now, before the release.
+--   Tasks itself must already be on. My list then turns on by itself: only
+--   you for 14 days from your first reading, then all staff.
+--
+-- Undo the switches (only if you want them off again):
+--   UPDATE public.feature_switches SET enabled = false, updated_at = now(), updated_by_name = 'undo 0137'
+--    WHERE key IN ('codex_links', 'codex_m365', 'ava_taint_record');
 
 -- ===================== 1. BEFORE (read only) =====================
 SELECT to_regclass('public.ava_inbox_suggestions') AS suggestions, to_regclass('public.ava_inbox_scans') AS scans; -- expect NULL, NULL
@@ -58,6 +68,7 @@ BEGIN
   CREATE TABLE public.ava_inbox_scans (
     owner_email text PRIMARY KEY,
     scanned_at  timestamptz NOT NULL DEFAULT now(),
+    first_scanned_at timestamptz NOT NULL DEFAULT now(),
     last_error  text,
     CONSTRAINT ava_inbox_scans_owner_check CHECK (owner_email = lower(owner_email)),
     CONSTRAINT ava_inbox_scans_error_check CHECK (last_error IS NULL OR length(last_error) <= 200)
@@ -72,8 +83,22 @@ BEGIN
       CHECK (action IN ('codex_task_create', 'm365_mail_draft', 'plan_draft', 'billing_revision', 'client_brain_save'));
   END IF;
 
+  -- Q163 and Q162 (Luke, 8 Dec): turn on Microsoft 365 in Tasks (codex_links, codex_m365) and
+  -- Ava's server taint record (ava_taint_record), so nobody has to press a switch. Safe before
+  -- their code or SQL is in: the app keeps each one off until its own migration has run
+  -- (0127, 0128, 0132), and Tasks itself (codex_v2 / CODEX_V2) must already be on. A switch
+  -- someone already set is left as it is.
+  INSERT INTO public.feature_switches (key, enabled, updated_at, updated_by, updated_by_name, note)
+  SELECT k, true, now(), NULL, 'SQL 0137 (Luke)', 'Turned on by 0137, Luke Q162/Q163, 8 Dec 2026'
+  FROM unnest(ARRAY['codex_links', 'codex_m365', 'ava_taint_record']) AS k
+  WHERE NOT EXISTS (SELECT 1 FROM public.feature_switches f WHERE f.key = k);
+  INSERT INTO public.feature_switch_events (key, from_enabled, to_enabled, changed_by, changed_by_name, note)
+  SELECT k, NULL, true, NULL, 'SQL 0137 (Luke)', 'Turned on by 0137, Luke Q162/Q163, 8 Dec 2026'
+  FROM unnest(ARRAY['codex_links', 'codex_m365', 'ava_taint_record']) AS k
+  WHERE (SELECT updated_by_name FROM public.feature_switches f WHERE f.key = k) = 'SQL 0137 (Luke)';
+
   INSERT INTO public.migration_markers (key, note)
-  VALUES ('0137_ava_inbox_suggestions', 'ava_inbox_suggestions + ava_inbox_scans (Ava mail/Teams/calendar suggestions, owner only). RLS on, no policies, no ava grant. Widens ava_action_log action check for client_brain_save.');
+  VALUES ('0137_ava_inbox_suggestions', 'ava_inbox_suggestions + ava_inbox_scans (Ava mail/Teams/calendar suggestions, owner only). RLS on, no policies, no ava grant. Widens ava_action_log action check for client_brain_save. Turns on codex_links, codex_m365, ava_taint_record if unset.');
 
   -- AFTER checks inside the block: any failure rolls the whole block back.
   SELECT count(*) INTO n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ava_inbox_suggestions';
@@ -89,3 +114,5 @@ $$;
 -- ===================== 3. AFTER (read only) =====================
 SELECT count(*) AS suggestion_rows FROM public.ava_inbox_suggestions;          -- expect 0
 SELECT key FROM public.migration_markers WHERE key = '0137_ava_inbox_suggestions'; -- expect 1 row
+SELECT key, enabled, updated_by_name FROM public.feature_switches
+ WHERE key IN ('codex_links', 'codex_m365', 'ava_taint_record') ORDER BY key;  -- expect 3 rows, enabled true

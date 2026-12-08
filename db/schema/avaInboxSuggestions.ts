@@ -53,6 +53,8 @@ export const avaInboxScans = pgTable(
   {
     ownerEmail: text("owner_email").primaryKey(),
     scannedAt: timestamp("scanned_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    /** The person's first reading, never updated: the earliest one starts the Q105 two weeks. */
+    firstScannedAt: timestamp("first_scanned_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
     lastError: text("last_error"),
   },
   (table) => [

@@ -1,3 +1,5 @@
+-- Production run file sql/supabase/2026-12-08_0137_..._SUPABASE.sql also turns on the switches codex_links,
+-- codex_m365 and ava_taint_record (Luke Q162/Q163); that data step is not part of this schema migration.
 -- Migration 0137: ava_inbox_suggestions and ava_inbox_scans (Q88, Q103-108)
 -- AUTHOR ONLY. Apply via Supabase SQL Editor. Do not drizzle-kit migrate.
 -- The guarded run file for Luke is sql/supabase/2026-12-08_0137_ava_inbox_suggestions_SUPABASE.sql
@@ -59,6 +61,7 @@ BEGIN
   CREATE TABLE public.ava_inbox_scans (
     owner_email text PRIMARY KEY,
     scanned_at  timestamptz NOT NULL DEFAULT now(),
+    first_scanned_at timestamptz NOT NULL DEFAULT now(),
     last_error  text,
     CONSTRAINT ava_inbox_scans_owner_check CHECK (owner_email = lower(owner_email)),
     CONSTRAINT ava_inbox_scans_error_check CHECK (last_error IS NULL OR length(last_error) <= 200)

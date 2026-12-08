@@ -53,6 +53,7 @@ import { proposeCodexTaskTool } from "./proposeCodexTask";
 import { proposeMailDraftTool } from "./proposeMailDraft";
 import { draftPlanOutlineTool } from "./draftPlanOutline";
 import { proposePlanEditsTool } from "./proposePlanEdits";
+import { getMySuggestionsTool } from "./getMySuggestions";
 import { queryDataTool } from "./queryData";
 import { searchClientFilesTool } from "./searchClientFiles";
 
@@ -103,6 +104,7 @@ const AVA_TOOLS: AvaTool[] = [
   proposeMailDraftTool,
   draftPlanOutlineTool,
   proposePlanEditsTool,
+  getMySuggestionsTool,
 ];
 
 const registeredNames = AVA_TOOLS.map((t) => t.definition.name);

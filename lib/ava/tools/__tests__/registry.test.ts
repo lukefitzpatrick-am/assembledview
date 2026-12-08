@@ -63,6 +63,7 @@ test("ava tool catalog: names unique and complete", () => {
     "propose_mail_draft",
     "draft_plan_outline",
     "propose_plan_edits",
+    "get_my_suggestions",
   ])
 })
 

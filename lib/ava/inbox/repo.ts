@@ -116,6 +116,12 @@ export async function lastScan(ownerEmail: string): Promise<{ scannedAt: string;
   return row ? { scannedAt: row.scannedAt, lastError: row.lastError } : null
 }
 
+/** The earliest first reading by anyone (Q105's clock), or null. */
+export async function firstReadAt(): Promise<string | null> {
+  const [row] = await getDb().select({ at: sql<string | null>`min(${schema.avaInboxScans.firstScannedAt})::text` }).from(schema.avaInboxScans)
+  return row?.at ?? null
+}
+
 export async function recordScan(ownerEmail: string, lastError: string | null): Promise<void> {
   await getDb()
     .insert(schema.avaInboxScans)

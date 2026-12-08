@@ -98,6 +98,8 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   draft_plan_outline: { access: "write" },
   // Changes nothing; its card edits the form's lines on the person's Apply press (Q85).
   propose_plan_edits: { access: "write" },
+  // Q108: the person's own mail, Teams and calendar suggestions: captured text, so /tasks only and it taints.
+  get_my_suggestions: { access: "read", capture: true },
 }
 
 /** The registry's tags. Unknown names return undefined (treated as write). */

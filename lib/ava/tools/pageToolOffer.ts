@@ -5,6 +5,8 @@ import {
   CAMPAIGN_READ_GENERATE_TOOLS,
 } from "@/lib/campaign-read/generateTools"
 import { isTasksPath } from "@/lib/ava/conversationScope"
+import { hasSigningKey } from "@/lib/security/signingSecret"
+
 import {
   TASKS_TOOL_ALLOWLIST,
   avaToolTag,
@@ -21,7 +23,7 @@ const MBA_DETAIL = /^\/mediaplans\/mba\/[^/]+\/?$/
  * lib/features/server (lib/ava/tools/toolFlags.ts) and passes them in. With
  * none passed (tests, pure callers) the env value is the fallback.
  */
-export type AvaToolFlags = { billingRevisions: boolean; trueUp: boolean; dataQuery?: boolean; sharepoint?: boolean; helpers?: boolean; taskProposals?: boolean; mailDrafts?: boolean; planDrafts?: boolean; planEdits?: boolean }
+export type AvaToolFlags = { billingRevisions: boolean; trueUp: boolean; dataQuery?: boolean; sharepoint?: boolean; helpers?: boolean; taskProposals?: boolean; mailDrafts?: boolean; planDrafts?: boolean; planEdits?: boolean; inboxScan?: boolean; taintRecord?: boolean }
 
 function envToolFlags(): AvaToolFlags {
   return {
@@ -34,6 +36,8 @@ function envToolFlags(): AvaToolFlags {
     mailDrafts: featureEnvValue("ava_mail_drafts"),
     planDrafts: featureEnvValue("ava_plan_drafts"),
     planEdits: featureEnvValue("ava_plan_edits"),
+    inboxScan: featureEnvValue("ava_inbox_scan"),
+    taintRecord: featureEnvValue("ava_taint_record") && hasSigningKey("ava-taint"),
   }
 }
 
@@ -74,6 +78,12 @@ const PLAN_DRAFT_TOOLS = new Set(["draft_plan_outline"])
 
 /** propose_plan_edits: ava_plan_edits on, and only on the create and edit pages (Q85-86). */
 const PLAN_EDIT_TOOLS = new Set(["propose_plan_edits"])
+
+/**
+ * get_my_suggestions: ava_inbox_scan on, and the server taint record trusted (switch ava_taint_record on and the
+ * ava-taint signing key set: Q108, Q162, C-195). A capture tool, so /tasks only. Taint record off: no reader.
+ */
+const INBOX_SCAN_TOOLS = new Set(["get_my_suggestions"])
 
 /** Pathname from PageContext.route — string or `{ pathname }`. Empty/absent → undefined. */
 export function pageContextRoutePathname(
@@ -170,6 +180,7 @@ export function avaToolDefinitionsForPage<T extends { name: string }>(
       (flags.taskProposals === true || !TASK_PROPOSAL_TOOLS.has(t.name)) &&
       (flags.mailDrafts === true || !MAIL_DRAFT_TOOLS.has(t.name)) &&
       ((flags.planDrafts === true && Boolean(pathname && MEDIA_PLAN_CREATE.test(pathname))) || !PLAN_DRAFT_TOOLS.has(t.name)) &&
+      ((flags.inboxScan === true && flags.taintRecord === true) || !INBOX_SCAN_TOOLS.has(t.name)) &&
       ((flags.planEdits === true && Boolean(pathname && (MEDIA_PLAN_CREATE.test(pathname) || MEDIA_PLAN_EDIT.test(pathname)))) || !PLAN_EDIT_TOOLS.has(t.name)),
   )
   const tagOf = scope.tagOf ?? avaToolTag

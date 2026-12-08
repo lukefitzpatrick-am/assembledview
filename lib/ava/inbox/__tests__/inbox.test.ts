@@ -124,14 +124,14 @@ test("graph readers: mail from Inbox and Sent, Teams messages only, calendar wit
   await assert.rejects(readRecentMail(fake({}).transport, "tok", "2026-12-02T00:00:00Z"))
 })
 
-test("Q105: Luke alone for 14 days from 0137, then everyone; nobody before 0137", async () => {
+test("Q105: Luke alone for 14 days from the first reading, then everyone", async () => {
   const { myListOpenTo } = await import("../pilot.js")
-  const ran = "2026-12-10 01:00:00+00"
+  const first = "2026-12-10 01:00:00+00"
   const day = (n: number) => new Date(Date.parse("2026-12-10T01:00:00Z") + n * 86_400_000)
-  assert.equal(myListOpenTo("Luke.Fitzpatrick@assembledmedia.com.au", ran, day(1)), true)
-  assert.equal(myListOpenTo("sam@assembledmedia.com.au", ran, day(13)), false)
-  assert.equal(myListOpenTo("sam@assembledmedia.com.au", ran, day(14)), true)
-  assert.equal(myListOpenTo("luke.fitzpatrick@assembledmedia.com.au", null), false)
+  assert.equal(myListOpenTo("Luke.Fitzpatrick@assembledmedia.com.au", null), true)
+  assert.equal(myListOpenTo("sam@assembledmedia.com.au", null), false)
+  assert.equal(myListOpenTo("sam@assembledmedia.com.au", first, day(13)), false)
+  assert.equal(myListOpenTo("sam@assembledmedia.com.au", first, day(14)), true)
 })
 
 test("parsePgTime reads Postgres timestamptz text", () => {
