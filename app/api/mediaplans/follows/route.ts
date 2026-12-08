@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic"
 export async function GET(request: NextRequest) {
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
-  const email = followerEmail(gate)
+  const email = await followerEmail(gate)
   if (!email) return NO_EMAIL_RESPONSE()
   try {
     const mbas = await listFollowedMbas(email)

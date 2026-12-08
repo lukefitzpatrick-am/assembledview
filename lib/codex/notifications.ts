@@ -3,7 +3,9 @@
  *
  * Events: assigned, reassigned, unassigned, mentioned, comment on a followed
  * task, due date changed, attachment added, added as follower, completed, due
- * tomorrow and overdue (the last two from the daily cron).
+ * tomorrow and overdue (the last two from the daily cron). Followed campaigns
+ * (0138, Q133): a task added to the campaign, a task on it completed, and a
+ * plan version saved or published (0139; no task, the row names the campaign).
  *
  * Rules (`recipientsFor`):
  * - Never the actor: nobody is told about their own action.
@@ -48,6 +50,9 @@ export const NOTIFICATION_KINDS = [
   "due_tomorrow",
   "overdue",
   "brief",
+  "campaign_task_added",
+  "plan_saved",
+  "plan_published",
 ] as const
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
@@ -116,6 +121,8 @@ export type NotifyEvent =
   | { kind: "attachment_added"; taskId: number; actor: string | null }
   | { kind: "follower_added"; taskId: number; actor: string | null; added: readonly string[] }
   | { kind: "completed"; taskId: number; actor: string | null }
+  /** A new task on a campaign: told to the campaign's followers (not the assignee, who is assigned). */
+  | { kind: "task_added"; taskId: number; actor: string | null }
   | { kind: "due_tomorrow"; taskId: number; actor: null }
   | { kind: "overdue"; taskId: number; actor: null }
 
@@ -124,6 +131,8 @@ export type NotifyFacts = {
   assignee_email: string | null
   /** From effectiveFollowers. */
   followers: readonly string[]
+  /** People who follow the task's campaign (0138); empty when it has none. */
+  campaignFollowers?: readonly string[]
   /** Can this person see the task's project? Always true with no project or a public one. */
   canSee: (email: string) => boolean
   /** Is this the primary email of an active roster member? (`activeRosterCheck`) */
@@ -164,7 +173,11 @@ function candidates(event: NotifyEvent, facts: NotifyFacts): Recipient[] {
     case "follower_added":
       return event.added.map((email) => ({ email, kind: "follower_added" as const }))
     case "completed":
-      return everyone("completed")
+      return [...everyone("completed"), ...(facts.campaignFollowers ?? []).map((email) => ({ email, kind: "completed" as const }))]
+    case "task_added":
+      return (facts.campaignFollowers ?? [])
+        .filter((email) => norm(email) !== norm(facts.assignee_email))
+        .map((email) => ({ email, kind: "campaign_task_added" as const }))
     case "due_tomorrow":
     case "overdue": {
       const who = facts.assignee_email || facts.created_by_email
@@ -234,15 +247,26 @@ const VERB: Record<NotificationKind, string> = {
   due_tomorrow: "",
   overdue: "",
   brief: "",
+  campaign_task_added: "",
+  plan_saved: "saved",
+  plan_published: "published",
 }
 
-/** One line: `Mia Tran mentioned you on "Book OOH"`. */
-export function notificationText(kind: NotificationKind, actorName: string | null, title: string): string {
+/**
+ * One line: `Mia Tran mentioned you on "Book OOH"`. Plan notices name the
+ * campaign as the title: `Mia Tran published version 12 of "Spring sale"`.
+ */
+export function notificationText(kind: NotificationKind, actorName: string | null, title: string, versionNumber?: number | null): string {
+  const who = actorName?.trim() || "Someone"
+  if (kind === "plan_saved" || kind === "plan_published") {
+    const version = versionNumber ? `version ${versionNumber}` : "a new version"
+    return `${who} ${VERB[kind]} ${version} of "${title || "Untitled campaign"}"`
+  }
   const quoted = `"${title || "Untitled task"}"`
   if (kind === "due_tomorrow") return `${quoted} is due tomorrow`
   if (kind === "overdue") return `${quoted} is overdue`
   if (kind === "brief") return `Monday brief for ${title || "a client"} is ready`
-  const who = actorName?.trim() || "Someone"
+  if (kind === "campaign_task_added") return `${who} added ${quoted} to a campaign you follow`
   if (kind === "assigned") return `${who} assigned you ${quoted}`
   if (kind === "reassigned") return `${who} reassigned ${quoted} to someone else`
   return `${who} ${VERB[kind]} ${quoted}`
@@ -307,16 +331,17 @@ export type DigestRow = {
   id: number
   recipient_email: string
   kind: NotificationKind
-  /** 0 for a note or thread notification (phase 3), which has `path` instead. */
-  task_id: number
+  /** 0 for a note or thread notification (phase 3), which has `path` instead; null on a plan notice (0139), which names the campaign instead. */
+  task_id: number | null
+  /** The task's title, or the campaign's name on a plan notice. */
   task_title: string
+  mba_number?: string | null
+  version_number?: number | null
   actor_name: string | null
   created_at: string
   /** Phase 3: where a note or thread notification opens (`targetPath`). */
   path?: string
 }
-
-export type DigestTask = { task_id: number; title: string; lines: string[]; latest: string; path?: string }
 
 /**
  * Phase 3: where a notification about a note or a thread opens: Tasks
@@ -336,7 +361,23 @@ export function targetPath(targetKind: string, targetRef: string, scopeKind: str
   if (targetKind === "note") return /^[1-9]\d*$/.test(targetRef) ? `${where}&note=${targetRef}` : null
   return targetKind === "thread" ? `${where}&thread=1` : null
 }
-export type DigestEmail = { email: string; notificationIds: number[]; tasks: DigestTask[]; total: number }
+/** The app path a notice opens: its note or thread (phase 3 `path`), its task, or the campaign's plan for a plan notice. */
+export function notificationPath(r: { task_id: number | null; mba_number?: string | null; path?: string }): string {
+  if (r.path) return r.path
+  if (r.task_id != null) return `/tasks/${r.task_id}`
+  return `/mediaplans/mba/${encodeURIComponent(r.mba_number ?? "")}/edit`
+}
+
+/** One heading in the digest: a task, or a campaign for its plan notices (`task_id` null). */
+export type DigestTask = { task_id: number | null; path: string; title: string; lines: string[]; latest: string }
+export type DigestEmail = {
+  email: string
+  notificationIds: number[]
+  tasks: DigestTask[]
+  total: number
+  /** "2 tasks and 1 campaign" (`digestScope`), for the email's summary line. */
+  scope: string
+}
 
 /** Per person, per task: the lines in time order, tasks with the newest first. */
 export function groupDigest(rows: readonly DigestRow[]): DigestEmail[] {
@@ -353,26 +394,37 @@ export function groupDigest(rows: readonly DigestRow[]): DigestEmail[] {
     const sorted = [...list].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id)
     const tasks = new Map<string, DigestTask>()
     for (const r of sorted) {
-      const key = r.path ?? `task:${r.task_id}`
-      const t = tasks.get(key) ?? { task_id: r.task_id, title: r.task_title, lines: [], latest: r.created_at, ...(r.path ? { path: r.path } : {}) }
-      t.lines.push(notificationText(r.kind, r.actor_name, r.task_title))
+      const path = notificationPath(r)
+      const t = tasks.get(path) ?? { task_id: r.task_id, path, title: r.task_title, lines: [], latest: r.created_at }
+      t.lines.push(notificationText(r.kind, r.actor_name, r.task_title, r.version_number))
       t.latest = r.created_at
-      tasks.set(key, t)
+      tasks.set(path, t)
     }
+    const headings = [...tasks.values()].sort((a, b) => b.latest.localeCompare(a.latest) || a.path.localeCompare(b.path))
     out.push({
       email,
       notificationIds: sorted.map((r) => r.id),
-      tasks: [...tasks.values()].sort((a, b) => b.latest.localeCompare(a.latest) || a.task_id - b.task_id),
+      tasks: headings,
       total: sorted.length,
+      scope: digestScope({ tasks: headings }),
     })
   }
   return out
 }
 
+/** "2 tasks", "1 campaign", "2 tasks and 1 campaign". */
+export function digestScope(d: Pick<DigestEmail, "tasks">): string {
+  const t = d.tasks.filter((x) => x.task_id != null).length
+  const c = d.tasks.length - t
+  const tasks = `${t} ${t === 1 ? "task" : "tasks"}`
+  const campaigns = `${c} ${c === 1 ? "campaign" : "campaigns"}`
+  if (c === 0) return tasks
+  return t === 0 ? campaigns : `${tasks} and ${campaigns}`
+}
+
 export function digestSubject(d: Pick<DigestEmail, "total" | "tasks">): string {
   const n = d.total
-  const t = d.tasks.length
-  return `Codex: ${n} ${n === 1 ? "update" : "updates"} on ${t} ${t === 1 ? "task" : "tasks"}`
+  return `Codex: ${n} ${n === 1 ? "update" : "updates"} on ${digestScope(d)}`
 }
 
 /** The person's digest switch from `codex_notification_prefs.prefs` (default on). */

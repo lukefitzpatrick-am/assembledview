@@ -221,3 +221,29 @@ test("phase 4 brief: its words and its link to the client's brief in Tasks; a ma
   assert.equal(targetPath("brief", "mba:golf025:7", null, null), null)
 })
 
+test("followed campaigns (0138, 0139): words, task added recipients, campaign headings in the digest", () => {
+  assert.equal(notificationText("plan_published", "Mia", "Spring sale", 12), 'Mia published version 12 of "Spring sale"')
+  assert.equal(notificationText("plan_saved", null, "", null), 'Someone saved a new version of "Untitled campaign"')
+  assert.equal(notificationText("campaign_task_added", "Mia", "Book OOH"), 'Mia added "Book OOH" to a campaign you follow')
+  const facts = {
+    created_by_email: "mia@x.au",
+    assignee_email: "ellie@x.au",
+    followers: ["mia@x.au", "ellie@x.au"],
+    campaignFollowers: ["ellie@x.au", "josh@x.au", "mia@x.au"],
+    canSee: () => true,
+    onRoster: () => true,
+  }
+  assert.deepEqual(recipientsFor({ kind: "task_added", taskId: 1, actor: "mia@x.au" }, facts), [{ email: "josh@x.au", kind: "campaign_task_added" }])
+  assert.deepEqual(
+    recipientsFor({ kind: "completed", taskId: 1, actor: "mia@x.au" }, facts),
+    [{ email: "ellie@x.au", kind: "completed" }, { email: "josh@x.au", kind: "completed" }],
+    "task and campaign followers once each"
+  )
+  const [d] = groupDigest([
+    { id: 1, recipient_email: "e@x.au", kind: "plan_published", task_id: null, task_title: "Spring sale", mba_number: "ACME001", version_number: 2, actor_name: "Mia", created_at: "2026-12-08 01:00:00+00" },
+    { id: 2, recipient_email: "e@x.au", kind: "completed", task_id: 7, task_title: "Book OOH", actor_name: "Mia", created_at: "2026-12-08 02:00:00+00" },
+  ])
+  assert.deepEqual(d!.tasks.map((t) => [t.path, t.title]), [["/tasks/7", "Book OOH"], ["/mediaplans/mba/ACME001/edit", "Spring sale"]])
+  assert.equal(digestSubject(d!), "Codex: 2 updates on 1 task and 1 campaign")
+  assert.equal(d!.scope, "1 task and 1 campaign")
+})

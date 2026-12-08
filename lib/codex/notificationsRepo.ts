@@ -9,7 +9,8 @@
  * still see the task's project (a private project they were removed from
  * drops out of the bell and the digest). Phase 3 (after marker 0129): a
  * notification about a note (while the note is live) or a client or MBA
- * thread has no task and opens that work view (`targetPath`).
+ * thread has no task and opens that work view (`targetPath`). A plan notice
+ * (0139, followed campaigns) has no task: it shows while its campaign exists.
  */
 import "server-only"
 
@@ -23,6 +24,7 @@ import {
   groupDigest,
   isNotificationKind,
   isQuietHours,
+  notificationPath,
   notificationText,
   reminderDates,
   targetPath,
@@ -34,6 +36,8 @@ import { loadTaskFacts, writeNotifications } from "@/lib/codex/notify"
 import { primaryEmailFor } from "@/lib/codex/collabRepo"
 import { isMarkerApplied } from "@/lib/db/markers"
 import { isFeatureOn } from "@/lib/features/server"
+import { isMarkerApplied } from "@/lib/db/markers"
+import { CAMPAIGN_NOTICES_MARKER } from "@/lib/campaignFollows/markers"
 import { looksLikeEmail } from "@/lib/codex/rosterResolve"
 import type { AccessIdentity } from "@/lib/codex/projects"
 import { loadAccessIdentity, taskVisibleSql } from "@/lib/codex/taskVisibility"
@@ -51,10 +55,11 @@ export const DIGEST_ROWS_MAX = 5000
 export type BellItem = {
   id: number
   kind: NotificationKind
-  /** 0 for a note or thread notification (phase 3). */
-  task_id: number
-  /** Where the item opens: the task, or a note or thread on its client or MBA. */
+  /** 0 for a note or thread notification (phase 3); null on a plan notice (0139). */
+  task_id: number | null
+  /** Where the item opens: the task, a note or thread on its client or MBA, or the campaign's plan. */
   href: string
+  /** The task's title, or the campaign's name on a plan notice. */
   task_title: string
   actor_email: string | null
   actor_name: string | null
@@ -105,6 +110,33 @@ function visibleToRecipient(recipient: SQL, identity: AccessIdentity): SQL {
   return sql`t.deleted_at IS NULL AND ${taskVisibleSql(sql`t.project_id`, recipient, identity)}`
 }
 
+
+/**
+ * The extra columns, and FROM through WHERE (joins, the actor's roster row and
+ * the visibility test) for notification `n`; callers add `AND ...`. After
+ * 0139 a plan notice (task_id NULL) joins its campaign `m` and shows while
+ * the campaign exists; before it, the B41 query as it was.
+ */
+async function noticeSource(recipient: SQL, identity: AccessIdentity, database: Db): Promise<{ cols: SQL; fromWhere: SQL }> {
+  if (!(await isMarkerApplied(CAMPAIGN_NOTICES_MARKER, database))) {
+    return {
+      cols: sql`t.title AS task_title, NULL::text AS mba_number, NULL::int AS version_number`,
+      fromWhere: sql`public.codex_notifications n
+        JOIN public.tasks t ON t.id = n.task_id
+        LEFT JOIN public.team_members tm ON lower(tm.email) = n.actor_email
+       WHERE ${visibleToRecipient(recipient, identity)}`,
+    }
+  }
+  return {
+    cols: sql`coalesce(t.title, m.campaign_name, n.mba_number) AS task_title, n.mba_number, n.version_number`,
+    fromWhere: sql`public.codex_notifications n
+        LEFT JOIN public.tasks t ON t.id = n.task_id
+        LEFT JOIN public.media_plan_masters m ON n.task_id IS NULL AND m.mba_number = n.mba_number
+        LEFT JOIN public.team_members tm ON lower(tm.email) = n.actor_email
+       WHERE ((n.task_id IS NULL AND m.id IS NOT NULL) OR (n.task_id IS NOT NULL AND ${visibleToRecipient(recipient, identity)}))`,
+  }
+}
+
 function actorName(email: unknown, rosterName: unknown): string | null {
   if (email == null) return null
   const name = typeof rosterName === "string" ? rosterName.trim() : ""
@@ -124,15 +156,16 @@ function bellItem(r: Record<string, unknown>): BellItem | null {
   if (path === null) return null
   const name = actorName(r.actor_email, r.actor_roster_name)
   const title = String(r.task_title ?? "")
+  const taskId = r.task_id == null ? null : Number(r.task_id)
   return {
     id: Number(r.id),
     kind: r.kind,
-    task_id: Number(r.task_id),
-    href: path ?? `/tasks/${Number(r.task_id)}`,
+    task_id: taskId,
+    href: path ?? notificationPath({ task_id: taskId, mba_number: r.mba_number == null ? null : String(r.mba_number) }),
     task_title: title,
     actor_email: r.actor_email == null ? null : String(r.actor_email),
     actor_name: name,
-    text: notificationText(r.kind, name, title),
+    text: notificationText(r.kind, name, title, r.version_number == null ? null : Number(r.version_number)),
     created_at: String(r.created_at ?? ""),
     read_at: r.read_at == null ? null : String(r.read_at),
   }
@@ -158,7 +191,7 @@ function targetRowsSql(columns: SQL, where: SQL): SQL {
                   (SELECT c.mp_client_name FROM public.clients c
                     WHERE split_part(n.target_ref, ':', 1) = 'client' AND c.id::text = split_part(n.target_ref, ':', 2)),
                   split_part(n.target_ref, ':', 2)) || ' thread'
-           END AS task_title,
+           END AS task_title, NULL::text AS mba_number, NULL::int AS version_number,
            n.target_kind, n.target_ref, cn.scope_kind, cn.scope_ref
       FROM public.codex_notifications n
       LEFT JOIN public.codex_notes cn ON n.target_kind = 'note' AND cn.id::text = n.target_ref AND cn.deleted_at IS NULL
@@ -172,19 +205,18 @@ export async function listBell(viewerEmail: string, limit = BELL_LIMIT_DEFAULT, 
   const viewer = await bellPerson(database, viewerEmail)
   const identity = await loadAccessIdentity(database)
   const targets = await isMarkerApplied(NOTES_MARKER, database)
+  const src = await noticeSource(sql`${viewer}`, identity, database)
   const mine = addressedTo(sql`n.recipient_email`, viewer, identity)
   const bellColumns = sql`n.id, n.kind, n.actor_email, tm.name AS actor_roster_name, n.created_at, n.created_at::text AS created_at_text, n.read_at::text AS read_at`
   const rows = executeRows(
     await database.execute(sql`
-      SELECT b.id, b.kind, b.task_id, b.task_title, b.actor_email, b.actor_roster_name, b.created_at_text AS created_at, b.read_at,
+      SELECT b.id, b.kind, b.task_id, b.task_title, b.mba_number, b.version_number, b.actor_email, b.actor_roster_name, b.created_at_text AS created_at, b.read_at,
              b.target_kind, b.target_ref, b.scope_kind, b.scope_ref
         FROM (
-          SELECT ${bellColumns}, n.task_id, t.title AS task_title,
+          SELECT ${bellColumns}, n.task_id, ${src.cols},
                  NULL::text AS target_kind, NULL::text AS target_ref, NULL::text AS scope_kind, NULL::text AS scope_ref
-            FROM public.codex_notifications n
-            JOIN public.tasks t ON t.id = n.task_id
-            LEFT JOIN public.team_members tm ON lower(tm.email) = n.actor_email
-           WHERE ${mine} AND ${visibleToRecipient(sql`${viewer}`, identity)}
+            FROM ${src.fromWhere}
+             AND ${mine}
           ${targets ? sql`UNION ALL ${targetRowsSql(bellColumns, mine)}` : sql``}
         ) b
        ORDER BY b.created_at DESC, b.id DESC
@@ -194,9 +226,8 @@ export async function listBell(viewerEmail: string, limit = BELL_LIMIT_DEFAULT, 
   const [unread] = executeRows(
     await database.execute(sql`
       SELECT (SELECT count(*)::int
-                FROM public.codex_notifications n
-                JOIN public.tasks t ON t.id = n.task_id
-               WHERE ${mine} AND n.read_at IS NULL AND ${visibleToRecipient(sql`${viewer}`, identity)})
+                FROM ${src.fromWhere}
+                 AND ${mine} AND n.read_at IS NULL)
            + ${targets ? sql`(SELECT count(*)::int FROM (${targetRowsSql(sql`n.id`, sql`${mine} AND n.read_at IS NULL`)}) x)` : sql`0`} AS n
     `)
   )
@@ -308,21 +339,20 @@ export async function loadDigestBatch(now: Date, database: Db = db): Promise<{ d
   const since = new Date(now.getTime() - DIGEST_LOOKBACK_DAYS * 86_400_000).toISOString()
   const identity = await loadAccessIdentity(database)
   const targets = await isMarkerApplied(NOTES_MARKER, database)
+  const src = await noticeSource(sql`n.recipient_email`, identity, database)
   const waiting = sql`n.read_at IS NULL AND n.email_digest_at IS NULL
          AND n.created_at <= greatest(${now.toISOString()}::timestamptz, now()) AND n.created_at >= ${since}::timestamptz
          AND EXISTS (SELECT 1 FROM public.team_members r WHERE lower(r.email) = n.recipient_email AND r.active IS NOT FALSE)`
   const digestColumns = sql`n.id, n.recipient_email, n.kind, n.actor_email, tm.name AS actor_roster_name, n.created_at, n.created_at::text AS created_at_text`
   const rows = executeRows(
     await database.execute(sql`
-      SELECT d.id, d.recipient_email, d.kind, d.task_id, d.task_title, d.actor_email, d.actor_roster_name, d.created_at_text AS created_at,
+      SELECT d.id, d.recipient_email, d.kind, d.task_id, d.task_title, d.mba_number, d.version_number, d.actor_email, d.actor_roster_name, d.created_at_text AS created_at,
              d.target_kind, d.target_ref, d.scope_kind, d.scope_ref
         FROM (
-          SELECT ${digestColumns}, n.task_id, t.title AS task_title,
+          SELECT ${digestColumns}, n.task_id, ${src.cols},
                  NULL::text AS target_kind, NULL::text AS target_ref, NULL::text AS scope_kind, NULL::text AS scope_ref
-            FROM public.codex_notifications n
-            JOIN public.tasks t ON t.id = n.task_id
-            LEFT JOIN public.team_members tm ON lower(tm.email) = n.actor_email
-           WHERE ${waiting} AND ${visibleToRecipient(sql`n.recipient_email`, identity)}
+            FROM ${src.fromWhere}
+             AND ${waiting}
           ${targets ? sql`UNION ALL ${targetRowsSql(digestColumns, waiting)}` : sql``}
         ) d
        ORDER BY d.recipient_email, d.created_at, d.id
@@ -338,8 +368,10 @@ export async function loadDigestBatch(now: Date, database: Db = db): Promise<{ d
       id: Number(r.id),
       recipient_email: String(r.recipient_email),
       kind: r.kind,
-      task_id: Number(r.task_id),
+      task_id: r.task_id == null ? null : Number(r.task_id),
       task_title: String(r.task_title ?? ""),
+      mba_number: r.mba_number == null ? null : String(r.mba_number),
+      version_number: r.version_number == null ? null : Number(r.version_number),
       actor_name: actorName(r.actor_email, r.actor_roster_name),
       created_at: String(r.created_at ?? ""),
       ...(path ? { path } : {}),

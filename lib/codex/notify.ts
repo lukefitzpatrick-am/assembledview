@@ -33,8 +33,10 @@ import {
   type TaskNotifyState,
 } from "@/lib/codex/notifications"
 import { canSeeProject, NO_ALIASES, type AccessIdentity, type ProjectAccessFacts } from "@/lib/codex/projects"
+import { listCampaignFollowers } from "@/lib/campaignFollows/store.server"
 import type { DbExecutor } from "@/lib/codex/repo"
 import { loadRosterPeople } from "@/lib/codex/rosterRead"
+import { resolveRosterAddress } from "@/lib/codex/rosterResolve"
 import { SYSTEM_ACTORS } from "@/lib/codex/systemActors"
 import { loadAccessIdentity } from "@/lib/codex/taskVisibility"
 import { normaliseEmail } from "@/lib/email/address"
@@ -54,6 +56,8 @@ export type TaskFacts = {
   /** `due_on` (Sydney civil date, kept in step with due_date by the 0118 trigger). */
   due: string | null
   project_id: number | null
+  /** The task's campaign, as typed on the task (followers match it without regard to case). */
+  mba_number: string | null
   deleted: boolean
   /** The task's project access facts, or null for a task in no project. */
   project: ProjectAccessFacts | null
@@ -75,7 +79,7 @@ export async function loadTaskFactsMany(database: DbExecutor, ids: readonly numb
   if (clean.length === 0) return out
   const rows = executeRows(
     await database.execute(sql`
-      SELECT id, title, status, created_by_email, assignee_email, due_on::text AS due_on, project_id, deleted_at IS NOT NULL AS deleted
+      SELECT id, title, status, created_by_email, assignee_email, due_on::text AS due_on, project_id, mba_number, deleted_at IS NOT NULL AS deleted
         FROM public.tasks WHERE id IN (${idList(clean)}) ${lock ? sql`FOR UPDATE` : sql``}
     `)
   )
@@ -92,6 +96,7 @@ export async function loadTaskFactsMany(database: DbExecutor, ids: readonly numb
       assignee_email: r.assignee_email == null ? null : normaliseEmail(String(r.assignee_email)) || null,
       due: r.due_on == null ? null : String(r.due_on),
       project_id: projectId,
+      mba_number: r.mba_number == null || String(r.mba_number).trim() === "" ? null : String(r.mba_number).trim(),
       deleted: r.deleted === true || r.deleted === "t",
       project: projectId == null ? null : projects.get(projectId) ?? { is_private: true, owner_email: null, created_by_email: null, members: [] },
       identity,
@@ -214,13 +219,28 @@ export type WriteNotificationsOptions = {
 export async function writeNotifications(database: DbExecutor, event: NotifyEvent, opts: WriteNotificationsOptions = {}): Promise<number> {
   const task = opts.task ?? (await loadTaskFacts(database, event.taskId))
   if (!task || task.deleted) return 0
-  const followers = (await loadEffectiveFollowers(database, task)).map((f) => f.email)
+  const followRows = await loadFollowerRows(database, task.id)
+  const followers = effectiveFollowers(followRows, task).map((f) => f.email)
+  const roster = await loadRosterPeople(database)
+  // Followed campaigns (0138, Q133): only task added and completed reach them (Q136), by primary
+  // email (a follow stored under an alias reaches its owner), never someone who unfollowed the task.
+  let campaignFollowers: string[] = []
+  if (task.mba_number && (event.kind === "completed" || event.kind === "task_added")) {
+    const stopped = new Set(followRows.filter((r) => r.reason === "unfollowed").map((r) => normaliseEmail(r.email)))
+    campaignFollowers = ((await listCampaignFollowers(task.mba_number, database)) ?? [])
+      .map((email) => {
+        const match = resolveRosterAddress(email, roster, { aliases: true })
+        return match.kind === "unique" ? normaliseEmail(match.member.email) : email
+      })
+      .filter((email) => !stopped.has(email))
+  }
   const recipients = recipientsFor(event, {
     created_by_email: task.created_by_email,
     assignee_email: task.assignee_email,
     followers,
+    campaignFollowers,
     canSee: (email) => canSeeTask(task, email),
-    onRoster: activeRosterCheck(await loadRosterPeople(database)),
+    onRoster: activeRosterCheck(roster),
   })
   const actor = normaliseEmail(event.actor) || null
   let written = 0
@@ -329,6 +349,7 @@ export async function recordTaskChanges(
       const prior = opts.created ? null : before.get(id)
       if (!opts.created && !prior) continue
       const events = taskChangeEvents(prior ?? null, stateOf(task), actor)
+      if (opts.created && task.mba_number) events.push({ kind: "task_added", taskId: task.id, actor })
       const follows: Array<{ email: string | null; reason: FollowReason }> = []
       if (opts.created) follows.push({ email: task.created_by_email, reason: "creator" })
       if (events.some((e) => e.kind === "assignment") && task.assignee_email) follows.push({ email: task.assignee_email, reason: "assignee" })

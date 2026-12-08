@@ -1,8 +1,9 @@
 /**
  * The Codex daily email digest (B41). Pure HTML builder, inline CSS and table
  * layout like the pacing digest (`lib/ops/digest/email.ts`). Each task links
- * to `/tasks/<id>` on APP_BASE_URL (no link when it is not set); a note or a
- * thread (phase 3) links to its client or MBA in Tasks.
+ * to `/tasks/<id>`, a note or a thread (phase 3) to its client or MBA in
+ * Tasks, and each followed campaign to its plan, on APP_BASE_URL (no link
+ * when it is not set).
  */
 import { BRAND, EMAIL_FONT_STACK } from "@/lib/brand"
 import type { DigestEmail } from "@/lib/codex/notifications"
@@ -11,22 +12,17 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
 
-export function taskLink(appBaseUrl: string, taskId: number): string | null {
+/** `path` (`/tasks/7`) on the app's base URL, or null when it is not set. */
+export function appLink(appBaseUrl: string, path: string): string | null {
   const base = appBaseUrl.trim().replace(/\/+$/, "")
-  return base ? `${base}/tasks/${taskId}` : null
-}
-
-/** Phase 3: a note or thread notification's link (a path from `targetPath`). */
-function pathLink(appBaseUrl: string, path: string): string | null {
-  const base = appBaseUrl.trim().replace(/\/+$/, "")
-  return base && path.startsWith("/") ? `${base}${path}` : null
+  return base ? `${base}${path}` : null
 }
 
 export function buildCodexDigestHtml(digest: DigestEmail, opts: { appBaseUrl: string; asOf: string }): string {
   const tasks = digest.tasks
     .map((t) => {
-      const href = t.path ? pathLink(opts.appBaseUrl, t.path) : taskLink(opts.appBaseUrl, t.task_id)
-      const title = escapeHtml(t.title || "Untitled task")
+      const href = appLink(opts.appBaseUrl, t.path)
+      const title = escapeHtml(t.title || (t.task_id == null ? "Untitled campaign" : "Untitled task"))
       const heading = href
         ? `<a href="${escapeHtml(href)}" style="color:${BRAND.colour.forest};text-decoration:none;">${title}</a>`
         : title
@@ -52,7 +48,7 @@ export function buildCodexDigestHtml(digest: DigestEmail, opts: { appBaseUrl: st
         </td></tr>
         <tr><td style="padding:20px 24px 4px;font-family:${EMAIL_FONT_STACK};">
           <div style="font-size:18px;font-weight:700;color:${BRAND.colour.ink};">Your Codex updates</div>
-          <div style="font-size:13px;color:${BRAND.colour.muted};margin-top:4px;">${n} unread ${n === 1 ? "update" : "updates"} on ${digest.tasks.length} ${digest.tasks.length === 1 ? "task" : "tasks"} · ${escapeHtml(opts.asOf)} (Melbourne)</div>
+          <div style="font-size:13px;color:${BRAND.colour.muted};margin-top:4px;">${n} unread ${n === 1 ? "update" : "updates"} on ${escapeHtml(digest.scope)} · ${escapeHtml(opts.asOf)} (Melbourne)</div>
         </td></tr>
         ${tasks}
         <tr><td style="padding:12px 24px 20px;font-family:${EMAIL_FONT_STACK};font-size:11px;color:${BRAND.colour.muted};">

@@ -22,8 +22,9 @@ import { cn } from "@/lib/utils"
 export type BellItem = {
   id: number
   kind: string
-  task_id: number
-  /** Where it opens (a task, or phase 3: a note or thread on its client or MBA). */
+  /** 0 for a note or thread (phase 3); null on a followed campaign's plan notice. */
+  task_id: number | null
+  /** The task, a note or thread on its client or MBA, or the campaign's plan. Older payloads have none: the task. */
   href?: string
   task_title: string
   actor_name: string | null

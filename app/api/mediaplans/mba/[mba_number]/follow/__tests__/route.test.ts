@@ -20,6 +20,7 @@ vi.mock("@/lib/campaignFollows/store.server", () => ({
   setCampaignFollow: m.setCampaignFollow,
   listCampaignFollowers: m.listCampaignFollowers,
   listFollowedMbas: m.listFollowedMbas,
+  followIdentity: async (login: string) => login.trim().toLowerCase(),
 }))
 
 import { DELETE, GET, PUT } from "../route"

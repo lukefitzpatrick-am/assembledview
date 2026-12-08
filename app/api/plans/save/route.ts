@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { eq, sql } from "drizzle-orm"
 
 import { getDb, schema } from "@/db"
@@ -347,6 +347,27 @@ async function handlePOST(request: NextRequest) {
       })),
       uploadedBy: publishedByEmail,
     })
+
+    // Followed campaigns (0139, Q135): after the response, never failing or slowing the save.
+    const change = {
+      mbaNumber: body.mbaNumber,
+      versionNumber: result.versionNumber,
+      published: result.published,
+      actor: publishedByEmail,
+    }
+    try {
+      after(async () => {
+        try {
+          const { notifyCampaignChange } = await import("@/lib/codex/campaignNotify")
+          await notifyCampaignChange(change)
+        } catch (err) {
+          console.warn("[plans/save] campaign follow notice failed", err)
+        }
+      })
+    } catch (err) {
+      // after() throws outside a request scope (direct handler calls in tests); the save stands.
+      console.warn("[plans/save] campaign follow notice not scheduled", err)
+    }
 
     return NextResponse.json({
       versionId: result.versionId,

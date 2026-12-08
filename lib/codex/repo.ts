@@ -40,6 +40,7 @@ import {
 } from "@/lib/codex/queryHelpers"
 import { toSydneyCivilYmd } from "@/lib/codex/dueDate"
 import { isMarkerApplied } from "@/lib/db/markers"
+import { FOLLOWS_MARKER } from "@/lib/campaignFollows/markers"
 import { PROJECTS_MARKER } from "@/lib/codex/projects"
 import {
   descriptionHasPeriod,
@@ -779,10 +780,16 @@ async function myWorkCondition(database: DbExecutor, tab: MyWorkTab | undefined,
   if (tab === "assigned") return sql`lower(${tasks.assigneeEmail}) = ${me}`
   if (!(await isMarkerApplied(PROJECTS_MARKER, database))) return sql`false`
   if (tab === "assigned_by") return sql`lower("tasks"."assigned_by_email") = ${me}`
+  // Q132 (0138): a task on a campaign they follow is in Following too, unless they unfollowed the task.
+  const campaign = (await isMarkerApplied(FOLLOWS_MARKER, database))
+    ? sql`OR (EXISTS (SELECT 1 FROM public.campaign_follows cf WHERE lower(cf.mba_number) = lower(${tasks.mbaNumber}) AND cf.email = ${me})
+        AND NOT EXISTS (SELECT 1 FROM public.task_followers mc WHERE mc.task_id = "tasks"."id" AND lower(mc.email) = ${me} AND mc.reason = 'unfollowed'))`
+    : sql``
   return sql`(
     EXISTS (SELECT 1 FROM public.task_followers mf WHERE mf.task_id = "tasks"."id" AND lower(mf.email) = ${me} AND mf.reason <> 'unfollowed')
     OR ((lower(${tasks.createdByEmail}) = ${me} OR lower(${tasks.assigneeEmail}) = ${me})
         AND NOT EXISTS (SELECT 1 FROM public.task_followers mu WHERE mu.task_id = "tasks"."id" AND lower(mu.email) = ${me} AND mu.reason = 'unfollowed'))
+    ${campaign}
   )`
 }
 

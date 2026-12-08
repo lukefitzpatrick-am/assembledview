@@ -4,11 +4,12 @@
  */
 import { NextResponse } from "next/server"
 
-import { normaliseEmail } from "@/lib/email/address"
+import { followIdentity } from "@/lib/campaignFollows/store.server"
 
-/** The staff login's email, lower case, or "" when the session has none. */
-export function followerEmail(gate: { session: { user?: { email?: unknown } } | null }): string {
-  return normaliseEmail(gate.session?.user?.email)
+/** The staff login's follow address (`followIdentity`), or "" when the session has no email. */
+export async function followerEmail(gate: { session: { user?: { email?: unknown } } | null }): Promise<string> {
+  const login = gate.session?.user?.email
+  return typeof login === "string" ? followIdentity(login) : ""
 }
 
 export const NO_EMAIL_RESPONSE = () =>

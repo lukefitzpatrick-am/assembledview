@@ -22,7 +22,7 @@ async function handle(request: NextRequest, ctx: Ctx, on: boolean | null) {
   if (!mba) return invalidMbaNumberResponse()
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
-  const email = followerEmail(gate)
+  const email = await followerEmail(gate)
   if (!email) return NO_EMAIL_RESPONSE()
 
   try {

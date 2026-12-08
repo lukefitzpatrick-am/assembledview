@@ -18,13 +18,36 @@ import { and, asc, eq, sql } from "drizzle-orm"
 
 import { getDb, type Db } from "@/db"
 import { campaignFollows, mediaPlanMasters } from "@/db/schema"
+import { FOLLOWS_MARKER } from "@/lib/campaignFollows/markers"
+import { loadRosterPeople } from "@/lib/codex/rosterRead"
+import { resolveRosterAddress } from "@/lib/codex/rosterResolve"
+import { isMarkerApplied } from "@/lib/db/markers"
+import { isFeatureOn } from "@/lib/features/server"
 import { isMissingRelation } from "@/lib/db/pgError"
 import { normaliseEmail } from "@/lib/email/address"
 
 type Reader = Pick<Db, "select">
 
+/**
+ * The address a follow is stored and matched under: the login's primary
+ * roster email when `codex_roster_aliases` is on (as the bell and My Work
+ * read it, `primaryEmailFor`), else the login, lower case. Fails soft to the login.
+ */
+export async function followIdentity(login: string): Promise<string> {
+  const email = normaliseEmail(login)
+  if (!email) return email
+  try {
+    if (!(await isFeatureOn("codex_roster_aliases"))) return email
+    const match = resolveRosterAddress(email, await loadRosterPeople(getDb()), { aliases: true })
+    return match.kind === "unique" ? normaliseEmail(match.member.email) : email
+  } catch (err) {
+    console.warn("[campaign-follows] roster read failed; using the login", err)
+    return email
+  }
+}
+
 /** The master's own spelling of an MBA number, or null when there is no such campaign. */
-async function canonicalMba(database: Reader, mbaNumber: string): Promise<string | null> {
+export async function canonicalMba(database: Reader, mbaNumber: string): Promise<string | null> {
   const rows = await database
     .select({ mba: mediaPlanMasters.mbaNumber })
     .from(mediaPlanMasters)
@@ -34,9 +57,13 @@ async function canonicalMba(database: Reader, mbaNumber: string): Promise<string
   return rows[0]?.mba ?? null
 }
 
-/** MBA numbers this person follows, oldest follow first. null before 0138. */
+/**
+ * MBA numbers this person follows, oldest follow first, in the master's own
+ * spelling. Pass the login email: an alias resolves to the follow address.
+ * null before 0138.
+ */
 export async function listFollowedMbas(email: string): Promise<string[] | null> {
-  const who = normaliseEmail(email)
+  const who = await followIdentity(email)
   if (!who) return []
   try {
     const rows = await getDb()
@@ -53,9 +80,12 @@ export async function listFollowedMbas(email: string): Promise<string[] | null> 
 
 /**
  * Everyone following one campaign (emails, sorted), any letter case of the
- * MBA. null before 0138. `database`: a transaction to read through.
+ * MBA. null before 0138. `database`: a transaction to read through (the
+ * Codex notify path); the marker is checked first so a missing table never
+ * aborts that transaction.
  */
 export async function listCampaignFollowers(mbaNumber: string, database: Reader = getDb()): Promise<string[] | null> {
+  if (!(await isMarkerApplied(FOLLOWS_MARKER, database))) return null
   try {
     const rows = await database
       .select({ email: campaignFollows.email })

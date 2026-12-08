@@ -1,6 +1,6 @@
 # Follow a campaign: discovery and plan
 
-Status: phase 1 built on the recommended answers (pack F1); phase 2 waits on Luke's answers to Q130 to Q140.
+Status: built. Luke accepted every recommendation (Q130 to Q140, 8 Dec 2026). Phase 1 and phase 2 are in pack F1; nothing is live until 0138 and 0139 run.
 Date: 8 Dec 2026. Base: release branch 1fcb25d.
 
 ## The ask
@@ -25,15 +25,18 @@ Reading: a staff member follows a campaign (a media plan, by MBA number). Follow
 - Follow button (star) in the plan edit page header. Star column on Campaigns (`/mediaplans`); followed campaigns list first, then newest.
 - Before 0138 runs: the button does not show, the list shows nothing followed, the follow route answers 503. So it ships with no switch and is safe to merge before the SQL.
 
-## Phase 2: plan (after answers)
+## Phase 2: built
 
-1. 0139 (number to ask for): `codex_notifications.mba_number` (nullable) and the new kinds.
-2. Notices, written right after a plan save commits and never failing it, as documents are today: new version saved, version published (Q133, Q135).
-3. Codex: when a task on a followed campaign is created or completed, followers are told (Q136). Notes and decisions join once Codex phase 3 (0129) is live.
-4. The bell shows campaign notices (link to the plan), and the daily digest groups them under the campaign.
-5. Ranking elsewhere (Q132): Pacing overview and portfolio first, then AVA My day upcoming starts and Tasks My Work, each through `listFollowedMbas`.
+1. 0139: `codex_notifications.mba_number` and `version_number` (nullable). The Drizzle mirror waits until it is applied (C-540).
+2. A plan save tells the campaign's followers: "Mia Tran published version 12 of Spring sale" (or saved). Written right after the save commits, never failing it (Q135). Not the person who saved.
+3. Codex: a task added to a followed campaign, and a task on it completed, reach its followers. Comments do not (Q136). Private project rules hold.
+4. The bell links plan notices to the plan. The daily email gives each campaign its own heading.
+5. My Work, Following, also lists tasks on campaigns you follow (Q132).
+6. Pacing and AVA read `listFollowedMbas`. Pacing screens are being redesigned in another thread, so nothing on them changed. AVA's My day list is the AVA thread's to change.
 
-## Questions for Luke (recommended answer first)
+All of it sits behind the Codex bell switch (`codex_notifications`), like every task notice today.
+
+## Questions for Luke (all accepted as recommended, 8 Dec 2026)
 
 130. Who can follow a campaign? Rec: staff only. Clients cannot follow and never see who follows.
 131. Where do you tag yourself? Rec: a Follow button on the plan's edit page and a star on the Campaigns list. (Built.)

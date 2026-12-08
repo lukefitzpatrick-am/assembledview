@@ -148,6 +148,12 @@ export const CODEX_SERVER_WRITERS = [
     callers: {},
     why: "the daily cron writes due reminders and marks digests sent; on Mondays, the client briefs first (phase 4)",
   },
+  {
+    file: "app/api/plans/save/route.ts",
+    may: { "lib/codex/campaignNotify.ts": ["notifyCampaignChange"] },
+    callers: {},
+    why: "a plan save tells the campaign's followers in the bell and the digest (0139, Q135); never fails the save",
+  },
 ]
 
 /**
