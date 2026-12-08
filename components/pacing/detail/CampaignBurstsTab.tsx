@@ -36,12 +36,13 @@ function paceLabel(pace: LineCardPace): string {
   if (pace === "on_track") return "On track"
   if (pace === "over_pacing") return "Over"
   if (pace === "no_data") return "Not started"
-  if (pace === "ahead") return "On track"
+  if (pace === "ahead") return "Ahead"
   return pace.replace("_", " ")
 }
 
 function burstFillClass(status: LineCardPace): string {
-  if (status === "ahead") return "bg-pacing-ahead"
+  // Ahead is amber, not the on-track green (pacing design guide section 5).
+  if (status === "ahead") return "bg-tone-attention"
   if (status === "on_track") return "bg-pacing-on-track"
   if (status === "behind") return "bg-pacing-behind"
   if (status === "over_pacing") return "bg-pacing-critical"

@@ -30,7 +30,9 @@ import {
   displayBandBadgeVariant,
   displayBandFillClass,
   displayBandTextClass,
+  paceToDisplayBand,
 } from "@/lib/pacing/portfolio/portfolioPresentation"
+import { isOverPacing } from "@/lib/pacing/portfolio/portfolioRowFlags"
 import { cn } from "@/lib/utils"
 import { useScenarioPlanner } from "@/components/pacing/scenario/ScenarioPlannerContext"
 import {
@@ -398,7 +400,9 @@ export function CampaignDetailModal({
                     <tr key={channel.channelKey} className="border-t border-border">
                       <td className="py-2">{channel.label}</td>
                       <td className="py-2">
-                        <span className={displayBandTextClass(band)}>{formatPercent(channel.spendPct, { decimals: 0 })}</span>
+                        <span className={displayBandTextClass(isOverPacing(channel) ? "over-pacing" : paceToDisplayBand(channel.pace))}>
+                          {formatPercent(channel.spendPct, { decimals: 0 })}
+                        </span>
                       </td>
                       <td className="num py-2 text-right">
                         {channel.spendMode === "assumed" || channel.spendMode === "estimated"
@@ -549,9 +553,6 @@ export function CampaignDetailModal({
                     {key}
                   </Button>
                 ))}
-                <Button type="button" size="sm" variant="default">
-                  Combined
-                </Button>
               </div>
               {dailyEmpty ? (
                 <p className="text-sm text-muted-foreground">{NO_DAILY_ROWS_MESSAGE}</p>
