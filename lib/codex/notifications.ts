@@ -413,7 +413,7 @@ export function groupDigest(rows: readonly DigestRow[]): DigestEmail[] {
 }
 
 /** "2 tasks", "1 campaign", "2 tasks and 1 campaign". */
-export function digestScope(d: Pick<DigestEmail, "tasks">): string {
+function digestScope(d: Pick<DigestEmail, "tasks">): string {
   const t = d.tasks.filter((x) => x.task_id != null).length
   const c = d.tasks.length - t
   const tasks = `${t} ${t === 1 ? "task" : "tasks"}`

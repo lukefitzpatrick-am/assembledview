@@ -13,7 +13,7 @@ function escapeHtml(value: string): string {
 }
 
 /** `path` (`/tasks/7`) on the app's base URL, or null when it is not set. */
-export function appLink(appBaseUrl: string, path: string): string | null {
+function appLink(appBaseUrl: string, path: string): string | null {
   const base = appBaseUrl.trim().replace(/\/+$/, "")
   return base ? `${base}${path}` : null
 }
