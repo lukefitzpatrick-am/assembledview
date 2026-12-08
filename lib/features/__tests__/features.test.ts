@@ -655,3 +655,25 @@ test("C-187: ad_serving_current_burst_pace is off by default, a server-only repo
     setFeatureRowReaderForTests(null)
   }
 })
+
+test("codex_m365 (Codex phase 2): new switch, default off, no env fallback, needs codex_v2 and codex_links and migration 0128, sent to the browser", () => {
+  const def = featureDefinition("codex_m365")!
+  assert.equal(def.defaultOn, false)
+  assert.equal(def.envName, undefined)
+  assert.deepEqual(def.requires, ["codex_v2", "codex_links"])
+  assert.equal(def.requiresMarker, "0128_codex_m365")
+  assert.equal(def.clientVisible, true)
+  assert.ok((CLIENT_FEATURE_KEYS as readonly string[]).includes("codex_m365"))
+  assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
+})
+
+test("codex_notes (Codex phase 3): new switch, default off, no env fallback, needs codex_v2, codex_links, codex_work_views and migration 0129, sent to the browser", () => {
+  const def = featureDefinition("codex_notes")!
+  assert.equal(def.defaultOn, false)
+  assert.equal(def.envName, undefined)
+  assert.deepEqual(def.requires, ["codex_v2", "codex_links", "codex_work_views"])
+  assert.equal(def.requiresMarker, "0129_codex_notes")
+  assert.equal(def.clientVisible, true)
+  assert.ok((CLIENT_FEATURE_KEYS as readonly string[]).includes("codex_notes"))
+  assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
+})

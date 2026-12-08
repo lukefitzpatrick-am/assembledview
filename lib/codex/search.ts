@@ -145,11 +145,30 @@ export type CodexSearchMeetingHit = {
 
 export type CodexSearchGroup<T> = { items: T[]; more: boolean }
 
+/** Phase 3 items (switch codex_notes): a note, a decision or a thread message on a client or MBA. */
+export type CodexSearchScopeHit = {
+  kind: "note" | "decision" | "thread"
+  id: number
+  scope_kind: "client" | "mba"
+  scope_ref: string
+  title: string
+  snippet: string | null
+  at: string | null
+}
+
 export type CodexSearchResults = {
   q: string
   tasks: CodexSearchGroup<CodexSearchTaskHit>
   inbox: CodexSearchGroup<CodexSearchProposalHit>
   meetings: CodexSearchGroup<CodexSearchMeetingHit>
+  /** Present only with codex_notes on. */
+  notes?: CodexSearchGroup<CodexSearchScopeHit>
+}
+
+/** Where a phase 3 hit opens: Tasks filtered to its client or MBA, with the note or the thread open. */
+export function scopeHitHref(hit: Pick<CodexSearchScopeHit, "kind" | "id" | "scope_kind" | "scope_ref">): string {
+  const where = `/tasks?${hit.scope_kind}=${encodeURIComponent(hit.scope_ref)}`
+  return hit.kind === "note" ? `${where}&note=${hit.id}` : hit.kind === "thread" ? `${where}&thread=1` : where
 }
 
 /** Keep the first `limit` rows; `more` when the query returned limit + 1. */

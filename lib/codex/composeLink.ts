@@ -326,3 +326,21 @@ export function withoutComposeParams(search: string): string {
   for (const key of TASKS_COMPOSE_PARAMS) qs.delete(key)
   return qs.toString()
 }
+
+/**
+ * The MBA a staff page is about, from its path, else null: the plan pages
+ * (`/mediaplans/mba/<mba>/...`) and a client's campaign dashboard
+ * (`/dashboard/<slug>/<mba>`). Shape-checked like a compose MBA.
+ */
+export function mbaFromPath(pathname: string | null | undefined): string | null {
+  if (!pathname) return null
+  const m = /^\/mediaplans\/mba\/([^/?#]+)/.exec(pathname) ?? /^\/dashboard\/[^/?#]+\/([^/?#]+)\/?$/.exec(pathname)
+  if (!m) return null
+  let mba: string
+  try {
+    mba = decodeURIComponent(m[1]).trim()
+  } catch {
+    return null
+  }
+  return mba && mba.length <= COMPOSE_MBA_MAX && MBA_RE.test(mba) ? mba : null
+}

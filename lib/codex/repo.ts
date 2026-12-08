@@ -604,7 +604,7 @@ async function copyTemplateItemsToTask(
   }
 }
 
-async function appendActivity(
+export async function appendActivity(
   database: DbExecutor,
   args: {
     entityType: string
@@ -633,7 +633,7 @@ async function appendActivity(
 }
 
 /** Live (non–soft-deleted) task row, or null. Used before touching child rows. */
-async function getLiveTaskRow(
+export async function getLiveTaskRow(
   database: DbExecutor,
   taskId: number
 ): Promise<typeof tasks.$inferSelect | null> {

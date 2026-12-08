@@ -127,6 +127,8 @@ type TaskFormDialogProps = {
   onSaved: () => void
   /** When creating (task null), merge these into the empty-form defaults. */
   createPrefill?: TaskFormCreatePrefill | null
+  /** Called with the new task's id after a create (before onSaved), e.g. to link an email to it. */
+  onCreated?: (taskId: number) => Promise<void> | void
 }
 
 /** Field labels for the error summary (B58). */
@@ -141,6 +143,7 @@ export function TaskFormDialog({
   templates = [],
   onSaved,
   createPrefill = null,
+  onCreated,
 }: TaskFormDialogProps) {
   const { toast } = useToast()
   const [submitting, setSubmitting] = useState(false)
@@ -404,6 +407,11 @@ export function TaskFormDialog({
               ? String((body as { message?: string }).message)
               : null) || "Failed to create task"
           )
+        }
+        if (onCreated) {
+          const created = (await res.json().catch(() => null)) as { id?: unknown } | null
+          const id = Number(created?.id)
+          if (Number.isSafeInteger(id) && id > 0) await onCreated(id)
         }
         toast({ title: "Task created" })
       }

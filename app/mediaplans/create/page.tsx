@@ -355,6 +355,7 @@ import {
   type PageField,
   type PlanCampaignStepId,
 } from "@/app/mediaplans/_form/planFormChrome"
+import { PlanCodexPanel } from "@/app/mediaplans/_form/PlanCodexPanel"
 import { mediaKeyMap, planBurstOverlapLines, planFeeSeedConfigs, type PlanChannelRecord } from "@/app/mediaplans/_form/planChannels"
 import { cloneBillingMonths } from "@/app/mediaplans/_form/billingMonths"
 import {
@@ -4934,6 +4935,7 @@ const handleSaveAll = async (opts?: {
   // (one warning per line). No rail text as well, so the heading counts each once.
 
   const wizardStatusPanel = (
+    <>
     <PlanWizardSaveMessages
       issues={builderIssues}
       extraProblemTexts={extraProblemTexts}
@@ -4957,6 +4959,9 @@ const handleSaveAll = async (opts?: {
       saveScopeNote={null}
       isSaving={isWizardSaving}
     />
+    {/* Twin of the edit page's rail panel: a new plan has no saved MBA, so it renders nothing. */}
+    <PlanCodexPanel mbaNumber={null} />
+    </>
   )
 
   const restoredCreateHeadline = [

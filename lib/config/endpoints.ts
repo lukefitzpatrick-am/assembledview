@@ -51,6 +51,12 @@ export const MS_LOGIN_BASE_URL = withDefault(
 /** SharePoint tenant host for client sites (/sites/cli-<id>). */
 export const SHAREPOINT_HOST = withDefault("SHAREPOINT_HOST", "assembledmedia.sharepoint.com")
 
+/** Where a person removes an app's Microsoft 365 permission (My Apps). */
+export const M365_MY_APPS_URL = withDefault("M365_MY_APPS_URL", "https://myapps.microsoft.com")
+
+/** Teams web origin that Codex stores Teams message links under. */
+export const TEAMS_WEB_ORIGIN = withDefault("TEAMS_WEB_ORIGIN", "https://teams.microsoft.com")
+
 /** Default client-credentials scope for Graph. */
 export const MS_GRAPH_SCOPE = withDefault(
   "MS_GRAPH_SCOPE",

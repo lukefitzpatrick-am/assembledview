@@ -304,13 +304,30 @@ export type DigestRow = {
   id: number
   recipient_email: string
   kind: NotificationKind
+  /** 0 for a note or thread notification (phase 3), which has `path` instead. */
   task_id: number
   task_title: string
   actor_name: string | null
   created_at: string
+  /** Phase 3: where a note or thread notification opens (`targetPath`). */
+  path?: string
 }
 
-export type DigestTask = { task_id: number; title: string; lines: string[]; latest: string }
+export type DigestTask = { task_id: number; title: string; lines: string[]; latest: string; path?: string }
+
+/**
+ * Phase 3: where a notification about a note or a thread opens: Tasks
+ * filtered to its client or MBA, with the note or the thread open. Null for
+ * a target that can't be placed.
+ */
+export function targetPath(targetKind: string, targetRef: string, scopeKind: string | null, scopeRef: string | null): string | null {
+  const kind = targetKind === "thread" ? targetRef.split(":")[0] : scopeKind
+  const ref = targetKind === "thread" ? targetRef.slice(targetRef.indexOf(":") + 1) : scopeRef
+  if ((kind !== "client" && kind !== "mba") || !ref) return null
+  const where = `/tasks?${kind}=${encodeURIComponent(ref)}`
+  if (targetKind === "note") return /^[1-9]\d*$/.test(targetRef) ? `${where}&note=${targetRef}` : null
+  return targetKind === "thread" ? `${where}&thread=1` : null
+}
 export type DigestEmail = { email: string; notificationIds: number[]; tasks: DigestTask[]; total: number }
 
 /** Per person, per task: the lines in time order, tasks with the newest first. */
@@ -326,12 +343,13 @@ export function groupDigest(rows: readonly DigestRow[]): DigestEmail[] {
   const out: DigestEmail[] = []
   for (const [email, list] of [...byPerson.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     const sorted = [...list].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id)
-    const tasks = new Map<number, DigestTask>()
+    const tasks = new Map<string, DigestTask>()
     for (const r of sorted) {
-      const t = tasks.get(r.task_id) ?? { task_id: r.task_id, title: r.task_title, lines: [], latest: r.created_at }
+      const key = r.path ?? `task:${r.task_id}`
+      const t = tasks.get(key) ?? { task_id: r.task_id, title: r.task_title, lines: [], latest: r.created_at, ...(r.path ? { path: r.path } : {}) }
       t.lines.push(notificationText(r.kind, r.actor_name, r.task_title))
       t.latest = r.created_at
-      tasks.set(r.task_id, t)
+      tasks.set(key, t)
     }
     out.push({
       email,

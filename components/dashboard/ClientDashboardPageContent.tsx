@@ -17,6 +17,8 @@ import { SpendingInsightsSection } from "@/components/dashboard/SpendingInsights
 import { UpcomingCampaignsSection } from "@/components/dashboard/UpcomingCampaignsSection"
 import { RecentInsightsPanel } from "@/components/insights/RecentInsightsPanel"
 import { ClientMeetingsSection } from "@/components/dashboard/ClientMeetingsSection"
+import dynamic from "next/dynamic"
+import { clientFeatureOn } from "@/lib/features/client"
 import { ClientBrainSlideOver } from "@/components/dashboard/modals/ClientBrainSlideOver"
 import { ClientDetailsSlideOver } from "@/components/dashboard/modals/ClientDetailsSlideOver"
 import {
@@ -47,6 +49,9 @@ import { applyAssumedToHubTotals, EMPTY_DELIVERED_TOTALS_WITH_AS_OF } from "@/li
 import { formatDateShort } from "@/lib/format/date"
 import type { WebReportAdminStatus } from "@/lib/webReport/admin/status"
 import type { Campaign as LegacyCampaign, ClientDashboardData as LegacyClientDashboardData } from "@/lib/types/dashboard"
+
+/** Codex work view (P1-7), read only; loaded only when shown. */
+const CodexWorkPanel = dynamic(() => import("@/components/codex-read/CodexWorkPanel"), { ssr: false })
 
 /** Derive a freshness caption from Snowflake delivery `asOf` — never invent relative times. */
 function formatDeliveryFreshness(asOf: string | undefined): string | null {
@@ -589,6 +594,13 @@ export function ClientDashboardPageContent({
         {isClientHub && isAdmin && clientIdForInsights != null ? (
           <motion.section variants={sectionVariants} className="mt-8 w-full lg:mt-10">
             <ClientMeetingsSection clientId={clientIdForInsights} />
+          </motion.section>
+        ) : null}
+
+        {/* Codex work view (P1-7), read only; renders nothing unless codex_work_views is on and Codex lets this admin in. */}
+        {isClientHub && isAdmin && clientIdForInsights != null && clientFeatureOn("codex_work_views") ? (
+          <motion.section variants={sectionVariants} className="mt-8 w-full lg:mt-10">
+            <CodexWorkPanel kind="client" refValue={String(clientIdForInsights)} label="Work in Tasks" showMeetings={false} />
           </motion.section>
         ) : null}
 

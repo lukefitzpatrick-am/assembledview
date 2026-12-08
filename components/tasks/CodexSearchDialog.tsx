@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ExternalLink, Inbox, ListTodo, Search, Video } from "lucide-react"
+import { ExternalLink, FileText, Inbox, ListTodo, Search, Video } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,7 +17,9 @@ import { rosterDisplayName } from "@/lib/codex/rosterResolve"
 import {
   CODEX_SEARCH_MAX_CHARS,
   normaliseCodexSearchQuery,
+  scopeHitHref,
   type CodexSearchResults,
+  type CodexSearchScopeHit,
 } from "@/lib/codex/search"
 import { statusMeta } from "@/lib/codex/types"
 import { BUSINESS_TZ } from "@/lib/dates/melbourne"
@@ -35,6 +37,8 @@ function shortDate(value: string | null): string | null {
     year: "numeric",
   }).format(d)
 }
+
+const SCOPE_KIND_LABEL: Record<CodexSearchScopeHit["kind"], string> = { note: "Note", decision: "Decision", thread: "Thread" }
 
 const MATCHED_IN_LABEL = {
   title: "title",
@@ -115,7 +119,8 @@ export function CodexSearchDialog({
     results != null &&
     results.tasks.items.length === 0 &&
     results.inbox.items.length === 0 &&
-    results.meetings.items.length === 0
+    results.meetings.items.length === 0 &&
+    (results.notes?.items.length ?? 0) === 0
 
   return (
     <>
@@ -128,7 +133,7 @@ export function CodexSearchDialog({
           <DialogHeader>
             <DialogTitle>Search Codex</DialogTitle>
             <DialogDescription>
-              Tasks (title, MBA, description, comments), Inbox items and meetings.
+              Tasks (title, MBA, description, comments), Inbox items, meetings, and notes, decisions and threads where they are on.
             </DialogDescription>
           </DialogHeader>
           <Input
@@ -294,6 +299,32 @@ export function CodexSearchDialog({
                 {results.meetings.more ? (
                   <p className="text-xs text-muted-foreground">More meetings match. Add a word to narrow it.</p>
                 ) : null}
+              </section>
+            ) : null}
+            {results?.notes && results.notes.items.length > 0 ? (
+              <section aria-label="Notes, decisions and threads" className="space-y-2">
+                <h3 className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  <FileText className="h-3.5 w-3.5" aria-hidden /> Notes, decisions and threads
+                </h3>
+                <ul className="space-y-1">
+                  {results.notes.items.map((hit) => (
+                    <li key={`${hit.kind}-${hit.id}`}>
+                      <a href={scopeHitHref(hit)} className="block rounded-md px-2 py-1.5 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium">{hit.title}</span>
+                          <Badge variant="secondary" size="sm">
+                            {SCOPE_KIND_LABEL[hit.kind]}
+                          </Badge>
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {[hit.scope_kind === "mba" ? hit.scope_ref.toUpperCase() : clientName(Number(hit.scope_ref)), shortDate(hit.at)].filter(Boolean).join(" · ")}
+                        </span>
+                        {hit.snippet ? <span className="block truncate text-xs text-muted-foreground">{hit.snippet}</span> : null}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                {results.notes.more ? <p className="text-xs text-muted-foreground">More match. Add a word to narrow it.</p> : null}
               </section>
             ) : null}
           </div>

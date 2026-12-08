@@ -32,18 +32,24 @@ if (supportsMockModule()) {
       },
     },
   })
+  await mock.module!("@/lib/codex/scopeSearch", {
+    namedExports: {
+      searchScopeItems: async () => ({ items: [{ kind: "note", id: 7, scope_kind: "mba", scope_ref: "golf025", title: "Brief", snippet: null, at: null }], more: false }),
+    },
+  })
 }
 
 function row(key: string, enabled: boolean): FeatureRow {
   return { key, enabled, updatedAt: null, updatedBy: null, updatedByName: null, note: null }
 }
 
-async function call(switches: { codex: boolean; search: boolean }, url: string) {
+async function call(switches: { codex: boolean; search: boolean; notes?: boolean }, url: string) {
   setFeatureRowReaderForTests(
     async () =>
       new Map([
         ["codex_v2", row("codex_v2", switches.codex)],
         ["codex_search", row("codex_search", switches.search)],
+        ...(switches.notes ? (["codex_links", "codex_work_views", "codex_notes"] as const).map((k) => [k, row(k, true)] as const) : []),
       ]),
   )
   try {
@@ -130,4 +136,13 @@ test("a repo failure is a 500 without the error detail", { skip }, async () => {
     searchThrows = false
     errors.mock.restore()
   }
+})
+
+test("codex_notes on: notes, decisions and threads come back as their own group; off: no group", { skip }, async () => {
+  session = { user: { email: "staff@assembledmedia.com.au", roles: ["admin"] } }
+  const on = (await (await call({ codex: true, search: true, notes: true }, URL_OK)).json()) as { notes?: { items: Array<{ id: number }> } }
+  assert.equal(on.notes?.items[0]?.id, 7)
+  const off = (await (await call({ codex: true, search: true }, URL_OK)).json()) as { notes?: unknown }
+  assert.equal(off.notes, undefined)
+  session = null
 })

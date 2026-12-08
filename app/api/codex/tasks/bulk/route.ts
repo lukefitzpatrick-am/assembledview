@@ -19,6 +19,8 @@ import {
 
 export const runtime = "nodejs"
 
+const MBA_RE = /^[A-Za-z0-9][A-Za-z0-9._ -]{0,39}$/
+
 function badRequest(message: string, id?: number) {
   return NextResponse.json(
     { error: "bad_request", message, ...(id != null ? { id } : {}) },
@@ -114,6 +116,17 @@ function parseBulkPatch(
     fields += 1
   }
 
+  // codex_triage (P1-5): the route checks the MBA and each task's client
+  // before writing; only a non-empty MBA number is accepted here.
+  if ("mba_number" in body) {
+    const value = body.mba_number
+    if (typeof value !== "string" || !MBA_RE.test(value.trim())) {
+      return { ok: false, error: badRequest("mba_number must be an MBA number.") }
+    }
+    patch.mbaNumber = value.trim()
+    fields += 1
+  }
+
   if (fields === 0) {
     return { ok: false, error: badRequest("patch must include a field to update.") }
   }
@@ -175,6 +188,17 @@ export async function POST(request: Request) {
     const parsed = parseBulkPatch(raw.patch)
     if (!parsed.ok) return parsed.error
     const patch = parsed.patch
+    if (patch.mbaNumber !== undefined) {
+      if (!(await isFeatureOn("codex_triage"))) return badRequest("mba_number can't be set in bulk.")
+      const check = await (await import("@/lib/codex/triageRepo")).checkBulkMba(ids, patch.mbaNumber as string)
+      if (!check.ok) {
+        return NextResponse.json(
+          { error: "conflict", message: check.message, ...(check.id != null ? { id: check.id } : {}) },
+          { status: 409 }
+        )
+      }
+      patch.mbaNumber = check.mbaNumber
+    }
     // Alias to the person's main email; a shared address is refused (F16, switch).
     if (typeof patch.assigneeEmail === "string" && patch.assigneeEmail.trim()) {
       const assignee = await resolveAssigneeForWrite(patch.assigneeEmail, patch.assigneeName)

@@ -13,6 +13,7 @@ import {
   COMPOSE_TITLE_MAX,
   TASKS_COMPOSE_PARAMS,
   buildTasksComposeHref,
+  mbaFromPath,
   parseTasksComposeParams,
   resolveComposePrefill,
   tasksForMbaHref,
@@ -300,4 +301,16 @@ test("link cap (B44fix R5): a short link is unchanged and the default closing li
   const href = buildTasksComposeHref({ compose: "task", title: "T", description: lines })
   assert.ok(href.length <= COMPOSE_HREF_MAX)
   assert.ok(fromHref(href).prefill.description!.endsWith(`\n\n${COMPOSE_LIST_SHORTENED}`))
+})
+
+test("mbaFromPath: plan pages and campaign dashboards give their MBA; other pages none", () => {
+  assert.equal(mbaFromPath("/mediaplans/mba/golf025/edit"), "golf025")
+  assert.equal(mbaFromPath("/mediaplans/mba/Historical%20OX%20and%20Harty%20Clients001/edit"), "Historical OX and Harty Clients001")
+  assert.equal(mbaFromPath("/mediaplans/mba/ASM-2026.01/trafficking"), "ASM-2026.01")
+  assert.equal(mbaFromPath("/dashboard/golf/golf025"), "golf025")
+  assert.equal(mbaFromPath("/dashboard/golf"), null)
+  assert.equal(mbaFromPath("/tasks"), null)
+  assert.equal(mbaFromPath("/mediaplans/mba/%3Cb%3E/edit"), null)
+  assert.equal(mbaFromPath("/mediaplans/mba/%E0%A4%A/edit"), null)
+  assert.equal(mbaFromPath(null), null)
 })

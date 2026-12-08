@@ -114,6 +114,7 @@ export function TaskQuickAdd({
     <div className="space-y-2 rounded-card border border-border bg-card p-3 shadow-e1">
       <div className="flex gap-2">
         <Input
+          id="task-quick-add"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
