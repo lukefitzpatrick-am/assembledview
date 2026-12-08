@@ -1,0 +1,68 @@
+import "server-only"
+
+import type { LineCardModel } from "@/lib/pacing/channel/lineCardTypes"
+import {
+  mapAdServingChannelFamilyToMediaType,
+  mapProgrammaticChannelFamilyToMediaType,
+} from "@/lib/pacing/filters/applyPacingRowFilters"
+import { buildCampaignPacingRows } from "@/lib/pacing/portfolio/buildCampaignPacingRows"
+import type { PortfolioChannelSources } from "@/lib/pacing/portfolio/loadPortfolioChannelSources"
+import { linesFromSources, reconcileLinesToChannels } from "./buildLineCards"
+import type { PacingLine } from "./types"
+
+function key(value: string): string {
+  return value.trim().toLowerCase()
+}
+
+/** Media filter value per line id (the toolbar's Media options). */
+function mediaTypeByLineId(sources: PortfolioChannelSources): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const row of sources.search) out.set(key(row.lineItemId), "search")
+  for (const row of sources.social) out.set(key(row.lineItemId), "social")
+  for (const row of sources.programmatic) {
+    out.set(key(row.lineItemId), mapProgrammaticChannelFamilyToMediaType(row.channelFamily))
+  }
+  for (const row of sources.adServing) {
+    out.set(key(row.lineItemId), mapAdServingChannelFamilyToMediaType(row.channelFamily))
+  }
+  for (const group of sources.direct) {
+    for (const line of group.lineItems) out.set(key(line.lineItemId), "direct")
+  }
+  return out
+}
+
+/**
+ * Every line on a campaign listed on admin pacing, built from the same
+ * channel rows and campaign expected as the Campaigns tab, so a line's
+ * numbers match its campaign and the campaign detail.
+ * shortcut: a channel source timeout throws and the page shows its error state;
+ * upgrade to partial results if timeouts show up in the logs.
+ */
+export async function buildPacingLines(args: {
+  asOfDate: string
+  countToDate: string
+  allowedClientSlugs: Set<string> | null
+}): Promise<PacingLine[]> {
+  const built = await buildCampaignPacingRows({
+    asOfDate: args.asOfDate,
+    countToDate: args.countToDate,
+    allowedClientSlugs: args.allowedClientSlugs,
+  })
+  const listed = new Map(built.rows.map((row) => [key(row.mbaNumber), row]))
+  const cards: LineCardModel[] = linesFromSources(
+    built.sources,
+    args.countToDate,
+    built.feePctsByVersionId,
+    built.oneNetMedia,
+  ).filter((line) => listed.has(key(line.mba)))
+  const reconciled = reconcileLinesToChannels(
+    cards,
+    built.rows.flatMap((row) => row.channels),
+    args.countToDate,
+  )
+  const media = mediaTypeByLineId(built.sources)
+  return reconciled.map((line) => ({
+    ...line,
+    mediaType: media.get(key(line.lineItemId)) ?? line.channel,
+  }))
+}
