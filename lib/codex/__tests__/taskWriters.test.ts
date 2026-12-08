@@ -55,6 +55,8 @@ const CREATORS: Record<string, CreatorEntry> = {
   "lib/fireflies/proposalRepo.ts#createTask": { from: "other", reason: `an accepted meeting proposal; ${NOT_A_TASK}` },
   "lib/fireflies/proposals.ts#acceptProposalPure": { from: "other", reason: `an accepted meeting proposal; ${NOT_A_TASK}` },
   "lib/pacing/relabel/handlers.ts#createTask": { from: "other", reason: `a relabel event (pacing); ${NOT_A_TASK}` },
+  "lib/ava/actions/codexTask.ts#createTaskFromAvaProposal": { from: "other", reason: `a task AVA proposed and the person confirmed (R4, named C-200 writer); ${NOT_A_TASK}` },
+  "lib/ava/actions/confirm.ts#confirmAvaAction": { from: "other", reason: `the person's confirm press on an AVA proposal card; ${NOT_A_TASK}` },
   "lib/pacing/relabel/notify.ts#notifyRelabel": { from: "other", reason: `a relabel event (pacing); ${NOT_A_TASK}` },
 }
 

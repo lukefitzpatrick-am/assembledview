@@ -1,3 +1,4 @@
+import { issuePreview, previewRef, previewRefusal } from "./previewToken"
 import type AvaTool from "./types"
 import {
   applyAdjustLineItemOps,
@@ -117,6 +118,7 @@ export const adjustLineItemsTool: AvaTool = {
 
     const confirm = body.confirm === true
     if (!confirm) {
+      issuePreview(context, "lines", previewRef({ channel, ops, scope }))
       return {
         content: [
           "Preview (not applied yet):",
@@ -127,6 +129,8 @@ export const adjustLineItemsTool: AvaTool = {
       }
     }
 
+    const unseen = previewRefusal(context, "lines", previewRef({ channel, ops, scope }))
+    if (unseen) return { content: unseen, isError: true }
     const replace = body.replace !== false
     context.capturedLineItemsLoad = {
       channel,

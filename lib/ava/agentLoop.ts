@@ -20,7 +20,7 @@ import {
 import { avaToolTag, taintsConversation, type AvaToolTagLookup } from "./tools/toolAccess";
 import { frameCaptureToolOutput } from "./taintRules";
 import type AvaTool from "./tools/types";
-import type { AvaToolContext } from "./tools/types";
+import type { AvaActionProposal, AvaPlanEdits, AvaPlanOutline, AvaToolContext } from "./tools/types";
 import type { PageContext } from "@/lib/ava/types";
 import type { ChatFileAttachment, ChatInterviewQuestion, FormPatch } from "@/lib/ava/types";
 import type { CapturedLineItemsLoad } from "@/lib/ava/autopopulate/types";
@@ -60,6 +60,16 @@ export type AvaAgentInput = {
   profile?: AvaModelProfileName;
   /** Tests inject a client. Production uses {@link getAnthropicClient}. */
   client?: Anthropic;
+  /** Stop: aborts the Claude call and runs no further tool. A tool already running finishes. */
+  signal?: AbortSignal;
+  /** Called as each offered client tool starts (the chat's status line). */
+  onToolStart?: (name: string) => void;
+  /**
+   * Live reply text (R10): a delta, or null to clear what was shown (the call
+   * went on to a tool). Only calls made while the turn is untainted stream, so
+   * a tainted reply is never shown before `finaliseTaintedReply` cleans it.
+   */
+  onText?: (delta: string | null) => void;
 };
 
 /** The tools a turn can offer and run, with their access tags. */
@@ -83,6 +93,14 @@ export type AvaAgentResult = {
   attachments: ChatFileAttachment[] | null;
   /** Display-only; never written into Anthropic message history. */
   questions: ChatInterviewQuestion[] | null;
+  /** An AVA proposal for the chat card (R4); the person confirms it there. */
+  actionProposal: AvaActionProposal | null;
+  /** R7 outline card (create page). */
+  planOutline: AvaPlanOutline | null;
+  /** Q85 edit card (create and edit pages). */
+  planEdits: AvaPlanEdits | null;
+  /** Preview tokens for the widget to send back with the next message (security L10). */
+  previewTokens: AvaToolContext["capturedPreviewTokens"] | null;
   toolCalls: Array<{ name: string; input: unknown; resultPreview: string }>;
   /** Staged ingest id was sent but the package is missing or past expires_at. */
   ingestStageMissing?: boolean;
@@ -239,6 +257,10 @@ function finishTurn(
     questions: context.capturedQuestions?.length
       ? context.capturedQuestions
       : null,
+    actionProposal: context.capturedActionProposal ?? null,
+    planOutline: context.capturedPlanOutline ?? null,
+    planEdits: context.capturedPlanEdits ?? null,
+    previewTokens: context.capturedPreviewTokens ?? null,
     toolCalls,
     ingestStageMissing: context.ingestStageMissing === true,
     usage,
@@ -299,13 +321,22 @@ export async function runAvaAgent(
     let offeredNames = namesOf(tools);
 
     for (let iter = 0; iter < AVA_MAX_TOOL_ITERATIONS; iter++) {
+      input.signal?.throwIfAborted();
       const profile = resolveTurnProfile(messages, input.profile);
       const params = anthropicParamsFor(profile);
-      const response = await completeClaudeMessage(client, profile, {
-        system,
-        tools,
-        messages,
-      });
+      const onText = !taint.tainted ? input.onText : undefined;
+      const response = await completeClaudeMessage(
+        client,
+        profile,
+        { system, tools, messages },
+        input.signal || onText
+          ? { ...(input.signal ? { signal: input.signal } : {}), ...(onText ? { onText } : {}) }
+          : undefined,
+      );
+      // Text before a tool call or a server pause is not the reply: clear it.
+      if (onText && (response.stop_reason === "tool_use" || response.stop_reason === "pause_turn")) {
+        onText(null);
+      }
       call = {
         profile,
         model: response.model,
@@ -403,6 +434,8 @@ export async function runAvaAgent(
             );
             resultIsError = true;
           } else {
+            input.signal?.throwIfAborted();
+            input.onToolStart?.(name);
             try {
               const executed = await tool.execute(toolInput, input.context);
               resultContent = executed.content;

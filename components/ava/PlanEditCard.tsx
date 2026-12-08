@@ -1,0 +1,96 @@
+"use client"
+
+import { Button } from "@/components/ui/button"
+import { formatMoney } from "@/lib/format/money"
+import { fromCents } from "@/lib/money/cents"
+import { lineTotalCents, PLAN_EDIT_CHANNELS, type PlanEditLine } from "@/lib/ava/lineItems/planEditOps"
+import type { AvaPlanEdits } from "@/lib/ava/tools/types"
+
+import type { ChatActionState } from "./ChatActionCard"
+
+const money = (cents: number | undefined) => (cents == null ? "none" : formatMoney(fromCents(cents)))
+
+/** The bursts that differ, by their dates: a re-dated burst shows as one gone and one added. */
+function burstRows(before: PlanEditLine, after: PlanEditLine) {
+  const key = (b: { start: string; end: string }) => `${b.start} to ${b.end}`
+  const was = new Map(before.bursts.map((b) => [key(b), b.cents]))
+  const now = new Map(after.bursts.map((b) => [key(b), b.cents]))
+  return [...new Set([...was.keys(), ...now.keys()])]
+    .sort()
+    .filter((k) => was.get(k) !== now.get(k))
+    .map((k) => ({ dates: k, was: was.get(k), now: now.get(k) }))
+}
+
+/** Q85: Ava's edits to the plan's lines. Nothing changes until Apply; the person then saves. */
+export function PlanEditCard({
+  edits,
+  state,
+  onApply,
+  onDismiss,
+}: {
+  edits: AvaPlanEdits
+  state: ChatActionState
+  onApply: () => void
+  onDismiss: () => void
+}) {
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-3 py-3 shadow-e1">
+      <p className="text-xs text-muted-foreground">Plan edits (not applied yet)</p>
+      <ul className="space-y-2">
+        {edits.changes.map((c) => (
+          <li key={`${c.channel}-${c.n}`} className="text-xs">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="font-medium text-foreground">
+                {PLAN_EDIT_CHANNELS[c.channel].label} line {c.n}
+                {c.label ? ` · ${c.label}` : ""}
+              </span>
+              <span className="num tabular-nums text-foreground">
+                {money(lineTotalCents(c.before))} → {money(lineTotalCents(c.after))}
+              </span>
+            </div>
+            {c.before.buyType !== c.after.buyType || c.before.rate !== c.after.rate ? (
+              <p className="text-muted-foreground">
+                Buy type {c.before.buyType || "none"}
+                {c.before.rate ? ` at ${c.before.rate}` : ""} → {c.after.buyType}
+                {c.after.rate ? ` at ${c.after.rate}` : ""}
+              </p>
+            ) : null}
+            {burstRows(c.before, c.after).map((r) => (
+              <div key={r.dates} className="flex items-baseline justify-between gap-3 text-muted-foreground">
+                <span>{r.dates}</span>
+                <span className="num tabular-nums">
+                  {money(r.was)} → {money(r.now)}
+                </span>
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
+      {edits.refusals.length ? (
+        <div className="text-xs text-muted-foreground">
+          <p className="text-foreground">Not included:</p>
+          <ul className="list-disc pl-4">
+            {edits.refusals.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <p className="text-xs text-muted-foreground">Apply changes the form only. The form works out fees and deliverables; you check them and save.</p>
+      {state === "done" ? (
+        <p className="text-xs text-foreground">Applied. Check the lines, then save.</p>
+      ) : state === "dismissed" ? (
+        <p className="text-xs text-muted-foreground">Not applied.</p>
+      ) : (
+        <div className="flex justify-end gap-2">
+          <Button type="button" size="sm" variant="ghost" disabled={state === "working"} onClick={onDismiss}>
+            Not now
+          </Button>
+          <Button type="button" size="sm" disabled={state === "working"} onClick={onApply}>
+            Apply
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,3 +1,4 @@
+import { previewRefusal } from "./previewToken"
 import type AvaTool from "./types"
 import {
   INGEST_CHANNEL_LABEL,
@@ -100,6 +101,8 @@ export const loadIngestIntoFormTool: AvaTool = {
         isError: true,
       }
     }
+    const unseen = previewRefusal(context, "ingest", context.pendingIngest?.stageId?.trim() ?? "")
+    if (unseen) return { content: unseen, isError: true }
 
     const stageId = context.pendingIngest?.stageId?.trim()
     if (!stageId) {

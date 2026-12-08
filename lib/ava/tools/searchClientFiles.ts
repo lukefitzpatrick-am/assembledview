@@ -113,6 +113,13 @@ export async function fileText(name: string, bytes: Buffer): Promise<string | nu
   return null
 }
 
+/** Said when a file has no text to read, so an empty answer is never mistaken for an empty file. */
+export function noTextNote(name: string): string {
+  return name.toLowerCase().endsWith(".pdf")
+    ? `${name} has no text layer, so it is probably a scan. Ava can't read scanned PDFs yet.`
+    : `${name} has no text in it.`
+}
+
 let token: (() => Promise<string>) | null = null
 
 function graphToken(): Promise<string> {
@@ -198,6 +205,7 @@ export const searchClientFilesTool: AvaTool = {
         const bytes = Buffer.from(await (await graph(`${drive}/items/${itemId}/content`)).arrayBuffer())
         const text = await fileText(meta.name, bytes)
         if (text == null) return { content: `Ava can't read ${meta.name} as text. Link: ${meta.webUrl}`, isError: true }
+        if (!text.trim()) return { content: `${noTextNote(meta.name)} Link: ${meta.webUrl}`, isError: true }
         return { content: jsonContent({ site: site.displayName ?? path, name: meta.name, webUrl: meta.webUrl, truncated: text.length > TEXT_CAP, text: text.slice(0, TEXT_CAP) }) }
       }
       const list = query

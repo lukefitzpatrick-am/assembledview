@@ -52,11 +52,19 @@ test("ava tool catalog: names unique and complete", () => {
     "query_xero_status",
     "run_scenario",
     "preview_billing_revision",
-    "apply_billing_revision",
     "query_true_up",
     "query_data",
     "search_client_files",
     "get_client_codex_context",
+    "get_pacing_attention",
+    "get_my_data_quality_items",
+    "get_month_end_status",
+    "get_my_priorities",
+    "propose_codex_task",
+    "propose_mail_draft",
+    "draft_plan_outline",
+    "propose_plan_edits",
+    "get_my_suggestions",
   ])
 })
 

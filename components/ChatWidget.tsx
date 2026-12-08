@@ -4,10 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { getAssistantContext, subscribeAvaChatOpen } from "@/lib/assistantBridge"
+import { getAssistantContext, subscribeAvaChatOpen, subscribeAvaPanelToggle } from "@/lib/assistantBridge"
+import { clientFeatureOn } from "@/lib/features/client"
+import { pageStarterChips } from "@/lib/ava/pageStarterChips"
 import { coerceChatFileAttachments } from "@/lib/ava/chatFileAttachment"
 import { newConversationId, shouldResetConversationOnRouteChange } from "@/lib/ava/conversationScope"
 import { historyHasTaintNotice } from "@/lib/ava/taintRules"
+import { readChatTurn, toolStepLabel } from "@/lib/ava/readChatTurn"
 import {
   coerceChatInterviewQuestions,
   displayMiAnswerText,
@@ -31,6 +34,12 @@ import { AvaMediaMathPanel } from "@/components/ava/AvaMediaMathPanel"
 import { ScenarioPlannerDrawer } from "@/components/pacing/scenario/ScenarioPlannerDrawer"
 import { ChatAssistantTurn } from "@/components/ava/ChatAssistantTurn"
 import { ChatThinkingIndicator } from "@/components/ava/ChatThinkingIndicator"
+import { ChatActionCard, type ChatActionState } from "@/components/ava/ChatActionCard"
+import { PlanOutlineCard } from "@/components/ava/PlanOutlineCard"
+import { LineLoadCard } from "@/components/ava/LineLoadCard"
+import { PlanEditCard } from "@/components/ava/PlanEditCard"
+import type { AvaActionProposal, AvaPlanEdits, AvaPlanOutline } from "@/lib/ava/tools/types"
+import type { PlanEditLine } from "@/lib/ava/lineItems/planEditOps"
 import { ChatUserMessage } from "@/components/ava/ChatUserMessage"
 import { ChatQuestionCard, type ChatQuestionCardState } from "@/components/ChatQuestionCard"
 import {
@@ -144,6 +153,16 @@ type ChatUiMessage = {
   attachments?: ChatFileAttachment[]
   /** Display-only interview cards; never sent back to /api/chat-v2. */
   questions?: ChatQuestionCardState[]
+  /** R4: an AVA proposal the person confirms here; never sent back to /api/chat-v2. */
+  actionProposal?: AvaActionProposal
+  actionState?: ChatActionState
+  /** R7: AVA's plan outline; Fill form sets the create form. Never sent back. */
+  planOutline?: AvaPlanOutline
+  /** C-504: lines for the form, loaded only on the person's press, on the page they were made for. */
+  lineItemsLoad?: CapturedLineItemsLoad
+  lineItemsRoute?: string
+  /** Q85: Ava's plan line edits; Apply changes the form on the page they were made for. Never sent back. */
+  planEdits?: AvaPlanEdits
 }
 
 const TURN_SEPARATOR_GAP_MS = 10 * 60 * 1000
@@ -190,6 +209,8 @@ type ChatWidgetProps = {
    */
   routePath?: string
 }
+
+const PANEL_OPEN_KEY = "ava:panel-open"
 
 const STARTER_CHIPS: Record<ChatMode, string[]> = {
   general: [
@@ -307,12 +328,19 @@ export function ChatWidget({
   const [isOpen, setIsOpen] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [isSending, setIsSending] = useState(false)
+  // ava_streaming: the running tool's label, and Stop for the turn in flight.
+  const [toolStep, setToolStep] = useState<string | null>(null)
+  /** Reply text as it streams (ava_streaming); the finished turn replaces it. */
+  const [draftReply, setDraftReply] = useState("")
+  const stopRef = useRef<AbortController | null>(null)
   const [input, setInput] = useState("")
   const [messages, setMessages] = useState<ChatUiMessage[]>(() => toUiMessages(initialMessages))
   /** This conversation's id; a new chat gets a new one (F14). */
   const conversationIdRef = useRef<string>(newConversationId())
   /** Signed taint marker from the server once captured content entered this chat (F14). */
   const taintMarkerRef = useRef<string | null>(null)
+  // Security L10: preview tokens from the last reply go back with the next message only.
+  const previewTokensRef = useRef<Record<string, string> | null>(null)
   /**
    * The server said captured content entered this chat (meta.tainted, a
    * marker, or the notice in the history). No reply may drive the page
@@ -357,6 +385,7 @@ export function ChatWidget({
     if (!shouldResetConversationOnRouteChange(previous, routePath)) return
     conversationIdRef.current = newConversationId()
     taintMarkerRef.current = null
+    previewTokensRef.current = null
     conversationTaintedRef.current = false
     pendingParsedPlanRef.current = null
     pendingIngestRef.current = null
@@ -369,6 +398,25 @@ export function ChatWidget({
   }, [routePath])
 
   const toggle = useCallback(() => setIsOpen((v) => !v), [])
+
+  // ava_panel: docked to the right edge, opened from the header or the palette; open state remembered.
+  const docked = clientFeatureOn("ava_panel")
+  useEffect(() => {
+    if (!docked) return
+    try {
+      if (localStorage.getItem(PANEL_OPEN_KEY) === "1") setIsOpen(true)
+    } catch {}
+    return subscribeAvaPanelToggle(() => {
+      setIsCollapsed(false)
+      setIsOpen((v) => !v)
+    })
+  }, [docked])
+  useEffect(() => {
+    if (!docked) return
+    try {
+      localStorage.setItem(PANEL_OPEN_KEY, isOpen ? "1" : "0")
+    } catch {}
+  }, [docked, isOpen])
 
   const sendMessageRef = useRef<(overrideText?: string, baseMessages?: ChatUiMessage[]) => Promise<void>>(
     async () => {},
@@ -500,6 +548,8 @@ export function ChatWidget({
     // send the old history under the new conversation (F14 L4).
     const sentConversationId = conversationIdRef.current
     const sentTaintMarker = taintMarkerRef.current
+    const sentPreviewTokens = previewTokensRef.current
+    previewTokensRef.current = null
     // A request with no route gets read tools only (F14 L1): always name one.
     const sentRoute =
       routePath || (typeof window !== "undefined" ? window.location.pathname : undefined)
@@ -508,6 +558,7 @@ export function ChatWidget({
         typeof getPageContext === "function" ? await getPageContext() : pageContext
 
       const currentLineItems = await collectCurrentLineItemsFromBridge()
+      const planLines = collectPlanLinesFromBridge()
 
       // The chat was reset (route left /tasks) while the page context loaded: send nothing.
       if (conversationIdRef.current !== sentConversationId) return
@@ -519,6 +570,7 @@ export function ChatWidget({
         ...(sentRoute ? { route: sentRoute } : {}),
         conversationId: sentConversationId,
         ...(sentTaintMarker ? { taintMarker: sentTaintMarker } : {}),
+        ...(sentPreviewTokens ? { previewTokens: sentPreviewTokens } : {}),
         ...(pendingParsedPlanRef.current
           ? {
               pendingParsedPlan: {
@@ -538,29 +590,39 @@ export function ChatWidget({
             }
           : {}),
         ...(currentLineItems ? { currentLineItems } : {}),
+        ...(planLines ? { planLines } : {}),
       }
 
+      const stop = new AbortController()
+      stopRef.current = stop
       const response = await fetch("/api/chat-v2", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        // stream: tool steps arrive as they run when ava_streaming is on; otherwise plain JSON.
+        body: JSON.stringify({ ...payload, stream: true }),
+        signal: stop.signal,
       })
 
-      let data: any
-      try {
-        data = await response.json()
-      } catch {
-        throw new Error("Sorry — I couldn’t understand that response. Please try again.")
-      }
+      const turn = await readChatTurn(
+        response,
+        (name) => setToolStep(toolStepLabel(name)),
+        (delta) => {
+          if (conversationIdRef.current !== sentConversationId) return
+          setDraftReply((prev) => (delta === null ? "" : prev + delta))
+        },
+      )
+      const data = turn.data
       // The chat was reset (route left /tasks) while this turn ran: drop it.
       if (conversationIdRef.current !== sentConversationId) return
-      if (!response.ok) {
-        if (response.status === 403) {
+      if (!turn.ok) {
+        if (turn.status === 403) {
           throw new Error(data?.error || "AVA is available to Admin users only.")
         }
         throw new Error(data?.error || "Chat failed")
       }
 
+      previewTokensRef.current =
+        data?.previewTokens && typeof data.previewTokens === "object" ? (data.previewTokens as Record<string, string>) : null
       if (typeof data?.meta?.taintMarker === "string" && data.meta.taintMarker) {
         taintMarkerRef.current = data.meta.taintMarker
       }
@@ -589,6 +651,25 @@ export function ChatWidget({
         createdAt: Date.now(),
         ...(parsedReply.attachments?.length ? { attachments: parsedReply.attachments } : {}),
         ...(parsedReply.questions?.length ? { questions: parsedReply.questions } : {}),
+        // The server sends none for a tainted turn; the client checks too.
+        // Q82: a brain save's card may show in a locked chat; it writes nothing until the Save press.
+        ...((bridgeWritesAllowed || data?.actionProposal?.action === "client_brain_save") && data?.actionProposal?.token
+          ? { actionProposal: data.actionProposal as AvaActionProposal, actionState: "open" as const }
+          : {}),
+        ...(bridgeWritesAllowed && data?.planOutline && Array.isArray(data.planOutline.lines)
+          ? { planOutline: data.planOutline as AvaPlanOutline, actionState: "open" as const }
+          : {}),
+        ...(bridgeWritesAllowed && data?.planEdits && Array.isArray(data.planEdits.changes) && data.planEdits.changes.length
+          ? {
+              // The card's 30 minutes run on this browser's clock, from when it arrived.
+              planEdits: { ...(data.planEdits as AvaPlanEdits), createdAt: Date.now() },
+              lineItemsRoute: sentRoute,
+              actionState: "open" as const,
+            }
+          : {}),
+        ...(bridgeWritesAllowed && parsedReply.lineItemsLoad?.items?.length
+          ? { lineItemsLoad: parsedReply.lineItemsLoad, lineItemsRoute: sentRoute, actionState: "open" as const }
+          : {}),
       }
       setMessages((prev) => [...prev, assistantMessage])
 
@@ -599,14 +680,8 @@ export function ChatWidget({
         appendAssistantNote,
       })
 
-      const didApplyLines = bridgeWritesAllowed && await maybeApplyLineItemsLoad({
-        load: parsedReply.lineItemsLoad ?? null,
-        appendAssistantNote,
-      })
-      if (didApplyLines) {
-        pendingParsedPlanRef.current = null
-        setPendingParsedPlan(null)
-      }
+      // C-504: lines wait on the card's Load press (loadFromCard), never on the model's confirm alone.
+      const didApplyLines = Boolean(assistantMessage.lineItemsLoad)
 
       // Legacy fallback (secondary): action JSON embedded in replyText, or response includes { action: ... }.
       // Never in a tainted conversation: the reply text is built from captured text.
@@ -616,6 +691,10 @@ export function ChatWidget({
       }
     } catch (err) {
       if (conversationIdRef.current !== sentConversationId) return
+      if (err instanceof DOMException && err.name === "AbortError") {
+        appendAssistantNote("Stopped. A step that was already running may have finished, so check the page.")
+        return
+      }
       const message = err instanceof Error ? err.message : "Failed to send message"
       setError(message)
       setMessages((prev) => [
@@ -627,6 +706,9 @@ export function ChatWidget({
         },
       ])
     } finally {
+      stopRef.current = null
+      setToolStep(null)
+      setDraftReply("")
       setIsSending(false)
     }
   }
@@ -647,11 +729,126 @@ export function ChatWidget({
 
   sendMessageRef.current = sendMessage
 
+  function setActionState(messageIdx: number, state: ChatActionState) {
+    setMessages((prev) => prev.map((m, i) => (i === messageIdx ? { ...m, actionState: state } : m)))
+  }
+
+  // R7: the person's Fill form press sets the create form through the page's own setters.
+  const fillingRef = useRef(false)
+  async function fillFromOutline(messageIdx: number) {
+    const outline = messages[messageIdx]?.planOutline
+    // A ref, not state: a double click must not fill twice before the re-render.
+    if (!outline || messages[messageIdx]?.actionState !== "open" || fillingRef.current) return
+    const apply = getAssistantContext()?.actions?.applyPlanOutline
+    if (typeof apply !== "function") {
+      appendAssistantNote("Open Create a media plan to fill the form from this outline.")
+      return
+    }
+    fillingRef.current = true
+    setActionState(messageIdx, "working")
+    try {
+      appendAssistantNote(await apply(outline))
+      setActionState(messageIdx, "done")
+    } catch (error) {
+      setActionState(messageIdx, "open")
+      appendAssistantNote(`I couldn't fill the form: ${error instanceof Error ? error.message : "unknown error"}`)
+    } finally {
+      fillingRef.current = false
+    }
+  }
+
+  // C-504: the person's Load press puts the lines on the form; nothing is saved.
+  async function loadFromCard(messageIdx: number) {
+    const msg = messages[messageIdx]
+    const load = msg?.lineItemsLoad
+    if (!load || msg.actionState !== "open" || fillingRef.current) return
+    const here = routePath || (typeof window !== "undefined" ? window.location.pathname : undefined)
+    if (msg.lineItemsRoute && msg.lineItemsRoute !== here) {
+      appendAssistantNote("These lines were made for another page. Go back to that plan to load them, or ask me again here.")
+      return
+    }
+    fillingRef.current = true
+    setActionState(messageIdx, "working")
+    try {
+      if (await maybeApplyLineItemsLoad({ load, appendAssistantNote })) {
+        pendingParsedPlanRef.current = null
+        setPendingParsedPlan(null)
+        setActionState(messageIdx, "done")
+      } else {
+        setActionState(messageIdx, "open")
+      }
+    } finally {
+      fillingRef.current = false
+    }
+  }
+
+  // Q85: the person's Apply press changes the form's lines on the page the card was made for. Nothing is saved.
+  function applyPlanEditsFromCard(messageIdx: number) {
+    const msg = messages[messageIdx]
+    const edits = msg?.planEdits
+    if (!edits || msg.actionState !== "open" || fillingRef.current) return
+    const here = routePath || (typeof window !== "undefined" ? window.location.pathname : undefined)
+    const apply = getAssistantContext()?.actions?.applyPlanEdits
+    if ((msg.lineItemsRoute && msg.lineItemsRoute !== here) || typeof apply !== "function") {
+      appendAssistantNote("These edits were made for another page. Go back to that plan to apply them, or ask me again here.")
+      return
+    }
+    fillingRef.current = true
+    setActionState(messageIdx, "working")
+    Promise.resolve()
+      .then(() => apply(edits))
+      .then((note) => {
+        setActionState(messageIdx, "done")
+        appendAssistantNote(note)
+      })
+      .catch((error: unknown) => {
+        setActionState(messageIdx, "open")
+        appendAssistantNote(`I couldn't apply the edits: ${error instanceof Error ? error.message : "unknown error"}`)
+      })
+      .finally(() => {
+        fillingRef.current = false
+      })
+  }
+
+  // R4: the person's Create press is the confirm; the app writes and logs it.
+  async function confirmAction(messageIdx: number) {
+    const proposal = messages[messageIdx]?.actionProposal
+    if (!proposal || messages[messageIdx]?.actionState !== "open") return
+    setActionState(messageIdx, "working")
+    try {
+      const res = await fetch("/api/ava/actions/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: proposal.token }),
+      })
+      const body = (await res.json().catch(() => ({}))) as { taskId?: number; href?: string; error?: string; message?: string }
+      if (res.ok) {
+        setActionState(messageIdx, "done")
+        appendAssistantNote(
+          proposal.action === "m365_mail_draft"
+            ? body.href
+              ? `Draft saved in Outlook: [${proposal.summary.subject}](${body.href}). Send it from Outlook.`
+              : "Draft saved in your Outlook Drafts. Send it from Outlook."
+            : proposal.action === "client_brain_save"
+              ? `Brain saved for ${proposal.summary.clientName}.`
+              : `Task created: [${proposal.summary.title}](${body.href ?? "/tasks"})`,
+        )
+        return
+      }
+      setActionState(messageIdx, body.error === "already_done" ? "done" : res.status === 409 ? "dismissed" : "open")
+      appendAssistantNote(body.message ?? "That didn't go through. Try again.")
+    } catch {
+      setActionState(messageIdx, "open")
+      appendAssistantNote("That didn't go through. Try again.")
+    }
+  }
+
   async function handlePlanFileSelected(file: File | null) {
     if (!file || isSending || isParsingPlan) return
     const lower = file.name.toLowerCase()
-    if (!lower.endsWith(".xlsx") && !lower.endsWith(".xls")) {
-      setError("That file isn't .xlsx or .xls. Attach an Excel workbook.")
+    // A PDF is read on the server only where ava_plan_drafts is on; otherwise the route says so.
+    if (!lower.endsWith(".xlsx") && !lower.endsWith(".xls") && !lower.endsWith(".pdf")) {
+      setError("That file isn't .xlsx, .xls or .pdf. Attach a publisher schedule.")
       return
     }
     setIsParsingPlan(true)
@@ -706,15 +903,16 @@ export function ChatWidget({
     }
   }
 
-  const starterChips = STARTER_CHIPS[mode] ?? STARTER_CHIPS.general
+  const starterChips =
+    (clientFeatureOn("ava_helpers") ? pageStarterChips(routePath) : null) ?? STARTER_CHIPS[mode] ?? STARTER_CHIPS.general
 
   return (
     <div
       data-ask-ava=""
-      className={cn("fixed bottom-6 right-6 z-assistant", className)}
-      style={{ transform: `translate(${position.x}px, ${position.y}px)` }}
+      className={cn(docked ? "fixed inset-y-0 right-0 z-assistant flex" : "fixed bottom-6 right-6 z-assistant", className)}
+      style={docked ? undefined : { transform: `translate(${position.x}px, ${position.y}px)` }}
     >
-      {!isOpen && (
+      {!isOpen && !docked && (
         <Button
           onMouseDown={startDrag}
           onClick={handleToggleClick}
@@ -732,13 +930,16 @@ export function ChatWidget({
       {isOpen && (
         <div
           className={cn(
-            "relative mt-3 flex min-w-0 flex-col rounded-xl border border-border bg-card shadow-2xl",
-            isCollapsed ? "w-80" : undefined,
+            "relative flex min-w-0 flex-col border border-border bg-card shadow-2xl",
+            docked ? "h-full rounded-none border-y-0 border-r-0" : "mt-3 rounded-xl",
+            isCollapsed && !docked ? "w-80" : undefined,
           )}
           style={
-            isCollapsed
-              ? undefined
-              : { width: panelSize.w, height: panelSize.h }
+            docked
+              ? { width: `min(${panelSize.w}px, 100vw)` }
+              : isCollapsed
+                ? undefined
+                : { width: panelSize.w, height: panelSize.h }
           }
           onDragOver={(e) => {
             if (!e.dataTransfer.types.includes("Files")) return
@@ -758,7 +959,7 @@ export function ChatWidget({
             void handlePlanFileSelected(dropped)
           }}
         >
-          {!isCollapsed && (
+          {!isCollapsed && !docked && (
             <button
               type="button"
               aria-label="Resize Ava chat"
@@ -775,10 +976,10 @@ export function ChatWidget({
           <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
             <div
               className={cn(
-                "cursor-grab select-none",
+                !docked && "cursor-grab select-none",
                 isDragging && "cursor-grabbing"
               )}
-              onMouseDown={startDrag}
+              onMouseDown={docked ? undefined : startDrag}
             >
               <p className="text-sm font-semibold text-foreground">Ava</p>
               <div className="flex flex-wrap items-center gap-2">
@@ -858,7 +1059,7 @@ export function ChatWidget({
                   </Button>
                 </>
               )}
-              <Button
+              {!docked && <Button
                 type="button"
                 variant="ghost"
                 size="icon"
@@ -867,7 +1068,7 @@ export function ChatWidget({
                 title={isCollapsed ? "Expand" : "Collapse"}
               >
                 {isCollapsed ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-              </Button>
+              </Button>}
               <Button
                 type="button"
                 variant="ghost"
@@ -952,6 +1153,41 @@ export function ChatWidget({
                             ))
                           : undefined
                       }
+                      actionSlot={
+                        msg.planOutline && msg.actionState ? (
+                          <PlanOutlineCard
+                            outline={msg.planOutline}
+                            state={msg.actionState}
+                            onFill={() => void fillFromOutline(idx)}
+                            onDismiss={() => setActionState(idx, "dismissed")}
+                          />
+                        ) : msg.planEdits && msg.actionState ? (
+                          <PlanEditCard
+                            edits={msg.planEdits}
+                            state={msg.actionState}
+                            onApply={() => applyPlanEditsFromCard(idx)}
+                            onDismiss={() => setActionState(idx, "dismissed")}
+                          />
+                        ) : msg.lineItemsLoad && msg.actionState ? (
+                          <LineLoadCard
+                            load={msg.lineItemsLoad}
+                            state={msg.actionState}
+                            onLoad={() => void loadFromCard(idx)}
+                            onDismiss={() => {
+                              pendingParsedPlanRef.current = null
+                              setPendingParsedPlan(null)
+                              setActionState(idx, "dismissed")
+                            }}
+                          />
+                        ) : msg.actionProposal && msg.actionState ? (
+                          <ChatActionCard
+                            proposal={msg.actionProposal}
+                            state={msg.actionState}
+                            onCreate={() => void confirmAction(idx)}
+                            onDismiss={() => setActionState(idx, "dismissed")}
+                          />
+                        ) : undefined
+                      }
                       filesSlot={
                         msg.attachments?.length
                           ? msg.attachments.map((attachment, attachmentIdx) => (
@@ -967,7 +1203,17 @@ export function ChatWidget({
                 </div>
               ))}
 
-              {isSending && <ChatThinkingIndicator />}
+              {isSending && draftReply && <ChatAssistantTurn markdown={draftReply} />}
+              {isSending && (
+                <div className="flex items-center justify-between gap-2">
+                  <ChatThinkingIndicator label={toolStep ?? undefined} />
+                  {clientFeatureOn("ava_streaming") && (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => stopRef.current?.abort()}>
+                      Stop
+                    </Button>
+                  )}
+                </div>
+              )}
               {ingestUploadProposal ? (
                 <div className="mr-auto flex w-full min-w-0 max-w-full flex-col gap-3 rounded-lg border border-border bg-card px-3 py-3 shadow-e1">
                   <p className="text-sm text-foreground">{ingestUploadProposal.text}</p>
@@ -1005,7 +1251,7 @@ export function ChatWidget({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                accept=".xlsx,.xls,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/pdf"
                 className="hidden"
                 onChange={(e) => {
                   void handlePlanFileSelected(e.target.files?.[0] ?? null)
@@ -1120,7 +1366,7 @@ export function ChatWidget({
               aria-hidden
             >
               <p className="px-4 text-center text-sm font-medium text-foreground">
-                Drop an .xlsx schedule to review.
+                Drop an .xlsx or .pdf schedule to review.
               </p>
             </div>
           ) : null}
@@ -1171,6 +1417,18 @@ function isLineItemsLoad(value: unknown): value is CapturedLineItemsLoad {
   return true
 }
 
+/** Q85: the plan's digital lines for propose_plan_edits (create and edit pages only). */
+function collectPlanLinesFromBridge(): PlanEditLine[] | null {
+  const getPlanLines = getAssistantContext()?.actions?.getPlanLines
+  if (typeof getPlanLines !== "function") return null
+  try {
+    const lines = getPlanLines()
+    return Array.isArray(lines) && lines.length > 0 ? lines : null
+  } catch {
+    return null
+  }
+}
+
 async function collectCurrentLineItemsFromBridge(): Promise<{
   radio?: Record<string, unknown>[]
   ooh?: Record<string, unknown>[]
@@ -1201,6 +1459,7 @@ async function maybeApplyLineItemsLoad({
   load: CapturedLineItemsLoad | null
   appendAssistantNote: (content: string) => void
 }): Promise<boolean> {
+  // True only when the lines reached the form.
   if (!load?.items?.length) return false
   const ctx = getAssistantContext()
   const setLineItems = ctx?.actions?.setLineItems
@@ -1208,7 +1467,7 @@ async function maybeApplyLineItemsLoad({
     appendAssistantNote(
       "Parsed lines are ready, but this page has not registered setLineItems yet. Open create/edit media plan and try again.",
     )
-    return true
+    return false
   }
   try {
     const note = await setLineItems({
@@ -1227,6 +1486,7 @@ async function maybeApplyLineItemsLoad({
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error"
     appendAssistantNote(`Could not load line items into the form: ${message}`)
+    return false
   }
   return true
 }

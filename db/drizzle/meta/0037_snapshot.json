@@ -1,6 +1,6 @@
 {
   "id": "020e1de6-fe60-4094-952e-9a63ab8eb6cf",
-  "prevId": "0ed03102-752a-4d2f-b9d3-a886cf3b79b4",
+  "prevId": "ea33670e-ddfd-4414-8fcc-7409f2e0fd8b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6920,198 +6920,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.codex_decisions": {
-      "name": "codex_decisions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "codex_decisions_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "scope_kind": {
-          "name": "scope_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope_ref": {
-          "name": "scope_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "question": {
-          "name": "question",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "options": {
-          "name": "options",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "choice": {
-          "name": "choice",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rationale": {
-          "name": "rationale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_by_email": {
-          "name": "decided_by_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_on": {
-          "name": "decided_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "plan_version_id": {
-          "name": "plan_version_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "supersedes_id": {
-          "name": "supersedes_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by_email": {
-          "name": "created_by_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "idx_codex_decisions_scope": {
-          "name": "idx_codex_decisions_scope",
-          "columns": [
-            {
-              "expression": "scope_kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "scope_ref",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "decided_on",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "codex_decisions_plan_version_id_media_plan_versions_id_fk": {
-          "name": "codex_decisions_plan_version_id_media_plan_versions_id_fk",
-          "tableFrom": "codex_decisions",
-          "tableTo": "media_plan_versions",
-          "columnsFrom": [
-            "plan_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "codex_decisions_supersedes_id_fkey": {
-          "name": "codex_decisions_supersedes_id_fkey",
-          "tableFrom": "codex_decisions",
-          "tableTo": "codex_decisions",
-          "columnsFrom": [
-            "supersedes_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "codex_decisions_supersedes_unique": {
-          "name": "codex_decisions_supersedes_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "supersedes_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "codex_decisions_scope_check": {
-          "name": "codex_decisions_scope_check",
-          "value": "(\"codex_decisions\".\"scope_kind\" = 'client' AND \"codex_decisions\".\"scope_ref\" ~ '^[1-9][0-9]{0,18}$') OR (\"codex_decisions\".\"scope_kind\" = 'mba' AND \"codex_decisions\".\"scope_ref\" = lower(\"codex_decisions\".\"scope_ref\") AND length(\"codex_decisions\".\"scope_ref\") BETWEEN 1 AND 64)"
-        },
-        "codex_decisions_question_check": {
-          "name": "codex_decisions_question_check",
-          "value": "length(btrim(\"codex_decisions\".\"question\")) BETWEEN 1 AND 500"
-        },
-        "codex_decisions_choice_check": {
-          "name": "codex_decisions_choice_check",
-          "value": "length(btrim(\"codex_decisions\".\"choice\")) BETWEEN 1 AND 500"
-        },
-        "codex_decisions_rationale_check": {
-          "name": "codex_decisions_rationale_check",
-          "value": "\"codex_decisions\".\"rationale\" IS NULL OR length(\"codex_decisions\".\"rationale\") <= 4000"
-        },
-        "codex_decisions_options_check": {
-          "name": "codex_decisions_options_check",
-          "value": "jsonb_typeof(\"codex_decisions\".\"options\") = 'array' AND jsonb_array_length(\"codex_decisions\".\"options\") <= 10"
-        },
-        "codex_decisions_not_self": {
-          "name": "codex_decisions_not_self",
-          "value": "\"codex_decisions\".\"supersedes_id\" IS NULL OR \"codex_decisions\".\"supersedes_id\" <> \"codex_decisions\".\"id\""
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.codex_links": {
       "name": "codex_links",
       "schema": "",
@@ -7336,342 +7144,6 @@
         "codex_m365_token_check": {
           "name": "codex_m365_token_check",
           "value": "length(\"codex_m365_connections\".\"refresh_token_enc\") BETWEEN 16 AND 16000 AND length(\"codex_m365_connections\".\"token_iv\") BETWEEN 8 AND 64"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.codex_note_comments": {
-      "name": "codex_note_comments",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "codex_note_comments_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "note_id": {
-          "name": "note_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author_email": {
-          "name": "author_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author_name": {
-          "name": "author_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "mentions": {
-          "name": "mentions",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "idx_codex_note_comments_note": {
-          "name": "idx_codex_note_comments_note",
-          "columns": [
-            {
-              "expression": "note_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "codex_note_comments_note_id_codex_notes_id_fk": {
-          "name": "codex_note_comments_note_id_codex_notes_id_fk",
-          "tableFrom": "codex_note_comments",
-          "tableTo": "codex_notes",
-          "columnsFrom": [
-            "note_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "codex_note_comments_body_check": {
-          "name": "codex_note_comments_body_check",
-          "value": "length(btrim(\"codex_note_comments\".\"body\")) BETWEEN 1 AND 10000"
-        },
-        "codex_note_comments_mentions_check": {
-          "name": "codex_note_comments_mentions_check",
-          "value": "jsonb_typeof(\"codex_note_comments\".\"mentions\") = 'array'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.codex_note_versions": {
-      "name": "codex_note_versions",
-      "schema": "",
-      "columns": {
-        "note_id": {
-          "name": "note_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "saved_by_email": {
-          "name": "saved_by_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "saved_at": {
-          "name": "saved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "codex_note_versions_note_id_codex_notes_id_fk": {
-          "name": "codex_note_versions_note_id_codex_notes_id_fk",
-          "tableFrom": "codex_note_versions",
-          "tableTo": "codex_notes",
-          "columnsFrom": [
-            "note_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "codex_note_versions_pkey": {
-          "name": "codex_note_versions_pkey",
-          "columns": [
-            "note_id",
-            "version"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "codex_note_versions_version_check": {
-          "name": "codex_note_versions_version_check",
-          "value": "\"codex_note_versions\".\"version\" >= 1"
-        },
-        "codex_note_versions_title_check": {
-          "name": "codex_note_versions_title_check",
-          "value": "length(btrim(\"codex_note_versions\".\"title\")) BETWEEN 1 AND 200"
-        },
-        "codex_note_versions_body_check": {
-          "name": "codex_note_versions_body_check",
-          "value": "length(\"codex_note_versions\".\"body\") <= 100000"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.codex_notes": {
-      "name": "codex_notes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "codex_notes_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "scope_kind": {
-          "name": "scope_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope_ref": {
-          "name": "scope_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_email": {
-          "name": "owner_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "current_version": {
-          "name": "current_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "lock_email": {
-          "name": "lock_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lock_until": {
-          "name": "lock_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "idx_codex_notes_scope": {
-          "name": "idx_codex_notes_scope",
-          "columns": [
-            {
-              "expression": "scope_kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "scope_ref",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "codex_notes_scope_check": {
-          "name": "codex_notes_scope_check",
-          "value": "(\"codex_notes\".\"scope_kind\" = 'client' AND \"codex_notes\".\"scope_ref\" ~ '^[1-9][0-9]{0,18}$') OR (\"codex_notes\".\"scope_kind\" = 'mba' AND \"codex_notes\".\"scope_ref\" = lower(\"codex_notes\".\"scope_ref\") AND length(\"codex_notes\".\"scope_ref\") BETWEEN 1 AND 64)"
-        },
-        "codex_notes_title_check": {
-          "name": "codex_notes_title_check",
-          "value": "length(btrim(\"codex_notes\".\"title\")) BETWEEN 1 AND 200"
-        },
-        "codex_notes_version_check": {
-          "name": "codex_notes_version_check",
-          "value": "\"codex_notes\".\"current_version\" >= 1"
-        },
-        "codex_notes_lock_check": {
-          "name": "codex_notes_lock_check",
-          "value": "(\"codex_notes\".\"lock_email\" IS NULL) = (\"codex_notes\".\"lock_until\" IS NULL)"
         }
       },
       "isRLSEnabled": false
@@ -8265,199 +7737,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.codex_thread_followers": {
-      "name": "codex_thread_followers",
-      "schema": "",
-      "columns": {
-        "scope_kind": {
-          "name": "scope_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope_ref": {
-          "name": "scope_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "codex_thread_followers_pkey": {
-          "name": "codex_thread_followers_pkey",
-          "columns": [
-            "scope_kind",
-            "scope_ref",
-            "email"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "codex_thread_followers_scope_check": {
-          "name": "codex_thread_followers_scope_check",
-          "value": "\"codex_thread_followers\".\"scope_kind\" IN ('client', 'mba')"
-        },
-        "codex_thread_followers_email_check": {
-          "name": "codex_thread_followers_email_check",
-          "value": "\"codex_thread_followers\".\"email\" = lower(\"codex_thread_followers\".\"email\") AND length(\"codex_thread_followers\".\"email\") BETWEEN 3 AND 320"
-        },
-        "codex_thread_followers_reason_check": {
-          "name": "codex_thread_followers_reason_check",
-          "value": "\"codex_thread_followers\".\"reason\" IN ('manual', 'posted', 'mentioned', 'unfollowed')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.codex_thread_messages": {
-      "name": "codex_thread_messages",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "codex_thread_messages_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "scope_kind": {
-          "name": "scope_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope_ref": {
-          "name": "scope_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mentions": {
-          "name": "mentions",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "author_email": {
-          "name": "author_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author_name": {
-          "name": "author_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "edited_at": {
-          "name": "edited_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "idx_codex_thread_messages_scope": {
-          "name": "idx_codex_thread_messages_scope",
-          "columns": [
-            {
-              "expression": "scope_kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "scope_ref",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "codex_thread_messages_scope_check": {
-          "name": "codex_thread_messages_scope_check",
-          "value": "(\"codex_thread_messages\".\"scope_kind\" = 'client' AND \"codex_thread_messages\".\"scope_ref\" ~ '^[1-9][0-9]{0,18}$') OR (\"codex_thread_messages\".\"scope_kind\" = 'mba' AND \"codex_thread_messages\".\"scope_ref\" = lower(\"codex_thread_messages\".\"scope_ref\") AND length(\"codex_thread_messages\".\"scope_ref\") BETWEEN 1 AND 64)"
-        },
-        "codex_thread_messages_body_check": {
-          "name": "codex_thread_messages_body_check",
-          "value": "length(btrim(\"codex_thread_messages\".\"body\")) BETWEEN 1 AND 10000"
-        },
-        "codex_thread_messages_mentions_check": {
-          "name": "codex_thread_messages_mentions_check",
-          "value": "jsonb_typeof(\"codex_thread_messages\".\"mentions\") = 'array'"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.codex_user_prefs": {
@@ -18694,6 +17973,879 @@
         "feature_switches_note_check": {
           "name": "feature_switches_note_check",
           "value": "\"feature_switches\".\"note\" IS NULL OR length(\"feature_switches\".\"note\") <= 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ava_action_log": {
+      "name": "ava_action_log",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "ava_action_log_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proposal_hash": {
+          "name": "proposal_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ask": {
+          "name": "ask",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proposal": {
+          "name": "proposal",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proposed_by_email": {
+          "name": "proposed_by_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_by_email": {
+          "name": "confirmed_by_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "second_confirmed_by_email": {
+          "name": "second_confirmed_by_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'proposed'"
+        },
+        "result_ref": {
+          "name": "result_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_ava_action_log_status": {
+          "name": "idx_ava_action_log_status",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ava_action_log_hash_unique": {
+          "name": "ava_action_log_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "proposal_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ava_action_log_action_check": {
+          "name": "ava_action_log_action_check",
+          "value": "\"ava_action_log\".\"action\" IN ('codex_task_create', 'm365_mail_draft', 'plan_draft', 'billing_revision')"
+        },
+        "ava_action_log_status_check": {
+          "name": "ava_action_log_status_check",
+          "value": "\"ava_action_log\".\"status\" IN ('proposed', 'awaiting_second', 'applying', 'applied', 'failed', 'refused')"
+        },
+        "ava_action_log_ask_check": {
+          "name": "ava_action_log_ask_check",
+          "value": "\"ava_action_log\".\"ask\" IS NULL OR length(\"ava_action_log\".\"ask\") <= 4000"
+        },
+        "ava_action_log_second_check": {
+          "name": "ava_action_log_second_check",
+          "value": "\"ava_action_log\".\"second_confirmed_by_email\" IS NULL OR \"ava_action_log\".\"second_confirmed_by_email\" <> \"ava_action_log\".\"confirmed_by_email\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.codex_decisions": {
+      "name": "codex_decisions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "codex_decisions_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "scope_kind": {
+          "name": "scope_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_ref": {
+          "name": "scope_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "question": {
+          "name": "question",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "options": {
+          "name": "options",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "choice": {
+          "name": "choice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rationale": {
+          "name": "rationale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_by_email": {
+          "name": "decided_by_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_on": {
+          "name": "decided_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plan_version_id": {
+          "name": "plan_version_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "supersedes_id": {
+          "name": "supersedes_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_email": {
+          "name": "created_by_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_codex_decisions_scope": {
+          "name": "idx_codex_decisions_scope",
+          "columns": [
+            {
+              "expression": "scope_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scope_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "decided_on",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "codex_decisions_plan_version_id_media_plan_versions_id_fk": {
+          "name": "codex_decisions_plan_version_id_media_plan_versions_id_fk",
+          "tableFrom": "codex_decisions",
+          "tableTo": "media_plan_versions",
+          "columnsFrom": [
+            "plan_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "codex_decisions_supersedes_id_fkey": {
+          "name": "codex_decisions_supersedes_id_fkey",
+          "tableFrom": "codex_decisions",
+          "tableTo": "codex_decisions",
+          "columnsFrom": [
+            "supersedes_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "codex_decisions_supersedes_unique": {
+          "name": "codex_decisions_supersedes_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "supersedes_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "codex_decisions_scope_check": {
+          "name": "codex_decisions_scope_check",
+          "value": "(\"codex_decisions\".\"scope_kind\" = 'client' AND \"codex_decisions\".\"scope_ref\" ~ '^[1-9][0-9]{0,18}$') OR (\"codex_decisions\".\"scope_kind\" = 'mba' AND \"codex_decisions\".\"scope_ref\" = lower(\"codex_decisions\".\"scope_ref\") AND length(\"codex_decisions\".\"scope_ref\") BETWEEN 1 AND 64)"
+        },
+        "codex_decisions_question_check": {
+          "name": "codex_decisions_question_check",
+          "value": "length(btrim(\"codex_decisions\".\"question\")) BETWEEN 1 AND 500"
+        },
+        "codex_decisions_choice_check": {
+          "name": "codex_decisions_choice_check",
+          "value": "length(btrim(\"codex_decisions\".\"choice\")) BETWEEN 1 AND 500"
+        },
+        "codex_decisions_rationale_check": {
+          "name": "codex_decisions_rationale_check",
+          "value": "\"codex_decisions\".\"rationale\" IS NULL OR length(\"codex_decisions\".\"rationale\") <= 4000"
+        },
+        "codex_decisions_options_check": {
+          "name": "codex_decisions_options_check",
+          "value": "jsonb_typeof(\"codex_decisions\".\"options\") = 'array' AND jsonb_array_length(\"codex_decisions\".\"options\") <= 10"
+        },
+        "codex_decisions_not_self": {
+          "name": "codex_decisions_not_self",
+          "value": "\"codex_decisions\".\"supersedes_id\" IS NULL OR \"codex_decisions\".\"supersedes_id\" <> \"codex_decisions\".\"id\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.codex_note_comments": {
+      "name": "codex_note_comments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "codex_note_comments_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "note_id": {
+          "name": "note_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_email": {
+          "name": "author_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_name": {
+          "name": "author_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mentions": {
+          "name": "mentions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_codex_note_comments_note": {
+          "name": "idx_codex_note_comments_note",
+          "columns": [
+            {
+              "expression": "note_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "codex_note_comments_note_id_codex_notes_id_fk": {
+          "name": "codex_note_comments_note_id_codex_notes_id_fk",
+          "tableFrom": "codex_note_comments",
+          "tableTo": "codex_notes",
+          "columnsFrom": [
+            "note_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "codex_note_comments_body_check": {
+          "name": "codex_note_comments_body_check",
+          "value": "length(btrim(\"codex_note_comments\".\"body\")) BETWEEN 1 AND 10000"
+        },
+        "codex_note_comments_mentions_check": {
+          "name": "codex_note_comments_mentions_check",
+          "value": "jsonb_typeof(\"codex_note_comments\".\"mentions\") = 'array'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.codex_note_versions": {
+      "name": "codex_note_versions",
+      "schema": "",
+      "columns": {
+        "note_id": {
+          "name": "note_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "saved_by_email": {
+          "name": "saved_by_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "saved_at": {
+          "name": "saved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "codex_note_versions_note_id_codex_notes_id_fk": {
+          "name": "codex_note_versions_note_id_codex_notes_id_fk",
+          "tableFrom": "codex_note_versions",
+          "tableTo": "codex_notes",
+          "columnsFrom": [
+            "note_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "codex_note_versions_pkey": {
+          "name": "codex_note_versions_pkey",
+          "columns": [
+            "note_id",
+            "version"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "codex_note_versions_version_check": {
+          "name": "codex_note_versions_version_check",
+          "value": "\"codex_note_versions\".\"version\" >= 1"
+        },
+        "codex_note_versions_title_check": {
+          "name": "codex_note_versions_title_check",
+          "value": "length(btrim(\"codex_note_versions\".\"title\")) BETWEEN 1 AND 200"
+        },
+        "codex_note_versions_body_check": {
+          "name": "codex_note_versions_body_check",
+          "value": "length(\"codex_note_versions\".\"body\") <= 100000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.codex_notes": {
+      "name": "codex_notes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "codex_notes_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "scope_kind": {
+          "name": "scope_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_ref": {
+          "name": "scope_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_email": {
+          "name": "owner_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_version": {
+          "name": "current_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "lock_email": {
+          "name": "lock_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lock_until": {
+          "name": "lock_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "idx_codex_notes_scope": {
+          "name": "idx_codex_notes_scope",
+          "columns": [
+            {
+              "expression": "scope_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scope_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "codex_notes_scope_check": {
+          "name": "codex_notes_scope_check",
+          "value": "(\"codex_notes\".\"scope_kind\" = 'client' AND \"codex_notes\".\"scope_ref\" ~ '^[1-9][0-9]{0,18}$') OR (\"codex_notes\".\"scope_kind\" = 'mba' AND \"codex_notes\".\"scope_ref\" = lower(\"codex_notes\".\"scope_ref\") AND length(\"codex_notes\".\"scope_ref\") BETWEEN 1 AND 64)"
+        },
+        "codex_notes_title_check": {
+          "name": "codex_notes_title_check",
+          "value": "length(btrim(\"codex_notes\".\"title\")) BETWEEN 1 AND 200"
+        },
+        "codex_notes_version_check": {
+          "name": "codex_notes_version_check",
+          "value": "\"codex_notes\".\"current_version\" >= 1"
+        },
+        "codex_notes_lock_check": {
+          "name": "codex_notes_lock_check",
+          "value": "(\"codex_notes\".\"lock_email\" IS NULL) = (\"codex_notes\".\"lock_until\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.codex_thread_followers": {
+      "name": "codex_thread_followers",
+      "schema": "",
+      "columns": {
+        "scope_kind": {
+          "name": "scope_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_ref": {
+          "name": "scope_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "codex_thread_followers_pkey": {
+          "name": "codex_thread_followers_pkey",
+          "columns": [
+            "scope_kind",
+            "scope_ref",
+            "email"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "codex_thread_followers_scope_check": {
+          "name": "codex_thread_followers_scope_check",
+          "value": "\"codex_thread_followers\".\"scope_kind\" IN ('client', 'mba')"
+        },
+        "codex_thread_followers_email_check": {
+          "name": "codex_thread_followers_email_check",
+          "value": "\"codex_thread_followers\".\"email\" = lower(\"codex_thread_followers\".\"email\") AND length(\"codex_thread_followers\".\"email\") BETWEEN 3 AND 320"
+        },
+        "codex_thread_followers_reason_check": {
+          "name": "codex_thread_followers_reason_check",
+          "value": "\"codex_thread_followers\".\"reason\" IN ('manual', 'posted', 'mentioned', 'unfollowed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.codex_thread_messages": {
+      "name": "codex_thread_messages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "codex_thread_messages_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "scope_kind": {
+          "name": "scope_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_ref": {
+          "name": "scope_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mentions": {
+          "name": "mentions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "author_email": {
+          "name": "author_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_name": {
+          "name": "author_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "edited_at": {
+          "name": "edited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "idx_codex_thread_messages_scope": {
+          "name": "idx_codex_thread_messages_scope",
+          "columns": [
+            {
+              "expression": "scope_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scope_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "codex_thread_messages_scope_check": {
+          "name": "codex_thread_messages_scope_check",
+          "value": "(\"codex_thread_messages\".\"scope_kind\" = 'client' AND \"codex_thread_messages\".\"scope_ref\" ~ '^[1-9][0-9]{0,18}$') OR (\"codex_thread_messages\".\"scope_kind\" = 'mba' AND \"codex_thread_messages\".\"scope_ref\" = lower(\"codex_thread_messages\".\"scope_ref\") AND length(\"codex_thread_messages\".\"scope_ref\") BETWEEN 1 AND 64)"
+        },
+        "codex_thread_messages_body_check": {
+          "name": "codex_thread_messages_body_check",
+          "value": "length(btrim(\"codex_thread_messages\".\"body\")) BETWEEN 1 AND 10000"
+        },
+        "codex_thread_messages_mentions_check": {
+          "name": "codex_thread_messages_mentions_check",
+          "value": "jsonb_typeof(\"codex_thread_messages\".\"mentions\") = 'array'"
         }
       },
       "isRLSEnabled": false

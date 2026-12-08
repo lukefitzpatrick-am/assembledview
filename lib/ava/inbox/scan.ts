@@ -1,0 +1,81 @@
+/**
+ * Q88/Q103: one refresh of the person's suggestions, on their own visit (the
+ * first of the day, or Refresh). Their own delegated token, read only. New
+ * messages only (already-suggested ones are skipped), one extraction call,
+ * then only the suggestions are stored. A source the person hasn't allowed
+ * yet is skipped and named, so the page can offer Connect.
+ */
+import "server-only"
+
+import { getGraphAccessToken } from "@/lib/codex/m365Token"
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { getCachedClients } from "@/lib/finance/xanoReferenceCache"
+import { M365_FEATURE_SCOPES, type M365Feature } from "@/lib/m365/delegatedAuth"
+import { createFetchGraphTransport } from "@/lib/m365/graphTransport"
+import { pickClient } from "@/lib/ava/tools/proposeCodexTask"
+
+import type { InboxSource } from "./extract"
+import { extractSuggestions } from "./extract.server"
+import { readRecentChats, readRecentMail, readUpcomingCalendar } from "./graphRead"
+import { addWorkingDays } from "./myList"
+import { expireSuggestions, knownRefs, recordScan, saveSuggestions } from "./repo"
+
+/** Sources that need a Microsoft permission the person hasn't given yet, by Connect feature. */
+export type ScanResult = { added: number; needs: M365Feature[]; failed: string[] }
+
+const MAX_SOURCES = 120
+
+export async function runInboxScan(request: Request, ownerEmail: string, now = new Date()): Promise<ScanResult> {
+  const today = getMelbourneTodayISO(now)
+  // Melbourne midnight, near enough (the hour of daylight saving doesn't matter for "the last 3 working days").
+  const since = new Date(`${addWorkingDays(today, -3)}T00:00:00+10:00`).toISOString()
+  const calendarEnd = new Date(`${addWorkingDays(today, 5)}T23:59:59+10:00`).toISOString()
+  const calendarStart = new Date(`${today}T00:00:00+10:00`).toISOString()
+  const transport = createFetchGraphTransport()
+  const needs: M365Feature[] = []
+  const failed: string[] = []
+  let readSomething = false
+
+  const read = async (feature: M365Feature, name: string, fn: (token: string) => Promise<InboxSource[]>) => {
+    const token = await getGraphAccessToken(request, [M365_FEATURE_SCOPES[feature]])
+    if (!token.ok) {
+      if (token.reason !== "not_configured" && token.reason !== "not_signed_in") needs.push(feature)
+      return []
+    }
+    if (token.ownerEmail.toLowerCase() !== ownerEmail) return []
+    try {
+      const out = await fn(token.accessToken)
+      readSomething = true
+      return out
+    } catch {
+      failed.push(name)
+      return []
+    }
+  }
+
+  const [mail, chats, calendar] = await Promise.all([
+    read("mail_drafts", "mail", (t) => readRecentMail(transport, t, since)),
+    read("teams", "Teams", (t) => readRecentChats(transport, t, since)),
+    read("calendar", "calendar", (t) => readUpcomingCalendar(transport, t, calendarStart, calendarEnd)),
+  ])
+  const known = await knownRefs(ownerEmail)
+  // Each kind gets its share, so a busy inbox never pushes the calendar out.
+  const isNew = (s: InboxSource) => !known.has(`${s.kind}:${s.ref.slice(0, 512)}`)
+  const fresh = [mail, chats, calendar].flatMap((kind) => kind.filter(isNew).slice(0, MAX_SOURCES / 3))
+
+  let added = 0
+  try {
+    const found = await extractSuggestions(fresh)
+    const clients = found.some((s) => s.clientName) ? await getCachedClients() : []
+    added = await saveSuggestions(
+      ownerEmail,
+      found.map((s) => ({ ...s, clientId: s.clientName ? (pickClient(clients, s.clientName, null)?.id ?? null) : null })),
+    )
+  } catch (error) {
+    console.error("[AVA] inbox scan extraction failed", error instanceof Error ? error.name : "error")
+    failed.push("reading")
+  }
+  await expireSuggestions(ownerEmail)
+  await recordScan(ownerEmail, failed.length ? `failed: ${failed.join(", ")}` : null, readSomething)
+  return { added, needs, failed }
+}

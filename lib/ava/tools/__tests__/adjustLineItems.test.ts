@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { adjustLineItemsTool } from "../adjustLineItems.js"
+
+process.env.APP_SIGNING_SECRET ??= "x".repeat(40)
 import type { AvaToolContext } from "../types.js"
 
 function ctx(overrides: Partial<AvaToolContext> = {}): AvaToolContext {
@@ -61,7 +63,9 @@ test("adjust_line_items preview without confirm does not capture", async () => {
 })
 
 test("adjust_line_items confirm captures adjusted items", async () => {
-  const c = ctx({ currentLineItems: { ooh: items } })
+  const shown = ctx({ currentLineItems: { ooh: items } })
+  await adjustLineItemsTool.execute({ channel: "ooh", ops: [{ type: "setField", field: "market", value: "National" }] }, shown)
+  const c = ctx({ currentLineItems: { ooh: items }, previewTokens: shown.capturedPreviewTokens })
   const ok = await adjustLineItemsTool.execute(
     {
       channel: "ooh",
@@ -108,4 +112,31 @@ test("adjust_line_items requires currentLineItems", async () => {
   )
   assert.equal(denied.isError, true)
   assert.match(denied.content, /No current line items/)
+})
+
+test("L10: the apply needs the preview's token from an earlier run, for the same ops", async () => {
+  const input = { channel: "ooh", ops: [{ type: "setField", field: "market", value: "National" }] }
+  const run1 = ctx({ currentLineItems: { ooh: items } })
+  await adjustLineItemsTool.execute({ ...input, confirm: false }, run1)
+  const token = run1.capturedPreviewTokens?.lines
+  assert.ok(token)
+  // Same run: the token is not in the request yet.
+  const same = await adjustLineItemsTool.execute({ ...input, confirm: true }, run1)
+  assert.equal(same.isError, true)
+  assert.equal(run1.capturedLineItemsLoad, null)
+  // No preview at all.
+  const none = await adjustLineItemsTool.execute({ ...input, confirm: true }, ctx({ currentLineItems: { ooh: items } }))
+  assert.equal(none.isError, true)
+  // Other ops than the ones shown.
+  const other = ctx({ currentLineItems: { ooh: items }, previewTokens: { lines: token } })
+  const changed = await adjustLineItemsTool.execute({ ...input, ops: [{ type: "setField", field: "market", value: "Perth" }], confirm: true }, other)
+  assert.equal(changed.isError, true)
+  // The next message, same ops (key order does not matter).
+  const run2 = ctx({ currentLineItems: { ooh: items }, previewTokens: { lines: token } })
+  const later = await adjustLineItemsTool.execute({ confirm: true, ops: [{ value: "National", field: "market", type: "setField" }], channel: "ooh" }, run2)
+  assert.equal(later.isError, false)
+  assert.ok(run2.capturedLineItemsLoad)
+  // Another person's token.
+  const theirs = ctx({ userSub: "u2", currentLineItems: { ooh: items }, previewTokens: { lines: token } })
+  assert.equal((await adjustLineItemsTool.execute({ ...input, confirm: true }, theirs)).isError, true)
 })

@@ -1,3 +1,4 @@
+import { issuePreview } from "./previewToken"
 import type AvaTool from "./types"
 import { lookupIngestStage, patchIngestStageReview } from "@/lib/mediaplans/ingest/ingestStageStore.server"
 import {
@@ -154,6 +155,7 @@ export const getPendingIngestReviewTool: AvaTool = {
       content = lines.join("\n")
     }
 
+    issuePreview(context, "ingest", stageId)
     return {
       content,
       isError: false,

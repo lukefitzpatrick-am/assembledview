@@ -212,7 +212,8 @@ describe("server publish intent + twin-page 422 wiring", () => {
       ["edit", editSrc],
     ] as const) {
       // S3 batch 6: the 422 is handled by the shared handlePlanSaveRefusal (savePlanResponse.ts).
-      assert.match(src, /handlePlanSaveRefusal\(saveResult, /, `${label} must handle MISSING_BURST_DATES`)
+      // C-318: create's showCreateSaveRefusal wraps it (its dry run uses it too).
+      assert.match(src, /(?:handlePlanSaveRefusal\(saveResult, |showCreateSaveRefusal\(saveResult\))/, `${label} must handle MISSING_BURST_DATES`)
       assert.match(src, /setMissingBurstDateLineIds/, `${label} must mark Issues panel rows`)
       // B52: the fold is buildPlanBuilderIssues (behaviour in app/mediaplans/_form/__tests__/builderIssues).
       assert.match(src, /buildPlanBuilderIssues\(/, `${label} must build builderIssues in the shared form`)

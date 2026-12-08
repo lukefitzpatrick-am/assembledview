@@ -44,8 +44,16 @@ import { queryFinanceSummaryTool } from "./queryFinanceSummary";
 import { queryXeroStatusTool } from "./queryXeroStatus";
 import { runScenarioTool } from "./runScenario";
 import { previewBillingRevisionTool } from "./previewBillingRevision";
-import { applyBillingRevisionTool } from "./applyBillingRevision";
 import { queryTrueUpTool } from "./queryTrueUp";
+import { getPacingAttentionTool } from "./getPacingAttention";
+import { getMyDataQualityItemsTool } from "./getMyDataQualityItems";
+import { getMonthEndStatusTool } from "./getMonthEndStatus";
+import { getMyPrioritiesTool } from "./getMyPriorities";
+import { proposeCodexTaskTool } from "./proposeCodexTask";
+import { proposeMailDraftTool } from "./proposeMailDraft";
+import { draftPlanOutlineTool } from "./draftPlanOutline";
+import { proposePlanEditsTool } from "./proposePlanEdits";
+import { getMySuggestionsTool } from "./getMySuggestions";
 import { queryDataTool } from "./queryData";
 import { searchClientFilesTool } from "./searchClientFiles";
 import { getClientCodexContextTool } from "./getClientCodexContext";
@@ -86,11 +94,19 @@ const AVA_TOOLS: AvaTool[] = [
   queryXeroStatusTool,
   runScenarioTool,
   previewBillingRevisionTool,
-  applyBillingRevisionTool,
   queryTrueUpTool,
   queryDataTool,
   searchClientFilesTool,
   getClientCodexContextTool,
+  getPacingAttentionTool,
+  getMyDataQualityItemsTool,
+  getMonthEndStatusTool,
+  getMyPrioritiesTool,
+  proposeCodexTaskTool,
+  proposeMailDraftTool,
+  draftPlanOutlineTool,
+  proposePlanEditsTool,
+  getMySuggestionsTool,
 ];
 
 const registeredNames = AVA_TOOLS.map((t) => t.definition.name);

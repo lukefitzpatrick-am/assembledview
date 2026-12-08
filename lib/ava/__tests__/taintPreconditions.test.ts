@@ -37,11 +37,7 @@ describe("capture tools wait for a server-side taint record (C-195)", () => {
     }
   })
 
-  it("the server record flag is only true with a server record module", () => {
-    if (!AVA_SERVER_TAINT_RECORD) {
-      assert.equal(existsSync(SERVER_RECORD_MODULE), false, "taintRecord.ts exists: wire it and flip AVA_SERVER_TAINT_RECORD")
-      return
-    }
-    assert.equal(existsSync(SERVER_RECORD_MODULE), true, "AVA_SERVER_TAINT_RECORD is true but lib/ava/taintRecord.ts does not exist")
+  it("the server record module exists (4.1), so the flag can follow once it is live", () => {
+    assert.equal(existsSync(SERVER_RECORD_MODULE), true, "lib/ava/taintRecord.ts is missing")
   })
 })

@@ -5,13 +5,14 @@ import {
   CAMPAIGN_READ_GENERATE_TOOLS,
 } from "@/lib/campaign-read/generateTools"
 import { isTasksPath } from "@/lib/ava/conversationScope"
+import { hasSigningKey } from "@/lib/security/signingSecret"
+
 import {
   TASKS_TOOL_ALLOWLIST,
   avaToolTag,
   isCaptureTool,
   isReadTool,
-  type AvaToolTagLookup,
-} from "./toolAccess"
+  type AvaToolTagLookup, isProposalOnlyTool } from "./toolAccess"
 
 const MEDIA_PLAN_CREATE = /^\/mediaplans\/create\/?$/
 const MEDIA_PLAN_EDIT = /^\/mediaplans\/mba\/[^/]+\/edit\/?$/
@@ -22,7 +23,7 @@ const MBA_DETAIL = /^\/mediaplans\/mba\/[^/]+\/?$/
  * lib/features/server (lib/ava/tools/toolFlags.ts) and passes them in. With
  * none passed (tests, pure callers) the env value is the fallback.
  */
-export type AvaToolFlags = { billingRevisions: boolean; trueUp: boolean; dataQuery?: boolean; sharepoint?: boolean; codexMemory?: boolean }
+export type AvaToolFlags = { billingRevisions: boolean; trueUp: boolean; dataQuery?: boolean; sharepoint?: boolean; helpers?: boolean; taskProposals?: boolean; mailDrafts?: boolean; planDrafts?: boolean; planEdits?: boolean; inboxScan?: boolean; taintRecord?: boolean; codexMemory?: boolean }
 
 function envToolFlags(): AvaToolFlags {
   return {
@@ -31,11 +32,19 @@ function envToolFlags(): AvaToolFlags {
     dataQuery: featureEnvValue("ava_data_query"),
     sharepoint: featureEnvValue("ava_sharepoint"),
     codexMemory: false,
+    helpers: featureEnvValue("ava_helpers"),
+    taskProposals: featureEnvValue("ava_task_proposals"),
+    mailDrafts: featureEnvValue("ava_mail_drafts"),
+    planDrafts: featureEnvValue("ava_plan_drafts"),
+    planEdits: featureEnvValue("ava_plan_edits"),
+    inboxScan: featureEnvValue("ava_inbox_scan"),
+    taintRecord: featureEnvValue("ava_taint_record") && hasSigningKey("ava-taint"),
   }
 }
 
 /** Billing revision tools: billing_revisions on, and only on /finance/* or the MBA detail page. */
-export const BILLING_REVISION_TOOLS = new Set(["preview_billing_revision", "apply_billing_revision"])
+// AVA previews only (Luke, 30 Nov, R5 option C): people apply in Change billing timing.
+export const BILLING_REVISION_TOOLS = new Set(["preview_billing_revision"])
 
 function billingRevisionToolsOk(pathname: string | undefined, on: boolean): boolean {
   if (!on || !pathname) return false
@@ -58,6 +67,26 @@ const SHAREPOINT_TOOLS = new Set(["search_client_files"])
 
 /** get_client_codex_context: codex_ava_memory on (no env fallback). Not on /tasks (not on its allowlist). */
 const CODEX_MEMORY_TOOLS = new Set(["get_client_codex_context"])
+/** AVA phase 1 decision helpers: ava_helpers on. Not on /tasks (not on its allowlist). */
+export const HELPER_TOOLS = new Set(["get_pacing_attention", "get_my_data_quality_items", "get_month_end_status", "get_my_priorities"])
+
+/** propose_codex_task: ava_task_proposals on. A write tag: never tainted, never on an unknown route or /tasks. */
+const TASK_PROPOSAL_TOOLS = new Set(["propose_codex_task"])
+
+/** propose_mail_draft: ava_mail_drafts on (R8). A write tag, like task proposals. */
+const MAIL_DRAFT_TOOLS = new Set(["propose_mail_draft"])
+
+/** draft_plan_outline: ava_plan_drafts on, and only on the create page (R7, Luke's pick 51). */
+const PLAN_DRAFT_TOOLS = new Set(["draft_plan_outline"])
+
+/** propose_plan_edits: ava_plan_edits on, and only on the create and edit pages (Q85-86). */
+const PLAN_EDIT_TOOLS = new Set(["propose_plan_edits"])
+
+/**
+ * get_my_suggestions: ava_inbox_scan on, and the server taint record trusted (switch ava_taint_record on and the
+ * ava-taint signing key set: Q108, Q162, C-195). A capture tool, so /tasks only. Taint record off: no reader.
+ */
+const INBOX_SCAN_TOOLS = new Set(["get_my_suggestions"])
 
 /** Pathname from PageContext.route — string or `{ pathname }`. Empty/absent → undefined. */
 export function pageContextRoutePathname(
@@ -129,7 +158,7 @@ export function avaWebSearchAllowed(
  * `run_scenario` is offered only on `/pacing/*` and `/dashboard/*`.
  * Billing revision tools (BILLING_REVISIONS) and query_true_up (TRUE_UP) are offered only on
  * `/finance/*` and the MBA detail page (never create or edit). query_data needs
- * ava_data_query on; search_client_files needs ava_sharepoint on;
+ * ava_data_query on; search_client_files needs ava_sharepoint on; HELPER_TOOLS need ava_helpers on;
  * get_client_codex_context needs codex_ava_memory on.
  * `/tasks/*` is an allowlist (TASKS_TOOL_ALLOWLIST plus capture tools); any
  * tool not on it is not offered there (F14, fail closed). Capture tools are
@@ -151,7 +180,13 @@ export function avaToolDefinitionsForPage<T extends { name: string }>(
       (trueUpOk || !TRUE_UP_TOOLS.has(t.name)) &&
       (flags.dataQuery === true || !DATA_QUERY_TOOLS.has(t.name)) &&
       (flags.sharepoint === true || !SHAREPOINT_TOOLS.has(t.name)) &&
-      (flags.codexMemory === true || !CODEX_MEMORY_TOOLS.has(t.name)),
+      (flags.codexMemory === true || !CODEX_MEMORY_TOOLS.has(t.name)) &&
+      (flags.helpers === true || !HELPER_TOOLS.has(t.name)) &&
+      (flags.taskProposals === true || !TASK_PROPOSAL_TOOLS.has(t.name)) &&
+      (flags.mailDrafts === true || !MAIL_DRAFT_TOOLS.has(t.name)) &&
+      ((flags.planDrafts === true && Boolean(pathname && MEDIA_PLAN_CREATE.test(pathname))) || !PLAN_DRAFT_TOOLS.has(t.name)) &&
+      ((flags.inboxScan === true && flags.taintRecord === true) || !INBOX_SCAN_TOOLS.has(t.name)) &&
+      ((flags.planEdits === true && Boolean(pathname && (MEDIA_PLAN_CREATE.test(pathname) || MEDIA_PLAN_EDIT.test(pathname)))) || !PLAN_EDIT_TOOLS.has(t.name)),
   )
   const tagOf = scope.tagOf ?? avaToolTag
   let out = offerForSurface(offered, pageContext)
@@ -161,8 +196,11 @@ export function avaToolDefinitionsForPage<T extends { name: string }>(
   } else {
     out = out.filter((t) => !tagOf(t.name)?.capture)
   }
-  if (scope.tainted || scope.routeUnknown) {
+  if (scope.routeUnknown) {
     out = out.filter((t) => isReadTool(t.name, tagOf))
+  } else if (scope.tainted) {
+    // Q82: a proposal-only tool stays; its card shows everything and the person's press is the confirm.
+    out = out.filter((t) => isReadTool(t.name, tagOf) || isProposalOnlyTool(t.name, tagOf))
   }
   return out
 }

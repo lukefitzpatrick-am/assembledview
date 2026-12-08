@@ -8,12 +8,15 @@ type ChatAssistantTurnProps = {
   markdown: string
   questionsSlot?: ReactNode
   filesSlot?: ReactNode
+  /** An AVA proposal card (R4), after the turn's text. */
+  actionSlot?: ReactNode
 }
 
 export function ChatAssistantTurn({
   markdown,
   questionsSlot,
   filesSlot,
+  actionSlot,
 }: ChatAssistantTurnProps) {
   const blocks = composeAssistantTurn({
     markdown,
@@ -43,6 +46,7 @@ export function ChatAssistantTurn({
           </div>
         )
       })}
+      {actionSlot}
     </div>
   )
 }

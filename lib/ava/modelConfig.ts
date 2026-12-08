@@ -245,7 +245,7 @@ export async function completeClaudeMessage(
   client: Anthropic,
   profile: AvaJobProfile,
   params: ClaudeCallParams,
-  options?: { signal?: AbortSignal },
+  options?: { signal?: AbortSignal; onText?: (delta: string) => void },
 ): Promise<Anthropic.Message> {
   const spec = paramsForJob(profile)
   const { thinking: _dropped, ...rest } = params
@@ -257,9 +257,16 @@ export async function completeClaudeMessage(
   }
   const requestOptions = options?.signal ? { signal: options.signal } : undefined
   const started = Date.now()
-  const message = claudeCallStreams(profile, spec.max_tokens)
-    ? await client.messages.stream(body, requestOptions).finalMessage()
-    : await client.messages.create(body, requestOptions)
+  const onText = options?.onText
+  // A text listener streams the call even on the chat profile (R10 live text).
+  let message: Anthropic.Message
+  if (onText || claudeCallStreams(profile, spec.max_tokens)) {
+    const stream = client.messages.stream(body, requestOptions)
+    if (onText) stream.on("text", (delta) => onText(delta))
+    message = await stream.finalMessage()
+  } else {
+    message = await client.messages.create(body, requestOptions)
+  }
   console.log("[ava] claude", {
     profile: spec.logProfile,
     model: spec.model,

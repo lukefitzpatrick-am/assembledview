@@ -71,7 +71,52 @@ export type AvaToolContext = {
     radio?: Record<string, unknown>[];
     ooh?: Record<string, unknown>[];
   } | null;
+  /** The person's latest message this turn (the "ask" an action records). */
+  lastUserMessage?: string | null;
+  /** Side-channel: one AVA action proposal for the chat card (never model-facing). */
+  capturedActionProposal?: AvaActionProposal | null;
+  /** Side-channel: R7 plan outline for the chat card (create page; never model-facing). */
+  capturedPlanOutline?: AvaPlanOutline | null;
+  /** Q85: the plan's digital lines as the page sent them (bridge getPlanLines; never trusted beyond their shape). */
+  planLines?: import("../lineItems/planEditOps").PlanEditLine[] | null;
+  /** Side-channel: Q85 edit card; the person's Apply press changes the form (never model-facing). */
+  capturedPlanEdits?: AvaPlanEdits | null;
+  /** Preview tokens the widget sent back from the previous turn (previewToken.ts); an apply needs one. */
+  previewTokens?: Partial<Record<import("./previewToken").AvaPreviewKind, string>>;
+  /** Side-channel: preview tokens issued this run, for the next request (never model-facing). */
+  capturedPreviewTokens?: Partial<Record<import("./previewToken").AvaPreviewKind, string>>;
 };
+
+/** R7: the outline card. The person's Fill form press sets the create form; nothing is saved. */
+export type AvaPlanOutline = import("../planOutline").PlanOutline & { clientId: number };
+
+/** Q85: the edit card. Apply refuses after 30 minutes or when a channel's lines changed (fingerprints). */
+export type AvaPlanEdits = {
+  createdAt: number;
+  fingerprints: Record<string, string>;
+  changes: import("../lineItems/planEditOps").PlanEditChange[];
+  refusals: string[];
+};
+
+/** An AVA proposal the person confirms in the chat card (R4). The token is signed by the app. */
+export type AvaActionProposal =
+  | {
+      action: "codex_task_create";
+      summary: { title: string; clientName: string; mbaNumber: string | null; dueOn: string | null; assigneeEmail: string };
+      token: string;
+    }
+  | {
+      /** R8: an Outlook draft; the person sends it from Outlook. */
+      action: "m365_mail_draft";
+      summary: { to: string[]; cc: string[]; subject: string; preview: string };
+      token: string;
+    }
+  | {
+      /** Q82: a client brain; the card shows the full text, even in a chat a brain read locked. */
+      action: "client_brain_save";
+      summary: { clientName: string; brain: string; links: Record<string, string>; replaces?: string[] };
+      token: string;
+    };
 
 export type AvaToolResult = {
   content: string;

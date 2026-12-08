@@ -30,6 +30,11 @@ export type AvaToolTag = {
   capture?: true
   /** Returns free text staff or clients wrote: taints the conversation like capture, offered as before (C-372). */
   taints?: true
+  /**
+   * A write tool that only proposes: it writes nothing, and its card shows the person everything it
+   * would write and is the confirm. Still offered in a tainted chat (Q82). Never on /tasks or an unknown route.
+   */
+  proposalOnly?: true
 }
 
 export type AvaToolTagLookup = (name: string) => AvaToolTag | undefined
@@ -62,8 +67,12 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   load_skill: { access: "read" },
   // Builds a deck and persists commentary into campaign_insights.
   generate_performance_report: { access: "write" },
-  get_client_brain: { access: "read" },
-  save_client_brain: { access: "write" },
+  // Brain notes are free text staff and clients wrote (security M3, Luke Q72): reading them locks saving
+  // and editing for the rest of the chat, save_client_brain included. Q82 may exempt a brain save made
+  // through a card the person presses; until then the brain skill's read-then-save flow is blocked.
+  get_client_brain: { access: "read", taints: true },
+  // Q82: proposes only; the full-text card and the person's Save press write it, even after a brain read.
+  save_client_brain: { access: "write", proposalOnly: true },
   get_client_insights: { access: "read" },
   get_campaign_insights: { access: "read" },
   query_campaign_lines: { access: "read" },
@@ -72,15 +81,27 @@ export const AVA_TOOL_TAGS: Record<AvaToolName, AvaToolTag> = {
   query_finance_summary: { access: "read" },
   query_xero_status: { access: "read" },
   run_scenario: { access: "read" },
-  // Issues the token apply_billing_revision needs: a write-flow step.
+  // Preview only (R5 C): never writes, kept out of tainted chats with the finance write tools.
   preview_billing_revision: { access: "write" },
-  apply_billing_revision: { access: "write" },
   query_true_up: { access: "read" },
   // Free text (notes, names, client briefs): reading it drops write tools for the rest of the chat (C-372).
   query_data: { access: "read", taints: true },
   search_client_files: { access: "read", taints: true },
   // Codex notes can hold pasted client email (P4-D3).
   get_client_codex_context: { access: "read", taints: true },
+  get_pacing_attention: { access: "read" },
+  get_my_data_quality_items: { access: "read" },
+  get_month_end_status: { access: "read" },
+  get_my_priorities: { access: "read" },
+  // Writes nothing itself, but leads to a write once confirmed: tagged write so taint and /tasks drop it.
+  propose_codex_task: { access: "write" },
+  propose_mail_draft: { access: "write" },
+  // Saves nothing; its card fills the create form on the person's press (R7).
+  draft_plan_outline: { access: "write" },
+  // Changes nothing; its card edits the form's lines on the person's Apply press (Q85).
+  propose_plan_edits: { access: "write" },
+  // Q108: the person's own mail, Teams and calendar suggestions: captured text, so /tasks only and it taints.
+  get_my_suggestions: { access: "read", capture: true },
 }
 
 /** The registry's tags. Unknown names return undefined (treated as write). */
@@ -97,6 +118,12 @@ export function isReadTool(name: string, tagOf: AvaToolTagLookup = avaToolTag): 
 export function taintsConversation(name: string, tagOf: AvaToolTagLookup = avaToolTag): boolean {
   const tag = tagOf(name)
   return tag?.access === "read" && (tag.capture === true || tag.taints === true)
+}
+
+/** A write tool that only proposes through a card (Q82): offered in a tainted chat. */
+export function isProposalOnlyTool(name: string, tagOf: AvaToolTagLookup = avaToolTag): boolean {
+  const tag = tagOf(name)
+  return tag?.access === "write" && tag.proposalOnly === true && !tag.capture && !tag.taints
 }
 
 /** Capture tools must also be read tools; a capture tag on a write tool is ignored (never offered). */

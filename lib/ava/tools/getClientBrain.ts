@@ -119,4 +119,4 @@ export const getClientBrainTool: AvaTool = {
 }
 
 // Re-export helper for save tool / tests
-export { extractLinks, resolveClientRow }
+export { resolveClientRow }

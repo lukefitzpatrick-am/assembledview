@@ -1,4 +1,6 @@
 import type { PageContext } from "@/lib/ava/types"
+import type { AvaPlanEdits, AvaPlanOutline } from "@/lib/ava/tools/types"
+import type { PlanEditLine } from "@/lib/ava/lineItems/planEditOps"
 
 type AssistantActionHandlers = {
   /**
@@ -53,6 +55,12 @@ type AssistantActionHandlers = {
   getLineItems?: (payload: {
     channel: "radio" | "ooh"
   }) => Promise<{ items: Record<string, unknown>[] }> | { items: Record<string, unknown>[] }
+  /** R7: Fill form on AVA's outline card (create page only). Saves nothing. */
+  applyPlanOutline?: (outline: AvaPlanOutline) => Promise<string> | string
+  /** Q85: the plan's digital lines, compact, for propose_plan_edits (create and edit pages). */
+  getPlanLines?: () => PlanEditLine[]
+  /** Q85: Apply on Ava's edit card. Changes the form's lines; saves nothing. */
+  applyPlanEdits?: (edits: AvaPlanEdits) => Promise<string> | string
 }
 
 export type AssistantContext = {
@@ -137,4 +145,19 @@ export function subscribeAvaChatOpen(
   }
   window.addEventListener(OPEN_CHAT_EVENT, listener)
   return () => window.removeEventListener(OPEN_CHAT_EVENT, listener)
+}
+
+const TOGGLE_PANEL_EVENT = "ava:toggle-panel"
+
+/** `ava_panel`: the header's Ask Ava button opens or closes the docked panel. */
+export function toggleAvaPanel() {
+  if (typeof window === "undefined") return
+  for (const close of [...avaHostWindowClosers]) close()
+  window.dispatchEvent(new Event(TOGGLE_PANEL_EVENT))
+}
+
+export function subscribeAvaPanelToggle(handler: () => void): () => void {
+  if (typeof window === "undefined") return () => {}
+  window.addEventListener(TOGGLE_PANEL_EVENT, handler)
+  return () => window.removeEventListener(TOGGLE_PANEL_EVENT, handler)
 }

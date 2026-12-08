@@ -166,3 +166,29 @@ test("a write call before the capture call in the same response still runs (tain
   assert.deepEqual(executed, [WRITE, CAPTURE])
   assert.deepEqual(offered(seen[1]), [CAPTURE])
 })
+
+test("live steps and Stop: each tool start is reported, and Stop runs no further tool", { skip }, async () => {
+  const { runAvaAgent } = await import("../agentLoop.js")
+  executed.length = 0
+  const stop = new AbortController()
+  const started: string[] = []
+  const { client, seen } = scriptedClient([[toolUse("w1", WRITE), toolUse("w2", WRITE)], "end"])
+  await assert.rejects(
+    runAvaAgent({
+      systemPrompt: "Ava",
+      messages: [{ role: "user", content: "go" }],
+      context: context(),
+      client,
+      signal: stop.signal,
+      onToolStart: (name) => {
+        started.push(name)
+        stop.abort() // Stop pressed while the first tool runs
+      },
+      toolCatalog: { definitions: Object.values(tools).map((t) => t.definition), getTool: (n) => tools[n], tagOf },
+    }),
+  )
+  // The running tool finishes; the second never starts and no further Claude call is made.
+  assert.deepEqual(started, [WRITE])
+  assert.deepEqual(executed, [WRITE])
+  assert.equal(seen.length, 1)
+})

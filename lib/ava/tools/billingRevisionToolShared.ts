@@ -1,5 +1,5 @@
 /**
- * Shared bits for preview_billing_revision and apply_billing_revision.
+ * Shared bits for preview_billing_revision. AVA previews only; a person applies in Change billing timing.
  * Admin only, BILLING_REVISIONS on.
  */
 import { isBillingRevisionsEnabled } from "@/lib/finance/revisions/flag"
@@ -54,8 +54,6 @@ export function previewForModel(p: PreviewOk) {
     credits: p.plan.credits,
     impacts: p.impacts,
     warnings: p.plan.warnings.map((w) => w.message),
-    previewToken: p.previewToken,
-    expiresAt: p.expiresAt,
-    next: "Show the months table (before -> after) and the impacts to the user. Ask them to confirm. Only after an explicit yes, call apply_billing_revision with confirm true and this previewToken.",
+    next: "Show the months table (before -> after) and the impacts to the user. You cannot apply it: tell them to apply it themselves from Change billing timing on the plan's row in Finance invoicing (or the MBA page), where the app previews it again.",
   }
 }

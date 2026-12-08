@@ -20,7 +20,8 @@ export type M365DelegatedConfig = { tenantId: string; clientId: string; clientSe
 const M365_BASE_SCOPES = ["openid", "profile", "offline_access", "User.Read"] as const
 /** Asked the first time a feature is used (incremental consent). */
 /** search (Codex phase 4): Files.Read.All lets Microsoft search the SharePoint files the person can open. */
-export const M365_FEATURE_SCOPES = { mail: "Mail.ReadBasic", files: "Files.Read", search: "Files.Read.All" } as const
+/** `mail_drafts` is AVA's Outlook drafts (R8): Mail.ReadWrite, never Mail.Send. */
+export const M365_FEATURE_SCOPES = { mail: "Mail.ReadBasic", files: "Files.Read", mail_drafts: "Mail.ReadWrite", teams: "Chat.Read", calendar: "Calendars.Read", search: "Files.Read.All" } as const
 export type M365Feature = keyof typeof M365_FEATURE_SCOPES
 
 export function isM365Feature(value: unknown): value is M365Feature {

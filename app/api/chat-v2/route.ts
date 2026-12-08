@@ -1,7 +1,8 @@
 /**
  * Canonical AVA chat API — Anthropic Claude agent loop only.
  * Optional kill-switch: AVA_ENGINE=off → 503.
- * The HTTP response stays JSON. Report-profile turns stream the Claude call.
+ * The HTTP response is JSON, or NDJSON tool steps then the same JSON body when
+ * the client asks for `stream` and `ava_streaming` is on. Report-profile turns stream the Claude call.
  */
 
 import { NextRequest, NextResponse } from "next/server"
@@ -21,9 +22,15 @@ import {
 } from "@/lib/ava/skills/skillGuidance"
 import { runAvaAgent } from "@/lib/ava/agentLoop"
 import type { AvaToolContext, PendingIngest, PendingParsedPlan } from "@/lib/ava/tools/types"
+import { AVA_PREVIEW_KINDS, MAX_PREVIEW_TOKEN_LENGTH } from "@/lib/ava/tools/previewToken"
 import { normaliseConversationId, normaliseRoutePath } from "@/lib/ava/conversationScope"
+import { recordTaint, serverTaint } from "@/lib/ava/taintRecord"
 import { finaliseTaintedReply, resolveConversationTaint } from "@/lib/ava/taintRules"
 import { signTaintMarker, verifyTaintMarker } from "@/lib/ava/taintMarker"
+import { isFeatureOn } from "@/lib/features/server"
+import { streamTurn } from "@/lib/ava/streamTurn"
+import { pageContextRoutePathname } from "@/lib/ava/tools/pageToolOffer"
+import { coercePlanEditLines } from "@/lib/ava/lineItems/planEditOps"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -35,6 +42,24 @@ type ChatApiMessage = {
   role: string
   content?: unknown
 }
+
+/** ava_helpers on only: the prompt never names tools the turn does not have. */
+const AVA_HELPERS_APPENDIX = `
+Decision helpers:
+- get_pacing_attention — "what needs attention", "what's behind", "what's over-pacing": the Pacing Overview's own lists, worst first. Then offer run_scenario on the top line's MBA where it is offered. Never rank or re-sort lines yourself.
+- get_my_data_quality_items — "my data quality", "what do I need to fix": a person's open Data quality items with fix links. You can't resolve or dismiss; point to the fix link or /data-quality.
+- get_month_end_status — "is month end ready to send", "why is this invoice held": what Send to accounts would send, what is held above plan and why, what is already in Xero. Always name the month. Early in a month, also check last month (month end is often sent after it closes). You never send, never record a reason and never change billing; point to /finance/invoicing.
+- propose_codex_task — when the person asks for a task or to-do: one proposal per task. It creates nothing; the person presses Create on the card. Say "I've drafted the task, press Create to add it", never that it is done.
+- propose_mail_draft — when the person asks you to write or draft an email: real addresses only (theirs or from a tool), plain text, signed as them. It saves nothing; the person presses Save draft in Outlook and sends it from Outlook. Never say it is sent.
+- get_my_priorities — "what should I do today", "my priorities": the person's tasks due within 7 days, their data quality items, pacing that needs attention and held invoices. Lead with what is overdue. A task with no title is shown by its link only.
+Evidence: when a tool result carries \`evidence\`, end the answer with a short "Evidence" list, one line per entry: label, value, source, as at date, and the link. State no figure that is not in a tool result this turn.
+`
+
+/** ava_plan_drafts on and the create page only (R7): the tool is offered nowhere else. */
+const AVA_PLAN_DRAFTS_APPENDIX = `
+Plan drafts:
+- draft_plan_outline — when the person asks you to create or draft a media plan from an instruction. Follow the instruction only. Use an earlier plan's rates or targeting only when they ask ("same as last time"): read that plan first and name its MBA in ratesFrom. Never guess a rate. If the dates, the budget split or whether budgets include fees are missing, ask one question first. A publisher schedule they attach is staged and reviewed as usual; give that channel fromFile: true. The card saves nothing: say the person checks it and presses Fill form, which adds the digital lines (search, social, programmatic, digital display, video, audio and BVOD); they add the rest and save the draft.
+`
 
 const AVA_V2_APPENDIX = `
 You are AVA, the AssembledView AI assistant. Respond in Australian English — short, direct sentences with a warm, personable voice (see voice rules).
@@ -49,7 +74,7 @@ Reach for this when:
 - get_media_plan_summary — lighter Xano plan text summary when full line-item detail is not needed
 - get_client_details — client fees, brand colour, or whether platform IDs are populated
 - get_client_brain — marketing brain + profile links; call BEFORE writing ad copy, commentary, or insights for a client. Honour Tone and Compliance & never-say as hard constraints. If empty, offer the client-marketing-brain skill.
-- save_client_brain — persist a drafted marketing brain (and empty link fields only unless overwrite_links)
+- save_client_brain — propose saving a drafted marketing brain (and empty link fields only unless overwrite_links); the person sees the full text on a card and presses Save, so never say it is saved. It is still offered after a brain read locks the chat.
 - get_client_insights / get_campaign_insights — live prior campaign_insights (never superseded). Call BEFORE plan rationale, delivery commentary, or generate_performance_report. Context only: attribute what was believed before and what has changed; never restate as current findings; never use bodies for deck $ / KPI fields (those come only from get_delivery_snapshot).
 - get_pacing_snapshot — pacing/delivery story for a client or MBA (cached channel rows)
 - run_scenario — what-if pacing for one MBA (campaign scenario lines + V3 engine). Offered on /pacing/* and /dashboard/* only. Never invent a rate.
@@ -80,7 +105,7 @@ ${AVA_SKILL_GUIDANCE}
 
 Client marketing brain — when writing ad copy, commentary, or insights for a client, call get_client_brain first and honour its Tone and Compliance & never-say sections as hard constraints. If empty, say so and offer to run the client-marketing-brain skill. Use web_search when researching for that skill (official site/socials, category, competitors) — not for routine chat.
 
-Never return JSON reply contracts in prose. Before a write (apply_form_patch, apply_parsed_plan, accept_ingest_proposal, adjust_line_items, save_client_brain), say in one short sentence what you're about to change; make the change; then confirm what changed in plain English. For apply_parsed_plan / accept_ingest_proposal / adjust_line_items / save_client_brain(confirm) the explicit user confirm still comes first — never skip it.
+Never return JSON reply contracts in prose. Before a write (apply_form_patch, apply_parsed_plan, accept_ingest_proposal, adjust_line_items, save_client_brain), say in one short sentence what you're about to change; make the change; then confirm what changed in plain English. For apply_parsed_plan / accept_ingest_proposal / adjust_line_items the explicit user confirm still comes first — never skip it. Show a preview (get_pending_ingest_review, adjust_line_items without confirm) and apply it in separate replies: the apply is refused in the reply that showed the preview, so stop and wait for the person's next message. Lines from apply_parsed_plan, load_ingest_into_form or adjust_line_items show as a card and reach the form only when the person presses Load into form: say that, not that they are loaded.
 `.trim()
 
 type ChatRequestBody = {
@@ -99,15 +124,21 @@ type ChatRequestBody = {
     fileName?: string
     summary?: PendingIngest["summary"]
   }
+  /** Preview tokens from the previous turn's reply (security L10): an apply needs one. */
+  previewTokens?: unknown
   /** Current grid line items from bridge getLineItems (adjust_line_items). */
   currentLineItems?: {
     radio?: unknown
     ooh?: unknown
   }
+  /** Q85: the plan's digital lines from bridge getPlanLines (propose_plan_edits). */
+  planLines?: unknown
   /** Widget pathname. /tasks publishes no PageContext; the /tasks tool allowlist reads this (F14). */
   route?: unknown
   /** Widget conversation id; a new chat gets a new id (F14). */
   conversationId?: unknown
+  /** Ask for NDJSON tool steps (honoured only with `ava_streaming` on). */
+  stream?: unknown
   /** Signed taint marker from an earlier reply in this conversation (F14). */
   taintMarker?: unknown
 }
@@ -173,18 +204,29 @@ export async function POST(req: NextRequest) {
     const { clientSlug, mbaNumber, versionNumber, enabledMediaTypes } =
       deriveAvaIdentifiers(pageContext)
 
-    const systemPrompt = buildAvaSystemPrompt(resolvedMode, pageContext, AVA_V2_APPENDIX)
+    const [helpersOn, planDraftsOn] = await Promise.all([isFeatureOn("ava_helpers"), isFeatureOn("ava_plan_drafts")])
+    const onCreatePage = /^\/mediaplans\/create\/?$/.test(pageContextRoutePathname(pageContext) ?? "")
+    const appendix =
+      AVA_V2_APPENDIX + (helpersOn ? AVA_HELPERS_APPENDIX : "") + (planDraftsOn && onCreatePage ? AVA_PLAN_DRAFTS_APPENDIX : "")
+    const systemPrompt = buildAvaSystemPrompt(resolvedMode, pageContext, appendix)
 
     const user = session.user as { sub?: string; email?: string }
     const taintSubject = typeof user.sub === "string" && user.sub ? user.sub : String(user.email ?? "")
     // Captured text in this conversation (F14 b): marker or history notice. Fail closed.
-    const incomingTaint = resolveConversationTaint({
+    const clientTaint = resolveConversationTaint({
       marker: body.taintMarker,
       conversationId,
       sub: taintSubject,
       messages: safeMessages,
       checkMarker: (marker) => verifyTaintMarker(marker),
     })
+    // 4.1 (C-195): with ava_taint_record on, the server's own record taints too, whatever the browser sent.
+    const taintRecordOn = await isFeatureOn("ava_taint_record")
+    const serverTainted =
+      taintRecordOn && !clientTaint.tainted
+        ? await serverTaint({ sub: taintSubject, conversationId, messages: safeMessages })
+        : false
+    const incomingTaint = serverTainted ? { tainted: true, reason: "server_record" } : clientTaint
     if (incomingTaint.reason !== "clean" && incomingTaint.reason !== "marker" && incomingTaint.reason !== "history_notice") {
       console.warn("[AVA v2] taint marker", { reason: incomingTaint.reason, tainted: incomingTaint.tainted })
     }
@@ -206,9 +248,12 @@ export async function POST(req: NextRequest) {
       pendingIngest: coercePendingIngest(pendingIngest),
       capturedLineItemsLoad: null,
       currentLineItems: coerceCurrentLineItems(currentLineItems),
+      planLines: coercePlanEditLines(body.planLines),
+      lastUserMessage: lastUserText(safeMessages),
+      previewTokens: coercePreviewTokens(body.previewTokens),
     }
 
-    const result = await runAvaAgent({
+    const agentInput = {
       systemPrompt,
       messages: anthropicMessages,
       context,
@@ -217,39 +262,24 @@ export async function POST(req: NextRequest) {
       // No usable route: the server cannot tell whether this chat was on /tasks (F14 L1).
       routeUnknown: clientRoute === undefined,
       tainted: incomingTaint.tainted,
-    })
-
-    // A tainted reply loses its links and images. The notice rides on the turn
-    // that tainted the conversation, and on any tainted turn whose history
-    // lacks it, so the history alone carries the taint from then on.
-    const replyText = result.tainted
-      ? finaliseTaintedReply(result.replyText, {
-          addNotice: result.taintedThisTurn || incomingTaint.reason !== "history_notice",
-        })
-      : result.replyText
-    const taintMarker = result.tainted
-      ? signTaintMarker({ sub: taintSubject, conversationId })
-      : null
-    if (result.taintedThisTurn) {
-      console.warn("[AVA v2] conversation tainted by a capture tool", { markerIssued: taintMarker != null })
+    }
+    const finish = async (result: Awaited<ReturnType<typeof runAvaAgent>>) => {
+      const out = turnBody(result, incomingTaint.reason, taintSubject, conversationId)
+      // Every reply of a tainted chat is recorded, so its history taints any later turn.
+      // A capture tool is offered only with the record on; read it again so a switch flip mid-turn still records (C-195).
+      if (result.tainted && (taintRecordOn || (result.taintedThisTurn && (await isFeatureOn("ava_taint_record"))))) {
+        await recordTaint({ sub: taintSubject, conversationId, replyText: out.replyText })
+      }
+      return out
     }
 
-    return NextResponse.json({
-      replyText,
-      patch: result.patch,
-      lineItemsLoad: result.lineItemsLoad,
-      attachments: result.attachments,
-      questions: result.questions,
-      meta: {
-        engine: "claude",
-        model: result.model,
-        toolCalls: result.toolCalls.map((tc) => ({ name: tc.name })),
-        usage: result.usage,
-        ...(result.ingestStageMissing ? { ingestStageMissing: true } : {}),
-        ...(result.tainted ? { tainted: true } : {}),
-        ...(taintMarker ? { taintMarker } : {}),
-      },
-    })
+    if (body.stream === true && (await isFeatureOn("ava_streaming"))) {
+      return streamTurn(req.signal, (signal, onToolStart, onText) =>
+        runAvaAgent({ ...agentInput, signal, onToolStart, onText }).then(finish),
+      )
+    }
+    // No signal here: with streaming off a closed tab lets the turn finish, as before.
+    return NextResponse.json(await finish(await runAvaAgent(agentInput)))
   } catch (error) {
     console.error("[AVA v2]", error)
     if (error instanceof ValidationError) {
@@ -336,6 +366,14 @@ function sanitiseMessages(messages: ChatApiMessage[]): ChatApiMessage[] {
   })
 }
 
+/** The person's latest message, recorded as the "ask" of any action they confirm. */
+function lastUserText(messages: ChatApiMessage[]): string | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i]?.role === "user") return extractOpenAiMessageText(messages[i]).trim() || null
+  }
+  return null
+}
+
 function extractOpenAiMessageText(msg: ChatApiMessage): string {
   const raw = msg as { content?: unknown }
   const c = raw.content
@@ -379,6 +417,16 @@ function resolveMode(mode?: ChatMode | string): ChatMode {
     return mode
   }
   return "general"
+}
+
+function coercePreviewTokens(raw: unknown): AvaToolContext["previewTokens"] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined
+  const out: NonNullable<AvaToolContext["previewTokens"]> = {}
+  for (const kind of AVA_PREVIEW_KINDS) {
+    const v = (raw as Record<string, unknown>)[kind]
+    if (typeof v === "string" && v.length <= MAX_PREVIEW_TOKEN_LENGTH) out[kind] = v
+  }
+  return out
 }
 
 function coercePendingIngest(
@@ -432,5 +480,48 @@ function coerceCurrentLineItems(
   return {
     ...(radio ? { radio } : {}),
     ...(ooh ? { ooh } : {}),
+  }
+}
+
+/** The turn's JSON body: the same shape whether it is sent whole or as the stream's last line. */
+function turnBody(
+  result: Awaited<ReturnType<typeof runAvaAgent>>,
+  incomingReason: string,
+  taintSubject: string,
+  conversationId: string,
+) {
+  // A tainted reply loses its links and images. The notice rides on the turn
+  // that tainted the conversation, and on any tainted turn whose history
+  // lacks it, so the history alone carries the taint from then on.
+  const replyText = result.tainted
+    ? finaliseTaintedReply(result.replyText, {
+        addNotice: result.taintedThisTurn || incomingReason !== "history_notice",
+      })
+    : result.replyText
+  const taintMarker = result.tainted ? signTaintMarker({ sub: taintSubject, conversationId }) : null
+  if (result.taintedThisTurn) {
+    console.warn("[AVA v2] conversation tainted by a capture tool", { markerIssued: taintMarker != null })
+  }
+  return {
+    replyText,
+    patch: result.patch,
+    lineItemsLoad: result.lineItemsLoad,
+    attachments: result.attachments,
+    questions: result.questions,
+    // A proposal never leaves a tainted turn (captured text could have shaped it), except a brain save
+    // (Q82): its card shows the person the full text, and nothing is written until they press Save.
+    actionProposal: !result.tainted || result.actionProposal?.action === "client_brain_save" ? result.actionProposal : null,
+    planOutline: result.tainted ? null : result.planOutline,
+    planEdits: result.tainted ? null : result.planEdits,
+    previewTokens: result.tainted ? null : result.previewTokens,
+    meta: {
+      engine: "claude",
+      model: result.model,
+      toolCalls: result.toolCalls.map((tc) => ({ name: tc.name })),
+      usage: result.usage,
+      ...(result.ingestStageMissing ? { ingestStageMissing: true } : {}),
+      ...(result.tainted ? { tainted: true } : {}),
+      ...(taintMarker ? { taintMarker } : {}),
+    },
   }
 }

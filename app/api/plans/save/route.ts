@@ -67,6 +67,12 @@ export async function POST(request: NextRequest) {
   }
 
   const body = parsed.data
+  if (body.masterId === 0 && !body.validateOnly) {
+    return NextResponse.json(
+      { error: "Validation failed", issues: { formErrors: [], fieldErrors: { masterId: ["masterId must be positive"] } } },
+      { status: 400 }
+    )
+  }
   // Every mode. Round the quantity the editor sent. Do not recompute from budget and rate.
   body.lineItems = normaliseSaveLineDeliverables(body.lineItems)
   const deliverableWarnings =
@@ -110,6 +116,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(fixedCostFromGate.body, { status: 422 })
   }
   body.lineItems = normaliseSaveLinesFixedCostFrom(body.lineItems)
+
+  // C-318: create's first save asks before it writes the master. The body
+  // passed every refusal above; nothing is written.
+  if (body.validateOnly) {
+    return NextResponse.json({ ok: true, validateOnly: true })
+  }
 
   // SV-1 stale-base: another editor published during this session.
   // Compares tip-at-load to the current published pointer — not baseVersionId

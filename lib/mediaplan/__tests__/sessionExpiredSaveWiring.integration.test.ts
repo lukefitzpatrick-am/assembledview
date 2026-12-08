@@ -27,8 +27,8 @@ describe("create + edit 401 save wiring", () => {
     assert.match(shared, /SESSION_EXPIRED_SAVE_MESSAGE/)
     assert.match(shared, /return "session_expired"/)
     for (const src of [readFileSync(CREATE_PAGE, "utf8"), readFileSync(EDIT_PAGE, "utf8")]) {
-      assert.match(src, /if \(!saveResult\.ok\) \{\n\s+[\s\S]{0,80}handlePlanSaveRefusal\(saveResult, /)
-      assert.doesNotMatch(src, /handlePlanSaveRefusal\(saveResult, [\s\S]{0,600}clearDirtyOnSaveSuccess/)
+      assert.match(src, /if \(!saveResult\.ok\) \{\n\s+[\s\S]{0,80}(?:handlePlanSaveRefusal\(saveResult, |showCreateSaveRefusal\(saveResult\))/)
+      assert.doesNotMatch(src, /(?:handlePlanSaveRefusal\(saveResult, |showCreateSaveRefusal\(saveResult\))[\s\S]{0,600}clearDirtyOnSaveSuccess/)
     }
   })
 

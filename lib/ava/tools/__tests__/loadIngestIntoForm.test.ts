@@ -34,6 +34,7 @@ import { applyIngestLineItemsLoad } from "@/lib/ava/applyIngestLineItemsLoad"
 import { getIngestStage } from "@/lib/mediaplans/ingest/ingestStageStore.server"
 import { loadIngestIntoFormTool } from "../loadIngestIntoForm.js"
 import { avaToolDefinitionsForPage } from "../pageToolOffer.js"
+import { issuePreview } from "../previewToken.js"
 import type { AvaToolContext } from "../types.js"
 
 const FIX = path.join(process.cwd(), "tests/fixtures/ava-plans")
@@ -47,8 +48,10 @@ const OFFERED = [
   { name: "load_ingest_into_form" },
 ] as const
 
+process.env.APP_SIGNING_SECRET ??= "x".repeat(40)
+
 function ctx(overrides: Partial<AvaToolContext> = {}): AvaToolContext {
-  return {
+  const c: AvaToolContext = {
     pageContext: undefined,
     clientSlug: undefined,
     mbaNumber: undefined,
@@ -71,6 +74,14 @@ function ctx(overrides: Partial<AvaToolContext> = {}): AvaToolContext {
     currentLineItems: null,
     ...overrides,
   }
+  // L10: the person saw this stage's preview in an earlier message, unless a test says otherwise.
+  const stageId = c.pendingIngest?.stageId
+  if (stageId && !("previewTokens" in overrides)) {
+    const earlier: AvaToolContext = { ...c }
+    issuePreview(earlier, "ingest", stageId)
+    c.previewTokens = earlier.capturedPreviewTokens
+  }
+  return c
 }
 
 function toolNames(pageContext?: PageContext) {

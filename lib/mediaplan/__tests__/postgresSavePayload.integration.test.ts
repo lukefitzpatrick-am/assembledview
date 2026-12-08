@@ -419,20 +419,21 @@ describe("create + edit assembly twins (shared helpers)", () => {
     }
   })
 
-  it("both pages wire assignStableLineItemNumbers, dollarsToCampaignBudgetCents, resolvePostgresSaveMode, formatSaveModeLabel, assemblePlansSaveRequestBody", () => {
+  it("both pages wire planChannelSaveSnapshots (S3 A3b, stable line numbers), dollarsToCampaignBudgetCents, resolvePostgresSaveMode, formatSaveModeLabel, assemblePlansSaveRequestBody", () => {
     const createSrc = readFileSync(CREATE_PAGE, "utf8")
     const editSrc = readFileSync(EDIT_PAGE, "utf8")
     for (const src of [createSrc, editSrc]) {
-      assert.match(src, /assignStableLineItemNumbers/)
+      assert.match(src, /planChannelSaveSnapshots\(channels, /)
       assert.match(src, /dollarsToCampaignBudgetCents/)
       assert.match(src, /resolvePostgresSaveMode/)
       assert.match(src, /formatSaveModeLabel/)
       assert.match(src, /postPlansSave/)
       // O4.5: feeLoading must ride the shared assembler — no per-branch fee wiring.
       assert.match(src, /assemblePlansSaveRequestBody/)
+      // C-318: create builds the body in createSaveRequestBody (its dry run sends it too).
       assert.match(
         src,
-        /postPlansSave\(\s*assemblePlansSaveRequestBody\(/
+        /postPlansSave\(\s*assemblePlansSaveRequestBody\(|const createSaveRequestBody = \([\s\S]*?return assemblePlansSaveRequestBody\(/
       )
       // S3 A2.1: the status control renders inside the shared Campaign setup section.
       assert.match(src, /<PlanCampaignSetup/)
@@ -544,8 +545,9 @@ describe("create + edit assembly twins (shared helpers)", () => {
     const createSrc = readFileSync(CREATE_PAGE, "utf8")
     assert.match(
       createSrc,
-      /assemblePlansSaveRequestBody\(\s*\{[\s\S]*?masterId:\s*Number\(masterId\)/
+      /createSaveRequestBody\(Number\(masterId\), fv, mbaNum, clientName, prepared\)/
     )
+    assert.match(createSrc, /return assemblePlansSaveRequestBody\(\s*\{\s*masterId,/)
     assert.doesNotMatch(createSrc, /masterId:\s*mediaPlan\.id\b/)
   })
 

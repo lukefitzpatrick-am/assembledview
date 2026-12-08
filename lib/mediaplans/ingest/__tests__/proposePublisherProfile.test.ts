@@ -18,6 +18,7 @@ import { buildIngestReviewFromFile } from "../buildIngestReview"
 import { ingestReviewToFormLineItems } from "../toFormLineItems"
 import { stageIngestReviewFromBuffer } from "../stageIngestReview"
 import { loadIngestIntoFormTool } from "@/lib/ava/tools/loadIngestIntoForm"
+import { issuePreview } from "@/lib/ava/tools/previewToken"
 import type { AvaToolContext } from "@/lib/ava/tools/types"
 import {
   clearLinkedProfileOverlayForTests,
@@ -58,6 +59,14 @@ function withoutPublisher(
   )
 }
 
+process.env.APP_SIGNING_SECRET ??= "x".repeat(40)
+/** L10: the person saw this stage's preview in an earlier message. */
+function earlierPreview(stageId: string): AvaToolContext["previewTokens"] {
+  const earlier = { userSub: "u1" } as AvaToolContext
+  issuePreview(earlier, "ingest", stageId)
+  return earlier.capturedPreviewTokens
+}
+
 function emptyCtx(over: Partial<AvaToolContext> = {}): AvaToolContext {
   return {
     pageContext: { route: "/mediaplans/create" },
@@ -76,6 +85,7 @@ function emptyCtx(over: Partial<AvaToolContext> = {}): AvaToolContext {
     pendingParsedPlan: null,
     capturedLineItemsLoad: null,
     currentLineItems: null,
+    ...(over.pendingIngest ? { previewTokens: earlierPreview(over.pendingIngest.stageId) } : {}),
     ...over,
   }
 }
