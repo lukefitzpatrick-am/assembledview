@@ -31,6 +31,7 @@ import { formArrayErrorMessage } from "@/lib/scopes/formArrayError"
 import { scopeBreakdownCheck } from "@/lib/scopes/scopeBreakdownCheck"
 import { normaliseScopeCostRows, scopeSchema, scopeValidationToastDescription, type ScopeFormValues } from "@/lib/scopes/scopeForm"
 import { addMonthsISO } from "@/lib/dates/civil"
+import { SCOPE_CREATE_STAGES } from "@/lib/scopes/scopeStage"
 import { scopeMonthYearOptions } from "@/lib/scopes/scopeListHelpers"
 import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 
@@ -233,7 +234,8 @@ export default function CreateScopePage() {
       })
 
       if (!response.ok) {
-        throw new Error("Failed to save scope")
+        const err = await response.json().catch(() => ({}))
+        throw new Error(err?.error || "Failed to save scope of work")
       }
 
       toast({
@@ -246,7 +248,7 @@ export default function CreateScopePage() {
       console.error("Error saving scope:", error)
       toast({
         title: "Error",
-        description: "Failed to save scope of work",
+        description: error instanceof Error ? error.message : "Failed to save scope of work",
         variant: "destructive",
       })
     } finally {
@@ -492,23 +494,17 @@ export default function CreateScopePage() {
                     name="project_status"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Project Status</FormLabel>
+                        <FormLabel>Stage</FormLabel>
                         <FormControl>
                           <Combobox
                             value={field.value}
                             onValueChange={field.onChange}
-                            placeholder="Select status"
-                            searchPlaceholder="Search statuses..."
-                            options={[
-                              { value: "Approved", label: "Approved" },
-                              { value: "Cancelled", label: "Cancelled" },
-                              { value: "Completed", label: "Completed" },
-                              { value: "Draft", label: "Draft" },
-                              { value: "In-Progress", label: "In-Progress" },
-                              { value: "Submitted", label: "Submitted" },
-                            ]}
+                            placeholder="Select stage"
+                            searchPlaceholder="Search stages..."
+                            options={SCOPE_CREATE_STAGES.map((stage) => ({ value: stage, label: stage }))}
                           />
                         </FormControl>
+                        <p className="text-xs text-muted-foreground">Sign, start or close it from the scope page after saving.</p>
                         <FormMessage />
                       </FormItem>
                     )}

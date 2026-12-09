@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireRole } from "@/lib/requireRole"
 import { readScopeOfWork } from "@/lib/data/readFinance"
-import { createScopeOfWork } from "@/lib/data/writeScopeOfWork"
+import { createScopeOfWork, ScopeIdTakenError } from "@/lib/data/writeScopeOfWork"
+import { resolveScopeStage, SCOPE_CREATE_STAGES } from "@/lib/scopes/scopeStage"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export async function GET(req: NextRequest) {
@@ -36,7 +37,6 @@ async function handlePOST(req: NextRequest) {
       "contact_name",
       "contact_email",
       "scope_date",
-      "scope_version",
       "project_name",
       "project_status",
     ]
@@ -50,14 +50,21 @@ async function handlePOST(req: NextRequest) {
       )
     }
 
+    const stage = resolveScopeStage(body.project_status)
+    if (!stage || !SCOPE_CREATE_STAGES.includes(stage)) {
+      return NextResponse.json(
+        { error: "A new scope is saved as Draft or With client. Sign or close it from the scope page." },
+        { status: 400 }
+      )
+    }
+
     const created = await createScopeOfWork({
       client_name: body.client_name,
       contact_name: body.contact_name,
       contact_email: body.contact_email,
       scope_date: body.scope_date,
-      scope_version: body.scope_version,
       project_name: body.project_name,
-      project_status: body.project_status,
+      project_status: stage,
       project_overview: body.project_overview || "",
       deliverables: body.deliverables || "",
       tasks_steps: body.tasks_steps || "",
@@ -74,6 +81,9 @@ async function handlePOST(req: NextRequest) {
 
     return NextResponse.json(created, { status: 201 })
   } catch (error) {
+    if (error instanceof ScopeIdTakenError) {
+      return NextResponse.json({ error: error.message }, { status: 409 })
+    }
     console.error("Failed to create scope of work:", error)
     return NextResponse.json(
       {

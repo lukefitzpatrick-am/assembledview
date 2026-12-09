@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { generateScopeOfWork } from "@/lib/generateScopeOfWork"
 import { requireRole } from "@/lib/requireRole"
-import { fetchScopeOfWorkByIdFromPostgres } from "@/lib/data/writeScopeOfWork"
+import { fetchScopeOfWorkByIdFromPostgres, fetchScopeOfWorkVersion } from "@/lib/data/writeScopeOfWork"
 import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { parseScopeJSON } from "@/lib/finance/scopeScheduleExtract"
 
@@ -81,7 +81,11 @@ export async function POST(req: NextRequest) {
     let payload = body
     const sowId = body?.id != null ? Number(body.id) : NaN
     if (Number.isFinite(sowId) && sowId > 0) {
-      const row = await fetchScopeOfWorkByIdFromPostgres(sowId)
+      // `version` asks for an earlier, kept version of the scope.
+      const version = body?.version != null ? Number(body.version) : NaN
+      const row = Number.isInteger(version) && version > 0
+        ? await fetchScopeOfWorkVersion(sowId, version)
+        : await fetchScopeOfWorkByIdFromPostgres(sowId)
       if (!row) {
         return NextResponse.json(
           { error: `Persisted SOW ${sowId} not found`, code: "NOT_FOUND" },

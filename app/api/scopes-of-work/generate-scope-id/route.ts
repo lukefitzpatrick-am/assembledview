@@ -15,11 +15,8 @@ async function handlePOST(req: NextRequest) {
       return NextResponse.json({ error: "MBA Identifier is required" }, { status: 400 })
     }
 
-    const allScopes = await fetchScopeOfWorkFromPostgres()
-
-    const existingScopes = allScopes.filter(
-      (scope) => String(scope.client_name ?? "") === String(body.clientName ?? "")
-    )
+    // Every scope, not only this client's: a scope ID must be unique (B3).
+    const existingScopes = await fetchScopeOfWorkFromPostgres()
 
     let maxNumber = 0
     const scopeIdPrefix = `${mbaIdentifier}_sow`
@@ -38,8 +35,8 @@ async function handlePOST(req: NextRequest) {
           }
         }
       }
-      const scopeId = String(scope.scope_id ?? "")
-      if (scopeId.startsWith(scopeIdPrefix)) {
+      const scopeId = String(scope.scope_id ?? "").trim().toLowerCase()
+      if (scopeId.startsWith(scopeIdPrefix.toLowerCase())) {
         const n = parseInt(scopeId.slice(scopeIdPrefix.length), 10)
         if (!isNaN(n) && n > maxNumber) maxNumber = n
       }

@@ -17,8 +17,9 @@ import { formatScopeMonth, scopeScheduleGapLabel, sumScopeCostItems } from "@/li
 import { SCOPE_TEXT_SECTIONS } from "@/lib/scopes/scopeForm"
 import { resolveKnownScopeStatus } from "@/lib/scopes/groupScopesByStatus"
 import { toast } from "@/components/ui/use-toast"
+import { ScopeStageCard, type ScopeStageFields } from "@/app/scopes-of-work/_components/ScopeStageCard"
 
-type ScopeRecord = {
+type ScopeRecord = ScopeStageFields & {
   id: number
   client_name?: string
   contact_name?: string
@@ -83,14 +84,15 @@ export default function ScopeOfWorkViewPage() {
     }
   }, [id])
 
-  async function downloadPdf() {
+  /** The current scope, or an earlier kept version. */
+  async function downloadPdf(version?: number) {
     if (!scope) return
     setPdfLoading(true)
     try {
       const response = await fetch("/api/scopes-of-work/generate-pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: scope.id }),
+        body: JSON.stringify({ id: scope.id, version }),
       })
       if (!response.ok) throw new Error("Failed to generate PDF")
       const blob = await response.blob()
@@ -184,7 +186,7 @@ export default function ScopeOfWorkViewPage() {
                 <span className="num font-mono text-xs">{scope.scope_id || "—"}</span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-muted-foreground">Status</span>
+                <span className="text-muted-foreground">Stage</span>
                 <Badge variant="outline">{statusLabel}</Badge>
               </div>
               <div className="flex justify-between gap-4">
@@ -223,6 +225,13 @@ export default function ScopeOfWorkViewPage() {
             </CardContent>
           </Card>
         </div>
+
+        <ScopeStageCard
+          scope={scope}
+          // The stage route returns the row without versions: keep the list.
+          onChanged={(next) => setScope((prev) => (prev ? { ...prev, ...(next as Partial<ScopeRecord>) } : prev))}
+          onDownloadVersion={(v) => void downloadPdf(v)}
+        />
 
         {SCOPE_TEXT_SECTIONS.map(({ key, label }) => (
           <Card key={key} className="rounded-card border border-border shadow-e1">

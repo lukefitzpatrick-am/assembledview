@@ -4,7 +4,6 @@ import {
   coerceMoney,
   describeScopeFormErrors,
   normaliseScopeCostRows,
-  resolveScopeIdForSave,
   scopeValidationToastDescription,
 } from "../scopeForm.js"
 
@@ -66,34 +65,6 @@ test("scopeValidationToastDescription: lists the failing fields", () => {
     "Fix: Project name."
   )
   assert.equal(scopeValidationToastDescription({}), "Check the highlighted fields.")
-})
-
-test("resolveScopeIdForSave: stored id never changes when the version goes up", () => {
-  for (const scopeVersion of [5, 6, 7, 42]) {
-    assert.equal(
-      resolveScopeIdForSave({
-        storedScopeId: "gogolf_sow005",
-        clientMbaIdentifier: "gogolf",
-        scopeVersion,
-      }),
-      "gogolf_sow005"
-    )
-  }
-})
-
-test("resolveScopeIdForSave: stored id kept even when the client prefix differs in case", () => {
-  assert.equal(
-    resolveScopeIdForSave({ storedScopeId: "GOGOLF_sow004", clientMbaIdentifier: "gogolf", scopeVersion: 6 }),
-    "GOGOLF_sow004"
-  )
-})
-
-test("resolveScopeIdForSave: legacy row with no id gets one generated", () => {
-  assert.equal(
-    resolveScopeIdForSave({ storedScopeId: "", clientMbaIdentifier: "hartm", scopeVersion: 2 }),
-    "hartm_sow002"
-  )
-  assert.equal(resolveScopeIdForSave({ storedScopeId: null, clientMbaIdentifier: "" }), "")
 })
 
 test("scopeSchema: one cost line is enough, none is refused (B7)", async () => {

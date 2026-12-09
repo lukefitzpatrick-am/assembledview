@@ -613,3 +613,6 @@ pct === 100 → fee = 0 (division guard)
 - Settled guard and fix switches are on by default in code (`defaultOn: true`). A `feature_switches` row still overrides the default, so the Admin Features page stays the off lever. Never ask a person to turn on a settled switch.
 - A prog-only delivery source row (Listnr) never applies to a direct digital line; callers that know the line channel pass it to `lookupActiveDeliverySource`.
 - A disabled control that has a reason shows it on screen (`disabledReason` on `Button` or `DropdownMenuItem`), never only in a hover `title`. Help that a user needs opens on click (`HelpTip`, finance `InfoTip`), not on hover.
+- A scope of work bills only when Signed or Live. Closing a scope keeps its months up to and including the close month. Every scope-billing read goes through `lib/scopes/scopeStage.ts`.
+- A scope of work past Draft is never changed in place: the earlier version is kept in `scope_of_work_versions` (append only). The server owns `scope_version`.
+- A scope ID is unique across all scopes, case and outer spaces ignored.

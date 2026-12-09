@@ -160,24 +160,3 @@ export function scopeValidationToastDescription(errors: unknown): string {
   const more = names.length > 6 ? ` and ${names.length - 6} more` : ""
   return `Fix: ${shown}${more}.`
 }
-
-/**
- * The scope id is fixed at creation. Saving an existing scope never changes
- * it, even when `scope_version` goes up. Finance status rows are keyed
- * `sow:{scope_id}:{month}`, so a rename would orphan approvals.
- *
- * Only a legacy row with no stored id gets one generated, once.
- */
-export function resolveScopeIdForSave(input: {
-  storedScopeId: string | null | undefined
-  clientMbaIdentifier?: string | null
-  scopeVersion?: number | null
-}): string {
-  const stored = String(input.storedScopeId ?? "").trim()
-  if (stored) return stored
-  const prefix = String(input.clientMbaIdentifier ?? "").trim()
-  if (!prefix) return ""
-  const version = Number(input.scopeVersion)
-  const n = Number.isFinite(version) && version > 0 ? Math.floor(version) : 1
-  return `${prefix}_sow${String(n).padStart(3, "0")}`
-}

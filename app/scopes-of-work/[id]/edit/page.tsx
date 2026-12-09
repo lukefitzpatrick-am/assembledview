@@ -30,7 +30,6 @@ import { formatAUD } from "@/lib/format/money"
 import { formArrayErrorMessage } from "@/lib/scopes/formArrayError"
 import {
   normaliseScopeCostRows,
-  resolveScopeIdForSave,
   scopeSchema,
   scopeValidationToastDescription,
   type ScopeFormValues,
@@ -39,6 +38,7 @@ import { scopeBreakdownCheck } from "@/lib/scopes/scopeBreakdownCheck"
 import { addMonthsISO } from "@/lib/dates/civil"
 import { scopeMonthYearOptions } from "@/lib/scopes/scopeListHelpers"
 import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
+import { resolveScopeStage } from "@/lib/scopes/scopeStage"
 
 
 interface Client {
@@ -81,7 +81,6 @@ export default function EditScopePage() {
   const [isSaving, setIsSaving] = useState(false)
   const [isDownloading, setIsDownloading] = useState(false)
   const [scopeData, setScopeData] = useState<ScopeOfWork | null>(null)
-  const [latestVersion, setLatestVersion] = useState<number>(1)
   const [scopeId, setScopeId] = useState<string>("")
   const [selectedClient, setSelectedClient] = useState<Client | null>(null)
   // The form resets from the stored scope exactly once per scope id. The
@@ -159,26 +158,6 @@ export default function EditScopePage() {
         const data = await response.json()
         setScopeData(data)
 
-        // Find latest version of the same scope (same project_name and client_name)
-        let maxVersion = data.scope_version || 1
-        const allScopesResponse = await fetch("/api/scopes-of-work")
-        if (allScopesResponse.ok) {
-          const allScopes = await allScopesResponse.json()
-          const sameScopes = Array.isArray(allScopes)
-            ? allScopes.filter(
-                (s: ScopeOfWork) =>
-                  s.project_name === data.project_name &&
-                  s.client_name === data.client_name
-              )
-            : []
-          
-          maxVersion = sameScopes.reduce(
-            (max: number, s: ScopeOfWork) => Math.max(max, s.scope_version || 1),
-            1
-          )
-          setLatestVersion(maxVersion)
-        }
-
         // Parse cost if it's a string
         let costData = data.cost || []
         if (typeof costData === "string") {
@@ -210,9 +189,8 @@ export default function EditScopePage() {
           }]
         }
 
-        // scope_version still goes up for the document. scope_id is fixed at
-        // creation and never follows the version (finance keys use it).
-        const newVersion = maxVersion + 1
+        // The server owns the version: saving a scope past Draft keeps the old
+        // version and goes up by one. scope_id is fixed at creation (finance keys use it).
         const storedScopeId = String(data.scope_id ?? "").trim()
         setScopeId(storedScopeId)
 
@@ -224,7 +202,7 @@ export default function EditScopePage() {
           contact_name: data.contact_name || "",
           contact_email: data.contact_email || "",
           scope_date: data.scope_date ? new Date(data.scope_date) : new Date(),
-          scope_version: newVersion, // Auto-increment from latest version
+          scope_version: data.scope_version || 1,
           project_name: data.project_name || "",
           project_status: data.project_status || "Draft",
           project_overview: data.project_overview || "",
@@ -264,15 +242,24 @@ export default function EditScopePage() {
     )
     setSelectedClient(client || null)
     if (!String(scopeData.scope_id ?? "").trim() && client?.mbaidentifier && !form.getValues("scope_id")) {
-      const generated = resolveScopeIdForSave({
-        storedScopeId: "",
-        clientMbaIdentifier: client.mbaidentifier,
-        scopeVersion: form.getValues("scope_version"),
+      // Next free number across every scope with this prefix (unique on save).
+      void fetch("/api/scopes-of-work/generate-scope-id", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mbaIdentifier: client.mbaidentifier }),
       })
-      setScopeId(generated)
-      form.setValue("scope_id", generated)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { scopeId?: string } | null) => {
+          if (!d?.scopeId || form.getValues("scope_id")) return
+          setScopeId(d.scopeId)
+          form.setValue("scope_id", d.scopeId)
+        })
+        .catch(() => {})
     }
   }, [clients, scopeData, form])
+
+  const scopeStage = resolveScopeStage(scopeData?.project_status)
+  const pastDraft = scopeStage != null && scopeStage !== "Draft"
 
   // Calculate total cost
   const watchedCost = form.watch("cost")
@@ -314,11 +301,7 @@ export default function EditScopePage() {
     setIsSaving(true)
     try {
       // scope_id is stable: saving never renames the scope.
-      const newScopeId = resolveScopeIdForSave({
-        storedScopeId: scopeData?.scope_id || scopeId,
-        clientMbaIdentifier: selectedClient?.mbaidentifier,
-        scopeVersion: data.scope_version,
-      })
+      const newScopeId = String(scopeData?.scope_id || scopeId || "").trim()
 
       const response = await fetch(`/api/scopes-of-work/${id}`, {
         method: "PUT",
@@ -331,12 +314,17 @@ export default function EditScopePage() {
       })
 
       if (!response.ok) {
-        throw new Error("Failed to update scope")
+        const err = await response.json().catch(() => ({}))
+        throw new Error(err?.error || "Failed to update scope of work")
       }
+      const saved = await response.json()
 
       toast({
         title: "Success",
-        description: "Scope of work updated successfully",
+        description:
+          Number(saved?.scope_version) > Number(scopeData?.scope_version || 1)
+            ? `Saved as version ${saved.scope_version}. Version ${scopeData?.scope_version || 1} is kept on the scope page.`
+            : "Scope of work updated successfully",
       })
 
       router.push("/scopes-of-work")
@@ -344,7 +332,7 @@ export default function EditScopePage() {
       console.error("Error updating scope:", error)
       toast({
         title: "Error",
-        description: "Failed to update scope of work",
+        description: error instanceof Error ? error.message : "Failed to update scope of work",
         variant: "destructive",
       })
     } finally {
@@ -539,6 +527,11 @@ export default function EditScopePage() {
                         <FormControl>
                           <Input type="number" {...field} readOnly value={field.value} />
                         </FormControl>
+                        {pastDraft && (
+                          <p className="text-xs text-muted-foreground">
+                            This scope has been sent. Saving a change makes version {Number(field.value) + 1} and keeps version {field.value}.
+                          </p>
+                        )}
                         <FormMessage />
                       </FormItem>
                     )}
@@ -572,32 +565,11 @@ export default function EditScopePage() {
                     )}
                   />
 
-                  <FormField
-                    control={form.control}
-                    name="project_status"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Project Status</FormLabel>
-                        <FormControl>
-                          <Combobox
-                            value={field.value}
-                            onValueChange={field.onChange}
-                            placeholder="Select status"
-                            searchPlaceholder="Search statuses..."
-                            options={[
-                              { value: "Approved", label: "Approved" },
-                              { value: "Cancelled", label: "Cancelled" },
-                              { value: "Completed", label: "Completed" },
-                              { value: "Draft", label: "Draft" },
-                              { value: "In-Progress", label: "In-Progress" },
-                              { value: "Submitted", label: "Submitted" },
-                            ]}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div className="space-y-2">
+                    <FormLabel>Stage</FormLabel>
+                    <Input value={resolveScopeStage(form.watch("project_status")) ?? (form.watch("project_status") || "Draft")} readOnly />
+                    <p className="text-xs text-muted-foreground">Change the stage on the scope page (send, sign, close).</p>
+                  </div>
                 </div>
               </CardContent>
             </Card>
