@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
+import { filenameFromContentDisposition } from "@/lib/http/contentDisposition"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -131,7 +132,7 @@ export default function ScopesOfWorkPage() {
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement("a")
       link.href = url
-      link.download = `Scope_${scope.client_name || "client"}_${scope.project_name || scope.id}.pdf`
+      link.download = filenameFromContentDisposition(response.headers.get("Content-Disposition"), `Scope_${scope.client_name || "client"}_${scope.project_name || scope.id}.pdf`)
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)

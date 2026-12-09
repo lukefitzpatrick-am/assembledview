@@ -2,6 +2,52 @@
  * Pure helpers shared by the scope-of-work create and edit pages (FB-8).
  */
 
+import * as z from "zod"
+
+/** One form schema for the twin create and edit pages. */
+export const scopeSchema = z.object({
+  client_name: z.string().min(1, "Client name is required"),
+  contact_name: z.string().min(1, "Contact name is required"),
+  contact_email: z.string().email("Invalid email address"),
+  scope_date: z.date(),
+  scope_version: z.number(),
+  project_name: z.string().min(1, "Project name is required"),
+  project_status: z.string().min(1, "Project status is required"),
+  project_overview: z.string(),
+  deliverables: z.string(),
+  tasks_steps: z.string(),
+  timelines: z.string(),
+  responsibilities: z.string(),
+  requirements: z.string(),
+  assumptions: z.string(),
+  exclusions: z.string(),
+  cost: z.array(z.object({
+    expense_category: z.string(),
+    description: z.string(),
+    cost: z.number({ error: "Cost must be a number" }),
+  })).min(1, "Add at least one cost line"),
+  payment_terms_and_conditions: z.string(),
+  billing_schedule: z.array(z.object({
+    month: z.string().min(1, "Month is required"),
+    cost: z.number({ error: "Cost must be a number" }),
+  })).min(1, "At least one billing schedule item is required"),
+  scope_id: z.string().optional(),
+})
+
+export type ScopeFormValues = z.infer<typeof scopeSchema>
+
+/** The free-text sections, in document order. The view page and the PDF both read this list. */
+export const SCOPE_TEXT_SECTIONS = [
+  { key: "project_overview", label: "Project overview and objectives" },
+  { key: "deliverables", label: "Deliverables" },
+  { key: "tasks_steps", label: "Tasks and steps" },
+  { key: "timelines", label: "Timelines" },
+  { key: "responsibilities", label: "Responsibilities" },
+  { key: "requirements", label: "Requirements" },
+  { key: "assumptions", label: "Assumptions" },
+  { key: "exclusions", label: "Exclusions" },
+] as const
+
 /**
  * Coerce a typed cost to a number the same way the cost inputs do on blur:
  * strip everything except digits and dots, then parseFloat. Non-numeric is 0.

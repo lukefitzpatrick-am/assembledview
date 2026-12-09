@@ -82,12 +82,23 @@ export function scopeMatchesVisibleSearch(
   )
 }
 
-/** Month picker for scopes of work: the Melbourne month and 12 either side, `YYYY-MM` with "November 2026" labels (create and edit). */
-export function scopeMonthYearOptions(now: Date = new Date()): { value: string; label: string }[] {
+/** Month picker for scopes of work: 24 months back to 36 ahead of the Melbourne month, plus saved months, `YYYY-MM` with "November 2026" labels (create and edit). */
+export function scopeMonthYearOptions(
+  now: Date = new Date(),
+  keep: readonly string[] = [],
+): { value: string; label: string }[] {
   const current = getMelbourneMonthISO(now)
-  return Array.from({ length: 25 }, (_, i) => {
-    const value = addMonthsISO(current, i - 12)
-    const [year, month] = value.split("-").map(Number)
-    return { value, label: `${new Date(year, month - 1, 1).toLocaleString("en-US", { month: "long" })} ${year}` }
-  })
+  // 24 months back to 36 ahead, plus any saved month outside that window.
+  const window = Array.from({ length: 61 }, (_, i) => addMonthsISO(current, i - 24))
+  const values = [...new Set([...window, ...keep.filter((m) => /^\d{4}-\d{2}$/.test(m))])].sort()
+  return values.map((value) => ({ value, label: formatScopeMonth(value) }))
 }
+
+/** "2026-11" reads "November 2026". Anything else is returned as given. */
+export function formatScopeMonth(value: string | null | undefined): string {
+  const v = String(value ?? "")
+  if (!/^\d{4}-\d{2}$/.test(v)) return v
+  const [year, month] = v.split("-").map(Number)
+  return `${new Date(year, month - 1, 1).toLocaleString("en-AU", { month: "long" })} ${year}`
+}
+

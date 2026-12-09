@@ -3,12 +3,13 @@
 import { useState, useEffect } from "react"
 import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import * as z from "zod"
 import { format } from "date-fns"
 import { useUnsavedChangesPrompt } from "@/hooks/use-unsaved-changes-prompt"
 import { UnsavedLeaveDialog } from "@/components/ui/UnsavedLeaveDialog"
 import { useRouter } from "next/navigation"
 import { PageHeader } from "@/components/layout/PageHeader"
+import { filenameFromContentDisposition } from "@/lib/http/contentDisposition"
+import { ScopeFooterBar } from "@/app/scopes-of-work/_components/ScopeFooterBar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -27,54 +28,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatAUD } from "@/lib/format/money"
 import { formArrayErrorMessage } from "@/lib/scopes/formArrayError"
-import { normaliseScopeCostRows, scopeValidationToastDescription } from "@/lib/scopes/scopeForm"
+import { scopeBreakdownCheck } from "@/lib/scopes/scopeBreakdownCheck"
+import { normaliseScopeCostRows, scopeSchema, scopeValidationToastDescription, type ScopeFormValues } from "@/lib/scopes/scopeForm"
 import { addMonthsISO } from "@/lib/dates/civil"
 import { scopeMonthYearOptions } from "@/lib/scopes/scopeListHelpers"
 import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 
-const scopeSchema = z.object({
-  client_name: z.string().min(1, "Client name is required"),
-  contact_name: z.string().min(1, "Contact name is required"),
-  contact_email: z.string().email("Invalid email address"),
-  scope_date: z.date(),
-  scope_version: z.number(),
-  project_name: z.string().min(1, "Project name is required"),
-  project_status: z.string().min(1, "Project status is required"),
-  project_overview: z.string(),
-  deliverables: z.string(),
-  tasks_steps: z.string(),
-  timelines: z.string(),
-  responsibilities: z.string(),
-  requirements: z.string(),
-  assumptions: z.string(),
-  exclusions: z.string(),
-  cost: z.array(z.object({
-    expense_category: z.string(),
-    description: z.string(),
-    cost: z.number({ error: "Cost must be a number" }),
-  })).min(3, "At least 3 cost items are required"),
-  payment_terms_and_conditions: z.string(),
-  billing_schedule: z.array(z.object({
-    month: z.string().min(1, "Month is required"),
-    cost: z.number({ error: "Cost must be a number" }),
-  })).min(1, "At least one billing schedule item is required"),
-  scope_id: z.string().optional(),
-})
-
-type ScopeFormValues = z.infer<typeof scopeSchema>
 
 interface Client {
   id: number
   mp_client_name: string
   mbaidentifier: string
-}
-
-// Helper function to format month string to display format
-const formatMonthDisplay = (monthStr: string): string => {
-  const [year, month] = monthStr.split('-').map(Number)
-  const date = new Date(year, month - 1, 1)
-  const monthName = date.toLocaleString('en-US', { month: 'long' })
-  return `${monthName} ${year}`
 }
 
 export default function CreateScopePage() {
@@ -107,8 +71,6 @@ export default function CreateScopePage() {
       assumptions: "",
       exclusions: "",
       cost: [
-        { expense_category: "", description: "", cost: 0 },
-        { expense_category: "", description: "", cost: 0 },
         { expense_category: "", description: "", cost: 0 },
       ],
       payment_terms_and_conditions: "",
@@ -224,7 +186,11 @@ export default function CreateScopePage() {
   }, [clientName, clients])
 
   // Calculate total cost
-  const totalCost = form.watch("cost").reduce((sum, item) => sum + (Number(item.cost) || 0), 0)
+  const watchedCost = form.watch("cost")
+  const watchedBilling = form.watch("billing_schedule")
+  const totalCost = watchedCost.reduce((sum, item) => sum + (Number(item.cost) || 0), 0)
+  // Warning only: `cost` has no fixed meaning, so a mismatch never blocks Save.
+  const breakdown = scopeBreakdownCheck({ cost: watchedCost, billing_schedule: watchedBilling })
 
   const handleCostChange = (index: number, field: "expense_category" | "description" | "cost", value: string | number) => {
     const currentCost = form.getValues("cost")
@@ -317,6 +283,7 @@ export default function CreateScopePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
+          scope_id: scopeId,
           scope_date: format(formData.scope_date, "yyyy-MM-dd"),
         }),
       })
@@ -329,7 +296,7 @@ export default function CreateScopePage() {
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement("a")
       link.href = url
-      link.download = `Scope_${formData.client_name}_${formData.project_name}.pdf`
+      link.download = filenameFromContentDisposition(response.headers.get("Content-Disposition"), `Scope_${formData.client_name}_${formData.project_name}.pdf`)
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
@@ -773,7 +740,7 @@ export default function CreateScopePage() {
                           />
                         </TableCell>
                         <TableCell>
-                          {fields.length > 3 && (
+                          {fields.length > 1 && (
                             <Button
                               type="button"
                               variant="ghost"
@@ -953,13 +920,24 @@ export default function CreateScopePage() {
                 </Button>
               </CardContent>
             </Card>
+            {!breakdown.matches ? (
+              <div
+                role="status"
+                className="rounded-card border border-status-warning/40 bg-surface-panel px-3 py-2 text-sm text-status-warning-foreground"
+              >
+                <p className="font-medium">Cost lines and billing schedule differ</p>
+                <p>
+                  Cost lines total {formatAUD(breakdown.costTotal)}. Billing schedule totals{" "}
+                  {formatAUD(breakdown.scheduleTotal)}. You can still save.
+                </p>
+              </div>
+            ) : null}
           </form>
         </Form>
       </div>
 
       {/* Sticky Footer */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card p-4 md:left-[var(--sidebar-width)]">
-        <div className="max-w-7xl mx-auto flex justify-end space-x-4">
+      <ScopeFooterBar>
           <Button
             variant="outline"
             onClick={handleDownload}
@@ -975,8 +953,7 @@ export default function CreateScopePage() {
             <Save className="mr-2 h-4 w-4" />
             {isSaving ? "Saving…" : "Save Scope"}
           </Button>
-        </div>
-      </div>
+      </ScopeFooterBar>
     </div>
   )
 }

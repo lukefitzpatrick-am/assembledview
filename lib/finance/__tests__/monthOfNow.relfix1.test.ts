@@ -50,8 +50,8 @@ for (const { at, month, label } of INSTANTS) {
     t.mock.timers.enable({ apis: ["Date"], now: Date.parse(at) })
     const { scopeMonthYearOptions } = await import("@/lib/scopes/scopeListHelpers")
     const options = scopeMonthYearOptions()
-    assert.equal(options.length, 25)
-    assert.equal(options[12]!.value, month)
+    assert.equal(options.length, 61)
+    assert.equal(options[24]!.value, month)
   })
 
   test(`campaign financials: a plan with no burst dates bills the Melbourne month (${label})`, async (t) => {

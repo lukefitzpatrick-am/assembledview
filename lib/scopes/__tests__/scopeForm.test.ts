@@ -95,3 +95,16 @@ test("resolveScopeIdForSave: legacy row with no id gets one generated", () => {
   )
   assert.equal(resolveScopeIdForSave({ storedScopeId: null, clientMbaIdentifier: "" }), "")
 })
+
+test("scopeSchema: one cost line is enough, none is refused (B7)", async () => {
+  const { scopeSchema } = await import("../scopeForm.js")
+  const base = {
+    client_name: "Krusty Krab", contact_name: "Eugene", contact_email: "e@krusty.example",
+    scope_date: new Date("2026-12-09"), scope_version: 1, project_name: "SEO", project_status: "Draft",
+    project_overview: "", deliverables: "", tasks_steps: "", timelines: "", responsibilities: "",
+    requirements: "", assumptions: "", exclusions: "", payment_terms_and_conditions: "",
+    billing_schedule: [{ month: "2027-01", cost: 100 }],
+  }
+  assert.equal(scopeSchema.safeParse({ ...base, cost: [{ expense_category: "SEO", description: "", cost: 100 }] }).success, true)
+  assert.equal(scopeSchema.safeParse({ ...base, cost: [] }).success, false)
+})

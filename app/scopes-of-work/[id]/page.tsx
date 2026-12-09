@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { format } from "date-fns"
 import { ArrowLeft, Download, FileText, Pencil } from "lucide-react"
+import { filenameFromContentDisposition } from "@/lib/http/contentDisposition"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table"
@@ -11,8 +11,10 @@ import { Badge } from "@/components/ui/badge"
 import { ErrorState, LoadingState } from "@/components/ui/states"
 import { MediaPlanEditorHero } from "@/components/mediaplans/MediaPlanEditorHero"
 import { formatAUD } from "@/lib/format/money"
+import { formatDateLong } from "@/lib/format/date"
 import { parseScopeJSON } from "@/lib/finance/scopeScheduleExtract"
-import { scopeScheduleGapLabel, sumScopeCostItems } from "@/lib/scopes/scopeListHelpers"
+import { formatScopeMonth, scopeScheduleGapLabel, sumScopeCostItems } from "@/lib/scopes/scopeListHelpers"
+import { SCOPE_TEXT_SECTIONS } from "@/lib/scopes/scopeForm"
 import { resolveKnownScopeStatus } from "@/lib/scopes/groupScopesByStatus"
 import { toast } from "@/components/ui/use-toast"
 
@@ -95,7 +97,7 @@ export default function ScopeOfWorkViewPage() {
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement("a")
       link.href = url
-      link.download = `Scope_${scope.client_name || "client"}_${scope.project_name || scope.id}.pdf`
+      link.download = filenameFromContentDisposition(response.headers.get("Content-Disposition"), `Scope_${scope.client_name || "client"}_${scope.project_name || scope.id}.pdf`)
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
@@ -192,9 +194,7 @@ export default function ScopeOfWorkViewPage() {
               <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Date</span>
                 <span className="num">
-                  {scope.scope_date
-                    ? format(new Date(scope.scope_date), "dd/MM/yyyy")
-                    : "—"}
+                  {formatDateLong(scope.scope_date)}
                 </span>
               </div>
               <div className="flex justify-between gap-4">
@@ -224,14 +224,16 @@ export default function ScopeOfWorkViewPage() {
           </Card>
         </div>
 
-        <Card className="rounded-card border border-border shadow-e1">
-          <CardHeader>
-            <CardTitle className="text-base">Project overview</CardTitle>
-          </CardHeader>
-          <CardContent className="whitespace-pre-wrap text-sm text-muted-foreground">
-            {scope.project_overview || "—"}
-          </CardContent>
-        </Card>
+        {SCOPE_TEXT_SECTIONS.map(({ key, label }) => (
+          <Card key={key} className="rounded-card border border-border shadow-e1">
+            <CardHeader>
+              <CardTitle className="text-base">{label}</CardTitle>
+            </CardHeader>
+            <CardContent className="whitespace-pre-wrap text-sm text-muted-foreground">
+              {scope[key]?.trim() || "Not filled in"}
+            </CardContent>
+          </Card>
+        ))}
 
         <Card className="rounded-card border border-border shadow-e1">
           <CardHeader>
@@ -301,7 +303,7 @@ export default function ScopeOfWorkViewPage() {
                 ) : (
                   billingRows.map((row, i) => (
                     <TableRow key={i}>
-                      <TableCell>{row.month || "—"}</TableCell>
+                      <TableCell>{formatScopeMonth(row.month) || "—"}</TableCell>
                       <TableCell className="num text-right">
                         {formatAUD(Number(row.cost) || 0)}
                       </TableCell>
@@ -313,6 +315,15 @@ export default function ScopeOfWorkViewPage() {
             {gapLabel ? (
               <p className="mt-3 text-sm text-status-behind-fg">{gapLabel}</p>
             ) : null}
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-card border border-border shadow-e1">
+          <CardHeader>
+            <CardTitle className="text-base">Payment terms and conditions</CardTitle>
+          </CardHeader>
+          <CardContent className="whitespace-pre-wrap text-sm text-muted-foreground">
+            {scope.payment_terms_and_conditions?.trim() || "Not filled in"}
           </CardContent>
         </Card>
       </div>
