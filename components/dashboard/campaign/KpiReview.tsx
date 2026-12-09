@@ -14,16 +14,6 @@ export type KpiReviewProps = {
   className?: string
 }
 
-function channelDotClass(key: string): string {
-  if (key.startsWith("social-")) return "bg-channel-social"
-  if (key === "search" || key.startsWith("search:")) return "bg-channel-search"
-  if (key.startsWith("programmatic-ooh")) return "bg-channel-ooh"
-  if (key.startsWith("programmatic-")) return "bg-channel-progDisplay"
-  if (key.startsWith("bvod")) return "bg-channel-bvod"
-  if (key.startsWith("digital-")) return "bg-channel-search"
-  return "bg-muted-foreground"
-}
-
 export function KpiReview({
   cards,
   isAdmin = false,
@@ -50,7 +40,8 @@ export function KpiReview({
           >
             <div className="mb-3 flex items-center gap-2">
               <span
-                className={cn("h-2.5 w-2.5 shrink-0 rounded-full", channelDotClass(card.key))}
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: card.colour }}
                 aria-hidden
               />
               <h3 className="text-sm font-semibold text-foreground">{card.label}</h3>

@@ -11,8 +11,9 @@ import {
 } from "@/lib/chart-theme"
 import { FALLBACK_PALETTE, getMediaBadgeStyle } from "@/lib/charts/registry"
 import {
-  familyColour,
+  mediaTypeColour,
   MEDIA_FAMILY,
+  MEDIA_TYPE_COLOUR,
   MEDIA_TYPE_FAMILY,
   type MediaFamily,
   type MediaTypeThemeKey,
@@ -63,29 +64,53 @@ test("every mediaTypeTheme key maps to a family and every family has a brand col
     const themeKey = key as MediaTypeThemeKey
     const family = MEDIA_TYPE_FAMILY[themeKey]
     assert.ok(family)
-    assert.equal(mediaTypeTheme.colors[themeKey], familyColour(themeKey))
-    assert.equal(familyColour(themeKey), MEDIA_FAMILY[family].colour)
+    assert.equal(mediaTypeTheme.colors[themeKey], mediaTypeColour(themeKey))
+    assert.equal(mediaTypeColour(themeKey), MEDIA_TYPE_COLOUR[themeKey])
   }
-
-  const brandColours = new Set(Object.values(BRAND.colour).map((colour) => colour.toUpperCase()))
   for (const family of Object.keys(MEDIA_FAMILY) as MediaFamily[]) {
-    assert.ok(brandColours.has(MEDIA_FAMILY[family].colour.toUpperCase()), family)
+    assert.ok(Object.values(MEDIA_TYPE_COLOUR).includes(MEDIA_FAMILY[family].colour as never), family)
+  }
+})
+
+function hexSaturation(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const light = (max + min) / 2
+  return max === min ? 0 : (max - min) / (1 - Math.abs(2 * light - 1))
+}
+
+test("every media type has its own colour, none grey, none a status colour", () => {
+  const values = Object.values(MEDIA_TYPE_COLOUR).map((hex) => hex.toUpperCase())
+  assert.equal(new Set(values).size, values.length)
+  const banned = [
+    BRAND.functional.amber,
+    BRAND.functional.coral,
+    BRAND.colour.muted,
+    BRAND.colour.mutedOnBlack,
+    BRAND.colour.context,
+    BRAND.colour.contextBlack,
+    BRAND.colour.ink,
+  ].map((hex) => hex.toUpperCase())
+  for (const [key, hex] of Object.entries(MEDIA_TYPE_COLOUR)) {
+    assert.equal(banned.includes(hex.toUpperCase()), false, key)
+    assert.ok(hexSaturation(hex) >= 0.3, `${key} ${hex} reads as grey`)
   }
 })
 
 test("spot checks: television, socialmedia, progooh, newspaper, production", () => {
   assert.equal(MEDIA_TYPE_FAMILY.television, "video")
-  assert.equal(familyColour("television"), BRAND.colour.forest)
+  assert.equal(mediaTypeColour("television"), BRAND.colour.forest)
   assert.equal(MEDIA_TYPE_FAMILY.socialmedia, "social")
-  assert.equal(familyColour("socialmedia"), BRAND.colour.sky)
+  assert.equal(mediaTypeColour("socialmedia"), BRAND.colour.sky)
   assert.equal(MEDIA_TYPE_FAMILY.progooh, "out_of_home")
-  assert.equal(familyColour("progooh"), BRAND.colour.forestLight)
+  assert.equal(mediaTypeColour("progooh"), MEDIA_TYPE_COLOUR.progooh)
   assert.equal(MEDIA_TYPE_FAMILY.newspaper, "print")
-  assert.equal(familyColour("newspaper"), BRAND.colour.contextBlack)
-  assert.equal(MEDIA_TYPE_COLORS.newspaper, hexToArgb(familyColour("newspaper")))
+  assert.equal(mediaTypeColour("newspaper"), MEDIA_TYPE_COLOUR.newspaper)
+  assert.equal(MEDIA_TYPE_COLORS.newspaper, hexToArgb(mediaTypeColour("newspaper")))
   assert.equal(MEDIA_TYPE_FAMILY.production, "production")
-  assert.equal(familyColour("production"), BRAND.colour.context)
-  assert.equal(MEDIA_TYPE_COLORS.production, hexToArgb(familyColour("production")))
+  assert.equal(mediaTypeColour("production"), MEDIA_TYPE_COLOUR.production)
+  assert.equal(MEDIA_TYPE_COLORS.production, hexToArgb(mediaTypeColour("production")))
 })
 
 test("media colour is not text and the line badge is the neutral pill", () => {
@@ -103,18 +128,15 @@ test("getMediaBadgeStyle is the neutral pill for known, empty, and unknown", () 
   assert.deepEqual(getMediaBadgeStyle("Unknown thing"), NEUTRAL_PILL)
 })
 
-test("chart and media colours are brand values, or a documented derived ramp stop", () => {
-  const values = [
-    ...CHART_PALETTE,
-    ...FALLBACK_PALETTE,
-    ...Object.values(STATUS),
-    ...Object.values(CHANNEL_COLORS),
-    ...Object.values(MEDIA_TYPE_COLORS),
-  ]
+test("chart colours are brand values, a ramp stop, or the media type palette", () => {
+  const values = [...CHART_PALETTE, ...FALLBACK_PALETTE, ...Object.values(STATUS)]
   for (const value of values) {
     assert.equal(isBrandOrRamp(value), true, value)
   }
-  assert.equal(MEDIA_TYPE_COLORS.television, hexToArgb(familyColour("television")))
-  assert.equal(MEDIA_TYPE_COLORS.socialMedia, hexToArgb(familyColour("socialmedia")))
-  assert.equal(MEDIA_TYPE_COLORS.progOoh, hexToArgb(familyColour("progooh")))
+  const palette = new Set(Object.values(MEDIA_TYPE_COLOUR).map((hex) => hex.toUpperCase()))
+  for (const value of Object.values(CHANNEL_COLORS)) assert.ok(palette.has(value.toUpperCase()), value)
+  for (const argb of Object.values(MEDIA_TYPE_COLORS)) assert.ok(palette.has(`#${argb.slice(2)}`), argb)
+  assert.equal(MEDIA_TYPE_COLORS.television, hexToArgb(mediaTypeColour("television")))
+  assert.equal(MEDIA_TYPE_COLORS.socialMedia, hexToArgb(mediaTypeColour("socialmedia")))
+  assert.equal(MEDIA_TYPE_COLORS.progOoh, hexToArgb(mediaTypeColour("progooh")))
 })

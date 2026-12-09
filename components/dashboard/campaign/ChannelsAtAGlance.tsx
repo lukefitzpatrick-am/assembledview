@@ -27,16 +27,6 @@ function reportingPill(status: DeliveryStatus | null): PillMeta {
   return { label: "No data", variant: "secondary" }
 }
 
-function channelDotClass(key: string): string {
-  if (key.startsWith("social-")) return "bg-channel-social"
-  if (key === "search" || key.startsWith("search:")) return "bg-channel-search"
-  if (key.startsWith("programmatic-ooh")) return "bg-channel-ooh"
-  if (key.startsWith("programmatic-")) return "bg-channel-progDisplay"
-  if (key.startsWith("bvod")) return "bg-channel-bvod"
-  if (key.startsWith("digital-")) return "bg-channel-search"
-  return "bg-muted-foreground"
-}
-
 function formatImpressions(value: number): string {
   if (!Number.isFinite(value)) return "—"
   return Math.round(value).toLocaleString("en-AU")
@@ -136,7 +126,8 @@ function GlanceCard({
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span
-            className={cn("h-2.5 w-2.5 shrink-0 rounded-full", channelDotClass(entry.key))}
+            className="h-2.5 w-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: entry.colour }}
             aria-hidden
           />
           <h3 className="truncate text-sm font-semibold text-foreground">{entry.label}</h3>

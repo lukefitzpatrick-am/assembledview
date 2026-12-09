@@ -1,7 +1,7 @@
 /**
  * Media-type chart colours and labels.
- * Each type belongs to one channel family in `lib/design/mediaFamilies.ts`.
- * The series colour is the family colour. Pills are neutral; the family shows as a dot.
+ * Each type has its own colour in `MEDIA_TYPE_COLOUR` (`lib/design/mediaFamilies.ts`), shaded within its family.
+ * Pills are neutral; the type colour shows as a dot.
  *
  * Consolidation notes (registry wins; former `lib/media/channelColors.ts` removed):
  * - Aliases `social` → social_media, `consulting` → production, compact `programmatic*` tokens
@@ -14,7 +14,6 @@
 import { BRAND } from "@/lib/brand"
 import {
   BRAND_SERIES,
-  MEDIA_FAMILY,
   MEDIA_TYPE_FAMILY,
   type MediaFamily,
   type MediaTypeThemeKey,
@@ -118,6 +117,7 @@ const REGISTRY_KEY_ALIASES: Record<string, MediaTypeRegistryKey> = {
   digi_audio: "digital_audio",
   digi_bvod: "bvod",
   integrations: "integration",
+  influencer: "influencers",
 }
 
 function splitWords(s: string): string[] {
@@ -196,11 +196,10 @@ export function getMediaFamily(key: string): MediaFamily | null {
   return MEDIA_TYPE_FAMILY[REGISTRY_TO_THEME_KEY[normalized as MediaTypeRegistryKey]]
 }
 
-/** Family colour for the pill dot. Unknown types use brand context. */
+/** Media type colour for the pill dot. Unknown types use brand context. */
 export function getMediaDotColour(key: string): string {
-  const family = getMediaFamily(key)
-  if (!family) return BRAND.colour.context
-  return MEDIA_FAMILY[family].colour
+  const row = MEDIA_TYPE_REGISTRY[normalizeEntityKey(key) as MediaTypeRegistryKey]
+  return row ? row.color : BRAND.colour.context
 }
 
 /** True when `normalizeEntityKey` lands on a registry row. */

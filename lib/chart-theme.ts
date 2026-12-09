@@ -3,13 +3,13 @@
  * Series colours come from `lib/brand` (brand series, channel families, status).
  * No chart should hard-code a hex value; import from here.
  *
- * Known media types resolve through `MEDIA_TYPE_REGISTRY` (family colour).
+ * Known media types resolve through `MEDIA_TYPE_REGISTRY` (`MEDIA_TYPE_COLOUR`).
  * `CHANNEL_COLORS` remains for coarse aggregate series
  * (e.g. chart-gallery "programmatic" / "social").
  */
 
 import { BRAND } from '@/lib/brand';
-import { BRAND_SERIES, MEDIA_FAMILY, MEDIA_TYPE_FAMILY, type MediaFamily, type MediaTypeThemeKey } from '@/lib/design/mediaFamilies';
+import { BRAND_SERIES, MEDIA_TYPE_COLOUR } from '@/lib/design/mediaFamilies';
 import { formatMoney, formatMoneyCompact } from '@/lib/format/money';
 import {
   getMediaColor,
@@ -76,14 +76,14 @@ export const STATUS = {
  * colour everywhere (don't let palette order reassign it).
  */
 export const CHANNEL_COLORS: Record<string, string> = {
-  television: BRAND.colour.forest,
-  bvod: BRAND.colour.forest,
-  social: BRAND.colour.sky,
-  programmatic: BRAND.colour.lime,
-  search: BRAND.colour.lime,
-  display: BRAND.colour.lime,
-  audio: BRAND.colour.muted,
-  ooh: BRAND.colour.forestLight,
+  television: MEDIA_TYPE_COLOUR.television,
+  bvod: MEDIA_TYPE_COLOUR.bvod,
+  social: MEDIA_TYPE_COLOUR.socialmedia,
+  programmatic: MEDIA_TYPE_COLOUR.progdisplay,
+  search: MEDIA_TYPE_COLOUR.search,
+  display: MEDIA_TYPE_COLOUR.digidisplay,
+  audio: MEDIA_TYPE_COLOUR.radio,
+  ooh: MEDIA_TYPE_COLOUR.ooh,
 };
 
 /** Neutrals — theme-aware via chart-tokens.css (--av-* flip under .dark). */
@@ -171,25 +171,6 @@ export function getChartTheme(mode: ChartMode) {
   }
 }
 
-const DARK_FAMILY: Record<MediaFamily, string> = {
-  video: BRAND.colour.forestLight,
-  social: MEDIA_FAMILY.social.colour,
-  search_display: MEDIA_FAMILY.search_display.colour,
-  out_of_home: BRAND.functional.forestTextOnBlack,
-  audio: BRAND.colour.mutedOnBlack,
-  print: BRAND.colour.context,
-  production: BRAND.colour.contextBlack,
-}
-
-export function familyColourFor(mode: ChartMode, mediaTypeKey: string): string {
-  const key = mediaTypeKey.replace(/[^a-zA-Z]/g, '').toLowerCase()
-  if (!(key in MEDIA_TYPE_FAMILY)) {
-    return mode === 'dark' ? BRAND.colour.forestLight : BRAND.colour.forest
-  }
-  const family = MEDIA_TYPE_FAMILY[key as MediaTypeThemeKey]
-  return mode === 'dark' ? DARK_FAMILY[family] : MEDIA_FAMILY[family].colour
-}
-
 const CHANNEL_COLOR_ALIASES: Record<string, keyof typeof CHANNEL_COLORS> = {
   television: 'television',
   tv: 'television',
@@ -199,6 +180,13 @@ const CHANNEL_COLOR_ALIASES: Record<string, keyof typeof CHANNEL_COLORS> = {
   social: 'social',
   socialmedia: 'social',
   social_media: 'social',
+  // Delivery group keys (campaign report deck); same media types as channelMediaTypeColour.
+  social_meta: 'social',
+  social_tiktok: 'social',
+  social_reddit: 'social',
+  social_pinterest: 'social',
+  plan_only: 'social',
+  assumed_spend: 'television',
   search: 'search',
   ooh: 'ooh',
   progooh: 'ooh',
@@ -221,7 +209,7 @@ const CHANNEL_COLOR_ALIASES: Record<string, keyof typeof CHANNEL_COLORS> = {
 
 /**
  * Fixed channel hue for a media type or coarse aggregate.
- * Prefer `MEDIA_TYPE_REGISTRY` (family colour); then coarse `CHANNEL_COLORS`;
+ * Prefer `MEDIA_TYPE_REGISTRY` (`MEDIA_TYPE_COLOUR`); then coarse `CHANNEL_COLORS`;
  * else palette by index.
  */
 export function channelColorFor(key: string, index = 0): string {

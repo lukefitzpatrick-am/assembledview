@@ -35,7 +35,7 @@ export function rgbaFromHex(hex: string, alpha: number): string {
  * The hex argument on the text, totals, and badge helpers is ignored.
  */
 
-/** Solid family colour for the summary card stripe. */
+/** Solid media type colour for the summary card stripe. */
 export function mediaTypeSummaryStripeStyle(hex: string): CSSProperties {
   return { backgroundColor: hex }
 }
@@ -48,14 +48,14 @@ export function mediaTypeLineItemBadgeStyle(_hex: string): CSSProperties {
   }
 }
 
-/** Totals hairline. Border token, not the family colour. Use with `className="... border-t-2 border-solid"`. */
+/** Totals hairline. Border token, not the media type colour. Use with `className="... border-t-2 border-solid"`. */
 export function mediaTypeTotalsRowStyle(_hex: string): CSSProperties {
   return {
     borderTopColor: "hsl(var(--border))",
   }
 }
 
-/** Total figure. Foreground token, not the family colour. */
+/** Total figure. Foreground token, not the media type colour. */
 export function mediaTypeAccentTextStyle(_hex: string): CSSProperties {
   return { color: "hsl(var(--foreground))" }
 }

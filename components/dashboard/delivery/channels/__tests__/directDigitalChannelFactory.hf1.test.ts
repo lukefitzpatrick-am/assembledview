@@ -141,11 +141,11 @@ function pinnedScenarios(): Array<{ name: string; input: Record<string, unknown>
 }
 
 const PINNED: Record<string, [number, string]> = {
-  "digital-video CM360 line with a stray partner row": [3461, "079129b39b5f694a7c423a7f5b1e85fb244c2ca5b9bc311c777c9730d720500e"],
-  "digital-video Channel Factory line with CM360 rows only": [3349, "cecbae9f30a261e5392def70ba4be5dbd996198a5da57c83fb6145ca56ad6331"],
-  "digital-display Channel Factory line ignores partner rows": [4326, "463e70376b54ba4802fac6d2a66e9780662101329809348a9dd4ee03937d7e2f"],
-  "digital-audio": [4308, "42d5a825a5c83bb6e8a79ddb6c05a6bfa9fed19b106b8e36518b6dce8c2e8c1c"],
-  bvod: [4418, "21e837aa23d1c29d9b6f9a48844efef762730505f8b7b8b3f3acb25637c75683"],
+  "digital-video CM360 line with a stray partner row": [3461, "f6ed7974ee9bb5dbf9e878f35f1e22ade97dc216b115ab70f46c2560e16e2aac"],
+  "digital-video Channel Factory line with CM360 rows only": [3349, "2c126f075f7c91f699145d119cf008daf829127c077ba61903af1e7e01bdd3c1"],
+  "digital-display Channel Factory line ignores partner rows": [4326, "8451e99a9e3e727b5c354434e1084b40f3c88520867a92609f41d9969ec59e45"],
+  "digital-audio": [4308, "ff4f8c72230a6e35325a8ff478a1976eab8c1d34ef79e0e0253ad379e5e21e9f"],
+  bvod: [4418, "b0d469b19636e4e9072e461b2c8ca73dfc9275cbe235f413d28d938fdef7bf18"],
 }
 
 test("HF1: CM360 sections are byte-identical to a5184377", () => {

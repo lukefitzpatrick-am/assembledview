@@ -226,7 +226,7 @@ test("non-AA workbooks stay byte-for-byte the same aside from the core timestamp
   assert.deepEqual(standard.worksheets.map((sheet) => sheet.name), ["Media Plan"])
   assert.equal(
     await stableHash(standardBuf),
-    "c151e4f1bb38ec05c4eb65971872d84c5f7b6cb1fca8df8a7e6e51af494ab5d3",
+    "842a18cbad16a93678631ac08fe2162e507256febf7790fee00061481303fdc2",
   )
 
   const draft = await generateMediaPlan(header, baselineItems(), mba, { asOf, draft: true })
@@ -234,7 +234,7 @@ test("non-AA workbooks stay byte-for-byte the same aside from the core timestamp
   assert.deepEqual(draft.worksheets.map((sheet) => sheet.name), ["Media Plan"])
   assert.equal(
     await stableHash(draftBuf),
-    "a9998e8bdfcf54a261f64515683ce362980d07e4fb005d2ec86c41498c2a4c71",
+    "a480c05620cc28ae91d80ec1257a3e033059067f0287f09903640d1fbe562f82",
   )
 
   const withKpi = await generateMediaPlan(header, baselineItems(), mba, { asOf })
@@ -243,7 +243,7 @@ test("non-AA workbooks stay byte-for-byte the same aside from the core timestamp
   assert.deepEqual(withKpi.worksheets.map((sheet) => sheet.name), ["Media Plan", "Campaign KPIs"])
   assert.equal(
     await stableHash(kpiBuf),
-    "63251eea15cbc84b8655fc30bf73ff7e9044a31fcc29cbe030b469c0b5b7835e",
+    "64e986f4a1c31912fa21f5ee90a75348d3a488fe5835fba5a38e1f6671acd04e",
   )
 })
 

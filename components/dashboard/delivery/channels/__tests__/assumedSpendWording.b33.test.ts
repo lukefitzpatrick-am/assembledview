@@ -142,28 +142,28 @@ const MIXED: Array<[string, () => Section, string | undefined, string, string]> 
     () => troye([DV1, DV2], CF_ROWS),
     `${PLAN_RATE} ${ASSUMED}`,
     `Spend estimated from the plan rate${ASSUMED_SUBTITLE}`,
-    "36ae2cec4070e0082a5aa655df748b410a5caba93b5599d39f7fa832c1b8c3d3",
+    "485dc56180dbb21cd2401f954a88fe37a27a0649973948757a049c3241aadf49",
   ],
   [
     "reported and assumed",
     () => troye([DV1, DV2_FIXED], CF_ROWS, { reportedSpendByLineDate: REPORTED }),
     ASSUMED,
     `Reported spend${ASSUMED_SUBTITLE}`,
-    "fac053394e3d914f2ec2a4fd69e2047f1fe399d7930fedeebc628e646546e3a1",
+    "3b351c809c714075434371e3ae97a1b3819f47b93b55d6bd66b9f22365b8fc34",
   ],
   [
     "reported, estimated and assumed",
     () => troye([DV1, DV2_FIXED, DV6], [...CF_ROWS, ...DV6_ROWS], { reportedSpendByLineDate: REPORTED }),
     `${PLAN_RATE} ${ASSUMED}`,
     `Reported spend${ASSUMED_SUBTITLE}`,
-    "ce8c57fa38ae42cf3fba9d343bc9255df98a8ce83648a91120876669168f16d3",
+    "58ea8944ed57d82fd82183825498dc2281d1d41aa1a2e7b63d489febe4488258",
   ],
   [
     "assumed beside counts only",
     displayAssumedOnly,
     ASSUMED,
     `CM360 delivery counts${ASSUMED_SUBTITLE}`,
-    "1d0faa05f7f0b4ef8e06786a174af428eafcf96bd4e0fe90d55ee7bbab8abd9d",
+    "ba2867b88d51657c7a33a645b4e9a698ad034c1cabaf6365be98e17865e1e497",
   ],
 ]
 
@@ -185,14 +185,14 @@ for (const [name, make, tooltip, subtitle, pinned] of MIXED) {
 // ---- Not mixed: byte-identical (JSON pinned at patch 0167) ----
 
 const UNMIXED: Array<[string, () => Section, string | undefined, string, number, string]> = [
-  ["Channel Factory only, estimated", () => troye([DV2], CF_ROWS), PLAN_RATE, "Spend estimated from the plan rate", 5052, "b86ac6186c7ea3f9f6b1e27b50bf811059cacc1fa968f1aef4370f804fffb304"],
+  ["Channel Factory only, estimated", () => troye([DV2], CF_ROWS), PLAN_RATE, "Spend estimated from the plan rate", 5052, "832fa95bb3104ce58c44a9bc6528aef1e4e52555325833afc4d4e8e22bfe5139"],
   [
     "fixed-cost reported only",
     () => troye([DV2_FIXED], CF_ROWS, { reportedSpendByLineDate: REPORTED }),
     undefined,
     "Reported spend",
     4639,
-    "644677ea92c97b8f670f8f989bbb263476187f629e209b53267cbf517a4bdf7e",
+    "493ea5578c71b4ac5667b6a838a7dce993259a0cc8eb8c554c9665d5205ccdcc",
   ],
   [
     "reported and estimated, no assumed line",
@@ -200,7 +200,7 @@ const UNMIXED: Array<[string, () => Section, string | undefined, string, number,
     PLAN_RATE,
     "Reported spend",
     7106,
-    "8c62ae0a6f25b7403586f1d05e9da3fe3b04660e47e7f5e42948dd051fb76269",
+    "8db5ac52f45629f78e2c3204f573b73dba654d1cdc546884bb11c6e6e41805fb",
   ],
 ]
 

@@ -9,7 +9,7 @@ import { NormalisedLineItem, groupByLineItemId } from '@/lib/mediaplan/normalize
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { getMediaLabel, normalizeEntityKey } from '@/lib/charts/registry'
+import { getMediaDotColour, getMediaLabel } from '@/lib/charts/registry'
 import { cn } from '@/lib/utils'
 import { formatAUD } from '@/lib/format/money'
 import { MediaChannelTag } from '@/components/dashboard/MediaChannelTag'
@@ -41,24 +41,6 @@ type GroupedItem = {
   groupStartDate: string
   groupEndDate: string
   bursts: NormalisedLineItem['bursts']
-}
-
-const mediaAccentClasses: Record<string, string> = {
-  television: "bg-channel-tv",
-  cinema: "bg-channel-tv",
-  bvod: "bg-channel-bvod",
-  prog_bvod: "bg-channel-bvod",
-  prog_video: "bg-channel-bvod",
-  digital_video: "bg-channel-bvod",
-  social_media: "bg-channel-social",
-  prog_display: "bg-channel-progDisplay",
-  digital_display: "bg-channel-progDisplay",
-  search: "bg-channel-search",
-  ooh: "bg-channel-ooh",
-}
-
-function mediaAccentClassName(mediaType: string) {
-  return mediaAccentClasses[normalizeEntityKey(mediaType)] ?? "bg-border"
 }
 
 function safeNumber(value: number | undefined) {
@@ -337,7 +319,7 @@ export default function MediaTable({ lineItems }: MediaTableProps) {
                           <TableCell className="font-medium">{group.market || '—'}</TableCell>
                           <TableCell className="text-sm text-muted-foreground">
                             <div className="flex items-start gap-2">
-                              <span className={cn("mt-1 h-2 w-2 rounded-pill", mediaAccentClassName(mediaType))} />
+                              <span className="mt-1 h-2 w-2 rounded-pill" style={{ backgroundColor: getMediaDotColour(mediaType) }} />
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <span className="line-clamp-1">

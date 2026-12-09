@@ -288,9 +288,9 @@ test("B30: a CM360 Digital Display section with an assumed line and no priced de
 
 const PINNED: Record<string, [number, string]> = {
   // HF2 C-183: the assumed-only rows carry basis "assumed" (+18 chars). C-445: Delivery media fills to assumed ÷ media (+16 chars), pin 1361 / 26d94685 in assumedOnlyGlance.hf2.test.ts.
-  "assumed only (no delivery in the section)": [1379, "4a3eda2c1dbcdadcba06fa4092e410e671a94d40857588d6a10029846cb40274"],
-  "CM360 section with a plan-only line that does not qualify": [4829, "32293f763bb9be259a7112cec0e3b742b82d5aaffed1b8a60fd0255206433d24"],
-  "CM360 section whose no_adserving line has a delivery source": [4829, "7ca194e45b5a6725d086218e1406a142d434eb958d61819f26135a27dc560c18"],
+  "assumed only (no delivery in the section)": [1379, "978de79f4aa146a978156c241a0ca48928eb610306fad3bf069b3d585ff88897"],
+  "CM360 section with a plan-only line that does not qualify": [4829, "45743331bff9203caec3253268db04efaae8e41eebb3d3179e37a35371b91582"],
+  "CM360 section whose no_adserving line has a delivery source": [4829, "596e98cf914db3692c52668908ba16c0a4af8765d21e4b089e5762dbf67e69ab"],
 }
 
 function pinnedScenarios(): Array<[string, ReturnType<typeof build>]> {

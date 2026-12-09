@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
 import { getMediaColor } from "@/lib/charts/registry"
-import { familyColour, MEDIA_FAMILY, MEDIA_TYPE_FAMILY, type MediaFamily, type MediaTypeThemeKey } from "@/lib/design/mediaFamilies"
+import { mediaTypeColour, MEDIA_FAMILY, MEDIA_TYPE_FAMILY, type MediaFamily, type MediaTypeThemeKey } from "@/lib/design/mediaFamilies"
 
 import { channelMediaTypeColour } from "../channelMediaTypeColour"
 import type { ChannelKey } from "../types"
@@ -67,8 +67,8 @@ describe("channelMediaTypeColour", () => {
       assert.equal(MEDIA_TYPE_FAMILY[row.mediaType], row.family)
       assert.equal(
         channelMediaTypeColour(row.channel),
-        familyColour(row.mediaType),
-        `${row.channel} must use the ${row.family} family colour`,
+        mediaTypeColour(row.mediaType),
+        `${row.channel} must use its media type colour`,
       )
     }
 

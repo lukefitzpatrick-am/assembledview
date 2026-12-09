@@ -9,7 +9,7 @@ import {
   placeMonthAmountsOnSheet,
 } from '@/lib/docs/allocateLineAcrossMonths';
 import { BRAND, hexToArgb, readableTextOn } from '@/lib/brand';
-import { familyColour, MEDIA_TYPE_FAMILY, type MediaTypeThemeKey } from '@/lib/design/mediaFamilies';
+import { mediaTypeColour, MEDIA_TYPE_FAMILY, type MediaTypeThemeKey } from '@/lib/design/mediaFamilies';
 import { formatBuyTypeForExport } from '@/lib/mediaplan/buyTypeLabels';
 import { aaFormatEntry, aaFormatMonths, aaSupplierName, addAaWorkbookSheets } from '@/lib/docs/aaWorkbookSheets';
 import type { AaFormatEntry, AaMonthlyBySupplier } from '@/lib/docs/aaWorkbookSheets';
@@ -90,12 +90,12 @@ const GANTT_MEDIA_KEY: Record<string, MediaTypeThemeKey> = {
 
 function familyHexForLabel(label: string): string {
   const key = GANTT_MEDIA_KEY[label]
-  return key ? familyColour(key) : BRAND.colour.forest
+  return key ? mediaTypeColour(key) : BRAND.colour.forest
 }
 
 function familyHexForKpiKey(mediaType: string): string {
   const key = mediaType.replace(/[^a-zA-Z]/g, "").toLowerCase()
-  if (key in MEDIA_TYPE_FAMILY) return familyColour(key as MediaTypeThemeKey)
+  if (key in MEDIA_TYPE_FAMILY) return mediaTypeColour(key as MediaTypeThemeKey)
   return BRAND.colour.forest
 }
 

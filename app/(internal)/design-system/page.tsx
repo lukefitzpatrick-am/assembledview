@@ -500,7 +500,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="Media types"
-        description="Seven channel families. The pill is neutral. The dot is the family colour."
+        description="Seven channel families. The pill is neutral. The dot is the media type colour, shaded within its family."
       >
         <div className="space-y-4">
           {MEDIA_FAMILY_ORDER.map((family) => (

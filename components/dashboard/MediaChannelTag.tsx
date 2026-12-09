@@ -11,7 +11,7 @@ const mediaChannelTagClassName =
 export const mediaChannelTagRowClassName = "flex flex-wrap gap-1.5"
 
 /**
- * Media-type pill. Neutral fill from `getMediaBadgeStyle`; the dot is the channel family.
+ * Media-type pill. Neutral fill from `getMediaBadgeStyle`; the dot is the media type colour.
  */
 export function MediaChannelTag({
   label,
