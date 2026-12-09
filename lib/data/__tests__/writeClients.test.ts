@@ -69,3 +69,15 @@ describe("resolveClientIdForMaster", () => {
     assert.equal(id, null)
   })
 })
+
+describe("retainer_end_month write (R0)", () => {
+  it("saves a month as the first of the month, and null or blank clears it", () => {
+    const base = { mp_client_name: "Acme", mbaidentifier: "acme" }
+    assert.equal(normalizeClientWritePayload({ ...base, retainer_end_month: "2027-03" }).retainer_end_month, "2027-03-01")
+    assert.equal(normalizeClientWritePayload({ ...base, retainer_end_month: null }).retainer_end_month, null)
+    assert.equal(normalizeClientWritePayload({ ...base, retainer_end_month: "" }).retainer_end_month, null)
+    assert.equal("retainer_end_month" in normalizeClientWritePayload(base), false)
+    assert.equal(normalizeClientWritePayload({ ...base, retainer_end_month: "2027-03-31" }).retainer_end_month, "2027-03-01")
+    assert.throws(() => normalizeClientWritePayload({ ...base, retainer_end_month: "2027-13" }), /^Error: Invalid retainer end month/)
+  })
+})

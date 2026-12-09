@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireRole } from "@/lib/requireRole"
-import { INVALID_MBA_IDENTIFIER, updateClientPostgresFirst } from "@/lib/data/writeClients"
+import { INVALID_MBA_IDENTIFIER, INVALID_RETAINER_END_MONTH, updateClientPostgresFirst } from "@/lib/data/writeClients"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
 
-/** D3: a refused new client code is a 400 with the reason, not a 500. */
+/** D3 / R0: a refused new client code or retainer end month is a 400 with the reason, not a 500. */
 function invalidIdentifierResponse(error: unknown): NextResponse | null {
   const message = error instanceof Error ? error.message : ""
-  if (!message.startsWith(INVALID_MBA_IDENTIFIER)) return null
+  if (!message.startsWith(INVALID_MBA_IDENTIFIER) && !message.startsWith(INVALID_RETAINER_END_MONTH)) return null
   return NextResponse.json(
     { error: message },
     { status: 400 }

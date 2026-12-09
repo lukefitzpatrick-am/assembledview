@@ -189,3 +189,15 @@ test("required fields stay required and invalid fields are named", () => {
   assert.match(summary, /(: |; )MBA Identifier: /, summary)
   assert.match(summary, /(: |; )ABN: /, summary)
 })
+
+test("R0: end month round-trips as YYYY-MM; blank clears only when one was set", () => {
+  const defaults = buildEditClientDefaults({ ...hemaRow(), retainer_end_month: "2027-03-01" })
+  assert.equal(defaults.retainer_end_month, "2027-03")
+  const parsed = clientEditSchema.parse(defaults)
+  const opts = { isAdmin: true, initialClientBrain: "brain", initialRetainerEndMonth: "2027-03" }
+  assert.equal(buildEditClientPayload(parsed, opts).retainer_end_month, "2027-03")
+  assert.equal(buildEditClientPayload({ ...parsed, retainer_end_month: "" }, opts).retainer_end_month, null)
+  const none = buildEditClientPayload({ ...parsed, retainer_end_month: "" }, { ...opts, initialRetainerEndMonth: "" })
+  assert.equal("retainer_end_month" in none, false)
+  assert.equal(clientEditSchema.safeParse({ ...defaults, retainer_end_month: "March" }).success, false)
+})

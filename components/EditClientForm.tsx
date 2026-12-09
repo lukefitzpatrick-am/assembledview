@@ -12,6 +12,7 @@ import {
   announceInvalid,
   Form,
   FormControl,
+  FormDescription,
   FormErrorSummary,
   FormField,
   FormItem,
@@ -95,7 +96,7 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
   async function onSubmit(data: ClientFormValues) {
     setIsSaving(true)
     try {
-      const apiPayload = buildEditClientPayload(data, { isAdmin, initialClientBrain, channelFees: channelFeesOn })
+      const apiPayload = buildEditClientPayload(data, { isAdmin, initialClientBrain, channelFees: channelFeesOn, initialRetainerEndMonth: formData.retainer_end_month })
 
       const response = await fetch(`/api/clients/${data.id}`, {
         method: "PUT",
@@ -518,7 +519,7 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
                 name="monthlyretainer"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Monthly Retainer</FormLabel>
+                    <FormLabel>Media retainer (a month, ex GST)</FormLabel>
                     <FormControl>
                       {/* Keeps what is typed; formats on blur. Cleared is 0, as before (B22fix R1). */}
                       <TypedNumberInput {...field} format={formatCurrency} empty={0} />
@@ -528,16 +529,18 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
                 )}
               />
 
+              {/* Organic Social is an old field: hidden, its stored value is kept (Q261). */}
               <FormField
                 control={form.control}
-                name="organicsocial"
+                name="retainer_end_month"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Organic Social</FormLabel>
+                    <FormLabel>Media retainer last month</FormLabel>
                     <FormControl>
-                      {/* Keeps what is typed; formats on blur. Cleared is 0, as before (B22fix R1). */}
-                      <TypedNumberInput {...field} format={formatCurrency} empty={0} />
+                      {/* Browsers without a month picker show a text box: YYYY-MM. */}
+                      <Input {...field} value={field.value ?? ""} type="month" placeholder="YYYY-MM" />
                     </FormControl>
+                    <FormDescription>The last month the retainer bills. Leave blank if it has no end.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

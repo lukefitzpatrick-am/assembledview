@@ -158,7 +158,7 @@ const addForm = readFileSync(join(process.cwd(), "components/AddClientForm.tsx")
 
 test("source: both forms gate the 12 on admin and the switch, and pass the switch to the payload", () => {
   for (const [label, src, call] of [
-    ["edit", editForm, "buildEditClientPayload(data, { isAdmin, initialClientBrain, channelFees: channelFeesOn })"],
+    ["edit", editForm, "buildEditClientPayload(data, { isAdmin, initialClientBrain, channelFees: channelFeesOn"],
     ["add", addForm, "buildAddClientPayload(data, { isAdmin, channelFees: channelFeesOn })"],
   ] as const) {
     assert.equal((src.match(/clientFeatureOn\("channel_client_fees"\)/g) ?? []).length, 1, label)

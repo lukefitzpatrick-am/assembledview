@@ -209,6 +209,14 @@ export const clientEditSchema = z.object({
   billingemail: optionalEmail,
   monthlyretainer: nonNegative(),
   organicsocial: nonNegative(),
+  /** Last month the media retainer bills ("YYYY-MM", month input). Blank = no end. */
+  retainer_end_month: withPreprocess(
+    nullToUndefined,
+    z
+      .string()
+      .regex(/^(\d{4}-(0[1-9]|1[0-2]))?$/, "Pick a month, or leave blank for no end.")
+      .optional()
+  ),
   television_checkbox: optionalBoolean,
   radio_checkbox: optionalBoolean,
   newspapers_checkbox: optionalBoolean,
@@ -296,6 +304,8 @@ export function buildEditClientDefaults(
     // Phone numbers as strings
     keyphone: client.keyphone ? String(client.keyphone) : "",
     billingphone: client.billingphone ? String(client.billingphone) : "",
+    // The row stores YYYY-MM-01; the month input wants YYYY-MM.
+    retainer_end_month: client.retainer_end_month ? String(client.retainer_end_month).slice(0, 7) : "",
     // Off unless the row says true (rows read before 0112 have no column).
     is_test_client: client.is_test_client === true,
   } as ClientEditFormValues
@@ -326,7 +336,14 @@ export function stripChannelFeeFields(
 /** PUT body for `/api/clients/[id]`. Never carries the legacy id* columns. */
 export function buildEditClientPayload(
   data: ClientEditFormValues,
-  options: { isAdmin: boolean; initialClientBrain: string; channelFees?: boolean; now?: () => number }
+  options: {
+    isAdmin: boolean
+    initialClientBrain: string
+    channelFees?: boolean
+    now?: () => number
+    /** The row's end month when the form opened; a blank then means "clear it". */
+    initialRetainerEndMonth?: string | null
+  }
 ): Record<string, unknown> {
   const { clientname_input, ...restData } = data
   const payload: Record<string, unknown> = {
@@ -335,6 +352,11 @@ export function buildEditClientPayload(
   }
   for (const field of LEGACY_PLATFORM_ID_FIELDS) {
     delete payload[field]
+  }
+  // Blank clears the end month (null); untouched blank on a row with none sends nothing.
+  if (payload.retainer_end_month === "") {
+    if (options.initialRetainerEndMonth) payload.retainer_end_month = null
+    else delete payload.retainer_end_month
   }
   stripChannelFeeFields(payload, options)
   // UI-gate only: non-admins must never write brain/link or admin-only fields
@@ -382,7 +404,8 @@ export const EDIT_CLIENT_FIELD_LABELS: Record<string, string> = {
   billinglastname: "Billing last name",
   billingphone: "Billing phone",
   billingemail: "Billing email",
-  monthlyretainer: "Monthly Retainer",
+  monthlyretainer: "Media retainer (a month, ex GST)",
+  retainer_end_month: "Media retainer last month",
   organicsocial: "Organic Social",
   ...Object.fromEntries(
     [...clientFeeFormRows("legacy"), ...clientFeeFormRows("0113")].map((row) => [row.field, `Fee: ${row.label}`])

@@ -8,6 +8,7 @@ import { listClientFeeRateChanges } from "@/lib/data/clientFeeRates"
 import { CLIENT_FEE_RATE_CHANGES_KEY } from "@/lib/finance/clientFeeChannels"
 import {
   INVALID_MBA_IDENTIFIER,
+  INVALID_RETAINER_END_MONTH,
   createClientPostgresFirst,
 } from "@/lib/data/writeClients"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
@@ -63,7 +64,7 @@ async function handlePOST(req: NextRequest) {
         { status: 400 }
       )
     }
-    if (message.startsWith(INVALID_MBA_IDENTIFIER)) {
+    if (message.startsWith(INVALID_MBA_IDENTIFIER) || message.startsWith(INVALID_RETAINER_END_MONTH)) {
       return NextResponse.json(
         { error: message },
         { status: 400 }

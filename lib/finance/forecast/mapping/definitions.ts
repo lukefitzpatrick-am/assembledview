@@ -286,7 +286,7 @@ const ROW_DEFINITIONS: readonly ForecastRowDefinition[] = [
     line_key: FINANCE_FORECAST_LINE_KEYS.retainer,
     summary: "Retainer",
     businessRule:
-      "Client-level `monthlyretainer` applied evenly across each month of the selected financial year (not stored on `media_plan_versions`).",
+      "Client-level `monthlyretainer` applied to each month of the selected financial year up to `retainer_end_month` (`clientRetainerForMonth`; not stored on `media_plan_versions`).",
     sourceFields: [sf("clients", [CLIENT_FIELD_MONTHLY_RETAINER], "monthly $")],
   },
   {

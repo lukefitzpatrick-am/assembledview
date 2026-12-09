@@ -12,6 +12,7 @@ import {
   sumCampaignTotals,
 } from "@/lib/finance/upcomingBillingAggregate"
 import { formatAUD, formatMoneyCompact } from "@/lib/format/money"
+import { clientRetainerForMonth } from "@/lib/finance/deriveRetainerReceivables"
 import { ProgressBar } from "@/components/ui/ProgressBar"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
 
@@ -54,7 +55,9 @@ export function UpcomingBillingSection({
   enabled: boolean
 }) {
   const monthKeys = useMemo(() => threeMonthKeysFromNow(), [])
-  const retainer = readNumberField(clientRecord, "monthlyretainer")
+  // Primitives, so the effect does not rerun when the record object changes identity.
+  const retainerAmount = readNumberField(clientRecord, "monthlyretainer")
+  const retainerEnd = clientRecord?.retainer_end_month == null ? null : String(clientRecord.retainer_end_month)
 
   const [blocks, setBlocks] = useState<MonthBlock[]>(() =>
     monthKeys.map((key) => ({
@@ -153,8 +156,12 @@ export function UpcomingBillingSection({
           for (const f of fees) {
             rows.push({ label: f.service, amount: f.amount })
           }
+          const retainer = clientRetainerForMonth(
+            { monthlyretainer: retainerAmount, retainer_end_month: retainerEnd },
+            r.ym
+          )
           if (retainer > 0) {
-            rows.push({ label: "Retainer", amount: retainer })
+            rows.push({ label: "Media retainer", amount: retainer })
           }
           if (sowTotal > 0) {
             rows.push({ label: "Scopes of work", amount: sowTotal })
@@ -174,7 +181,7 @@ export function UpcomingBillingSection({
     return () => {
       cancelled = true
     }
-  }, [enabled, clientName, monthKeys, retainer])
+  }, [enabled, clientName, monthKeys, retainerAmount, retainerEnd])
 
   const anyLoading = enabled && blocks.some((b) => b.loading)
 
@@ -182,7 +189,7 @@ export function UpcomingBillingSection({
     <section>
       <SectionHeader title="Upcoming billing" />
       <p className="mb-4 text-xs text-muted-foreground">
-        Estimated billing by media and fees for this month and the next two, from media plans, scopes, and retainer on
+        Estimated billing by media and fees for this month and the next two, from media plans, scopes, and media retainer on
         file.
       </p>
       <div className="grid gap-3 sm:grid-cols-3">

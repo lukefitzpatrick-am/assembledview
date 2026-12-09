@@ -44,6 +44,7 @@ import {
   VERSION_EXTRA_BURSTS_KEY,
 } from "@/lib/finance/forecast/mapping"
 import { roundMoney2 } from "@/lib/money/cents"
+import { clientRetainerForMonth } from "@/lib/finance/deriveRetainerReceivables"
 import { buildPublisherByNameMap } from "@/lib/publisher/publisherUniqueness"
 import {
   createPublisherLookup,
@@ -1037,7 +1038,6 @@ function buildClientLevelRevenueLines(args: {
   clientRecord: FinanceForecastClientInput | undefined
 }): FinanceForecastLine[] {
   const c = (args.clientRecord ?? {}) as Record<string, unknown>
-  const monthlyRetainer = Number(c[CLIENT_FIELD_MONTHLY_RETAINER])
   const feesearch = Number(c[CLIENT_FIELD_FEE_SEARCH])
   const feesocial = Number(c[CLIENT_FIELD_FEE_SOCIAL])
   let feeProgSum = 0
@@ -1049,11 +1049,10 @@ function buildClientLevelRevenueLines(args: {
   const searchTopUp = emptyMonthly()
   const directClientFees = emptyMonthly()
 
-  if (Number.isFinite(monthlyRetainer) && monthlyRetainer > 0) {
-    for (const k of FINANCE_FORECAST_FISCAL_MONTH_ORDER) {
-      retainerMonth[k] = round2(monthlyRetainer)
-    }
-  }
+  FINANCE_FORECAST_FISCAL_MONTH_ORDER.forEach((k, i) => {
+    const { calendarYear, calendarMonth } = fiscalSlotToCalendar(args.fyStartYear, i)
+    retainerMonth[k] = clientRetainerForMonth(c, `${calendarYear}-${String(calendarMonth).padStart(2, "0")}`)
+  })
 
   const clientFeeMonthly = round2(
     (Number.isFinite(feesearch) ? feesearch : 0) + (Number.isFinite(feesocial) ? feesocial : 0)
@@ -1099,7 +1098,7 @@ function buildClientLevelRevenueLines(args: {
         },
         debug: {
           stage: "client_retainer",
-          explanation: `Client ${CLIENT_FIELD_MONTHLY_RETAINER} (see lib/validations/client.ts) applied evenly across FY months.`,
+          explanation: `Client ${CLIENT_FIELD_MONTHLY_RETAINER} (see lib/validations/client.ts) applied to each FY month up to retainer_end_month.`,
         },
       })
     )

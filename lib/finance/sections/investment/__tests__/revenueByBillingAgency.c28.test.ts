@@ -69,8 +69,8 @@ const FACTS: InvestmentCutFact[] = [
 /** $1,000 a month for each client, over the six months in range. */
 const loadRetainers = async () =>
   new Map([
-    ["acme", { displayName: "Acme", monthlyCents: 1_000_00, rangeCents: 6_000_00 }],
-    ["beta", { displayName: "Beta", monthlyCents: 1_000_00, rangeCents: 6_000_00 }],
+    ["acme", { displayName: "Acme", centsForMonth: () => 1_000_00, rangeCents: 6_000_00 }],
+    ["beta", { displayName: "Beta", centsForMonth: () => 1_000_00, rangeCents: 6_000_00 }],
   ])
 
 async function cut(dimensions: InvestmentCutNormalized["dimensions"]) {

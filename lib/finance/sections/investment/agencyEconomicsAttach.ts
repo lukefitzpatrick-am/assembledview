@@ -19,6 +19,7 @@ import {
   forecastRetainerMappingRef,
 } from "./agencyEconomics"
 import type { InvestmentCutNormalized, InvestmentCutRow } from "./cutTypes"
+import { clientRetainerForMonth } from "@/lib/finance/deriveRetainerReceivables"
 
 function asNumber(v: unknown): number {
   if (typeof v === "number" && Number.isFinite(v)) return v
@@ -41,40 +42,43 @@ function normalizeClientName(name: string): string {
 }
 
 /**
- * Dollars/month from clients.monthlyretainer → cents for months in cut range.
- * Same field + even-month rule as forecast mapping (CLIENT_FIELD_MONTHLY_RETAINER).
+ * Dollars/month from clients.monthlyretainer → cents for months in cut range,
+ * stopping after retainer_end_month (clientRetainerForMonth, same rule as the forecast).
+ * `centsForMonth` gives one month's figure for month-grain rows.
  */
 export async function loadRetainerCentsByClientName(
   from: string,
   to: string
 ): Promise<
-  Map<string, { displayName: string; monthlyCents: number; rangeCents: number }>
+  Map<string, RetainerInfo>
 > {
   const db = getDb()
   const result = await db.execute(sql`
     SELECT
       COALESCE(NULLIF(BTRIM(mp_client_name), ''), 'Unknown') AS client_name,
-      COALESCE(monthlyretainer, 0) AS monthlyretainer
+      COALESCE(monthlyretainer, 0) AS monthlyretainer,
+      retainer_end_month::text AS retainer_end_month
     FROM clients
     WHERE COALESCE(monthlyretainer, 0) > 0
   `)
   const months = monthsInRange(from, to)
-  const monthCount = Math.max(1, months.length)
-  const map = new Map<
-    string,
-    { displayName: string; monthlyCents: number; rangeCents: number }
-  >()
+  const map = new Map<string, RetainerInfo>()
   for (const r of executeRows(result)) {
     const displayName = String(r.client_name ?? "Unknown")
-    const monthlyDollars = asNumber(r.monthlyretainer)
-    const monthlyCents = Math.round(monthlyDollars * 100)
-    map.set(normalizeClientName(displayName), {
-      displayName,
-      monthlyCents,
-      rangeCents: monthlyCents * monthCount,
-    })
+    const client = { monthlyretainer: asNumber(r.monthlyretainer), retainer_end_month: r.retainer_end_month }
+    const centsForMonth = (month: string) => Math.round(clientRetainerForMonth(client, month) * 100)
+    const rangeCents = months.reduce((sum, m) => sum + centsForMonth(m), 0)
+    if (rangeCents <= 0) continue
+    map.set(normalizeClientName(displayName), { displayName, centsForMonth, rangeCents })
   }
   return map
+}
+
+export type RetainerInfo = {
+  displayName: string
+  /** Cents for one "YYYY-MM"; 0 after the end month. */
+  centsForMonth: (month: string) => number
+  rangeCents: number
 }
 
 export type AgencyEconomicsMeta = {
@@ -127,7 +131,9 @@ export async function attachAgencyEconomicsMeasures(
 
     let retainer = 0
     if (hasClient && retainerInfo && carriesRetainer(row)) {
-      retainer = hasMonth ? retainerInfo.monthlyCents : retainerInfo.rangeCents
+      retainer = hasMonth
+        ? retainerInfo.centsForMonth(String(row.dims.month ?? ""))
+        : retainerInfo.rangeCents
     }
     // SOW/PRIP — forecast placeholder (always 0)
     const sow = 0

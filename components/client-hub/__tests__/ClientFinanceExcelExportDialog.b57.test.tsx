@@ -116,7 +116,7 @@ describe("ClientFinanceExcelExportDialog messages (B57)", () => {
     await download()
     expect(notice()?.textContent).toContain("Nothing to export")
     expect(notice()?.textContent).toContain("Media: no invoice rows for this client and month.")
-    expect(notice()?.textContent).toContain("Retainer: no monthly retainer amount on file for this client.")
+    expect(notice()?.textContent).toContain("Media retainer: none on file for this client in this month.")
     act(() => button("OK").click())
     await settle()
     expect(saveAsMock).not.toHaveBeenCalled()

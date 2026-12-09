@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
-import { announceInvalid, Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import { announceInvalid, Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Combobox } from "@/components/ui/combobox"
 import { SavingModal } from "@/components/ui/saving-modal"
 import { SuccessModal } from "@/components/ui/success-modal"
@@ -462,13 +462,13 @@ export function AddClientForm({ onSuccess }: AddClientFormProps) {
 
           {/* Financial Information */}
           <div className="grid grid-cols-2 gap-4">
-            {/* Monthly Retainer */}
+            {/* Media retainer */}
             <FormField
               control={form.control}
               name="monthlyretainer"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Monthly Retainer</FormLabel>
+                  <FormLabel>Media retainer (a month, ex GST)</FormLabel>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                       $
@@ -492,31 +492,18 @@ export function AddClientForm({ onSuccess }: AddClientFormProps) {
               )}
             />
 
-            {/* Organic Social Retainer */}
+            {/* Organic Social is an old field: hidden, defaults to 0 as before (Q261). */}
             <FormField
               control={form.control}
-              name="organicsocial"
+              name="retainer_end_month"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Organic Social Retainer</FormLabel>
-                  <div className="relative">
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                      $
-                    </span>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        className="pl-7"
-                        type="number"
-                        inputMode="decimal"
-                        step="0.01"
-                        min={0}
-                        value={field.value ?? ""}
-                        onChange={(e) => field.onChange(numberOrUndefined(e.target.value, e.target.valueAsNumber))}
-                        placeholder="0.00"
-                      />
-                    </FormControl>
-                  </div>
+                  <FormLabel>Media retainer last month</FormLabel>
+                  <FormControl>
+                    {/* Browsers without a month picker show a text box: YYYY-MM. */}
+                    <Input {...field} value={field.value ?? ""} type="month" placeholder="YYYY-MM" />
+                  </FormControl>
+                  <FormDescription>The last month the retainer bills. Leave blank if it has no end.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

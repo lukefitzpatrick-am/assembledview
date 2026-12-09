@@ -296,7 +296,7 @@ describe("EditClientForm fee boxes keep what is typed (B22fix R1)", () => {
     expect(input.getAttribute("aria-invalid")).toBe("true")
     expect(container.querySelector("[data-form-error-summary]")?.textContent).toContain("Social Media")
   })
-  it("money boxes: retainer, organic social and ad serving keep what is typed", async () => {
+  it("money boxes: media retainer and ad serving keep what is typed", async () => {
     render()
     const retainer = box("monthlyretainer")
     expect(retainer.value).toBe("$1,000.00")
@@ -316,10 +316,8 @@ describe("EditClientForm fee boxes keep what is typed (B22fix R1)", () => {
     act(() => video.setSelectionRange(4, 4))
     typeKeys(video, "5")
     blur(video)
-    const organic = box("organicsocial")
-    focus(organic)
-    backspace(organic)
-    blur(organic)
+    // Q261: Organic Social is hidden; its stored value still rides along unchanged.
+    expect(document.querySelector('[name="organicsocial"]')).toBeNull()
     const body = await save()
     expect(body.monthlyretainer).toBe(2500)
     expect(body.adservimp).toBe(0.15)

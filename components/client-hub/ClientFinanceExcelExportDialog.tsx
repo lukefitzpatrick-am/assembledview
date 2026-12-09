@@ -17,6 +17,7 @@ import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 import type { FinanceCampaignData } from "@/lib/finance/utils"
 import { formatInvoiceDate } from "@/lib/finance/utils"
 import { retainerInvoiceDescription } from "@/lib/finance/invoiceLineDescription"
+import { clientRetainerForMonth } from "@/lib/finance/deriveRetainerReceivables"
 import {
   type FinanceExcelClientMeta,
   writeMediaFinanceWorksheet,
@@ -100,7 +101,7 @@ export function ClientFinanceExcelExportDialog({
   const { notice, confirmDialog } = useConfirm()
 
   const encodedClient = encodeURIComponent(clientName)
-  const monthlyRetainer = readNumberField(clientRecord, "monthlyretainer")
+  const monthlyRetainer = clientRetainerForMonth(clientRecord, selectedMonthYear)
   const paymentDays = readNumberField(clientRecord, "payment_days") || 30
   const paymentTerms = readTextField(clientRecord, "payment_terms", "Net 30 days")
   const mbaIdentifier = readTextField(clientRecord, "mbaidentifier", "N/A")
@@ -159,7 +160,7 @@ export function ClientFinanceExcelExportDialog({
 
       if (includeRetainer) {
         if (monthlyRetainer <= 0) {
-          warnings.push("Retainer: no monthly retainer amount on file for this client.")
+          warnings.push("Media retainer: none on file for this client in this month.")
         } else {
           retainerOk = true
         }
@@ -276,9 +277,9 @@ export function ClientFinanceExcelExportDialog({
                 onCheckedChange={(v) => setIncludeRetainer(v === true)}
               />
               <label htmlFor="fin-exp-retainer" className="text-sm leading-none">
-                Retainer
+                Media retainer
                 {monthlyRetainer <= 0 ? (
-                  <span className="ml-1 text-xs text-muted-foreground">(no amount on file)</span>
+                  <span className="ml-1 text-xs text-muted-foreground">(none for this month)</span>
                 ) : null}
               </label>
             </div>

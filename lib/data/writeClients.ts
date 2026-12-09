@@ -42,6 +42,8 @@ const WRITABLE_SNAKE_TO_CAMEL: Record<string, ClientInsertKey> = {
   billingemail: "billingemail",
   monthlyretainer: "monthlyretainer",
   organicsocial: "organicsocial",
+  // Last month the media retainer bills, stored as YYYY-MM-01. An explicit null or "" clears it.
+  retainer_end_month: "retainerEndMonth",
   television_checkbox: "televisionCheckbox",
   radio_checkbox: "radioCheckbox",
   newspapers_checkbox: "newspapersCheckbox",
@@ -156,6 +158,11 @@ export function normalizeClientWritePayload(
         continue
       }
     }
+    if (key === "retainer_end_month") {
+      if (value === undefined) continue
+      out[key] = retainerEndMonthForWrite(value)
+      continue
+    }
     if (value === undefined || value === null || value === "") continue
     if (!(key in WRITABLE_SNAKE_TO_CAMEL) && key !== "id") continue
     if (key === "id") continue
@@ -172,6 +179,17 @@ export function normalizeClientWritePayload(
   }
 
   return out
+}
+
+/** Message prefix the client routes turn into a 400. */
+export const INVALID_RETAINER_END_MONTH = "Invalid retainer end month"
+
+/** null or "" clears; "YYYY-MM" or a date in that month saves as YYYY-MM-01; anything else is refused. */
+export function retainerEndMonthForWrite(value: unknown): string | null {
+  if (value === null || value === "") return null
+  const m = /^(\d{4})-(0[1-9]|1[0-2])(-\d{2})?$/.exec(String(value).trim())
+  if (!m) throw new Error(`${INVALID_RETAINER_END_MONTH}: ${String(value)}`)
+  return `${m[1]}-${m[2]}-01`
 }
 
 function snakeToInsertValues(

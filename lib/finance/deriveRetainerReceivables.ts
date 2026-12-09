@@ -1,6 +1,7 @@
 import type { BillingLineItem, BillingRecord } from "@/lib/types/financeBilling"
 import { formatInvoiceDate } from "@/lib/finance/utils"
 import { retainerInvoiceDescription } from "@/lib/finance/invoiceLineDescription"
+import { isRetainerActiveForPeriod } from "@/lib/finance/periods/retainerEligibility"
 
 function num(v: unknown, fallback = 0): number {
   const n = Number(v)
@@ -12,27 +13,40 @@ function str(v: unknown): string {
 }
 
 /**
+ * A client's monthly media retainer in dollars for one month ("YYYY-MM"), rounded to cents.
+ * 0 after `retainer_end_month`, and 0 when the stored figure rounds below one cent.
+ * Every retainer reader goes through this (billing, forecast, agency economics, client page).
+ */
+export function clientRetainerForMonth(
+  client: Record<string, unknown> | null | undefined,
+  monthKey: string
+): number {
+  const amount = Math.round(Number(client?.monthlyretainer) * 100) / 100
+  if (!(amount > 0)) return 0
+  const end = client?.retainer_end_month
+  const active = isRetainerActiveForPeriod({
+    monthlyRetainer: amount,
+    retainerEndMonth: end == null ? null : String(end),
+    periodMonth: monthKey,
+  })
+  return active ? amount : 0
+}
+
+/**
  * Build synthetic `billing_type: "retainer"` rows from clients for one billing month.
- * One row per client with a positive `monthlyretainer` (unless `includeZeroAmounts`).
+ * One row per client with a retainer for that month (`clientRetainerForMonth`).
  */
 export function deriveRetainerBillingRecordsForMonth(
   clients: Record<string, unknown>[],
   year: number,
-  month: number,
-  options: { includeZeroAmounts?: boolean } = {}
+  month: number
 ): BillingRecord[] {
   const billingMonth = `${year}-${String(month).padStart(2, "0")}`
-  const includeZero = options.includeZeroAmounts === true
   const records: BillingRecord[] = []
 
   for (const c of clients) {
-    const raw = (c as Record<string, unknown>).monthlyretainer
-    const parsed = typeof raw === "number" ? raw : Number(raw)
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      if (!includeZero) continue
-    }
-    const amount = Math.round(parsed * 100) / 100
-    if (amount <= 0 && !includeZero) continue
+    const amount = clientRetainerForMonth(c, billingMonth)
+    if (amount <= 0) continue
 
     const clientName = str(c.clientname_input ?? c.mp_client_name ?? c.name)
     if (!clientName) continue

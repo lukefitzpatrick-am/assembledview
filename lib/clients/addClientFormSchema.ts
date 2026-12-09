@@ -89,6 +89,7 @@ export const ADD_CLIENT_DEFAULTS: ClientAddFormInput = {
   billingemail: "",
   monthlyretainer: 0,
   organicsocial: 0,
+  retainer_end_month: "",
   television_checkbox: true,
   radio_checkbox: true,
   newspapers_checkbox: true,
@@ -127,6 +128,7 @@ export function buildAddClientPayload(
   for (const field of LEGACY_PLATFORM_ID_FIELDS) {
     delete payload[field]
   }
+  if (!payload.retainer_end_month) delete payload.retainer_end_month
   stripChannelFeeFields(payload, options)
   return payload
 }

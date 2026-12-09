@@ -78,9 +78,9 @@ function button(text: string): HTMLButtonElement {
 }
 
 function retainerInput(): HTMLInputElement {
-  const label = [...document.body.querySelectorAll("label")].find((el) => el.textContent === "Monthly Retainer")
+  const label = [...document.body.querySelectorAll("label")].find((el) => el.textContent === "Media retainer (a month, ex GST)")
   const input = label?.htmlFor ? document.getElementById(label.htmlFor) : null
-  expect(input, "Monthly Retainer input").toBeTruthy()
+  expect(input, "Media retainer input").toBeTruthy()
   return input as HTMLInputElement
 }
 

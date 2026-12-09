@@ -90,8 +90,9 @@ test("source: the box keeps a draft while focused and formats on blur", () => {
   assert.match(box, /inputRef\.current\?\.select\(\)/)
 })
 
-test("source: the 6 money boxes (retainer, organic social, 4 ad serving) use TypedNumberInput", () => {
-  assert.equal((editForm.match(/<TypedNumberInput \{\.\.\.field\} format=\{formatCurrency\} empty=\{0\} \/>/g) ?? []).length, 3)
+test("source: the 5 money boxes (media retainer, 4 ad serving) use TypedNumberInput; Organic Social is hidden (Q261)", () => {
+  assert.equal((editForm.match(/<TypedNumberInput \{\.\.\.field\} format=\{formatCurrency\} empty=\{0\} \/>/g) ?? []).length, 2)
+  assert.doesNotMatch(editForm, /name="organicsocial"/)
   assert.doesNotMatch(editForm, /value=\{formatCurrency\(/)
   assert.doesNotMatch(editForm, /e\.target\.value\.replace/)
 })
