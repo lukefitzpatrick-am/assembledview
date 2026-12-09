@@ -50,7 +50,7 @@ export function ChannelsClient({ isStaff }: { isStaff: boolean }) {
   }, [lines, mine, countTo, filters])
 
   if (error) return <ErrorState title="Pacing lines did not load" message={error} onRetry={retry} />
-  if (!data || clientFilterPending) return <LoadingState rows={8} />
+  if (!data || clientFilterPending || !mine.ready) return <LoadingState rows={8} />
   if (clientFilterUnresolved) return <PacingClientFilterUnavailable />
 
   return (

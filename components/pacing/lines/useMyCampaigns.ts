@@ -48,6 +48,7 @@ function readChoice(): "mine" | "all" | null {
 export function useMyCampaigns(enabled: boolean) {
   const [mine, setMine] = useState<MyCampaignsResponse | null>(null)
   const [choice, setChoice] = useState<"mine" | "all" | null>(null)
+  const [settled, setSettled] = useState(false)
 
   useEffect(() => {
     if (!enabled) return
@@ -56,7 +57,9 @@ export function useMyCampaigns(enabled: boolean) {
     window.addEventListener(CHANGE_EVENT, sync)
     let cancelled = false
     loadMine().then((json) => {
-      if (!cancelled) setMine(json)
+      if (cancelled) return
+      setMine(json)
+      setSettled(true)
     })
     return () => {
       cancelled = true
@@ -68,12 +71,15 @@ export function useMyCampaigns(enabled: boolean) {
   const available = enabled && mbas.size > 0
   // Loaded, and this person follows or owns nothing: every view shows all, with a hint.
   const empty = enabled && mine != null && mbas.size === 0
+  // Pages wait for this before drawing, so Mine never flashes All first. A failed load settles to All.
+  const ready = !enabled || settled
   const on = available && (choice ?? "mine") === "mine"
 
   return useMemo(
     () => ({
       available,
       empty,
+      ready,
       on,
       count: mbas.size,
       set: (next: "mine" | "all") => {
@@ -88,6 +94,6 @@ export function useMyCampaigns(enabled: boolean) {
       /** True when the line's campaign is in view: always with the toggle off. */
       shows: (mba: string) => !on || mbas.has(mba.toLowerCase()),
     }),
-    [available, empty, on, mbas],
+    [available, empty, ready, on, mbas],
   )
 }

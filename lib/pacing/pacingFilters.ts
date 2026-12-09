@@ -13,7 +13,7 @@ export const PACING_MEDIA_TYPE_OPTIONS = [
   { value: "audio", label: "Audio" },
   { value: "bvod", label: "BVOD" },
   { value: "ooh", label: "OOH" },
-  { value: "direct", label: "Direct" },
+  { value: "direct", label: "Direct digital" },
 ] as const
 
 /** Filter list — spend bands on search/social/programmatic rows (same vocabulary as Status cells). */

@@ -114,7 +114,7 @@ export function PortfolioClient({ isStaff = false }: { isStaff?: boolean }) {
   const deferredFilters = useDeferredValue(filters)
   const isFilterPending = filters !== deferredFilters
 
-  if (loading) {
+  if (loading || !mine.ready) {
     return (
       <div className="space-y-4 p-4">
         <LoadingState rows={6} />
@@ -179,10 +179,10 @@ export function PortfolioClient({ isStaff = false }: { isStaff?: boolean }) {
           title="No live campaigns"
           message="No live campaigns are in scope for this date."
         />
-      ) : mine.on && !filtersOn && displayed.length === 0 ? (
+      ) : mine.on && displayed.length === 0 ? (
         <EmptyState
-          title="None of your campaigns is live"
-          message="No campaign you follow or own is live for this date. Choose All in the top bar to see every campaign."
+          title={filtersOn ? "None of your campaigns matches these filters" : "None of your campaigns is live"}
+          message="Mine shows only the campaigns you follow or own. Choose All in the top bar to see every campaign."
         />
       ) : filtersOn && displayed.length === 0 ? (
         <PacingFilterEmptyState />

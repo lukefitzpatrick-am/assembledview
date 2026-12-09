@@ -271,7 +271,7 @@ export function LinesClient({ isStaff }: { isStaff: boolean }) {
         onRetry={retry}
       />
     )
-  if (!data || clientFilterPending) return <LoadingState rows={8} />
+  if (!data || clientFilterPending || !mine.ready) return <LoadingState rows={8} />
   if (clientFilterUnresolved) return <PacingClientFilterUnavailable />
 
   const filtersOn = pacingFiltersActive(filters)

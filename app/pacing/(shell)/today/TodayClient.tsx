@@ -196,7 +196,7 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
   const byKind = (kind: LineIssueKind) => items.filter((item) => item.issue.kind === kind)
 
   if (error) return <ErrorState title="Pacing lines did not load" message={error} onRetry={retry} />
-  if (!data || clientFilterPending) return <LoadingState rows={6} />
+  if (!data || clientFilterPending || !mine.ready) return <LoadingState rows={6} />
   if (clientFilterUnresolved) return <PacingClientFilterUnavailable />
 
   const asOf = data.countToDate
@@ -284,7 +284,7 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
               key={channel}
               id={`today-${channel}`}
               title={CHANNEL_LABEL[channel]}
-              count={[`${fixCount} to fix`, list.length > fixCount ? `${list.length - fixCount} to watch` : ""].filter(Boolean).join(", ")}
+              count={[fixCount ? `${fixCount} to fix` : "", list.length > fixCount ? `${list.length - fixCount} to watch` : ""].filter(Boolean).join(", ")}
               right={stakeLabel(list)}
             >
               <LineTable

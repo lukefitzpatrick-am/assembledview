@@ -156,7 +156,10 @@ export const CHANNEL_LABEL: Record<LineCardModel["channel"], string> = {
  * Programmatic, Direct digital. Ad serving (verification counts) comes last.
  * Today and By channel group lines in this order.
  */
-export const CHANNEL_ORDER: readonly LineCardModel["channel"][] = ["search", "social", "programmatic", "direct", "ad-serving"]
+export const CHANNEL_ORDER = ["search", "social", "programmatic", "direct", "ad-serving"] as const satisfies readonly LineCardModel["channel"][]
+// Fails to compile if a channel is added without a place in the order (it would vanish from Today and By channel).
+const ORDER_COVERS_EVERY_CHANNEL: Exclude<LineCardModel["channel"], (typeof CHANNEL_ORDER)[number]> extends never ? true : never = true
+void ORDER_COVERS_EVERY_CHANNEL
 
 /** FC11/FC12: the line reports fixed cost from a day. Staff only: clients never see the basis change. */
 export function FixedCostFromNote({ line }: { line: LineCardModel }) {
