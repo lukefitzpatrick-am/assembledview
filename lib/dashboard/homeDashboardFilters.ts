@@ -7,6 +7,7 @@ import { mbaJoinKey } from "@/lib/mediaplan/mbaNumber"
 import { matchText, normalizeSearchText } from "@/lib/search/matchText"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { formatMoney } from "@/lib/format/money"
+import { isLiveScopeStage } from "@/lib/scopes/scopeStage"
 
 export type DashboardViewFilters = {
   campaignSearch: string
@@ -42,15 +43,8 @@ export const defaultDashboardViewFilters = (): DashboardViewFilters => ({
 
 export const normalizeClientFilterValue = (value: string) => normalizeSearchText(value)
 
-/** Live scopes: Approved / In-Progress, tolerant of case, hyphen/space, and trim. */
-export function isLiveScopeStatus(status?: string | null): boolean {
-  const normalized = (status || "")
-    .toString()
-    .toLowerCase()
-    .trim()
-    .replace(/[-\s]+/g, "-")
-  return normalized === "approved" || normalized === "in-progress"
-}
+/** Live scopes: Signed or Live (old Approved / In-Progress too). */
+export const isLiveScopeStatus = isLiveScopeStage
 
 export function applyDashboardTableFiltersToPlans<T extends DashboardPlanFilterRow>(
   plans: T[],

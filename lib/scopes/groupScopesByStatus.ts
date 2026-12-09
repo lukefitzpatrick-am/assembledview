@@ -1,13 +1,9 @@
-export const KNOWN_SCOPE_STATUSES = [
-  "Draft",
-  "Submitted",
-  "Approved",
-  "In-Progress",
-  "Completed",
-  "Cancelled",
-] as const
+import { resolveScopeStage, SCOPE_STAGES, type ScopeStage } from "@/lib/scopes/scopeStage"
 
-export type KnownScopeStatus = (typeof KNOWN_SCOPE_STATUSES)[number]
+/** The stages, in order. Old statuses (Approved, In-Progress, Submitted) group under their stage. */
+export const KNOWN_SCOPE_STATUSES = SCOPE_STAGES
+
+export type KnownScopeStatus = ScopeStage
 
 export const OTHER_SCOPE_STATUS_GROUP = "Other / unrecognised"
 
@@ -22,25 +18,8 @@ export type ScopeStatusGroup<T extends ScopeStatusGroupable> = {
   isKnown: boolean
 }
 
-function normalizeStatusKey(raw: string | null | undefined): string {
-  return String(raw ?? "")
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_]+/g, "-")
-}
-
-const KNOWN_BY_KEY = new Map<string, KnownScopeStatus>(
-  KNOWN_SCOPE_STATUSES.map((s) => [normalizeStatusKey(s), s]),
-)
-
-/** Map a stored status to a known canonical label, or null if unrecognised. */
-export function resolveKnownScopeStatus(
-  raw: string | null | undefined,
-): KnownScopeStatus | null {
-  const key = normalizeStatusKey(raw)
-  if (!key) return null
-  return KNOWN_BY_KEY.get(key) ?? null
-}
+/** Map a stored status to its stage, or null if unrecognised. */
+export const resolveKnownScopeStatus = resolveScopeStage
 
 /**
  * Group scopes for the workspace list. Known statuses keep their canonical

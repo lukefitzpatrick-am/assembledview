@@ -10,8 +10,8 @@ test("known statuses group under their canonical labels", () => {
   ])
   const byStatus = Object.fromEntries(groups.map((g) => [g.status, g.scopes.map((s) => s.id)]))
   assert.deepEqual(byStatus.Draft, [1])
-  assert.deepEqual(byStatus["In-Progress"], [2])
-  assert.deepEqual(byStatus.Approved, [3])
+  assert.deepEqual(byStatus.Live, [2])
+  assert.deepEqual(byStatus.Signed, [3])
   assert.ok(KNOWN_SCOPE_STATUSES.includes("Draft"))
 })
 
@@ -27,7 +27,7 @@ test("unknown status still appears under Other / unrecognised (never dropped)", 
     other!.scopes.map((s) => s.id).sort((a, b) => a - b),
     [10, 11],
   )
-  const approved = groups.find((g) => g.status === "Approved")
+  const approved = groups.find((g) => g.status === "Signed")
   assert.deepEqual(approved?.scopes.map((s) => s.id), [12])
 })
 

@@ -5,6 +5,7 @@ import {
   parseScopeJSON,
   scopeHasBillingSchedule,
 } from "@/lib/finance/scopeScheduleExtract"
+import { scopeMonthBilling } from "@/lib/scopes/scopeStage"
 
 export type ScopeOfWorkRow = {
   id: number
@@ -12,6 +13,10 @@ export type ScopeOfWorkRow = {
   client_name?: string
   project_name?: string
   project_status?: string
+  /** First day of the close month (0144). Later months don't bill. */
+  closed_on?: string | null
+  /** Linked client (0144). Wins over the name lookup. */
+  client_id?: number | string | null
   payment_terms_and_conditions?: string
   billing_schedule?: unknown
   billingSchedule?: unknown
@@ -33,11 +38,6 @@ function financeLineItemsToSowBillingLines(items: FinanceLineItem[]): BillingLin
   }))
 }
 
-function isScopeInBookedBucket(statusRaw: string | undefined): boolean {
-  const status = (statusRaw || "").toLowerCase()
-  return status === "approved" || status === "in-progress" || status === "in progress"
-}
-
 /**
  * Build synthetic `billing_type: "sow"` rows from scopes-of-work for one calendar month.
  */
@@ -52,7 +52,9 @@ export function deriveSowBillingRecordsFromScopes(
   const records: BillingRecord[] = []
 
   for (const scope of scopes) {
-    const inBooked = isScopeInBookedBucket(scope.project_status)
+    const billing = scopeMonthBilling(scope, year, month)
+    if (billing === "none") continue
+    const inBooked = billing === "booked"
     if (!inBooked && !options.includeNonApprovedScopes) continue
 
     const billingSchedule = parseScopeJSON(scope.billingSchedule ?? scope.billing_schedule)
@@ -66,7 +68,7 @@ export function deriveSowBillingRecordsFromScopes(
     if (total <= 0) continue
 
     const clientName = scope.client_name?.trim() || "Unknown Client"
-    const clients_id = resolveClientId(clientName)
+    const clients_id = Number(scope.client_id) || resolveClientId(clientName)
     const mbaKey = String(scope.scope_id ?? scope.id ?? "SOW").trim()
     const line_items = financeLineItemsToSowBillingLines(lineFinance)
 

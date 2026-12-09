@@ -60,9 +60,9 @@ type StatusTone = {
 
 const STATUS_TONES: Record<string, StatusTone> = {
   Draft: { badge: "secondary", accent: "bg-muted" },
-  Submitted: { badge: "info", accent: "bg-pacing-on-track" },
-  Approved: { badge: "success", accent: "bg-pacing-ahead" },
-  "In-Progress": { badge: "warning", accent: "bg-pacing-behind" },
+  "With client": { badge: "info", accent: "bg-pacing-on-track" },
+  Signed: { badge: "success", accent: "bg-pacing-ahead" },
+  Live: { badge: "warning", accent: "bg-pacing-behind" },
   Completed: { badge: "success", accent: "bg-pacing-ahead" },
   Cancelled: { badge: "danger", accent: "bg-pacing-critical" },
   [OTHER_SCOPE_STATUS_GROUP]: { badge: "secondary", accent: "bg-muted" },

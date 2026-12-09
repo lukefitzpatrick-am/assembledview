@@ -7,6 +7,7 @@ import {
 } from "@/lib/finance/scopeScheduleExtract"
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { readScopeOfWork } from "@/lib/data/readFinance"
+import { scopeMonthBilling } from "@/lib/scopes/scopeStage"
 
 export const maxDuration = 60
 
@@ -16,6 +17,7 @@ type ScopeOfWork = {
   client_name?: string
   project_name?: string
   project_status?: string
+  closed_on?: string | null
   scope_date?: string
   payment_terms_and_conditions?: string
   billing_schedule?: unknown
@@ -98,12 +100,9 @@ export async function GET(request: NextRequest) {
         total,
       }
 
-      const status = (scope.project_status || "").toLowerCase()
-      if (status === "approved" || status === "in-progress" || status === "in progress") {
-        bookedApproved.push(campaignData)
-      } else {
-        other.push(campaignData)
-      }
+      const billing = scopeMonthBilling(scope, year, month)
+      if (billing === "booked") bookedApproved.push(campaignData)
+      else if (billing === "draft") other.push(campaignData)
     })
 
     return NextResponse.json({

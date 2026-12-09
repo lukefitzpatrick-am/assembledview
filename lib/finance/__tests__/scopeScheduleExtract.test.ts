@@ -152,3 +152,30 @@ test("3-month $10k schedule → 3 × $10k receivables totalling $30k (not $30k �
   assert.equal(sum, 30_000)
   assert.deepEqual(monthlyTotals, [10_000, 10_000, 10_000])
 })
+
+test("closed scope keeps months up to its close month; linked client id wins over the name", () => {
+  const scope = {
+    id: 7,
+    scope_id: "KK_sow001",
+    client_name: "Krusty Krab (old name)",
+    client_id: 42,
+    project_name: "SEO",
+    project_status: "Cancelled",
+    closed_on: "2026-02-01",
+    billing_schedule: flatTenKSchedule,
+  }
+  const feb = deriveSowBillingRecordsFromScopes([scope], 2026, 2, () => 0, { includeNonApprovedScopes: true })
+  assert.equal(feb.length, 1)
+  assert.equal(feb[0].status, "booked")
+  assert.equal(feb[0].clients_id, 42)
+  const mar = deriveSowBillingRecordsFromScopes([scope], 2026, 3, () => 0, { includeNonApprovedScopes: true })
+  assert.equal(mar.length, 0, "after the close month nothing shows, not even as a draft")
+  const legacyCompleted = deriveSowBillingRecordsFromScopes(
+    [{ ...scope, project_status: "Completed", closed_on: null }],
+    2026,
+    3,
+    () => 1,
+    { includeNonApprovedScopes: false },
+  )
+  assert.equal(legacyCompleted.length, 1, "an old Completed scope keeps its booked months")
+})
