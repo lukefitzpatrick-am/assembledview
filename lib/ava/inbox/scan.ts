@@ -16,7 +16,7 @@ import { pickClient } from "@/lib/ava/tools/proposeCodexTask"
 
 import type { InboxSource } from "./extract"
 import { extractSuggestions } from "./extract.server"
-import { readRecentChats, readRecentMail, readUpcomingCalendar } from "./graphRead"
+import { readMyMeetings, readRecentChats, readRecentMail, readUpcomingCalendar, type MyMeeting } from "./graphRead"
 import { addWorkingDays } from "./myList"
 import { expireSuggestions, knownRefs, recordScan, saveSuggestions } from "./repo"
 
@@ -78,4 +78,34 @@ export async function runInboxScan(request: Request, ownerEmail: string, now = n
   await expireSuggestions(ownerEmail)
   await recordScan(ownerEmail, failed.length ? `failed: ${failed.join(", ")}` : null, readSomething)
   return { added, needs, failed }
+}
+
+/**
+ * The home screen's Meetings lane: the person's own calendar from today to 5
+ * working days ahead, with their own token, on their visit. Shown only:
+ * nothing is stored and nothing goes to AVA. `needs` when they haven't
+ * allowed calendar reading (or must connect again).
+ */
+export async function readMyCalendar(
+  request: Request,
+  ownerEmail: string,
+  now = new Date(),
+): Promise<{ meetings: MyMeeting[]; needs?: "calendar"; unavailable?: string }> {
+  const token = await getGraphAccessToken(request, [M365_FEATURE_SCOPES.calendar])
+  if (!token.ok) {
+    return token.reason === "not_configured" ? { meetings: [], unavailable: "Microsoft sign-in isn't set up on this server." } : { meetings: [], needs: "calendar" }
+  }
+  // The token is the session's own; never show one person another's calendar.
+  if (token.ownerEmail.toLowerCase() !== ownerEmail) return { meetings: [], unavailable: "Microsoft is connected for a different sign-in. Connect again from Tasks while signed in as yourself." }
+  const today = getMelbourneTodayISO(now)
+  // Wide enough for either Melbourne offset (+11 in daylight saving, +10 not); events on other days are dropped by day.
+  const start = new Date(`${today}T00:00:00+11:00`).toISOString()
+  const end = new Date(`${addWorkingDays(today, 5)}T23:59:59+10:00`).toISOString()
+  try {
+    return { meetings: await readMyMeetings(createFetchGraphTransport(), token.accessToken, start, end, (at) => getMelbourneTodayISO(at)) }
+  } catch (error) {
+    // Microsoft refused the token or the permission: ask the person to allow it again.
+    if (error instanceof Error && /^graph_(401|403)$/.test(error.message)) return { meetings: [], needs: "calendar" }
+    throw error
+  }
 }

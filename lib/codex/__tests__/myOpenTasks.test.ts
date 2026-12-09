@@ -61,6 +61,14 @@ test("switch, date check, SQL and mapping", { skip }, async () => {
     assert.match(q.sql, /is_internal IS NOT TRUE/)
     assert.ok(q.params.includes("luke@x.au"))
     assert.ok(q.params.includes("2026-12-07"))
+    assert.match(q.sql, /t\.due_date IS NOT NULL/)
+
+    const { listMyOpenTasks } = await import("../myOpenTasks.js")
+    const all = await listMyOpenTasks("luke@x.au", { execute: async (q: SQL) => (queries.push(q), [{ id: 5, status: "todo", due_on: null, mba_number: null, title: "No date", from_meeting: false, title_safe: true }]) })
+    assert.deepEqual(all?.map((t) => t.due_on), [null])
+    const qa = new PgDialect().sqlToQuery(queries.at(-1)!)
+    assert.doesNotMatch(qa.sql, /t\.due_date IS NOT NULL/)
+    assert.match(qa.sql, /NULLS LAST/)
   } finally {
     setFeatureRowReaderForTests(null)
   }

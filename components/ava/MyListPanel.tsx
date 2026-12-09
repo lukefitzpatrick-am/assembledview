@@ -14,12 +14,15 @@ import { formatHomeStartDay } from "@/lib/dashboard/homeBrief"
 const SOURCE: Record<MyListSource, string> = {
   task: "Task",
   start: "Line starts",
-  meeting: "Meeting",
+  meeting: "From a meeting",
   mail: "Email",
   teams: "Teams",
   calendar: "Calendar",
 }
 const NEEDS: Record<string, string> = { mail_drafts: "Outlook mail", teams: "Teams chats", calendar: "your calendar" }
+
+/** Microsoft sign-in that adds a reading permission (browser navigation, never fetched). */
+export const connectHref = (feature: string) => `/api/codex/m365/connect?feature=${encodeURIComponent(feature)}`
 
 type Scan = { added: number; needs: string[]; failed: string[]; skipped?: boolean }
 
@@ -131,7 +134,7 @@ export function Status({ list, scan }: { list: MyList; scan: Scan | null }) {
           {scan.needs.map((f, i) => (
             <span key={f}>
               {i > 0 ? ", " : ""}
-              <a className="font-semibold underline-offset-4 hover:underline" href={`/api/codex/m365/connect?feature=${f}`}>
+              <a className="font-semibold underline-offset-4 hover:underline" href={connectHref(f)}>
                 {NEEDS[f] ?? f}
               </a>
             </span>

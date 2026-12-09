@@ -1,29 +1,58 @@
 /**
- * Admin home (option 6, 9 Dec): the pure parts. My list split into three
- * lanes, line starts grouped by day then campaign, the pacing box summary,
- * and the short brief written from those numbers (rules, no AI call).
+ * Admin home (option 6, 9 Dec): the pure parts. My list split into the Tasks
+ * and Activity starting lanes, calendar events into Meetings, line starts
+ * grouped by day then campaign, the pacing box summary, the short brief
+ * written from those numbers (rules, no AI call), the live and due-to-start
+ * campaign lists and the spend by month by client chart.
  */
-import type { MyListBuckets, MyListItem } from "@/lib/ava/inbox/myList"
-import type { HomeMonthBar } from "@/lib/dashboard/homeBrief"
+import { endOfWeek, type MyListBuckets, type MyListItem } from "@/lib/ava/inbox/myList"
+import type { MyMeeting } from "@/lib/ava/inbox/graphRead"
+import { isCampaignDueToStart, isCampaignLiveOn, type HomeMonthBar } from "@/lib/dashboard/homeBrief"
+import { isPlannedBasisCampaignStatus } from "@/lib/dashboard/plannedSpendConsistency"
 import { formatWholeMoney } from "@/lib/pacing/channel/lineCardFormat"
 import { compareIssues, isLineInFlight, lineIssue, type LineIssue, type LineIssueKind } from "@/lib/pacing/lines/lineIssues"
 import { markFor, type LineActionMark } from "@/lib/pacing/lines/lineActions"
 import type { LineCardModel } from "@/lib/pacing/channel/lineCardTypes"
 
-export type Lane = "tasks" | "meetings" | "starts"
+export type Lane = "tasks" | "starts"
 
-/** Tasks and mail or Teams asks go to Tasks; calendar prep and meeting follow-ups to Meetings; line starts to Activity starting. */
-function laneOf(item: MyListItem): Lane {
-  if (item.source === "start") return "starts"
-  if (item.source === "calendar" || item.source === "meeting") return "meetings"
-  return "tasks"
+const emptyBuckets = <T>(): { today: T[]; thisWeek: T[]; later: T[] } => ({ today: [], thisWeek: [], later: [] })
+
+/**
+ * Line starts go to Activity starting; everything else on My list is
+ * something to do (tasks, meeting action items, mail, Teams and calendar
+ * suggestions) and goes to Tasks. Meetings come from the calendar itself.
+ * `shows` keeps a line start only when its campaign is in view (Mine/All).
+ */
+export function splitLanes(buckets: MyListBuckets, shows: (mba: string) => boolean = () => true): Record<Lane, MyListBuckets> {
+  const out: Record<Lane, MyListBuckets> = { tasks: emptyBuckets(), starts: emptyBuckets() }
+  for (const key of ["today", "thisWeek", "later"] as const) {
+    for (const item of buckets[key]) {
+      if (item.source !== "start") out.tasks[key].push(item)
+      else if (!item.start || shows(item.start.mba)) out.starts[key].push(item)
+    }
+  }
+  return out
 }
 
-export function splitLanes(buckets: MyListBuckets): Record<Lane, MyListBuckets> {
-  const empty = (): MyListBuckets => ({ today: [], thisWeek: [], later: [] })
-  const out: Record<Lane, MyListBuckets> = { tasks: empty(), meetings: empty(), starts: empty() }
-  for (const key of ["today", "thisWeek", "later"] as const) {
-    for (const item of buckets[key]) out[laneOf(item)][key].push(item)
+export type MeetingBuckets = { today: MyMeeting[]; thisWeek: MyMeeting[]; later: MyMeeting[] }
+
+/**
+ * Calendar events into Today, the rest of this week (to Sunday) and Later.
+ * Each day lists all-day events first, then by start time. An all-day event
+ * that began earlier and runs into today (leave, a conference) shows today.
+ */
+export function bucketMeetings(meetings: readonly MyMeeting[], today: string): MeetingBuckets {
+  const weekEnd = endOfWeek(today)
+  const out = emptyBuckets<MyMeeting>()
+  // An all-day event's end is the next midnight, so its last day is before the end date.
+  const runsToday = (m: MyMeeting) => m.allDay && m.endsAt != null && m.endsAt.slice(0, 10) > today
+  const order = (a: MyMeeting, b: MyMeeting) => a.day.localeCompare(b.day) || Number(b.allDay) - Number(a.allDay) || a.startsAt.localeCompare(b.startsAt)
+  for (const m of [...meetings].sort(order)) {
+    if (m.day < today && !runsToday(m)) continue
+    if (m.day <= today) out.today.push(m)
+    else if (m.day <= weekEnd) out.thisWeek.push(m)
+    else out.later.push(m)
   }
   return out
 }
@@ -151,7 +180,7 @@ export function homeBrief(input: {
     out.push(["Nothing is overdue and no pacing needs action."])
   }
   if (input.meetingsToday > 0) {
-    out.push([`${input.meetingsToday === 1 ? "One meeting" : `${spell(input.meetingsToday)} meetings`} to prepare for today.`])
+    out.push([`${input.meetingsToday === 1 ? "One meeting" : `${spell(input.meetingsToday)} meetings`} on your calendar today.`])
   }
   const busiest = [...input.startDays].sort((a, b) => b.lines - a.lines || a.day.localeCompare(b.day))[0]
   if (busiest && busiest.lines >= 5) {
@@ -180,4 +209,94 @@ export function plannedThisMonth(bars: readonly HomeMonthBar[]): { now: HomeMont
   const before = i > 0 ? bars[i - 1]! : null
   const changePct = before && before.planned > 0 ? Math.round(((bars[i]!.planned - before.planned) / before.planned) * 100) : null
   return { now: bars[i]!, before, changePct }
+}
+
+/** One row of `GET /api/media_plans` (latest version per plan), the fields the home lists use. */
+export type HomePlanRow = {
+  mba_number?: string | null
+  campaign_name?: string | null
+  mp_client_name?: string | null
+  campaign_status?: string | null
+  campaign_start_date?: string | null
+  campaign_end_date?: string | null
+  version_number?: number | string | null
+  published_version_id?: number | string | null
+}
+export type HomeCampaign = { mba: string; client: string; campaign: string; start: string; end: string; status: string; href: string }
+
+/**
+ * Live campaigns (booked, approved or completed, or published with a newer
+ * draft on top, live today) and campaigns due to start in the next 10 days
+ * (not cancelled, not already live): `isCampaignLiveOn`, `isCampaignDueToStart`.
+ * The list holds one row per plan (its latest version), so dates come from it.
+ * Sorted by end day and start day. `shows` applies Mine/All.
+ */
+export function homeCampaignLists(rows: readonly HomePlanRow[], today: string, shows: (mba: string) => boolean = () => true): { live: HomeCampaign[]; dueToStart: HomeCampaign[] } {
+  const live: HomeCampaign[] = []
+  const dueToStart: HomeCampaign[] = []
+  for (const r of rows) {
+    const mba = (r.mba_number ?? "").trim()
+    if (!mba || !shows(mba)) continue
+    const status = (r.campaign_status ?? "").trim()
+    const c: HomeCampaign = {
+      mba,
+      client: (r.mp_client_name ?? "").trim(),
+      campaign: (r.campaign_name ?? "").trim() || mba,
+      start: (r.campaign_start_date ?? "").slice(0, 10),
+      end: (r.campaign_end_date ?? "").slice(0, 10),
+      status,
+      href: `/mediaplans/mba/${encodeURIComponent(mba)}/edit?version=${encodeURIComponent(String(r.version_number ?? ""))}`,
+    }
+    const published = r.published_version_id != null && r.published_version_id !== ""
+    const counts = isPlannedBasisCampaignStatus(status) || (published && status.toLowerCase() !== "cancelled")
+    const isLive = counts && isCampaignLiveOn(c.start, c.end, today)
+    if (isLive) live.push(c)
+    else if (status.toLowerCase() !== "cancelled" && isCampaignDueToStart(c.start, today, 10, false)) dueToStart.push(c)
+  }
+  live.sort((a, b) => a.end.localeCompare(b.end) || a.campaign.localeCompare(b.campaign))
+  dueToStart.sort((a, b) => a.start.localeCompare(b.start) || a.campaign.localeCompare(b.campaign))
+  return { live, dueToStart }
+}
+
+/** Most clients the chart names; the rest stack as "Other clients". */
+const CHART_CLIENTS = 7
+export const OTHER_CLIENTS = "Other clients"
+
+/**
+ * Spend by month by client for the stacked chart, from
+ * `GET /api/dashboard/global-monthly-client-spend` (financial year, July
+ * first). The biggest clients over the year get their own series (keys c0,
+ * c1, ... so a client name never becomes a CSS name), the rest stack as one.
+ * `keep` (Mine) leaves out clients with none of your campaigns (lower case).
+ */
+export function clientSpendChart(
+  rows: ReadonlyArray<{ month?: string | null; data?: ReadonlyArray<{ client?: string | null; amount?: number | null }> | null }>,
+  keep: ReadonlySet<string> | null,
+): { data: Array<Record<string, number | string>>; series: Array<{ key: string; label: string }>; total: number } {
+  const totals = new Map<string, number>()
+  const months = rows.map((row) => {
+    const byClient = new Map<string, number>()
+    for (const d of row.data ?? []) {
+      const client = (d.client ?? "").trim() || "Unspecified"
+      const amount = typeof d.amount === "number" && Number.isFinite(d.amount) ? d.amount : 0
+      if (amount <= 0 || (keep && !keep.has(client.toLowerCase()))) continue
+      byClient.set(client, (byClient.get(client) ?? 0) + amount)
+      totals.set(client, (totals.get(client) ?? 0) + amount)
+    }
+    return { month: (row.month ?? "").trim(), byClient }
+  })
+  const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c)
+  const named = ranked.length > CHART_CLIENTS + 1 ? ranked.slice(0, CHART_CLIENTS) : ranked
+  const labels = ranked.length > named.length ? [...named, OTHER_CLIENTS] : named
+  const series = labels.map((label, i) => ({ key: `c${i}`, label }))
+  const keyOf = (client: string) => `c${named.includes(client) ? named.indexOf(client) : named.length}`
+  const data = months
+    .filter((m) => m.month)
+    .map((m) => {
+      const row: Record<string, number | string> = { month: m.month }
+      for (const s of series) row[s.key] = 0
+      for (const [client, amount] of m.byClient) row[keyOf(client)] = (row[keyOf(client)] as number) + amount
+      return row
+    })
+  return { data, series, total: [...totals.values()].reduce((a, b) => a + b, 0) }
 }

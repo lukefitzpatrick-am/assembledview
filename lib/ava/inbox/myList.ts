@@ -12,7 +12,7 @@ export type MyListItem = {
   source: MyListSource
   title: string
   note: string | null
-  /** YYYY-MM-DD: the due, start or meeting day; null puts it in this week. */
+  /** YYYY-MM-DD: the due, start or meeting day; null puts a suggestion in this week and a task in Later. */
   date: string | null
   client: string | null
   href: string | null
@@ -54,7 +54,7 @@ export function bucketMyList(items: readonly MyListItem[], today: string): MyLis
   const order = (a: MyListItem, b: MyListItem) => Number(!a.followed) - Number(!b.followed) || (a.date ?? "9999").localeCompare(b.date ?? "9999") || a.title.localeCompare(b.title)
   for (const item of [...items].sort(order)) {
     if (item.date != null && item.date <= today) out.today.push({ ...item, overdue: item.date < today })
-    else if (item.date == null || item.date <= weekEnd) out.thisWeek.push(item)
+    else if (item.date == null ? item.source !== "task" : item.date <= weekEnd) out.thisWeek.push(item)
     else out.later.push(item)
   }
   return out

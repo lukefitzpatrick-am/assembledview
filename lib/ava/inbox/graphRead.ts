@@ -114,3 +114,52 @@ export async function readUpcomingCalendar(transport: GraphTransport, token: str
       mine: false,
     }))
 }
+
+/** One of the person's own calendar events, for the home screen's Meetings lane. Shown, never stored or sent to AVA. */
+export type MyMeeting = {
+  title: string
+  /** ISO instants (UTC). */
+  startsAt: string
+  endsAt: string | null
+  /** Melbourne day of the start, YYYY-MM-DD. */
+  day: string
+  allDay: boolean
+  online: boolean
+  organizer: string
+  link: string | null
+}
+
+/** The person's events from `startIso` to `endIso`: not cancelled, not declined, at most 50, soonest first. */
+export async function readMyMeetings(
+  transport: GraphTransport,
+  token: string,
+  startIso: string,
+  endIso: string,
+  melbourneDay: (at: Date) => string,
+): Promise<MyMeeting[]> {
+  const select = "subject,start,end,isAllDay,isCancelled,isOnlineMeeting,responseStatus,organizer,webLink"
+  const url = `${GRAPH}/me/calendarView?startDateTime=${encodeURIComponent(startIso)}&endDateTime=${encodeURIComponent(endIso)}&$top=${MAX_PER_KIND}&$orderby=start/dateTime&$select=${select}`
+  const utc = (v: unknown) => {
+    const t = str((v as Json | undefined)?.dateTime)
+    return t ? `${t.replace(/Z$/, "")}Z` : ""
+  }
+  const out: MyMeeting[] = []
+  for (const e of rows(await getJson(transport, token, url, 'outlook.timezone="UTC"'))) {
+    const startsAt = utc(e.start)
+    if (e.isCancelled === true || !startsAt || Number.isNaN(Date.parse(startsAt))) continue
+    if (str((e.responseStatus as Json | undefined)?.response) === "declined") continue
+    const allDay = e.isAllDay === true
+    out.push({
+      title: str(e.subject) || "(no title)",
+      startsAt,
+      endsAt: utc(e.end) || null,
+      // An all-day event has no time of day: its date is the day.
+      day: allDay ? startsAt.slice(0, 10) : melbourneDay(new Date(startsAt)),
+      allDay,
+      online: e.isOnlineMeeting === true,
+      organizer: str((e.organizer as { emailAddress?: { name?: unknown } } | undefined)?.emailAddress?.name),
+      link: https(e.webLink),
+    })
+  }
+  return out
+}

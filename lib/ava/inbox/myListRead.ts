@@ -1,6 +1,6 @@
 /**
- * Q88/Q104/Q107: the reads behind the person's one list. App data (their
- * tasks, meeting suggestions for them, upcoming line and burst starts) plus
+ * Q88/Q104/Q107: the reads behind the person's one list. App data (all their
+ * open tasks, dated or not; meeting action items for them, upcoming line and burst starts) plus
  * their own mail, Teams and calendar suggestions. Owner only; read only.
  */
 import "server-only"
@@ -8,8 +8,7 @@ import "server-only"
 import { sql } from "drizzle-orm"
 
 import { getDb } from "@/db"
-import { listMyOpenTasksDue } from "@/lib/codex/myOpenTasks"
-import { addDaysISO } from "@/lib/dates/civil"
+import { listMyOpenTasks } from "@/lib/codex/myOpenTasks"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { getCachedClients } from "@/lib/finance/xanoReferenceCache"
 import { getClientDisplayName } from "@/lib/clients/slug"
@@ -65,7 +64,7 @@ export async function readMyList(ownerEmail: string, opts: { followedMbas?: Read
   }
 
   const [tasks, meetings, starts, suggestions, scan, clientRows] = await Promise.all([
-    part("your tasks", async () => (await listMyOpenTasksDue(ownerEmail, addDaysISO(today, 14))) ?? [], []),
+    part("your tasks", () => listMyOpenTasks(ownerEmail), []),
     part("meeting suggestions", () => readMyMeetingSuggestions(ownerEmail), []),
     part("upcoming starts", () => readUpcomingStarts(today, addWorkingDays(today, UPCOMING_WORKING_DAYS), opts.followedMbas), []),
     part("mail and Teams suggestions", () => listSuggestions(ownerEmail), []),
@@ -78,12 +77,14 @@ export async function readMyList(ownerEmail: string, opts: { followedMbas?: Read
   const byId = new Map(clients.map((c) => [c.id, c.name]))
   const clientName = (id: number | null) => (id == null ? null : (byId.get(id) ?? null))
 
+  // Tasks (codex_v2) switched off: say so rather than show an empty lane.
+  if (tasks === null) missing.push("your tasks (Tasks is switched off)")
   const open: MyListItem[] = [
-    ...tasks.map((t) => ({
+    ...(tasks ?? []).map((t) => ({
       key: `task:${t.id}`,
       source: "task" as const,
       title: t.title,
-      note: t.mba_number,
+      note: [t.mba_number, t.due_on ? null : "No due date"].filter(Boolean).join(" · ") || null,
       date: t.due_on,
       client: null,
       href: `/tasks/${t.id}`,

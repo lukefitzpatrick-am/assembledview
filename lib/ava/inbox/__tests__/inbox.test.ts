@@ -3,7 +3,7 @@ import { test } from "node:test"
 
 import type { GraphTransport } from "../../../m365/graphTransport.js"
 import { buildExtractionText, cleanSourceText, parseExtraction, type InboxSource } from "../extract.js"
-import { readRecentChats, readRecentMail, readUpcomingCalendar } from "../graphRead.js"
+import { readMyMeetings, readRecentChats, readRecentMail, readUpcomingCalendar } from "../graphRead.js"
 import { addWorkingDays, bucketMyList, endOfWeek, parsePgTime, type MyListItem } from "../myList.js"
 import { upcomingStartItems } from "../upcomingStarts.js"
 
@@ -63,12 +63,12 @@ test("working days skip weekends; weeks end on Sunday", () => {
   assert.equal(endOfWeek("2026-12-13"), "2026-12-13")
 })
 
-test("bucketMyList: overdue and today in Today, undated and to Sunday in This week, the rest Later", () => {
+test("bucketMyList: overdue and today in Today, to Sunday in This week, the rest and undated tasks Later", () => {
   const item = (key: string, date: string | null): MyListItem => ({ key, source: "task", title: key, note: null, date, client: null, href: null })
   const b = bucketMyList([item("later", "2026-12-14"), item("week", "2026-12-13"), item("none", null), item("today", "2026-12-08"), item("late", "2026-12-01")], "2026-12-08")
   assert.deepEqual(b.today.map((i) => [i.key, i.overdue]), [["late", true], ["today", false]])
-  assert.deepEqual(b.thisWeek.map((i) => i.key), ["week", "none"])
-  assert.deepEqual(b.later.map((i) => i.key), ["later"])
+  assert.deepEqual(b.thisWeek.map((i) => i.key), ["week"])
+  assert.deepEqual(b.later.map((i) => i.key), ["later", "none"])
   const f = bucketMyList([item("a", "2026-12-09"), { ...item("b", "2026-12-10"), followed: true }], "2026-12-08")
   assert.deepEqual(f.thisWeek.map((i) => i.key), ["b", "a"])
 })
@@ -129,6 +129,22 @@ test("graph readers: mail from Inbox and Sent, Teams messages only, calendar wit
   assert.deepEqual(c.map((s) => [s.ref, s.receivedAt]), [["e1", "2026-12-08T09:00:00Z"]])
 
   await assert.rejects(readRecentMail(fake({}).transport, "tok", "2026-12-02T00:00:00Z"))
+})
+
+test("readMyMeetings: the person's events with their Melbourne day; cancelled and declined left out; an all-day event keeps its date", async () => {
+  const cal = fake({ calendarView: { value: [
+    { subject: "WIP", start: { dateTime: "2026-12-08T22:30:00.0000000" }, end: { dateTime: "2026-12-08T23:00:00" }, isOnlineMeeting: true, organizer: { emailAddress: { name: "Sam" } }, webLink: "https://o/e1" },
+    { subject: "Off", start: { dateTime: "2026-12-09T00:00:00" }, isCancelled: true },
+    { subject: "No", start: { dateTime: "2026-12-09T01:00:00" }, responseStatus: { response: "declined" } },
+    { subject: "", start: { dateTime: "2026-12-11T00:00:00" }, isAllDay: true, webLink: "javascript:x" },
+  ] } })
+  const day = (at: Date) => new Date(at.getTime() + 11 * 3_600_000).toISOString().slice(0, 10)
+  const m = await readMyMeetings(cal.transport, "tok", "2026-12-08T13:00:00Z", "2026-12-15T13:00:00Z", day)
+  assert.deepEqual(m.map((x) => [x.title, x.day, x.startsAt, x.allDay, x.online, x.link]), [
+    ["WIP", "2026-12-09", "2026-12-08T22:30:00.0000000Z", false, true, "https://o/e1"],
+    ["(no title)", "2026-12-11", "2026-12-11T00:00:00Z", true, false, null],
+  ])
+  assert.match(cal.urls[0]!, /responseStatus/)
 })
 
 test("Q105: Luke alone for 14 days from the first reading, then everyone", async () => {

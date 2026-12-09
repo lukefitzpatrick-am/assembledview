@@ -4,18 +4,38 @@ import { useEffect, useMemo, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
-import { Row, Status, useMyList } from "@/components/ava/MyListPanel"
+import { connectHref, Row, Status, useMyList } from "@/components/ava/MyListPanel"
+import { StackedBarChart } from "@/components/charts/system"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { greetingFirstName, melbourneDayPart } from "@/components/layout/pageTitleCopy"
 import { lineDeepDiveHref } from "@/lib/pacing/lines/lineDeepDive"
 import { useLineActions } from "@/components/pacing/lines/useLineActions"
+import { MyCampaignsToggle } from "@/components/pacing/lines/MyCampaignsToggle"
+import { useMyCampaigns } from "@/components/pacing/lines/useMyCampaigns"
 import { Button } from "@/components/ui/button"
 import { useAuthContext } from "@/contexts/AuthContext"
+import type { MyMeeting } from "@/lib/ava/inbox/graphRead"
 import type { MyListBuckets, MyListItem } from "@/lib/ava/inbox/myList"
 import type { MyList } from "@/lib/ava/inbox/myListRead"
 import { clearAssistantContext, openAvaChat, setAssistantContext } from "@/lib/assistantBridge"
-import { plannedBarsFromClientMonths, type HomeMonthBar } from "@/lib/dashboard/homeBrief"
-import { groupStarts, homeBrief, homeDayLabel, plannedThisMonth, splitLanes, summarisePacing, type BriefPart, type HomePacing, type StartDay } from "@/lib/dashboard/homeLanes"
+import { formatHomeStartDay, plannedBarsFromClientMonths, type HomeMonthBar } from "@/lib/dashboard/homeBrief"
+import {
+  bucketMeetings,
+  clientSpendChart,
+  groupStarts,
+  homeBrief,
+  homeCampaignLists,
+  homeDayLabel,
+  plannedThisMonth,
+  splitLanes,
+  summarisePacing,
+  type BriefPart,
+  type HomeCampaign,
+  type HomePacing,
+  type HomePlanRow,
+  type MeetingBuckets,
+  type StartDay,
+} from "@/lib/dashboard/homeLanes"
 import { shapeMyDay, type MyDay } from "@/lib/dashboard/myDay"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { formatMoneyCompact } from "@/lib/format/money"
@@ -44,17 +64,28 @@ function useJson<T>(url: string): Load<T | null> {
   return state
 }
 
+type MeetingsResponse = { meetings: MyMeeting[]; needs?: "calendar"; unavailable?: string }
+
 /**
- * Admin home (option 6, 9 Dec): a short brief and the numbers on top, then
- * Tasks, Meetings and Activity starting as three lanes of equal height from
- * My list. Each card in a row is the same height; a long lane scrolls inside
- * itself.
+ * Admin home (option 6, 9 Dec; HOME3): a short brief and the numbers on top,
+ * then Tasks, Meetings and Activity starting as three lanes of equal height,
+ * then spend by month by client and the live and due-to-start campaigns.
+ * Each card in a row is the same height; a long card scrolls inside itself.
+ * My campaigns / All campaigns (followed plus owned, the Pacing rule and the
+ * same remembered choice) filters pacing, line starts, the brief, the chart
+ * and the campaign lists; tasks and meetings are the person's own either way.
  */
 export function AdminHome() {
   const router = useRouter()
   const { user } = useAuthContext()
   const today = getMelbourneTodayISO()
   const my = useMyList()
+  const mine = useMyCampaigns(true)
+  // Mine/All is known once the person's campaigns load: until then the filtered cards wait, so they never show everyone's first.
+  const mineRaw = useJson<{ mbas?: string[] }>("/api/pacing/my-campaigns")
+  const mineReady = mineRaw !== "loading" && (mineRaw === "error" || !mineRaw?.mbas?.length || mine.count > 0)
+  const meetingsRaw = useJson<MeetingsResponse>("/api/ava/my-list/meetings")
+  const plansRaw = useJson<HomePlanRow[]>("/api/media_plans")
   const months = useJson<{ data?: unknown }>("/api/dashboard/global-monthly-client-spend")
   const priorities = useJson<unknown>("/api/ava/my-priorities")
   const linesRaw = useJson<PacingLinesResponse>("/api/pacing/lines?stored=1")
@@ -66,11 +97,28 @@ export function AdminHome() {
   const actions = useLineActions(true, viewDay)
 
   const pacing: HomePacing | null = useMemo(
-    () => (typeof pacingState === "object" ? summarisePacing(pacingState.data.lines, pacingState.data.countToDate, actions.marks, viewDay) : null),
-    [pacingState, actions.marks, viewDay],
+    () =>
+      typeof pacingState === "object" && mineReady
+        ? summarisePacing(pacingState.data.lines.filter((l) => mine.shows(l.mba)), pacingState.data.countToDate, actions.marks, viewDay)
+        : null,
+    [pacingState, actions.marks, viewDay, mine, mineReady],
   )
   const list = typeof my.list === "object" ? my.list : null
-  const lanes = useMemo(() => (list ? splitLanes(list.buckets) : null), [list])
+  const lanes = useMemo(() => (list ? splitLanes(list.buckets, mine.shows) : null), [list, mine])
+  const meetings: MeetingBuckets | null = useMemo(
+    () => (meetingsRaw !== "loading" && meetingsRaw !== "error" && meetingsRaw ? bucketMeetings(meetingsRaw.meetings, today) : null),
+    [meetingsRaw, today],
+  )
+  const plans = plansRaw !== "loading" && plansRaw !== "error" && Array.isArray(plansRaw) ? plansRaw : null
+  const campaigns = useMemo(() => (plans && mineReady ? homeCampaignLists(plans, today, mine.shows) : null), [plans, today, mine, mineReady])
+  // Mine: the clients of your campaigns (the chart is by client, not by campaign).
+  const myClients = useMemo(
+    () =>
+      mine.on && plans
+        ? new Set(plans.filter((p) => mine.shows(p.mba_number ?? "")).map((p) => (p.mp_client_name ?? "").trim().toLowerCase()))
+        : null,
+    [mine, plans],
+  )
   const startDays = useMemo(
     () => (lanes ? groupStarts([...lanes.starts.today, ...lanes.starts.thisWeek, ...lanes.starts.later]) : []),
     [lanes],
@@ -79,14 +127,22 @@ export function AdminHome() {
     () =>
       homeBrief({
         pacing,
-        overdue: lanes ? [...lanes.tasks.today, ...lanes.meetings.today].filter((i) => i.overdue) : [],
-        meetingsToday: lanes ? lanes.meetings.today.filter((i) => !i.overdue).length : 0,
+        overdue: lanes ? lanes.tasks.today.filter((i) => i.overdue) : [],
+        meetingsToday: meetings ? meetings.today.length : 0,
         startDays,
         lineHref: lineDeepDiveHref,
       }),
-    [pacing, lanes, startDays],
+    [pacing, lanes, meetings, startDays],
   )
-  const bars = months !== "loading" && months !== "error" && months ? plannedBarsFromClientMonths(Array.isArray(months.data) ? months.data : [], today) : null
+  const monthRows = months !== "loading" && months !== "error" && months && Array.isArray(months.data) ? (months.data as Parameters<typeof clientSpendChart>[0]) : null
+  const bars = monthRows ? plannedBarsFromClientMonths(monthRows as Parameters<typeof plannedBarsFromClientMonths>[0], today) : null
+  // Mine waits for the plan list, so the chart never shows everyone's first.
+  const chart = useMemo(
+    () => (monthRows && mineReady && (!mine.on || myClients) ? clientSpendChart(monthRows, myClients) : null),
+    [monthRows, mineReady, mine.on, myClients],
+  )
+  // Mine needs the plan list to know your clients: without it the chart can't be filtered.
+  const chartFailed = months === "error" || (mine.on && plansRaw === "error")
   const myDay: MyDay | null = priorities !== "loading" && priorities !== "error" && priorities ? shapeMyDay(priorities) : null
 
   const firstName = greetingFirstName(user)
@@ -100,7 +156,11 @@ export function AdminHome() {
         route: { pathname: "/dashboard" },
         fields: [],
         generatedAt: new Date().toISOString(),
-        pageText: { title: `${title} ${firstName}.`, headings: [`${title} ${firstName}.`, "Tasks", "Meetings", "Activity starting"], breadcrumbs: ["Home"] },
+        pageText: {
+          title: `${title} ${firstName}.`,
+          headings: [`${title} ${firstName}.`, "Tasks", "Meetings", "Activity starting", "Spend by month by client", "Live campaigns", "Due to start"],
+          breadcrumbs: ["Home"],
+        },
         state: { loading: my.list === "loading", error: null, brief: briefText },
       },
     })
@@ -112,7 +172,7 @@ export function AdminHome() {
       <PageHeader
         title={title}
         accent={firstName}
-        lede={`${homeDayLabel(today)}. The short story and the numbers up top, your day in three lanes below.`}
+        lede={`${homeDayLabel(today)}. The short story and the numbers up top, your day in three lanes, then spend and campaigns.`}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" className="h-9" onClick={() => openAvaChat({ message: "What should I do today?" })}>
@@ -125,11 +185,26 @@ export function AdminHome() {
         }
       />
 
+      <div className="flex min-h-9 flex-wrap items-center gap-3">
+        {!mineReady ? null : mine.available ? (
+          <>
+            <MyCampaignsToggle on={mine.on} count={mine.count} onChange={mine.set} />
+            <p className="text-[13px] text-muted-foreground">
+              {mine.on ? "Pacing, line starts, spend and campaigns show the campaigns you follow or own." : "Showing every campaign."}
+            </p>
+          </>
+        ) : (
+          <p className="text-[13px] text-muted-foreground">
+            Showing every campaign. Follow a campaign (the star on <Link href="/mediaplans" className={LINK}>Campaigns</Link>) to see only yours here.
+          </p>
+        )}
+      </div>
+
       {/* Top row: every card stretches to the row's height. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <section aria-labelledby="home-brief" className={`${CARD} flex flex-col gap-3 lg:col-span-7`}>
           <h2 id="home-brief" className={LABEL}>Today in brief</h2>
-          {pacingState === "loading" || my.list === "loading" ? (
+          {pacingState === "loading" || my.list === "loading" || !mineReady ? (
             <p className="text-sm text-muted-foreground">Reading your day.</p>
           ) : brief.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nothing to flag yet. Your tasks and line starts appear below as they come in.</p>
@@ -163,7 +238,7 @@ export function AdminHome() {
               <Muted>Open Invoicing to see what&apos;s ready to send.</Muted>
             )}
           </Tile>
-          <PacingBox state={pacingState} pacing={pacing} />
+          <PacingBox state={mineReady ? pacingState : "loading"} pacing={pacing} mineOn={mine.on} />
         </div>
       </div>
 
@@ -179,20 +254,45 @@ export function AdminHome() {
       {/* Lanes: the same height on wide screens; a long lane scrolls inside. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Lane title="Tasks" count={lanes ? countOf(lanes.tasks) : null} link={{ href: "/tasks", label: "Open Tasks" }}>
-          <LaneBody my={my.list} list={list} buckets={lanes?.tasks} empty="No tasks due in the next two weeks." onChanged={my.load} />
+          <LaneBody my={my.list} list={list} buckets={lanes?.tasks} empty="No open tasks or suggestions for you." onChanged={my.load} />
         </Lane>
-        <Lane title="Meetings" count={lanes ? countOf(lanes.meetings) : null} link={{ href: "/tasks?tab=inbox", label: "Tasks inbox" }}>
-          <LaneBody my={my.list} list={list} buckets={lanes?.meetings} empty="No meetings to prepare for." onChanged={my.load} />
+        <Lane title="Meetings" count={meetings ? countOf(meetings) : null}>
+          <MeetingsBody state={meetingsRaw} buckets={meetings} />
         </Lane>
-        <Lane title="Activity starting" count={lanes ? countOf(lanes.starts) : null} link={{ href: "/mediaplans", label: "Campaigns" }}>
-          {list ? <StartsBody days={startDays} /> : <LaneBody my={my.list} list={null} empty="" onChanged={my.load} />}
+        <Lane title="Activity starting" count={lanes && mineReady ? countOf(lanes.starts) : null} link={{ href: "/mediaplans", label: "Campaigns" }}>
+          {list && !mineReady ? <Muted>Loading.</Muted> : list ? <StartsBody days={startDays} /> : <LaneBody my={my.list} list={null} empty="" onChanged={my.load} />}
         </Lane>
+      </div>
+
+      <section aria-labelledby="home-spend" className={`${CARD} flex flex-col gap-3`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="home-spend" className="text-base font-bold text-foreground">
+            Spend by month by client{mine.on ? ", clients of your campaigns" : ""}
+          </h2>
+          <Link href="/finance/investment" className={LINK}>Finance</Link>
+        </div>
+        {chartFailed ? (
+          <Muted>Spend by month could not be loaded.</Muted>
+        ) : !chart ? (
+          <Muted>Loading spend by month.</Muted>
+        ) : chart.total === 0 ? (
+          <Muted>No planned spend this financial year{mine.on ? " for the clients of your campaigns" : ""}.</Muted>
+        ) : (
+          <StackedBarChart data={chart.data} xKey="month" series={chart.series} valueFormat="dollars" plotHeight={260} />
+        )}
+        <p className="text-[12px] text-muted-foreground">
+          This financial year, July first, from published plans. Ex GST.{mine.on ? " Whole client spend for each client with a campaign you follow or own." : ""}
+        </p>
+      </section>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <CampaignCard title="Live campaigns" state={mineReady ? plansRaw : "loading"} items={campaigns?.live ?? null} when={(c) => `ends ${formatHomeStartDay(c.end)}`} empty="No live campaigns." />
+        <CampaignCard title="Due to start" state={mineReady ? plansRaw : "loading"} items={campaigns?.dueToStart ?? null} when={(c) => `starts ${formatHomeStartDay(c.start)}`} empty="Nothing starts in the next 10 days." />
       </div>
 
       <nav aria-label="More" className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
         <span>Also:</span>
         <Link href="/mediaplans" className={LINK}>All campaigns</Link>
-        <Link href="/finance/investment" className={LINK}>Planned spend by month</Link>
         <Link href="/pacing" className={LINK}>Pacing today</Link>
         <Link href="/data-quality" className={LINK}>Data quality</Link>
       </nav>
@@ -236,7 +336,7 @@ function PlannedFigure({ bars }: { bars: HomeMonthBar[] }) {
   )
 }
 
-function PacingBox({ state, pacing }: { state: PacingState; pacing: HomePacing | null }) {
+function PacingBox({ state, pacing, mineOn }: { state: PacingState; pacing: HomePacing | null; mineOn: boolean }) {
   const c = pacing?.counts
   const amber = c ? c.behind + c.ahead + c.kpi_off : 0
   const coral = c ? c.over_pacing + c.no_delivery : 0
@@ -244,7 +344,7 @@ function PacingBox({ state, pacing }: { state: PacingState; pacing: HomePacing |
   return (
     <Link href="/pacing" className={`${CARD} flex flex-col gap-2 outline-none ring-offset-background hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2`}>
       <span className="flex items-baseline justify-between gap-2">
-        <span className={LABEL}>Pacing, all live lines</span>
+        <span className={LABEL}>{mineOn ? "Pacing, your campaigns" : "Pacing, all live lines"}</span>
         <span className="text-sm font-semibold text-foreground">Open Pacing today</span>
       </span>
       {state === "loading" ? (
@@ -281,17 +381,29 @@ function PacingBox({ state, pacing }: { state: PacingState; pacing: HomePacing |
   )
 }
 
-const countOf = (b: MyListBuckets) => b.today.length + b.thisWeek.length + b.later.length
+const countOf = (b: { today: unknown[]; thisWeek: unknown[]; later: unknown[] }) => b.today.length + b.thisWeek.length + b.later.length
 
-function Lane({ title, count, link, children }: { title: string; count: number | null; link: { href: string; label: string }; children: ReactNode }) {
+function Lane({
+  title,
+  count,
+  link,
+  height = "lg:h-[36rem]",
+  children,
+}: {
+  title: string
+  count: number | null
+  link?: { href: string; label: string }
+  height?: string
+  children: ReactNode
+}) {
   return (
-    <section aria-label={title} className={`${CARD} flex max-h-[32rem] flex-col gap-3 lg:h-[36rem] lg:max-h-none`}>
+    <section aria-label={title} className={`${CARD} flex max-h-[32rem] flex-col gap-3 ${height} lg:max-h-none`}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="flex items-baseline gap-2 text-base font-bold text-foreground">
           {title}
           {count !== null ? <span className="num rounded-pill bg-muted px-2 text-xs font-semibold text-muted-foreground">{count}</span> : null}
         </h2>
-        <Link href={link.href} className={LINK}>{link.label}</Link>
+        {link ? <Link href={link.href} className={LINK}>{link.label}</Link> : null}
       </div>
       <div role="region" className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2" tabIndex={0} aria-label={`${title} list`}>
         {children}
@@ -382,5 +494,100 @@ function StartsBody({ days }: { days: StartDay[] }) {
         </div>
       ))}
     </div>
+  )
+}
+
+const TIME = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Melbourne", hour: "numeric", minute: "2-digit" })
+
+function MeetingsBody({ state, buckets }: { state: ReturnType<typeof useJson<MeetingsResponse>>; buckets: MeetingBuckets | null }) {
+  if (state === "loading") return <Muted>Reading your calendar.</Muted>
+  if (state === "error") return <Muted>Your calendar could not be read just now. Try again later.</Muted>
+  if (state === null) return <Muted>Your list isn&apos;t switched on for you yet, so your calendar isn&apos;t shown here.</Muted>
+  if (state.needs) {
+    return (
+      <Muted>
+        Ava can&apos;t see your calendar yet.{" "}
+        <a className="font-semibold text-foreground underline-offset-4 hover:underline" href={connectHref("calendar")}>
+          Allow your calendar
+        </a>{" "}
+        (a Microsoft sign-in page), then come back here.
+      </Muted>
+    )
+  }
+  if (state.unavailable) return <Muted>{state.unavailable}</Muted>
+  if (!buckets || countOf(buckets) === 0) return <Muted>No meetings in the next 5 working days.</Muted>
+  const group = (title: string, items: MyMeeting[], withDay: boolean) =>
+    items.length === 0 ? null : (
+      <div className="flex flex-col gap-2">
+        {title ? <p className={LABEL}>{title}</p> : null}
+        <ul className="flex flex-col gap-3">
+          {items.map((m) => (
+            <li key={`${m.startsAt}:${m.title}`} className="flex items-baseline gap-3 text-sm">
+              <span className="num w-24 shrink-0 text-[13px] text-muted-foreground">
+                {withDay ? `${homeDayLabel(m.day).slice(0, 3)} ` : ""}
+                {m.allDay ? "All day" : TIME.format(new Date(m.startsAt))}
+              </span>
+              <span className="min-w-0">
+                {m.link ? (
+                  <a href={m.link} target="_blank" rel="noreferrer" className="font-semibold text-foreground underline-offset-4 hover:underline">
+                    {m.title}
+                  </a>
+                ) : (
+                  <span className="font-semibold text-foreground">{m.title}</span>
+                )}
+                <span className="block truncate text-[13px] text-muted-foreground">
+                  {[m.organizer, m.online ? "Online" : null].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  return (
+    <div className="flex flex-col gap-4">
+      {group("Today", buckets.today, false)}
+      {group("This week", buckets.thisWeek, true)}
+      {buckets.later.length > 0 ? (
+        <details>
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-foreground">Next week ({buckets.later.length})</summary>
+          {group("", buckets.later, true)}
+        </details>
+      ) : null}
+    </div>
+  )
+}
+
+function CampaignCard(props: {
+  title: string
+  state: Load<HomePlanRow[] | null>
+  items: HomeCampaign[] | null
+  when: (c: HomeCampaign) => string
+  empty: string
+}) {
+  return (
+    <Lane title={props.title} count={props.items ? props.items.length : null} link={{ href: "/mediaplans", label: "Campaigns" }} height="lg:h-[28rem]">
+      {props.state === "loading" ? (
+        <Muted>Loading campaigns.</Muted>
+      ) : props.state === "error" || !props.items ? (
+        <Muted>Campaigns could not be loaded.</Muted>
+      ) : props.items.length === 0 ? (
+        <Muted>{props.empty}</Muted>
+      ) : (
+        <ul className="flex flex-col">
+          {props.items.map((c) => (
+            <li key={c.mba}>
+              <Link href={c.href} className="flex min-h-11 items-baseline justify-between gap-3 rounded-md px-1 py-1.5 hover:bg-row-hover">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-foreground">{c.campaign}</span>
+                  <span className="block truncate text-[13px] text-muted-foreground">{[c.client, c.status].filter(Boolean).join(" · ")}</span>
+                </span>
+                <span className="num shrink-0 text-[13px] text-muted-foreground">{props.when(c)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Lane>
   )
 }

@@ -55,7 +55,7 @@ const READERS: Record<string, ReaderEntry> = {
   "lib/codex/repo.ts#attachParentTitles": { rule: "shared", reason: "help parent titles on list rows, hidden parents never read" },
   "lib/codex/searchRepo.ts#buildTaskSearchSql": { rule: "shared", via: ["visible"], reason: "search; searchCodex passes taskVisibilityCondition as `visible`" },
   "lib/codex/searchRepo.ts#buildMeetingSearchSql": { rule: "shared", via: ["visible"], reason: "a meeting's task count; searchCodex passes the rule" },
-  "lib/codex/myOpenTasks.ts#listMyOpenTasksDue": { rule: "shared", reason: "AVA My priorities: the person's open tasks due soon" },
+  "lib/codex/myOpenTasks.ts#readOpenTasks": { rule: "shared", reason: "AVA My priorities (due soon) and the home Tasks lane (all open): the person's own open tasks" },
   "lib/codex/clientCodexContext.ts#readClientCodexContext": { rule: "shared", reason: "AVA team memory: a client's open tasks the person may see" },
   "lib/codex/campaignNotify.ts#notifyCampaignChange": { rule: "exempt", reason: "plan notices only (task_id NULL): an unread-duplicate check on the recipient's own rows, returns no task data (0139)" },
   "lib/codex/notificationsRepo.ts#noticeSource": { rule: "shared", reason: "the bell and the email digest, per recipient (both read through it; 0139)" },
