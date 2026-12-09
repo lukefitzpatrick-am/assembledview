@@ -1,3 +1,4 @@
+import { filenameFromContentDisposition } from "@/lib/http/contentDisposition"
 import type { PlanGlobals } from "./fromPlan"
 import type { NamingTokenPath } from "./generateFromPostedPlan"
 
@@ -18,26 +19,7 @@ export type FetchNamingWorkbookResult = {
   tokenPath: NamingTokenPath
 }
 
-/** Parse Content-Disposition filename (quoted or RFC5987). */
-export function filenameFromContentDisposition(
-  header: string | null | undefined,
-  fallback = "naming.xlsx",
-): string {
-  if (!header) return fallback
-  const star = /filename\*=UTF-8''([^;\s]+)/i.exec(header)
-  if (star?.[1]) {
-    try {
-      return decodeURIComponent(star[1].trim())
-    } catch {
-      // fall through
-    }
-  }
-  const quoted = /filename="([^"]+)"/i.exec(header)
-  if (quoted?.[1]) return quoted[1]
-  const bare = /filename=([^;\s]+)/i.exec(header)
-  if (bare?.[1]) return bare[1].replace(/^["']|["']$/g, "")
-  return fallback
-}
+export { filenameFromContentDisposition }
 
 /**
  * POST unsaved plan state to /api/naming/generate and return the xlsx blob.

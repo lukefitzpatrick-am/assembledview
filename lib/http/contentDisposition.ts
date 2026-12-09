@@ -22,3 +22,24 @@ export const FILE_RESPONSE_HEADERS = {
   "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'",
   "X-Content-Type-Options": "nosniff",
 } as const
+
+/** Parse Content-Disposition filename (quoted or RFC5987). */
+export function filenameFromContentDisposition(
+  header: string | null | undefined,
+  fallback = "download",
+): string {
+  if (!header) return fallback
+  const star = /filename\*=UTF-8''([^;\s]+)/i.exec(header)
+  if (star?.[1]) {
+    try {
+      return decodeURIComponent(star[1].trim())
+    } catch {
+      // fall through
+    }
+  }
+  const quoted = /filename="([^"]+)"/i.exec(header)
+  if (quoted?.[1]) return quoted[1]
+  const bare = /filename=([^;\s]+)/i.exec(header)
+  if (bare?.[1]) return bare[1].replace(/^["']|["']$/g, "")
+  return fallback
+}
