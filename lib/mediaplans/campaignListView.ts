@@ -56,6 +56,26 @@ export function filterCampaignsByStatusChip<T extends CampaignListRow>(
   return rows.filter((row) => campaignListPhase(row, today) === chip)
 }
 
+/** Count and budget per status chip, for the Campaigns status counters (Q191). Budget is display dollars. */
+export function campaignStatusCounts<T extends CampaignListRow>(
+  rows: readonly T[],
+  today?: Date,
+): Record<CampaignListChip, { count: number; budget: number }> {
+  const out = Object.fromEntries(
+    CAMPAIGN_LIST_CHIPS.map((chip) => [chip, { count: 0, budget: 0 }]),
+  ) as Record<CampaignListChip, { count: number; budget: number }>
+  for (const row of rows) {
+    const budget = Number(row.mp_campaignbudget) || 0
+    for (const chip of ["all", campaignListPhase(row, today)] as const) {
+      const bucket = out[chip as CampaignListChip]
+      if (!bucket) continue
+      bucket.count += 1
+      bucket.budget += budget
+    }
+  }
+  return out
+}
+
 function dayLabel(value: string | null | undefined): string {
   if (typeof value !== "string") return ""
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim())

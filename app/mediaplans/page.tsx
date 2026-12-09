@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { ViewStateBoundary } from "@/components/ui/ViewStateBoundary"
 import { resolveListViewState } from "@/lib/ui/viewState"
 import { format } from "date-fns"
-import { Download, PlusCircle } from "lucide-react"
+import { ChevronDown, PlusCircle, Search } from "lucide-react"
 import { MediaChannelTag } from "@/components/dashboard/MediaChannelTag"
 import { campaignMediaTypeTagLabels } from "@/lib/dashboard/campaignMediaTypeTags"
 import { PanelRow, PanelRowCell } from "@/components/layout/PanelRow"
@@ -19,7 +19,6 @@ import { CampaignStatusBadge } from "@/components/campaign/CampaignStatusBadge"
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table"
 import { FollowCampaignButton } from "@/components/mediaplans/FollowCampaignButton"
 import { CampaignListActions, slugifyClientName } from "@/components/mediaplans/CampaignListActions"
-import { DashboardFilterBar } from "@/components/dashboard/DashboardFilterBar"
 import { formatAUD } from "@/lib/format/money"
 import { safeFormatDate } from "@/lib/dashboard/safeFormatDate"
 import {
@@ -30,27 +29,37 @@ import {
   CAMPAIGN_LIST_CHIP_LABEL,
   CAMPAIGN_LIST_CHIPS,
   campaignListCsvRows,
+  campaignStatusCounts,
   filterCampaignsByStatusChip,
   formatCampaignDateRange,
   mediaPillWindow,
   type CampaignListChip,
 } from "@/lib/mediaplans/campaignListView"
 import { matchesMediaPlanSearch } from "@/lib/mediaplans/matchesMediaPlanSearch"
-import { segmentChipClass } from "@/components/layout/navChip"
 import { downloadCsvRows } from "@/lib/utils/csv-export"
-import { AuFinancialYearFilterPills } from "@/components/dashboard/AuFinancialYearFilterPills"
+import { Input } from "@/components/ui/input"
+import { MultiSelectCombobox } from "@/components/ui/multi-select-combobox"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { InfoTip } from "@/components/finance/sections/InfoTip"
+import { MyCampaignsToggle } from "@/components/pacing/lines/MyCampaignsToggle"
+import { useMyCampaigns } from "@/components/pacing/lines/useMyCampaigns"
+import { cn } from "@/lib/utils"
+import {
+  auFyFilterOptions,
   campaignOverlapsAuFinancialYear,
   parseAuFySearchParam,
   serializeAuFySearchParam,
   type AuFyFilterValue,
 } from "@/lib/dates/auFinancialYear"
 import { useAuthContext } from "@/contexts/AuthContext"
-import {
-  defaultDashboardViewFilters,
-  normalizeClientFilterValue,
-  type DashboardViewFilters,
-} from "@/lib/dashboard/homeDashboardFilters"
+import { normalizeClientFilterValue } from "@/lib/dashboard/homeDashboardFilters"
 import {
   findPinnedClientsView,
   legacyPinnedClientsKeyForUser,
@@ -124,6 +133,39 @@ function CampaignMediaPills({ plan }: { plan: MediaPlan }) {
   )
 }
 
+/** Header option 2 (Q191): the status counters are the status filter, as on Pacing Today. */
+const COUNTER_CHIPS = CAMPAIGN_LIST_CHIPS.filter((chip) => chip !== "cancelled")
+
+function StatusCounter({
+  label,
+  count,
+  budget,
+  pressed,
+  onClick,
+}: {
+  label: string
+  count: number
+  budget: number
+  pressed: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        "min-h-11 rounded-card border bg-card p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        pressed ? "border-foreground ring-1 ring-foreground" : "border-border",
+      )}
+    >
+      <span className="block text-xs font-medium">{label}</span>
+      <span className="block text-2xl font-semibold tabular-nums">{count}</span>
+      <span className="block text-xs tabular-nums text-muted-foreground">{formatAUD(budget)} budget</span>
+    </button>
+  )
+}
+
 function MediaPlansPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -155,18 +197,11 @@ function MediaPlansPageInner() {
     return id || null
   }, [user])
   const { mode: layoutMode, setMode: setLayoutMode } = useCampaignsLayout(dashboardStorageUserId)
+  // Q192: Mine (followed or owned) by default, All one click away. Same rule and stored choice as Pacing.
+  const mine = useMyCampaigns(true)
 
   const savedViewsListKey = savedViewsListKeyForUser(dashboardStorageUserId)
   const legacyPinnedClientsKey = legacyPinnedClientsKeyForUser(dashboardStorageUserId)
-
-  const dashboardFilters: DashboardViewFilters = useMemo(
-    () => ({
-      ...defaultDashboardViewFilters(),
-      campaignSearch: searchTerm,
-      clients: selectedClients,
-    }),
-    [searchTerm, selectedClients],
-  )
 
   const clientFilterOptions: MultiSelectOption[] = useMemo(() => {
     const seen = new Set<string>()
@@ -367,15 +402,22 @@ function MediaPlansPageInner() {
     setFilteredPlans(filtered)
   }, [searchTerm, selectedClients, fyFilter, mediaPlans])
 
+  const scopedPlans = useMemo(
+    () => filteredPlans.filter((plan) => mine.shows(String(plan.mba_number ?? ""))),
+    [filteredPlans, mine],
+  )
+
+  const statusCounts = useMemo(() => campaignStatusCounts(scopedPlans), [scopedPlans])
+
   const visiblePlans = useMemo(() => {
-    const matched = filterCampaignsByStatusChip(filteredPlans, statusChip)
+    const matched = filterCampaignsByStatusChip(scopedPlans, statusChip)
     // Followed campaigns first, then newest first.
     return [...matched].sort(
       (a, b) =>
         Number(followed?.has(b.mba_number) ?? 0) - Number(followed?.has(a.mba_number) ?? 0) ||
         (b.created_at ?? 0) - (a.created_at ?? 0),
     )
-  }, [filteredPlans, statusChip, followed])
+  }, [scopedPlans, statusChip, followed])
 
   const tableColumns = useMemo<DataTableColumn<MediaPlan>[]>(
     () => ([
@@ -475,11 +517,6 @@ function MediaPlansPageInner() {
     setStatusChip("all")
   }, [])
 
-  const handleFiltersChange = useCallback((next: DashboardViewFilters) => {
-    setSearchTerm(next.campaignSearch)
-    setSelectedClients([...next.clients])
-  }, [])
-
   const writeSavedViewsToStorage = useCallback(
     (views: SavedDashboardViewRecord[]) => {
       if (!savedViewsListKey) return
@@ -546,7 +583,10 @@ function MediaPlansPageInner() {
     Boolean(searchTerm.trim()) ||
     selectedClients.length > 0 ||
     !fyIsDefault ||
-    statusChip !== "all"
+    statusChip !== "all" ||
+    mine.on
+  const clearable = Boolean(searchTerm.trim()) || selectedClients.length > 0 || statusChip !== "all"
+  const fyOptions = useMemo(() => auFyFilterOptions(), [])
 
   const exportFilteredCsv = useCallback(() => {
     downloadCsvRows(
@@ -592,66 +632,132 @@ function MediaPlansPageInner() {
   return (
     <div className="flex h-full w-full flex-col gap-6 px-4 pb-10 pt-6 max-[375px]:pb-28 md:px-6">
       <PageHeader
-        title="Campaigns"
-        lede="Every media plan, newest first, with the ones you follow at the top. Live and Completed come from campaign dates."
+        title={
+          <span className="inline-flex items-center gap-2">
+            Campaigns
+            <InfoTip label="About this list">
+              Every media plan, newest first. Mine shows the campaigns you follow or own; All shows every
+              campaign. Live and Completed come from campaign dates.
+            </InfoTip>
+          </span>
+        }
+        punctuate={false}
         actions={
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-9 whitespace-nowrap"
-              disabled={visiblePlans.length === 0}
-              onClick={exportFilteredCsv}
-            >
-              <Download className="mr-2 h-4 w-4" />
-              Export CSV
-            </Button>
-            <Button asChild className="h-9 whitespace-nowrap">
-              <Link href="/mediaplans/create">
-                <PlusCircle className="mr-2 h-4 w-4" />
-                Create campaign
-              </Link>
-            </Button>
-          </>
+          <Button asChild className="h-9 whitespace-nowrap">
+            <Link href="/mediaplans/create">
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Create campaign
+            </Link>
+          </Button>
         }
       />
 
-      <DashboardFilterBar
-        filters={dashboardFilters}
-        onFiltersChange={handleFiltersChange}
-        clientFilterOptions={clientFilterOptions}
-        savedViews={savedViews}
-        savedViewsListKey={savedViewsListKey}
-        savedViewJustSaved={savedViewJustSaved}
-        onSaveSelectedClients={handleSaveSelectedClients}
-        onClearAllSavedViews={handleClearAllSavedViews}
-        onClearFilters={clearCampaignFilters}
-        searchPlaceholder="Search client, campaign or MBA"
-      />
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-        <div className="flex flex-wrap items-center gap-3">
-          <AuFinancialYearFilterPills value={fyFilter} onChange={setFyFilter} />
+      {/* Header option 2 (Q191): one bar, client first; the counters below are the status filter. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <MultiSelectCombobox
+          options={clientFilterOptions}
+          values={selectedClients}
+          onValuesChange={setSelectedClients}
+          placeholder="All clients"
+          allSelectedText="All clients"
+          selectAllText="Select all"
+          clearAllText="Clear all"
+          searchPlaceholder="Filter clients..."
+          emptyText="No clients found."
+          title="Clients"
+          className="w-full sm:w-56"
+          buttonClassName="h-9 font-semibold"
+        />
+        <div className="relative w-full sm:w-64">
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label="Search campaign or MBA"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search campaign or MBA"
+            className="h-9 bg-card pl-9"
+          />
+        </div>
+        <Select value={String(fyFilter)} onValueChange={(v) => setFyFilter(parseAuFySearchParam(v))}>
+          <SelectTrigger aria-label="Financial year" className="h-9 w-28 bg-card">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {fyOptions.map((option) => (
+              <SelectItem key={String(option.value)} value={String(option.value)} title={option.title}>
+                {option.label}
+              </SelectItem>
+            ))}
+            <SelectItem value="all">All years</SelectItem>
+          </SelectContent>
+        </Select>
+        {clearable ? (
+          <Button type="button" variant="ghost" className="h-9" onClick={clearCampaignFilters}>
+            Clear filters
+          </Button>
+        ) : null}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {mine.available ? (
+            <MyCampaignsToggle on={mine.on} count={mine.count} onChange={mine.set} />
+          ) : null}
           <ListGridToggle
+            label=""
             value={layoutMode === "cards" ? "grid" : "list"}
             onChange={(next) => setLayoutMode(next === "grid" ? "cards" : "table")}
           />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="outline" className="h-9 gap-1">
+                More
+                <ChevronDown aria-hidden className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuItem disabled={visiblePlans.length === 0} onSelect={exportFilteredCsv}>
+                Export CSV
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => setStatusChip(statusChip === "cancelled" ? "all" : "cancelled")}
+              >
+                {statusChip === "cancelled" ? "Show all statuses" : `Show cancelled (${statusCounts.cancelled.count})`}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                disabled={!savedViewsListKey}
+                onSelect={handleSaveSelectedClients}
+              >
+                {savedViewJustSaved ? "Saved" : "Remember these clients"}
+              </DropdownMenuItem>
+              {savedViews.length > 0 ? (
+                <DropdownMenuItem disabled={!savedViewsListKey} onSelect={handleClearAllSavedViews}>
+                  Forget remembered clients
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
-      <div role="group" aria-label="Campaign status" className="flex flex-wrap gap-1">
-        {CAMPAIGN_LIST_CHIPS.map((chip) => (
-          <button
+      <div role="group" aria-label="Status, press to filter" className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+        {COUNTER_CHIPS.map((chip) => (
+          <StatusCounter
             key={chip}
-            type="button"
-            className={segmentChipClass(statusChip === chip)}
-            aria-pressed={statusChip === chip}
-            onClick={() => setStatusChip(chip)}
-          >
-            {CAMPAIGN_LIST_CHIP_LABEL[chip]}
-          </button>
+            label={CAMPAIGN_LIST_CHIP_LABEL[chip]}
+            count={statusCounts[chip].count}
+            budget={statusCounts[chip].budget}
+            pressed={statusChip === chip}
+            onClick={() => setStatusChip(chip === statusChip ? "all" : chip)}
+          />
         ))}
       </div>
+      {statusChip === "cancelled" ? (
+        <p className="text-sm">
+          Showing cancelled campaigns only.{" "}
+          <button type="button" className="font-medium underline" onClick={() => setStatusChip("all")}>
+            Show all
+          </button>
+        </p>
+      ) : null}
 
       <PanelRow>
           <PanelRowCell
@@ -686,7 +792,7 @@ function MediaPlansPageInner() {
               </Button>
             }
             filteredEmptyTitle="No campaigns match these filters"
-            filteredEmptyMessage="Clear search, status or client filters to see more campaigns, or adjust the financial year."
+            filteredEmptyMessage="Clear search, status or client filters, pick All instead of Mine, or change the financial year."
             loadingRows={6}
           >
             {() =>

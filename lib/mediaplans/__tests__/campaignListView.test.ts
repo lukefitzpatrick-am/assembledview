@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import {
   CAMPAIGN_LIST_CSV_HEADERS,
   campaignListCsvRows,
+  campaignStatusCounts,
   filterCampaignsByStatusChip,
   type CampaignListRow,
 } from "../campaignListView"
@@ -66,5 +67,19 @@ describe("campaign list CSV columns", () => {
       "120000",
       "3",
     ])
+  })
+})
+
+describe("campaignStatusCounts", () => {
+  it("counts each row once in All and once in its own status, with budget", () => {
+    const counts = campaignStatusCounts([liveBooked, planned, { ...planned, mp_campaignbudget: null }], today)
+    expect(counts.all).toEqual({ count: 3, budget: 120000 + Number(planned.mp_campaignbudget ?? 0) })
+    expect(counts.live).toEqual({ count: 1, budget: 120000 })
+    expect(counts.planned.count).toBe(2)
+    expect(counts.cancelled).toEqual({ count: 0, budget: 0 })
+    // Same buckets as the status filter, so a counter's number matches the rows it shows.
+    for (const chip of ["live", "planned", "booked", "completed"] as const) {
+      expect(counts[chip].count).toBe(filterCampaignsByStatusChip([liveBooked, planned], chip, today).length + (chip === "planned" ? 1 : 0))
+    }
   })
 })
