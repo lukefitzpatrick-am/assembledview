@@ -2,7 +2,9 @@ import { sql } from "drizzle-orm"
 import {
   bigint,
   boolean,
+  check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -788,9 +790,29 @@ export const scopeOfWork = pgTable(
   paymentTermsAndConditions: text('payment_terms_and_conditions'),
   scopeId: text('scope_id'),
   billingSchedule: jsonb('billing_schedule'),
+  // 0144 record keeping (scopes of work pack 2).
+  clientId: bigint('client_id', { mode: "number" }),
+  signedByName: text('signed_by_name'),
+  signedOn: date('signed_on'),
+  signedFileUrl: text('signed_file_url'),
+  signedMarkedBy: text('signed_marked_by'),
+  /** First day of the close month. Months after it stop billing. */
+  closedOn: date('closed_on'),
+  closedReason: text('closed_reason'),
   },
   (table) => [
     index("idx_scope_of_work_created_at").on(table.createdAt),
+    index("idx_scope_of_work_client_id").on(table.clientId),
+    foreignKey({
+      name: "scope_of_work_client_fk",
+      columns: [table.clientId],
+      foreignColumns: [clients.id],
+    }).onDelete("set null"),
+    check("scope_of_work_closed_on_month_check", sql`${table.closedOn} IS NULL OR extract(day FROM ${table.closedOn}) = 1`),
+    // shortcut: 0144 skips this index while duplicate scope IDs exist; the API refuses new duplicates either way.
+    uniqueIndex("scope_of_work_scope_id_unique_idx")
+      .on(sql`lower(btrim(${table.scopeId}))`)
+      .where(sql`btrim(coalesce(${table.scopeId}, '')) <> ''`),
   ],
 )
 

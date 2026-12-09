@@ -214,7 +214,8 @@ erDiagram
 | Table | Rows | Notes |
 |---|---|---|
 | `creative_asset` | 22 | Row + Vercel Blob file; `blob_url` / `blob_pathname` |
-| `scope_of_work` | 9 | jsonb `cost` and `billing_schedule` |
+| `scope_of_work` | 9 | jsonb `cost` and `billing_schedule`. Stage lives in `project_status` (`lib/scopes/scopeStage.ts`: Draft, With client, Signed, Live, Completed, Cancelled; old Submitted, Approved, In-Progress read as With client, Signed, Live). 0144: `client_id` (FK `clients`, set null), `signed_by_name`, `signed_on`, `signed_file_url`, `signed_marked_by`, `closed_on` (first of the last billed month, CHECK day 1), `closed_reason`; unique index on `lower(btrim(scope_id))` when not blank (skipped by 0144 while duplicates exist). The server owns `scope_version` |
+| `scope_of_work_versions` | 0 (0144 not applied) | `scope_of_work_id` (FK restrict), `version`, `snapshot` jsonb (the API row), `created_at`, `created_by`. Unique (scope, version). Append only by trigger. Written by `updateScopeOfWork` before a change to a scope past Draft |
 | `planning_audiences` | 1 | saved audience definitions, `client_visible` flag; `definition_json` additive upload provenance (`source` + file/wave/filter) |
 | `planning_audience_uploads` | 0 (0058 not applied) | staged Roy Morgan workbook parse (`parse_json` jsonb); 48h TTL (`expires_at` NULL = retained); `blob_url` stores a private Blob pathname, never a public URL |
 | `planning_uploaded_audiences` | 0 (0058 not applied) | saved uploaded audiences; `segment_key` = `upl_<id>` (`AudienceDraft.segmentId`); `channels_json` is server-mapped `RmMappedChannel[]`; rebuild uses `audience_wc` / `unweighted_n` / `universe_wc` / `suppressed_cells` on the row, not parent `parse_json` |
