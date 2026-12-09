@@ -15,6 +15,9 @@ describe("pacingPageFromPath", () => {
   it("ignores redirects and other pages", () => {
     assert.equal(pacingPageFromPath("/pacing/portfolio"), null)
     assert.equal(pacingPageFromPath("/pacing"), null)
+    // Not counted until the page CHECK on pacing_page_opens allows them (needs SQL).
+    assert.equal(pacingPageFromPath("/pacing/channels"), null)
+    assert.equal(pacingPageFromPath("/pacing/campaign/krusty005"), null)
     assert.equal(pacingPageFromPath("/dashboard/krusty-krab"), null)
   })
 })
