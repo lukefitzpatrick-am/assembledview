@@ -17,6 +17,7 @@ import { formatScopeMonth, scopeScheduleGapLabel, sumScopeCostItems } from "@/li
 import { SCOPE_TEXT_SECTIONS } from "@/lib/scopes/scopeForm"
 import { resolveKnownScopeStatus } from "@/lib/scopes/groupScopesByStatus"
 import { toast } from "@/components/ui/use-toast"
+import { scopeTypeLabel } from "@/lib/scopes/scopeTemplates"
 import { ScopeStageCard, type ScopeStageFields } from "@/app/scopes-of-work/_components/ScopeStageCard"
 
 type ScopeRecord = ScopeStageFields & {
@@ -40,6 +41,9 @@ type ScopeRecord = ScopeStageFields & {
   cost?: unknown
   billing_schedule?: unknown
   payment_terms_and_conditions?: string
+  scope_type?: string | null
+  bill_shape?: string | null
+  valued_at_cents?: number | null
 }
 
 function asCostRows(cost: unknown): Array<{ expense_category?: string; description?: string; cost?: number }> {
@@ -188,6 +192,15 @@ export default function ScopeOfWorkViewPage() {
               <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Stage</span>
                 <Badge variant="outline">{statusLabel}</Badge>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">Type</span>
+                <span>
+                  {scopeTypeLabel(scope.scope_type) ?? "—"}
+                  {scope.bill_shape === "complimentary"
+                    ? ` · complimentary${scope.valued_at_cents != null ? `, valued at ${formatAUD(Number(scope.valued_at_cents) / 100)} + GST` : ""}`
+                    : ""}
+                </span>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Version</span>

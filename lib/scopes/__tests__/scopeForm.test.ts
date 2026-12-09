@@ -71,7 +71,7 @@ test("scopeSchema: one cost line is enough, none is refused (B7)", async () => {
   const { scopeSchema } = await import("../scopeForm.js")
   const base = {
     client_name: "Krusty Krab", contact_name: "Eugene", contact_email: "e@krusty.example",
-    scope_date: new Date("2026-12-09"), scope_version: 1, project_name: "SEO", project_status: "Draft",
+    scope_date: new Date("2026-12-09"), scope_version: 1, project_name: "SEO", project_status: "Draft", scope_type: "seo", bill_shape: "retainer", valued_at: 0,
     project_overview: "", deliverables: "", tasks_steps: "", timelines: "", responsibilities: "",
     requirements: "", assumptions: "", exclusions: "", payment_terms_and_conditions: "",
     billing_schedule: [{ month: "2027-01", cost: 100 }],

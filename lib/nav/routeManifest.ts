@@ -957,6 +957,15 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     group: "scopes",
   },
   {
+    path: "/scopes-of-work/templates",
+    label: "Scope templates",
+    title: "Scope templates",
+    inPalette: true,
+    roles: ["admin"],
+    group: "scopes",
+    searchTerms: "scope templates seo ai search digital decode found or forgotten pilot or passenger organic social influencer guidance",
+  },
+  {
     path: "/scopes-of-work/[id]",
     label: "Scope",
     title: "Scope of Work",

@@ -6,6 +6,7 @@ import { getDb, schema } from "@/db"
 import { mapScopeOfWorkFromPostgres } from "@/lib/data/readFinance"
 import { isUniqueViolation } from "@/lib/db/pgError"
 import { resolveScopeStage, type ScopeStagePatch } from "@/lib/scopes/scopeStage"
+import { isBillShape, isScopeType } from "@/lib/scopes/scopeTemplates"
 
 export type ScopeOfWorkWritable = {
   client_name: string
@@ -26,6 +27,10 @@ export type ScopeOfWorkWritable = {
   payment_terms_and_conditions?: string
   billing_schedule?: unknown
   scope_id?: string
+  scope_type?: unknown
+  bill_shape?: unknown
+  /** Dollars ex GST, kept only for complimentary scopes. */
+  valued_at?: unknown
 }
 
 function toInsertValues(body: ScopeOfWorkWritable) {
@@ -55,7 +60,15 @@ function toInsertValues(body: ScopeOfWorkWritable) {
     paymentTermsAndConditions: body.payment_terms_and_conditions || "",
     billingSchedule,
     scopeId: body.scope_id || "",
+    scopeType: isScopeType(body.scope_type) ? body.scope_type : null,
+    billShape: isBillShape(body.bill_shape) ? body.bill_shape : null,
+    valuedAtCents: body.bill_shape === "complimentary" ? valuedAtCents(body.valued_at) : null,
   }
+}
+
+function valuedAtCents(v: unknown): number | null {
+  const n = Number(v)
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null
 }
 
 export async function fetchScopeOfWorkByIdFromPostgres(

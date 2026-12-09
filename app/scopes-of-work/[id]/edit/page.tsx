@@ -10,6 +10,7 @@ import { useRouter, useParams } from "next/navigation"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { filenameFromContentDisposition } from "@/lib/http/contentDisposition"
 import { ScopeFooterBar } from "@/app/scopes-of-work/_components/ScopeFooterBar"
+import { ScopeTextSectionFields, ScopeTypeFields, SectionTip, useScopeTemplates } from "@/app/scopes-of-work/_components/ScopeTypeFields"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -95,6 +96,9 @@ export default function EditScopePage() {
       contact_email: "",
       scope_date: new Date(),
       scope_version: 1,
+      scope_type: "",
+      bill_shape: "",
+      valued_at: 0,
       project_name: "",
       project_status: "Draft",
       project_overview: "",
@@ -203,6 +207,9 @@ export default function EditScopePage() {
           contact_email: data.contact_email || "",
           scope_date: data.scope_date ? new Date(data.scope_date) : new Date(),
           scope_version: data.scope_version || 1,
+          scope_type: data.scope_type || "",
+          bill_shape: data.bill_shape || "",
+          valued_at: data.valued_at_cents != null ? Number(data.valued_at_cents) / 100 : 0,
           project_name: data.project_name || "",
           project_status: data.project_status || "Draft",
           project_overview: data.project_overview || "",
@@ -260,6 +267,9 @@ export default function EditScopePage() {
 
   const scopeStage = resolveScopeStage(scopeData?.project_status)
   const pastDraft = scopeStage != null && scopeStage !== "Draft"
+
+  const scopeTemplates = useScopeTemplates()
+  const scopeTemplate = scopeTemplates?.find((t) => t.scope_type === form.watch("scope_type"))
 
   // Calculate total cost
   const watchedCost = form.watch("cost")
@@ -571,6 +581,7 @@ export default function EditScopePage() {
                     <p className="text-xs text-muted-foreground">Change the stage on the scope page (send, sign, close).</p>
                   </div>
                 </div>
+                <ScopeTypeFields templates={scopeTemplates} prefillOnPick={false} />
               </CardContent>
             </Card>
 
@@ -579,149 +590,7 @@ export default function EditScopePage() {
                 <CardTitle>Project Details</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="project_overview"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Project Overview/Objectives</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter project overview..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="deliverables"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Deliverables</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter deliverables..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="tasks_steps"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Tasks/Steps</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter tasks and steps..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="timelines"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Timelines</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter timelines..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="responsibilities"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Responsibilities</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter responsibilities..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="requirements"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Requirements</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter requirements..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="assumptions"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Assumptions</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter assumptions..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="exclusions"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Exclusions</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter exclusions..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <ScopeTextSectionFields guidance={scopeTemplate?.guidance} />
               </CardContent>
             </Card>
 
@@ -848,6 +717,7 @@ export default function EditScopePage() {
                   name="payment_terms_and_conditions"
                   render={({ field }) => (
                     <FormItem>
+                      <SectionTip text={scopeTemplate?.guidance.payment_terms_and_conditions} />
                       <FormControl>
                         <Textarea
                           {...field}

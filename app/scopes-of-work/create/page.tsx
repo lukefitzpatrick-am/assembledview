@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { filenameFromContentDisposition } from "@/lib/http/contentDisposition"
 import { ScopeFooterBar } from "@/app/scopes-of-work/_components/ScopeFooterBar"
+import { ScopeTextSectionFields, ScopeTypeFields, SectionTip, useScopeTemplates } from "@/app/scopes-of-work/_components/ScopeTypeFields"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -29,7 +30,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatAUD } from "@/lib/format/money"
 import { formArrayErrorMessage } from "@/lib/scopes/formArrayError"
 import { scopeBreakdownCheck } from "@/lib/scopes/scopeBreakdownCheck"
-import { normaliseScopeCostRows, scopeSchema, scopeValidationToastDescription, type ScopeFormValues } from "@/lib/scopes/scopeForm"
+import { normaliseScopeCostRows, scopeCreateSchema, scopeValidationToastDescription, type ScopeFormValues } from "@/lib/scopes/scopeForm"
 import { addMonthsISO } from "@/lib/dates/civil"
 import { SCOPE_CREATE_STAGES } from "@/lib/scopes/scopeStage"
 import { scopeMonthYearOptions } from "@/lib/scopes/scopeListHelpers"
@@ -54,13 +55,16 @@ export default function CreateScopePage() {
   const [scopeIdError, setScopeIdError] = useState(false)
 
   const form = useForm<ScopeFormValues>({
-    resolver: zodResolver(scopeSchema),
+    resolver: zodResolver(scopeCreateSchema),
     defaultValues: {
       client_name: "",
       contact_name: "",
       contact_email: "",
       scope_date: new Date(),
       scope_version: 1,
+      scope_type: "",
+      bill_shape: "",
+      valued_at: 0,
       project_name: "",
       project_status: "Draft",
       project_overview: "",
@@ -185,6 +189,9 @@ export default function CreateScopePage() {
       setSelectedClient(client || null)
     }
   }, [clientName, clients])
+
+  const scopeTemplates = useScopeTemplates()
+  const scopeTemplate = scopeTemplates?.find((t) => t.scope_type === form.watch("scope_type"))
 
   // Calculate total cost
   const watchedCost = form.watch("cost")
@@ -510,6 +517,7 @@ export default function CreateScopePage() {
                     )}
                   />
                 </div>
+                <ScopeTypeFields templates={scopeTemplates} prefillOnPick={true} />
               </CardContent>
             </Card>
 
@@ -518,149 +526,7 @@ export default function CreateScopePage() {
                 <CardTitle>Project Details</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="project_overview"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Project Overview/Objectives</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter project overview..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="deliverables"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Deliverables</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter deliverables..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="tasks_steps"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Tasks/Steps</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter tasks and steps..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="timelines"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Timelines</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter timelines..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="responsibilities"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Responsibilities</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter responsibilities..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="requirements"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Requirements</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter requirements..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="assumptions"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Assumptions</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter assumptions..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="exclusions"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Exclusions</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          className="min-h-[120px]"
-                          placeholder="Enter exclusions..."
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <ScopeTextSectionFields guidance={scopeTemplate?.guidance} />
               </CardContent>
             </Card>
 
@@ -787,6 +653,7 @@ export default function CreateScopePage() {
                   name="payment_terms_and_conditions"
                   render={({ field }) => (
                     <FormItem>
+                      <SectionTip text={scopeTemplate?.guidance.payment_terms_and_conditions} />
                       <FormControl>
                         <Textarea
                           {...field}

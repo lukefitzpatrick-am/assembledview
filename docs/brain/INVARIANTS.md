@@ -616,3 +616,4 @@ pct === 100 → fee = 0 (division guard)
 - A scope of work bills only when Signed or Live. Closing a scope keeps its months up to and including the close month. Every scope-billing read goes through `lib/scopes/scopeStage.ts`.
 - A scope of work past Draft is never changed in place: the earlier version is kept in `scope_of_work_versions` (append only). The server owns `scope_version`.
 - A scope ID is unique across all scopes, case and outer spaces ignored.
+- Scope templates are append only (newest row per type is current). A built-in template never carries a price that was not found in a real Assembled file.

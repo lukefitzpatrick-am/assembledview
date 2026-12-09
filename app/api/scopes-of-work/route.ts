@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/requireRole"
 import { readScopeOfWork } from "@/lib/data/readFinance"
 import { createScopeOfWork, ScopeIdTakenError } from "@/lib/data/writeScopeOfWork"
 import { resolveScopeStage, SCOPE_CREATE_STAGES } from "@/lib/scopes/scopeStage"
+import { isBillShape, isScopeType } from "@/lib/scopes/scopeTemplates"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export async function GET(req: NextRequest) {
@@ -58,6 +59,10 @@ async function handlePOST(req: NextRequest) {
       )
     }
 
+    if (!isScopeType(body.scope_type) || !isBillShape(body.bill_shape)) {
+      return NextResponse.json({ error: "Pick the scope's type and how it bills" }, { status: 400 })
+    }
+
     const created = await createScopeOfWork({
       client_name: body.client_name,
       contact_name: body.contact_name,
@@ -77,6 +82,9 @@ async function handlePOST(req: NextRequest) {
       payment_terms_and_conditions: body.payment_terms_and_conditions || "",
       billing_schedule: body.billing_schedule ?? null,
       scope_id: body.scope_id || "",
+      scope_type: body.scope_type,
+      bill_shape: body.bill_shape,
+      valued_at: body.valued_at,
     })
 
     return NextResponse.json(created, { status: 201 })

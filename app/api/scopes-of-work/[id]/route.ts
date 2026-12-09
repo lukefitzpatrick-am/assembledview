@@ -73,6 +73,9 @@ async function handlePUT(
       payment_terms_and_conditions: body.payment_terms_and_conditions || "",
       billing_schedule: body.billing_schedule ?? null,
       scope_id: body.scope_id || "",
+      scope_type: body.scope_type,
+      bill_shape: body.bill_shape,
+      valued_at: body.valued_at,
     }, actor)
     if (!updated) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })

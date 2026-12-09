@@ -168,6 +168,9 @@ export default function ScopesOfWorkPage() {
                   className="w-72 pl-10"
                 />
               </div>
+              <Button variant="outline" onClick={() => router.push("/scopes-of-work/templates")}>
+                Templates
+              </Button>
               <Button onClick={() => router.push("/scopes-of-work/create")}>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Create scope

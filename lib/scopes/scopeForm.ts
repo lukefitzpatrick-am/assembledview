@@ -32,9 +32,20 @@ export const scopeSchema = z.object({
     cost: z.number({ error: "Cost must be a number" }),
   })).min(1, "At least one billing schedule item is required"),
   scope_id: z.string().optional(),
+  /** Pack 3: a SCOPE_TYPES key, or "" for an old scope with no type. */
+  scope_type: z.string(),
+  bill_shape: z.string(),
+  /** Complimentary only: "valued at", dollars ex GST. */
+  valued_at: z.number().min(0, "Valued at can't be negative"),
 })
 
 export type ScopeFormValues = z.infer<typeof scopeSchema>
+
+/** Create: every new scope has a type and a bill shape. Edit keeps scopeSchema so old untyped scopes still open. */
+export const scopeCreateSchema = scopeSchema.extend({
+  scope_type: z.string().min(1, "Pick a type"),
+  bill_shape: z.string().min(1, "Pick how it bills"),
+})
 
 /** The free-text sections, in document order. The view page and the PDF both read this list. */
 export const SCOPE_TEXT_SECTIONS = [
@@ -91,6 +102,9 @@ const FIELD_LABELS: Record<string, string> = {
   scope_version: "Scope version",
   project_name: "Project name",
   project_status: "Project status",
+  scope_type: "Type",
+  bill_shape: "How it bills",
+  valued_at: "Valued at",
   project_overview: "Project overview",
   deliverables: "Deliverables",
   tasks_steps: "Tasks and steps",
