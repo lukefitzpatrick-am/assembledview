@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { AdminGuard } from "@/components/guards/AdminGuard"
+import { M365LinksAdminSection } from "@/components/m365/M365LinksAdminSection"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -89,6 +90,8 @@ function M365ReconciliationPageInner() {
           cannot be provisioned and need a per-row decision.
         </p>
       </header>
+
+      <M365LinksAdminSection />
 
       <ViewStateBoundary
         state={viewState}

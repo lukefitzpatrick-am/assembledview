@@ -1,0 +1,313 @@
+"use client"
+
+/**
+ * Microsoft 365 links (phase 0, admins). Scan reads Microsoft 365 and
+ * stores the obvious matches; a person links the rest here. Nothing on this
+ * section changes anything in Microsoft 365.
+ */
+import { useCallback, useEffect, useState } from "react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import type { GraphTeam, UnmatchedFolder } from "@/lib/m365/links/match"
+import type { ScanReport } from "@/lib/m365/links/scan"
+
+type LinkRow = {
+  id: number
+  recordType: "client" | "campaign" | "not_a_campaign"
+  recordKey: string
+  clientCode: string
+  name: string
+  webUrl: string
+  channelWebUrl: string | null
+  linkedBy: string
+}
+
+const REASON: Record<UnmatchedFolder["reason"], string> = {
+  no_mba_in_name: "No MBA number in the name",
+  mba_not_in_av: "MBA number not in AV",
+  same_mba_twice: "Two folders end with this MBA",
+  campaign_already_linked: "Campaign already linked",
+}
+
+async function call(url: string, body?: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
+  const res = await fetch(url, body === undefined ? undefined : {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+  const data = ((await res.json().catch(() => ({}))) ?? {}) as Record<string, unknown>
+  return { ok: res.ok, data }
+}
+
+export function M365LinksAdminSection() {
+  const [links, setLinks] = useState<LinkRow[] | null>(null)
+  const [notReady, setNotReady] = useState<string | null>(null)
+  const [report, setReport] = useState<(ScanReport & { stored: number }) | null>(null)
+  const [scans, setScans] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    const { ok, data } = await call("/api/admin/m365-links")
+    if (ok) {
+      setLinks((data.links as LinkRow[]) ?? [])
+      setNotReady(null)
+    } else {
+      setLinks(null)
+      setNotReady(String(data.error ?? "Could not read the links."))
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  async function scan() {
+    setBusy(true)
+    setMessage(null)
+    const { ok, data } = await call("/api/admin/m365-links/scan", {})
+    setBusy(false)
+    if (!ok) return setMessage(String(data.error ?? "The scan failed."))
+    const r = data as unknown as ScanReport & { stored: number }
+    setReport(r)
+    setScans((n) => n + 1)
+    setMessage(`Scan done: ${r.teamsSeen} Teams read, ${r.stored} new links stored.`)
+    void load()
+  }
+
+  async function save(body: Record<string, unknown>, onDone?: () => void) {
+    setMessage(null)
+    const { ok, data } = await call("/api/admin/m365-links", body)
+    if (!ok) return setMessage(String(data.error ?? "Could not save."))
+    onDone?.()
+    void load()
+  }
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-lg font-medium text-foreground">Microsoft 365 links</h2>
+        <Button size="sm" variant="action" onClick={scan} disabled={busy || notReady !== null}>
+          {busy ? "Reading Microsoft 365…" : "Scan Microsoft 365"}
+        </Button>
+        {message ? <span className="text-sm text-muted-foreground">{message}</span> : null}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Reads Teams, channels and the top folders of each client library, and links the ones that match AV.
+        It never creates, moves, renames or deletes anything in Microsoft 365, and never replaces a link
+        someone made.
+      </p>
+      {notReady ? <p className="text-sm text-muted-foreground">{notReady}</p> : null}
+
+      {report ? (
+        <>
+          {report.errors.length ? (
+            <ul className="text-sm text-muted-foreground">
+              {report.errors.map((e) => (
+                <li key={`${e.code}-${e.teamName}`}>
+                  Could not read {e.teamName}: {e.message}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <UnmatchedTeams key={`t${scans}`} teams={report.unmatchedTeams} onLink={save} />
+          <UnmatchedFolders key={`f${scans}`} folders={report.unmatchedFolders} onLink={save} />
+          {report.avClientsWithoutTeam.length ? (
+            <p className="text-sm text-muted-foreground">
+              AV clients with no Team found: <span className="font-mono">{report.avClientsWithoutTeam.join(", ")}</span>
+            </p>
+          ) : null}
+        </>
+      ) : null}
+
+      {links ? <ActiveLinks links={links} onUnlink={(id) => save({ action: "unlink", id })} /> : null}
+    </section>
+  )
+}
+
+type OnLink = (body: Record<string, unknown>, onDone?: () => void) => Promise<void>
+
+function UnmatchedTeams({ teams, onLink }: { teams: GraphTeam[]; onLink: OnLink }) {
+  const [done, setDone] = useState<Set<string>>(new Set())
+  const left = teams.filter((t) => !done.has(t.id))
+  if (!left.length) return null
+  return (
+    <div className="space-y-2">
+      <h3 className="text-base font-medium text-foreground">Teams with no client code ({left.length})</h3>
+      <p className="text-sm text-muted-foreground">
+        Type the AV client code and paste the Team&apos;s SharePoint site address (for example
+        https://…/sites/cli-krusty), then Link.
+      </p>
+      <div className="overflow-x-auto rounded-card border border-border bg-card shadow-e1">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Team</TableHead>
+              <TableHead>Client code</TableHead>
+              <TableHead>Site address</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {left.map((t) => (
+              <TeamRow key={t.id} team={t} onLink={onLink} onDone={() => setDone((s) => new Set(s).add(t.id))} />
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
+
+function TeamRow({ team, onLink, onDone }: { team: GraphTeam; onLink: OnLink; onDone: () => void }) {
+  const [code, setCode] = useState("")
+  const [site, setSite] = useState("")
+  return (
+    <TableRow>
+      <TableCell>{team.displayName}</TableCell>
+      <TableCell>
+        <Input aria-label={`Client code for ${team.displayName}`} value={code} onChange={(e) => setCode(e.target.value)} className="h-9 w-28" />
+      </TableCell>
+      <TableCell>
+        <Input aria-label={`Site address for ${team.displayName}`} value={site} onChange={(e) => setSite(e.target.value)} className="h-9 min-w-[18rem]" />
+      </TableCell>
+      <TableCell>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!code.trim() || !site.trim()}
+          onClick={() =>
+            onLink(
+              { action: "link", recordType: "client", recordKey: code, clientCode: code, teamId: team.id, name: team.displayName, webUrl: site },
+              onDone,
+            )
+          }
+        >
+          Link
+        </Button>
+      </TableCell>
+    </TableRow>
+  )
+}
+
+function UnmatchedFolders({ folders, onLink }: { folders: UnmatchedFolder[]; onLink: OnLink }) {
+  const [done, setDone] = useState<Set<string>>(new Set())
+  const left = folders.filter((f) => !done.has(f.folder.id))
+  if (!left.length) return null
+  return (
+    <div className="space-y-2">
+      <h3 className="text-base font-medium text-foreground">Folders not linked to a campaign ({left.length})</h3>
+      <p className="text-sm text-muted-foreground">
+        Type the campaign&apos;s MBA number and Link, or mark the folder &quot;Not a campaign&quot; so the scan stops listing it.
+      </p>
+      <div className="overflow-x-auto rounded-card border border-border bg-card shadow-e1">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Client</TableHead>
+              <TableHead>Folder</TableHead>
+              <TableHead>Why</TableHead>
+              <TableHead>MBA number</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {left.map((f) => (
+              <FolderRow key={f.folder.id} f={f} onLink={onLink} onDone={() => setDone((s) => new Set(s).add(f.folder.id))} />
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
+
+function FolderRow({ f, onLink, onDone }: { f: UnmatchedFolder; onLink: OnLink; onDone: () => void }) {
+  const [mba, setMba] = useState(f.mbaInName ?? "")
+  const base = {
+    action: "link",
+    clientCode: f.code,
+    teamId: f.teamId,
+    channelId: f.channel?.id ?? null,
+    driveId: f.folder.driveId || null,
+    itemId: f.folder.id,
+    name: f.folder.name,
+    webUrl: f.folder.webUrl,
+    channelWebUrl: f.channel?.webUrl ?? null,
+  }
+  return (
+    <TableRow>
+      <TableCell className="font-mono text-sm">{f.code}</TableCell>
+      <TableCell>
+        <a href={f.folder.webUrl} target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">
+          {f.folder.name}
+        </a>
+      </TableCell>
+      <TableCell>
+        <Badge variant="neutral" size="sm">{REASON[f.reason]}</Badge>
+      </TableCell>
+      <TableCell>
+        <Input aria-label={`MBA number for ${f.folder.name}`} value={mba} onChange={(e) => setMba(e.target.value)} className="h-9 w-32" />
+      </TableCell>
+      <TableCell className="flex gap-2">
+        <Button size="sm" variant="outline" disabled={!mba.trim()} onClick={() => onLink({ ...base, recordType: "campaign", recordKey: mba }, onDone)}>
+          Link
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => onLink({ ...base, recordType: "not_a_campaign" }, onDone)}>
+          Not a campaign
+        </Button>
+      </TableCell>
+    </TableRow>
+  )
+}
+
+const TYPE_LABEL: Record<LinkRow["recordType"], string> = {
+  client: "Client",
+  campaign: "Campaign",
+  not_a_campaign: "Not a campaign",
+}
+
+function ActiveLinks({ links, onUnlink }: { links: LinkRow[]; onUnlink: (id: number) => void }) {
+  if (!links.length) {
+    return <p className="text-sm text-muted-foreground">No links yet. Run a scan.</p>
+  }
+  return (
+    <div className="space-y-2">
+      <h3 className="text-base font-medium text-foreground">Linked ({links.length})</h3>
+      <div className="overflow-x-auto rounded-card border border-border bg-card shadow-e1">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Type</TableHead>
+              <TableHead>AV record</TableHead>
+              <TableHead>Microsoft 365</TableHead>
+              <TableHead>Linked by</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {links.map((l) => (
+              <TableRow key={l.id}>
+                <TableCell>{TYPE_LABEL[l.recordType]}</TableCell>
+                <TableCell className="font-mono text-sm">{l.recordType === "not_a_campaign" ? l.clientCode : l.recordKey}</TableCell>
+                <TableCell>
+                  <a href={l.webUrl} target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">
+                    {l.name}
+                  </a>
+                </TableCell>
+                <TableCell className="text-sm text-muted-foreground">{l.linkedBy === "person" ? "A person" : "Scan"}</TableCell>
+                <TableCell>
+                  <Button size="sm" variant="ghost" onClick={() => onUnlink(l.id)}>
+                    Unlink
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}

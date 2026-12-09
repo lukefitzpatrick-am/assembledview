@@ -228,6 +228,7 @@ pct === 100 → fee = 0 (division guard)
 - Forecast snapshots are immutable (INSERT only). Natural comparison key: `client_id + media_plan_version_id + group_key + line_key + month_key`. Forecast month amount priority: billingSchedule → deliverySchedule → bursts.
 
 - Campaign follows are staff only: no client route reads `campaign_follows`, and a client never sees who follows a campaign. Other areas read follows through `listFollowedMbas`, never their own query.
+- Microsoft 365 links (`m365_links`) are admin only, and the app never creates, moves, renames or deletes anything in Microsoft 365 from them. A scan only adds links for records that have none; it never replaces or archives a link a person made. Unlinking archives the row, never deletes it. One active link per record (`record_type`, `lower(record_key)`). Other areas read links through `lib/m365/links/store.server.ts`, never their own query.
 
 ## Naming / trafficking law
 

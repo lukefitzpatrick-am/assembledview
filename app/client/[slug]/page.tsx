@@ -9,6 +9,8 @@ import { ClientDashboardPageContent } from '@/components/dashboard/ClientDashboa
 import { loadWebReportStatusForClientId } from '@/lib/webReport/admin/statusLoad'
 import { ViewAsStartButton } from '@/components/view-as/ViewAsDialog'
 import { loadClientIdentity } from '@/lib/clients/identity.server'
+import { M365OpenLinks } from '@/components/m365/M365OpenLinks'
+import { linksForClient } from '@/lib/m365/links/store.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,7 +55,9 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
 
   const slugClientId = Number(slugRow?.id)
   const hasClientId = Number.isFinite(slugClientId) && slugClientId > 0
-  const [webStatus, identity] = await Promise.all([
+  const clientCode =
+    typeof clientRecord?.mbaidentifier === 'string' ? clientRecord.mbaidentifier.trim().toLowerCase() : ''
+  const [webStatus, identity, m365] = await Promise.all([
     hasClientId ? loadWebReportStatusForClientId(slugClientId) : null,
     // UX1 item 8: a failed read hides the Identity section, never the hub.
     hasClientId
@@ -62,7 +66,15 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
           return null
         })
       : null,
+    // Microsoft 365 links (phase 0): a failed read hides the buttons, never the hub.
+    clientCode
+      ? linksForClient(clientCode).catch((err) => {
+          console.error('[client-hub] m365 links read failed', err)
+          return null
+        })
+      : null,
   ])
+  const m365Client = m365?.find((l) => l.recordType === 'client') ?? null
 
   const clientLogo =
     typeof clientRecord?.logo === 'string' && clientRecord.logo.trim()
@@ -84,7 +96,12 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
       defaultRangeEndISO={defaultRange.rangeEndISO}
       accountsContactEmail={process.env.ACCOUNTS_CONTACT_EMAIL?.trim() || null}
       webReportStatus={webStatus?.ok ? webStatus.status : null}
-      extraHubActions={<ViewAsStartButton slug={slug} clientName={clientData.clientName} />}
+      extraHubActions={
+        <>
+          <ViewAsStartButton slug={slug} clientName={clientData.clientName} />
+          <M365OpenLinks link={m365Client} />
+        </>
+      }
       identityRows={identity}
     />
   )
