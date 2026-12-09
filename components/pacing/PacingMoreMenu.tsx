@@ -8,7 +8,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { AvaPacingCommentaryAction } from "@/components/ava/AvaSkillActionSets"
 import { clientFeatureOn } from "@/lib/features/client"
 import type { UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
+import { pacingHref } from "@/lib/pacing/pacingHref"
 import { portfolioLegendItems } from "@/lib/pacing/portfolio/portfolioPresentation"
+import { usePacingFilterStore } from "@/lib/pacing/usePacingFilterStore"
 
 /** Delivery not on a line, counted when the menu first opens (admin only, and only while the switch is on). */
 function useUnmatchedCount(enabled: boolean): number | null {
@@ -38,6 +40,7 @@ const ITEM = "flex min-h-9 items-center justify-between rounded-md px-2 text-sm 
  */
 export function PacingMoreMenu({ canRelabel }: { canRelabel: boolean }) {
   const [opened, setOpened] = useState(false)
+  const filters = usePacingFilterStore((s) => s.filters)
   const unmatched = useUnmatchedCount(opened && canRelabel && clientFeatureOn("unmapped_delivery"))
   return (
     <Popover onOpenChange={(open) => open && setOpened(true)}>
@@ -50,13 +53,13 @@ export function PacingMoreMenu({ canRelabel }: { canRelabel: boolean }) {
       <PopoverContent align="end" className="w-80 space-y-2 rounded-card p-2 shadow-e2">
         {canRelabel ? (
           <nav aria-label="Pacing tools" className="space-y-0.5">
-            <Link href="/pacing/data-issues" className={ITEM}>
+            <Link href={pacingHref("/pacing/data-issues", filters)} className={ITEM}>
               Data issues
               <span className="text-xs text-muted-foreground">
                 {unmatched ? `${unmatched} not on a line` : "Not on a line, orphans"}
               </span>
             </Link>
-            <Link href="/pacing/admin/relabels" className={ITEM}>
+            <Link href={pacingHref("/pacing/admin/relabels", filters)} className={ITEM}>
               Relabels
             </Link>
           </nav>

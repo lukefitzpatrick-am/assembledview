@@ -53,6 +53,7 @@ import {
   lineMoneyAtStake,
 } from "@/lib/pacing/lines/lineIssues"
 import type { PacingLine } from "@/lib/pacing/lines/types"
+import { pacingHref } from "@/lib/pacing/pacingHref"
 import { usePacingFilterStore } from "@/lib/pacing/usePacingFilterStore"
 
 const CUMULATIVE: ChartConfig = {
@@ -301,7 +302,8 @@ export function LineDeepDiveClient() {
     .toLowerCase()
   const mbaParam = search.get("mba")?.trim().toLowerCase() ?? ""
   const { data, error, retry } = usePacingLines()
-  const asOfDate = usePacingFilterStore((s) => s.filters.as_of_date)
+  const filters = usePacingFilterStore((s) => s.filters)
+  const asOfDate = filters.as_of_date
 
   const line = useMemo(
     () =>
@@ -329,7 +331,7 @@ export function LineDeepDiveClient() {
 
   const back = (
     <nav aria-label="Breadcrumb" className="text-sm">
-      <Link href="/pacing/lines" className="underline-offset-4 hover:underline">
+      <Link href={pacingHref("/pacing/lines", filters)} className="underline-offset-4 hover:underline">
         All lines
       </Link>
       <span aria-hidden className="px-1 text-muted-foreground">

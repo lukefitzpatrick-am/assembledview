@@ -49,6 +49,9 @@ function stateFromSearchParams(sp: URLSearchParams): PacingFilterState {
   }
 }
 
+const WHOLE_CAMPAIGN_FILTER_REASON =
+  "This page shows the whole campaign. Filters apply on Today, All lines and By channel"
+
 function pacingToolbarScope(pathname: string): {
   rowFiltersDisabled: boolean
   asOfDisabled: boolean
@@ -63,6 +66,15 @@ function pacingToolbarScope(pathname: string): {
       asOfDisabled: true,
       rowFilterReason: ADMIN_TOOLS_FILTER_REASON,
       asOfReason: ADMIN_TOOLS_FILTER_REASON,
+    }
+  }
+  // One line or one campaign is shown whole: the row filters would hide nothing there.
+  if (pathname.startsWith("/pacing/campaign/") || pathname.startsWith("/pacing/line/")) {
+    return {
+      rowFiltersDisabled: true,
+      asOfDisabled: false,
+      rowFilterReason: WHOLE_CAMPAIGN_FILTER_REASON,
+      asOfReason: undefined,
     }
   }
   return {
@@ -178,10 +190,8 @@ export function PacingFilterToolbar({ showStatus = true }: { showStatus?: boolea
     [filters],
   )
 
-  const onReset = useCallback(() => {
-    resetToDefaults()
-    router.replace(pathname, { scroll: false })
-  }, [pathname, resetToDefaults, router])
+  // The sync effect writes the URL, keeping the page's own params (?mba, ?line, ?from).
+  const onReset = useCallback(() => resetToDefaults(), [resetToDefaults])
 
   const resetDisabledReason = filtersAtDefaults
     ? "Filters are already at defaults"

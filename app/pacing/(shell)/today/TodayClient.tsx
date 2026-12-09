@@ -86,6 +86,7 @@ function CounterButton({
 /** What to do: the suggestion, then one compact menu (Open line, Plan a scenario, Mark as actioned). */
 function WhatToDo({ line, issue, onMark }: { line: PacingLine; issue: LineIssue; onMark?: () => Promise<void> }) {
   const planner = useScenarioPlanner()
+  const filters = usePacingFilterStore((s) => s.filters)
   const [marking, setMarking] = useState(false)
   return (
     <div className="flex items-start gap-2">
@@ -99,7 +100,7 @@ function WhatToDo({ line, issue, onMark }: { line: PacingLine; issue: LineIssue;
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem asChild>
-            <Link href={lineDeepDiveHref(line)}>Open line</Link>
+            <Link href={pacingHref(lineDeepDiveHref(line), filters)}>Open line</Link>
           </DropdownMenuItem>
           {planner ? (
             <DropdownMenuItem onSelect={() => planner.open(line.mba, { lineItemId: line.lineItemId })}>Plan a scenario</DropdownMenuItem>

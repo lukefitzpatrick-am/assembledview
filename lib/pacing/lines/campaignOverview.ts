@@ -4,7 +4,7 @@ import { compareIssues, lineIssue, lineMoneyAtStake, type LineIssue } from "@/li
 import type { PacingLine } from "@/lib/pacing/lines/types"
 
 /** Lines judged in dollars. Counts-only lines (ad serving verification) never add to money. */
-function dollarLines(lines: PacingLine[]): PacingLine[] {
+export function dollarLines(lines: PacingLine[]): PacingLine[] {
   return lines.filter((line) => !line.verificationOnly && line.budget > 0)
 }
 
@@ -40,7 +40,10 @@ export function campaignOverviewSummary(lines: PacingLine[], countTo: string): C
   const money = dollarLines(lines)
   const booked = money.reduce((sum, line) => sum + line.budget, 0)
   const spent = money.reduce((sum, line) => sum + line.spend, 0)
-  const expected = money.reduce((sum, line) => sum + (Number.isFinite(line.expectedToDate) ? line.expectedToDate : 0), 0)
+  // NaN expected is "no recompute": such a line sits out of the percentage, spend and expected alike.
+  const measured = money.filter((line) => Number.isFinite(line.expectedToDate))
+  const expected = measured.reduce((sum, line) => sum + line.expectedToDate, 0)
+  const measuredSpent = measured.reduce((sum, line) => sum + line.spend, 0)
   const finish = money.reduce((sum, line) => sum + lineFinish(line), 0)
   const issues = lines
     .map((line) => ({ line, issue: lineIssue(line, countTo) }))
@@ -51,7 +54,7 @@ export function campaignOverviewSummary(lines: PacingLine[], countTo: string): C
     booked,
     spent,
     expected,
-    pctOfExpected: expected > 0 ? (spent / expected) * 100 : Number.NaN,
+    pctOfExpected: expected > 0 ? (measuredSpent / expected) * 100 : Number.NaN,
     finish,
     atStake: Math.round(finish - booked),
     linesToFix: issues.filter((item) => item.issue.urgency === "fix").length,

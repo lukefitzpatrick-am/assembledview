@@ -15,6 +15,7 @@ import {
 } from "@/components/pacing/lines/LineParts"
 import { formatWholeMoney } from "@/lib/pacing/channel/lineCardFormat"
 import { lineDaysLeft } from "@/lib/pacing/channel/lineCardPace"
+import { dollarLines } from "@/lib/pacing/lines/campaignOverview"
 import { kpiChipsForLine, type LineIssue } from "@/lib/pacing/lines/lineIssues"
 import type { PacingLine } from "@/lib/pacing/lines/types"
 import { cn } from "@/lib/utils"
@@ -69,9 +70,9 @@ export function FixPill({ toFix }: { toFix: number }) {
   )
 }
 
-/** "$X of $Y booked" over the dollar lines; counts-only lines have no spend. */
+/** "$X of $Y booked" over the dollar lines (the campaign overview's rule); counts-only lines have no spend. */
 export function bookedLabel(lines: PacingLine[]): string {
-  const money = lines.filter((line) => !line.verificationOnly)
+  const money = dollarLines(lines)
   if (money.length === 0) return "Counts only, no spend"
   const spent = money.reduce((sum, line) => sum + line.spend, 0)
   const booked = money.reduce((sum, line) => sum + line.budget, 0)
@@ -94,9 +95,15 @@ type Variant = "channel" | "today" | "campaign"
 
 const HEAD = "px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground"
 
-/** Clicks on a link, button or menu inside the row keep their own job. */
-function fromControl(event: MouseEvent): boolean {
-  return Boolean((event.target as HTMLElement).closest("a,button,[role=menuitem],input,summary"))
+/**
+ * Clicks on a link, button or menu inside the row keep their own job. A menu
+ * renders in a portal, but React still bubbles its clicks to the row. A
+ * modifier click or a text selection is not a "go there" either.
+ */
+function rowShouldOpen(event: MouseEvent): boolean {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return false
+  if ((event.target as HTMLElement).closest("a,button,[role=menu],[role=menuitem],input,summary")) return false
+  return !window.getSelection()?.toString()
 }
 
 /**
@@ -171,9 +178,10 @@ export function LineTable({
             <tr
               key={`${line.channel}:${line.lineItemId}`}
               onClick={(event) => {
-                if (!fromControl(event)) router.push(href)
+                if (rowShouldOpen(event)) router.push(href)
               }}
               aria-current={highlighted ? "true" : undefined}
+              ref={highlighted ? (row) => row?.scrollIntoView({ block: "center" }) : undefined}
               className={cn(
                 "cursor-pointer border-b border-border align-middle last:border-b-0 hover:bg-muted/40",
                 tint && issue?.urgency === "fix" && "bg-tone-critical-bg",

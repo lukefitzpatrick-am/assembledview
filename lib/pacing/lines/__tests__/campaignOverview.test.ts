@@ -93,6 +93,14 @@ describe("campaignOverviewSummary", () => {
     assert.ok(Number.isNaN(s.pctOfExpected))
   })
 
+  it("a line with no recompute (NaN expected) sits out of the percentage", () => {
+    const unknown = line({ lineItemId: "krusty005pv1", budget: 4_000, expectedToDate: Number.NaN, spend: 900, linePct: Number.NaN })
+    const s = campaignOverviewSummary([a, b, unknown], COUNT_TO)
+    assert.equal(s.expected, 1_500)
+    assert.equal(Math.round(s.pctOfExpected), 93)
+    assert.equal(s.spent, 2_300)
+  })
+
   it("only counts-only lines says so", () => {
     assert.equal(campaignOverviewSummary([counts], COUNT_TO).countsOnly, true)
   })
