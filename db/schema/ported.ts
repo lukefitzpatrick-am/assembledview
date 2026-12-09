@@ -799,6 +799,10 @@ export const scopeOfWork = pgTable(
   /** First day of the close month. Months after it stop billing. */
   closedOn: date('closed_on'),
   closedReason: text('closed_reason'),
+  // 0145 types and templates (scopes of work pack 3).
+  scopeType: text('scope_type'),
+  billShape: text('bill_shape'),
+  valuedAtCents: bigint('valued_at_cents', { mode: "number" }),
   },
   (table) => [
     index("idx_scope_of_work_created_at").on(table.createdAt),
@@ -808,6 +812,9 @@ export const scopeOfWork = pgTable(
       columns: [table.clientId],
       foreignColumns: [clients.id],
     }).onDelete("set null"),
+    check("scope_of_work_scope_type_check", sql`${table.scopeType} IS NULL OR ${table.scopeType} IN ('seo','ai_search','seo_ai_search','digital_decode','found_or_forgotten','pilot_or_passenger','organic_social','influencer','other')`),
+    check("scope_of_work_bill_shape_check", sql`${table.billShape} IS NULL OR ${table.billShape} IN ('retainer','one_off','complimentary')`),
+    check("scope_of_work_valued_at_check", sql`${table.valuedAtCents} IS NULL OR ${table.valuedAtCents} >= 0`),
     check("scope_of_work_closed_on_month_check", sql`${table.closedOn} IS NULL OR extract(day FROM ${table.closedOn}) = 1`),
     // shortcut: 0144 skips this index while duplicate scope IDs exist; the API refuses new duplicates either way.
     uniqueIndex("scope_of_work_scope_id_unique_idx")
