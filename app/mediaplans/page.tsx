@@ -53,6 +53,7 @@ import { useMyCampaigns } from "@/components/pacing/lines/useMyCampaigns"
 import { cn } from "@/lib/utils"
 import {
   auFyFilterOptions,
+  auFyShortLabel,
   campaignOverlapsAuFinancialYear,
   parseAuFySearchParam,
   serializeAuFySearchParam,
@@ -170,7 +171,7 @@ function MediaPlansPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const pathname = usePathname()
-  const { user, isLoading: authLoading } = useAuthContext()
+  const { user, isLoading: authLoading, isAdmin, isClient } = useAuthContext()
   const [mediaPlans, setMediaPlans] = useState<MediaPlan[]>([])
   const [filteredPlans, setFilteredPlans] = useState<MediaPlan[]>([])
   const [loading, setLoading] = useState(true)
@@ -197,8 +198,12 @@ function MediaPlansPageInner() {
     return id || null
   }, [user])
   const { mode: layoutMode, setMode: setLayoutMode } = useCampaignsLayout(dashboardStorageUserId)
-  // Q192: Mine (followed or owned) by default, All one click away. Same rule and stored choice as Pacing.
-  const mine = useMyCampaigns(true)
+  // Q192: Mine (followed or owned) on every visit, All one click away for the rest of the visit. Same hook as Pacing and the home.
+  // Staff only, like Pacing; clients never call the my-campaigns route.
+  const mineEnabled = !authLoading && isAdmin && !isClient
+  const mine = useMyCampaigns(mineEnabled)
+  // Hold the list until Mine has answered, so it does not show All and then jump to Mine.
+  const mineSettling = mineEnabled && !mine.ready
 
   const savedViewsListKey = savedViewsListKeyForUser(dashboardStorageUserId)
   const legacyPinnedClientsKey = legacyPinnedClientsKeyForUser(dashboardStorageUserId)
@@ -586,7 +591,13 @@ function MediaPlansPageInner() {
     statusChip !== "all" ||
     mine.on
   const clearable = Boolean(searchTerm.trim()) || selectedClients.length > 0 || statusChip !== "all"
-  const fyOptions = useMemo(() => auFyFilterOptions(), [])
+  // An older year from the URL (?fy=2019) still shows in the dropdown.
+  const fyOptions = useMemo(() => {
+    const options = auFyFilterOptions()
+    return options.some((o) => o.value === fyFilter)
+      ? options
+      : [...options, { value: fyFilter, label: fyFilter === "all" ? "All" : auFyShortLabel(fyFilter), title: "" }]
+  }, [fyFilter])
 
   const exportFilteredCsv = useCallback(() => {
     downloadCsvRows(
@@ -601,12 +612,15 @@ function MediaPlansPageInner() {
   const campaignsViewState = useMemo(
     () =>
       resolveListViewState({
-        loading,
+        loading: loading || authLoading || mineSettling,
         error,
         items: mediaPlans,
         visible: visiblePlans,
         filtersActive,
-        clear: clearCampaignFilters,
+        clear: () => {
+          clearCampaignFilters()
+          if (mine.on) mine.set("all")
+        },
         retry: () => {
           setError(null)
           setLoading(true)
@@ -619,11 +633,14 @@ function MediaPlansPageInner() {
       }),
     [
       loading,
+      authLoading,
+      mineSettling,
       error,
       mediaPlans,
       visiblePlans,
       filtersActive,
       clearCampaignFilters,
+      mine,
       listMayBeStale,
       listFetchedAt,
     ]
@@ -688,7 +705,6 @@ function MediaPlansPageInner() {
                 {option.label}
               </SelectItem>
             ))}
-            <SelectItem value="all">All years</SelectItem>
           </SelectContent>
         </Select>
         {clearable ? (
@@ -724,7 +740,11 @@ function MediaPlansPageInner() {
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 disabled={!savedViewsListKey}
-                onSelect={handleSaveSelectedClients}
+                onSelect={(event) => {
+                  // Keep the menu open so "Saved" is seen.
+                  event.preventDefault()
+                  handleSaveSelectedClients()
+                }}
               >
                 {savedViewJustSaved ? "Saved" : "Remember these clients"}
               </DropdownMenuItem>
