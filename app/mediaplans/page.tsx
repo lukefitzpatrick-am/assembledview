@@ -18,6 +18,7 @@ import { DashboardCampaignPlanCard, dashboardCampaignGridClassName } from "@/com
 import { CampaignStatusBadge } from "@/components/campaign/CampaignStatusBadge"
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table"
 import { FollowCampaignButton } from "@/components/mediaplans/FollowCampaignButton"
+import { CampaignListActions, slugifyClientName } from "@/components/mediaplans/CampaignListActions"
 import { DashboardFilterBar } from "@/components/dashboard/DashboardFilterBar"
 import { formatAUD } from "@/lib/format/money"
 import { safeFormatDate } from "@/lib/dashboard/safeFormatDate"
@@ -61,15 +62,6 @@ import {
   type SavedDashboardViewRecord,
 } from "@/lib/dashboard/savedDashboardViews"
 import type { MultiSelectOption } from "@/components/ui/multi-select-combobox"
-
-const slugifyClientName = (name?: string | null) => {
-  if (!name || typeof name !== "string") return ""
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .trim()
-}
 
 // Define the MediaPlan interface to handle both MediaPlanMaster and MediaPlanVersions
 interface MediaPlan {
@@ -461,20 +453,15 @@ function MediaPlansPageInner() {
         accessor: (plan) => plan.version_number,
       },
       {
-        id: "open",
-        header: "Open",
+        id: "actions",
+        header: "Actions",
         accessor: () => "",
         sortable: false,
         csv: false,
         cell: (plan) => (
-          <Link
-            href={campaignEditHref(plan)}
-            className="text-sm font-medium text-foreground"
-            tabIndex={-1}
-            onClick={(event) => event.stopPropagation()}
-          >
-            Open
-          </Link>
+          <CampaignListActions
+            plan={{ ...plan, campaign_name: plan.mp_campaignname || plan.campaign_name || "" }}
+          />
         ),
       },
     ] satisfies DataTableColumn<MediaPlan>[]).filter((column) => followed !== null || column.id !== "follow"),

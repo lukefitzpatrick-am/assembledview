@@ -13,7 +13,8 @@ export type CampaignRowActionsProps = {
   versionNumber: number
   clientSlug: string
   canEdit: boolean
-  layout: "stacked" | "columns"
+  /** `inline` = side by side at row height, for table rows. */
+  layout: "stacked" | "columns" | "inline"
   /**
    * When `false`, Download is disabled immediately (no documents fetch, no
    * “Loading…”). When `undefined`, today’s lazy fetch on menu open stays.
@@ -172,7 +173,9 @@ export function CampaignRowActions({
       className={cn(
         layout === "stacked"
           ? "flex w-full min-w-[10rem] flex-col gap-1.5"
-          : "grid w-full grid-cols-2 gap-2",
+          : layout === "inline"
+            ? "grid min-w-[13.5rem] grid-cols-2 gap-1.5"
+            : "grid w-full grid-cols-2 gap-2",
       )}
     >
       <SplitActionButton
