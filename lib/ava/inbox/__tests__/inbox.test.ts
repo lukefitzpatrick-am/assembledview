@@ -75,14 +75,20 @@ test("bucketMyList: overdue and today in Today, undated and to Sunday in This we
 
 test("upcomingStartItems names the line and burst and links the trafficking page", () => {
   const [one, two] = upcomingStartItems([
-    { mba: "abc001", client: "Curatif", campaign: "Summer", channel: "social", platform: "Meta", publisher: null, burst: 2, bursts: 3, start: "2026-12-10" },
-    { mba: "x y", client: null, campaign: null, channel: "prog_display", platform: null, publisher: null, burst: 1, bursts: 1, start: "2026-12-11" },
+    { mba: "abc001", line: "abc001SOC1", client: "Curatif", campaign: "Summer", channel: "social", platform: "Meta", publisher: null, burst: 2, bursts: 3, start: "2026-12-10" },
+    { mba: "x y", line: "x yPD1", client: null, campaign: null, channel: "prog_display", platform: null, publisher: null, burst: 1, bursts: 1, start: "2026-12-11" },
   ])
   assert.equal(one!.title, "Meta Social line starts, burst 2 of 3: check tags, trafficking and creative are ready")
-  assert.equal(one!.note, "Curatif · Summer · abc001")
+  assert.equal(one!.note, "Curatif · Summer · abc001 · abc001SOC1")
   assert.equal(one!.href, "/mediaplans/mba/abc001/trafficking")
   assert.equal(two!.title, "Programmatic display line starts: check tags, trafficking and creative are ready")
   assert.equal(two!.href, "/mediaplans/mba/x%20y/trafficking")
+})
+
+test("upcomingStartItems keys stay unique when lines share channel, publisher, burst and day", () => {
+  const row = { mba: "PENFOLD020", client: null, campaign: null, channel: "ooh", platform: null, publisher: null, burst: 7, bursts: 7, start: "2026-12-14" }
+  const items = upcomingStartItems([{ ...row, line: "PENFOLD020OH1" }, { ...row, line: "PENFOLD020OH2" }])
+  assert.equal(new Set(items.map((i) => i.key)).size, 2)
 })
 
 function fake(routes: Record<string, unknown>): { transport: GraphTransport; urls: string[] } {

@@ -15,7 +15,7 @@ import type { MyListItem } from "./myList"
 
 const UPCOMING_LIMIT = 100
 
-type Row = { mba: string; client: string | null; campaign: string | null; channel: string; platform: string | null; publisher: string | null; burst: number; bursts: number; start: string }
+type Row = { mba: string; line: string; client: string | null; campaign: string | null; channel: string; platform: string | null; publisher: string | null; burst: number; bursts: number; start: string }
 
 const CHANNEL_LABEL: Record<string, string> = {
   television: "TV", radio: "Radio", cinema: "Cinema", newspaper: "Newspaper", magazines: "Magazines", ooh: "OOH",
@@ -31,10 +31,11 @@ export function upcomingStartItems(rows: readonly Row[]): MyListItem[] {
     const what = [r.platform || r.publisher, label(r.channel)].filter(Boolean).join(" ")
     const burst = r.bursts > 1 ? `, burst ${r.burst} of ${r.bursts}` : ""
     return {
-      key: `start:${r.mba}:${r.channel}:${r.platform ?? r.publisher ?? ""}:${r.burst}:${r.start}`,
+      // Several lines can share channel, publisher, burst number and day (PENFOLD020 OOH), so the line id keeps the key unique.
+      key: `start:${r.line}:${r.burst}:${r.start}`,
       source: "start" as const,
       title: `${what} line starts${burst}: check tags, trafficking and creative are ready`,
-      note: [r.client, r.campaign, r.mba].filter(Boolean).join(" · "),
+      note: [r.client, r.campaign, r.mba, r.line].filter(Boolean).join(" · "),
       date: r.start,
       client: r.client,
       href: `/mediaplans/mba/${encodeURIComponent(r.mba)}/trafficking`,
@@ -52,7 +53,7 @@ END)`)
 export async function readUpcomingStarts(from: string, to: string, onlyMbas?: ReadonlySet<string> | null): Promise<MyListItem[]> {
   const rows = rowsOf<Row>(
     await getDb().execute(sql`
-      SELECT m.mba_number AS mba, m.mp_client_name AS client, m.campaign_name AS campaign,
+      SELECT m.mba_number AS mba, li.line_item_id AS line, m.mp_client_name AS client, m.campaign_name AS campaign,
              li.channel::text AS channel, li.platform, li.publisher,
              b.ord::int AS burst, jsonb_array_length(li.bursts)::int AS bursts,
              ${START} AS start
