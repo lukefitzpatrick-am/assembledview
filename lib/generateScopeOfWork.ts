@@ -5,6 +5,9 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { formatAUD } from "./format/money";
 import { applyBrandFonts, drawWrappedLeftHeader, PDF_COLOURS } from "./pdf/brandPdf";
+import { SCOPE_TEXT_SECTIONS } from "./scopes/scopeForm";
+import { formatScopeMonth } from "./scopes/scopeListHelpers";
+import { formatDateLong } from "./format/date";
 
 export interface ScopeOfWorkData {
   client_name: string;
@@ -32,7 +35,12 @@ export interface ScopeOfWorkData {
     month: string;
     cost: number;
   }>;
+  /** Reference printed on every page. */
+  scope_id?: string | null;
+  /** Made from unsaved form data: every page says "Draft, not for signature". */
+  draft?: boolean;
 }
+
 
 // Helper to fetch the logo and convert it to a format jspdf can use
 // Works in both browser and Node.js environments
@@ -59,396 +67,213 @@ const getImageBase64 = async (url: string) => {
     }
 };
 
-// Helper to split text into lines that fit within page width
-const splitText = (doc: jsPDF, text: string, maxWidth: number): string[] => {
-  const lines = doc.splitTextToSize(text, maxWidth);
-  return lines;
-};
-
 export async function generateScopeOfWork(scopeData: ScopeOfWorkData): Promise<Blob> {
-  // Fetch the logo first
   const logoBase64 = await getImageBase64('/brand/logo-full-colour.png');
 
-  const doc = new jsPDF({
-    orientation: 'p',
-    unit: 'mm',
-    format: 'a4',
-  });
+  const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
   await applyBrandFonts(doc);
 
-  const margin = {
-    top: 25, // Increased top margin for logo
-    left: 20,
-    right: 20,
-    bottom: 20,
-  };
+  const margin = { top: 25, left: 20, right: 20, bottom: 20 };
   const pageW = doc.internal.pageSize.getWidth() - margin.left - margin.right;
-  let y = margin.top;
+  const pageH = doc.internal.pageSize.getHeight();
   const lineHeight = 5;
+  let y = margin.top;
 
-  // Helper function to check if we need a new page
-  const checkNewPage = () => {
-    if (y > doc.internal.pageSize.getHeight() - margin.bottom - 20) {
+  const addLogo = () => {
+    if (!logoBase64) return;
+    const logoWidth = 45;
+    const logoHeight = logoWidth * 148 / 1000;
+    doc.addImage(logoBase64, 'PNG', doc.internal.pageSize.getWidth() - margin.right - logoWidth, margin.top - 15, logoWidth, logoHeight);
+  };
+
+  const checkNewPage = (needed = 20) => {
+    if (y > pageH - margin.bottom - needed) {
       doc.addPage();
       y = margin.top;
-      // Add logo to new page
-      if (logoBase64) {
-        const logoWidth = 45;
-        const logoHeight = logoWidth * 148 / 1000;
-        const logoX = doc.internal.pageSize.getWidth() - margin.right - logoWidth;
-        const logoY = margin.top - 15;
-        doc.addImage(logoBase64, 'PNG', logoX, logoY, logoWidth, logoHeight);
-      }
+      addLogo();
     }
   };
 
-  // --- Add Logo to the top right ---
-  if (logoBase64) {
-    const logoWidth = 45; // Width of logo in mm
-    const logoHeight = logoWidth * 148 / 1000; // Height of logo in mm
-    const logoX = doc.internal.pageSize.getWidth() - margin.right - logoWidth;
-    const logoY = margin.top - 15; // Position it within the top margin area
-    doc.addImage(logoBase64, 'PNG', logoX, logoY, logoWidth, logoHeight);
-  }
+  const heading = (text: string) => {
+    checkNewPage();
+    doc.setFont("PlusJakartaSans", "bold");
+    doc.setFontSize(10);
+    doc.text(text, margin.left, y);
+    y += lineHeight * 1.5;
+    doc.setFont("PlusJakartaSans", "normal");
+    doc.setFontSize(9);
+  };
 
-  // --- Document Content Generation ---
+  const paragraph = (text: string) => {
+    (doc.splitTextToSize(text, pageW) as string[]).forEach((line) => {
+      checkNewPage();
+      doc.text(line, margin.left, y);
+      y += lineHeight;
+    });
+    y += lineHeight;
+  };
 
-  // Header
+  const reference = String(scopeData.scope_id ?? "").trim();
+
+  addLogo();
+
+  // Title block
   doc.setFont("PlusJakartaSans", "extrabold");
+  doc.setFontSize(16);
+  doc.text("Scope of work", margin.left, y);
+  y += lineHeight * 1.6;
   doc.setFontSize(11);
-  doc.text("SCOPE OF WORK", margin.left, y);
-  y += lineHeight * 1.5;
+  (doc.splitTextToSize(scopeData.project_name || "", pageW) as string[]).forEach((line) => {
+    doc.text(line, margin.left, y);
+    y += lineHeight * 1.2;
+  });
+  y += lineHeight * 0.5;
 
   doc.setFont("PlusJakartaSans", "normal");
   doc.setFontSize(9);
-  doc.text(`Date: ${scopeData.scope_date}`, margin.left, y);
-  y += lineHeight;
-  doc.text(`Version: ${scopeData.scope_version}`, margin.left, y);
-  y += lineHeight * 2;
-
-  // Client Information
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Client Information", margin.left, y);
-  y += lineHeight * 1.5;
-
-  doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
-  doc.text(`Client Name: ${scopeData.client_name}`, margin.left, y);
-  y += lineHeight;
-  doc.text(`Contact Name: ${scopeData.contact_name}`, margin.left, y);
-  y += lineHeight;
-  doc.text(`Contact Email: ${scopeData.contact_email}`, margin.left, y);
-  y += lineHeight * 2;
-
-  // Project Information
-  checkNewPage();
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Project Information", margin.left, y);
-  y += lineHeight * 1.5;
-
-  doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
-  doc.text(`Project Name: ${scopeData.project_name}`, margin.left, y);
-  y += lineHeight;
-  doc.text(`Project Status: ${scopeData.project_status}`, margin.left, y);
-  y += lineHeight * 2;
-
-  // Project Overview
-  checkNewPage();
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Project Overview/Objectives", margin.left, y);
-  y += lineHeight * 1.5;
-
-  doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
-  const overviewLines = splitText(doc, scopeData.project_overview || "N/A", pageW);
-  overviewLines.forEach((line: string) => {
-    checkNewPage();
+  if (scopeData.draft) {
+    doc.setFont("PlusJakartaSans", "bold");
+    doc.text("Draft, not for signature", margin.left, y);
+    doc.setFont("PlusJakartaSans", "normal");
+    y += lineHeight;
+  }
+  [
+    `Prepared for: ${scopeData.client_name}`,
+    [scopeData.contact_name, scopeData.contact_email].filter(Boolean).length
+      ? `Contact: ${[scopeData.contact_name, scopeData.contact_email].filter(Boolean).join(", ")}`
+      : "",
+    `Date: ${formatDateLong(scopeData.scope_date)}`,
+    reference ? `Reference: ${reference}` : "",
+    `Version: ${scopeData.scope_version ?? 1}`,
+  ].filter(Boolean).forEach((line) => {
     doc.text(line, margin.left, y);
     y += lineHeight;
   });
   y += lineHeight;
 
-  // Deliverables
-  checkNewPage();
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Deliverables", margin.left, y);
-  y += lineHeight * 1.5;
-
-  doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
-  const deliverablesLines = splitText(doc, scopeData.deliverables || "N/A", pageW);
-  deliverablesLines.forEach((line: string) => {
-    checkNewPage();
-    doc.text(line, margin.left, y);
-    y += lineHeight;
-  });
+  // Text sections: empty ones are left out rather than printed as "N/A".
+  for (const { key, label } of SCOPE_TEXT_SECTIONS) {
+    const text = String(scopeData[key] ?? "").trim();
+    if (!text) continue;
+    heading(label);
+    paragraph(text);
+  }
   y += lineHeight;
 
-  // Tasks/Steps
-  checkNewPage();
+  // Cost table
+  heading("Fees");
   doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Tasks/Steps", margin.left, y);
-  y += lineHeight * 1.5;
-
-  doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
-  const tasksLines = splitText(doc, scopeData.tasks_steps || "N/A", pageW);
-  tasksLines.forEach((line: string) => {
-    checkNewPage();
-    doc.text(line, margin.left, y);
-    y += lineHeight;
-  });
-  y += lineHeight;
-
-  // Timelines
-  checkNewPage();
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Timelines", margin.left, y);
-  y += lineHeight * 1.5;
-
-  doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
-  const timelinesLines = splitText(doc, scopeData.timelines || "N/A", pageW);
-  timelinesLines.forEach((line: string) => {
-    checkNewPage();
-    doc.text(line, margin.left, y);
-    y += lineHeight;
-  });
-  y += lineHeight;
-
-  // Responsibilities
-  checkNewPage();
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Responsibilities", margin.left, y);
-  y += lineHeight * 1.5;
-
-  doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
-  const responsibilitiesLines = splitText(doc, scopeData.responsibilities || "N/A", pageW);
-  responsibilitiesLines.forEach((line: string) => {
-    checkNewPage();
-    doc.text(line, margin.left, y);
-    y += lineHeight;
-  });
-  y += lineHeight;
-
-  // Requirements
-  checkNewPage();
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Requirements", margin.left, y);
-  y += lineHeight * 1.5;
-
-  doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
-  const requirementsLines = splitText(doc, scopeData.requirements || "N/A", pageW);
-  requirementsLines.forEach((line: string) => {
-    checkNewPage();
-    doc.text(line, margin.left, y);
-    y += lineHeight;
-  });
-  y += lineHeight;
-
-  // Assumptions
-  checkNewPage();
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Assumptions", margin.left, y);
-  y += lineHeight * 1.5;
-
-  doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
-  const assumptionsLines = splitText(doc, scopeData.assumptions || "N/A", pageW);
-  assumptionsLines.forEach((line: string) => {
-    checkNewPage();
-    doc.text(line, margin.left, y);
-    y += lineHeight;
-  });
-  y += lineHeight;
-
-  // Exclusions
-  checkNewPage();
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Exclusions", margin.left, y);
-  y += lineHeight * 1.5;
-
-  doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
-  const exclusionsLines = splitText(doc, scopeData.exclusions || "N/A", pageW);
-  exclusionsLines.forEach((line: string) => {
-    checkNewPage();
-    doc.text(line, margin.left, y);
-    y += lineHeight;
-  });
-  y += lineHeight * 2;
-
-  // Cost Table
-  checkNewPage();
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Cost Breakdown", margin.left, y);
-  y += lineHeight * 1.5;
-
-  // Table headers
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(9);
-  const expenseHeaderExtra = drawWrappedLeftHeader(
-    doc,
-    "Expense Category",
-    margin.left,
-    y,
-    pageW,
-    lineHeight,
-  );
+  const expenseHeaderExtra = drawWrappedLeftHeader(doc, "Category", margin.left, y, pageW, lineHeight);
   doc.text("Description", margin.left + 50, y);
-  doc.text("Cost", margin.left + pageW, y, { align: 'right' });
+  doc.text("Amount (ex GST)", margin.left + pageW, y, { align: 'right' });
   y += 2 + expenseHeaderExtra;
   doc.setDrawColor(...PDF_COLOURS.line);
-  doc.line(margin.left, y, margin.left + pageW, y); // horizontal line
+  doc.line(margin.left, y, margin.left + pageW, y);
   y += lineHeight;
 
-  // Table rows
   doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
   let totalCost = 0;
-  
-  if (scopeData.cost && Array.isArray(scopeData.cost) && scopeData.cost.length > 0) {
-    scopeData.cost.forEach((item) => {
+  const costRows = Array.isArray(scopeData.cost) ? scopeData.cost : [];
+  if (costRows.length > 0) {
+    costRows.forEach((item) => {
       checkNewPage();
       const costValue = typeof item.cost === 'number' ? item.cost : parseFloat(String(item.cost)) || 0;
       totalCost += costValue;
-      
-      // Split category and description if they're too long
-      const categoryLines = splitText(doc, item.expense_category || "", 45);
-      const descLines = splitText(doc, item.description || "", 80);
-      const maxLines = Math.max(categoryLines.length, descLines.length);
-      
+      const categoryLines = doc.splitTextToSize(item.expense_category || "", 45) as string[];
+      const descLines = doc.splitTextToSize(item.description || "", 80) as string[];
+      const maxLines = Math.max(categoryLines.length, descLines.length, 1);
       for (let i = 0; i < maxLines; i++) {
-        if (i > 0) {
-          checkNewPage();
-        }
+        if (i > 0) checkNewPage();
         doc.text(categoryLines[i] || "", margin.left, y);
         doc.text(descLines[i] || "", margin.left + 50, y);
-        if (i === 0) {
-          doc.text(formatAUD(costValue), margin.left + pageW, y, { align: 'right' });
-        }
+        if (i === 0) doc.text(formatAUD(costValue), margin.left + pageW, y, { align: 'right' });
         y += lineHeight;
       }
     });
   } else {
-    doc.text("No cost items", margin.left, y);
+    doc.text("No fee lines", margin.left, y);
     y += lineHeight;
   }
 
   y += lineHeight;
   checkNewPage();
-
-  // Total
   doc.setDrawColor(...PDF_COLOURS.ink);
-  doc.line(margin.left, y, margin.left + pageW, y); // horizontal line
+  doc.line(margin.left, y, margin.left + pageW, y);
   y += lineHeight;
   doc.setFont("PlusJakartaSans", "bold");
-  doc.text("TOTAL (EX GST):", margin.left + (pageW / 2), y, { align: 'right' });
+  doc.text("Total (ex GST)", margin.left + (pageW / 2), y, { align: 'right' });
   doc.text(formatAUD(totalCost), margin.left + pageW, y, { align: 'right' });
   y += lineHeight * 2;
 
-  // Payment Terms and Conditions
-  checkNewPage();
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Payment Terms and Conditions", margin.left, y);
-  y += lineHeight * 1.5;
-
-  doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
-  const paymentLines = splitText(doc, scopeData.payment_terms_and_conditions || "N/A", pageW);
-  paymentLines.forEach((line: string) => {
-    checkNewPage();
-    doc.text(line, margin.left, y);
-    y += lineHeight;
-  });
-  y += lineHeight * 2;
-
-  // Billing Schedule
-  if (scopeData.billing_schedule && Array.isArray(scopeData.billing_schedule) && scopeData.billing_schedule.length > 0) {
-    checkNewPage();
+  // Billing schedule
+  const billingRows = Array.isArray(scopeData.billing_schedule) ? scopeData.billing_schedule : [];
+  if (billingRows.length > 0) {
+    heading("Billing schedule");
     doc.setFont("PlusJakartaSans", "bold");
-    doc.setFontSize(10);
-    doc.text("Billing Schedule", margin.left, y);
-    y += lineHeight * 1.5;
-
-    // Table headers
-    doc.setFont("PlusJakartaSans", "bold");
-    doc.setFontSize(9);
-    const monthHeaderExtra = drawWrappedLeftHeader(
-      doc,
-      "Month",
-      margin.left,
-      y,
-      pageW,
-      lineHeight,
-    );
-    doc.text("Cost", margin.left + pageW, y, { align: 'right' });
+    const monthHeaderExtra = drawWrappedLeftHeader(doc, "Month", margin.left, y, pageW, lineHeight);
+    doc.text("Amount (ex GST)", margin.left + pageW, y, { align: 'right' });
     y += 2 + monthHeaderExtra;
     doc.setDrawColor(...PDF_COLOURS.line);
-    doc.line(margin.left, y, margin.left + pageW, y); // horizontal line
+    doc.line(margin.left, y, margin.left + pageW, y);
     y += lineHeight;
-
-    // Table rows
     doc.setFont("PlusJakartaSans", "normal");
-    doc.setFontSize(9);
-    
-    scopeData.billing_schedule.forEach((item) => {
+    billingRows.forEach((item) => {
       checkNewPage();
       const costValue = typeof item.cost === 'number' ? item.cost : parseFloat(String(item.cost)) || 0;
-      
-      // Format month display
-      let monthDisplay = item.month || "";
-      if (monthDisplay.match(/^\d{4}-\d{2}$/)) {
-        // Format YYYY-MM to "Month Year"
-        const [year, month] = monthDisplay.split('-').map(Number);
-        const date = new Date(year, month - 1, 1);
-        const monthName = date.toLocaleString('en-US', { month: 'long' });
-        monthDisplay = `${monthName} ${year}`;
-      }
-      
-      doc.text(monthDisplay, margin.left, y);
+      doc.text(formatScopeMonth(item.month), margin.left, y);
       doc.text(formatAUD(costValue), margin.left + pageW, y, { align: 'right' });
       y += lineHeight;
     });
-
     y += lineHeight;
   }
 
-  // Client Approval
-  checkNewPage();
-  doc.setFont("PlusJakartaSans", "bold");
-  doc.setFontSize(10);
-  doc.text("Client Approval", margin.left, y);
-  y += lineHeight * 1.5;
+  const paymentTerms = String(scopeData.payment_terms_and_conditions ?? "").trim();
+  if (paymentTerms) {
+    heading("Payment terms and conditions");
+    paragraph(paymentTerms);
+  }
 
-  doc.setFont("PlusJakartaSans", "normal");
-  doc.setFontSize(9);
-  ['Name:', 'Position:', 'Signature:', 'Date:'].forEach(label => {
-    checkNewPage();
-    doc.text(label, margin.left, y);
-    doc.line(margin.left + 25, y, margin.left + pageW, y); // signature line
-    y += lineHeight * 2;
-  });
+  // Acceptance: the client and the Assembled Media account lead both sign (Q209).
+  checkNewPage(75);
+  heading("Acceptance");
+  const colW = (pageW - 10) / 2;
+  const signatureBlock = (title: string, x: number, top: number) => {
+    let yy = top;
+    doc.setFont("PlusJakartaSans", "bold");
+    (doc.splitTextToSize(title, colW) as string[]).forEach((line) => {
+      doc.text(line, x, yy);
+      yy += lineHeight;
+    });
+    doc.setFont("PlusJakartaSans", "normal");
+    yy += lineHeight;
+    ['Name', 'Position', 'Signature', 'Date'].forEach((label) => {
+      doc.text(label, x, yy);
+      doc.setDrawColor(...PDF_COLOURS.line);
+      doc.line(x + 20, yy, x + colW, yy);
+      yy += lineHeight * 2;
+    });
+    return yy;
+  };
+  const top = y;
+  y = Math.max(
+    signatureBlock(`For ${scopeData.client_name}`, margin.left, top),
+    signatureBlock("For Assembled Media (account lead)", margin.left + colW + 10, top),
+  );
 
-  // Return the generated PDF as a Blob.
+  // Footer on every page: reference, version and page number.
+  const pageCount = doc.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFont("PlusJakartaSans", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...PDF_COLOURS.muted);
+    const left = [reference || scopeData.project_name, `Version ${scopeData.scope_version ?? 1}`, scopeData.draft ? "Draft, not for signature" : ""]
+      .filter(Boolean)
+      .join(" · ");
+    doc.text(left, margin.left, pageH - 10);
+    doc.text(`Page ${i} of ${pageCount}`, margin.left + pageW, pageH - 10, { align: 'right' });
+    doc.setTextColor(...PDF_COLOURS.ink);
+  }
+
   return doc.output('blob');
 }
-
-
-
-

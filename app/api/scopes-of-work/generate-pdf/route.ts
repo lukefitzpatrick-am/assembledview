@@ -3,6 +3,7 @@ import { generateScopeOfWork } from "@/lib/generateScopeOfWork"
 import { requireRole } from "@/lib/requireRole"
 import { fetchScopeOfWorkByIdFromPostgres } from "@/lib/data/writeScopeOfWork"
 import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
+import { parseScopeJSON } from "@/lib/finance/scopeScheduleExtract"
 
 const SMART_DOUBLE_QUOTES = new Set(["\u201C", "\u201D", "\u201E", "\u201F", "\u2033", "\u2036"])
 const SMART_SINGLE_QUOTES = new Set(["\u2018", "\u2019", "\u201A", "\u201B", "\u2032", "\u2035"])
@@ -87,7 +88,11 @@ export async function POST(req: NextRequest) {
           { status: 404 }
         )
       }
-      payload = row
+      // A jsonb column can hold a JSON string; the generator needs arrays.
+      payload = { ...row, cost: parseScopeJSON(row.cost), billing_schedule: parseScopeJSON(row.billing_schedule) }
+    } else {
+      // No saved record: the PDF is made from unsaved form data.
+      payload = { ...body, draft: true }
     }
 
     if (!payload.project_name || !payload.client_name) {
@@ -98,7 +103,8 @@ export async function POST(req: NextRequest) {
 
     const sanitizedClientName = sanitizeFilename(String(payload.client_name))
     const sanitizedProjectName = sanitizeFilename(String(payload.project_name))
-    const filename = `Scope_${sanitizedClientName}_${sanitizedProjectName}.pdf`
+    const sanitizedReference = sanitizeFilename(String(payload.scope_id ?? ""))
+    const filename = `Scope_${[sanitizedClientName, sanitizedProjectName, sanitizedReference, `v${Number(payload.scope_version) || 1}`, payload.draft ? "DRAFT" : ""].filter(Boolean).join("_")}.pdf`
 
     return new NextResponse(pdfBuffer, {
       status: 200,

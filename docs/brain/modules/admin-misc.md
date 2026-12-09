@@ -27,7 +27,10 @@
 
 - List (`app/scopes-of-work/page.tsx`) groups via `lib/scopes/groupScopesByStatus.ts` — known statuses plus **"Other / unrecognised"** so typo'd/new statuses never vanish. Columns: client, scope ID, value, scheduled % (not "Used"); search matches visible fields only via `scopeMatchesVisibleSearch` → `lib/search/matchText`. Gap label from `summarizeScopeScheduleCoverage`. Read-only view at `/scopes-of-work/[id]`; PDF + Edit from the list.
 - API CRUD + generate-pdf / generate-scope-id go through Postgres (`lib/data/writeScopeOfWork.ts` + `readScopeOfWork`); no live Xano SOW HTTP.
-- Create/edit surface cost/billing array `.min()` errors through AV-9 `<Field>` (`formArrayError`).
+- Create/edit surface cost/billing array `.min()` errors through AV-9 `<Field>` (`formArrayError`). Both pages share one form schema, `scopeSchema` in `lib/scopes/scopeForm.ts`: one cost line minimum. Change it there.
+- Month picker (`scopeMonthYearOptions`): 24 months back to 36 ahead, plus any saved month outside that window, so editing an old scope never blanks a month. Labels via `formatScopeMonth`.
+- `SCOPE_TEXT_SECTIONS` (`lib/scopes/scopeForm.ts`) is the one list of free-text sections, in document order. The view page shows every section; the PDF leaves empty ones out.
+- PDF (`lib/generateScopeOfWork.ts`): no internal status printed; reference (`scope_id`), version and page numbers on every page; client and Assembled Media account lead both sign. `generate-pdf` without a saved `id` renders unsaved form data and marks every page "Draft, not for signature". With an `id` it renders the saved row, never the unsaved form. Downloads take the server's file name (`filenameFromContentDisposition`, `lib/http/contentDisposition.ts`).
 
 ## Codex (`/tasks`)
 

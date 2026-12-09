@@ -125,7 +125,7 @@ const scope = await generateScopeOfWork({
   client_name: "Sample client",
   contact_name: "Sample contact",
   contact_email: "sample@example.com",
-  scope_date: "08/10/2026",
+  scope_date: "2026-10-08",
   scope_version: 1,
   project_name: LONG_CAMPAIGN_NAME,
   project_status: "Draft",
