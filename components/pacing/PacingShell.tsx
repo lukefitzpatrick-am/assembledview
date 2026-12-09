@@ -4,20 +4,25 @@ import { useEffect, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { segmentChipClass } from "@/components/layout/navChip"
-import { PacingCalculateLink } from "@/components/pacing/PacingCalculateLink"
-import { pacingPageFromPath } from "@/lib/pacing/pacingPages"
-import { cn } from "@/lib/utils"
-import { PageHeader } from "@/components/layout/PageHeader"
-import { AvaPacingCommentaryAction } from "@/components/ava/AvaSkillActionSets"
 import { PacingFilterToolbar } from "@/components/pacing/PacingFilterToolbar"
+import { PacingMoreMenu } from "@/components/pacing/PacingMoreMenu"
+import { MyCampaignsToggle } from "@/components/pacing/lines/MyCampaignsToggle"
+import { useMyCampaigns } from "@/components/pacing/lines/useMyCampaigns"
+import { pacingHref } from "@/lib/pacing/pacingHref"
+import { pacingPageFromPath } from "@/lib/pacing/pacingPages"
+import { usePacingFilterStore } from "@/lib/pacing/usePacingFilterStore"
+import { cn } from "@/lib/utils"
 
-// Q151, Q156: Today is home; the five channel tabs and Overview became one
-// grid with a Channel filter. Old links redirect (lib/pacing/lines/oldPacingRoutes.ts).
-const baseTabs = [
+// Top option 2 (Q180): one bar. Today is home (Q151); By channel is one table per channel.
+const VIEWS = [
   { href: "/pacing/today", label: "Today" },
-  { href: "/pacing/lines", label: "All live lines" },
+  { href: "/pacing/lines", label: "All lines" },
+  { href: "/pacing/channels", label: "By channel" },
   { href: "/pacing/campaigns", label: "Campaigns" },
 ] as const
+
+/** Mine or All applies to these views. */
+const MINE_VIEWS = ["/pacing/today", "/pacing/lines", "/pacing/channels"]
 
 interface PacingShellProps {
   children: ReactNode
@@ -26,6 +31,8 @@ interface PacingShellProps {
 
 export function PacingShell({ children, canRelabel = false }: PacingShellProps) {
   const pathname = usePathname() ?? ""
+  const filters = usePacingFilterStore((s) => s.filters)
+  const mine = useMyCampaigns(canRelabel)
   // Q161: count each open of a Pacing page, staff only, in our own database. Never blocks the page.
   useEffect(() => {
     const page = pacingPageFromPath(pathname)
@@ -38,57 +45,38 @@ export function PacingShell({ children, canRelabel = false }: PacingShellProps) 
       body: JSON.stringify({ page }),
     }).catch(() => undefined)
   }, [pathname, canRelabel])
-  const tabs = [
-    ...baseTabs,
-    // Same staff rule as Relabels and the Data issues page (admin, never client; C-455).
-    ...(canRelabel ? [{ href: "/pacing/data-issues", label: "Data issues" as const }] : []),
-    ...(canRelabel ? [{ href: "/pacing/admin/relabels", label: "Relabels" as const }] : []),
-  ]
+
+  const isToday = pathname === "/pacing/today"
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-4 px-4 pb-12 pt-4 md:px-6">
-      {/* Sticky filter toolbar */}
-      <div className="sticky top-0 z-20 -mx-4 border-b border-border/50 bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:-mx-6 md:px-6">
-        <PacingFilterToolbar />
+      <div className="sticky top-0 z-20 -mx-4 bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:-mx-6 md:px-6">
+        <div className="flex flex-wrap items-center gap-2 rounded-card border border-border bg-card px-3 py-2">
+          <h1 className="mr-1 text-lg font-semibold">Pacing</h1>
+          {/* Today's counter cards are its status filter, so the Status menu sits out there. */}
+          <PacingFilterToolbar showStatus={!isToday} />
+          <nav aria-label="Pacing views" className="inline-flex gap-1 rounded-pill border border-border bg-muted/40 p-0.5">
+            {VIEWS.map(({ href, label }) => {
+              const active = pathname === href || pathname.startsWith(`${href}/`)
+              return (
+                <Link
+                  key={href}
+                  href={pacingHref(href, filters)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn("inline-flex min-h-9 items-center", segmentChipClass(active))}
+                >
+                  {label}
+                </Link>
+              )
+            })}
+          </nav>
+          {mine.available && MINE_VIEWS.includes(pathname) ? (
+            <MyCampaignsToggle on={mine.on} count={mine.count} onChange={mine.set} />
+          ) : null}
+          <PacingMoreMenu canRelabel={canRelabel} />
+        </div>
       </div>
-
-      <PageHeader
-        title="Pacing"
-        lede={
-          <>
-            What needs you today, then every live line against its plan and KPIs. Behind is under 90% of
-            expected, ahead is over 110%, over pacing is 115% and above.{" "}
-            <PacingCalculateLink />
-          </>
-        }
-        actions={<AvaPacingCommentaryAction />}
-      />
-
-      {/* Top tabs */}
-      <nav
-        role="tablist"
-        aria-label="Pacing sections"
-        className="flex flex-wrap gap-2"
-      >
-        {tabs.map(({ href, label }) => {
-          const active =
-            pathname === href || pathname.startsWith(`${href}/`)
-          return (
-            <Link
-              key={href}
-              href={href}
-              role="tab"
-              aria-selected={active}
-              className={cn("inline-flex items-center", segmentChipClass(active))}
-            >
-              {label}
-            </Link>
-          )
-        })}
-      </nav>
-
-      {/* Tab content */}
-      <div className="mt-4">{children}</div>
+      <div>{children}</div>
     </div>
   )
 }

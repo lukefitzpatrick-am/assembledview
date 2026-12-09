@@ -19,7 +19,6 @@ import {
   PlatformLevelsTable,
   RecentDailySparkline,
 } from "@/components/pacing/lines/LineParts"
-import { MyCampaignsToggle } from "@/components/pacing/lines/MyCampaignsToggle"
 import { useMyCampaigns } from "@/components/pacing/lines/useMyCampaigns"
 import { usePacingLines } from "@/components/pacing/lines/usePacingLines"
 import { downloadLineCardCsv } from "@/lib/pacing/channel/lineCardCsv"
@@ -284,13 +283,6 @@ export function LinesClient({ isStaff }: { isStaff: boolean }) {
         <p className="text-xs text-muted-foreground">
           {adminCountToLabel(data.asOfDate, data.countToDate)}
         </p>
-        {mine.available ? (
-          <MyCampaignsToggle
-            on={mine.on}
-            count={mine.count}
-            onChange={mine.set}
-          />
-        ) : null}
         {filtersOn || mine.on ? (
           <PacingFilterCount shown={shown.length} total={data.lines.length} />
         ) : null}
@@ -316,7 +308,7 @@ export function LinesClient({ isStaff }: { isStaff: boolean }) {
       ) : shown.length === 0 ? (
         <EmptyState
           title="None of your campaigns is live"
-          message="No campaign you follow or own has a live line for this date. Choose All campaigns to see every line."
+          message="No campaign you follow or own has a live line for this date. Choose All in the top bar to see every line."
         />
       ) : (
         <div className="overflow-x-auto rounded-card border border-border bg-card">

@@ -164,8 +164,11 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     title: "Pacing",
     summary: "Delivery against plan for live campaigns. Figures run to yesterday.",
     steps: [
-      { text: "Today lists the lines that need you, worst money at stake first. Start there." },
-      { text: "All live lines shows every line grouped by campaign. Use the Channel filter for one channel." },
+      { text: "The bar at the top holds everything: client first, then channel, search, the day, the view and More." },
+      { text: "Today lists the lines that need you, most money at stake first. Press a counter card (Behind, Over pacing and so on) to see only those." },
+      { text: "Click a line on Today or By channel to see its whole campaign: tiles, the campaign against plan, what to do in order, and every line." },
+      { text: "By channel shows one table per channel, all at once. Only lines that need action trims every table." },
+      { text: "All lines shows every line grouped by campaign." },
       { text: "On a wide screen each line shows its last 14 days as a small line (spend, or impressions on a counts-only line). It is left off where the platform's daily figures do not add up to the line, such as fixed cost, estimated and direct lines." },
       { text: "Open line shows one line over its flight: delivered against plan, its KPIs and its platform campaigns and ad sets." },
       { text: "Campaigns shows each live campaign at a glance. Open one for its detail." },
@@ -174,9 +177,9 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     tips: [
       "Behind is under 90% of expected delivery, on track is 90% to 110%, ahead is over 110%, over pacing is 115% and above.",
       "Money at stake is where the line finishes if it keeps its share of expected, minus what was booked.",
-      "Spend that reaches no line is on Data issues. Match it there.",
+      "Spend that reaches no line is on Data issues, under More. Match it there.",
       "Mark as actioned takes an issue off Today for 3 working days with your name on it. It comes back after that if it still needs action.",
-      "My campaigns shows the campaigns you follow or own. Switch to All campaigns to see everyone's.",
+      "Mine shows the campaigns you follow or own. Switch to All to see everyone's.",
     ],
   },
   "/pacing/admin/relabels": {

@@ -3,7 +3,7 @@
 import { segmentChipClass } from "@/components/layout/navChip"
 import { cn } from "@/lib/utils"
 
-/** All campaigns or My campaigns (followed plus owned, Q152). Two buttons, the pressed one shows the view. */
+/** Mine or All: My campaigns (followed plus owned, Q152) or every campaign. Two buttons, the pressed one shows the view. */
 export function MyCampaignsToggle({
   on,
   count,
@@ -17,7 +17,7 @@ export function MyCampaignsToggle({
   return (
     <div
       role="group"
-      aria-label="Which campaigns"
+      aria-label="Which campaigns: mine (followed or owned) or all"
       className="inline-flex gap-1 rounded-pill border border-border bg-card p-0.5"
     >
       <button
@@ -26,7 +26,7 @@ export function MyCampaignsToggle({
         className={chip(on)}
         onClick={() => onChange("mine")}
       >
-        My campaigns ({count})
+        Mine ({count})
       </button>
       <button
         type="button"
@@ -34,7 +34,7 @@ export function MyCampaignsToggle({
         className={chip(!on)}
         onClick={() => onChange("all")}
       >
-        All campaigns
+        All
       </button>
     </div>
   )

@@ -10,6 +10,8 @@ type MyCampaignsResponse = {
 }
 
 const STORE_KEY = "pacing.myCampaigns"
+// The toggle lives in Pacing's top bar; the pages read the same choice. One event keeps them in step.
+const CHANGE_EVENT = "pacing:my-campaigns"
 // One load shared by Today and All live lines for 2 minutes, so a campaign
 // followed on the plan page shows up soon without a reload. A failure is not kept.
 const LOAD_TTL_MS = 2 * 60_000
@@ -40,7 +42,7 @@ function readChoice(): "mine" | "all" | null {
 /**
  * My campaigns (Q152): followed plus owned. Staff only. Starts on My
  * campaigns when the person has any, else All; the choice sticks on this
- * device for Today and All live lines alike.
+ * device for Today, All lines and By channel alike.
  */
 export function useMyCampaigns(enabled: boolean) {
   const [mine, setMine] = useState<MyCampaignsResponse | null>(null)
@@ -49,12 +51,15 @@ export function useMyCampaigns(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return
     setChoice(readChoice())
+    const sync = (e: Event) => setChoice((e as CustomEvent<"mine" | "all">).detail)
+    window.addEventListener(CHANGE_EVENT, sync)
     let cancelled = false
     loadMine().then((json) => {
       if (!cancelled) setMine(json)
     })
     return () => {
       cancelled = true
+      window.removeEventListener(CHANGE_EVENT, sync)
     }
   }, [enabled])
 
@@ -74,6 +79,7 @@ export function useMyCampaigns(enabled: boolean) {
         } catch {
           // Private mode: the choice lasts this visit.
         }
+        window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: next }))
       },
       /** True when the line's campaign is in view: always with the toggle off. */
       shows: (mba: string) => !on || mbas.has(mba.toLowerCase()),

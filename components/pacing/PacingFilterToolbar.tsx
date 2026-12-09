@@ -14,6 +14,7 @@ import {
   PACING_MEDIA_TYPE_OPTIONS,
   PACING_STATUS_OPTIONS,
 } from "@/lib/pacing/pacingFilters"
+import { buildPacingSearchParams } from "@/lib/pacing/pacingHref"
 import { PortfolioLayoutToggle } from "@/components/pacing/portfolio/PortfolioLayoutToggle"
 
 type ClientOption = { value: string; label: string }
@@ -31,16 +32,6 @@ function pacingFilterStateEqual(a: PacingFilterState, b: PacingFilterState): boo
     a.media_types.join("\0") === b.media_types.join("\0") &&
     a.statuses.join("\0") === b.statuses.join("\0")
   )
-}
-
-function buildPacingSearchParams(f: PacingFilterState): URLSearchParams {
-  const p = new URLSearchParams()
-  if (f.client_ids.length > 0) p.set("clients", f.client_ids.join(","))
-  if (f.media_types.length > 0) p.set("media", f.media_types.join(","))
-  if (f.statuses.length > 0) p.set("status", f.statuses.join(","))
-  p.set("asOf", f.as_of_date)
-  if (f.search.trim()) p.set("q", f.search.trim())
-  return p
 }
 
 function stateFromSearchParams(sp: URLSearchParams): PacingFilterState {
@@ -82,7 +73,13 @@ function pacingToolbarScope(pathname: string): {
   }
 }
 
-export function PacingFilterToolbar() {
+/**
+ * Pacing's filters, laid out inline in the shell's one bar (top option 2):
+ * client first, then channel, status (off Today, where the counter cards are
+ * the status filter, unless one is already set), search and the day.
+ * Below lg the filters fold into one Filters sheet.
+ */
+export function PacingFilterToolbar({ showStatus = true }: { showStatus?: boolean }) {
   const router = useRouter()
   const pathname = usePathname() ?? ""
   const searchParamsFromRouter = useSearchParams()
@@ -151,7 +148,8 @@ export function PacingFilterToolbar() {
   }, [searchParams, searchParamsString, setFiltersState, store])
 
   useEffect(() => {
-    const params = buildPacingSearchParams(filters)
+    // Keep the page's own params (?mba on the line page, ?line on the campaign overview).
+    const params = buildPacingSearchParams(filters, new URLSearchParams(searchParamsString))
     const qs = params.toString()
     if (searchParamsString === qs) return
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
@@ -219,7 +217,7 @@ export function PacingFilterToolbar() {
           title={rowFilterReason}
         />
       </div>
-      <div>
+      <div className={showStatus || filters.statuses.length > 0 ? undefined : "hidden"}>
         <MultiSelectCombobox
           options={statusOptions}
           values={filters.statuses}
@@ -274,10 +272,11 @@ export function PacingFilterToolbar() {
     </>
   )
 
+  const statusVisible = showStatus || filters.statuses.length > 0
+
   return (
-    <div className="px-4 py-2 md:px-6">
-      <div className="mb-2 flex justify-end gap-2 lg:hidden">
-        {isPortfolio ? <PortfolioLayoutToggle /> : null}
+    <>
+      <div className="flex gap-2 lg:hidden">
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger asChild>
             <Button variant="outline" size="sm">
@@ -292,9 +291,10 @@ export function PacingFilterToolbar() {
             <div className="mt-4 grid grid-cols-1 gap-4">{sheetControls}</div>
           </SheetContent>
         </Sheet>
+        {isPortfolio ? <PortfolioLayoutToggle /> : null}
       </div>
-      <div className="hidden items-end gap-2 lg:flex">
-        <div className="min-w-[180px] max-w-[260px] flex-1">
+      <div className="hidden lg:contents">
+        <div className="w-[200px] shrink-0">
           <MultiSelectCombobox
             options={clientOptions}
             values={filters.client_ids}
@@ -302,13 +302,13 @@ export function PacingFilterToolbar() {
             placeholder="Clients"
             allSelectedText={isScopedTenant ? "All my clients" : "All clients"}
             searchPlaceholder="Search clients…"
-            buttonClassName="w-full"
+            buttonClassName="w-full border-foreground font-semibold"
             emptyMeansAll
             disabled={rowFiltersDisabled}
             title={rowFilterReason}
           />
         </div>
-        <div className="min-w-[140px] max-w-[200px] flex-1">
+        <div className="w-[150px] shrink-0">
           <MultiSelectCombobox
             options={mediaOptions}
             values={filters.media_types}
@@ -322,56 +322,58 @@ export function PacingFilterToolbar() {
             title={rowFilterReason}
           />
         </div>
-        <div className="min-w-[140px] max-w-[200px] flex-1">
-          <MultiSelectCombobox
-            options={statusOptions}
-            values={filters.statuses}
-            onValuesChange={(values) => setFilters({ statuses: values })}
-            placeholder="Status"
-            allSelectedText="All statuses"
-            searchPlaceholder="Search…"
-            buttonClassName="w-full"
-            emptyMeansAll
-            disabled={rowFiltersDisabled}
-            title={rowFilterReason}
-          />
-        </div>
-        <div className="min-w-[160px] max-w-[220px] flex-1">
+        {statusVisible ? (
+          <div className="w-[150px] shrink-0">
+            <MultiSelectCombobox
+              options={statusOptions}
+              values={filters.statuses}
+              onValuesChange={(values) => setFilters({ statuses: values })}
+              placeholder="Status"
+              allSelectedText="All statuses"
+              searchPlaceholder="Search…"
+              buttonClassName="w-full"
+              emptyMeansAll
+              disabled={rowFiltersDisabled}
+              title={rowFilterReason}
+            />
+          </div>
+        ) : null}
+        <Input
+          id="pacing-toolbar-search"
+          aria-label="Search lines"
+          value={filters.search}
+          onChange={(e) => setFilters({ search: e.target.value })}
+          placeholder="Search lines"
+          className="h-9 w-[170px] shrink-0 focus-visible:ring-2 focus-visible:ring-ring"
+          disabled={rowFiltersDisabled}
+          title={rowFilterReason}
+        />
+        <div className="w-[130px] shrink-0">
           <SingleDatePicker
             value={asOfValue}
             onChange={onAsOfChange}
-            dateFormat="dd MMM yyyy"
+            dateFormat="d MMM"
             placeholder={<span>As of</span>}
             className="h-9 w-full justify-start font-normal"
             aria-label="As of date"
             disabled={asOfDisabled}
-            title={asOfReason}
+            title={asOfReason ?? "As of date"}
           />
         </div>
-        <div className="min-w-[180px] max-w-[240px] flex-1">
-          <Input
-            id="pacing-toolbar-search"
-            value={filters.search}
-            onChange={(e) => setFilters({ search: e.target.value })}
-            placeholder="Search line items…"
-            className="h-9 focus-visible:ring-2 focus-visible:ring-ring"
-            disabled={rowFiltersDisabled}
-            title={rowFilterReason}
-          />
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="ml-auto shrink-0 text-muted-foreground"
-          onClick={onReset}
-          disabled={Boolean(resetDisabledReason)}
-          title={resetDisabledReason ?? "Reset filters to defaults"}
-        >
-          Reset
-        </Button>
+        {filtersAtDefaults ? null : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="shrink-0 text-muted-foreground"
+            onClick={onReset}
+            title="Reset filters to defaults"
+          >
+            Reset
+          </Button>
+        )}
         {isPortfolio ? <PortfolioLayoutToggle /> : null}
       </div>
-    </div>
+    </>
   )
 }
