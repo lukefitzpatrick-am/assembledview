@@ -5,10 +5,6 @@ import { publishedVersionFromMaster } from "@/lib/mediaplan/publishedVersionGuar
 import { slugifyPlanClientName } from "@/lib/pacing/scope/resolveClientSlugs"
 import { type MediaPlanMaster } from "@/lib/types/mediaPlanMaster"
 import { isListedOnAdminPacing } from "@/lib/pacing/endedCampaigns"
-import { boundedMap } from "@/lib/utils/boundedMap"
-
-/** Parallel per-master fetches; well under Launch-plan 100 req/s ceiling. */
-export const LIVE_PLAN_LINE_ITEM_CONCURRENCY = 8
 
 export type ResolveLivePlanLineItemsArgs = {
   endpoints: string[]
@@ -143,7 +139,7 @@ async function resolveFromPostgres(
   args: ResolveLivePlanLineItemsArgs,
   logTag: string
 ): Promise<LivePlanLineItemRow[]> {
-  const { readPlanMasters, readPlanVersionsForMbas, fetchLineItemsFromPostgresByEndpoint } =
+  const { readPlanMasters, readPlanVersionsForMbas, fetchLineItemsForVersionsByEndpoints } =
     await import("@/lib/data/readMediaPlans")
 
   const masters = (await readPlanMasters({ readLimits: true }))
@@ -179,44 +175,37 @@ async function resolveFromPostgres(
     versionRowsByMba.set(mba, { id, version_number: versionNumber, brand })
   }
 
-  const perMaster = await boundedMap(
-    liveMasters,
-    async (master) => {
-      const published = publishedVersionFromMaster(master)
-      const versionRow = versionRowsByMba.get(norm(master.mba_number))
-      if (!versionRow || published <= 0) {
-        console.warn(
-          `[pacing/${logTag}] no published version row for master`,
-          master.mba_number,
-          master.version_number
-        )
-        return [] as LivePlanLineItemRow[]
-      }
+  const withVersion: { master: MediaPlanMaster; versionRow: VersionRow }[] = []
+  for (const master of liveMasters) {
+    const versionRow = versionRowsByMba.get(norm(master.mba_number))
+    if (!versionRow || publishedVersionFromMaster(master) <= 0) {
+      console.warn(
+        `[pacing/${logTag}] no published version row for master`,
+        master.mba_number,
+        master.version_number
+      )
+      continue
+    }
+    withVersion.push({ master, versionRow })
+  }
 
-      const inputs: LivePlanLineItemRow[] = []
-      for (const endpoint of args.endpoints) {
-        const lines = await fetchLineItemsFromPostgresByEndpoint(
-          endpoint,
-          master.mba_number,
-          published,
-          { readLimits: true },
-        )
-        inputs.push(
-          ...rowsFromFetchedLines({
-            master,
-            versionRow,
-            endpoint,
-            lines,
-            logTag,
-          })
-        )
-      }
-      return inputs
-    },
-    LIVE_PLAN_LINE_ITEM_CONCURRENCY
+  // One batched read for every live version, not one per master and endpoint.
+  const linesByVersionEndpoint = await fetchLineItemsForVersionsByEndpoints(
+    withVersion.map(({ versionRow }) => versionRow.id),
+    args.endpoints,
+    { readLimits: true },
   )
-
-  const out = perMaster.flat()
+  const out = withVersion.flatMap(({ master, versionRow }) =>
+    args.endpoints.flatMap((endpoint) =>
+      rowsFromFetchedLines({
+        master,
+        versionRow,
+        endpoint,
+        lines: linesByVersionEndpoint.get(`${versionRow.id}:${endpoint}`) ?? [],
+        logTag,
+      })
+    )
+  )
   if (out.length === 0) {
     warnEmptyLiveChannel({
       channelLabel: logTag,

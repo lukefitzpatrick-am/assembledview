@@ -6,8 +6,9 @@ import type { MediaPlanMaster } from "../../../types/mediaPlanMaster.js"
 
 const skip = mockModuleSkip()
 
-const fetchLineItemsFromPostgresByEndpoint = mock.fn(
-  async (_endpoint: string, _mba: string, _version: number) => [] as Record<string, unknown>[]
+const fetchLineItemsForVersionsByEndpoints = mock.fn(
+  async (_versionIds: readonly number[], _endpoints: readonly string[]) =>
+    new Map<string, Record<string, unknown>[]>()
 )
 const readPlanMasters = mock.fn(async () => [] as Record<string, unknown>[])
 const readPlanVersionsForMbas = mock.fn(
@@ -36,7 +37,7 @@ const VERSION_ROW = { id: 88, version_number: 4, brand: "Penfolds" }
 if (supportsMockModule()) {
   await mock.module!("@/lib/data/readMediaPlans", {
     namedExports: {
-      fetchLineItemsFromPostgresByEndpoint,
+      fetchLineItemsForVersionsByEndpoints,
       readPlanMasters,
       readPlanVersionsForMbas,
     },
@@ -50,16 +51,22 @@ if (supportsMockModule()) {
 }
 
 function resetMocks() {
-  fetchLineItemsFromPostgresByEndpoint.mock.resetCalls()
+  fetchLineItemsForVersionsByEndpoints.mock.resetCalls()
   readPlanMasters.mock.resetCalls()
   readPlanVersionsForMbas.mock.resetCalls()
   fetchAllMasters.mock.resetCalls()
   fetchCurrentVersionRowsForMasters.mock.resetCalls()
-  fetchLineItemsFromPostgresByEndpoint.mock.mockImplementation(async () => [])
+  fetchLineItemsForVersionsByEndpoints.mock.mockImplementation(async () => new Map())
   readPlanMasters.mock.mockImplementation(async () => [])
   readPlanVersionsForMbas.mock.mockImplementation(async () => [])
   fetchAllMasters.mock.mockImplementation(async () => [])
   fetchCurrentVersionRowsForMasters.mock.mockImplementation(async () => new Map())
+}
+
+/** One call for every live version; each endpoint's lines keyed `${versionId}:${endpoint}`. */
+function linesFrom(linesByEndpoint: Record<string, Record<string, unknown>[]>) {
+  return async (versionIds: readonly number[], endpoints: readonly string[]) =>
+    new Map(versionIds.flatMap((id) => endpoints.map((e) => [`${id}:${e}`, linesByEndpoint[e] ?? []] as const)))
 }
 
 async function withPostgresLines(
@@ -71,9 +78,7 @@ async function withPostgresLines(
   readPlanVersionsForMbas.mock.mockImplementation(async () => [
     { id: VERSION_ROW.id, mba_number: "BICAU002", version_number: 4, brand: "Penfolds" },
   ])
-  fetchLineItemsFromPostgresByEndpoint.mock.mockImplementation(
-    async (endpoint: string) => linesByEndpoint[endpoint] ?? []
-  )
+  fetchLineItemsForVersionsByEndpoints.mock.mockImplementation(linesFrom(linesByEndpoint))
 }
 
 test(
@@ -97,13 +102,10 @@ test(
     assert.equal(rows[0]!.progRow.line_item_id, "bicau002pv1")
     assert.equal(rows[0]!.channelFamily, "progVideo")
     assert.deepEqual(readPlanVersionsForMbas.mock.calls[0]?.arguments[0], ["BICAU002"])
-    const versions = fetchLineItemsFromPostgresByEndpoint.mock.calls.map(
-      (call) => (call.arguments as [string, string, number])[2]
-    )
-    assert.ok(versions.every((v) => v === 4))
-    const endpoints = fetchLineItemsFromPostgresByEndpoint.mock.calls.map(
-      (call) => (call.arguments as [string, string, number])[0]
-    )
+    assert.equal(fetchLineItemsForVersionsByEndpoints.mock.calls.length, 1)
+    const [versionIds, endpoints] = fetchLineItemsForVersionsByEndpoints.mock.calls[0]!
+      .arguments as [number[], string[]]
+    assert.deepEqual(versionIds, [VERSION_ROW.id])
     assert.ok(endpoints.includes("media_plan_prog_display"))
     assert.ok(endpoints.includes("media_plan_prog_video"))
     assert.ok(endpoints.includes("media_plan_prog_ooh"))
@@ -129,12 +131,11 @@ test(
 
     assert.equal(rows.length, 1)
     assert.equal(rows[0]!.socialRow.line_item_id, "bicau002sm1")
-    assert.equal(fetchLineItemsFromPostgresByEndpoint.mock.calls.length, 1)
-    const [endpoint, mba, version] = fetchLineItemsFromPostgresByEndpoint.mock.calls[0]!
-      .arguments as [string, string, number]
-    assert.equal(endpoint, "media_plan_social")
-    assert.equal(mba, "BICAU002")
-    assert.equal(version, 4)
+    assert.equal(fetchLineItemsForVersionsByEndpoints.mock.calls.length, 1)
+    const [versionIds, endpoints] = fetchLineItemsForVersionsByEndpoints.mock.calls[0]!
+      .arguments as [number[], string[]]
+    assert.deepEqual(endpoints, ["media_plan_social"])
+    assert.deepEqual(versionIds, [VERSION_ROW.id])
   }
 )
 
@@ -158,10 +159,8 @@ test(
     assert.equal(rows.length, 1)
     assert.equal(rows[0]!.digitalRow.line_item_id, "bicau002dd1")
     assert.equal(rows[0]!.channelFamily, "digitalDisplay")
-    const versions = fetchLineItemsFromPostgresByEndpoint.mock.calls.map(
-      (call) => (call.arguments as [string, string, number])[2]
-    )
-    assert.ok(versions.every((v) => v === 4))
+    const [versionIds] = fetchLineItemsForVersionsByEndpoints.mock.calls[0]!.arguments as [number[], string[]]
+    assert.deepEqual(versionIds, [VERSION_ROW.id])
   }
 )
 

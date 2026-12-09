@@ -17,13 +17,9 @@ import { slugifyPlanClientName } from "@/lib/pacing/scope/resolveClientSlugs";
 import { getSearchCampaignsPacingData } from "@/lib/snowflake/search-campaigns-pacing";
 import { type MediaPlanMaster } from "@/lib/types/mediaPlanMaster";
 import { campaignEndedBefore, endedLineStatus, isListedOnAdminPacing } from "@/lib/pacing/endedCampaigns";
-import { boundedMap } from "@/lib/utils/boundedMap";
 import { composerCountToISO } from "@/lib/pacing/countTo";
 import { addDaysISO } from "@/lib/dates/civil"
 import { recentDaily } from "@/lib/pacing/recentDaily"
-
-/** Parallel per-master fetches; well under Launch-plan 100 req/s ceiling. */
-const XANO_MASTER_FETCH_CONCURRENCY = 8;
 
 export type FetchSearchPacingCampaignRowsArgs = {
   asOfDate: string;
@@ -60,7 +56,7 @@ export async function resolveLiveSearchLineItemInputs(
 async function resolveSearchLineItemsFromPostgres(
   args: GetLiveSearchLineItemsArgs
 ): Promise<LiveSearchLineItemInput[]> {
-  const { readPlanMasters, readPlanVersionsForMbas, fetchLineItemsFromPostgresByEndpoint } =
+  const { readPlanMasters, readPlanVersionsForMbas, fetchLineItemsForVersionsByEndpoints } =
     await import("@/lib/data/readMediaPlans");
 
   const masters = (await readPlanMasters({ readLimits: true }))
@@ -103,45 +99,41 @@ async function resolveSearchLineItemsFromPostgres(
     versionRowsByMba.set(mba, { id, version_number: versionNumber, brand });
   }
 
-  const perMaster = await boundedMap(
-    liveMasters,
-    async (master) => {
-      const published = publishedVersionFromMaster(master);
-      const versionRow = versionRowsByMba.get(norm(master.mba_number));
-      if (!versionRow || published <= 0) {
-        console.warn(
-          "[pacing/campaigns] no published version row for master",
-          master.mba_number,
-          master.version_number
-        );
-        return [] as LiveSearchLineItemInput[];
-      }
-
-      const searchRows = await fetchLineItemsFromPostgresByEndpoint(
-        "media_plan_search",
+  const withVersion: { master: MediaPlanMaster; versionRow: VersionRow }[] = [];
+  for (const master of liveMasters) {
+    const versionRow = versionRowsByMba.get(norm(master.mba_number));
+    if (!versionRow || publishedVersionFromMaster(master) <= 0) {
+      console.warn(
+        "[pacing/campaigns] no published version row for master",
         master.mba_number,
-        published,
-        { readLimits: true },
+        master.version_number
       );
-      const inputs: LiveSearchLineItemInput[] = [];
-      for (const searchRow of searchRows) {
-        const lineItemId = String(searchRow.line_item_id ?? searchRow.lineItemId ?? "").trim();
-        if (!lineItemId) {
-          console.warn(
-            "[pacing/campaigns] search row missing line_item_id",
-            master.mba_number,
-            searchRow.id
-          );
-          continue;
-        }
-        inputs.push({ master, versionRow, searchRow });
-      }
-      return inputs;
-    },
-    XANO_MASTER_FETCH_CONCURRENCY
-  );
+      continue;
+    }
+    withVersion.push({ master, versionRow });
+  }
 
-  const out = perMaster.flat();
+  // One batched read for every live version, not one per master.
+  const linesByVersionEndpoint = await fetchLineItemsForVersionsByEndpoints(
+    withVersion.map(({ versionRow }) => versionRow.id),
+    ["media_plan_search"],
+    { readLimits: true },
+  );
+  const out: LiveSearchLineItemInput[] = [];
+  for (const { master, versionRow } of withVersion) {
+    for (const searchRow of linesByVersionEndpoint.get(`${versionRow.id}:media_plan_search`) ?? []) {
+      const lineItemId = String(searchRow.line_item_id ?? searchRow.lineItemId ?? "").trim();
+      if (!lineItemId) {
+        console.warn(
+          "[pacing/campaigns] search row missing line_item_id",
+          master.mba_number,
+          searchRow.id
+        );
+        continue;
+      }
+      out.push({ master, versionRow, searchRow });
+    }
+  }
   if (out.length === 0) {
     console.warn("[pacing/plans] no line items for live masters", {
       channel: "search",

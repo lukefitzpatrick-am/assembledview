@@ -41,22 +41,29 @@ if (supportsMockModule()) {
         { id: 11, mba_number: "P1TEST001", version_number: 2, brand: null },
         { id: 12, mba_number: "P1TEST002", version_number: 1, brand: null },
       ],
-      fetchLineItemsFromPostgresByEndpoint: async (_endpoint: string, mba: string) =>
-        mba === "P1TEST001"
-          ? [
+      fetchLineItemsForVersionsByEndpoints: async () =>
+        new Map([
+          [
+            "11:media_plan_search",
+            [
               {
                 id: 1,
                 line_item_id: "p1test001se1",
                 bursts_json: [{ start_date: "2026-10-20", end_date: "2026-10-29", budget: 1000 }],
               },
-            ]
-          : [
+            ],
+          ],
+          [
+            "12:media_plan_search",
+            [
               {
                 id: 2,
                 line_item_id: "p1test002se1",
                 bursts_json: [{ start_date: "2026-10-22", end_date: "2026-10-31", budget: 1000 }],
               },
             ],
+          ],
+        ]),
     },
   })
   await mock.module!("@/lib/data/readPacing", {

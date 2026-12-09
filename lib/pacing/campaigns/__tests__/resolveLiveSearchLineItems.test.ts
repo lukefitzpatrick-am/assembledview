@@ -6,8 +6,9 @@ import type { MediaPlanMaster } from "../../../types/mediaPlanMaster.js"
 
 const skip = mockModuleSkip()
 
-const fetchLineItemsFromPostgresByEndpoint = mock.fn(
-  async (_endpoint: string, _mba: string, _version: number) => [] as Record<string, unknown>[]
+const fetchLineItemsForVersionsByEndpoints = mock.fn(
+  async (_versionIds: readonly number[], _endpoints: readonly string[]) =>
+    new Map<string, Record<string, unknown>[]>()
 )
 const readPlanMasters = mock.fn(async () => [] as Record<string, unknown>[])
 const readPlanVersionsForMbas = mock.fn(
@@ -33,7 +34,7 @@ const VERSION_ROW = { id: 88, version_number: 4, brand: "Penfolds" }
 if (supportsMockModule()) {
   await mock.module!("@/lib/data/readMediaPlans", {
     namedExports: {
-      fetchLineItemsFromPostgresByEndpoint,
+      fetchLineItemsForVersionsByEndpoints,
       readPlanMasters,
       readPlanVersionsForMbas,
     },
@@ -50,12 +51,12 @@ if (supportsMockModule()) {
 }
 
 function resetMocks() {
-  fetchLineItemsFromPostgresByEndpoint.mock.resetCalls()
+  fetchLineItemsForVersionsByEndpoints.mock.resetCalls()
   readPlanMasters.mock.resetCalls()
   readPlanVersionsForMbas.mock.resetCalls()
   readPacingMasters.mock.resetCalls()
   readPacingVersions.mock.resetCalls()
-  fetchLineItemsFromPostgresByEndpoint.mock.mockImplementation(async () => [])
+  fetchLineItemsForVersionsByEndpoints.mock.mockImplementation(async () => new Map())
   readPlanMasters.mock.mockImplementation(async () => [])
   readPlanVersionsForMbas.mock.mockImplementation(async () => [])
   readPacingMasters.mock.mockImplementation(async () => [])
@@ -74,8 +75,8 @@ test(
     readPlanVersionsForMbas.mock.mockImplementation(async () => [
       { id: VERSION_ROW.id, mba_number: "BICAU002", version_number: 4, brand: "Penfolds" },
     ])
-    fetchLineItemsFromPostgresByEndpoint.mock.mockImplementation(async (endpoint: string) =>
-      endpoint === "media_plan_search" ? [{ line_item_id: "bicau002se1", id: 9 }] : []
+    fetchLineItemsForVersionsByEndpoints.mock.mockImplementation(
+      async () => new Map([[`${VERSION_ROW.id}:media_plan_search`, [{ line_item_id: "bicau002se1", id: 9 }]]])
     )
 
     const rows = await resolveLiveSearchLineItemInputs({
@@ -86,11 +87,10 @@ test(
     assert.equal(rows.length, 1)
     assert.equal(rows[0]!.searchRow.line_item_id, "bicau002se1")
     assert.deepEqual(readPlanVersionsForMbas.mock.calls[0]?.arguments[0], ["BICAU002"])
-    const [endpoint, mba, version] = fetchLineItemsFromPostgresByEndpoint.mock.calls[0]!
-      .arguments as [string, string, number]
-    assert.equal(endpoint, "media_plan_search")
-    assert.equal(mba, "BICAU002")
-    assert.equal(version, 4)
+    const [versionIds, endpoints] = fetchLineItemsForVersionsByEndpoints.mock.calls[0]!
+      .arguments as [number[], string[]]
+    assert.deepEqual(endpoints, ["media_plan_search"])
+    assert.deepEqual(versionIds, [VERSION_ROW.id])
   }
 )
 

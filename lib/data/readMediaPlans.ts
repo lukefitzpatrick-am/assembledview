@@ -696,6 +696,76 @@ export async function fetchLineItemsFromPostgres(
   return sortLineItemsByLineItemNumber(mapped)
 }
 
+/**
+ * The lines of many versions and channel endpoints in three reads, keyed
+ * `${versionId}:${endpoint}`, each list as `fetchLineItemsFromPostgresByEndpoint`
+ * returns it (same mapping and order). Pacing resolves the whole live book, and
+ * one read per version and endpoint was hundreds of round trips per source.
+ */
+export async function fetchLineItemsForVersionsByEndpoints(
+  versionIds: readonly number[],
+  endpoints: readonly string[],
+  options?: { readLimits?: boolean },
+): Promise<Map<string, Record<string, unknown>[]>> {
+  const channelByEndpoint = endpoints.map((endpoint) => {
+    const channel = channelFromEndpoint(endpoint)
+    if (!channel) throw new Error(`Unknown channel endpoint for plans read: ${endpoint}`)
+    return [endpoint, channel] as const
+  })
+  const out = new Map<string, Record<string, unknown>[]>()
+  const ids = [...new Set(versionIds)]
+  if (ids.length === 0 || channelByEndpoint.length === 0) return out
+
+  const { versions, masters, lines } = await pgRead(options?.readLimits, async (db) => {
+    const versions = await labelPlanQuery(
+      db.select().from(schema.mediaPlanVersions).where(inArray(schema.mediaPlanVersions.id, ids)),
+      "resolveVersionContext",
+    )
+    const masterIds = [...new Set(versions.map((v) => v.masterId))]
+    const masters = masterIds.length
+      ? await labelPlanQuery(
+          db.select().from(schema.mediaPlanMasters).where(inArray(schema.mediaPlanMasters.id, masterIds)),
+          "resolveVersionContext",
+        )
+      : []
+    const lines = await labelPlanQuery(
+      db
+        .select()
+        .from(schema.lineItems)
+        .where(
+          and(
+            inArray(schema.lineItems.versionId, ids),
+            inArray(schema.lineItems.channel, [...new Set(channelByEndpoint.map(([, c]) => c))]),
+          ),
+        ),
+      "readChannelLineItems",
+    )
+    return { versions, masters, lines }
+  })
+
+  const clientByMaster = new Map(masters.map((m) => [m.id, m.mpClientName ?? null]))
+  const linesByVersionChannel = new Map<string, Record<string, unknown>[]>()
+  for (const row of lines) {
+    const k = `${row.versionId}:${row.channel}`
+    const list = linesByVersionChannel.get(k)
+    if (list) list.push(row as Record<string, unknown>)
+    else linesByVersionChannel.set(k, [row as Record<string, unknown>])
+  }
+  for (const version of versions) {
+    const ctx: LineItemAssemblyContext = {
+      versionId: version.id,
+      versionNumber: version.versionNumber,
+      mbaNumber: version.mbaNumber,
+      mpClientName: clientByMaster.get(version.masterId) ?? null,
+    }
+    for (const [endpoint, channel] of channelByEndpoint) {
+      const rows = linesByVersionChannel.get(`${version.id}:${channel}`) ?? []
+      out.set(`${version.id}:${endpoint}`, sortLineItemsByLineItemNumber(rows.map((row) => mapLineItemFromPostgres(row, ctx))))
+    }
+  }
+  return out
+}
+
 export async function fetchLineItemsFromPostgresByEndpoint(
   endpoint: string,
   mbaNumber: string,
