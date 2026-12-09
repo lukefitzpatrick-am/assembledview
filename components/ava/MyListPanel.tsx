@@ -137,15 +137,29 @@ function Status({ list, scan }: { list: MyList; scan: Scan | null }) {
 }
 
 function Bucket(props: { title: string; items: MyListItem[]; clients: MyList["clients"]; onChanged: () => Promise<void>; empty: string }) {
+  // Line starts can run to dozens a week, so they sit in their own group, closed until opened.
+  const starts = props.items.filter((item) => item.source === "start")
+  const others = props.items.filter((item) => item.source !== "start")
+  const rows = (items: MyListItem[]) => (
+    <ul className="flex flex-col gap-3">
+      {items.map((item) => (
+        <Row key={item.key} item={item} clients={props.clients} onChanged={props.onChanged} />
+      ))}
+    </ul>
+  )
   return (
     <div className="flex flex-col gap-2">
       <p className="font-semibold text-foreground">{props.title}</p>
       {props.items.length === 0 ? <p className="text-sm text-muted-foreground">{props.empty}</p> : null}
-      <ul className="flex flex-col gap-3">
-        {props.items.map((item) => (
-          <Row key={item.key} item={item} clients={props.clients} onChanged={props.onChanged} />
-        ))}
-      </ul>
+      {others.length > 0 ? rows(others) : null}
+      {starts.length > 0 ? (
+        <details>
+          <summary className="min-h-11 cursor-pointer py-2 text-sm text-foreground">
+            {SOURCE.start} ({starts.length})
+          </summary>
+          <div className="mt-2">{rows(starts)}</div>
+        </details>
+      ) : null}
     </div>
   )
 }
