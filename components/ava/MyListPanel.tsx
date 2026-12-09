@@ -23,8 +23,8 @@ const NEEDS: Record<string, string> = { mail_drafts: "Outlook mail", teams: "Tea
 
 type Scan = { added: number; needs: string[]; failed: string[]; skipped?: boolean }
 
-/** Q88/Q107 "My list" (switch ava_inbox_scan): the person's tasks, line starts and suggestions in three buckets. */
-export function MyListPanel({ className }: { className?: string }) {
+/** The person's My list, its refresh, and the once-a-day refresh on first visit (Q103). Shared with the home screen lanes. */
+export function useMyList() {
   const [list, setList] = useState<MyList | "loading" | "error" | "hidden">("loading")
   const [scan, setScan] = useState<Scan | null>(null)
   const [busy, setBusy] = useState(false)
@@ -63,6 +63,13 @@ export function MyListPanel({ className }: { className?: string }) {
     autoRan.current = true
     void refresh()
   }, [list, refresh])
+
+  return { list, scan, busy, load, refresh }
+}
+
+/** Q88/Q107 "My list" (switch ava_inbox_scan): the person's tasks, line starts and suggestions in three buckets. */
+export function MyListPanel({ className }: { className?: string }) {
+  const { list, scan, busy, load, refresh } = useMyList()
 
   if (list === "hidden") return null
   return (
@@ -106,7 +113,7 @@ export function MyListPanel({ className }: { className?: string }) {
   )
 }
 
-function Status({ list, scan }: { list: MyList; scan: Scan | null }) {
+export function Status({ list, scan }: { list: MyList; scan: Scan | null }) {
   const lines: string[] = []
   if (!list.lastScan) lines.push("Ava hasn't read your mail, Teams or calendar yet. Press Read my mail and Teams to start.")
   else lines.push(`Last read ${new Date(list.lastScan.scannedAt).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" })}.`)
@@ -164,7 +171,7 @@ function Bucket(props: { title: string; items: MyListItem[]; clients: MyList["cl
   )
 }
 
-function Row({ item, clients, onChanged }: { item: MyListItem; clients: MyList["clients"]; onChanged: () => Promise<void> }) {
+export function Row({ item, clients, onChanged }: { item: MyListItem; clients: MyList["clients"]; onChanged: () => Promise<void> }) {
   const [clientId, setClientId] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

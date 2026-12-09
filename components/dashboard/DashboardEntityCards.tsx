@@ -9,7 +9,7 @@ import { CampaignStatusBadge } from "@/components/campaign/CampaignStatusBadge"
 import { mediaChannelTagRowClassName } from "@/components/dashboard/MediaChannelTag"
 import { cn } from "@/lib/utils"
 
-/** Narrow shape for dashboard campaign rows (matches DashboardOverview local type). */
+/** Narrow shape for dashboard campaign rows. */
 export type DashboardCampaignPlanCardModel = {
   id: number
   mp_clientname: string
@@ -21,15 +21,6 @@ export type DashboardCampaignPlanCardModel = {
   mp_campaigndates_end: string
   mp_campaignbudget: number
   published_version_id?: number | null
-}
-
-export type DashboardScopeCardModel = {
-  id: number
-  client_name: string
-  scope_date: string
-  project_name: string
-  project_status: string
-  project_overview: string
 }
 
 function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
@@ -98,55 +89,6 @@ export function DashboardCampaignPlanCard({
             hasPublishedVersion={hasPublishedVersionFromPointer(plan.published_version_id)}
           />
         </div>
-      </CardContent>
-    </Card>
-  )
-}
-
-export function DashboardScopeCard({
-  scope,
-  formatDate,
-  statusBadgeClassName,
-  onEdit,
-}: {
-  scope: DashboardScopeCardModel
-  formatDate: (dateString: string) => string
-  statusBadgeClassName: string
-  onEdit?: () => void
-}) {
-  const overview = scope.project_overview?.trim() ? scope.project_overview : "N/A"
-  return (
-    <Card className="flex h-full flex-col overflow-hidden">
-      <CardHeader className="space-y-1 pb-3 pt-4 px-5">
-        <CardTitle className="text-base font-semibold leading-snug line-clamp-2">{scope.project_name}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col gap-3 px-5 pb-5 pt-2">
-        <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
-          <Field label="Client name">{scope.client_name}</Field>
-          <Field label="Scope date">{formatDate(scope.scope_date)}</Field>
-        </div>
-        <Field label="Project overview">
-          <div className="max-w-full truncate text-muted-foreground/80" title={overview}>
-            {overview}
-          </div>
-        </Field>
-        <div className={cn("pt-2", !onEdit && "mt-auto")}>
-          <Field label="Status">
-            <Badge className={statusBadgeClassName}>{scope.project_status}</Badge>
-          </Field>
-        </div>
-        {onEdit ? (
-          <div className="mt-auto grid grid-cols-2 gap-2 border-t border-border/40 pt-3">
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full hover:bg-muted/50 transition-colors"
-              onClick={onEdit}
-            >
-              Edit
-            </Button>
-          </div>
-        ) : null}
       </CardContent>
     </Card>
   )

@@ -39,6 +39,7 @@ export function upcomingStartItems(rows: readonly Row[]): MyListItem[] {
       date: r.start,
       client: r.client,
       href: `/mediaplans/mba/${encodeURIComponent(r.mba)}/trafficking`,
+      start: { mba: r.mba, campaign: r.campaign, line: r.line, what: `${what}${burst}` },
     }
   })
 }

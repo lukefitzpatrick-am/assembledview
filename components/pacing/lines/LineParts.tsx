@@ -13,6 +13,7 @@ import { formatFixedCostFromLabel } from "@/lib/mediaplan/fixedCostFrom"
 import { budgetUsedPct } from "@/lib/money/rates"
 import { formatCount, formatRateMoney, formatWholeMoney, ratioOrDash } from "@/lib/pacing/channel/lineCardFormat"
 import type { LineCardKpi, LineCardModel } from "@/lib/pacing/channel/lineCardTypes"
+import { lineDeepDiveHref } from "@/lib/pacing/lines/lineDeepDive"
 import type { PlatformLevel } from "@/lib/pacing/lines/platformLevels"
 import type { PacingLine } from "@/lib/pacing/lines/types"
 import { cn } from "@/lib/utils"
@@ -209,11 +210,6 @@ export function PlatformLevelsTable({ line }: { line: PacingLine }) {
       </tbody>
     </table>
   )
-}
-
-/** Link to the line deep dive. */
-function lineDeepDiveHref(line: Pick<LineCardModel, "lineItemId" | "mba">): string {
-  return `/pacing/line/${encodeURIComponent(line.lineItemId)}?mba=${encodeURIComponent(line.mba)}`
 }
 
 /**

@@ -26,14 +26,6 @@ export function AuthFullScreenLoading({ message = "Authenticating..." }: { messa
   );
 }
 
-export function AuthPageLoading({ message = "Loading page…" }: { message?: string }) {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas">
-      <BrandLoading text={message} />
-    </div>
-  );
-}
-
 export function AuthInlineLoading({ message = "Processing…" }: { message?: string }) {
   return (
     <div className="flex items-center space-x-2 p-4">

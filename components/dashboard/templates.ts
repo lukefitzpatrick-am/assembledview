@@ -151,7 +151,7 @@ const clientDeliveryTemplate: DashboardTemplate = {
   timeRange: "this_calendar_month",
 }
 
-export const DASHBOARD_TEMPLATES: DashboardTemplate[] = [
+const DASHBOARD_TEMPLATES: DashboardTemplate[] = [
   executiveOverviewTemplate,
   publisherPerformanceTemplate,
   clientDeliveryTemplate,

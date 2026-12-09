@@ -4,7 +4,7 @@
  * unavailable rather than zero.
  */
 type MyDayTask = { id: number; title: string; due: string; overdue: boolean; href: string }
-export type MyDayPart<T> = { ok: true; value: T } | { ok: false; note: string }
+type MyDayPart<T> = { ok: true; value: T } | { ok: false; note: string }
 export type MyDay = {
   tasks: MyDayPart<{ rows: MyDayTask[]; total: number }>
   dataQuality: MyDayPart<{ open: number }>

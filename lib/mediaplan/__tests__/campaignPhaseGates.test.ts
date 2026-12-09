@@ -160,19 +160,12 @@ describe("c. isLiveCampaignStatus — phase === live", () => {
   })
 })
 
-describe("CS-C1. Home overview inclusion is commercial; display is phase", () => {
-  it("DashboardOverview picker uses isPlannedBasisCampaignStatus, not isLiveOrCompletedPhase", () => {
-    const src = readFileSync(
-      join(ROOT, "components/dashboard/DashboardOverview.tsx"),
-      "utf8"
-    )
-    // C-30 moved the picker to lib/dashboard/plannedSpendConsistency.ts.
-    assert.match(src, /pickHighestPlannedBasisVersionPerMba/)
-    assert.equal(src.includes("isLiveOrCompletedPhase"), false)
+describe("CS-C1. Planned spend inclusion is commercial; display is phase", () => {
+  it("the planned-basis picker uses isPlannedBasisCampaignStatus, not isLiveOrCompletedPhase", () => {
+    // C-30 moved the picker to lib/dashboard/plannedSpendConsistency.ts. The old home table that used it is gone (option 6 home).
     const picker = readFileSync(join(ROOT, "lib/dashboard/plannedSpendConsistency.ts"), "utf8")
     assert.match(picker, /isPlannedBasisCampaignStatus/)
     assert.equal(picker.includes("isLiveOrCompletedPhase"), false)
-    assert.match(src, /CampaignStatusBadge/)
   })
 })
 

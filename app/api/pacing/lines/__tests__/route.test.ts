@@ -50,6 +50,17 @@ describe("GET /api/pacing/lines stored lines", () => {
     expect(m.storeLineSnapshot).not.toHaveBeenCalled()
   })
 
+  it("?stored=1 never builds: 204 on a miss, the stored lines on a hit", async () => {
+    m.user = ADMIN
+    const miss = await GET(req("?stored=1"))
+    expect(miss.status).toBe(204)
+    expect(m.buildPacingLines).not.toHaveBeenCalled()
+    expect(m.storeLineSnapshot).not.toHaveBeenCalled()
+    m.readLineSnapshot.mockResolvedValue({ lines: [{ lineItemId: "stored" }], generatedAt: "2026-12-07T21:00:00Z" })
+    const hit = await GET(req("?stored=1"))
+    expect((await hit.json()).lines).toEqual([{ lineItemId: "stored" }])
+  })
+
   it("admin miss builds live and stores today's lines", async () => {
     m.user = ADMIN
     const { asOfDate, countToDate } = resolveAdminPacingDays(null)

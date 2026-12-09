@@ -21,6 +21,8 @@ export type MyListItem = {
   overdue?: boolean
   /** A campaign the person follows: first in its bucket. */
   followed?: boolean
+  /** Line starts only: the plan, campaign, line id and "Meta Social, burst 2 of 3", so the home screen can group by campaign. */
+  start?: { mba: string; campaign: string | null; line: string; what: string }
 }
 export type MyListBuckets = { today: MyListItem[]; thisWeek: MyListItem[]; later: MyListItem[] }
 

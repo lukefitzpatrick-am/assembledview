@@ -1,4 +1,4 @@
-import DashboardOverview from "@/components/dashboard/DashboardOverview"
+import { AdminHome } from "@/components/dashboard/AdminHome"
 import { redirect } from "next/navigation"
 import { auth0 } from "@/lib/auth0"
 import { getUserClientIdentifier, getUserRoles, getUserPrimaryMbaNumber, getUserMbaNumbers } from "@/lib/rbac"
@@ -59,5 +59,5 @@ export default async function DashboardPage() {
   }
 
   // Admin access granted
-  return <DashboardOverview returnTo="/dashboard" />
+  return <AdminHome />
 }

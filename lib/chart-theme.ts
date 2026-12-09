@@ -10,7 +10,6 @@
 
 import { BRAND } from '@/lib/brand';
 import { BRAND_SERIES, MEDIA_FAMILY, MEDIA_TYPE_FAMILY, type MediaFamily, type MediaTypeThemeKey } from '@/lib/design/mediaFamilies';
-import { useTheme } from 'next-themes';
 import { formatMoney, formatMoneyCompact } from '@/lib/format/money';
 import {
   getMediaColor,
@@ -189,11 +188,6 @@ export function familyColourFor(mode: ChartMode, mediaTypeKey: string): string {
   }
   const family = MEDIA_TYPE_FAMILY[key as MediaTypeThemeKey]
   return mode === 'dark' ? DARK_FAMILY[family] : MEDIA_FAMILY[family].colour
-}
-
-export function useChartTheme() {
-  const { resolvedTheme } = useTheme()
-  return getChartTheme(resolvedTheme === 'dark' ? 'dark' : 'light')
 }
 
 const CHANNEL_COLOR_ALIASES: Record<string, keyof typeof CHANNEL_COLORS> = {

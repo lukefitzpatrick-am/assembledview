@@ -81,6 +81,7 @@ test("upcomingStartItems names the line and burst and links the trafficking page
   assert.equal(one!.title, "Meta Social line starts, burst 2 of 3: check tags, trafficking and creative are ready")
   assert.equal(one!.note, "Curatif · Summer · abc001 · abc001SOC1")
   assert.equal(one!.href, "/mediaplans/mba/abc001/trafficking")
+  assert.deepEqual(one!.start, { mba: "abc001", campaign: "Summer", line: "abc001SOC1", what: "Meta Social, burst 2 of 3" })
   assert.equal(two!.title, "Programmatic display line starts: check tags, trafficking and creative are ready")
   assert.equal(two!.href, "/mediaplans/mba/x%20y/trafficking")
 })

@@ -19,7 +19,8 @@ export const maxDuration = 300
  * Tenant scope comes from `requirePacingAccess`; only admin is unscoped.
  * Admin reads the lines the 8am build stored for this view day (0142); on a
  * miss it builds live and stores them for the next open. Scoped users always
- * build live.
+ * build live. `?stored=1` never builds: 204 when nothing is stored (the home
+ * screen's pacing box, so opening the home never starts a long build).
  */
 export async function GET(request: NextRequest) {
   const gate = await requirePacingAccess(request)
@@ -33,6 +34,8 @@ export async function GET(request: NextRequest) {
   try {
     const scopeKey = pacingScopeKey(null)
     const stored = allowedClientSlugs === null ? await readLineSnapshot({ scopeKey, asOfDate, countToDate }) : null
+    // ?stored=1 (the home screen): the stored lines only, never a live build; 204 until today's build exists.
+    if (url.searchParams.get("stored") === "1" && !stored) return new NextResponse(null, { status: 204 })
     const built = stored?.lines ?? (await buildPacingLines({ asOfDate, countToDate, allowedClientSlugs }))
     // Store only today's view, so looking at an earlier day never replaces it.
     if (allowedClientSlugs === null && !stored && asOfDate === resolveAdminPacingDays(null).asOfDate) {

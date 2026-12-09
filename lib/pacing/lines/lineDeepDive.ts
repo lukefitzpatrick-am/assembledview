@@ -4,6 +4,11 @@ import type { CampaignDetailDailyTableRow } from "@/lib/pacing/detail/types"
 import { PARTNER_FEED_NAME } from "@/lib/pacing/ad-serving/deliverySourceLabel"
 import { lineMoneyAtStake } from "@/lib/pacing/lines/lineIssues"
 
+/** Link to the line deep dive. */
+export function lineDeepDiveHref(line: Pick<LineCardModel, "lineItemId" | "mba">): string {
+  return `/pacing/line/${encodeURIComponent(line.lineItemId)}?mba=${encodeURIComponent(line.mba)}`
+}
+
 /** One day of one line, from the campaign detail daily table. */
 export type LineDay = {
   date: string
