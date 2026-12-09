@@ -6,6 +6,7 @@ import {
   PacingFilterCount,
   PacingFilterEmptyState,
 } from "@/components/pacing/PacingFilterResultMeta"
+import { useMyCampaigns } from "@/components/pacing/lines/useMyCampaigns"
 import { PortfolioCardsBoard } from "@/components/pacing/portfolio/PortfolioCardsBoard"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
 import { countPortfolioRows } from "@/lib/pacing/portfolio/portfolioRowFlags"
@@ -51,7 +52,7 @@ function formatUpdatedAt(iso: string): string {
   }).format(new Date(iso))
 }
 
-export function PortfolioClient() {
+export function PortfolioClient({ isStaff = false }: { isStaff?: boolean }) {
   const [data, setData] = useState<ApiShape | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -60,6 +61,7 @@ export function PortfolioClient() {
   const filters = usePacingFilterStore((s) => s.filters)
   const { layout } = usePortfolioLayout()
   const { map: clientIdToName, settled: clientMapSettled } = usePacingClientIdToNameMap()
+  const mine = useMyCampaigns(isStaff)
 
   useEffect(() => {
     let cancelled = false
@@ -97,7 +99,7 @@ export function PortfolioClient() {
   const displayed = useMemo(() => {
     if (!data) return []
     return filterPortfolioRows(
-      data.rows,
+      data.rows.filter((row) => mine.shows(row.mbaNumber)),
       {
         client_ids: filters.client_ids,
         media_types: filters.media_types,
@@ -106,7 +108,7 @@ export function PortfolioClient() {
       },
       clientIdToName,
     )
-  }, [data, filters.client_ids, filters.media_types, filters.statuses, filters.search, clientIdToName])
+  }, [data, mine, filters.client_ids, filters.media_types, filters.statuses, filters.search, clientIdToName])
 
   const counts = useMemo(() => countPortfolioRows(displayed), [displayed])
   const deferredFilters = useDeferredValue(filters)
@@ -153,7 +155,7 @@ export function PortfolioClient() {
               <span className="ml-3">Updated {formatUpdatedAt(data.generated_at)}</span>
             ) : null}
           </div>
-          {filtersOn && !clientFilterPending && !clientFilterUnresolved ? (
+          {(filtersOn || mine.on) && !clientFilterPending && !clientFilterUnresolved ? (
             <PacingFilterCount shown={displayed.length} total={total} />
           ) : null}
         </div>
@@ -176,6 +178,11 @@ export function PortfolioClient() {
         <EmptyState
           title="No live campaigns"
           message="No live campaigns are in scope for this date."
+        />
+      ) : mine.on && !filtersOn && displayed.length === 0 ? (
+        <EmptyState
+          title="None of your campaigns is live"
+          message="No campaign you follow or own is live for this date. Choose All in the top bar to see every campaign."
         />
       ) : filtersOn && displayed.length === 0 ? (
         <PacingFilterEmptyState />

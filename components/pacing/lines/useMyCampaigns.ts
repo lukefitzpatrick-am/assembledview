@@ -12,7 +12,7 @@ type MyCampaignsResponse = {
 const STORE_KEY = "pacing.myCampaigns"
 // The toggle lives in Pacing's top bar; the pages read the same choice. One event keeps them in step.
 const CHANGE_EVENT = "pacing:my-campaigns"
-// One load shared by Today and All live lines for 2 minutes, so a campaign
+// One load shared by the Pacing views for 2 minutes, so a campaign
 // followed on the plan page shows up soon without a reload. A failure is not kept.
 const LOAD_TTL_MS = 2 * 60_000
 let load: { at: number; p: Promise<MyCampaignsResponse | null> } | null = null
@@ -32,7 +32,7 @@ function loadMine(): Promise<MyCampaignsResponse | null> {
 
 function readChoice(): "mine" | "all" | null {
   try {
-    const v = window.localStorage.getItem(STORE_KEY)
+    const v = window.sessionStorage.getItem(STORE_KEY)
     return v === "mine" || v === "all" ? v : null
   } catch {
     return null
@@ -40,9 +40,10 @@ function readChoice(): "mine" | "all" | null {
 }
 
 /**
- * My campaigns (Q152): followed plus owned. Staff only. Starts on My
- * campaigns when the person has any, else All; the choice sticks on this
- * device for Today, All lines and By channel alike.
+ * My campaigns (Q152): followed plus owned. Staff only. Every Pacing view
+ * opens on Mine when the person has any (Luke, 9 Dec), else All. Choosing
+ * All lasts this visit (session storage), for Today, All lines, By channel
+ * and Campaigns alike; the next visit opens on Mine again.
  */
 export function useMyCampaigns(enabled: boolean) {
   const [mine, setMine] = useState<MyCampaignsResponse | null>(null)
@@ -65,17 +66,20 @@ export function useMyCampaigns(enabled: boolean) {
 
   const mbas = useMemo(() => new Set(mine?.mbas ?? []), [mine])
   const available = enabled && mbas.size > 0
+  // Loaded, and this person follows or owns nothing: every view shows all, with a hint.
+  const empty = enabled && mine != null && mbas.size === 0
   const on = available && (choice ?? "mine") === "mine"
 
   return useMemo(
     () => ({
       available,
+      empty,
       on,
       count: mbas.size,
       set: (next: "mine" | "all") => {
         setChoice(next)
         try {
-          window.localStorage.setItem(STORE_KEY, next)
+          window.sessionStorage.setItem(STORE_KEY, next)
         } catch {
           // Private mode: the choice lasts this visit.
         }
@@ -84,6 +88,6 @@ export function useMyCampaigns(enabled: boolean) {
       /** True when the line's campaign is in view: always with the toggle off. */
       shows: (mba: string) => !on || mbas.has(mba.toLowerCase()),
     }),
-    [available, on, mbas],
+    [available, empty, on, mbas],
   )
 }

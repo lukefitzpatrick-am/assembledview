@@ -5,7 +5,7 @@ import { CircleDot } from "lucide-react"
 import { segmentChipClass } from "@/components/layout/navChip"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
 import { PacingClientFilterUnavailable, PacingFilterEmptyState } from "@/components/pacing/PacingFilterResultMeta"
-import { CHANNEL_LABEL } from "@/components/pacing/lines/LineParts"
+import { CHANNEL_LABEL, CHANNEL_ORDER } from "@/components/pacing/lines/LineParts"
 import { FixPill, LineTable, LineTableCard, bookedLabel, type LineTableRow } from "@/components/pacing/lines/LineTable"
 import { useMyCampaigns } from "@/components/pacing/lines/useMyCampaigns"
 import { usePacingLines } from "@/components/pacing/lines/usePacingLines"
@@ -17,8 +17,6 @@ import { pacingHref } from "@/lib/pacing/pacingHref"
 import { pacingFiltersActive } from "@/lib/pacing/usePacingClientIdToNameMap"
 import { usePacingFilterStore } from "@/lib/pacing/usePacingFilterStore"
 import { cn } from "@/lib/utils"
-
-const ORDER = Object.keys(CHANNEL_LABEL) as PacingLine["channel"][]
 
 /** Lines that need action first (fix, then most money), then by campaign. */
 function byNeed(a: LineTableRow, b: LineTableRow): number {
@@ -45,7 +43,7 @@ export function ChannelsClient({ isStaff }: { isStaff: boolean }) {
           href: pacingHref(campaignOverviewPath(line.mba, line.lineItemId, "channels"), filters),
         }),
       )
-    return ORDER.map((channel) => {
+    return CHANNEL_ORDER.map((channel) => {
       const all = rows.filter((row) => row.line.channel === channel).sort(byNeed)
       return { channel, all, toFix: all.filter((row) => row.issue?.urgency === "fix").length, needing: all.filter((row) => row.issue) }
     }).filter((group) => group.all.length > 0)

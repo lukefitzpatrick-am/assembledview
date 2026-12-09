@@ -147,9 +147,16 @@ export const CHANNEL_LABEL: Record<LineCardModel["channel"], string> = {
   search: "Search",
   social: "Social",
   programmatic: "Programmatic",
+  direct: "Direct digital",
   "ad-serving": "Ad serving",
-  direct: "Direct",
 }
+
+/**
+ * The organisation's channel order (Luke, 9 Dec): Search, Social,
+ * Programmatic, Direct digital. Ad serving (verification counts) comes last.
+ * Today and By channel group lines in this order.
+ */
+export const CHANNEL_ORDER: readonly LineCardModel["channel"][] = ["search", "social", "programmatic", "direct", "ad-serving"]
 
 /** FC11/FC12: the line reports fixed cost from a day. Staff only: clients never see the basis change. */
 export function FixedCostFromNote({ line }: { line: LineCardModel }) {

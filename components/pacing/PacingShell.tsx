@@ -22,7 +22,7 @@ const VIEWS = [
 ] as const
 
 /** Mine or All applies to these views. */
-const MINE_VIEWS = ["/pacing/today", "/pacing/lines", "/pacing/channels"]
+const MINE_VIEWS = ["/pacing/today", "/pacing/lines", "/pacing/channels", "/pacing/campaigns"]
 
 interface PacingShellProps {
   children: ReactNode
@@ -50,7 +50,8 @@ export function PacingShell({ children, canRelabel = false }: PacingShellProps) 
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-4 px-4 pb-12 pt-4 md:px-6">
-      <div className="sticky top-0 z-20 -mx-4 bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:-mx-6 md:px-6">
+      {/* Same sand as the page (the shell's main), so the bar floats on it like the cards below. */}
+      <div className="sticky top-0 z-20 -mx-4 bg-surface-muted px-4 py-2 md:-mx-6 md:px-6">
         <div className="flex flex-wrap items-center gap-2 rounded-card border border-border bg-card px-3 py-2">
           <h1 className="mr-1 text-lg font-semibold">Pacing</h1>
           {/* Today's counter cards are its status filter, so the Status menu sits out there. */}
@@ -70,8 +71,14 @@ export function PacingShell({ children, canRelabel = false }: PacingShellProps) 
               )
             })}
           </nav>
-          {mine.available && MINE_VIEWS.includes(pathname) ? (
-            <MyCampaignsToggle on={mine.on} count={mine.count} onChange={mine.set} />
+          {MINE_VIEWS.includes(pathname) ? (
+            mine.available ? (
+              <MyCampaignsToggle on={mine.on} count={mine.count} onChange={mine.set} />
+            ) : mine.empty ? (
+              <span className="text-xs text-muted-foreground" title="Follow a campaign from its plan page to see Mine here">
+                Showing all: you follow or own no campaign yet
+              </span>
+            ) : null
           ) : null}
           <PacingMoreMenu canRelabel={canRelabel} />
         </div>

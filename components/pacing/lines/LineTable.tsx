@@ -210,6 +210,7 @@ export function LineTable({
                     {formatWholeMoney(Math.abs(stake))} {stake < 0 ? "short" : "over"}
                   </span>
                 ) : null}
+                {today && issue?.urgency === "watch" ? <span className="block text-xs text-muted-foreground">Watch this week</span> : null}
               </td>
               <td className="px-3 py-3">
                 <PacingBullet line={line} width={160} />

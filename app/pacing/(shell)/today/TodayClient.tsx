@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
 import { PacingClientFilterUnavailable, PacingFilterEmptyState } from "@/components/pacing/PacingFilterResultMeta"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { PaceBadge } from "@/components/pacing/lines/LineParts"
+import { CHANNEL_LABEL, CHANNEL_ORDER, PaceBadge } from "@/components/pacing/lines/LineParts"
 import { LineTable, LineTableCard, type LineTableRow } from "@/components/pacing/lines/LineTable"
 import { useScenarioPlanner } from "@/components/pacing/scenario/ScenarioPlannerContext"
 import { useLineActions } from "@/components/pacing/lines/useLineActions"
@@ -211,8 +211,10 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
   const shown = counter === "all" ? items : items.filter((item) => item.issue.kind === counter)
   const toRows = (list: Item[]): LineTableRow[] =>
     list.map(({ line, issue }) => ({ line, issue, href: pacingHref(campaignOverviewPath(line.mba, line.lineItemId, "today"), filters) }))
-  const fix = shown.filter((item) => item.issue.urgency === "fix")
-  const watch = shown.filter((item) => item.issue.urgency === "watch")
+  const byChannel = CHANNEL_ORDER.map((channel) => {
+    const list = shown.filter((item) => item.line.channel === channel)
+    return { channel, list, fixCount: list.filter((item) => item.issue.urgency === "fix").length }
+  }).filter((group) => group.list.length > 0)
   const toggle = (next: Counter) => setCounter((current) => (current === next ? "all" : next))
   const todo = ({ line, issue }: LineTableRow) =>
     issue ? <WhatToDo line={line} issue={issue} onMark={canMark ? () => actions.mark(line, issue.kind) : undefined} /> : null
@@ -273,18 +275,28 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
         )
       ) : (
         <>
-          <LineTableCard id="today-fix" title="Fix today" count={`${fix.length} ${fix.length === 1 ? "line" : "lines"}, most money at stake first`} right={stakeLabel(fix)}>
-            {fix.length ? (
-              <LineTable rows={toRows(fix)} asOf={asOf} variant="today" tint={false} caption="Lines to fix today, most money at stake first" todo={todo} />
-            ) : (
-              <EmptyState title="Nothing to fix today" message="No line in this view is behind, over pacing or without delivery." />
-            )}
-          </LineTableCard>
-          {watch.length > 0 ? (
-            <LineTableCard id="today-watch" title="Watch this week" count={`${watch.length} ${watch.length === 1 ? "line" : "lines"}, close to a limit or a KPI off target`} right={stakeLabel(watch)}>
-              <LineTable rows={toRows(watch)} asOf={asOf} variant="today" tint={false} caption="Lines to watch this week" todo={todo} />
-            </LineTableCard>
+          {byChannel.length === 0 ? (
+            <EmptyState title="Nothing here" message="No line in this view needs this kind of action." />
           ) : null}
+          {/* Grouped by channel in the organisation's order; fix first, then most money at stake, inside each. */}
+          {byChannel.map(({ channel, list, fixCount }) => (
+            <LineTableCard
+              key={channel}
+              id={`today-${channel}`}
+              title={CHANNEL_LABEL[channel]}
+              count={[`${fixCount} to fix`, list.length > fixCount ? `${list.length - fixCount} to watch` : ""].filter(Boolean).join(", ")}
+              right={stakeLabel(list)}
+            >
+              <LineTable
+                rows={toRows(list)}
+                asOf={asOf}
+                variant="today"
+                tint={false}
+                caption={`${CHANNEL_LABEL[channel]} lines that need action, fix first then most money at stake`}
+                todo={todo}
+              />
+            </LineTableCard>
+          ))}
         </>
       )}
       <ActionedList items={actioned} onUndo={actions.undo} />
