@@ -8,6 +8,7 @@ import {
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { readScopeOfWork } from "@/lib/data/readFinance"
 import { scopeMonthBilling } from "@/lib/scopes/scopeStage"
+import { scopeInvoiceName } from "@/lib/scopes/scopeTemplates"
 
 export const maxDuration = 60
 
@@ -17,6 +18,9 @@ type ScopeOfWork = {
   client_name?: string
   project_name?: string
   project_status?: string
+  /** Pack 3 type: invoice rows read "SEO: <project>, <Month YYYY>". */
+  scope_type?: string | null
+  bill_shape?: string | null
   closed_on?: string | null
   scope_date?: string
   payment_terms_and_conditions?: string
@@ -78,7 +82,7 @@ export async function GET(request: NextRequest) {
 
       const billingSchedule = parseScopeJSON(scope.billingSchedule ?? scope.billing_schedule)
       const lineItemsFromSchedule = extractLineItemsFromScopeSchedule(billingSchedule, year, month, {
-        projectName: scope.project_name,
+        projectName: scopeInvoiceName(scope),
       })
       const fallbackLineItems = extractLineItemsFromScopeCost(scope.cost)
       const lineItems = lineItemsFromSchedule.length > 0 ? lineItemsFromSchedule : fallbackLineItems

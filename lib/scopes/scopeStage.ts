@@ -40,6 +40,8 @@ function closeMonthKey(closedOn: unknown): string | null {
 export type ScopeBillingFields = {
   project_status?: string | null
   closed_on?: string | null
+  /** Pack 3: a complimentary scope never bills, whatever its schedule says. */
+  bill_shape?: string | null
 }
 
 /**
@@ -51,6 +53,7 @@ export function scopeMonthBilling(
   year: number,
   month: number,
 ): "booked" | "draft" | "none" {
+  if (scope.bill_shape === "complimentary") return "none"
   const stage = resolveScopeStage(scope.project_status)
   if (stage === "Signed" || stage === "Live") return "booked"
   if (isClosedStage(stage)) {

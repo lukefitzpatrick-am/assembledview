@@ -6,6 +6,7 @@ import {
   scopeHasBillingSchedule,
 } from "@/lib/finance/scopeScheduleExtract"
 import { scopeMonthBilling } from "@/lib/scopes/scopeStage"
+import { scopeInvoiceName } from "@/lib/scopes/scopeTemplates"
 
 export type ScopeOfWorkRow = {
   id: number
@@ -13,6 +14,9 @@ export type ScopeOfWorkRow = {
   client_name?: string
   project_name?: string
   project_status?: string
+  /** Pack 3 type: invoice rows read "SEO: <project>, <Month YYYY>". */
+  scope_type?: string | null
+  bill_shape?: string | null
   /** First day of the close month (0144). Later months don't bill. */
   closed_on?: string | null
   /** Linked client (0144). Wins over the name lookup. */
@@ -62,7 +66,7 @@ export function deriveSowBillingRecordsFromScopes(
     // Never fall back to the full scope cost — that silently over-bills gaps.
     if (!scopeHasBillingSchedule(billingSchedule)) continue
     const lineFinance = extractLineItemsFromScopeSchedule(billingSchedule, year, month, {
-      projectName: scope.project_name,
+      projectName: scopeInvoiceName(scope),
     })
     const total = Math.round(lineFinance.reduce((s, li) => s + li.amount, 0) * 100) / 100
     if (total <= 0) continue

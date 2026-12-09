@@ -179,3 +179,15 @@ test("closed scope keeps months up to its close month; linked client id wins ove
   )
   assert.equal(legacyCompleted.length, 1, "an old Completed scope keeps its booked months")
 })
+
+test("a typed scope's invoice rows lead with the type", () => {
+  const [rec] = deriveSowBillingRecordsFromScopes(
+    [{ id: 8, scope_id: "KK_sow002", client_name: "Krusty Krab", project_name: "Menu pages", scope_type: "seo", project_status: "Live", billing_schedule: flatTenKSchedule }],
+    2026,
+    1,
+    () => 1,
+    { includeNonApprovedScopes: false },
+  )
+  assert.equal(rec.line_items[0].description, "SEO: Menu pages, January 2026")
+  assert.equal(rec.campaign_name, "Menu pages")
+})

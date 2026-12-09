@@ -85,3 +85,8 @@ test("impossible signed dates are refused", () => {
     false,
   )
 })
+
+test("a complimentary scope never bills", () => {
+  assert.equal(scopeMonthBilling({ project_status: "Live", bill_shape: "complimentary" }, 2027, 1), "none")
+  assert.equal(scopeMonthBilling({ project_status: "Live", bill_shape: "retainer" }, 2027, 1), "booked")
+})
