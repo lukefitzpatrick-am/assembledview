@@ -623,3 +623,4 @@ pct === 100 → fee = 0 (division guard)
 - A scope ID is unique across all scopes, case and outer spaces ignored.
 - AVA never saves a scope of work. Its draft reaches the form only on a pressed Fill form, a fee AVA proposes must be a template fee or a figure in the brief (else $0), and Save waits until a person has checked every section AVA drafted.
 - Scope templates are append only (newest row per type is current). A built-in template never carries a price that was not found in a real Assembled file.
+- **The campaign path strip only reads.** It derives the seven steps from status, dates, versions, the Teams link and `campaign_step_marks`; it never writes a campaign status or a plan version. Step ticks live only in `campaign_step_marks`, and an untick archives the row.

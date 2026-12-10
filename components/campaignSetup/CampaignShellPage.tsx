@@ -15,6 +15,7 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 
+import { CampaignPathStrip } from "@/components/campaignPath/CampaignPathStrip"
 import { fileHeldBriefs } from "@/components/campaignSetup/fileHeldBriefs"
 import { CampaignFolderCheck } from "@/components/m365/CampaignFolderCheck"
 import { CampaignM365Links } from "@/components/m365/CampaignM365Links"
@@ -26,6 +27,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { CampaignBriefFile } from "@/db/schema/campaignSetups"
 import { codexGet } from "@/lib/codex/readFetch"
+import { melbourneParts } from "@/lib/dates/melbourne"
 import { clientFeatureOn } from "@/lib/features/client"
 import { formatAUD } from "@/lib/format/money"
 
@@ -62,6 +64,8 @@ export function CampaignShellPage({ mba }: { mba: string }) {
   const [fileMsg, setFileMsg] = useState<string | null>(null)
   const [dates, setDates] = useState<{ start: string; end: string } | null>(null)
   const [dateMsg, setDateMsg] = useState<string | null>(null)
+  const [cancelAsk, setCancelAsk] = useState(false)
+  const [cancelMsg, setCancelMsg] = useState<string | null>(null)
   const autoRan = useRef(false)
   const filing = useRef(false)
 
@@ -169,6 +173,20 @@ export function CampaignShellPage({ mba }: { mba: string }) {
   const briefFailed = params.get("briefFailed")
   const warn = params.get("warn")
   const cancelled = shell.status.toLowerCase() === "cancelled"
+  // Q297: a campaign with no plan whose end date has passed is offered Cancel (phase C, with the strip).
+  const offerCancel = !cancelled && clientFeatureOn("campaign_path_strip") && Boolean(shell.end) && melbourneParts(new Date()).ymd > String(shell.end).slice(0, 10)
+  const cancelShell = async () => {
+    setCancelMsg(null)
+    const res = await fetch(`/api/mediaplans/mba/${encodeURIComponent(shell.mba)}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "cancelled" }),
+    }).catch(() => null)
+    const b = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : {}
+    if (!res?.ok) return setCancelMsg(b.error || "Could not cancel. Try again.")
+    setCancelAsk(false)
+    await loadShell()
+  }
 
   return (
     <PageShell>
@@ -177,13 +195,28 @@ export function CampaignShellPage({ mba }: { mba: string }) {
         lede={`${shell.clientName} · ${shell.mba} · ${cancelled ? "Cancelled" : "Planned"} · No plan yet`}
         actions={
           cancelled ? null : (
-            <Button asChild variant="action">
-              <Link href={`/mediaplans/create?mba=${encodeURIComponent(shell.mba)}`}>Start the plan</Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {offerCancel ? (
+                cancelAsk ? (
+                  <>
+                    <span className="text-sm text-muted-foreground">Cancel this campaign? It ended with no plan.</span>
+                    <Button variant="outline" onClick={() => void cancelShell()}>Yes, cancel it</Button>
+                    <Button variant="ghost" onClick={() => setCancelAsk(false)}>Keep it</Button>
+                  </>
+                ) : (
+                  <Button variant="outline" onClick={() => setCancelAsk(true)}>Cancel campaign</Button>
+                )
+              ) : null}
+              <Button asChild variant="action">
+                <Link href={`/mediaplans/create?mba=${encodeURIComponent(shell.mba)}`}>Start the plan</Link>
+              </Button>
+            </div>
           )
         }
       />
-      {/* Phase C: the seven-step strip goes here. */}
+      {/* Remounts when the Teams link changes, so Set up reads again. */}
+      <CampaignPathStrip key={link === undefined ? "loading" : (link?.status ?? (link ? "ready" : "none"))} mbaNumber={shell.mba} />
+      {cancelMsg ? <p className="text-sm text-destructive" role="alert">{cancelMsg}</p> : null}
       {briefFailed ? <p className="text-sm text-destructive">These brief files did not upload: {briefFailed}. Add them in Teams once it is set up.</p> : null}
       {warn ? <p className="text-sm text-tone-attention-fg">{warn}</p> : null}
 

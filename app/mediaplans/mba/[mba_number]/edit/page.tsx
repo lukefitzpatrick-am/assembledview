@@ -41,6 +41,7 @@ import { editCampaignLede, publishedVersionNumberForEditLede } from "@/component
 import { PlanPresenceBanner } from "@/components/mediaplans/PlanPresenceBanner"
 import { FollowCampaignButton } from "@/components/mediaplans/FollowCampaignButton"
 import { CampaignM365Links } from "@/components/m365/CampaignM365Links"
+import { CampaignPathStrip } from "@/components/campaignPath/CampaignPathStrip"
 import { PlanWizardShell } from "@/components/mediaplans/PlanWizardShell"
 import { PlanWizardSaveMessages } from "@/components/mediaplans/PlanWizardSaveMessages"
 import { BilledMonthsChoiceHost } from "@/components/mediaplans/BilledMonthsChoiceDialog"
@@ -8984,6 +8985,10 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
             }
           />
             {wizardDraftStrip}
+            {mbaNumber ? (
+              // Remounts after a save or a status change, so the steps read again.
+              <CampaignPathStrip key={`${latestVersionNumber}-${String(mediaPlan?.campaign_status ?? "")}`} mbaNumber={String(mbaNumber)} />
+            ) : null}
           </>
         }
         steps={PLAN_CAMPAIGN_STEPS.map((step) => ({

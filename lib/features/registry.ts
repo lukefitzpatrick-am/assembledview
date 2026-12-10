@@ -675,6 +675,19 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "campaign_path_strip",
+    requiresMarker: "0151_campaign_step_marks",
+    label: "Campaign path: the seven-step strip",
+    description:
+      "Campaign path phase C (Luke decided Q290-334, 10 Dec 2026). On: the campaign page and the plan edit page show Brief, Set up, Plan, Build, Review, Live, Report beside the status, with the step the campaign is on. Staff tick Brief confirmed, Response presented, Peer reviewed (optional, per version, no warning) and Close campaign (after the end date; Report shows the PCA due 4 to 6 weeks after the end). Untick archives the tick. The strip never changes the status. Campaigns made before Create campaign show steps 1 to 3 as Before AV. Needs migration 0151. Off: no strip and GET/POST /api/mediaplans/mba/<mba>/path are 404.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "campaign_shell_ava_prefill",
     requiresMarker: "0150_campaign_setups",
     label: "Create campaign: AVA fills fields from the brief",
