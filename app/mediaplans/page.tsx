@@ -60,6 +60,8 @@ import {
   type AuFyFilterValue,
 } from "@/lib/dates/auFinancialYear"
 import { useAuthContext } from "@/contexts/AuthContext"
+import { clientFeatureOn } from "@/lib/features/client"
+import { createCampaignHref, shellListRows, shellPageHref, type ShellApiRow } from "@/lib/campaignSetup/listRows"
 import { normalizeClientFilterValue } from "@/lib/dashboard/homeDashboardFilters"
 import {
   findPinnedClientsView,
@@ -116,9 +118,12 @@ interface MediaPlan {
   fixed_fee?: boolean;
   /** Date-derived hint only — never replaces campaign_status. */
   scheduleEnded?: boolean;
+  /** Phase A: made by Create campaign, no plan version yet. */
+  is_shell?: boolean;
 }
 
 function campaignEditHref(plan: MediaPlan): string {
+  if (plan.is_shell) return shellPageHref(plan.mba_number)
   return `/mediaplans/mba/${encodeURIComponent(plan.mba_number)}/edit?version=${plan.version_number}`
 }
 
@@ -301,7 +306,16 @@ function MediaPlansPageInner() {
           return normalizedPlan
         })
 
-        setMediaPlans(processedPlans as MediaPlan[])
+        // Phase A: campaigns made by Create campaign with no plan yet (status Planned, "No plan yet").
+        let shellRows: MediaPlan[] = []
+        if (clientFeatureOn("campaign_shell_create")) {
+          const shellRes = await fetch("/api/campaigns/setup").catch(() => null)
+          const shellBody = shellRes?.ok ? ((await shellRes.json().catch(() => null)) as { shells?: ShellApiRow[] } | null) : null
+          const have = new Set(processedPlans.map((p) => String(p.mba_number ?? "").toLowerCase()))
+          shellRows = shellListRows(shellBody?.shells ?? [], have).map((r) => ({ ...r, scheduleEnded: isScheduleEnded(r.campaign_end_date) })) as unknown as MediaPlan[]
+        }
+
+        setMediaPlans([...(processedPlans as MediaPlan[]), ...shellRows])
         setError(null)
       } catch (err) {
         console.error("Error fetching media plans:", err)
@@ -498,6 +512,7 @@ function MediaPlansPageInner() {
         header: "Version",
         align: "right",
         accessor: (plan) => plan.version_number,
+        cell: (plan) => (plan.is_shell ? <span className="text-muted-foreground">No plan yet</span> : plan.version_number),
       },
       {
         id: "actions",
@@ -505,11 +520,16 @@ function MediaPlansPageInner() {
         accessor: () => "",
         sortable: false,
         csv: false,
-        cell: (plan) => (
-          <CampaignListActions
-            plan={{ ...plan, campaign_name: plan.mp_campaignname || plan.campaign_name || "" }}
-          />
-        ),
+        cell: (plan) =>
+          plan.is_shell ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href={shellPageHref(plan.mba_number)}>Open</Link>
+            </Button>
+          ) : (
+            <CampaignListActions
+              plan={{ ...plan, campaign_name: plan.mp_campaignname || plan.campaign_name || "" }}
+            />
+          ),
       },
     ] satisfies DataTableColumn<MediaPlan>[]).filter((column) => followed !== null || column.id !== "follow"),
     [followed, setFollowing],
@@ -661,7 +681,7 @@ function MediaPlansPageInner() {
         punctuate={false}
         actions={
           <Button asChild className="h-9 whitespace-nowrap">
-            <Link href="/mediaplans/create">
+            <Link href={createCampaignHref(clientFeatureOn("campaign_shell_create"))}>
               <PlusCircle className="mr-2 h-4 w-4" />
               Create campaign
             </Link>
@@ -805,7 +825,7 @@ function MediaPlansPageInner() {
             emptyMessage="Create a media plan to get started."
             emptyAction={
               <Button asChild>
-                <Link href="/mediaplans/create">
+                <Link href={createCampaignHref(clientFeatureOn("campaign_shell_create"))}>
                   <PlusCircle className="mr-2 h-4 w-4" />
                   Create campaign
                 </Link>

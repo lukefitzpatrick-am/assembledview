@@ -14,6 +14,8 @@ import { MyCampaignsToggle } from "@/components/pacing/lines/MyCampaignsToggle"
 import { useMyCampaigns } from "@/components/pacing/lines/useMyCampaigns"
 import { Button } from "@/components/ui/button"
 import { useAuthContext } from "@/contexts/AuthContext"
+import { createCampaignHref, homeShellCampaigns, type ShellApiRow } from "@/lib/campaignSetup/listRows"
+import { clientFeatureOn } from "@/lib/features/client"
 import type { MyMeeting } from "@/lib/ava/inbox/graphRead"
 import type { MyListBuckets, MyListItem } from "@/lib/ava/inbox/myList"
 import type { MyList } from "@/lib/ava/inbox/myListRead"
@@ -53,6 +55,10 @@ type PacingState = Load<{ data: PacingLinesResponse } | "building">
 function useJson<T>(url: string): Load<T | null> {
   const [state, setState] = useState<Load<T | null>>("loading")
   useEffect(() => {
+    if (!url) {
+      setState(null)
+      return
+    }
     const stop = new AbortController()
     fetch(url, { credentials: "include", signal: stop.signal })
       .then(async (r) => setState(r.status === 204 || r.status === 404 ? null : r.ok ? ((await r.json()) as T) : "error"))
@@ -87,6 +93,8 @@ export function AdminHome() {
   const meetingsRaw = useJson<MeetingsResponse>("/api/ava/my-list/meetings")
   const plansRaw = useJson<HomePlanRow[]>("/api/media_plans")
   const months = useJson<{ data?: unknown }>("/api/dashboard/global-monthly-client-spend")
+  const shellsOn = clientFeatureOn("campaign_shell_create")
+  const shellsRaw = useJson<{ shells?: ShellApiRow[] }>(shellsOn ? "/api/campaigns/setup" : "")
   const priorities = useJson<unknown>("/api/ava/my-priorities")
   const linesRaw = useJson<PacingLinesResponse>("/api/pacing/lines?stored=1")
   const pacingState: PacingState = useMemo(
@@ -110,6 +118,13 @@ export function AdminHome() {
     [meetingsRaw, today],
   )
   const plans = plansRaw !== "loading" && plansRaw !== "error" && Array.isArray(plansRaw) ? plansRaw : null
+  const shellItems = useMemo(
+    () =>
+      shellsRaw !== "loading" && shellsRaw !== "error" && shellsRaw && mineReady
+        ? homeShellCampaigns(shellsRaw.shells ?? [], Date.now(), mine.shows)
+        : null,
+    [shellsRaw, mine, mineReady],
+  )
   const campaigns = useMemo(() => (plans && mineReady ? homeCampaignLists(plans, today, mine.shows) : null), [plans, today, mine, mineReady])
   // Mine: the clients of your campaigns (the chart is by client, not by campaign).
   const myClients = useMemo(
@@ -178,8 +193,8 @@ export function AdminHome() {
             <Button type="button" variant="outline" className="h-9" onClick={() => openAvaChat({ message: "What should I do today?" })}>
               Ask Ava
             </Button>
-            <Button type="button" className="h-9 whitespace-nowrap" onClick={() => router.push("/mediaplans/create")}>
-              Create Media Plan
+            <Button type="button" className="h-9 whitespace-nowrap" onClick={() => router.push(createCampaignHref(shellsOn))}>
+              {shellsOn ? "Create campaign" : "Create Media Plan"}
             </Button>
           </div>
         }
@@ -284,6 +299,19 @@ export function AdminHome() {
           This financial year, July first, from published plans. Ex GST.{mine.on ? " Whole client spend for each client with a campaign you follow or own." : ""}
         </p>
       </section>
+
+      {shellsOn && shellItems && shellItems.length > 0 ? (
+        <CampaignCard
+          title="New campaigns, no plan yet"
+          state={mineReady ? (shellsRaw === "error" ? "error" : []) : "loading"}
+          items={shellItems}
+          when={(c) => {
+            const due = shellItems.find((x) => x.mba === c.mba)?.responseDue
+            return due ? `response due ${formatHomeStartDay(due)}` : ""
+          }}
+          empty="No new campaigns waiting for a plan."
+        />
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <CampaignCard title="Live campaigns" state={mineReady ? plansRaw : "loading"} items={campaigns?.live ?? null} when={(c) => `ends ${formatHomeStartDay(c.end)}`} empty="No live campaigns." />

@@ -22,6 +22,8 @@ function deps(over: Partial<GraphWriter> = {}, channels: { id: string; displayNa
       if (email.startsWith("bad")) throw new Error("not found")
       made.push(`member:${email}`)
     },
+    listChildFolderNames: async () => [],
+    uploadNewFile: async (_s, _p, name) => ({ name, webUrl: "" }),
     ...over,
   }
   const d: ProvisionDeps = {

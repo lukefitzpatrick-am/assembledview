@@ -8,7 +8,7 @@
  * (no PATCH, no DELETE). A folder that already exists is reused, never replaced.
  */
 import { MS_GRAPH_BASE_URL } from "@/lib/config/endpoints"
-import type { GraphTransport } from "@/lib/m365/graphTransport"
+import type { GraphTransport, GraphTransportResponse } from "@/lib/m365/graphTransport"
 import { graphErrorText, GraphReadError } from "@/lib/m365/links/graph"
 
 export type MadeChannel = { id: string; webUrl: string | null }
@@ -21,25 +21,65 @@ export type GraphWriter = {
   ensureFolder(siteId: string, parentId: string, name: string): Promise<MadeFolder & { made: boolean }>
   /** Adds a staff member to the Team (member role). True when added or already there. */
   addMember(teamId: string, email: string): Promise<void>
+  /** Names of the folders directly inside a folder (phase B: missing folders). */
+  listChildFolderNames(siteId: string, parentId: string): Promise<string[]>
+  /**
+   * Uploads a new file into a folder. Never overwrites: if the name is taken it
+   * becomes "name (2).ext", "name (3).ext" and so on. Returns the name used.
+   */
+  uploadNewFile(siteId: string, parentId: string, name: string, bytes: Uint8Array): Promise<{ name: string; webUrl: string }>
+}
+
+/** Graph's simple upload limit; bigger files go through an upload session. */
+export const SIMPLE_UPLOAD_MAX = 4 * 1024 * 1024
+/** Upload session chunk: a multiple of 320 KiB, as Graph asks. */
+export const UPLOAD_CHUNK = 320 * 1024 * 12
+
+/** "brief.pdf" -> "brief (2).pdf" for n = 2. Pure. */
+export function numberedName(name: string, n: number): string {
+  if (n <= 1) return name
+  const dot = name.lastIndexOf(".")
+  return dot > 0 ? `${name.slice(0, dot)} (${n})${name.slice(dot)}` : `${name} (${n})`
 }
 
 type DriveItem = { id: string; name: string; webUrl: string; parentReference?: { driveId?: string } }
+
+/** Sends file bytes (the shared GraphTransport carries text only). */
+export type BytesTransport = (req: { method: string; url: string; headers: Record<string, string>; body: Uint8Array }) => Promise<GraphTransportResponse>
+
+export const fetchBytesTransport: BytesTransport = async (req) => {
+  const res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body as unknown as BodyInit })
+  const headers: Record<string, string> = {}
+  res.headers.forEach((v, k) => {
+    headers[k.toLowerCase()] = v
+  })
+  return { status: res.status, headers, bodyText: await res.text() }
+}
 
 export function createGraphWriter(input: {
   transport: GraphTransport
   token: () => Promise<string>
   sharepointHost: string
   baseUrl?: string
+  bytesTransport?: BytesTransport
 }): GraphWriter {
   const base = input.baseUrl ?? MS_GRAPH_BASE_URL
 
-  async function call(method: "GET" | "POST", path: string, what: string, body?: unknown, ok: number[] = []): Promise<{ status: number; json: unknown }> {
-    const res = await input.transport({
-      method,
-      url: `${base}${path}`,
-      headers: { Authorization: `Bearer ${await input.token()}`, ...(body ? { "Content-Type": "application/json" } : {}) },
-      body: body ? JSON.stringify(body) : null,
-    })
+  async function call(
+    method: "GET" | "POST" | "PUT",
+    path: string,
+    what: string,
+    body?: unknown,
+    ok: number[] = [],
+    raw?: { bytes: Uint8Array; url?: string; headers?: Record<string, string> },
+  ): Promise<{ status: number; json: unknown }> {
+    // An upload session URL is pre-authorised by Graph: it never gets the token.
+    const headers: Record<string, string> = raw?.url ? { ...(raw.headers ?? {}) } : { Authorization: `Bearer ${await input.token()}`, ...(raw?.headers ?? {}) }
+    if (body && !raw) headers["Content-Type"] = "application/json"
+    const url = raw?.url ?? `${base}${path}`
+    const res = raw
+      ? await (input.bytesTransport ?? fetchBytesTransport)({ method, url, headers, body: raw.bytes })
+      : await input.transport({ method, url, headers, body: body ? JSON.stringify(body) : null })
     if (res.status === 429) throw new GraphReadError(429, `Microsoft is busy. Try again in ${res.headers["retry-after"] ?? "a minute"} seconds.`)
     if ((res.status < 200 || res.status >= 300) && !ok.includes(res.status)) throw new GraphReadError(res.status, graphErrorText(res.status, res.bodyText, what))
     let json: unknown = null
@@ -98,6 +138,52 @@ export function createGraphWriter(input: {
         },
         [409],
       )
+    },
+    async listChildFolderNames(siteId, parentId) {
+      const names: string[] = []
+      let path: string | null = `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(parentId)}/children?$select=name,folder`
+      for (let page = 0; path && page < 20; page++) {
+        const { json } = await call("GET", path, "the campaign folder's contents")
+        const j = json as { value?: { name?: string; folder?: unknown }[]; "@odata.nextLink"?: string }
+        for (const v of j?.value ?? []) if (v?.name && v.folder) names.push(v.name)
+        const next = j?.["@odata.nextLink"]
+        path = next && next.startsWith(base) ? next.slice(base.length) : null
+      }
+      return names
+    },
+    async uploadNewFile(siteId, parentId, name, bytes) {
+      const item = `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(parentId)}`
+      let free = name
+      for (let n = 1; ; n++) {
+        if (n > 50) throw new GraphReadError(409, `Too many files called "${name}" in the folder.`)
+        free = numberedName(name, n)
+        const probe = await call("GET", `${item}:/${encodeURIComponent(free)}?$select=id`, `the file "${free}"`, undefined, [404])
+        if (probe.status === 404) break
+      }
+      const target = `${item}:/${encodeURIComponent(free)}:`
+      if (bytes.byteLength <= SIMPLE_UPLOAD_MAX) {
+        const { json } = await call("PUT", `${target}/content?@microsoft.graph.conflictBehavior=fail`, `uploading "${free}"`, undefined, [], {
+          bytes,
+          headers: { "Content-Type": "application/octet-stream" },
+        })
+        return { name: free, webUrl: (json as { webUrl?: string })?.webUrl ?? "" }
+      }
+      const session = await call("POST", `${target}/createUploadSession`, `starting the upload of "${free}"`, {
+        item: { "@microsoft.graph.conflictBehavior": "fail" },
+      })
+      const uploadUrl = (session.json as { uploadUrl?: string })?.uploadUrl
+      if (!uploadUrl || !/^https:\/\/[^/]+\.sharepoint\.com\//.test(uploadUrl)) throw new GraphReadError(502, "Microsoft gave no upload address.")
+      let last: unknown = null
+      for (let from = 0; from < bytes.byteLength; from += UPLOAD_CHUNK) {
+        const to = Math.min(from + UPLOAD_CHUNK, bytes.byteLength)
+        const r = await call("PUT", "", `uploading "${free}"`, undefined, [], {
+          bytes: bytes.subarray(from, to),
+          url: uploadUrl,
+          headers: { "Content-Range": `bytes ${from}-${to - 1}/${bytes.byteLength}`, "Content-Type": "application/octet-stream" },
+        })
+        last = r.json
+      }
+      return { name: free, webUrl: (last as { webUrl?: string })?.webUrl ?? "" }
     },
   }
 }

@@ -30,6 +30,23 @@ export function missingWriteEnv(): string[] {
   return CERT_ENV.filter((n) => !process.env[n]?.trim())
 }
 
+/** Graph reader and writer on the provisioning certificate. Call only after missingWriteEnv() is empty. */
+export function provisioningClients() {
+  const transport = createFetchGraphTransport()
+  const token = createCertGraphToken({
+    credentials: {
+      tenantId: process.env.M365_TENANT_ID!.trim(),
+      clientId: process.env.M365_PROVISIONING_CLIENT_ID!.trim(),
+      pemBase64: process.env.M365_PROVISIONING_CERT_PEM_BASE64!.trim(),
+    },
+    transport,
+  })
+  return {
+    reader: createGraphReader({ transport, token, sharepointHost: SHAREPOINT_HOST }),
+    writer: createGraphWriter({ transport, token, sharepointHost: SHAREPOINT_HOST }),
+  }
+}
+
 export type CreateOutcome =
   | { ok: true; result: ProvisionResult }
   | { ok: false; status: number; error: string }
@@ -67,17 +84,7 @@ export async function createCampaignInTeams(mbaInput: string, people: string[], 
   if (existing && existing.status === "ready") return { ok: false, status: 409, error: "This campaign is already linked." }
   if (existing && existing.linkedBy !== "created") return { ok: false, status: 409, error: "This campaign already has a link. Unlink it first." }
 
-  const transport = createFetchGraphTransport()
-  const token = createCertGraphToken({
-    credentials: {
-      tenantId: process.env.M365_TENANT_ID!.trim(),
-      clientId: process.env.M365_PROVISIONING_CLIENT_ID!.trim(),
-      pemBase64: process.env.M365_PROVISIONING_CERT_PEM_BASE64!.trim(),
-    },
-    transport,
-  })
-  const reader = createGraphReader({ transport, token, sharepointHost: SHAREPOINT_HOST })
-  const writer = createGraphWriter({ transport, token, sharepointHost: SHAREPOINT_HOST })
+  const { reader, writer } = provisioningClients()
 
   let rowId = existing?.id ?? null
   const log = async (action: string, outcome: "success" | "failure" | "skipped", error?: string) => {

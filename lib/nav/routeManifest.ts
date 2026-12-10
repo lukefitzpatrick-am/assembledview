@@ -372,6 +372,17 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     group: "core",
   },
   {
+    path: "/mediaplans/new",
+    label: "Create campaign (new)",
+    title: "Create campaign",
+    icon: "PlusCircle",
+    inPalette: false,
+    inSidebar: false,
+    inBottomNav: false,
+    roles: ["admin"],
+    searchTerms: "new campaign brief create shell",
+  },
+  {
     path: "/mediaplans/create",
     label: "Create Campaign",
     title: "Create Campaign",
@@ -563,6 +574,14 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   },
 
   // ── Campaign detail surfaces ───────────────────────────────────────
+  {
+    path: "/mediaplans/mba/[mba_number]",
+    label: "Campaign",
+    title: "Campaign",
+    inPalette: false,
+    roles: ["admin"],
+    group: "campaigns",
+  },
   {
     path: "/mediaplans/mba/[mba_number]/edit",
     label: "Edit Campaign",

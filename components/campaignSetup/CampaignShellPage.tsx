@@ -1,0 +1,311 @@
+"use client"
+
+/**
+ * The campaign page for a campaign made by Create campaign (phase A), before
+ * it has a plan: header, Teams card, team, brief files, first tasks, response
+ * date and Start the plan. A campaign with a plan version opens its edit page
+ * as before. Staff only.
+ *
+ * Teams: with ?setup=1 straight after Create, the page runs Set up in Teams
+ * once (phase 1, unchanged) for the account lead and team. Otherwise, or if it
+ * stopped part way, it offers Set up in Teams / Finish Teams set-up. Once the
+ * campaign's folder is linked, any brief files still held are filed in 01. Brief.
+ */
+import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
+import { useCallback, useEffect, useRef, useState } from "react"
+
+import { CampaignM365Links } from "@/components/m365/CampaignM365Links"
+import { M365OpenLinks } from "@/components/m365/M365OpenLinks"
+import { PageHeader } from "@/components/layout/PageHeader"
+import { PageShell } from "@/components/layout/PageShell"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import type { CampaignBriefFile } from "@/db/schema/campaignSetups"
+import { codexGet } from "@/lib/codex/readFetch"
+import { clientFeatureOn } from "@/lib/features/client"
+import { formatAUD } from "@/lib/format/money"
+
+type Shell = {
+  mba: string
+  clientName: string
+  campaignName: string
+  status: string
+  start: string | null
+  end: string | null
+  budgetCents: number | null
+  accountLead: string
+  team: string[]
+  responseDue: string
+  approvalDue: string | null
+  teamsSkippedReason: string | null
+  briefFiles: CampaignBriefFile[]
+  hasVersion: boolean
+}
+type LinkRow = { webUrl: string; channelWebUrl: string | null; status?: string; lastError?: string | null; name?: string }
+type Task = { id: number; title: string; due_date: string | null; status: string }
+
+const CARD = "space-y-3 rounded-card border border-border bg-card p-4"
+
+export function CampaignShellPage({ mba }: { mba: string }) {
+  const router = useRouter()
+  const params = useSearchParams()
+  const [shell, setShell] = useState<Shell | null | undefined>(undefined)
+  const [link, setLink] = useState<LinkRow | null | undefined>(undefined)
+  const [tasks, setTasks] = useState<Task[] | null>(null)
+  const [teamsMsg, setTeamsMsg] = useState<string | null>(null)
+  const [clash, setClash] = useState(false)
+  const [running, setRunning] = useState(false)
+  const [fileMsg, setFileMsg] = useState<string | null>(null)
+  const [dates, setDates] = useState<{ start: string; end: string } | null>(null)
+  const [dateMsg, setDateMsg] = useState<string | null>(null)
+  const autoRan = useRef(false)
+  const filing = useRef(false)
+
+  const loadShell = useCallback(async () => {
+    const res = await fetch(`/api/campaigns/setup?mba=${encodeURIComponent(mba)}`).catch(() => null)
+    if (res?.status === 404) {
+      // Not made by Create campaign (or the switch is off): the edit page is the campaign page.
+      router.replace(`/mediaplans/mba/${encodeURIComponent(mba)}/edit`)
+      return null
+    }
+    const b = res?.ok ? ((await res.json().catch(() => null)) as { shell?: Shell } | null) : null
+    const s = b?.shell ?? null
+    if (s?.hasVersion) {
+      router.replace(`/mediaplans/mba/${encodeURIComponent(mba)}/edit`)
+      return null
+    }
+    setShell(s)
+    return s
+  }, [mba, router])
+
+  const loadLink = useCallback(async () => {
+    const res = await fetch(`/api/admin/m365-links?mba=${encodeURIComponent(mba)}`).catch(() => null)
+    const b = res?.ok ? ((await res.json().catch(() => null)) as { link?: LinkRow | null } | null) : null
+    const l = res?.ok ? (b?.link ?? null) : null
+    setLink(l)
+    return l
+  }, [mba])
+
+  const fileBriefs = useCallback(async () => {
+    if (filing.current) return
+    filing.current = true
+    setFileMsg("Filing the brief in 01. Brief…")
+    const res = await fetch("/api/campaigns/setup/briefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mba, file: true }) }).catch(() => null)
+    const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; filed?: number; failed?: number }
+    filing.current = false
+    setFileMsg(!res?.ok ? (b.error ?? "The brief could not be filed.") : b.failed ? `${b.failed} brief file(s) could not be filed; see below.` : null)
+    await loadShell()
+  }, [mba, loadShell])
+
+  const runTeams = useCallback(
+    async (s: Shell) => {
+      setRunning(true)
+      setClash(false)
+      setTeamsMsg("Setting up in Teams: the channel, the folders and the team. This takes up to a minute.")
+      const people = [...new Set([s.accountLead, ...s.team])]
+      const res = await fetch("/api/admin/m365-links/campaign", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mba, people }) }).catch(() => null)
+      const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; madeFolders?: number; reusedFolders?: number; peopleFailed?: { email: string }[] }
+      setRunning(false)
+      if (!res?.ok) {
+        setClash(res?.status === 409 && /already in this client's Team/.test(b.error ?? ""))
+        setTeamsMsg(b.error ?? "Teams set-up stopped. Use Finish Teams set-up to carry on.")
+      } else {
+        const failed = b.peopleFailed ?? []
+        setTeamsMsg(
+          `Teams is ready: channel and ${(b.madeFolders ?? 0) + (b.reusedFolders ?? 0)} folders.` +
+            (failed.length ? ` Not added to the Team: ${failed.map((f) => f.email).join(", ")}. Add them in Teams.` : ""),
+        )
+      }
+      const l = await loadLink()
+      if (l?.status === "ready" && s.briefFiles.some((f) => !f.filedAt)) await fileBriefs()
+    },
+    [mba, loadLink, fileBriefs],
+  )
+
+  useEffect(() => {
+    void (async () => {
+      const s = await loadShell()
+      if (!s) return
+      const l = await loadLink()
+      if (l && (l.status ?? "ready") === "ready") {
+        if (s.briefFiles.some((f) => !f.filedAt && !f.filedError)) await fileBriefs()
+      } else if (params.get("setup") === "1" && !s.teamsSkippedReason && !autoRan.current && clientFeatureOn("m365_campaign_create")) {
+        autoRan.current = true
+        // Drop ?setup=1 so a reload doesn't press it again.
+        router.replace(`/mediaplans/mba/${encodeURIComponent(mba)}`)
+        await runTeams(s)
+      }
+    })()
+    codexGet(`tasks?mba_number=${encodeURIComponent(mba)}&per_page=8&sort=due_asc`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { items?: Task[] } | null) => setTasks(b?.items ?? null))
+      .catch(() => setTasks(null))
+    // Run once per page load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mba])
+
+  async function saveDates() {
+    if (!dates) return
+    const res = await fetch("/api/campaigns/setup", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mba, ...dates }) }).catch(() => null)
+    const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string }
+    setDateMsg(res?.ok ? "Dates saved. Task dates were not moved." : (b.error ?? "The dates could not be saved."))
+    if (res?.ok) {
+      setDates(null)
+      await loadShell()
+    }
+  }
+
+  if (shell === undefined) return <PageShell><p className="text-sm text-muted-foreground">Loading the campaign.</p></PageShell>
+  if (shell === null) return <PageShell><p className="text-sm text-muted-foreground">This campaign could not be loaded.</p></PageShell>
+
+  const linked = link && (link.status ?? "ready") === "ready"
+  const briefFailed = params.get("briefFailed")
+  const warn = params.get("warn")
+  const cancelled = shell.status === "cancelled"
+
+  return (
+    <PageShell>
+      <PageHeader
+        title={shell.campaignName}
+        lede={`${shell.clientName} · ${shell.mba} · ${cancelled ? "Cancelled" : "Planned"} · No plan yet`}
+        actions={
+          cancelled ? null : (
+            <Button asChild variant="action">
+              <Link href={`/mediaplans/create?mba=${encodeURIComponent(shell.mba)}`}>Start the plan</Link>
+            </Button>
+          )
+        }
+      />
+      {/* Phase C: the seven-step strip goes here. */}
+      {briefFailed ? <p className="text-sm text-destructive">These brief files did not upload: {briefFailed}. Add them in Teams once it is set up.</p> : null}
+      {warn ? <p className="text-sm text-tone-attention-fg">{warn}</p> : null}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className={CARD} aria-labelledby="teams-h">
+          <h2 id="teams-h" className="text-base font-medium text-foreground">Teams</h2>
+          {link === undefined ? (
+            <p className="text-sm text-muted-foreground">Checking Teams.</p>
+          ) : linked ? (
+            <M365OpenLinks link={link} folderLabel="Open folder" />
+          ) : (
+            <>
+              {shell.teamsSkippedReason ? <p className="text-sm text-muted-foreground">Not set up in Teams at Create: {shell.teamsSkippedReason}</p> : null}
+              {link?.status ? <p className="text-sm text-muted-foreground">Teams: not finished.{link.lastError ? ` Last time: ${link.lastError}` : ""}</p> : null}
+              {clash ? (
+                <p className="text-sm">
+                  Link that channel to this campaign on <Link className="underline underline-offset-4" href="/admin/m365-reconciliation">Admin &gt; M365 reconciliation</Link>.
+                </p>
+              ) : null}
+              {clientFeatureOn("m365_campaign_create") ? (
+                running ? null : link?.status || !shell.teamsSkippedReason ? (
+                  <Button size="sm" variant="outline" onClick={() => void runTeams(shell)}>
+                    {link?.status ? "Finish Teams set-up" : "Set up in Teams"}
+                  </Button>
+                ) : (
+                  <CampaignM365Links mbaNumber={shell.mba} />
+                )
+              ) : null}
+            </>
+          )}
+          {teamsMsg ? <p className="text-sm text-muted-foreground" role="status">{teamsMsg}</p> : null}
+        </section>
+
+        <section className={CARD} aria-labelledby="facts-h">
+          <h2 id="facts-h" className="text-base font-medium text-foreground">Campaign</h2>
+          <dl className="grid grid-cols-[10rem_1fr] gap-y-1 text-sm">
+            <dt className="text-muted-foreground">Dates</dt>
+            <dd>
+              {dates ? (
+                <span className="flex flex-wrap items-center gap-2">
+                  <Input type="date" className="h-8 w-40" value={dates.start} onChange={(e) => setDates({ ...dates, start: e.target.value })} />
+                  <Input type="date" className="h-8 w-40" value={dates.end} onChange={(e) => setDates({ ...dates, end: e.target.value })} />
+                  <Button size="sm" onClick={saveDates}>Save</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setDates(null)}>Cancel</Button>
+                </span>
+              ) : (
+                <>
+                  {shell.start ?? "?"} to {shell.end ?? "?"}{" "}
+                  {cancelled ? null : (
+                    <Button size="sm" variant="ghost" onClick={() => setDates({ start: shell.start ?? "", end: shell.end ?? "" })}>
+                      Change
+                    </Button>
+                  )}
+                </>
+              )}
+            </dd>
+            <dt className="text-muted-foreground">Response due</dt>
+            <dd>{shell.responseDue}</dd>
+            <dt className="text-muted-foreground">Client approval by</dt>
+            <dd>{shell.approvalDue ?? "Not set"}</dd>
+            <dt className="text-muted-foreground">Budget ex GST</dt>
+            <dd>{shell.budgetCents == null ? "Not set" : formatAUD(shell.budgetCents / 100)}</dd>
+          </dl>
+          {dateMsg ? <p className="text-sm text-muted-foreground">{dateMsg}</p> : null}
+        </section>
+
+        <section className={CARD} aria-labelledby="people-h">
+          <h2 id="people-h" className="text-base font-medium text-foreground">Team</h2>
+          <ul className="text-sm">
+            <li>{shell.accountLead} (account lead)</li>
+            {shell.team.filter((t) => t !== shell.accountLead).map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={CARD} aria-labelledby="brief-h">
+          <h2 id="brief-h" className="text-base font-medium text-foreground">Brief</h2>
+          {shell.briefFiles.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No brief files were added at Create.</p>
+          ) : (
+            <ul className="space-y-1 text-sm">
+              {shell.briefFiles.map((f) => (
+                <li key={f.pathname}>
+                  {f.filedAt ? (
+                    f.filedWebUrl ? (
+                      <a className="underline underline-offset-4" href={f.filedWebUrl} target="_blank" rel="noreferrer">
+                        {f.filedName ?? f.name}
+                      </a>
+                    ) : (
+                      f.filedName ?? f.name
+                    )
+                  ) : (
+                    f.name
+                  )}{" "}
+                  <span className="text-muted-foreground">
+                    {f.filedAt ? "filed in 01. Brief" : f.filedError ? `not filed: ${f.filedError}` : "held in AV until Teams is set up"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {linked && shell.briefFiles.some((f) => !f.filedAt) ? (
+            <Button size="sm" variant="outline" onClick={() => void fileBriefs()}>
+              File the brief now
+            </Button>
+          ) : null}
+          {fileMsg ? <p className="text-sm text-muted-foreground" role="status">{fileMsg}</p> : null}
+        </section>
+
+        <section className={`${CARD} lg:col-span-2`} aria-labelledby="tasks-h">
+          <h2 id="tasks-h" className="text-base font-medium text-foreground">First tasks</h2>
+          {tasks === null ? (
+            <p className="text-sm text-muted-foreground">Tasks are on the <Link className="underline underline-offset-4" href="/tasks">Tasks</Link> page.</p>
+          ) : tasks.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No tasks yet.</p>
+          ) : (
+            <ul className="text-sm">
+              {tasks.map((t) => (
+                <li key={t.id} className="flex justify-between gap-3">
+                  <span>{t.title}</span>
+                  <span className="num text-muted-foreground">{t.due_date ?? ""}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </PageShell>
+  )
+}

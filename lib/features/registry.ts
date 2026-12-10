@@ -662,6 +662,19 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "campaign_shell_create",
+    requiresMarker: "0150_campaign_setups",
+    label: "Create campaign: make the campaign before its plan",
+    description:
+      "Campaign path phase A (Luke decided Q290-329, 10 Dec 2026). On: + Create in the top bar, Create campaign on the Campaigns list and home open the Create campaign screen. Create reserves the MBA, saves the campaign as Planned with no plan yet (a shell, campaign_setups), makes the account lead and team followers, makes the campaign tasks, holds the brief files, then the campaign page sets it up in Teams (needs m365_campaign_create too) and files the brief in 01. Brief. Start the plan opens the plan form on that MBA. Shells show on the Campaigns list and home. Needs migration 0150. Off: nothing changes; the old Create opens the plan form as today and POST /api/campaigns/setup is 404.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "m365_campaign_create",
     requiresMarker: "0149_m365_links_status",
     label: "Microsoft 365: set up a campaign in Teams",

@@ -107,6 +107,12 @@ export const CODEX_SERVER_WRITERS = [
     why: "a task AVA proposed, created only after the person confirms it (Luke, 30 Nov: R4 and the C-200 exception)",
   },
   {
+    file: "lib/campaignSetup/seedShellTasks.ts",
+    may: { "lib/codex/seedTasks.ts": ["CAMPAIGN_PROFILE", "seedTasksForCampaign"] },
+    callers: { "lib/campaignSetup/store.server.ts": ["seedShellTasks"] },
+    why: "Create campaign makes the campaign tasks from the Campaign profile when the person ticks it (Luke, 10 Dec: Q302)",
+  },
+  {
     file: "lib/ava/actions/mailDraft.ts",
     may: { "lib/codex/m365Token.ts": ["getGraphAccessToken"] },
     callers: { "lib/ava/actions/confirm.ts": ["saveOutlookDraft", "MailDraftResult"] },

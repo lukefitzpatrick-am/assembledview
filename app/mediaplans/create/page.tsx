@@ -69,6 +69,7 @@ import {
 } from "@/lib/clients/fetchClientsList"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { parsePrefillYmd } from "@/lib/mediaplan/createPrefill"
+import { loadShellForCreate } from "@/app/mediaplans/_form/shellMaster"
 import { PlannerCreateTargetsStrip } from "@/components/mediaplans/PlannerCreateTargetsStrip"
 import { planOutlineFill, planOutlineFillRefusal } from "@/app/mediaplans/_form/planOutlineFill"
 import type { AvaPlanOutline } from "@/lib/ava/tools/types"
@@ -2634,6 +2635,43 @@ function CreateMediaPlan() {
   useLayoutEffect(() => {
     applyPlanOutlineRef.current = applyPlanOutline
   })
+
+  // Start the plan (phase A): ?mba= for a campaign made by Create campaign. Its
+  // master is held from the start, so no MBA number is fetched and the first
+  // save writes only version 1 (_form/shellMaster.ts).
+  const shellMbaParam = (searchParams.get("mba") ?? "").trim()
+  const shellDoneRef = useRef(false)
+  useEffect(() => {
+    if (!shellMbaParam || shellDoneRef.current || !clientsReady) return
+    if (!clientFeatureOn("campaign_shell_create")) return
+    shellDoneRef.current = true
+    prefillDoneRef.current = true
+    void loadShellForCreate(shellMbaParam).then((r) => {
+      if (r.kind === "redirect") {
+        if (r.message) toast({ title: "Can't start the plan", description: r.message, variant: "destructive" })
+        router.replace(r.to)
+        return
+      }
+      if (r.kind === "error") {
+        toast({ title: "Can't start the plan", description: r.message, variant: "destructive" })
+        return
+      }
+      const { shell, values } = r
+      handleClientChange(String(shell.clientId))
+      // Held from here on: the MBA number request fired by the client change is ignored when it lands.
+      mediaPlanIdRef.current = shell.masterId
+      setMediaPlanId(shell.masterId)
+      heldMasterIdentityRef.current = { mbaNumber: shell.mba, clientName: shell.clientName, mbaIdentifier: shell.clientCode }
+      form.setValue("mba_number", shell.mba, { shouldDirty: false })
+      setMbaNumber(shell.mba)
+      form.setValue("mp_campaignname", values.name, { shouldDirty: false })
+      if (values.start) form.setValue("mp_campaigndates_start", values.start, { shouldDirty: false })
+      if (values.end) form.setValue("mp_campaigndates_end", values.end, { shouldDirty: false })
+      if (values.budgetDollars != null) form.setValue("mp_campaignbudget", values.budgetDollars, { shouldDirty: false })
+    })
+    // One-shot once the client list is in; handleClientChange is stable enough here (as the prefill below).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shellMbaParam, clientsReady])
 
   // Planning handoff: ?audienceId=&clientId=&campaignName=&start=&end= — once, while pristine only.
   useEffect(() => {

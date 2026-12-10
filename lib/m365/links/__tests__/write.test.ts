@@ -59,3 +59,55 @@ test("ensureFolder reuses a folder that is already there instead of failing or r
   assert.equal(JSON.parse(calls[0].body ?? "{}")["@microsoft.graph.conflictBehavior"], "fail")
   assert.match(calls[1].url, /items\/parent-1:\/01\.%20Brief\?/)
 })
+
+test("numberedName adds (n) before the extension", async () => {
+  const { numberedName } = await import("../write")
+  assert.equal(numberedName("brief.pdf", 1), "brief.pdf")
+  assert.equal(numberedName("brief.pdf", 2), "brief (2).pdf")
+  assert.equal(numberedName("brief", 3), "brief (3)")
+})
+
+test("uploadNewFile never overwrites: a taken name gets (2); small files go in one PUT with conflictBehavior fail", async () => {
+  const { createGraphWriter } = await import("../write")
+  const seen: string[] = []
+  const writer = createGraphWriter({
+    sharepointHost: "x.sharepoint.com",
+    token: async () => "t",
+    transport: async (req) => {
+      seen.push(`${req.method} ${req.url}`)
+      if (req.method === "GET" && req.url.includes(encodeURIComponent("brief.pdf"))) return { status: 200, headers: {}, bodyText: "{\"id\":\"1\"}" }
+      return { status: 404, headers: {}, bodyText: "{}" }
+    },
+    bytesTransport: async (req) => {
+      seen.push(`${req.method} ${req.url}`)
+      assert.equal(req.headers.Authorization, "Bearer t")
+      return { status: 201, headers: {}, bodyText: "{\"webUrl\":\"https://x/brief (2).pdf\"}" }
+    },
+  })
+  const r = await writer.uploadNewFile("s", "p", "brief.pdf", new Uint8Array([1, 2]))
+  assert.equal(r.name, "brief (2).pdf")
+  const put = seen.find((s) => s.startsWith("PUT")) ?? ""
+  assert.match(put, /brief%20\(2\)\.pdf:\/content\?@microsoft\.graph\.conflictBehavior=fail/)
+})
+
+test("big files use an upload session; the session URL gets no token", async () => {
+  const { createGraphWriter, SIMPLE_UPLOAD_MAX } = await import("../write")
+  const puts: { url: string; auth?: string; range?: string }[] = []
+  const writer = createGraphWriter({
+    sharepointHost: "x.sharepoint.com",
+    token: async () => "t",
+    transport: async (req) =>
+      req.method === "GET"
+        ? { status: 404, headers: {}, bodyText: "{}" }
+        : { status: 200, headers: {}, bodyText: "{\"uploadUrl\":\"https://x.sharepoint.com/upload/abc\"}" },
+    bytesTransport: async (req) => {
+      puts.push({ url: req.url, auth: req.headers.Authorization, range: req.headers["Content-Range"] })
+      return { status: 202, headers: {}, bodyText: "{\"webUrl\":\"https://x/big.pdf\"}" }
+    },
+  })
+  const size = SIMPLE_UPLOAD_MAX + 10
+  await writer.uploadNewFile("s", "p", "big.pdf", new Uint8Array(size))
+  assert.ok(puts.length >= 2)
+  assert.ok(puts.every((p) => p.url === "https://x.sharepoint.com/upload/abc" && p.auth === undefined))
+  assert.equal(puts.at(-1)?.range?.endsWith(`/${size}`), true)
+})

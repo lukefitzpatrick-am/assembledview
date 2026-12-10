@@ -43,6 +43,11 @@ export type SeedTasksForCampaignArgs = {
   campaignEnd: string
   profile: CampaignSeedProfile
   actor: SeedActor
+  /**
+   * Create campaign (phase A): the date the response is due to the client.
+   * When set, the pre-response rows are dated from it instead of the start.
+   */
+  responseDue?: string | null
   /** Injectable for tests — overdue uses Sydney civil today of this instant. */
   now?: Date
 }
@@ -132,6 +137,17 @@ export const CAMPAIGN_PROFILE: CampaignSeedProfile = {
   ],
 }
 
+/** Rows done before the response goes to the client; dated from responseDue when given. */
+export const PRE_RESPONSE_LABELS: ReadonlySet<string> = new Set([
+  "Confirm brief and objectives",
+  "Issue media briefs",
+  "Collate publisher responses",
+  "Internal plan review",
+  "Client plan presentation",
+])
+/** Client plan presentation's start offset: the anchor that moves to the response date. */
+const PRESENTATION_OFFSET = -7
+
 function pad2(n: number): string {
   return String(n).padStart(2, "0")
 }
@@ -174,6 +190,7 @@ export function expandSeedDueDates(args: {
   profile: CampaignSeedProfile
   campaignStart: string
   campaignEnd: string
+  responseDue?: string | null
 }): ExpandedSeedRow[] {
   const source = profileSource(args.profile.name)
   const start = args.campaignStart.trim()
@@ -193,6 +210,13 @@ export function expandSeedDueDates(args: {
           source,
         })
       }
+      continue
+    }
+    const responseDue = args.responseDue?.trim()
+    if (responseDue && relativeTo === "start" && PRE_RESPONSE_LABELS.has(row.label)) {
+      // Same spacing and order as the profile, shifted so the last one
+      // (Client plan presentation) falls on the response due date.
+      out.push({ label: row.label, dueYmd: addDaysISO(responseDue, days - PRESENTATION_OFFSET), ownerRole: row.ownerRole, source })
       continue
     }
     const anchor = relativeTo === "start" ? start : end
@@ -249,6 +273,7 @@ export async function seedTasksForCampaign(
     profile: args.profile,
     campaignStart: args.campaignStart,
     campaignEnd: args.campaignEnd,
+    responseDue: args.responseDue,
   })
 
   const created: CodexTask[] = []
