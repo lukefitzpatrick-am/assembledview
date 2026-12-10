@@ -407,6 +407,20 @@
       "when": 1796887859239,
       "tag": "0060_campaign_review_records",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796890458564,
+      "tag": "0061_campaign_optimisations",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796890466240,
+      "tag": "0062_campaign_month_end_marks",
+      "breakpoints": true
     }
   ]
 }
