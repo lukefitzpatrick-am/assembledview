@@ -19,6 +19,8 @@ export type CampaignBriefFile = {
   filedName?: string | null
   filedWebUrl?: string | null
   filedError?: string | null
+  /** Set while one run is filing this file (a lock; a stale one is taken over after 10 minutes). */
+  filingStartedAt?: string | null
 }
 
 export const campaignSetups = pgTable(

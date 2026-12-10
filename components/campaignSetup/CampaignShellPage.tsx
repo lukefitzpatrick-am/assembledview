@@ -87,16 +87,34 @@ export function CampaignShellPage({ mba }: { mba: string }) {
     return l
   }, [mba])
 
-  const fileBriefs = useCallback(async () => {
-    if (filing.current) return
-    filing.current = true
-    setFileMsg("Filing the brief in 01. Brief…")
-    const res = await fetch("/api/campaigns/setup/briefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mba, file: true }) }).catch(() => null)
-    const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; filed?: number; failed?: number }
-    filing.current = false
-    setFileMsg(!res?.ok ? (b.error ?? "The brief could not be filed.") : b.failed ? `${b.failed} brief file(s) could not be filed; see below.` : null)
-    await loadShell()
-  }, [mba, loadShell])
+  /** One file per call (each call stays inside the time limit); calls again while the server says there is more. */
+  const fileBriefs = useCallback(
+    async (retryFailed = false) => {
+      if (filing.current) return
+      filing.current = true
+      setFileMsg("Filing the brief in 01. Brief…")
+      let failed = 0
+      let error: string | null = null
+      for (let i = 0; i < 12; i++) {
+        const res = await fetch("/api/campaigns/setup/briefs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mba, file: true, retry: retryFailed && i === 0 }),
+        }).catch(() => null)
+        const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; failed?: number; more?: boolean }
+        if (!res?.ok) {
+          error = b.error ?? "The brief could not be filed."
+          break
+        }
+        failed += b.failed ?? 0
+        if (!b.more) break
+      }
+      filing.current = false
+      setFileMsg(error ?? (failed ? `${failed} brief file(s) could not be filed; see below.` : null))
+      await loadShell()
+    },
+    [mba, loadShell],
+  )
 
   const runTeams = useCallback(
     async (s: Shell) => {
@@ -162,7 +180,7 @@ export function CampaignShellPage({ mba }: { mba: string }) {
   const linked = link && (link.status ?? "ready") === "ready"
   const briefFailed = params.get("briefFailed")
   const warn = params.get("warn")
-  const cancelled = shell.status === "cancelled"
+  const cancelled = shell.status.toLowerCase() === "cancelled"
 
   return (
     <PageShell>
@@ -281,7 +299,7 @@ export function CampaignShellPage({ mba }: { mba: string }) {
             </ul>
           )}
           {linked && shell.briefFiles.some((f) => !f.filedAt) ? (
-            <Button size="sm" variant="outline" onClick={() => void fileBriefs()}>
+            <Button size="sm" variant="outline" onClick={() => void fileBriefs(true)}>
               File the brief now
             </Button>
           ) : null}

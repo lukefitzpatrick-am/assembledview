@@ -111,3 +111,36 @@ test("big files use an upload session; the session URL gets no token", async () 
   assert.ok(puts.every((p) => p.url === "https://x.sharepoint.com/upload/abc" && p.auth === undefined))
   assert.equal(puts.at(-1)?.range?.endsWith(`/${size}`), true)
 })
+
+test("a retry adopts a same-name, same-size file instead of uploading it again; never without the flag", async () => {
+  const { createGraphWriter } = await import("../write")
+  let puts = 0
+  const writer = createGraphWriter({
+    sharepointHost: "x.sharepoint.com",
+    token: async () => "t",
+    transport: async (req) =>
+      req.method === "GET" && req.url.includes(":/brief.pdf?")
+        ? { status: 200, headers: {}, bodyText: "{\"id\":\"1\",\"size\":2,\"file\":{},\"webUrl\":\"https://x/brief.pdf\"}" }
+        : { status: 404, headers: {}, bodyText: "{}" },
+    bytesTransport: async () => {
+      puts++
+      return { status: 201, headers: {}, bodyText: "{}" }
+    },
+  })
+  const adopted = await writer.uploadNewFile("s", "p", "brief.pdf", new Uint8Array([1, 2]), { adoptSameSize: true })
+  assert.deepEqual(adopted, { name: "brief.pdf", webUrl: "https://x/brief.pdf", adopted: true })
+  assert.equal(puts, 0)
+  const sizeDiffers = await writer.uploadNewFile("s", "p", "brief.pdf", new Uint8Array([1, 2, 3]), { adoptSameSize: true })
+  assert.equal(sizeDiffers.name, "brief (2).pdf")
+  const noFlag = await writer.uploadNewFile("s", "p", "brief.pdf", new Uint8Array([1, 2]))
+  assert.equal(noFlag.name, "brief (2).pdf")
+  assert.equal(puts, 2)
+})
+
+test("isSharePointUrl checks the real host", async () => {
+  const { isSharePointUrl } = await import("../write")
+  assert.equal(isSharePointUrl("https://x.sharepoint.com/upload/abc"), true)
+  assert.equal(isSharePointUrl("https://evil.com?.sharepoint.com/"), false)
+  assert.equal(isSharePointUrl("http://x.sharepoint.com/a"), false)
+  assert.equal(isSharePointUrl(undefined), false)
+})

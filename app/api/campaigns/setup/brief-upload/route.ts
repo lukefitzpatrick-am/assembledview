@@ -40,8 +40,8 @@ async function handlePOST(request: NextRequest) {
         if (problem) throw new Error(problem)
         return { maximumSizeInBytes: BRIEF_MAX_BYTES, addRandomSuffix: true, tokenPayload: JSON.stringify({ mba }) }
       },
-      // Recorded by the browser's second call; nothing to do when Blob reports back.
-      onUploadCompleted: async () => {},
+      // No onUploadCompleted: the browser's second call records the file, and a
+      // callback from Blob to this signed-in route would only be refused.
     })
     return NextResponse.json(json)
   } catch (err) {

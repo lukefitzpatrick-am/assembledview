@@ -2653,11 +2653,15 @@ function CreateMediaPlan() {
         return
       }
       if (r.kind === "error") {
+        // Never leave a plain create page open on ?mba=: a save there would make a second campaign.
         toast({ title: "Can't start the plan", description: r.message, variant: "destructive" })
+        router.replace(`/mediaplans/mba/${encodeURIComponent(shellMbaParam)}`)
         return
       }
       const { shell, values } = r
       handleClientChange(String(shell.clientId))
+      // A client missing from the picker list still saves under the shell's own client name.
+      if (!form.getValues("mp_client_name")) form.setValue("mp_client_name", shell.clientName, { shouldDirty: false })
       // Held from here on: the MBA number request fired by the client change is ignored when it lands.
       mediaPlanIdRef.current = shell.masterId
       setMediaPlanId(shell.masterId)

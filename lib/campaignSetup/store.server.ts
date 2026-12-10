@@ -299,12 +299,27 @@ export async function updateShellDates(mba: string, start: string, end: string):
   return true
 }
 
-/** Saves the brief file list (held in Blob, filed or not). */
-export async function saveBriefFiles(mba: string, files: CampaignBriefFile[]): Promise<void> {
-  await getDb()
-    .update(campaignSetups)
-    .set({ briefFiles: files })
-    .where(and(isNull(campaignSetups.archivedAt), eq(campaignSetups.mbaNumber, mba.trim().toLowerCase())))
+/**
+ * Changes a shell's brief file list under a row lock, so two tabs (or a filing
+ * run and an upload) never save over each other. `fn` gets the current list and
+ * returns the new list (or null to leave it) and a result. Null when no shell.
+ */
+export async function mutateBriefFiles<T>(
+  mba: string,
+  fn: (files: CampaignBriefFile[]) => { files: CampaignBriefFile[] | null; result: T },
+): Promise<{ result: T } | null> {
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: campaignSetups.id, briefFiles: campaignSetups.briefFiles })
+      .from(campaignSetups)
+      .where(and(isNull(campaignSetups.archivedAt), eq(campaignSetups.mbaNumber, mba.trim().toLowerCase())))
+      .limit(1)
+      .for("update")
+    if (!row) return null
+    const out = fn(Array.isArray(row.briefFiles) ? (row.briefFiles as CampaignBriefFile[]).map((f) => ({ ...f })) : [])
+    if (out.files) await tx.update(campaignSetups).set({ briefFiles: out.files }).where(eq(campaignSetups.id, row.id))
+    return { result: out.result }
+  })
 }
 
 /** People who followed this client's last three campaigns (the Create screen's "Suggested" chips; never pre-picked). */

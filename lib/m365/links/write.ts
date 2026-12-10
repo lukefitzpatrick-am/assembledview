@@ -27,7 +27,13 @@ export type GraphWriter = {
    * Uploads a new file into a folder. Never overwrites: if the name is taken it
    * becomes "name (2).ext", "name (3).ext" and so on. Returns the name used.
    */
-  uploadNewFile(siteId: string, parentId: string, name: string, bytes: Uint8Array): Promise<{ name: string; webUrl: string }>
+  uploadNewFile(
+    siteId: string,
+    parentId: string,
+    name: string,
+    bytes: Uint8Array,
+    opts?: { adoptSameSize?: boolean },
+  ): Promise<{ name: string; webUrl: string; adopted?: boolean }>
 }
 
 /** Graph's simple upload limit; bigger files go through an upload session. */
@@ -151,14 +157,17 @@ export function createGraphWriter(input: {
       }
       return names
     },
-    async uploadNewFile(siteId, parentId, name, bytes) {
+    async uploadNewFile(siteId, parentId, name, bytes, opts) {
       const item = `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(parentId)}`
       let free = name
       for (let n = 1; ; n++) {
         if (n > 50) throw new GraphReadError(409, `Too many files called "${name}" in the folder.`)
         free = numberedName(name, n)
-        const probe = await call("GET", `${item}:/${encodeURIComponent(free)}?$select=id`, `the file "${free}"`, undefined, [404])
+        const probe = await call("GET", `${item}:/${encodeURIComponent(free)}?$select=id,size,webUrl,file`, `the file "${free}"`, undefined, [404])
         if (probe.status === 404) break
+        // A retry after a run died mid-way: a file of this name and exact size is that run's upload.
+        const there = probe.json as { size?: number; webUrl?: string; file?: unknown } | null
+        if (opts?.adoptSameSize && there?.file && there.size === bytes.byteLength) return { name: free, webUrl: there.webUrl ?? "", adopted: true }
       }
       const target = `${item}:/${encodeURIComponent(free)}:`
       if (bytes.byteLength <= SIMPLE_UPLOAD_MAX) {
@@ -172,7 +181,7 @@ export function createGraphWriter(input: {
         item: { "@microsoft.graph.conflictBehavior": "fail" },
       })
       const uploadUrl = (session.json as { uploadUrl?: string })?.uploadUrl
-      if (!uploadUrl || !/^https:\/\/[^/]+\.sharepoint\.com\//.test(uploadUrl)) throw new GraphReadError(502, "Microsoft gave no upload address.")
+      if (!isSharePointUrl(uploadUrl)) throw new GraphReadError(502, "Microsoft gave no upload address.")
       let last: unknown = null
       for (let from = 0; from < bytes.byteLength; from += UPLOAD_CHUNK) {
         const to = Math.min(from + UPLOAD_CHUNK, bytes.byteLength)
@@ -185,6 +194,16 @@ export function createGraphWriter(input: {
       }
       return { name: free, webUrl: (last as { webUrl?: string })?.webUrl ?? "" }
     },
+  }
+}
+
+/** An https address on a sharepoint.com host (the upload session URL gets no token, but is still checked). */
+export function isSharePointUrl(u: string | undefined): u is string {
+  try {
+    const url = new URL(u ?? "")
+    return url.protocol === "https:" && url.hostname.toLowerCase().endsWith(".sharepoint.com")
+  } catch {
+    return false
   }
 }
 

@@ -211,7 +211,9 @@ export function CreateCampaignScreen(props: {
         }
       }
       if (added.length) {
-        await fetch("/api/campaigns/setup/briefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mba: out.mba, add: added }) }).catch(() => null)
+        const rec = await fetch("/api/campaigns/setup/briefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mba: out.mba, add: added }) }).catch(() => null)
+        // Uploaded but not recorded: the campaign page never sees them, so say so.
+        if (!rec?.ok) failed.push(...added.map((a) => a.name))
       }
     }
     const q = new URLSearchParams({ setup: "1" })

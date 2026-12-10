@@ -12,7 +12,7 @@ import { and, eq, isNull } from "drizzle-orm"
 
 import { getDb } from "@/db"
 import { m365Links, type CampaignBriefFile } from "@/db/schema"
-import { getShell, saveBriefFiles } from "@/lib/campaignSetup/store.server"
+import { getShell, mutateBriefFiles } from "@/lib/campaignSetup/store.server"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { missingWriteEnv, provisioningClients } from "@/lib/m365/links/create.server"
 import { sitePathOf } from "@/lib/m365/links/scan"
@@ -29,54 +29,90 @@ export function isBriefPathFor(pathname: string, mba: string): boolean {
   return rest.length > 0 && !rest.includes("/") && !rest.includes("..") && !rest.includes("\\")
 }
 
+/** A filing claim older than this is taken over (the run that held it died). */
+export const FILING_STALE_MS = 10 * 60 * 1000
+
+/** Waiting to be filed: not filed, not failed, and not claimed by a live run. "File the brief now" clears failures first (clearErrors). */
+export function isWaiting(f: CampaignBriefFile, nowMs: number): boolean {
+  if (f.filedAt || f.filedError) return false
+  const t = f.filingStartedAt ? Date.parse(f.filingStartedAt) : Number.NaN
+  return Number.isNaN(t) || nowMs - t > FILING_STALE_MS
+}
+
+/** Pure: claims the first waiting file. `retry` says an earlier run may have uploaded it before it died. */
+export function claimNext(files: CampaignBriefFile[], now: string): { files: CampaignBriefFile[] | null; result: { file: CampaignBriefFile; retry: boolean } | null } {
+  const nowMs = Date.parse(now)
+  const f = files.find((x) => isWaiting(x, nowMs))
+  if (!f) return { files: null, result: null }
+  const retry = Boolean(f.filingStartedAt)
+  f.filingStartedAt = now
+  return { files, result: { file: { ...f }, retry } }
+}
+
+/** Pure: drops the failure mark on every unfiled file, so the next run tries them again. */
+export function clearErrors(files: CampaignBriefFile[]): { files: CampaignBriefFile[] | null; result: null } {
+  const failed = files.filter((f) => !f.filedAt && f.filedError)
+  for (const f of failed) f.filedError = null
+  return { files: failed.length ? files : null, result: null }
+}
+
 export type FileDeps = {
   writer: Pick<GraphWriter, "siteId" | "ensureFolder" | "uploadNewFile">
   readBlob(pathname: string): Promise<Uint8Array | null>
-  save(files: CampaignBriefFile[]): Promise<void>
+  /** Claims the next waiting file under the row lock (claimNext), or null when none. */
+  claim(now: string): Promise<{ file: CampaignBriefFile; retry: boolean } | null>
+  /** Records the outcome for one file under the row lock and drops its claim. */
+  finish(pathname: string, patch: Partial<CampaignBriefFile>): Promise<void>
+  /** Files still waiting after this run. */
+  waiting(): Promise<number>
   now(): string
 }
 
 /**
- * Files every brief not yet filed. Saves after each file, so a stop part way
- * keeps what landed. One failed file is marked with its error and the rest go on.
+ * Files at most `max` waiting briefs, one at a time, each claimed first so two
+ * runs never upload the same file. One file per call by default, so a call
+ * stays well inside the route's time limit; the page calls again while `more`.
+ * A failed file is marked with its error and the run goes on.
  */
 export async function fileBriefsWith(
-  files: CampaignBriefFile[],
   target: { sitePath: string; campaignFolderId: string },
   d: FileDeps,
-): Promise<{ filed: number; failed: number; files: CampaignBriefFile[] }> {
-  const out = files.map((f) => ({ ...f }))
-  const todo = out.filter((f) => !f.filedAt)
-  if (todo.length === 0) return { filed: 0, failed: 0, files: out }
-  const siteId = await d.writer.siteId(target.sitePath)
-  const brief = await d.writer.ensureFolder(siteId, target.campaignFolderId, BRIEF_FOLDER)
+  max = 1,
+): Promise<{ filed: number; failed: number; more: boolean }> {
   let filed = 0
   let failed = 0
-  for (const f of todo) {
+  let siteId: string | null = null
+  let briefId: string | null = null
+  for (let i = 0; i < max; i++) {
+    const got = await d.claim(d.now())
+    if (!got) return { filed, failed, more: false }
+    const f = got.file
     try {
+      if (!siteId || !briefId) {
+        siteId = await d.writer.siteId(target.sitePath)
+        briefId = (await d.writer.ensureFolder(siteId, target.campaignFolderId, BRIEF_FOLDER)).id
+      }
       const bytes = await d.readBlob(f.pathname)
       if (!bytes) throw new Error("The held copy could not be read.")
-      const up = await d.writer.uploadNewFile(siteId, brief.id, f.name, bytes)
-      f.filedAt = d.now()
-      f.filedName = up.name
-      f.filedWebUrl = up.webUrl || null
-      f.filedError = null
+      // After a run died mid-way, a file of the same name and size already there is that upload.
+      const up = await d.writer.uploadNewFile(siteId, briefId, f.name, bytes, { adoptSameSize: got.retry })
+      await d.finish(f.pathname, { filedAt: d.now(), filedName: up.name, filedWebUrl: up.webUrl || null, filedError: null, filingStartedAt: null })
       filed++
     } catch (err) {
-      f.filedError = (err instanceof Error ? err.message : "Could not file it.").slice(0, 500)
+      await d.finish(f.pathname, { filedError: (err instanceof Error ? err.message : "Could not file it.").slice(0, 500), filingStartedAt: null })
       failed++
     }
-    await d.save(out)
   }
-  return { filed, failed, files: out }
+  return { filed, failed, more: (await d.waiting()) > 0 }
 }
 
-export type FileOutcome = { ok: true; filed: number; failed: number; files: CampaignBriefFile[] } | { ok: false; status: number; error: string }
+export type FileOutcome = { ok: true; filed: number; failed: number; more: boolean } | { ok: false; status: number; error: string }
 
-export async function fileCampaignBriefs(mba: string): Promise<FileOutcome> {
+export async function fileCampaignBriefs(mba: string, opts: { retryFailed?: boolean } = {}): Promise<FileOutcome> {
+  if (opts.retryFailed) await mutateBriefFiles(mba, clearErrors)
   const shell = await getShell(mba)
   if (!shell) return { ok: false, status: 404, error: "Campaign not found." }
-  if (!shell.briefFiles.some((f) => !f.filedAt)) return { ok: true, filed: 0, failed: 0, files: shell.briefFiles }
+  if (!shell.briefFiles.some((f) => !f.filedAt)) return { ok: true, filed: 0, failed: 0, more: false }
   const missing = missingWriteEnv()
   if (missing.length) return { ok: false, status: 503, error: `Filing the brief needs the provisioning certificate. Missing: ${missing.join(", ")}.` }
   const [link] = await getDb()
@@ -87,14 +123,26 @@ export async function fileCampaignBriefs(mba: string): Promise<FileOutcome> {
   const sitePath = sitePathOf(link?.webUrl)
   if (!link?.itemId || link.status !== "ready" || !sitePath) return { ok: false, status: 409, error: "The campaign isn't linked to its Teams folder yet." }
   const { writer } = provisioningClients()
-  const r = await fileBriefsWith(shell.briefFiles, { sitePath, campaignFolderId: link.itemId }, {
+  const mbaKey = shell.mba
+  const r = await fileBriefsWith({ sitePath, campaignFolderId: link.itemId }, {
     writer,
     async readBlob(pathname) {
       const got = await getPrivateBlob(pathname)
       if (!got || got.statusCode !== 200 || !got.stream) return null
       return new Uint8Array(await new Response(got.stream).arrayBuffer())
     },
-    save: (files) => saveBriefFiles(shell.mba, files),
+    claim: async (now) => (await mutateBriefFiles(mbaKey, (files) => claimNext(files, now)))?.result ?? null,
+    async finish(pathname, patch) {
+      await mutateBriefFiles(mbaKey, (files) => {
+        const f = files.find((x) => x.pathname === pathname)
+        if (f) Object.assign(f, patch)
+        return { files: f ? files : null, result: null }
+      })
+    },
+    async waiting() {
+      const now = Date.now()
+      return (await mutateBriefFiles(mbaKey, (files) => ({ files: null, result: files.filter((f) => isWaiting(f, now)).length })))?.result ?? 0
+    },
     now: () => new Date().toISOString(),
   })
   return { ok: true, ...r }
