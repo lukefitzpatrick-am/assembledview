@@ -22,7 +22,7 @@ export type ScopeHomeInput = {
   signed_on?: string | null
 }
 
-export type ScopeAction = { text: string; tone: "danger" | "warning" | "neutral" }
+type ScopeAction = { text: string; tone: "danger" | "warning" | "neutral" }
 
 export type ScopeHomeFacts = {
   stage: ScopeStage

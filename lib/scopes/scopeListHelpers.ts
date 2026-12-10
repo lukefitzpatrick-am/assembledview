@@ -25,29 +25,6 @@ export function sumScopeCostItems(value: unknown): number {
   }, 0)
 }
 
-/** % of total cost that appears on the billing schedule (scheduled ÷ total). */
-export function getScheduledCostPercentage(scope: {
-  cost?: unknown
-  billing_schedule?: unknown
-  billingSchedule?: unknown
-}): number {
-  const totalCost = sumScopeCostItems(scope.cost)
-  if (totalCost <= 0) return 0
-  const schedule = parseScopeJSON(scope.billing_schedule ?? scope.billingSchedule)
-  const scheduledCost = sumScopeCostItems(schedule)
-  return Math.max(0, Math.min(100, (scheduledCost / totalCost) * 100))
-}
-
-/** ProgressBar tone from scheduled % (value-driven, not status-driven). */
-export function progressToneForScheduledPct(
-  pct: number,
-): "danger" | "warning" | "info" | "success" | "default" {
-  if (pct <= 0) return "danger"
-  if (pct < 50) return "warning"
-  if (pct < 100) return "info"
-  return "success"
-}
-
 export function scopeScheduleGapLabel(
   scope: { billing_schedule?: unknown; billingSchedule?: unknown },
   year: number = Number(getMelbourneMonthISO().slice(0, 4)),
