@@ -1314,6 +1314,18 @@ export const FEATURE_DEFINITIONS = [
     source: "switch",
     owner: "Luke",
   },
+  {
+    key: "scope_ava_drafting",
+    label: "AVA drafts scopes of work",
+    description:
+      "Q219/Q220. On the Create scope page, a Brief step lets a person write a few lines and press Draft with AVA. AVA reads the type's template, the client brain and the client's past scopes, and drafts every section and the fee lines. Fees come only from the template or a dollar figure in the brief; anything else is set to $0. The draft fills the form only when the person presses Fill form, each drafted section is tagged until someone marks it Looks right or edits it, and Save waits for that. Each section also has Ask AVA to change this. AVA never saves or sends. Off: the Brief step says drafting is off, and the template text works as before. Nothing needs to be true first. Calls Claude, so each draft has a small cost.",
+    area: "clients",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
 ] as const satisfies readonly FeatureDefinition[]
 
 export type FeatureKey = (typeof FEATURE_DEFINITIONS)[number]["key"]

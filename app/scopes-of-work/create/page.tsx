@@ -35,12 +35,16 @@ import { addMonthsISO } from "@/lib/dates/civil"
 import { SCOPE_CREATE_STAGES } from "@/lib/scopes/scopeStage"
 import { scopeMonthYearOptions } from "@/lib/scopes/scopeListHelpers"
 import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
-import { scopeTypeLabel, BILL_SHAPES } from "@/lib/scopes/scopeTemplates"
+import { scopeTypeLabel, BILL_SHAPES, type TemplateTextKey } from "@/lib/scopes/scopeTemplates"
+import type { ScopeDraft } from "@/lib/scopes/scopeDraft"
+import { clientFeatureOn } from "@/lib/features/client"
+import { ScopeAvaBriefStep, ScopeAvaSectionTools } from "@/app/scopes-of-work/_components/ScopeAvaDraft"
 
-// Q201: create in steps. The brief step (AVA drafting) arrives with pack 5.
+// Q201: create in steps. Step 2 is the brief and AVA draft (Q219/Q220).
 // Every step stays mounted so the form keeps its values and validates as one.
 const STEPS = [
   { label: "Client and type", fields: ["client_name", "contact_name", "contact_email", "scope_date", "project_name", "project_status", "scope_type", "bill_shape", "valued_at"] },
+  { label: "Brief and AVA draft", fields: [] as string[] },
   { label: "Sections", fields: SCOPE_TEXT_SECTIONS.map((s) => s.key as string) },
   { label: "Money", fields: ["cost", "billing_schedule", "payment_terms_and_conditions"] },
   { label: "Check and download", fields: [] as string[] },
@@ -64,9 +68,30 @@ export default function CreateScopePage() {
   const [scopeId, setScopeId] = useState<string>("")
   const [scopeIdError, setScopeIdError] = useState(false)
   const [step, setStep] = useState(0)
+  const avaOn = clientFeatureOn("scope_ava_drafting")
+  // Sections AVA filled, and which of those a person has checked (Q219: save waits for every one).
+  const [avaDrafted, setAvaDrafted] = useState<Set<TemplateTextKey>>(new Set())
+  const [avaReviewed, setAvaReviewed] = useState<Set<TemplateTextKey>>(new Set())
+  const avaPending = [...avaDrafted].filter((k) => !avaReviewed.has(k))
+  const markReviewed = (key: TemplateTextKey) => setAvaReviewed((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))
   const goToStep = (i: number) => {
     setStep(i)
     window.scrollTo({ top: 0 })
+  }
+  const fillFromAva = (draft: ScopeDraft) => {
+    for (const [key, text] of Object.entries(draft.sections) as Array<[TemplateTextKey, string]>) {
+      form.setValue(key, text, { shouldDirty: true })
+    }
+    if (draft.fee_lines.length) {
+      form.setValue(
+        "cost",
+        draft.fee_lines.map((f) => ({ expense_category: "", description: f.description, cost: f.cost })),
+        { shouldDirty: true },
+      )
+    }
+    setAvaDrafted(new Set(Object.keys(draft.sections) as TemplateTextKey[]))
+    setAvaReviewed(new Set())
+    goToStep(2)
   }
 
   const form = useForm<ScopeFormValues>({
@@ -299,6 +324,11 @@ export default function CreateScopePage() {
   // Save always coerces typed costs to numbers, then validates, and names
   // the failing fields in a toast. Used by the footer button and Enter.
   const handleSave = () => {
+    if (avaPending.length) {
+      toast({ title: "Check AVA's sections first", description: "Press Looks right or edit each section AVA drafted.", variant: "destructive" })
+      goToStep(2)
+      return
+    }
     const normalised = normaliseScopeCostRows({
       cost: form.getValues("cost"),
       billing_schedule: form.getValues("billing_schedule"),
@@ -572,19 +602,58 @@ export default function CreateScopePage() {
             </div>
 
             <div className={cn("space-y-6", step !== 1 && "hidden")}>
-
             <Card>
               <CardHeader>
-                <CardTitle>Project Details</CardTitle>
+                <CardTitle>Brief and AVA draft</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <ScopeTextSectionFields guidance={scopeTemplate?.guidance} />
+              <CardContent>
+                <ScopeAvaBriefStep
+                  enabled={avaOn}
+                  clientName={form.watch("client_name")}
+                  scopeType={form.watch("scope_type")}
+                  onFill={fillFromAva}
+                />
               </CardContent>
             </Card>
             </div>
 
             <div className={cn("space-y-6", step !== 2 && "hidden")}>
 
+            <Card>
+              <CardHeader>
+                <CardTitle>Project Details</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {avaPending.length ? (
+                  <p role="status" className="rounded-card bg-surface-panel px-3 py-2 text-sm">
+                    Check {avaPending.length} AVA section{avaPending.length === 1 ? "" : "s"} before saving: press Looks right or edit the text.
+                  </p>
+                ) : null}
+                <ScopeTextSectionFields
+                  guidance={scopeTemplate?.guidance}
+                  onEdit={markReviewed}
+                  renderExtra={(key) => (
+                    <ScopeAvaSectionTools
+                      sectionKey={key}
+                      drafted={avaDrafted.has(key)}
+                      reviewed={avaReviewed.has(key)}
+                      enabled={avaOn}
+                      clientName={form.watch("client_name")}
+                      scopeType={form.watch("scope_type")}
+                      current={String(form.watch(key) ?? "")}
+                      onReviewed={() => markReviewed(key)}
+                      onReplace={(text) => {
+                        form.setValue(key, text, { shouldDirty: true })
+                        markReviewed(key)
+                      }}
+                    />
+                  )}
+                />
+              </CardContent>
+            </Card>
+            </div>
+
+            <div className={cn("space-y-6", step !== 3 && "hidden")}>
             <Card>
               <CardHeader>
                 <CardTitle>Cost Breakdown</CardTitle>
@@ -851,7 +920,7 @@ export default function CreateScopePage() {
               </div>
             ) : null}
             </div>
-            <div className={cn("space-y-6", step !== 3 && "hidden")}>
+            <div className={cn("space-y-6", step !== 4 && "hidden")}>
               <Card>
                 <CardHeader>
                   <CardTitle>Check before you save</CardTitle>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useFormContext } from "react-hook-form"
 import { Combobox } from "@/components/ui/combobox"
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
@@ -40,7 +40,7 @@ export function SectionTip({ text }: { text?: string }) {
  * Fill the form from a type's template. Only empty sections, an untouched
  * single blank cost line and empty payment terms are filled: typed text is never replaced.
  */
-export function applyTemplateToForm(
+function applyTemplateToForm(
   form: ReturnType<typeof useFormContext<ScopeFormValues>>,
   template: StoredScopeTemplate,
 ) {
@@ -154,7 +154,16 @@ export function ScopeTypeFields({
 }
 
 /** The eight free-text sections, with the type's guidance under each label. */
-export function ScopeTextSectionFields({ guidance }: { guidance?: Partial<Record<TemplateTextKey, string>> }) {
+export function ScopeTextSectionFields({
+  guidance,
+  renderExtra,
+  onEdit,
+}: {
+  guidance?: Partial<Record<TemplateTextKey, string>>
+  /** Create page: AVA tools under each section (pack 5). */
+  renderExtra?: (key: TemplateTextKey) => ReactNode
+  onEdit?: (key: TemplateTextKey) => void
+}) {
   const form = useFormContext<ScopeFormValues>()
   return (
     <>
@@ -168,8 +177,16 @@ export function ScopeTextSectionFields({ guidance }: { guidance?: Partial<Record
               <FormLabel>{label}</FormLabel>
               <SectionTip text={guidance?.[key]} />
               <FormControl>
-                <Textarea {...field} className="min-h-[120px]" />
+                <Textarea
+                  {...field}
+                  onChange={(e) => {
+                    field.onChange(e)
+                    onEdit?.(key)
+                  }}
+                  className="min-h-[120px]"
+                />
               </FormControl>
+              {renderExtra?.(key)}
               <FormMessage />
             </FormItem>
           )}
