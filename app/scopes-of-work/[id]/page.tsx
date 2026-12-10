@@ -15,9 +15,9 @@ import { formatDateLong } from "@/lib/format/date"
 import { parseScopeJSON } from "@/lib/finance/scopeScheduleExtract"
 import { formatScopeMonth, scopeScheduleGapLabel, sumScopeCostItems } from "@/lib/scopes/scopeListHelpers"
 import { SCOPE_TEXT_SECTIONS } from "@/lib/scopes/scopeForm"
-import { resolveKnownScopeStatus } from "@/lib/scopes/groupScopesByStatus"
 import { toast } from "@/components/ui/use-toast"
 import { scopeTypeLabel } from "@/lib/scopes/scopeTemplates"
+import { resolveScopeStage } from "@/lib/scopes/scopeStage"
 import { ScopeStageCard, type ScopeStageFields } from "@/app/scopes-of-work/_components/ScopeStageCard"
 
 type ScopeRecord = ScopeStageFields & {
@@ -142,7 +142,7 @@ export default function ScopeOfWorkViewPage() {
   const billingRows = asBillingRows(scope.billing_schedule)
   const total = sumScopeCostItems(scope.cost)
   const gapLabel = scopeScheduleGapLabel(scope)
-  const knownStatus = resolveKnownScopeStatus(scope.project_status)
+  const knownStatus = resolveScopeStage(scope.project_status)
   const statusLabel = knownStatus ?? scope.project_status ?? "—"
 
   return (
