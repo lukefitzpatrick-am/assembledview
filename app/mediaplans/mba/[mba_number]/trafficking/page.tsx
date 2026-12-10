@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 
+import { CampaignBookingWarning } from "@/components/campaignPath/CampaignReviewButton"
 import { TraffickingBuilder } from "@/components/trafficking/TraffickingBuilder"
 import { auth0 } from "@/lib/auth0"
 import { getUserRoles } from "@/lib/rbac"
@@ -28,6 +29,7 @@ export default async function TraffickingPage({ params }: TraffickingPageProps) 
   return (
     <div className="w-full min-h-screen" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div className="mx-auto w-full max-w-[1920px] px-4 sm:px-5 md:px-6 xl:px-8 2xl:px-10 pt-0 pb-24 space-y-6">
+        <CampaignBookingWarning mbaNumber={mba_number} />
         <TraffickingBuilder mbaNumber={mba_number} />
       </div>
     </div>

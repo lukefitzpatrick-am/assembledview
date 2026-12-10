@@ -363,6 +363,15 @@ async function handlePOST(request: NextRequest) {
         } catch (err) {
           console.warn("[plans/save] campaign follow notice failed", err)
         }
+        // Phase E (switch campaign_publish_files_to_teams): the published plan into 06 and 07.
+        if (result.published && result.documents?.status !== "error") {
+          try {
+            const { filePublishedDocuments } = await import("@/lib/campaignPath/review.server")
+            await filePublishedDocuments({ mba: body.mbaNumber, versionId: result.versionId, actor: publishedByEmail ?? "" })
+          } catch (err) {
+            console.warn("[plans/save] filing the published plan to Teams failed", err)
+          }
+        }
       })
     } catch (err) {
       // after() throws outside a request scope (direct handler calls in tests); the save stands.

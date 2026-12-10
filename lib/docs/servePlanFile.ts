@@ -30,20 +30,18 @@ function mimeFromFile(file: unknown, filename: string): string {
 }
 
 /**
- * Stream a stored plan document as an attachment. Never generates. Never
- * redirects the browser at the blob URL. Only a file in the plan's own
- * `plans/<mba>/` folder on the app's Blob store is read (L8); nothing is
- * fetched from any other host.
+ * The Blob target of a stored plan document, only in the plan's own
+ * `plans/<mba>/` folder on the app's store (L8). Null when not stored there.
  */
-export async function servePlanFileAttachment(file: unknown, mbaNumber: string): Promise<NextResponse> {
-  const notSaved = () =>
-    NextResponse.json({ error: "No stored document for this version", code: "NOT_SAVED" }, { status: 404 })
-
+export function storedPlanFileTarget(
+  file: unknown,
+  mbaNumber: string,
+): { target: string; filename: string; mime: string } | null {
   const parsed = parsePlanFileJson(file, "attachment")
-  if (!parsed) return notSaved()
+  if (!parsed) return null
 
   const mba = String(mbaNumber ?? "").trim()
-  if (!mba || mba.includes("/")) return notSaved()
+  if (!mba || mba.includes("/")) return null
   const prefix = `plans/${mba}/`
 
   const obj = asRecord(file)
@@ -58,17 +56,32 @@ export async function servePlanFileAttachment(file: unknown, mbaNumber: string):
     : isBlobInFolder({ blob_pathname: pathOfUrl(parsed.url), blob_url: parsed.url }, prefix)
       ? parsed.url
       : null
-  if (!blobTarget) return notSaved()
+  if (!blobTarget) return null
+  return { target: blobTarget, filename: parsed.filename, mime: mimeFromFile(file, parsed.filename) }
+}
 
-  const filename = parsed.filename
+/**
+ * Stream a stored plan document as an attachment. Never generates. Never
+ * redirects the browser at the blob URL. Only a file in the plan's own
+ * `plans/<mba>/` folder on the app's Blob store is read (L8); nothing is
+ * fetched from any other host.
+ */
+export async function servePlanFileAttachment(file: unknown, mbaNumber: string): Promise<NextResponse> {
+  const notSaved = () =>
+    NextResponse.json({ error: "No stored document for this version", code: "NOT_SAVED" }, { status: 404 })
+
+  const stored = storedPlanFileTarget(file, mbaNumber)
+  if (!stored) return notSaved()
+
+  const filename = stored.filename
   const headers: Record<string, string> = {
-    "Content-Type": mimeFromFile(file, parsed.filename),
+    "Content-Type": stored.mime,
     ...FILE_RESPONSE_HEADERS,
     "Content-Disposition": contentDisposition("attachment", filename),
     "X-Content-Type-Options": "nosniff",
   }
 
-  const blobResult = await getPrivateBlob(blobTarget)
+  const blobResult = await getPrivateBlob(stored.target)
   if (!blobResult || blobResult.statusCode !== 200 || !blobResult.stream) return notSaved()
   const size = blobResult.blob.size
   if (typeof size === "number" && Number.isFinite(size) && size >= 0) {

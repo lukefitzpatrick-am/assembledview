@@ -128,7 +128,7 @@ test("a retry adopts a same-name, same-size file instead of uploading it again; 
     },
   })
   const adopted = await writer.uploadNewFile("s", "p", "brief.pdf", new Uint8Array([1, 2]), { adoptSameSize: true })
-  assert.deepEqual(adopted, { name: "brief.pdf", webUrl: "https://x/brief.pdf", adopted: true })
+  assert.deepEqual(adopted, { name: "brief.pdf", webUrl: "https://x/brief.pdf", id: "1", adopted: true })
   assert.equal(puts, 0)
   const sizeDiffers = await writer.uploadNewFile("s", "p", "brief.pdf", new Uint8Array([1, 2, 3]), { adoptSameSize: true })
   assert.equal(sizeDiffers.name, "brief (2).pdf")

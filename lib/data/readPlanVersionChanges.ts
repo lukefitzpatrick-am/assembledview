@@ -57,10 +57,11 @@ function planOf(row: VersionRow): VersionChangesPlan {
   }
 }
 
-/** `versionNumber` null: the newest saved version. */
+/** `versionNumber` null: the newest saved version. `againstPublished`: compare with the last published version before it. */
 export async function readPlanVersionChanges(
   mbaNumber: string,
   versionNumber: number | null,
+  opts?: { againstPublished?: boolean },
 ): Promise<PlanVersionChangesResult> {
   const db = getDb()
   const masters = await db
@@ -101,7 +102,12 @@ export async function readPlanVersionChanges(
       : versions.findIndex((v) => v.versionNumber === versionNumber)
   if (at < 0) return { ok: false, status: 404, error: `Version ${versionNumber} not found` }
   const current = versions[at]!
-  const prior = at > 0 ? versions[at - 1]! : null
+  // againstPublished (the publish note, Q318): the last version sent to the client before this one.
+  const prior = opts?.againstPublished
+    ? (versions.slice(0, at).reverse().find((v) => v.publishedAt != null) ?? null)
+    : at > 0
+      ? versions[at - 1]!
+      : null
 
   let changes: VersionChanges | null = null
   if (prior) {

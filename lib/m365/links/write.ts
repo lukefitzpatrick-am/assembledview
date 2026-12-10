@@ -40,7 +40,7 @@ export type GraphWriter = {
     name: string,
     bytes: Uint8Array,
     opts?: { adoptSameSize?: boolean },
-  ): Promise<{ name: string; webUrl: string; adopted?: boolean }>
+  ): Promise<{ name: string; webUrl: string; id?: string; adopted?: boolean }>
 }
 
 /** Graph's simple upload limit; bigger files go through an upload session. */
@@ -215,8 +215,8 @@ export function createGraphWriter(input: {
         const probe = await call("GET", `${item}:/${encodeURIComponent(free)}?$select=id,size,webUrl,file`, `the file "${free}"`, undefined, [404])
         if (probe.status === 404) break
         // A retry after a run died mid-way: a file of this name and exact size is that run's upload.
-        const there = probe.json as { size?: number; webUrl?: string; file?: unknown } | null
-        if (opts?.adoptSameSize && there?.file && there.size === bytes.byteLength) return { name: free, webUrl: there.webUrl ?? "", adopted: true }
+        const there = probe.json as { id?: string; size?: number; webUrl?: string; file?: unknown } | null
+        if (opts?.adoptSameSize && there?.file && there.size === bytes.byteLength) return { name: free, webUrl: there.webUrl ?? "", id: there.id, adopted: true }
       }
       const target = `${item}:/${encodeURIComponent(free)}:`
       if (bytes.byteLength <= SIMPLE_UPLOAD_MAX) {
@@ -224,7 +224,8 @@ export function createGraphWriter(input: {
           bytes,
           headers: { "Content-Type": "application/octet-stream" },
         })
-        return { name: free, webUrl: (json as { webUrl?: string })?.webUrl ?? "" }
+        const made = json as { id?: string; webUrl?: string } | null
+        return { name: free, webUrl: made?.webUrl ?? "", id: made?.id }
       }
       const session = await call("POST", `${target}/createUploadSession`, `starting the upload of "${free}"`, {
         item: { "@microsoft.graph.conflictBehavior": "fail" },
@@ -241,7 +242,8 @@ export function createGraphWriter(input: {
         })
         last = r.json
       }
-      return { name: free, webUrl: (last as { webUrl?: string })?.webUrl ?? "" }
+      const made = last as { id?: string; webUrl?: string } | null
+      return { name: free, webUrl: made?.webUrl ?? "", id: made?.id }
     },
   }
 }
