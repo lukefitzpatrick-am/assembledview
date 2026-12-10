@@ -1,6 +1,6 @@
 # Agency wall screen — discovery
 
-**Date:** 2026-12-10 · **Status: Approved by Luke 2026-12-10. Phase 1 in build.**
+**Date:** 2026-12-10 · **Status: Approved by Luke 2026-12-10. Phase 1 shipped and smoked 2026-12-10. Phase 2 (section 7) in build; its results design waits on Luke.**
 Mocks and the visual plan: https://claude.ai/artifact/42KBMYKWYiyRj8r5isYvXE (sample data throughout).
 
 ## 1. Goal
@@ -62,7 +62,27 @@ Each phase ends with an independent review and `npm run test:all` once. Migratio
 
 ## 6. Open items
 
-- Verify RSS feeds for B&T, Mi3, AdNews and Mumbrella.
+- Verify RSS feeds for B&T, Mi3, AdNews and Mumbrella (feed URLs in `SCREEN_NEWS_FEEDS`).
 - Confirm Google Ads developer token / MCC access and a Meta system user with read access.
 - Confirm `line_items.publisher` → `publishers.id` mapping for the publisher count.
 - Opportunities module schema, once shipped.
+
+## 7. Phase 2 addendum (2026-12-10, after the phase 1 smoke)
+
+Luke asked for news, optimisations, results and a new business slide next. Phase order changes to suit.
+
+| Piece | Plan | State | Confidence |
+|---|---|---|---|
+| News (D5) | Fixed feed list `SCREEN_NEWS_FEEDS`. Read when the stored copy is 55 minutes old, inside the 15 minute build. Last 48 hours, one per source in turn, at most five, headline and source on screen. A headline with a dollar figure is dropped (D1). | Built. Feed URLs not reachable from the build machine; Luke to confirm each answers. | 85% |
+| New business (D2) | Holding slide, "New business, coming soon", until the opportunities module ships. | Built. | 95% |
+| Optimisations (D4) | No Google Ads or Meta change log reaches AssembledView or Snowflake today. Needs a Google Ads developer token with MCC access and a Meta system user with read access, then a nightly import into a new table (one row per human change). | Waiting on Luke's access decision. | 70% |
+| Results | See below. | Waiting on Luke. | 75% |
+
+### Results options
+
+The warehouse has purchase revenue for clients whose conversions switch is on (`MART.VW_CONVERSION_DAILY`, chosen events with `include_value`), and spend in the pacing facts. ROAS shows as a ratio and its change, never the revenue or spend behind it (D1). Reach is not in the warehouse: the social facts have no reach column, so reach waits on a mart change.
+
+- **A (recommended): reuse the campaign report numbers.** Once a day, the first build after 06:00 runs the same loaders the campaign report uses (`loadConversionsForLines` plus report spend) for each live campaign of a client with purchase value tracked, last 7 days against the 7 before. The slide shows the three biggest ROAS improvements, for example "4.2x ROAS, up 18% on last week". Same number the client sees in their report.
+- **B: one Snowflake query.** Revenue and spend joined by line item in one read. Faster, but a second ROAS calculation that can disagree with the client report.
+
+What raises confidence to 90%: the names of one or two clients with conversions on and purchase value tracked, to check the slide's ROAS against their campaign report, and a timing run of option A over the 45 live campaigns inside the 60 second cron limit.

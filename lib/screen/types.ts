@@ -30,6 +30,22 @@ export type ScreenPacing = {
   overPacing: number
 }
 
+export type ScreenNewsItem = {
+  /** B&T, Mi3, AdNews or Mumbrella (D5). */
+  source: string
+  title: string
+  /** https link on the source's own site, or "". */
+  link: string
+  /** ISO instant. */
+  publishedAt: string
+}
+
+export type ScreenNews = {
+  /** ISO instant the feeds were read. */
+  fetchedAt: string
+  items: ScreenNewsItem[]
+}
+
 export type ScreenSnapshot = {
   version: typeof SCREEN_SNAPSHOT_VERSION
   /** ISO instant the snapshot was built. */
@@ -55,6 +71,8 @@ export type ScreenSnapshot = {
   }
   /** Null when no pacing portfolio snapshot is stored (0081 not applied, or no run yet). */
   pacing: ScreenPacing | null
+  /** Industry headlines (D5). Absent on snapshots built before news shipped; null when no feed answered. */
+  news?: ScreenNews | null
 }
 
 /** Keys that would mean money reached the snapshot (D1). */

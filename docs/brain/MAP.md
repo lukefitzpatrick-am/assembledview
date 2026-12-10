@@ -224,7 +224,7 @@ One queue of data problems, each with the plan, the line, the rule and a fix lin
 
 ## 17. Wall screen
 
-The office TV loop of live and upcoming campaigns, clients, publishers and pacing health, behind switch `wall_screen` (needs migration 0135). Client names show; dollar amounts never do (D1, `assertNoMoney`). `GET /api/cron/screen-snapshot` (every 15 minutes, acts 06:00 to 19:59 Melbourne) stores one aggregate in `screen_snapshots`. `/screen/[link]` and `GET /api/screen/[link]/feed` pass middleware with no session: the signed device link (`SigningPurpose` `wall-screen`, row in `screen_links`, revocable) is the authorisation, checked in the page and the route. Links are made and revoked on `/admin/screen-links`.
+The office TV loop of live and upcoming campaigns, clients, publishers, pacing health, industry headlines and a new business holding slide, behind switch `wall_screen` (needs migration 0135). Client names show; dollar amounts never do (D1, `assertNoMoney`). `GET /api/cron/screen-snapshot` (every 15 minutes, acts 06:00 to 19:59 Melbourne) stores one aggregate in `screen_snapshots`. `/screen/[link]` and `GET /api/screen/[link]/feed` pass middleware with no session: the signed device link (`SigningPurpose` `wall-screen`, row in `screen_links`, revocable) is the authorisation, checked in the page and the route. Links are made and revoked on `/admin/screen-links`.
 
 → `modules/wall-screen.md`
 

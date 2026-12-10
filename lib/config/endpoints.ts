@@ -84,6 +84,17 @@ export const FACEBOOK_GRAPH_URL = withDefault(
   "https://graph.facebook.com",
 )
 
+/**
+ * Wall screen industry news feeds (wall screen D5): headline, source and link
+ * only. Fixed list, so the fetch never follows a user-supplied URL.
+ */
+export const SCREEN_NEWS_FEEDS = [
+  { source: "B&T", url: "https://www.bandt.com.au/feed/" },
+  { source: "Mi3", url: "https://www.mi-3.com.au/feed" },
+  { source: "AdNews", url: "https://www.adnews.com.au/feed" },
+  { source: "Mumbrella", url: "https://mumbrella.com.au/feed" },
+] as const
+
 /** Public asset host for the saving-modal GIF. */
 export const APP_ASSET_BASE_URL = withDefault(
   "APP_ASSET_BASE_URL",

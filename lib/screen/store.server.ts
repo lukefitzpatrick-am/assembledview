@@ -9,6 +9,8 @@ import { and, desc, eq, isNull, lt, sql } from "drizzle-orm"
 import { getDb, schema, type Db } from "@/db"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { buildScreenSnapshot } from "@/lib/screen/buildSnapshot"
+import { chooseNews, newsIsDue } from "@/lib/screen/news"
+import { fetchScreenNews } from "@/lib/screen/newsFetch.server"
 import { screenLinkState, type ScreenLinkRow } from "@/lib/screen/linkState"
 import { screenLinkToken, verifyScreenLinkToken } from "@/lib/screen/linkToken"
 import { readLivePublishers, readScreenCampaigns, readScreenPacing } from "@/lib/screen/sources.server"
@@ -25,12 +27,16 @@ const LAST_SEEN_EVERY_MS = 5 * 60 * 1000
 export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Date()) {
   const started = Date.now()
   const today = getMelbourneTodayISO(now)
-  const [campaigns, livePublishers, pacing] = await Promise.all([
+  // News is read about hourly; the stored copy rides along in between (D5).
+  const stored = (await latestSnapshot(db))?.news ?? null
+  const [campaigns, livePublishers, pacing, fetched] = await Promise.all([
     readScreenCampaigns(db, today),
     readLivePublishers(db, today),
     readScreenPacing(db, today),
+    newsIsDue(stored, now) ? fetchScreenNews() : Promise.resolve(null),
   ])
-  const snapshot = buildScreenSnapshot({ today, builtAt: now.toISOString(), campaigns, livePublishers, pacing })
+  const news = chooseNews({ stored, now, fetched })
+  const snapshot = buildScreenSnapshot({ today, builtAt: now.toISOString(), campaigns, livePublishers, pacing, news })
   const durationMs = Date.now() - started
   const [row] = await db
     .insert(schema.screenSnapshots)
@@ -47,6 +53,7 @@ export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Da
     upcoming: snapshot.upcoming.campaigns,
     publishers: snapshot.publishers.count,
     pacing: snapshot.pacing != null,
+    news: snapshot.news?.items.length ?? 0,
   }
 }
 

@@ -71,6 +71,15 @@ function formatLongDay(iso: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? LONG_DAY.format(parseDateOnlyString(iso)) : ""
 }
 
+/** "3 hours ago" or "Yesterday", measured from the snapshot build. */
+function newsAge(publishedAt: string, builtAt: string): string {
+  const hours = Math.floor((Date.parse(builtAt) - Date.parse(publishedAt)) / 3_600_000)
+  if (!Number.isFinite(hours)) return ""
+  if (hours < 1) return "Just now"
+  if (hours < 24) return `${hours} ${plural(hours, "hour", "hours")} ago`
+  return "Yesterday"
+}
+
 export function buildScreenSlides(s: ScreenSnapshot): ScreenSlide[] {
   const slides: ScreenSlide[] = []
 
@@ -247,6 +256,59 @@ export function buildScreenSlides(s: ScreenSnapshot): ScreenSlide[] {
       ),
     })
   }
+
+  const news = s.news?.items ?? []
+  if (news.length > 0) {
+    const sources = [...new Set(news.map((i) => i.source))]
+    slides.push({
+      key: "news",
+      ground: "white",
+      source: `Headlines from ${sources.join(", ")}`,
+      body: (
+        <>
+          <Title>
+            What the industry is <Serif>talking about</Serif>.
+          </Title>
+          <div className="mt-[70px] grid gap-6">
+            {news.map((item) => (
+              <div key={`${item.source}-${item.publishedAt}-${item.title}`} className="flex items-center gap-10 rounded-[28px] bg-am-sand px-12 py-8">
+                <span className="w-[230px] shrink-0">
+                  <span className="inline-flex items-center gap-3 rounded-pill bg-am-sky px-7 py-3 text-[26px] font-bold text-am-ink">{item.source}</span>
+                </span>
+                <span className="line-clamp-2 text-[42px] font-bold leading-[1.15]">{item.title}</span>
+                <span className="ml-auto shrink-0 text-[26px] text-am-muted">{newsAge(item.publishedAt, s.builtAt)}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+    })
+  }
+
+  // D2: the opportunities module is still in testing, so this holds the place.
+  slides.push({
+    key: "new-business",
+    ground: "ink",
+    source: "New business opportunities in AssembledView",
+    body: (
+      <>
+        <Title>
+          New business, <Serif>coming soon</Serif>.
+        </Title>
+        <div className="mt-[22px] max-w-[1200px] text-[34px] text-am-muted-on-black">
+          This slide fills itself from the new business pipeline once it&apos;s live in AssembledView.
+        </div>
+        <div className="absolute bottom-[200px] left-[120px] flex items-center gap-6" aria-hidden>
+          {["bg-am-sky", "bg-am-forest", "bg-am-lime"].map((tone, i) => (
+            <span key={tone} className="flex items-center gap-6">
+              <span className={cn("block h-12 w-12 rounded-full", tone)} />
+              {i < 2 ? <span className="block h-2 w-[260px] rounded-pill bg-am-panel" /> : null}
+            </span>
+          ))}
+        </div>
+      </>
+    ),
+  })
 
   return slides
 }

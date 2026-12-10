@@ -17,7 +17,8 @@ const SCREEN_LAST_HOUR = 19
 /**
  * Wall screen snapshot (wall screen D1): every 15 minutes, acts only from
  * 06:00 to 19:59 Melbourne. Builds one aggregate of live and upcoming
- * campaigns, clients, publishers and pacing counts, with no dollar amounts,
+ * campaigns, clients, publishers, pacing counts and (about hourly) industry
+ * headlines, with no dollar amounts,
  * stores it in screen_snapshots and deletes rows older than two days.
  * Needs the wall_screen switch (Admin > Features), which needs migration 0135.
  * `?force=1` builds outside those hours (still needs the cron secret).

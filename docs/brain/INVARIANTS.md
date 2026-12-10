@@ -459,6 +459,7 @@ pct === 100 → fee = 0 (division guard)
 
 - The wall screen never shows a dollar amount: no budget, spend, revenue or media under management. The snapshot has no money field, and `assertNoMoney` refuses one on build and on serve.
 - The wall screen reads only the published cut and leaves out test clients and cancelled plans. Two exceptions: its pacing counts come from the all-clients pacing portfolio, which includes test clients, and plans with no client are kept, as Data quality keeps them.
+- Wall screen news is headline, source and link only, from the fixed `SCREEN_NEWS_FEEDS` list; a headline with a dollar figure is dropped.
 - `/screen/<token>` and `/api/screen/<token>/feed` are the only paths open with no session on a device link. The link (`SigningPurpose` `wall-screen`) is checked in the page and the route, and serves only the stored aggregate snapshot, never plan detail.
 
 ## Data quality queue (S17)

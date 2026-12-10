@@ -11,6 +11,7 @@ import {
   SCREEN_SNAPSHOT_VERSION,
   assertNoMoney,
   hasDollarFigure,
+  type ScreenNews,
   type ScreenPacing,
   type ScreenSnapshot,
 } from "@/lib/screen/types"
@@ -75,6 +76,7 @@ export function buildScreenSnapshot(input: {
   /** Publisher text on line items of the campaigns live today. */
   livePublishers: readonly (string | null)[]
   pacing: ScreenPacing | null
+  news?: ScreenNews | null
 }): ScreenSnapshot {
   const live = input.campaigns.filter((r) => isLiveOn(r, input.today))
   const upcoming = input.campaigns
@@ -123,6 +125,7 @@ export function buildScreenSnapshot(input: {
     },
     publishers: { count: publishers.length, names: publishers.slice(0, PUBLISHER_NAMES_SHOWN) },
     pacing: input.pacing,
+    news: input.news ?? null,
   }
   assertNoMoney(snapshot)
   return snapshot
