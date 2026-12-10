@@ -144,3 +144,33 @@ test("isSharePointUrl checks the real host", async () => {
   assert.equal(isSharePointUrl("http://x.sharepoint.com/a"), false)
   assert.equal(isSharePointUrl(undefined), false)
 })
+
+test("downloadFile reads through the download address without the token, and refuses big files before reading", async () => {
+  const reads: string[] = []
+  const transport: GraphTransport = async (req) => {
+    const big = req.url.includes("big")
+    return { status: 200, headers: {}, bodyText: JSON.stringify({ name: big ? "big.xlsx" : "Sched.xlsx", size: big ? 9_000_000 : 3, file: {}, "@microsoft.graph.downloadUrl": "https://x.sharepoint.com/dl?tempauth=1" }) }
+  }
+  const writer = createGraphWriter({
+    transport,
+    token: async () => "tok",
+    sharepointHost: "x.sharepoint.com",
+    baseUrl: "https://g/v1.0",
+    downloadTransport: async (url) => {
+      reads.push(url)
+      return { status: 200, bytes: new Uint8Array([1, 2, 3]) }
+    },
+  })
+  const f = await writer.downloadFile("site-1", "item-1", 4 * 1024 * 1024)
+  assert.equal(f.name, "Sched.xlsx")
+  assert.equal(f.bytes.byteLength, 3)
+  assert.deepEqual(reads, ["https://x.sharepoint.com/dl?tempauth=1"])
+  await assert.rejects(writer.downloadFile("site-1", "big-1", 4 * 1024 * 1024), /over 4 MB/)
+  assert.equal(reads.length, 1)
+})
+
+test("downloadFile refuses a download address that isn't SharePoint", async () => {
+  const transport: GraphTransport = async () => ({ status: 200, headers: {}, bodyText: JSON.stringify({ name: "a.xlsx", size: 1, file: {}, "@microsoft.graph.downloadUrl": "https://evil.example/dl" }) })
+  const writer = createGraphWriter({ transport, token: async () => "tok", sharepointHost: "x.sharepoint.com", baseUrl: "https://g/v1.0", downloadTransport: async () => ({ status: 200, bytes: new Uint8Array() }) })
+  await assert.rejects(writer.downloadFile("s", "i", 100), /no download address/)
+})

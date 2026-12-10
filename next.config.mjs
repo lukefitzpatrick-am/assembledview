@@ -105,6 +105,7 @@ const nextConfig = {
   },
   outputFileTracingIncludes: {
     "/api/planning/export-deck": ["./lib/planning/export/assets/**"],
+    "/api/mediaplans/mba/[mba_number]/response-skeleton": ["./lib/planning/export/assets/**"],
     "/api/planning/insight": ["./lib/ava/skills/content/**"],
     "/api/chat-v2": ["./lib/ava/skills/content/**", "./lib/reports/assets/v5/**"],
     "/api/campaign-reads/generate": ["./lib/ava/skills/content/**"],

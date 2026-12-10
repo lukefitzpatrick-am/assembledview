@@ -16,6 +16,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { CampaignPathStrip } from "@/components/campaignPath/CampaignPathStrip"
+import { CampaignResponsesButton } from "@/components/campaignPath/CampaignResponsesButton"
 import { fileHeldBriefs } from "@/components/campaignSetup/fileHeldBriefs"
 import { CampaignFolderCheck } from "@/components/m365/CampaignFolderCheck"
 import { CampaignM365Links } from "@/components/m365/CampaignM365Links"
@@ -210,6 +211,7 @@ export function CampaignShellPage({ mba }: { mba: string }) {
                   <Button variant="outline" onClick={() => setCancelAsk(true)}>Cancel campaign</Button>
                 )
               ) : null}
+              <CampaignResponsesButton mbaNumber={shell.mba} />
               <Button asChild variant="action">
                 <Link href={`/mediaplans/create?mba=${encodeURIComponent(shell.mba)}`}>Start the plan</Link>
               </Button>

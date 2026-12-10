@@ -22,6 +22,8 @@ import { listPublisherProfiles } from "@/lib/mediaplans/ingest/loadPublisherProf
 import { createAnthropicLineAuditClient } from "@/lib/mediaplans/ingest/lineAudit.server"
 import type { AutopopulateChannel } from "@/lib/ava/autopopulate/types"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { isShellWithoutVersion } from "@/lib/campaignSetup/store.server"
+import { isFeatureOn } from "@/lib/features/server"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -200,10 +202,15 @@ async function handlePOST(request: NextRequest) {
           )
         }
         const mba = body.mbaNumber?.trim() || "create"
+        // A campaign made by Create campaign with no plan yet starts its plan on the create page (the edit page sends it away).
+        const shellStart =
+          mba !== "create" && (await isFeatureOn("campaign_shell_create")) && (await isShellWithoutVersion(mba))
         const redirectTo =
           mba === "create"
             ? "/mediaplans/create"
-            : `/mediaplans/mba/${encodeURIComponent(mba)}/edit`
+            : shellStart
+              ? `/mediaplans/create?mba=${encodeURIComponent(mba)}`
+              : `/mediaplans/mba/${encodeURIComponent(mba)}/edit`
         return NextResponse.json({
           review,
           channel: converted.channel as AutopopulateChannel,

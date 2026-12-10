@@ -33,14 +33,14 @@ async function log(mba: string, actor: string, action: string, outcome: "success
   }
 }
 
-async function preflight(): Promise<Fail | null> {
+export async function preflight(): Promise<Fail | null> {
   const missing = missingWriteEnv()
   if (missing.length) return fail(503, `Microsoft 365 writes need the provisioning certificate. Missing: ${missing.join(", ")}.`)
   if (!(await isMarkerApplied(LINKS_STATUS_MARKER))) return fail(503, "Run SQL 0148 and 0149 first.")
   return null
 }
 
-async function readyCampaignLink(mba: string) {
+export async function readyCampaignLink(mba: string) {
   const [link] = await getDb()
     .select()
     .from(m365Links)

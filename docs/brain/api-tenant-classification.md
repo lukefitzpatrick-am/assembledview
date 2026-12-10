@@ -475,6 +475,9 @@ Existing `/api/admin/*` handlers in this recount: **36** methods across **31** f
 | GET | `/api/mediaplans/mba/[mba_number]/documents` | tenant-scoped | checkClientMbaAccess | `app/api/mediaplans/mba/[mba_number]/documents/route.ts` |
 | GET | `/api/mediaplans/mba/[mba_number]/path` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/path/route.ts` |
 | POST | `/api/mediaplans/mba/[mba_number]/path` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/path/route.ts` |
+| POST | `/api/mediaplans/mba/[mba_number]/response-skeleton` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/response-skeleton/route.ts` |
+| GET | `/api/mediaplans/mba/[mba_number]/responses` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/responses/route.ts` |
+| POST | `/api/mediaplans/mba/[mba_number]/responses` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/responses/route.ts` |
 | GET | `/api/mediaplans/mba/[mba_number]/material-instructions` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/material-instructions/route.ts` |
 | POST | `/api/mediaplans/mba/[mba_number]/material-instructions` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/material-instructions/route.ts` |
 | PATCH | `/api/mediaplans/mba/[mba_number]/status` | tenant-scoped | checkClientMbaAccess | `app/api/mediaplans/mba/[mba_number]/status/route.ts` |

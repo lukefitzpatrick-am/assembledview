@@ -23,6 +23,8 @@ function deps(over: Partial<GraphWriter> = {}, channels: { id: string; displayNa
       made.push(`member:${email}`)
     },
     listChildFolderNames: async () => [],
+    listChildren: async () => [],
+    downloadFile: async () => ({ name: "f", bytes: new Uint8Array() }),
     uploadNewFile: async (_s, _p, name) => ({ name, webUrl: "" }),
     ...over,
   }

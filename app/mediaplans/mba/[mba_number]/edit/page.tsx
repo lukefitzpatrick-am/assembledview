@@ -42,6 +42,7 @@ import { PlanPresenceBanner } from "@/components/mediaplans/PlanPresenceBanner"
 import { FollowCampaignButton } from "@/components/mediaplans/FollowCampaignButton"
 import { CampaignM365Links } from "@/components/m365/CampaignM365Links"
 import { CampaignPathStrip } from "@/components/campaignPath/CampaignPathStrip"
+import { CampaignResponsesButton } from "@/components/campaignPath/CampaignResponsesButton"
 import { PlanWizardShell } from "@/components/mediaplans/PlanWizardShell"
 import { PlanWizardSaveMessages } from "@/components/mediaplans/PlanWizardSaveMessages"
 import { BilledMonthsChoiceHost } from "@/components/mediaplans/BilledMonthsChoiceDialog"
@@ -8974,6 +8975,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                 </div>
                 {mbaNumber ? <FollowCampaignButton mbaNumber={String(mbaNumber)} /> : null}
                 {mbaNumber ? <CampaignM365Links mbaNumber={String(mbaNumber)} /> : null}
+                {mbaNumber ? <CampaignResponsesButton mbaNumber={String(mbaNumber)} /> : null}
                 <div
                   className="flex shrink-0 flex-wrap items-center gap-2"
                   role="group"

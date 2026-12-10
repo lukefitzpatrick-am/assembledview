@@ -23,6 +23,13 @@ export type GraphWriter = {
   addMember(teamId: string, email: string): Promise<void>
   /** Names of the folders directly inside a folder (phase B: missing folders). */
   listChildFolderNames(siteId: string, parentId: string): Promise<string[]>
+  /** Files and folders directly inside a folder (phase D: the response files in 04). */
+  listChildren(siteId: string, parentId: string): Promise<DriveChild[]>
+  /**
+   * A file's bytes (phase D). Read through Graph's short-lived download address,
+   * which never gets the token. Refuses a file over `maxBytes` before reading it.
+   */
+  downloadFile(siteId: string, itemId: string, maxBytes: number): Promise<{ name: string; bytes: Uint8Array }>
   /**
    * Uploads a new file into a folder. Never overwrites: if the name is taken it
    * becomes "name (2).ext", "name (3).ext" and so on. Returns the name used.
@@ -50,6 +57,16 @@ export function numberedName(name: string, n: number): string {
 
 type DriveItem = { id: string; name: string; webUrl: string; parentReference?: { driveId?: string } }
 
+export type DriveChild = { id: string; name: string; isFolder: boolean; size: number; webUrl: string; modified: string | null }
+
+/** Reads bytes from a pre-authorised download address (no token). */
+export type DownloadTransport = (url: string) => Promise<{ status: number; bytes: Uint8Array }>
+
+export const fetchDownloadTransport: DownloadTransport = async (url) => {
+  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) })
+  return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()) }
+}
+
 /** Sends file bytes (the shared GraphTransport carries text only). */
 export type BytesTransport = (req: { method: string; url: string; headers: Record<string, string>; body: Uint8Array }) => Promise<GraphTransportResponse>
 
@@ -68,6 +85,7 @@ export function createGraphWriter(input: {
   sharepointHost: string
   baseUrl?: string
   bytesTransport?: BytesTransport
+  downloadTransport?: DownloadTransport
 }): GraphWriter {
   const base = input.baseUrl ?? MS_GRAPH_BASE_URL
 
@@ -156,6 +174,37 @@ export function createGraphWriter(input: {
         path = next && next.startsWith(base) ? next.slice(base.length) : null
       }
       return names
+    },
+    async listChildren(siteId, parentId) {
+      const out: DriveChild[] = []
+      let path: string | null = `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(parentId)}/children?$select=id,name,size,webUrl,folder,file,lastModifiedDateTime`
+      for (let page = 0; path && page < 20; page++) {
+        const { json } = await call("GET", path, "the folder's contents")
+        const j = json as { value?: { id?: string; name?: string; size?: number; webUrl?: string; folder?: unknown; lastModifiedDateTime?: string }[]; "@odata.nextLink"?: string }
+        for (const v of j?.value ?? []) {
+          if (v?.id && v.name) out.push({ id: v.id, name: v.name, isFolder: Boolean(v.folder), size: Number(v.size ?? 0), webUrl: v.webUrl ?? "", modified: v.lastModifiedDateTime ?? null })
+        }
+        const next = j?.["@odata.nextLink"]
+        path = next && next.startsWith(base) ? next.slice(base.length) : null
+      }
+      return out
+    },
+    async downloadFile(siteId, itemId, maxBytes) {
+      const { json } = await call(
+        "GET",
+        `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(itemId)}?$select=id,name,size,file,@microsoft.graph.downloadUrl`,
+        "the file",
+      )
+      const meta = json as { name?: string; size?: number; file?: unknown; "@microsoft.graph.downloadUrl"?: string }
+      const name = meta?.name ?? "file"
+      if (!meta?.file) throw new GraphReadError(400, `${name} is a folder, not a file.`)
+      if (Number(meta.size ?? 0) > maxBytes) throw new GraphReadError(413, `${name} is over ${Math.round(maxBytes / 1024 / 1024)} MB.`)
+      const url = meta["@microsoft.graph.downloadUrl"]
+      if (!isSharePointUrl(url)) throw new GraphReadError(502, "Microsoft gave no download address.")
+      const res = await (input.downloadTransport ?? fetchDownloadTransport)(url)
+      if (res.status < 200 || res.status >= 300) throw new GraphReadError(res.status, `Microsoft said ${res.status} downloading ${name}.`)
+      if (res.bytes.byteLength > maxBytes) throw new GraphReadError(413, `${name} is over ${Math.round(maxBytes / 1024 / 1024)} MB.`)
+      return { name, bytes: res.bytes }
     },
     async uploadNewFile(siteId, parentId, name, bytes, opts) {
       const item = `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(parentId)}`

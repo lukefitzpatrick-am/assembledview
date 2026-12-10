@@ -688,6 +688,32 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "campaign_load_responses",
+    requiresMarker: "0149_m365_links_status",
+    label: "Campaign path: Load into plan from 04. Media Responses",
+    description:
+      "Campaign path phase D (Q316, Luke decided 10 Dec 2026). On: a campaign linked to its Teams folder shows Responses in 04 on its campaign page and plan edit page: the files in 04. Media Responses and one level of partner subfolders. Read into plan reads the picked .xlsx (or .pdf, with ava_plan_drafts on) with the existing publisher schedule ingest and opens its review page; the review page loads the lines into the plan form and a person saves. Reads the campaign folder only through the provisioning certificate; never writes, renames, moves or deletes in Microsoft 365. Off: no button and GET/POST /api/mediaplans/mba/<mba>/responses are 404.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
+    key: "campaign_response_skeleton",
+    requiresMarker: "0149_m365_links_status",
+    label: "Campaign path: AVA drafts the response skeleton",
+    description:
+      "Campaign path phase D (Q317, Q333, Luke decided 10 Dec 2026). On: Draft response skeleton on a linked campaign sends AVA the files in 04. Media Responses and 01. Brief (capped), the published plan's lines if there is one, and the client's brain notes. AVA writes the skeleton of the response in the CAM-08 order (the ask, what we learned, the recommendation, implementation by partner, measurement, decision and next steps) and AV saves it as a new PowerPoint on the Assembled brand template in 05. Campaign Presentations (\"<MBA> - Response skeleton - <date>.pptx\", never over an existing file). Every figure names the file it came from; gaps show in red as To fill. AVA never sends it. Off: no button and POST /api/mediaplans/mba/<mba>/response-skeleton is 404.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "campaign_shell_ava_prefill",
     requiresMarker: "0150_campaign_setups",
     label: "Create campaign: AVA fills fields from the brief",
