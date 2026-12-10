@@ -675,6 +675,19 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "campaign_shell_ava_prefill",
+    requiresMarker: "0150_campaign_setups",
+    label: "Create campaign: AVA fills fields from the brief",
+    description:
+      "Campaign path phase A, last commit (10 Dec 2026). Needs campaign_shell_create on. On: dropping a brief file (PDF, Word, PowerPoint, Excel, .eml or an image, up to 4 MB) on the Create campaign screen sends that one file and the client's name and brain notes to AVA, which fills only empty fields among name, start, end and budget, each marked \"Filled by AVA, check it\". AVA never presses Create; nothing is saved and the file is not kept by this call. Off: the screen never calls AVA.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "m365_campaign_create",
     requiresMarker: "0149_m365_links_status",
     label: "Microsoft 365: set up a campaign in Teams",

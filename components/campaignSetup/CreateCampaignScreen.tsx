@@ -45,13 +45,15 @@ type ClientFacts = {
   m365On: boolean
 }
 export type PrefillFields = { campaignName?: string; start?: string; end?: string; budget?: string }
+/** What a prefill gives back: fields to fill (only empty ones are filled) and a line to show under the drop zone. */
+export type PrefillResult = { fields: PrefillFields; note?: string }
 
 const splitEmails = (s: string) => [...new Set(s.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))]
 const SECTION = "space-y-4 rounded-card border border-border bg-card p-4"
 
 export function CreateCampaignScreen(props: {
   /** AVA prefill slot (separate switch, last commit): given the dropped files, returns fields to fill. */
-  prefill?: (files: File[], clientId: number | null) => Promise<PrefillFields | null>
+  prefill?: (files: File[], clientId: number | null) => Promise<PrefillResult | null>
 }) {
   const router = useRouter()
   const { user } = useAuthContext()
@@ -78,6 +80,10 @@ export function CreateCampaignScreen(props: {
   const [skipReason, setSkipReason] = useState("")
   const [tasksTick, setTasksTick] = useState(true)
   const [avaFilled, setAvaFilled] = useState<Set<string>>(new Set())
+  const [avaNote, setAvaNote] = useState<string | null>(null)
+  // AVA answers after a few seconds; what the person typed meanwhile is never overwritten.
+  const typed = useRef({ name, start, end, budget })
+  typed.current = { name, start, end, budget }
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -172,14 +178,18 @@ export function CreateCampaignScreen(props: {
     setFileError(null)
     setFiles(next)
     if (props.prefill && next.length > files.length) {
-      void props.prefill(next, clientId ? Number(clientId) : null).then((p) => {
-        if (!p) return
-        const filled = new Set(avaFilled)
-        if (p.campaignName && !name) (setName(p.campaignName), filled.add("name"))
-        if (p.start && !start) (setStart(p.start), filled.add("start"))
-        if (p.end && !end) (setEnd(p.end), filled.add("end"))
-        if (p.budget && !budget) (setBudget(p.budget), filled.add("budget"))
-        setAvaFilled(filled)
+      setAvaNote("AVA is reading the brief…")
+      void props.prefill(next, clientId ? Number(clientId) : null).then((r) => {
+        setAvaNote(r?.note ?? null)
+        if (!r) return
+        const p = r.fields
+        const now = typed.current
+        const filled: string[] = []
+        if (p.campaignName && !now.name) (setName(p.campaignName), filled.push("name"))
+        if (p.start && !now.start) (setStart(p.start), filled.push("start"))
+        if (p.end && !now.end) (setEnd(p.end), filled.push("end"))
+        if (p.budget && !now.budget) (setBudget(p.budget), filled.push("budget"))
+        if (filled.length) setAvaFilled((prev) => new Set([...prev, ...filled]))
       })
     }
   }
@@ -258,6 +268,7 @@ export function CreateCampaignScreen(props: {
               />
             </label>
             {fileError ? <p className="text-sm text-destructive">{fileError}</p> : null}
+            {avaNote ? <p className="text-sm text-muted-foreground" aria-live="polite">{avaNote}</p> : null}
             {files.length ? (
               <ul className="space-y-1 text-sm">
                 {files.map((f) => (

@@ -149,6 +149,7 @@ Existing `/api/admin/*` handlers in this recount: **36** methods across **31** f
 | PATCH | `/api/campaigns/setup` | admin-only | requireRole | `app/api/campaigns/setup/route.ts` |
 | POST | `/api/campaigns/setup/brief-upload` | admin-only | requireRole | `app/api/campaigns/setup/brief-upload/route.ts` |
 | POST | `/api/campaigns/setup/briefs` | admin-only | requireRole | `app/api/campaigns/setup/briefs/route.ts` |
+| POST | `/api/campaigns/setup/prefill` | admin-only | requireRole | `app/api/campaigns/setup/prefill/route.ts` |
 | POST | `/api/campaign-reads/[id]/unpublish` | admin-only | requireRole | `app/api/campaign-reads/[id]/unpublish/route.ts` |
 | POST | `/api/campaign-reads/generate` | admin-only | requireRole | `app/api/campaign-reads/generate/route.ts` |
 | POST | `/api/chat-v2` | tenant-scoped | checkClientMbaAccess | `app/api/chat-v2/route.ts` |
