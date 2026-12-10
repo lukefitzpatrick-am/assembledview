@@ -36,7 +36,18 @@ import {
   assignStableLineItemNumbers,
   reassignLineItemNumbers,
 } from "@/lib/mediaplan/lineItemOrder"
-import { resolvePostgresSaveMode, SAVE_PUBLISHES_IMMEDIATELY } from "@/lib/mediaplan/resolvePostgresSaveMode"
+import { resolvePostgresSaveMode, } from "@/lib/mediaplan/resolvePostgresSaveMode"
+import { setClientFeatureSnapshot } from "@/lib/features/client"
+/** Phase E: the restored private-drafts table runs with switch plan_private_drafts on. */
+const privateDrafts = (fn: () => void) => () => {
+  setClientFeatureSnapshot({ plan_private_drafts: true })
+  try {
+    fn()
+  } finally {
+    setClientFeatureSnapshot(null)
+  }
+}
+
 
 const CREATE_PAGE = join(process.cwd(), "app/mediaplans/create/page.tsx")
 const SETUP_SECTION = join(process.cwd(), "app/mediaplans/_form/PlanCampaignSetup.tsx")
@@ -104,7 +115,7 @@ describe("1. masterId = masters.id (never version row id)", () => {
 })
 
 describe("2. version resolution with versions[] UNLOADED", () => {
-  it("leave-draft (Booked) + versionRowCount=0 + tip published → working_draft on save", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("leave-draft (Booked) + versionRowCount=0 + tip published → working_draft on save", privateDrafts(() => {
     const { mode, label } = footerLabelFromMode({
       campaignStatus: "Booked",
       forceIncrement: false,
@@ -118,9 +129,9 @@ describe("2. version resolution with versions[] UNLOADED", () => {
       uiMode: "working_draft",
     })
     assert.equal(label, "Working draft of v1")
-  })
+  }))
 
-  it("leave-draft (Booked) + versionRowCount=0 + tip published → publish increment on save (interim)", { skip: !SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("leave-draft (Booked) + versionRowCount=0 + tip published → publish increment on save (interim)", () => {
     const { mode, label } = footerLabelFromMode({
       campaignStatus: "Booked",
       forceIncrement: false,
@@ -153,7 +164,7 @@ describe("2. version resolution with versions[] UNLOADED", () => {
     assert.equal(label, "Will create v2")
   })
 
-  it("draft overwrite still works when history is lazy-empty (same helpers)", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("draft overwrite still works when history is lazy-empty (same helpers)", privateDrafts(() => {
     const { mode, label } = footerLabelFromMode({
       campaignStatus: "Draft",
       forceIncrement: false,
@@ -167,7 +178,7 @@ describe("2. version resolution with versions[] UNLOADED", () => {
       uiMode: "overwrite",
     })
     assert.equal(label, "Draft — overwrites v1")
-  })
+  }))
 
   it("footer label has no parallel rule — always formatSaveModeLabel(uiMode, versionNumber)", () => {
     const tipPublished = 3

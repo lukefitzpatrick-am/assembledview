@@ -1568,7 +1568,7 @@ export async function savePlanVersion(
         // Stamp created_at and published_at from the same now() so they are
         // equal to the microsecond (smoke S5 / unit assertion). Production R1
         // omits createdAt — publish is a separate act from version creation
-        // when SAVE_PUBLISHES_IMMEDIATELY is off; resetting created_at would
+        // when plan_private_drafts is on; resetting created_at would
         // misstate when the row was made. That writer convention is C-114.
         await tx
           .update(schema.mediaPlanVersions)

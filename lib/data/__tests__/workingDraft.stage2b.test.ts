@@ -20,8 +20,19 @@ import {
   upsertWorkingDraft,
 } from "@/lib/mediaplan/drafts/serverStore.js"
 import { summarizeDraftOffer } from "@/lib/mediaplan/drafts/pill.js"
-import { resolvePostgresSaveMode, SAVE_PUBLISHES_IMMEDIATELY } from "@/lib/mediaplan/resolvePostgresSaveMode.js"
+import { resolvePostgresSaveMode, savePublishesImmediately } from "@/lib/mediaplan/resolvePostgresSaveMode.js"
 import type { PlanDraftStateV1 } from "@/lib/mediaplan/drafts/types.js"
+import { setClientFeatureSnapshot } from "@/lib/features/client"
+/** Phase E: the restored private-drafts table runs with switch plan_private_drafts on. */
+const privateDrafts = (fn: () => void) => () => {
+  setClientFeatureSnapshot({ plan_private_drafts: true })
+  try {
+    fn()
+  } finally {
+    setClientFeatureSnapshot(null)
+  }
+}
+
 
 loadEnvLocalForTests()
 
@@ -172,7 +183,7 @@ async function countVersions(masterId: number): Promise<number> {
   return rows.length
 }
 
-test("VC2b resolver: published save → working_draft; unpublished → overwrite; publish intent → increment", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+test("VC2b resolver: published save → working_draft; unpublished → overwrite; publish intent → increment", privateDrafts(() => {
   assert.deepEqual(
     resolvePostgresSaveMode({
       forceIncrement: false,
@@ -201,9 +212,9 @@ test("VC2b resolver: published save → working_draft; unpublished → overwrite
     }),
     { mode: "publish", versionNumber: 2, uiMode: "increment" }
   )
-})
+}))
 
-test("VC2b resolver interim: every save intent publishes next", { skip: !SAVE_PUBLISHES_IMMEDIATELY }, () => {
+test("VC2b resolver interim: every save intent publishes next", () => {
   assert.deepEqual(
     resolvePostgresSaveMode({
       forceIncrement: false,
@@ -261,7 +272,7 @@ test("VC2b: save on published → working draft row; version checksum byte-ident
     versionRowCount: versionsBefore,
     tipPublishedAt: before.publishedAt,
   })
-  if (SAVE_PUBLISHES_IMMEDIATELY) {
+  if (savePublishesImmediately()) {
     assert.equal(mode.uiMode, "increment")
     assert.equal(mode.mode, "publish")
   } else {
@@ -313,7 +324,7 @@ test("VC2b: save on unpublished tip → overwrite in place; no draft row; no new
       versionRowCount: versionsBefore,
       tipPublishedAt: null,
     }).uiMode,
-    SAVE_PUBLISHES_IMMEDIATELY ? "increment" : "overwrite"
+    savePublishesImmediately() ? "increment" : "overwrite"
   )
 
   await savePlanVersion(

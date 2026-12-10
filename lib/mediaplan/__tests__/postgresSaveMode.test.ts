@@ -3,13 +3,23 @@ import { describe, it } from "node:test"
 
 import { mapUiMediaTypeToLineChannel } from "../mapUiMediaTypeToLineChannel"
 import {
-  SAVE_PUBLISHES_IMMEDIATELY,
   buildSaveModeInput,
   resolvePostgresSaveMode,
   showExplicitPublishButton,
   type ResolvePostgresSaveModeInput,
 } from "../resolvePostgresSaveMode"
 import { shouldClearWorkingDraftAfterSave } from "../shouldClearWorkingDraftAfterSave"
+import { setClientFeatureSnapshot } from "@/lib/features/client"
+/** Phase E: the restored private-drafts table runs with switch plan_private_drafts on. */
+const privateDrafts = (fn: () => void) => () => {
+  setClientFeatureSnapshot({ plan_private_drafts: true })
+  try {
+    fn()
+  } finally {
+    setClientFeatureSnapshot(null)
+  }
+}
+
 
 describe("mapUiMediaTypeToLineChannel", () => {
   it("maps editor keys and aliases onto LINE_CHANNELS", () => {
@@ -31,7 +41,7 @@ describe("mapUiMediaTypeToLineChannel", () => {
 })
 
 describe("resolvePostgresSaveMode", () => {
-  it("unpublished tip → overwrite / T4a draft (in-place)", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("unpublished tip → overwrite / T4a draft (in-place)", privateDrafts(() => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "Draft",
       forceIncrement: false,
@@ -44,9 +54,9 @@ describe("resolvePostgresSaveMode", () => {
       versionNumber: 1,
       uiMode: "overwrite",
     })
-  })
+  }))
 
-  it("unpublished tip + forceIncrement → new_version / increment_unpublished (NV-1)", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("unpublished tip + forceIncrement → new_version / increment_unpublished (NV-1)", privateDrafts(() => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "draft",
       forceIncrement: true,
@@ -59,7 +69,7 @@ describe("resolvePostgresSaveMode", () => {
       versionNumber: 3,
       uiMode: "increment_unpublished",
     })
-  })
+  }))
 
   it("unpublished tip + intent publish → publish (not new_version)", () => {
     const r = resolvePostgresSaveMode({
@@ -92,7 +102,7 @@ describe("resolvePostgresSaveMode", () => {
     })
   })
 
-  it("VC Stage 2b: published tip + save intent → working_draft (no version cut)", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("VC Stage 2b: published tip + save intent → working_draft (no version cut)", privateDrafts(() => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "Approved",
       forceIncrement: false,
@@ -105,7 +115,7 @@ describe("resolvePostgresSaveMode", () => {
       versionNumber: 1,
       uiMode: "working_draft",
     })
-  })
+  }))
 
   it("VC Stage 2b: published tip + intent publish → publish next", () => {
     const r = resolvePostgresSaveMode({
@@ -152,7 +162,7 @@ describe("resolvePostgresSaveMode", () => {
     })
   })
 
-  it("unpublished overwrite still works when version history is lazy-empty", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("unpublished overwrite still works when version history is lazy-empty", privateDrafts(() => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "Draft",
       forceIncrement: false,
@@ -165,10 +175,10 @@ describe("resolvePostgresSaveMode", () => {
       versionNumber: 1,
       uiMode: "overwrite",
     })
-  })
+  }))
 
   // VC1-3 / Stage 2b — save on published tip writes working draft; publish is explicit
-  it("VC1-3: published + status 'draft' + save → working_draft", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("VC1-3: published + status 'draft' + save → working_draft", privateDrafts(() => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "draft",
       forceIncrement: false,
@@ -179,9 +189,9 @@ describe("resolvePostgresSaveMode", () => {
     assert.equal(r.uiMode, "working_draft")
     assert.equal(r.versionNumber, 1)
     assert.equal(r.mode, null)
-  })
+  }))
 
-  it("VC1-3: published + status 'planned' + save → working_draft", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("VC1-3: published + status 'planned' + save → working_draft", privateDrafts(() => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "planned",
       forceIncrement: false,
@@ -191,9 +201,9 @@ describe("resolvePostgresSaveMode", () => {
     })
     assert.equal(r.uiMode, "working_draft")
     assert.equal(r.versionNumber, 1)
-  })
+  }))
 
-  it("VC1-3: published + status 'approved' + save → working_draft", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("VC1-3: published + status 'approved' + save → working_draft", privateDrafts(() => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "approved",
       forceIncrement: false,
@@ -203,9 +213,9 @@ describe("resolvePostgresSaveMode", () => {
     })
     assert.equal(r.uiMode, "working_draft")
     assert.equal(r.versionNumber, 1)
-  })
+  }))
 
-  it("VC1-3: unpublished (draft) -> save OVERWRITES in place", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("VC1-3: unpublished (draft) -> save OVERWRITES in place", privateDrafts(() => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "draft",
       forceIncrement: false,
@@ -218,9 +228,9 @@ describe("resolvePostgresSaveMode", () => {
       versionNumber: 1,
       uiMode: "overwrite",
     })
-  })
+  }))
 
-  it("returns new_version only for unpublished-tip forceIncrement (NV-1)", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("returns new_version only for unpublished-tip forceIncrement (NV-1)", privateDrafts(() => {
     const unpublishedForce = resolvePostgresSaveMode({
       campaignStatus: "draft",
       forceIncrement: true,
@@ -263,9 +273,9 @@ describe("resolvePostgresSaveMode", () => {
       intent: "publish",
     })
     assert.equal(intentPublish.mode, "publish")
-  })
+  }))
 
-  it("editing older + save → new_version / increment_unpublished at newest+1", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("editing older + save → new_version / increment_unpublished at newest+1", privateDrafts(() => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "draft",
       forceIncrement: false,
@@ -280,9 +290,9 @@ describe("resolvePostgresSaveMode", () => {
       versionNumber: 6,
       uiMode: "increment_unpublished",
     })
-  })
+  }))
 
-  it("editing older + save on a published newest still cuts next unpublished (not working_draft)", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("editing older + save on a published newest still cuts next unpublished (not working_draft)", privateDrafts(() => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "approved",
       forceIncrement: false,
@@ -297,7 +307,7 @@ describe("resolvePostgresSaveMode", () => {
       versionNumber: 6,
       uiMode: "increment_unpublished",
     })
-  })
+  }))
 
   it("editing older + publish → unchanged from today", () => {
     const unpublishedNewest = resolvePostgresSaveMode({
@@ -349,7 +359,7 @@ describe("resolvePostgresSaveMode", () => {
     })
   })
 
-  it("S2 regression: editing newest + save, unpublished → overwrite", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("S2 regression: editing newest + save, unpublished → overwrite", privateDrafts(() => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "draft",
       forceIncrement: false,
@@ -364,9 +374,9 @@ describe("resolvePostgresSaveMode", () => {
       versionNumber: 5,
       uiMode: "overwrite",
     })
-  })
+  }))
 
-  it("S3 regression: editing newest + save, published → working_draft", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("S3 regression: editing newest + save, published → working_draft", privateDrafts(() => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "approved",
       forceIncrement: false,
@@ -381,7 +391,7 @@ describe("resolvePostgresSaveMode", () => {
       versionNumber: 5,
       uiMode: "working_draft",
     })
-  })
+  }))
 
   it("editingVersionNumber omitted → identical result to today, every branch", () => {
     const branches: ResolvePostgresSaveModeInput[] = [
@@ -459,7 +469,7 @@ describe("resolvePostgresSaveMode", () => {
     }
   })
 
-  it("editingVersionNumber > published (impossible) → treated as newest, not older", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("editingVersionNumber > published (impossible) → treated as newest, not older", privateDrafts(() => {
     const unpublished = resolvePostgresSaveMode({
       campaignStatus: "draft",
       forceIncrement: false,
@@ -489,7 +499,7 @@ describe("resolvePostgresSaveMode", () => {
       versionNumber: 3,
       uiMode: "working_draft",
     })
-  })
+  }))
 })
 
 describe("buildSaveModeInput", () => {
@@ -537,8 +547,8 @@ describe("buildSaveModeInput", () => {
 })
 
 
-describe("SAVE_PUBLISHES_IMMEDIATELY (interim)", () => {
-  it("unpublished tip save increments and publishes", { skip: !SAVE_PUBLISHES_IMMEDIATELY }, () => {
+describe("plan_private_drafts off (interim)", () => {
+  it("unpublished tip save increments and publishes", () => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "Draft",
       forceIncrement: false,
@@ -553,7 +563,7 @@ describe("SAVE_PUBLISHES_IMMEDIATELY (interim)", () => {
     })
   })
 
-  it("published tip save increments and publishes (not working_draft)", { skip: !SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("published tip save increments and publishes (not working_draft)", () => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "Approved",
       forceIncrement: false,
@@ -568,7 +578,7 @@ describe("SAVE_PUBLISHES_IMMEDIATELY (interim)", () => {
     })
   })
 
-  it("unpublished forceIncrement publishes (not NV-1 unpublished cut)", { skip: !SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("unpublished forceIncrement publishes (not NV-1 unpublished cut)", () => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "draft",
       forceIncrement: true,
@@ -583,7 +593,7 @@ describe("SAVE_PUBLISHES_IMMEDIATELY (interim)", () => {
     })
   })
 
-  it("save from older version publishes next (not increment_unpublished)", { skip: !SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("save from older version publishes next (not increment_unpublished)", () => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "approved",
       forceIncrement: false,
@@ -600,7 +610,7 @@ describe("SAVE_PUBLISHES_IMMEDIATELY (interim)", () => {
     })
   })
 
-  it("first create still publishes v1", { skip: !SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("first create still publishes v1", () => {
     const r = resolvePostgresSaveMode({
       campaignStatus: "Draft",
       forceIncrement: false,
@@ -615,15 +625,25 @@ describe("SAVE_PUBLISHES_IMMEDIATELY (interim)", () => {
     })
   })
 
-  it("hides the explicit Publish button", { skip: !SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("hides the explicit Publish button", () => {
     assert.equal(showExplicitPublishButton(true), false)
     assert.equal(showExplicitPublishButton(false), false)
   })
 
-  it("flag-off still shows Publish on a published plan", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("private drafts: Publish shows on every plan, published or not", privateDrafts(() => {
     assert.equal(showExplicitPublishButton(true), true)
-    assert.equal(showExplicitPublishButton(false), false)
-  })
+    assert.equal(showExplicitPublishButton(false), true)
+  }))
+
+  it("private drafts: a new plan's first Save is a private v1; Publish still mints v1", privateDrafts(() => {
+    const first = { forceIncrement: false, publishedVersionNumber: 0, versionRowCount: 0, tipPublishedAt: null }
+    assert.deepEqual(resolvePostgresSaveMode(first), { mode: "draft", versionNumber: 1, uiMode: "overwrite" })
+    assert.deepEqual(resolvePostgresSaveMode({ ...first, intent: "publish" }), { mode: "publish", versionNumber: 1, uiMode: "increment" })
+    // Then the private v1 is the unpublished tip: Save overwrites it, Publish cuts v2.
+    const tip = { forceIncrement: false, publishedVersionNumber: 1, editingVersionNumber: 1, versionRowCount: 1, tipPublishedAt: null }
+    assert.equal(resolvePostgresSaveMode(tip).uiMode, "overwrite")
+    assert.deepEqual(resolvePostgresSaveMode({ ...tip, intent: "publish" }), { mode: "publish", versionNumber: 2, uiMode: "increment" })
+  }))
 })
 
 describe("shouldClearWorkingDraftAfterSave", () => {

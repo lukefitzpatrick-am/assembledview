@@ -172,7 +172,7 @@ test("B7 review 1 (create): Save refuses while an MBA number request is in fligh
   assert.equal((create.match(/await handleSaveMediaPlan\(\)/g) ?? []).length, 2, "handleSaveAll and the MBA-taken retry")
   assert.ok(constFnText("handleSaveMediaPlan").includes("return await handleSaveMediaPlan()"), "the second is the retry, inside itself")
   assert.equal((create.match(/await handleSaveMediaPlanVersion\(/g) ?? []).length, 1, "one call, in handleSaveAll")
-  assert.ok(saveAll.includes("await handleSaveMediaPlanVersion(newMediaPlanId)"))
+  assert.ok(saveAll.includes("await handleSaveMediaPlanVersion(newMediaPlanId, opts?.intent)"))
   // S3 A2.5: the bar's routes are `_form/planSaveBarRoutes` (behaviour in its test), spread with handleSaveAll.
   for (const route of [
     "{...planSaveBarRoutes(handleSaveAll, isPublished)}",

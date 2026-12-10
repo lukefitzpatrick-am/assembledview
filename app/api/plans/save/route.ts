@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm"
 import { getDb, schema } from "@/db"
 import { LINE_CHANNELS } from "@/db/schema"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
+import { isFeatureOn } from "@/lib/features/server"
 import { plansSaveBodySchema } from "@/lib/mediaplan/plansSaveBodySchema"
 import { missingBurstDatesGateResult } from "@/lib/mediaplan/missingBurstDatesGate"
 import {
@@ -30,7 +31,6 @@ import {
   buildStaleBaseCompare,
   isStalePublishedTip,
 } from "@/lib/mediaplan/drafts/pill"
-import { SAVE_PUBLISHES_IMMEDIATELY } from "@/lib/mediaplan/resolvePostgresSaveMode"
 import { shouldClearWorkingDraftAfterSave } from "@/lib/mediaplan/shouldClearWorkingDraftAfterSave"
 import { createAdServingRateResolver } from "@/lib/billing/adServingRateResolver"
 import {
@@ -87,7 +87,7 @@ async function handlePOST(request: NextRequest) {
   if (!access.ok) return access.response
 
   // BT-1 — publish intent is body.mode === "publish" (shouldRejectMissingBuyTypeOnSave).
-  // While SAVE_PUBLISHES_IMMEDIATELY is on, UI Save already sends mode: "publish"
+  // While plan_private_drafts is off, UI Save already sends mode: "publish"
   // (resolvePostgresSaveMode). Draft and new_version are not this gate.
   const buyTypeGate = missingBuyTypeGateResult(body.mode, body.lineItems)
   if (buyTypeGate.reject) {
@@ -323,7 +323,7 @@ async function handlePOST(request: NextRequest) {
         })
         if (
           shouldClearWorkingDraftAfterSave({
-            savePublishesImmediately: SAVE_PUBLISHES_IMMEDIATELY,
+            savePublishesImmediately: !(await isFeatureOn("plan_private_drafts")),
             draftBaseVersionId: draft?.baseVersionId,
             savedFromBaseVersionId: body.baseVersionId,
           })

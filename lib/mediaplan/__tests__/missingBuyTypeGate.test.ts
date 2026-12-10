@@ -17,7 +17,7 @@ import {
   shouldRejectMissingBuyTypeOnSave,
 } from "@/lib/mediaplan/missingBuyTypeGate"
 import { plansSaveBodySchema } from "@/lib/mediaplan/plansSaveBodySchema"
-import { SAVE_PUBLISHES_IMMEDIATELY } from "@/lib/mediaplan/resolvePostgresSaveMode"
+import { savePublishesImmediately } from "@/lib/mediaplan/resolvePostgresSaveMode"
 
 const SOCIAL_ID = "GLENDA009RA2SM1"
 const PROD_ID = "GLENDA009RA2PR1"
@@ -222,7 +222,7 @@ describe("server publish intent + twin-page 422 wiring", () => {
     assert.match(src, /MISSING_BUY_TYPE|missingBuyTypeGateResult/)
     assert.match(src, /body\.mode/)
     // UI Save is already a publish while this flag is on — server still keys on mode.
-    assert.equal(typeof SAVE_PUBLISHES_IMMEDIATELY, "boolean")
+    assert.equal(typeof savePublishesImmediately(), "boolean")
   })
 
   it("create and edit surface 422 MISSING_BUY_TYPE (toast + Issues panel)", () => {

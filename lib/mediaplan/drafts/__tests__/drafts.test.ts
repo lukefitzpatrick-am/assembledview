@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
-import { resolvePostgresSaveMode, SAVE_PUBLISHES_IMMEDIATELY } from "../../resolvePostgresSaveMode.js"
+import { resolvePostgresSaveMode, } from "../../resolvePostgresSaveMode.js"
 import {
   describePlanSavePill,
   describeVersionHeaderTrail,
@@ -20,9 +20,20 @@ import {
 } from "../pill.js"
 import { compareDraftToTip } from "../compare.js"
 import { resolveDraftBaseVersionNumber } from "../resolveDraftBaseVersionNumber.js"
+import { setClientFeatureSnapshot } from "@/lib/features/client"
+/** Phase E: the restored private-drafts table runs with switch plan_private_drafts on. */
+const privateDrafts = (fn: () => void) => () => {
+  setClientFeatureSnapshot({ plan_private_drafts: true })
+  try {
+    fn()
+  } finally {
+    setClientFeatureSnapshot(null)
+  }
+}
+
 
 describe("PC7 pill shares T4c resolvePostgresSaveMode", () => {
-  it("draft overwrite → Draft of v{n} (never published)", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("draft overwrite → Draft of v{n} (never published)", privateDrafts(() => {
     const mode = resolvePostgresSaveMode({
       campaignStatus: "Draft",
       forceIncrement: false,
@@ -40,9 +51,9 @@ describe("PC7 pill shares T4c resolvePostgresSaveMode", () => {
     assert.match(pill.primary, /Draft of v2/i)
     assert.match(pill.primary, /never published/i)
     assert.match(pill.secondary ?? "", /Autosaved 12s/i)
-  })
+  }))
 
-  it("increment publish → Publish will create v{n+1}", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("increment publish → Publish will create v{n+1}", privateDrafts(() => {
     const mode = resolvePostgresSaveMode({
       campaignStatus: "Approved",
       forceIncrement: false,
@@ -59,9 +70,9 @@ describe("PC7 pill shares T4c resolvePostgresSaveMode", () => {
     })
     assert.equal(mode.uiMode, "increment")
     assert.match(pill.primary, /Publish will create v2/i)
-  })
+  }))
 
-  it("working_draft → Draft of v{n}. Publishing will create next", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("working_draft → Draft of v{n}. Publishing will create next", privateDrafts(() => {
     const mode = resolvePostgresSaveMode({
       campaignStatus: "Approved",
       forceIncrement: false,
@@ -78,7 +89,7 @@ describe("PC7 pill shares T4c resolvePostgresSaveMode", () => {
     assert.equal(mode.uiMode, "working_draft")
     assert.match(pill.primary, /Draft of v1/i)
     assert.match(pill.primary, /Publishing will create v2/i)
-  })
+  }))
 
   it("editing unpublished draft label", () => {
     const mode = resolvePostgresSaveMode({
@@ -99,7 +110,7 @@ describe("PC7 pill shares T4c resolvePostgresSaveMode", () => {
 })
 
 describe("version header trail shares resolvePostgresSaveMode with pill", () => {
-  it("unpublished draft tip → overwrite trail, no Next version", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("unpublished draft tip → overwrite trail, no Next version", privateDrafts(() => {
     const mode = resolvePostgresSaveMode({
       campaignStatus: "Draft",
       forceIncrement: false,
@@ -115,12 +126,12 @@ describe("version header trail shares resolvePostgresSaveMode with pill", () => 
     })
     const trail = describeVersionHeaderTrail(mode)
     assert.equal(mode.uiMode, "overwrite")
-    assert.match(pill.primary, /Publishing replaces v4/i)
+    assert.match(pill.primary, /Publishing replaces it/i)
     assert.equal(trail, "Publishing replaces v4")
     assert.doesNotMatch(trail, /Next/i)
-  })
+  }))
 
-  it("published tip → Publishing creates v{n+1}", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("published tip → Publishing creates v{n+1}", privateDrafts(() => {
     const mode = resolvePostgresSaveMode({
       campaignStatus: "Approved",
       forceIncrement: false,
@@ -138,7 +149,7 @@ describe("version header trail shares resolvePostgresSaveMode with pill", () => 
     assert.equal(mode.uiMode, "working_draft")
     assert.match(pill.primary, /Draft of v4\. Publishing will create v5/i)
     assert.equal(trail, "Publishing creates v5")
-  })
+  }))
 
   it("publish intent on published tip → Next uses resolved increment version", () => {
     const mode = resolvePostgresSaveMode({
@@ -161,7 +172,7 @@ describe("version header trail shares resolvePostgresSaveMode with pill", () => 
     assert.equal(trail, "Publishing creates v5")
   })
 
-  it("interim: save on published tip → Publishing will create v{n}", { skip: !SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("interim: save on published tip → Publishing will create v{n}", () => {
     const mode = resolvePostgresSaveMode({
       campaignStatus: "Approved",
       forceIncrement: false,
@@ -182,7 +193,7 @@ describe("version header trail shares resolvePostgresSaveMode with pill", () => 
     assert.doesNotMatch(pill.primary, /from v/i)
   })
 
-  it("SV-1: three pill copies — tip / older base / create", { skip: !SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("SV-1: three pill copies — tip / older base / create", () => {
     const tipMode = resolvePostgresSaveMode({
       forceIncrement: false,
       publishedVersionNumber: 5,
@@ -228,7 +239,7 @@ describe("version header trail shares resolvePostgresSaveMode with pill", () => 
     assert.doesNotMatch(create.primary, /from v/i)
   })
 
-  it("NV-1: unpublished tip + forceIncrement → Saves as v{n} without publishing", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("NV-1: unpublished tip + forceIncrement → Saves as v{n} without publishing", privateDrafts(() => {
     const mode = resolvePostgresSaveMode({
       campaignStatus: "Draft",
       forceIncrement: true,
@@ -247,7 +258,7 @@ describe("version header trail shares resolvePostgresSaveMode with pill", () => 
     assert.equal(mode.mode, "new_version")
     assert.equal(pill.primary, "Saves as v3 without publishing")
     assert.equal(trail, "Saves as v3 without publishing")
-  })
+  }))
 })
 
 describe("PC7 draft offer + newer wins", () => {

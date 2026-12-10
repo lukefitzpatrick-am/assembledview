@@ -5,7 +5,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { SAVE_PUBLISHES_IMMEDIATELY } from "@/lib/mediaplan/resolvePostgresSaveMode"
+import { setClientFeatureSnapshot } from "@/lib/features/client"
 
 import { planSaveBarRoutes, type PlanSaveAllOpts } from "../planSaveBarRoutes"
 
@@ -25,13 +25,27 @@ test("each route saves once with its own options", () => {
   routes.onExplicitPublish()
   routes.onExplicitPublishAndExit()
   assert.deepEqual(calls, [
-    SAVE_PUBLISHES_IMMEDIATELY ? { intent: "publish", download: true } : undefined,
+    { intent: "publish", download: true },
     { intent: "publish", exitAfter: true },
     { exitAfter: true },
     { intent: "publish", download: true },
     { intent: "publish", exitAfter: true },
   ])
-  assert.equal(routes.savePublishesImmediately, SAVE_PUBLISHES_IMMEDIATELY)
+  assert.equal(routes.savePublishesImmediately, true)
+  assert.equal(routes.showExplicitPublish, false)
+})
+
+test("private drafts on: primary is a plain Save and Publish shows beside it", () => {
+  setClientFeatureSnapshot({ plan_private_drafts: true })
+  try {
+    const { routes, calls } = record()
+    routes.onPrimary()
+    assert.deepEqual(calls, [undefined])
+    assert.equal(routes.savePublishesImmediately, false)
+    assert.equal(routes.showExplicitPublish, true)
+  } finally {
+    setClientFeatureSnapshot(null)
+  }
 })
 
 test("a route returns nothing, so the bar never awaits a save", () => {

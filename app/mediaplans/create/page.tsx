@@ -235,7 +235,7 @@ import {
 } from "@/lib/mediaplan/channelHydrationGate"
 import {
   resolvePostgresSaveMode,
-  SAVE_PUBLISHES_IMMEDIATELY,
+  savePublishesImmediately,
 } from "@/lib/mediaplan/resolvePostgresSaveMode"
 import {
   CREATE_SAVE_DRAFT_DISABLED_REASON,
@@ -4028,7 +4028,7 @@ function CreateMediaPlan() {
    * when a refusal stopped the save. C-318: Save runs it before the first
    * master write too, so a refused first publish writes no master.
    */
-  const buildCreateVersionLines = (fv: MediaPlanFormValues, mbaNum: string) => {
+  const buildCreateVersionLines = (fv: MediaPlanFormValues, mbaNum: string, intent?: "save" | "publish") => {
     const shouldEnableProduction = Boolean(
       fv.mp_production || (channels.production.mediaLineItems?.length ?? 0) > 0
     )
@@ -4057,6 +4057,7 @@ function CreateMediaPlan() {
       publishedVersionNumber: 0,
       versionRowCount: 0,
       tipPublishedAt: null,
+      intent,
     })
 
     setSaveModeLabel(
@@ -4118,7 +4119,7 @@ function CreateMediaPlan() {
     }
 
     updateSaveStatus("Save plan (transactional)", "pending")
-    // Guard: under SAVE_PUBLISHES_IMMEDIATELY this is unreachable on a
+    // Guard: under savePublishesImmediately() this is unreachable on a
     // save intent. Keep the throw — if it fires, the resolver is wrong.
     if (modeResolved.mode == null) {
       throw new Error("working_draft must not POST /api/plans/save")
@@ -4241,6 +4242,7 @@ function CreateMediaPlan() {
 
   const handleSaveMediaPlanVersion = async (
     masterId: number,
+    intent?: "save" | "publish",
   ): Promise<"ok" | "failed"> => {
     setIsSaveModalOpen(true);
     setIsVersionSaving(true);
@@ -4264,7 +4266,7 @@ function CreateMediaPlan() {
       }
 
       const mbaNum = String(fv.mba_number)
-      const prepared = buildCreateVersionLines(fv, mbaNum)
+      const prepared = buildCreateVersionLines(fv, mbaNum, intent)
       if (!prepared) return "failed"
       const { snapshots, modeResolved } = prepared
       const saveResult = await postPlansSave(
@@ -4340,7 +4342,9 @@ function CreateMediaPlan() {
         description:
           modeResolved.uiMode === "increment_unpublished"
             ? `Cut v${modeResolved.versionNumber} (unpublished) — approval scope changed`
-            : `Saved as version ${modeResolved.versionNumber}`,
+            : modeResolved.uiMode === "overwrite"
+              ? `Saved v${modeResolved.versionNumber} as a private draft. Clients can't see it until you press Publish on the plan page.`
+              : `Saved as version ${modeResolved.versionNumber}`,
       })
       return "ok"
     } catch (err: any) {
@@ -4395,6 +4399,7 @@ const handleSaveAll = async (opts?: {
       publishedVersionNumber: 0,
       versionRowCount: 0,
       tipPublishedAt: null,
+      intent: opts?.intent,
     })
     if (publishMode.mode === "publish" && aaPublishWarnings.length > 0) {
       setAaPublishPrompt({ warnings: aaPublishWarnings, opts })
@@ -4418,7 +4423,7 @@ const handleSaveAll = async (opts?: {
       const fv = form.getValues()
       try {
         const mbaNum = String(fv.mba_number ?? "")
-        const prepared = buildCreateVersionLines(fv, mbaNum)
+        const prepared = buildCreateVersionLines(fv, mbaNum, opts?.intent)
         if (!prepared) return
         // The server's refusals too (buy type, burst dates, publisher guard,
         // fixed cost date): asked with nothing written, before the master.
@@ -4453,7 +4458,7 @@ const handleSaveAll = async (opts?: {
 
     // 2️⃣ Save version (Media Plan Version status will be initialized in handleSaveMediaPlanVersion)
     try {
-      const versionResult = await handleSaveMediaPlanVersion(newMediaPlanId)
+      const versionResult = await handleSaveMediaPlanVersion(newMediaPlanId, opts?.intent)
       // C-164: a refused save keeps the page dirty and on create. The master
       // exists (mediaPlanIdRef), so the next Save reuses it.
       if (versionResult !== "ok") return
@@ -4948,10 +4953,10 @@ const handleSaveAll = async (opts?: {
         ? MBA_NUMBER_LOADING_MESSAGE
         : undefined
   const primarySaveLabel = wizardPrimarySaveLabel({
-    savePublishesImmediately: SAVE_PUBLISHES_IMMEDIATELY,
+    savePublishesImmediately: savePublishesImmediately(),
     isPublished,
     isSaving: false,
-    isPublishAction: SAVE_PUBLISHES_IMMEDIATELY,
+    isPublishAction: savePublishesImmediately(),
     saveBlockedByClientsError,
   })
 

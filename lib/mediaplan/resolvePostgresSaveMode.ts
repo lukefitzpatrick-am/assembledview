@@ -1,19 +1,26 @@
 import type { SavePlanMode } from "@/lib/data/savePlan"
 import { nextMbaVersionNumber } from "@/lib/mediaplan/nextMbaVersionNumber"
 import { isVersionPublished } from "@/lib/mediaplan/versionPublication"
+import { clientFeatureOn } from "@/lib/features/client"
 
 /**
- * Interim: Save cuts a new version and stamps `published_at` in the same
- * operation. Revert to `false` when the real publish flow ships — that
- * restores working_draft, unpublished overwrite, NV-1 unpublished cut,
- * and the explicit Publish button.
+ * Interim (C-78): Save cuts a new version and stamps `published_at` in the
+ * same operation. Switch `plan_private_drafts` on (phase E, Q312) restores
+ * working_draft, unpublished overwrite, NV-1 unpublished cut and the explicit
+ * Publish button, and makes a new plan's first Save a private v1.
+ * Browser read: on the server this is the switch default (off, so true);
+ * server code reads `isFeatureOn("plan_private_drafts")` instead.
  */
-export const SAVE_PUBLISHES_IMMEDIATELY = true
+export function savePublishesImmediately(): boolean {
+  return !clientFeatureOn("plan_private_drafts")
+}
 
-/** Hide the explicit Publish button while Save already publishes. */
-export function showExplicitPublishButton(isPublished: boolean): boolean {
-  if (SAVE_PUBLISHES_IMMEDIATELY) return false
-  return isPublished
+/**
+ * Hide the explicit Publish button while Save already publishes. With private
+ * drafts, Publish shows on both plan pages (create publishes v1 straight away).
+ */
+export function showExplicitPublishButton(_isPublished: boolean): boolean {
+  return !savePublishesImmediately()
 }
 
 export type ResolvePostgresSaveModeInput = {
@@ -94,9 +101,9 @@ export type ResolvePostgresSaveModeResult =
 /**
  * Map create/edit save intent onto T4a modes / Stage 2b working draft.
  *
- * While `SAVE_PUBLISHES_IMMEDIATELY` is on, every intent returns
+ * While `savePublishesImmediately()` is true (switch off), every intent returns
  * `{ mode: "publish", uiMode: "increment" }` at `nextMbaVersionNumber`.
- * Flip the constant to restore the table below.
+ * Switch `plan_private_drafts` on restores the table below.
  *
  * `publishedVersionNumber` is the NEWEST version. `editingVersionNumber` is the
  * version currently loaded in the editor. They are not interchangeable.
@@ -105,7 +112,8 @@ export type ResolvePostgresSaveModeResult =
  *   as `new_version` / `increment_unpublished` (does not overwrite the newest).
  * - Unpublished newest + save + !forceIncrement → overwrite in place (`draft`).
  * - Published newest + save + !forceIncrement → `working_draft` (version row untouched).
- * - First create (tip 0) or intent `publish` → `publish` / increment.
+ * - First create (tip 0) + save → `draft` v1 (private). Tip 0 + intent `publish` → `publish`.
+ * - Intent `publish` → `publish` / increment.
  * - forceIncrement (or non-overwrite fall-through) on unpublished tip →
  *   `new_version` / `increment_unpublished` (NV-1). Published-tip forceIncrement
  *   and intent `publish` still return `publish`. Older-version + intent `publish`
@@ -132,12 +140,18 @@ export function resolvePostgresSaveMode(
 
   // Interim: every save intent cuts and publishes. Flag-off restores the
   // four-way table below (overwrite / working_draft / new_version / publish).
-  if (SAVE_PUBLISHES_IMMEDIATELY) {
+  if (savePublishesImmediately()) {
     return {
       mode: "publish",
       versionNumber: nextMbaVersionNumber(rowCount, published),
       uiMode: "increment",
     }
+  }
+
+  // Private drafts (Q312): a new plan's first Save is a private v1. Publish
+  // still mints a published v1.
+  if (published === 0 && intent === "save" && !input.forceIncrement) {
+    return { mode: "draft", versionNumber: nextMbaVersionNumber(rowCount, published), uiMode: "overwrite" }
   }
 
   if (isOlderVersion && intent === "save") {

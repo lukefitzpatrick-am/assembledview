@@ -18,7 +18,7 @@ import {
   type PlanSavePill,
 } from "@/lib/mediaplan/drafts/pill"
 import { compareDraftToTip } from "@/lib/mediaplan/drafts/compare"
-import { resolvePostgresSaveMode, SAVE_PUBLISHES_IMMEDIATELY } from "@/lib/mediaplan/resolvePostgresSaveMode"
+import { resolvePostgresSaveMode, savePublishesImmediately } from "@/lib/mediaplan/resolvePostgresSaveMode"
 import type { PlanDraftStateV1 } from "@/lib/mediaplan/drafts/types"
 import {
   clickResume,
@@ -661,7 +661,7 @@ export function usePlanDraftSession(args: {
     })
     // Save route owns matching-base delete while Save publishes. Do not
     // bulk-delete stale-base rows from the client after a successful save.
-    if (args.masterId != null && !SAVE_PUBLISHES_IMMEDIATELY) {
+    if (args.masterId != null && !savePublishesImmediately()) {
       await fetch(`/api/plans/drafts?masterId=${args.masterId}`, { method: "DELETE" })
     }
     setLastAutosaveAt(null)

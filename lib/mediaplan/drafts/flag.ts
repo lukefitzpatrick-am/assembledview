@@ -7,7 +7,7 @@
  *
  * OFF: that chrome is off. Existing `plan_working_drafts` rows are **retained**
  *      (not deleted). Stage 2b load offer (Resume · Compare · Discard) stays
- *      reachable. **Interim `SAVE_PUBLISHES_IMMEDIATELY`:** Save publishes —
+ *      reachable. **Switch `plan_private_drafts` off (interim):** Save publishes —
  *      there is no save-on-published working-draft path until that constant
  *      is flipped. Turning this chrome flag back on resumes autosave against
  *      the same rows. Stale-base publish 409 is always on when

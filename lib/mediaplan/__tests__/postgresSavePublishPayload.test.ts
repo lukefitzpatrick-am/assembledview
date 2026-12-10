@@ -23,7 +23,18 @@ import { mapCampaignStatusForPersist } from "../campaignStatusGuard"
 import { formatSaveModeLabel } from "../channelHydrationGate"
 import { MEDIA_TYPE_ID_CODES } from "../lineItemIds"
 import { assignStableLineItemNumbers, reassignLineItemNumbers } from "../lineItemOrder"
-import { resolvePostgresSaveMode, SAVE_PUBLISHES_IMMEDIATELY } from "../resolvePostgresSaveMode"
+import { resolvePostgresSaveMode, } from "../resolvePostgresSaveMode"
+import { setClientFeatureSnapshot } from "@/lib/features/client"
+/** Phase E: the restored private-drafts table runs with switch plan_private_drafts on. */
+const privateDrafts = (fn: () => void) => () => {
+  setClientFeatureSnapshot({ plan_private_drafts: true })
+  try {
+    fn()
+  } finally {
+    setClientFeatureSnapshot(null)
+  }
+}
+
 
 const MBA = "krusty015"
 
@@ -118,7 +129,7 @@ describe("publish-branch postgres save payload (2-line social)", () => {
     assert.equal(formatSaveModeLabel(mode.uiMode, mode.versionNumber), "Will create v2")
   })
 
-  it("VC Stage 2b: save on published tip → working_draft label", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("VC Stage 2b: save on published tip → working_draft label", privateDrafts(() => {
     const mode = resolvePostgresSaveMode({
       campaignStatus: "Booked",
       forceIncrement: false,
@@ -129,7 +140,7 @@ describe("publish-branch postgres save payload (2-line social)", () => {
     assert.equal(mode.uiMode, "working_draft")
     assert.equal(mode.mode, null)
     assert.equal(formatSaveModeLabel(mode.uiMode, mode.versionNumber), "Working draft of v1")
-  })
+  }))
 
   it("campaignStatus maps UI Booked → persisted booked (Xano lowercase; no Approved default)", () => {
     // Payload must carry the dropdown value; savePlanVersion maps via
@@ -142,7 +153,7 @@ describe("publish-branch postgres save payload (2-line social)", () => {
     assert.notEqual(fromCombobox, "Approved")
   })
 
-  it("A1 draft overwrite fixture stays green (in-place v1)", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("A1 draft overwrite fixture stays green (in-place v1)", privateDrafts(() => {
     const tip = 1
     const versionRowCountBefore = 1
     const mode = resolvePostgresSaveMode({
@@ -190,9 +201,9 @@ describe("publish-branch postgres save payload (2-line social)", () => {
     // Overwrite keeps the same tip — client version inventory size unchanged.
     const versionRowCountAfter = versionRowCountBefore
     assert.equal(versionRowCountAfter, versionRowCountBefore)
-  })
+  }))
 
-  it("glenda006 v5 regression (11 Aug 2026): delete approved line on unpublished tip → draft, forceIncrement unset", { skip: SAVE_PUBLISHES_IMMEDIATELY }, () => {
+  it("glenda006 v5 regression (11 Aug 2026): delete approved line on unpublished tip → draft, forceIncrement unset", privateDrafts(() => {
     // Live: tip v4 unpublished; hydrated all-in approvals baseline; delete one
     // approved line then Save (intent save). Must overwrite in place — not cut v5.
     const tip = 4
@@ -270,7 +281,7 @@ describe("publish-branch postgres save payload (2-line social)", () => {
       Object.prototype.hasOwnProperty.call(body, "forceIncrement"),
       false
     )
-  })
+  }))
 
   it("SV-3: excluding a line changes exclusion fingerprint; adding an approved line does not", () => {
     const all = { search: ["A", "B"] }

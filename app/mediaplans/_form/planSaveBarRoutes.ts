@@ -1,4 +1,4 @@
-import { SAVE_PUBLISHES_IMMEDIATELY, showExplicitPublishButton } from "@/lib/mediaplan/resolvePostgresSaveMode"
+import { savePublishesImmediately, showExplicitPublishButton } from "@/lib/mediaplan/resolvePostgresSaveMode"
 
 /**
  * The save bar's routes into `handleSaveAll`, the same on both plan pages
@@ -17,8 +17,8 @@ export function planSaveBarRoutes(saveAll: (opts?: PlanSaveAllOpts) => Promise<u
   const publishAndDownload = () => void saveAll({ intent: "publish", download: true })
   const publishAndExit = () => void saveAll({ intent: "publish", exitAfter: true })
   return {
-    savePublishesImmediately: SAVE_PUBLISHES_IMMEDIATELY,
-    onPrimary: SAVE_PUBLISHES_IMMEDIATELY ? publishAndDownload : () => void saveAll(),
+    savePublishesImmediately: savePublishesImmediately(),
+    onPrimary: savePublishesImmediately() ? publishAndDownload : () => void saveAll(),
     onPublishAndExit: publishAndExit,
     onSaveAndExit: () => void saveAll({ exitAfter: true }),
     showExplicitPublish: showExplicitPublishButton(isPublished),

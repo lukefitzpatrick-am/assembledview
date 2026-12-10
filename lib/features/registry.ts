@@ -675,6 +675,18 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "plan_private_drafts",
+    label: "Campaign path: private drafts (Publish sends to the client)",
+    description:
+      "Campaign path phase E (Q312, Luke decided 10 Dec 2026). On: Save keeps a private draft and Publish sends a version to the client. A new plan's first Save is a private v1 (no published version, so clients see nothing for it). On an unpublished plan Save overwrites that draft; on a published plan Save writes the person's working draft (plan_working_drafts) and leaves the published version alone. The plan pages show Publish beside Save. Off: every Save publishes, exactly as today (the interim setting, C-78).",
+    area: "planning",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "campaign_path_strip",
     requiresMarker: "0151_campaign_step_marks",
     label: "Campaign path: the seven-step strip",

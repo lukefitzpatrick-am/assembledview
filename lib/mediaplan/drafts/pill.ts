@@ -4,7 +4,7 @@
  */
 
 import {
-  SAVE_PUBLISHES_IMMEDIATELY,
+  savePublishesImmediately,
   type ResolvePostgresSaveModeResult,
 } from "@/lib/mediaplan/resolvePostgresSaveMode"
 import { BUSINESS_TZ } from "@/lib/dates/melbourne"
@@ -33,7 +33,7 @@ export function describePlanSavePill(args: {
     // Resolver versionNumber is the save target. Under save-equals-publish
     // that is next, but this label names the unpublished version in the editor.
     const loaded =
-      SAVE_PUBLISHES_IMMEDIATELY && m.uiMode === "increment" && m.versionNumber > 1
+      savePublishesImmediately() && m.uiMode === "increment" && m.versionNumber > 1
         ? m.versionNumber - 1
         : m.versionNumber
     primary = `Editing v${loaded} (not yet published)`
@@ -43,16 +43,16 @@ export function describePlanSavePill(args: {
     primary = `Draft of v${m.versionNumber}. Publishing will create v${m.versionNumber + 1}`
   } else if (m.uiMode === "increment_unpublished") {
     primary = `Saves as v${m.versionNumber} without publishing`
-  } else if (SAVE_PUBLISHES_IMMEDIATELY && forkingOlder) {
+  } else if (savePublishesImmediately() && forkingOlder) {
     primary = `You're editing v${editing}. Publishing will create v${m.versionNumber} and replace v${tip} for clients`
   } else if (
-    SAVE_PUBLISHES_IMMEDIATELY &&
+    savePublishesImmediately() &&
     args.editingVersionNumber == null &&
     m.versionNumber === 1
   ) {
     // Create: Publish mints v1. Save draft cannot (C-118).
     primary = "Publish creates v1"
-  } else if (SAVE_PUBLISHES_IMMEDIATELY) {
+  } else if (savePublishesImmediately()) {
     primary = `Publishing will create v${m.versionNumber}`
   } else {
     primary = `Publish will create v${m.versionNumber}`

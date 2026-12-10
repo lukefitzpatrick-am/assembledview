@@ -217,7 +217,7 @@ import {
 import {
   buildSaveModeInput,
   resolvePostgresSaveMode,
-  SAVE_PUBLISHES_IMMEDIATELY,
+  savePublishesImmediately,
 } from "@/lib/mediaplan/resolvePostgresSaveMode"
 import {
   DRAFT_BLOCKS_DOWNLOAD_MESSAGE,
@@ -8574,10 +8574,10 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           ? END_BEFORE_START_MESSAGE
           : undefined
   const primarySaveLabel = wizardPrimarySaveLabel({
-    savePublishesImmediately: SAVE_PUBLISHES_IMMEDIATELY,
+    savePublishesImmediately: savePublishesImmediately(),
     isPublished,
     isSaving: false,
-    isPublishAction: SAVE_PUBLISHES_IMMEDIATELY,
+    isPublishAction: savePublishesImmediately(),
     saveBlockedByClientsError,
     saveBlockedByFailedChannelLoad,
     saveFailedChannelLoadReason,
@@ -8628,7 +8628,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
           }
           showSaveDraft={showPlanDraftSaveButton({
             enabled: planDraft.enabled,
-            savePublishesImmediately: SAVE_PUBLISHES_IMMEDIATELY,
+            savePublishesImmediately: savePublishesImmediately(),
             isPublished,
           })}
           onSaveDraft={() => {
