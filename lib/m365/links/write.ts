@@ -94,7 +94,7 @@ export function createGraphWriter(input: {
         {
           "@odata.type": "#microsoft.graph.aadUserConversationMember",
           roles: [],
-          "user@odata.bind": `${base}/users('${encodeURIComponent(email)}')`,
+          "user@odata.bind": `${base}/users('${email}')`,
         },
         [409],
       )
@@ -124,5 +124,6 @@ const STAFF_ROSTER_EMAIL_DOMAIN = "assembledmedia.com.au"
 /** Staff only: Assembled Media addresses. Anyone else is refused before Microsoft is called. */
 export function isStaffEmail(email: string): boolean {
   const e = email.trim().toLowerCase()
-  return /^[^\s@]+@[^\s@]+$/.test(e) && e.endsWith(`@${STAFF_ROSTER_EMAIL_DOMAIN}`)
+  // Plain characters only: the address goes into an OData key unencoded.
+  return /^[a-z0-9._-]+@[a-z0-9.-]+$/.test(e) && e.endsWith(`@${STAFF_ROSTER_EMAIL_DOMAIN}`)
 }

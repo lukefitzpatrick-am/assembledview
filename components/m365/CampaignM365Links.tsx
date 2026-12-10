@@ -21,6 +21,7 @@ export function CampaignM365Links({ mbaNumber }: { mbaNumber: string }) {
   const [people, setPeople] = useState("")
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
   const canCreate = clientFeatureOn("m365_campaign_create")
 
   const load = useCallback(async () => {
@@ -63,9 +64,19 @@ export function CampaignM365Links({ mbaNumber }: { mbaNumber: string }) {
     const failed = body.peopleFailed ?? []
     setMessage(
       `Done: channel and ${(body.madeFolders ?? 0) + (body.reusedFolders ?? 0)} folders ready.` +
-        (failed.length ? ` Not added to the Team: ${failed.map((f) => f.email).join(", ")}.` : ""),
+        (failed.length ? ` Not added to the Team: ${failed.map((f) => f.email).join(", ")}. Add them in Teams.` : ""),
     )
-    void load()
+    // Keep the result on screen; the Open buttons appear once the dialog is closed.
+    setDone(true)
+  }
+
+  function onOpenChange(next: boolean) {
+    setOpen(next)
+    if (!next && done) {
+      setDone(false)
+      setMessage(null)
+      void load()
+    }
   }
 
   if (link === undefined) return null
@@ -78,7 +89,7 @@ export function CampaignM365Links({ mbaNumber }: { mbaNumber: string }) {
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
         {failed ? "Finish Teams set-up" : "Set up in Teams"}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{failed ? "Finish setting up in Teams" : "Set up this campaign in Teams"}</DialogTitle>
@@ -94,12 +105,14 @@ export function CampaignM365Links({ mbaNumber }: { mbaNumber: string }) {
           </label>
           {message ? <p className="text-sm text-muted-foreground">{message}</p> : null}
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)}>
+            <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Close
             </Button>
-            <Button variant="action" onClick={create} disabled={busy}>
-              {busy ? "Setting up…" : failed ? "Retry" : "Set up in Teams"}
-            </Button>
+            {done ? null : (
+              <Button variant="action" onClick={create} disabled={busy}>
+                {busy ? "Setting up…" : failed ? "Retry" : "Set up in Teams"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -50,18 +50,29 @@ export async function provisionCampaign(input: ProvisionInput, deps: ProvisionDe
   const name = input.existing?.name || campaignChannelName(input.campaignName, input.mba)
   const state: CampaignLinkState = input.existing ?? { channelId: null, channelWebUrl: null, itemId: null, driveId: null, webUrl: null, name }
 
-  // 1. The channel (only once).
+  // 1. The channel (only once). The pending row is saved BEFORE the channel
+  // is made, so a run that dies between the two leaves a row to resume from.
   if (!state.channelId) {
     const clash = (await deps.listChannels(input.client.teamId)).find((c) => norm(c.displayName) === norm(name))
-    if (clash) {
+    // A fresh run only claims its row once it knows the name is free, so a
+    // channel someone made by hand is never adopted later.
+    if (!clash && !input.existing) await deps.saveProgress(state)
+    if (clash && input.existing) {
+      // Our own earlier run made it (same name, which ends in the MBA) but stopped before saving its id: adopt it.
+      state.channelId = clash.id
+      state.channelWebUrl = clash.webUrl
+      await deps.saveProgress(state)
+      await deps.log("channel_create", "skipped", "made by an earlier run, adopted")
+    } else if (clash) {
       await deps.log("channel_clash", "skipped", name)
       throw new ChannelClashError(`A channel called "${clash.displayName}" is already in this client's Team. Link it on Admin > M365 reconciliation instead.`)
+    } else {
+      const ch = await deps.writer.createChannel(input.client.teamId, name, `${input.campaignName} (${input.mba}), made by AssembledView`)
+      state.channelId = ch.id
+      state.channelWebUrl = ch.webUrl
+      await deps.saveProgress(state)
+      await deps.log("channel_create", "success")
     }
-    const ch = await deps.writer.createChannel(input.client.teamId, name, `${input.campaignName} (${input.mba}), made by AssembledView`)
-    state.channelId = ch.id
-    state.channelWebUrl = ch.webUrl
-    await deps.saveProgress(state)
-    await deps.log("channel_create", "success")
   }
 
   // 2. The channel's folder at the library root (Teams keeps channel files in a folder of the same name).

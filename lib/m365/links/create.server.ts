@@ -123,7 +123,8 @@ export async function createCampaignInTeams(mbaInput: string, people: string[], 
         listChannels: (teamId) => reader.listChannels(teamId),
         saveProgress,
         follow: async (email) => {
-          await setCampaignFollow(mba, email, true)
+          const r = await setCampaignFollow(mba, email, true)
+          if (r.status !== "ok") throw new Error(`Added to the Team, but could not follow the campaign in AV (${r.status}).`)
         },
         log,
       },
@@ -136,6 +137,9 @@ export async function createCampaignInTeams(mbaInput: string, people: string[], 
     if (rowId !== null) await db.update(m365Links).set({ status: "failed", lastError: message.slice(0, 1000), updatedAt: sql`now()` }).where(eq(m365Links.id, rowId))
     await log("campaign_failed", "failure", message)
     if (err instanceof ChannelClashError) return { ok: false, status: 409, error: message }
+    if (rowId === null && /m365_links_active_record_uq|duplicate key/i.test(message)) {
+      return { ok: false, status: 409, error: "This campaign is already being set up. Refresh the page." }
+    }
     if (err instanceof GraphReadError) return { ok: false, status: err.status === 429 ? 429 : 502, error: message }
     console.error("[m365 create]", err)
     return { ok: false, status: 500, error: message }

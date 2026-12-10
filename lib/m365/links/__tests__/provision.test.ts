@@ -62,14 +62,25 @@ test("makes the channel, its folder, the template folders and adds the team, sav
   assert.deepEqual(r.peopleAdded, ["sam@assembledmedia.com.au"])
   assert.equal(r.peopleFailed[0].email, "bad@assembledmedia.com.au")
   assert.deepEqual(followed, ["sam@assembledmedia.com.au"])
-  assert.equal(saved.length, 2)
-  assert.equal(saved[1].itemId, "root-f")
+  assert.equal(saved.length, 3)
+  assert.equal(saved[0].channelId, null, "row claimed before the channel is made")
+  assert.equal(saved[2].itemId, "root-f")
 })
 
 test("a channel of the same name in the Team stops it before anything is made", async () => {
-  const { d, made } = deps({}, [{ id: "x", displayName: "patty launch - KRUSTY012", webUrl: null }])
+  const { d, made, saved } = deps({}, [{ id: "x", displayName: "patty launch - KRUSTY012", webUrl: null }])
   await assert.rejects(provisionCampaign(input, d), ChannelClashError)
   assert.deepEqual(made, [])
+  assert.equal(saved.length, 0, "no row claimed for a name already taken")
+})
+
+test("a run that made the channel but died before saving its id adopts it on retry", async () => {
+  const { d, made, saved } = deps({}, [{ id: "c9", displayName: "Patty Launch - krusty012", webUrl: "https://teams.microsoft.com/l/channel/c9" }])
+  const existing: CampaignLinkState = { channelId: null, channelWebUrl: null, itemId: null, driveId: null, webUrl: null, name: "Patty Launch - krusty012" }
+  const r = await provisionCampaign({ ...input, existing, people: [] }, d)
+  assert.ok(!made.some((m) => m.startsWith("channel:")))
+  assert.equal(r.state.channelId, "c9")
+  assert.equal(saved[0].channelId, "c9")
 })
 
 test("a retry after a failure finishes the job without a second channel", async () => {

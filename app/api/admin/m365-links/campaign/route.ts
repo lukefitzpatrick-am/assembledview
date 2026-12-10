@@ -28,7 +28,7 @@ async function handlePOST(request: NextRequest) {
   if (!mba || mba.length > 40) return NextResponse.json({ error: "mba is required." }, { status: 400 })
   const raw = Array.isArray(body?.people) ? body.people : []
   const people = [...new Set(raw.map((p) => (typeof p === "string" ? p.trim().toLowerCase() : "")).filter(Boolean))]
-  if (people.length > 20) return NextResponse.json({ error: "Pick at most 20 people." }, { status: 400 })
+  if (people.length > 10) return NextResponse.json({ error: "Pick at most 10 people." }, { status: 400 })
   const outside = people.filter((p) => !isStaffEmail(p))
   if (outside.length) return NextResponse.json({ error: `Only Assembled Media staff can be added: ${outside.join(", ")}` }, { status: 400 })
 

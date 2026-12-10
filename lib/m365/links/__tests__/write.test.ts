@@ -19,6 +19,7 @@ test("isStaffEmail allows Assembled Media addresses only", () => {
   assert.equal(isStaffEmail("someone@client.com"), false)
   assert.equal(isStaffEmail("x@assembledmedia.com.au.evil.com"), false)
   assert.equal(isStaffEmail("@assembledmedia.com.au"), false)
+  assert.equal(isStaffEmail("o'brien@assembledmedia.com.au"), false)
 })
 
 function fake(handler: (req: GraphTransportRequest) => { status: number; body?: unknown }) {
