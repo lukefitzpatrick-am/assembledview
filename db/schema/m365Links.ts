@@ -26,12 +26,16 @@ export const m365Links = pgTable(
     name: text("name").notNull(),
     webUrl: text("web_url").notNull(),
     channelWebUrl: text("channel_web_url"),
-    /** matched (by the scan) | person (picked by an admin) */
+    /** matched (by the scan) | person (picked by an admin) | created (AV made it, 0149) */
     linkedBy: text("linked_by").notNull(),
     createdByEmail: text("created_by_email").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
     archivedAt: timestamp("archived_at", { withTimezone: true, mode: "string" }),
     archivedByEmail: text("archived_by_email"),
+    /** ready | pending (AV is making it) | failed (last_error; Retry finishes it). 0149. */
+    status: text("status").notNull().default("ready"),
+    lastError: text("last_error"),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex("m365_links_active_record_uq")
@@ -39,7 +43,8 @@ export const m365Links = pgTable(
       .where(sql`${table.archivedAt} IS NULL`),
     index("m365_links_client_code_idx").on(table.clientCode),
     check("m365_links_record_type_check", sql`${table.recordType} IN ('client', 'campaign', 'not_a_campaign', 'not_a_client')`),
-    check("m365_links_linked_by_check", sql`${table.linkedBy} IN ('matched', 'person')`),
+    check("m365_links_linked_by_check", sql`${table.linkedBy} IN ('matched', 'person', 'created')`),
+    check("m365_links_status_check", sql`${table.status} IN ('ready', 'pending', 'failed')`),
     check(
       "m365_links_client_code_check",
       sql`(${table.recordType} = 'not_a_client' AND ${table.clientCode} IS NULL) OR (${table.recordType} <> 'not_a_client' AND ${table.clientCode} IS NOT NULL AND ${table.clientCode} = lower(btrim(${table.clientCode})) AND ${table.clientCode} <> '')`,

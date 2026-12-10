@@ -372,6 +372,20 @@
       "when": 1796865329357,
       "tag": "0055_m365_links_not_a_client",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796866006567,
+      "tag": "0056_m365_folder_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796866019927,
+      "tag": "0057_m365_links_status",
+      "breakpoints": true
     }
   ]
 }
