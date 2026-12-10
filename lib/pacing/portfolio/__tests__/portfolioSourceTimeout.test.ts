@@ -21,6 +21,7 @@ const state: {
   adServing: () => Promise<typeof input.adServing>
   direct: () => Promise<typeof input.direct>
   versions: () => Promise<Record<string, unknown>[]>
+  schedules: (ids: number[]) => Promise<Record<string, unknown>[]>
 } = {
   search: async () => input.search,
   social: async () => input.social,
@@ -28,7 +29,11 @@ const state: {
   adServing: async () => input.adServing,
   direct: async () => input.direct,
   versions: async () => [],
+  schedules: async () => [],
 }
+
+/** The version ids each schedules read asked for. */
+const scheduleReads: number[][] = []
 
 const hits = {
   cached: { search: 0, social: 0, programmatic: 0, adServing: 0, direct: 0 },
@@ -90,6 +95,10 @@ if (supportsMockModule()) {
   await mock.module!("@/lib/data/readMediaPlans", {
     namedExports: {
       readPublishedOrLivePlanVersions: () => state.versions(),
+      readPlanVersionSchedulesByIds: (ids: number[]) => {
+        scheduleReads.push([...ids].sort((a, b) => a - b))
+        return state.schedules(ids)
+      },
     },
   })
   await mock.module!("@/lib/pacing/portfolio/portfolioSnapshotStore", {
@@ -156,6 +165,8 @@ function resetSources() {
   state.adServing = async () => input.adServing
   state.direct = async () => input.direct
   state.versions = async () => []
+  state.schedules = async () => []
+  scheduleReads.length = 0
   resetHits()
   upsert.mock.resetCalls()
 }
@@ -663,4 +674,74 @@ test("the cron handler passes cache: false and the user build does not", () => {
   const serve = readFileSync("lib/pacing/portfolio/servePortfolioSnapshot.ts", "utf8")
   const buildArgsSource = serve.slice(serve.indexOf("function buildArgs"))
   assert.equal(buildArgsSource.includes("cache:"), false)
+})
+
+test("only paced versions get their schedules read", { skip }, async () => {
+  const { versionIdsToSchedule } = await import("../buildCampaignPacingRows.js")
+  const tip = (id: number, end: string) => ({
+    id,
+    mba_number: `krusty00${id}`,
+    published_at: "2026-09-01",
+    is_published_tip: true,
+    campaign_status: "booked",
+    campaign_start_date: "2026-09-01",
+    campaign_end_date: end,
+  })
+  const versions = [
+    tip(1, "2026-12-31"), // listed tip
+    tip(2, "2026-10-31"), // ended long ago: not listed
+    { ...tip(3, "2026-12-31"), is_published_tip: false }, // old published version
+    { ...tip(4, "2026-12-31"), is_published_tip: false }, // old version a channel row still names
+    { ...tip(5, "2026-12-31"), published_at: null, is_published_tip: false }, // live approved, never published
+  ]
+  assert.deepEqual(versionIdsToSchedule(versions, [4, 99], "2026-12-10", true).sort(), [1, 4, 5])
+  assert.deepEqual(versionIdsToSchedule(versions, [], "2026-12-10", false).sort(), [1, 2, 5])
+  // A channel row (a direct row, version 0) names the ended campaign: its tip is read too.
+  assert.deepEqual(versionIdsToSchedule(versions, [], "2026-12-10", true, new Set(["krusty002"])).sort(), [1, 2, 5])
+})
+
+test("the mba key is the published tip, whatever order the rows come in", { skip }, async () => {
+  const { schedulesByMbaFromVersions } = await import("../buildCampaignPacingRows.js")
+  const row = (id: number, vn: number, tip: boolean, budget: number) => ({
+    id,
+    mba_number: "krusty005",
+    version_number: vn,
+    published_at: "2026-09-01",
+    is_published_tip: tip,
+    mp_campaignbudget: budget,
+  })
+  const map = schedulesByMbaFromVersions([row(1, 1, false, 100), row(2, 2, true, 200), row(3, 3, false, 300)])
+  assert.equal(map.get("krusty005")?.campaignBudget, 200)
+  assert.equal(map.get("krusty005:3")?.campaignBudget, 300)
+})
+
+test("the build reads schedules for paced versions only and uses them", { skip }, async () => {
+  resetSources()
+  state.search = async () => []
+  state.social = async () => []
+  state.programmatic = async () => []
+  state.adServing = async () => []
+  state.direct = async () => []
+  state.versions = async () => [
+    { id: 7, mba_number: "krusty007", version_number: 2, published_at: "2026-09-01", is_published_tip: true, campaign_status: "booked", campaign_start_date: "2026-09-01", campaign_end_date: "2026-12-31", billingSchedule: null },
+    { id: 6, mba_number: "krusty007", version_number: 1, published_at: "2026-08-01", is_published_tip: false, campaign_status: "booked", campaign_start_date: "2026-09-01", campaign_end_date: "2026-12-31", billingSchedule: null },
+  ]
+  state.schedules = async (ids) => ids.map((id) => ({ id, billingSchedule: [{ month: "December 2026" }], deliverySchedule: null }))
+  const { buildCampaignPacingRows } = await import("../buildCampaignPacingRows.js")
+  // Later steps read the database (assumed lines); only the schedules read matters here.
+  await buildCampaignPacingRows({ ...buildArgs(), asOfDate: "2026-12-10", loadFeePcts: emptyFeePcts }).catch(() => undefined)
+  assert.deepEqual(scheduleReads, [[7]])
+})
+
+test("a schedules-read timeout is a versions read timeout", { skip }, async () => {
+  resetSources()
+  state.versions = async () => [
+    { id: 7, mba_number: "krusty007", version_number: 2, published_at: "2026-09-01", is_published_tip: true, campaign_status: "booked", campaign_start_date: "2026-09-01", campaign_end_date: "2026-12-31" },
+  ]
+  state.schedules = () => new Promise(() => {})
+  const { buildCampaignPacingRows } = await import("../buildCampaignPacingRows.js")
+  await assert.rejects(
+    () => buildCampaignPacingRows({ ...buildArgs(40), asOfDate: "2026-12-10", loadFeePcts: emptyFeePcts }),
+    /portfolio versions read timed out/,
+  )
 })

@@ -459,20 +459,22 @@ export async function readPlanVersionsForMbas(
 }
 
 /**
- * Schedule fields for the version ids on one pacing-detail page.
- * One autocommit `getDb()` select. Not `withPgReadLimits` and not
- * `readPublishedOrLivePlanVersions`.
+ * Schedule fields for the given version ids.
+ * Pacing detail calls it bare: one autocommit `getDb()` select.
+ * The portfolio passes `readLimits` so it runs under `withPgReadLimits`.
  */
 export async function readPlanVersionSchedulesByIds(
   versionIds: readonly number[],
+  options?: { readLimits?: boolean },
 ): Promise<Record<string, unknown>[]> {
   const ids = [...new Set(versionIds.filter((id) => Number.isInteger(id) && id > 0))]
   if (ids.length === 0) return []
-  const db = getDb()
   const v = schema.mediaPlanVersions
-  const rows = await labelPlanQuery(
-    db.select(planVersionColumns(true)).from(v).where(inArray(v.id, ids)),
-    "readPlanVersionSchedulesByIds",
+  const rows = await pgRead(options?.readLimits, (db) =>
+    labelPlanQuery(
+      db.select(planVersionColumns(true)).from(v).where(inArray(v.id, ids)),
+      "readPlanVersionSchedulesByIds",
+    ),
   )
   return mapVersionRows(rows as Record<string, unknown>[])
 }
@@ -508,8 +510,12 @@ export async function readPublishedPointerPlanVersions(): Promise<
 
 /**
  * Published rows, plus approved/booked versions whose campaign dates contain `asOfDate`.
- * Keeps `legacy_schedules` (portfolio expected-spend reads both schedules).
  * `is_published_tip` is the master's current `published_version_id`.
+ *
+ * No `legacy_schedules`, `approved_slice` or `mba_scope`: every old published
+ * version's schedules came to about 78 MB of JSON (10 Dec 2026, 1,250 rows),
+ * which ran past the 15s statement timeout on a home connection. The portfolio
+ * reads schedules only for the versions it paces (`readPlanVersionSchedulesByIds`).
  */
 export async function readPublishedOrLivePlanVersions(
   asOfDate: string,
@@ -517,11 +523,12 @@ export async function readPublishedOrLivePlanVersions(
   const asOf = String(asOfDate ?? "").trim().slice(0, 10)
   const v = schema.mediaPlanVersions
   const masters = schema.mediaPlanMasters
+  const { approvedSlice: _slice, mbaScope: _scope, ...light } = planVersionColumns(false)
   const rows = await withPgReadLimits((tx) =>
     labelPlanQuery(
       tx
         .select({
-          ...planVersionColumns(true),
+          ...light,
           isPublishedTip: sql<boolean>`${v.id} in (
             select ${masters.publishedVersionId}
             from ${masters}

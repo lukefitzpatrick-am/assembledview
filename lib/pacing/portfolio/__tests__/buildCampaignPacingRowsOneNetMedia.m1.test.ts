@@ -51,7 +51,7 @@ if (supportsMockModule()) {
     },
   })
   await mock.module!("@/lib/data/readMediaPlans", {
-    namedExports: { readPublishedOrLivePlanVersions: async () => [] },
+    namedExports: { readPublishedOrLivePlanVersions: async () => [], readPlanVersionSchedulesByIds: async () => [] },
   })
   await mock.module!("@/lib/pacing/campaigns/fetchSearchPacingCampaignRows", {
     namedExports: { fetchSearchPacingCampaignRows: async () => sources.search },

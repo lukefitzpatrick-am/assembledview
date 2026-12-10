@@ -7,7 +7,7 @@ import type {
 } from "@/lib/delivery/directDigitalFeeLookup"
 import { loadDirectDigitalFeePctsOrGross } from "@/lib/delivery/readMbaFeeSnapshots"
 import { sourceVersionIds } from "@/lib/pacing/portfolio/sourceVersionIds"
-import { readPublishedOrLivePlanVersions } from "@/lib/data/readMediaPlans"
+import { readPlanVersionSchedulesByIds, readPublishedOrLivePlanVersions } from "@/lib/data/readMediaPlans"
 import { fetchAdServingPacingCampaignRows } from "@/lib/pacing/ad-serving/fetchAdServingPacingCampaignRows"
 import { fetchSearchPacingCampaignRows } from "@/lib/pacing/campaigns/fetchSearchPacingCampaignRows"
 import {
@@ -104,13 +104,49 @@ function channelLoader<T>(
 }
 
 /** Second versions read drops the postgres.js client so the hung checkout is not reused. */
-function versionsWithFreshClient(asOfDate: string): () => Promise<Record<string, unknown>[]> {
+function withFreshClient(read: () => Promise<Record<string, unknown>[]>): () => Promise<Record<string, unknown>[]> {
   let attempt = 0
   return async () => {
     attempt += 1
     if (attempt > 1) await discardHungPostgresClient()
-    return readPublishedOrLivePlanVersions(asOfDate)
+    return read()
   }
+}
+
+/**
+ * The versions the build paces, so only their schedules are read: the
+ * published tip of each campaign that can be listed (every tip when not
+ * live-only) or that any channel row names (direct rows included, they read
+ * the tip by MBA), every live approved or booked version, and every read
+ * version a channel row names. Every other old published version is left out.
+ */
+export function versionIdsToSchedule(
+  versions: Record<string, unknown>[],
+  channelVersionIds: readonly number[],
+  asOfDate: string,
+  liveOnly: boolean,
+  sourceMbas: ReadonlySet<string> = new Set(),
+): number[] {
+  const fromChannels = new Set(channelVersionIds)
+  const ids = new Set<number>()
+  for (const row of versions) {
+    const id = Number(row.id)
+    if (!Number.isInteger(id) || id <= 0) continue
+    if (!row.published_at || fromChannels.has(id)) {
+      ids.add(id)
+      continue
+    }
+    if (row.is_published_tip !== true) continue
+    if (sourceMbas.has(normMba(row.mba_number))) {
+      ids.add(id)
+      continue
+    }
+    const status = row.campaign_status == null ? null : String(row.campaign_status)
+    const start = row.campaign_start_date == null ? null : String(row.campaign_start_date)
+    const end = row.campaign_end_date == null ? null : String(row.campaign_end_date)
+    if (!liveOnly || isListedOnAdminPacing(status, start, end, asOfDate)) ids.add(id)
+  }
+  return [...ids]
 }
 
 function normMba(value: unknown): string {
@@ -174,7 +210,8 @@ export function schedulesByMbaFromVersions(
     const notTracked = Number.isInteger(versionId) ? notTrackedByVersion?.get(versionId) : undefined
     if (notTracked && notTracked.length > 0) schedule.notTrackedLines = notTracked
     if (Number.isFinite(vn)) map.set(`${mba}:${vn}`, schedule)
-    if (row.published_at) map.set(mba, schedule)
+    // The mba-only key is the published tip (never max version); another published row fills it only when no tip is read.
+    if (row.is_published_tip === true || (row.published_at && !map.has(mba))) map.set(mba, schedule)
   }
   return map
 }
@@ -203,6 +240,8 @@ export async function buildCampaignPacingRows(
   }
   let sources
   let versions: Record<string, unknown>[]
+  // Every published or live version (no schedules): the live count reads every tip.
+  let allVersions: Record<string, unknown>[] = []
   try {
     ;[sources, versions] = await Promise.all([
       loadPortfolioChannelSources(
@@ -250,8 +289,31 @@ export async function buildCampaignPacingRows(
         },
         { parallel: true, ...budget },
       ),
-      loadBoundedSource("versions", versionsWithFreshClient(args.asOfDate), budget),
+      loadBoundedSource("versions", withFreshClient(() => readPublishedOrLivePlanVersions(args.asOfDate)), budget),
     ])
+    allVersions = versions
+    // Schedules only for the versions paced (about 5 MB, not 78 MB): read limits, deadline and retry as the versions read.
+    // Every MBA a channel names keeps its published tip, so direct rows (version 0) read the tip.
+    const sourceMbas = new Set(
+      [...sources.search, ...sources.social, ...sources.programmatic, ...sources.adServing, ...sources.direct].map((row) =>
+        normMba(row.mbaNumber),
+      ),
+    )
+    const wanted = new Set(versionIdsToSchedule(versions, sourceVersionIds(sources), args.asOfDate, liveOnly, sourceMbas))
+    const schedules = wanted.size
+      ? await loadBoundedSource(
+          "versions",
+          withFreshClient(() => readPlanVersionSchedulesByIds([...wanted], { readLimits: true })),
+          budget,
+        )
+      : []
+    const byId = new Map(schedules.map((row) => [Number(row.id), row]))
+    versions = versions
+      .filter((row) => wanted.has(Number(row.id)))
+      .map((row) => {
+        const full = byId.get(Number(row.id))
+        return full ? { ...row, billingSchedule: full.billingSchedule, deliverySchedule: full.deliverySchedule } : row
+      })
   } catch (err) {
     logPortfolioSourceTiming(startedAt, timings)
     if (err instanceof Error && err.message === "portfolio source timeout: versions") {
@@ -301,7 +363,7 @@ export async function buildCampaignPacingRows(
   })
   return {
     rows,
-    expectedLiveIds: liveCampaignIdsFromVersions(versions, args.asOfDate),
+    expectedLiveIds: liveCampaignIdsFromVersions(allVersions, args.asOfDate),
     sources,
     feePctsByVersionId,
     oneNetMedia: oneNetMedia ?? false,

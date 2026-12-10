@@ -119,7 +119,12 @@ function isSourceTimeout(err: unknown): boolean {
   return err instanceof Error && err.message === "portfolio source timeout"
 }
 
-function logSourceAttempt(timing: PortfolioSourceTiming): void {
+/**
+ * `timedOut` is our own deadline. A Postgres lock or statement timeout
+ * (55P03, 57014) is retried too but logs `pgTimeout` with its code, so a
+ * failed read never reads as "0 rows, not timed out".
+ */
+function logSourceAttempt(timing: PortfolioSourceTiming, pgTimeout?: string | null): void {
   console.log(
     JSON.stringify({
       event: "pacing_portfolio_source_attempt",
@@ -128,6 +133,7 @@ function logSourceAttempt(timing: PortfolioSourceTiming): void {
       ms: timing.ms,
       rowCount: timing.rowCount,
       timedOut: timing.timedOut,
+      ...(pgTimeout ? { pgTimeout } : {}),
     }),
   )
 }
@@ -193,7 +199,7 @@ async function loadBounded<T>(
         timedOut,
         attempt,
       }
-      logSourceAttempt(timing)
+      logSourceAttempt(timing, pgCode)
       if (pgCode && options?.logPgTimeout) {
         console.log(
           JSON.stringify({
