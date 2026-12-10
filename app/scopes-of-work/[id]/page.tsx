@@ -19,8 +19,11 @@ import { toast } from "@/components/ui/use-toast"
 import { scopeTypeLabel } from "@/lib/scopes/scopeTemplates"
 import { resolveScopeStage } from "@/lib/scopes/scopeStage"
 import { ScopeStageCard, type ScopeStageFields } from "@/app/scopes-of-work/_components/ScopeStageCard"
+import { clientFeatureOn } from "@/lib/features/client"
+import { deliverableTaskLines, scopeTaskHref } from "@/lib/scopes/scopeTasks"
 
 type ScopeRecord = ScopeStageFields & {
+  client_id?: number | null
   id: number
   client_name?: string
   contact_name?: string
@@ -144,6 +147,7 @@ export default function ScopeOfWorkViewPage() {
   const gapLabel = scopeScheduleGapLabel(scope)
   const knownStatus = resolveScopeStage(scope.project_status)
   const statusLabel = knownStatus ?? scope.project_status ?? "—"
+  const taskLines = deliverableTaskLines(scope.deliverables)
 
   return (
     <div className="w-full min-h-screen">
@@ -245,6 +249,43 @@ export default function ScopeOfWorkViewPage() {
           onChanged={(next) => setScope((prev) => (prev ? { ...prev, ...(next as Partial<ScopeRecord>) } : prev))}
           onDownloadVersion={(v) => void downloadPdf(v)}
         />
+
+        {/* Q210: Make tasks, once signed. Each link opens a filled task in Tasks; nothing is made until Save there. */}
+        {clientFeatureOn("codex_contained_writes") && (knownStatus === "Signed" || knownStatus === "Live") && taskLines.length ? (
+          <Card className="rounded-card border border-border shadow-e1">
+            <CardHeader>
+              <CardTitle className="text-base">Make tasks</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <p className="text-muted-foreground">
+                One task per deliverable. Each opens in Tasks, filled in, with a link back to this scope. Check it and press Save there.
+              </p>
+              <ul className="divide-y divide-border">
+                {taskLines.map((line, i) => (
+                  <li key={i} className="flex items-center justify-between gap-3 py-2">
+                    <span>{line}</span>
+                    <Button type="button" size="sm" variant="outline" asChild>
+                      <a
+                        href={scopeTaskHref({
+                          line,
+                          clientId: scope.client_id,
+                          scopeRef: scope.scope_id ?? "",
+                          projectName: scope.project_name ?? "",
+                          scopeUrl: `${window.location.origin}/scopes-of-work/${scope.id}`,
+                        })}
+                        target="_blank"
+                        rel="noopener"
+                        aria-label={`Make task: ${line} (opens in a new tab)`}
+                      >
+                        Make task
+                      </a>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        ) : null}
 
         {SCOPE_TEXT_SECTIONS.map(({ key, label }) => (
           <Card key={key} className="rounded-card border border-border shadow-e1">
