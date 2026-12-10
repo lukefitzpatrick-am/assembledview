@@ -9,8 +9,10 @@ export const PDF_COLOURS = {
   muted: hexToRgb(BRAND.colour.muted),
   line: hexToRgb(BRAND.colour.line),
   sand: hexToRgb(BRAND.colour.sand),
+  context: hexToRgb(BRAND.colour.context),
   forest: hexToRgb(BRAND.colour.forest),
   lime: hexToRgb(BRAND.colour.lime),
+  white: hexToRgb(BRAND.colour.white),
 } as const
 
 /**
