@@ -1,0 +1,117 @@
+/**
+ * Wall screen store (migration 0135): snapshots and device links. Callers
+ * check the wall_screen switch first; it can't be on before the marker.
+ */
+import "server-only"
+
+import { and, desc, eq, isNull, lt, sql } from "drizzle-orm"
+
+import { getDb, schema, type Db } from "@/db"
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { buildScreenSnapshot } from "@/lib/screen/buildSnapshot"
+import { screenLinkState, type ScreenLinkRow } from "@/lib/screen/linkState"
+import { screenLinkToken, verifyScreenLinkToken } from "@/lib/screen/linkToken"
+import { readLivePublishers, readScreenCampaigns, readScreenPacing } from "@/lib/screen/sources.server"
+import { assertNoMoney, type ScreenSnapshot } from "@/lib/screen/types"
+
+export { screenLinkState, type ScreenLinkRow }
+import { signingKeyForSync } from "@/lib/security/signingSecretNode"
+
+/** Snapshots older than this are deleted on each build; the newest always stays. */
+const SNAPSHOT_KEEP_MS = 2 * 24 * 60 * 60 * 1000
+/** last_seen_at is written at most this often per link. */
+const LAST_SEEN_EVERY_MS = 5 * 60 * 1000
+
+export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Date()) {
+  const started = Date.now()
+  const today = getMelbourneTodayISO(now)
+  const [campaigns, livePublishers, pacing] = await Promise.all([
+    readScreenCampaigns(db, today),
+    readLivePublishers(db, today),
+    readScreenPacing(db, today),
+  ])
+  const snapshot = buildScreenSnapshot({ today, builtAt: now.toISOString(), campaigns, livePublishers, pacing })
+  const durationMs = Date.now() - started
+  const [row] = await db
+    .insert(schema.screenSnapshots)
+    .values({ payload: snapshot, durationMs })
+    .returning({ id: schema.screenSnapshots.id })
+  const cutoff = new Date(now.getTime() - SNAPSHOT_KEEP_MS).toISOString()
+  await db
+    .delete(schema.screenSnapshots)
+    .where(and(lt(schema.screenSnapshots.builtAt, cutoff), sql`${schema.screenSnapshots.id} <> ${row!.id}`))
+  return {
+    snapshotId: row!.id,
+    durationMs,
+    live: snapshot.live.campaigns,
+    upcoming: snapshot.upcoming.campaigns,
+    publishers: snapshot.publishers.count,
+    pacing: snapshot.pacing != null,
+  }
+}
+
+/** The newest snapshot, or null when none is stored. Re-checked for money (D1). */
+export async function latestSnapshot(db: Db = getDb()): Promise<ScreenSnapshot | null> {
+  const [row] = await db
+    .select({ payload: schema.screenSnapshots.payload })
+    .from(schema.screenSnapshots)
+    .orderBy(desc(schema.screenSnapshots.builtAt))
+    .limit(1)
+  if (!row) return null
+  assertNoMoney(row.payload)
+  return row.payload as ScreenSnapshot
+}
+
+function linkKey(): string | null {
+  return signingKeyForSync("wall-screen")
+}
+
+/** The link's path, or null when no signing key is set. */
+export function screenLinkPath(id: number): string | null {
+  const key = linkKey()
+  return key ? `/screen/${screenLinkToken(id, key)}` : null
+}
+
+export async function listScreenLinks(db: Db = getDb()): Promise<ScreenLinkRow[]> {
+  return db.select().from(schema.screenLinks).orderBy(desc(schema.screenLinks.createdAt))
+}
+
+export async function createScreenLink(
+  input: { label: string; createdBy: string; expiresAt: string | null },
+  db: Db = getDb(),
+): Promise<ScreenLinkRow> {
+  const [row] = await db
+    .insert(schema.screenLinks)
+    .values({ label: input.label, createdBy: input.createdBy, expiresAt: input.expiresAt })
+    .returning()
+  return row!
+}
+
+/** Revokes an active link. False when there is no such link or it is already revoked. */
+export async function revokeScreenLink(id: number, revokedBy: string, db: Db = getDb()): Promise<boolean> {
+  const rows = await db
+    .update(schema.screenLinks)
+    .set({ revokedAt: new Date().toISOString(), revokedBy })
+    .where(and(eq(schema.screenLinks.id, id), isNull(schema.screenLinks.revokedAt)))
+    .returning({ id: schema.screenLinks.id })
+  return rows.length > 0
+}
+
+/**
+ * The active link a token names, or null (bad token, no key, unknown,
+ * revoked or expired). Touches last_seen_at at most every five minutes.
+ */
+export async function resolveScreenLink(token: string, db: Db = getDb(), now: Date = new Date()): Promise<ScreenLinkRow | null> {
+  const id = verifyScreenLinkToken(token, linkKey())
+  if (id == null) return null
+  const [link] = await db.select().from(schema.screenLinks).where(eq(schema.screenLinks.id, id)).limit(1)
+  if (!link || screenLinkState(link, now) !== "active") return null
+  if (!link.lastSeenAt || now.getTime() - Date.parse(link.lastSeenAt) > LAST_SEEN_EVERY_MS) {
+    await db
+      .update(schema.screenLinks)
+      .set({ lastSeenAt: now.toISOString() })
+      .where(eq(schema.screenLinks.id, id))
+      .catch((err: unknown) => console.warn("[screen] last_seen_at not written", err))
+  }
+  return link
+}

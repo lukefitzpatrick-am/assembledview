@@ -1,6 +1,6 @@
 # Agency wall screen — discovery
 
-**Date:** 2026-12-10 · **Status: Proposed — awaiting Luke's approval. No build until approved.**
+**Date:** 2026-12-10 · **Status: Approved by Luke 2026-12-10. Phase 1 in build.**
 Mocks and the visual plan: https://claude.ai/artifact/42KBMYKWYiyRj8r5isYvXE (sample data throughout).
 
 ## 1. Goal
@@ -13,7 +13,7 @@ An office TV that loops an overview of the agency: what is live, what is coming,
 |---|---|---|
 | D1 | Client names and results show. **No dollar amounts ever**: no budget, spend, revenue or media under management. Results are ROAS, reach, improvements and differences against target or a prior period. | The snapshot builder whitelists fields and carries no money field, so a dollar value cannot reach the screen. ROAS shows as a ratio and a change, never the revenue behind it. |
 | D2 | New business comes from the new business opportunities module now in testing in AssembledView. | Slide reads that module's tables once shipped. Table and stage names are confirmed by schema inspection then, not assumed here. |
-| D3 | Board access is parked. Step 1 is the office screen only; decide later whether the board needs it. | No board links, board mode or admin link page in scope. |
+| D3 | Board access is parked. Step 1 is the office screen only; decide later whether the board needs it. | No board links or board mode in scope. A minimal admin page makes and revokes the office link (D6). |
 | D4 | Every change made by a person in Google Ads and Meta counts as one optimisation. | One change, one count. Changes by automated rules, scripts and the platforms themselves are excluded. |
 | D5 | News sources: B&T, Mi3, AdNews, Mumbrella. | Headline, source and link only, never article text. RSS availability per title still to be verified. |
 | D6 | The office TV uses its own signed, revocable link, not an Auth0 login. | `/screen/[link]` and `screen_links` as in section 4; one line goes into `INVARIANTS.md` when built. |
@@ -39,10 +39,10 @@ Published version is the pointer only (never `max(version_number)` or `campaign_
 ## 4. Architecture (proposed)
 
 - **Inside AssembledView**, not a separate app: data, crons, Blob, brand tokens and AVA are already there.
-- **One cron** `/api/cron/screen-snapshot` (`assertCronSecret`), every 15 minutes 07:00–19:00 Melbourne via `lib/cron/melbourneCrons.ts`, with a nightly branch that ingests change logs and news. One new cron, not four (the project already runs 32).
+- **One cron** `/api/cron/screen-snapshot` (`assertCronSecret`), every 15 minutes, acting 06:00–19:59 Melbourne (its own hour check), with a nightly branch for change logs and news in later phases. One new cron, not four (the project already runs 32).
 - **`screen_snapshots`** (new table): one aggregate JSON per build, last good row served. No dollar fields, no plan detail, no ids.
 - **Screen route** `/screen/[link]`: renders 1920×1080, scales to any TV, polls the feed every 5 minutes, reloads at 04:00, keeps the last good loop offline, shows "Updated h:mm" on every slide, hides the cursor.
-- **Office device link** (`screen_links`, new table): one named, signed, revocable link for the TV, using `APP_SIGNING_SECRET` with a new `SigningPurpose` (`wall-screen`), token stored hashed. This avoids an Auth0 session that expires on a kiosk. The route and feed check the link themselves; middleware gets a `/screen/*` public pattern. This is a new non-tenant audience that serves only the snapshot; approved as D6, and it gets one line in `INVARIANTS.md` when built.
+- **Office device link** (`screen_links`, new table): one named, signed, revocable link for the TV, using `APP_SIGNING_SECRET` with a new `SigningPurpose` (`wall-screen`). The token is the row id plus its HMAC, so nothing secret is stored. This avoids an Auth0 session that expires on a kiosk. The route and feed check the link themselves; middleware gets a `/screen/*` public pattern. This is a new non-tenant audience that serves only the snapshot; approved as D6, and it gets one line in `INVARIANTS.md` when built.
 - **Change logs** (new table, e.g. daily counts by platform, account, category, actor type): needs a Google Ads developer token on the MCC and a Meta system user with read access across client ad accounts. Google keeps change events for a limited recent window, so ingest nightly.
 - **Creative images**: chosen previews copied to a screen-only Blob path served through the link-checked route; never a platform URL.
 - **Switch** `wall_screen` on the Admin Features page.

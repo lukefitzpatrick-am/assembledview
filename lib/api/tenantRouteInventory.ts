@@ -70,6 +70,8 @@ const RECOGNISED_GUARD_PATTERNS: { name: string; re: RegExp; bucket: Mechanism }
   { name: "gateTrueUpRoute", re: /\bgateTrueUpRoute\b/, bucket: "requireRole" },
   { name: "assertCronSecret", re: /\bassertCronSecret\b/, bucket: "CRON_SECRET" },
   { name: "verifyFrameToken", re: /\bverifyFrameToken\b/, bucket: "none" },
+  /** Wall screen feed: the signed device link is the authorisation (wall screen D6). Public, like the frame token. */
+  { name: "resolveScreenLink", re: /\bresolveScreenLink\b/, bucket: "none" },
   { name: "getUserClientSlugs", re: /\bgetUserClientSlugs\b/, bucket: "checkClientMbaAccess" },
   {
     name: "getUserClientIdentifier",
@@ -90,7 +92,7 @@ const RECOGNISED_GUARD_PATTERNS: { name: string; re: RegExp; bucket: Mechanism }
 
 /** Guards the regression harness treats as "has AuthZ" (any match = pass). */
 export const HARNESS_GUARD_NAMES = new Set(
-  RECOGNISED_GUARD_PATTERNS.filter((p) => p.name !== "verifyFrameToken").map((p) => p.name)
+  RECOGNISED_GUARD_PATTERNS.filter((p) => p.name !== "verifyFrameToken" && p.name !== "resolveScreenLink").map((p) => p.name)
 )
 
 function toPosix(p: string): string {
@@ -327,7 +329,7 @@ export function classifyHandler(opts: {
   if (p.startsWith("/api/cron/") || opts.mechanism === "CRON_SECRET") {
     return "internal-cron"
   }
-  if (opts.guardsFound.includes("verifyFrameToken")) {
+  if (opts.guardsFound.includes("verifyFrameToken") || opts.guardsFound.includes("resolveScreenLink")) {
     return "public"
   }
   // Browser CSP violation reports: no session, no tenant data, logs only (B55).

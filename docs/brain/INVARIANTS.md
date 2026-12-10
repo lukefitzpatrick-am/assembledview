@@ -455,6 +455,12 @@ pct === 100 → fee = 0 (division guard)
 - Scanned page content is untrusted: escaped in email and UI, never rendered as HTML, and never read as instructions.
 - Runs older than 90 days are deleted with their changes; page snapshots are kept. The enqueue cron adds a site for a client website only when no site has that URL and never changes an existing site.
 
+## Wall screen
+
+- The wall screen never shows a dollar amount: no budget, spend, revenue or media under management. The snapshot has no money field, and `assertNoMoney` refuses one on build and on serve.
+- The wall screen reads only the published cut and leaves out test clients and cancelled plans. Two exceptions: its pacing counts come from the all-clients pacing portfolio, which includes test clients, and plans with no client are kept, as Data quality keeps them.
+- `/screen/<token>` and `/api/screen/<token>/feed` are the only paths open with no session on a device link. The link (`SigningPurpose` `wall-screen`) is checked in the page and the route, and serves only the stored aggregate snapshot, never plan detail.
+
 ## Data quality queue (S17)
 
 - Every check that finds a data problem writes through `recordFindings` (`lib/dataQuality/items.server.ts`). No other code writes `data_quality_items`, except the screen closing one item through `closeDataQualityItem`.

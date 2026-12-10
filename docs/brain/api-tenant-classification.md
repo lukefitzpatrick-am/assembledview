@@ -49,8 +49,9 @@ Tenant-scoped handlers whose mechanism is **none**, excluding surfaces closed by
 | `GET /api/media-container-best-practice` | `app/api/media-container-best-practice/route.ts` | session-ref — reference catalogue; middleware session only (intentional SEC-G). |
 | `GET /api/publishers/[publisherId]` | `app/api/publishers/[publisherId]/route.ts` | session-ref — reference catalogue; middleware session only (intentional SEC-G). |
 | `GET /api/publishers` | `app/api/publishers/route.ts` | session-ref — reference catalogue; middleware session only (intentional SEC-G). |
+| `POST /api/vitals` | `app/api/vitals/route.ts` | P2 — tenant-scoped handler with no recognised AuthZ symbol in the handler chain. |
 
-Count: **5**.
+Count: **6**.
 
 ---
 
@@ -72,7 +73,7 @@ Daytime decision — **do not move tonight**. Candidates for a single `/api/admi
 
 **Do not move:** `/api/mediaplans/mba/*`, creative MBA routes, pacing campaign tabs, `/api/dashboard/[slug]*`, billing-overrides, mba-line-approvals — tenant-scoped with `checkClientMbaAccess`.
 
-Existing `/api/admin/*` handlers in this recount: **36** methods across **31** files.
+Existing `/api/admin/*` handlers in this recount: **39** methods across **33** files.
 
 ### Admin-only class with mechanism none (this recount): **8**
 
@@ -130,6 +131,9 @@ Existing `/api/admin/*` handlers in this recount: **36** methods across **31** f
 | GET | `/api/admin/reports` | admin-only | requireRole | `app/api/admin/reports/route.ts` |
 | POST | `/api/admin/reports/enqueue` | admin-only | requireRole | `app/api/admin/reports/enqueue/route.ts` |
 | POST | `/api/admin/reports/runs/[id]/generate` | admin-only | requireRole | `app/api/admin/reports/runs/[id]/generate/route.ts` |
+| GET | `/api/admin/screen-links` | admin-only | requireRole | `app/api/admin/screen-links/route.ts` |
+| POST | `/api/admin/screen-links` | admin-only | requireRole | `app/api/admin/screen-links/route.ts` |
+| POST | `/api/admin/screen-links/[id]/revoke` | admin-only | requireRole | `app/api/admin/screen-links/[id]/revoke/route.ts` |
 | GET | `/api/admin/unmapped-delivery` | admin-only | requireRole | `app/api/admin/unmapped-delivery/route.ts` |
 | GET | `/api/admin/unmapped-placements` | admin-only | requireRole | `app/api/admin/unmapped-placements/route.ts` |
 | GET | `/api/admin/users` | admin-only | requireRole | `app/api/admin/users/route.ts` |
@@ -302,6 +306,9 @@ Existing `/api/admin/*` handlers in this recount: **36** methods across **31** f
 | POST | `/api/cron/relabel-drift` | internal-cron | CRON_SECRET | `app/api/cron/relabel-drift/route.ts` |
 | GET | `/api/cron/reports-enqueue` | internal-cron | CRON_SECRET | `app/api/cron/reports-enqueue/route.ts` |
 | GET | `/api/cron/reports-worker` | internal-cron | CRON_SECRET | `app/api/cron/reports-worker/route.ts` |
+| GET | `/api/cron/screen-snapshot` | internal-cron | CRON_SECRET | `app/api/cron/screen-snapshot/route.ts` |
+| GET | `/api/cron/site-watch-enqueue` | internal-cron | CRON_SECRET | `app/api/cron/site-watch-enqueue/route.ts` |
+| GET | `/api/cron/site-watch-worker` | internal-cron | CRON_SECRET | `app/api/cron/site-watch-worker/route.ts` |
 | GET | `/api/cron/snapshot-checksum` | internal-cron | CRON_SECRET | `app/api/cron/snapshot-checksum/route.ts` |
 | GET | `/api/cron/true-up` | internal-cron | CRON_SECRET | `app/api/cron/true-up/route.ts` |
 | GET | `/api/cron/xano-line-item-sync` | internal-cron | CRON_SECRET | `app/api/cron/xano-line-item-sync/route.ts` |
@@ -325,6 +332,8 @@ Existing `/api/admin/*` handlers in this recount: **36** methods across **31** f
 | GET | `/api/dashboard/[slug]/web-report` | tenant-scoped | checkClientMbaAccess | `app/api/dashboard/[slug]/web-report/route.ts` |
 | GET | `/api/dashboard/global-monthly-client-spend` | admin-only | requireRole | `app/api/dashboard/global-monthly-client-spend/route.ts` |
 | GET | `/api/dashboard/planned-to-date` | admin-only | requireRole | `app/api/dashboard/planned-to-date/route.ts` |
+| GET | `/api/data-quality` | admin-only | requireRole | `app/api/data-quality/route.ts` |
+| PATCH | `/api/data-quality/[id]` | admin-only | requireRole | `app/api/data-quality/[id]/route.ts` |
 | GET | `/api/finance/billing` | admin-only | requireRole | `app/api/finance/billing/route.ts` |
 | GET | `/api/finance/billing-partner` | admin-only | requireRole | `app/api/finance/billing-partner/route.ts` |
 | POST | `/api/finance/billing-partner/packs` | admin-only | requireRole | `app/api/finance/billing-partner/packs/route.ts` |
@@ -555,5 +564,7 @@ Existing `/api/admin/*` handlers in this recount: **36** methods across **31** f
 | POST | `/api/scopes-of-work/generate-pdf` | admin-only | requireRole | `app/api/scopes-of-work/generate-pdf/route.ts` |
 | POST | `/api/scopes-of-work/draft` | admin-only | requireRole | `app/api/scopes-of-work/draft/route.ts` |
 | POST | `/api/scopes-of-work/generate-scope-id` | admin-only | requireRole | `app/api/scopes-of-work/generate-scope-id/route.ts` |
+| GET | `/api/screen/[link]/feed` | public | none | `app/api/screen/[link]/feed/route.ts` |
 | POST | `/api/view-as/audit` | admin-only | requireRole | `app/api/view-as/audit/route.ts` |
 | POST | `/api/view-as/exit` | admin-only | requireRole | `app/api/view-as/exit/route.ts` |
+| POST | `/api/vitals` | tenant-scoped | none | `app/api/vitals/route.ts` |

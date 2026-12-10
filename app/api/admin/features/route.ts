@@ -44,6 +44,7 @@ export async function GET(request: NextRequest) {
         { purpose: "billing-revision-preview", label: "Billing revision and true-up previews", source: signingKeySource("billing-revision-preview") },
         { purpose: "ava-taint", label: "Ava captured-content marker", source: signingKeySource("ava-taint") },
         { purpose: "m365-token", label: "Tasks Microsoft 365 token encryption", source: signingKeySource("m365-token") },
+        { purpose: "wall-screen", label: "Wall screen links", source: signingKeySource("wall-screen") },
       ],
     })
   } catch (error) {

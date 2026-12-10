@@ -40,6 +40,7 @@ Rule of direction: **L5 never talks to L2.** A page calls an API route or a serv
 | 14 | [Admin & M365](#14-admin--m365) | `/admin/*` | `components/admin/`, `components/best-practice/` | `lib/m365/`, `lib/ops/` | `/api/admin` | `m365_provisioning_log`, `m365_links` (0143, 0147, 0149), `m365_folder_templates` (0148), `media_container_best_practice` |
 | 15 | [Roz (Site Watch)](#15-roz-site-watch) | (no UI yet; phase 3) | — | `lib/siteWatch/` | `/api/cron/site-watch-*` | `site_watch_sites`, `site_watch_runs`, `site_watch_pages`, `site_watch_changes` (0122) |
 | 16 | [Data quality queue](#16-data-quality-queue) | `/data-quality` | `components/dataQuality/` | `lib/dataQuality/` | `/api/data-quality` | `data_quality_items` |
+| 17 | [Wall screen](#17-wall-screen) | `/screen/[link]` (device link, no sign-in), `/admin/screen-links` | `components/screen/` | `lib/screen/` | `/api/screen`, `/api/admin/screen-links`, `/api/cron/screen-snapshot` | `screen_snapshots`, `screen_links` (0135) |
 
 ---
 
@@ -221,9 +222,15 @@ One queue of data problems, each with the plan, the line, the rule and a fix lin
 
 → `modules/data-quality.md`
 
+## 17. Wall screen
+
+The office TV loop of live and upcoming campaigns, clients, publishers and pacing health, behind switch `wall_screen` (needs migration 0135). Client names show; dollar amounts never do (D1, `assertNoMoney`). `GET /api/cron/screen-snapshot` (every 15 minutes, acts 06:00 to 19:59 Melbourne) stores one aggregate in `screen_snapshots`. `/screen/[link]` and `GET /api/screen/[link]/feed` pass middleware with no session: the signed device link (`SigningPurpose` `wall-screen`, row in `screen_links`, revocable) is the authorisation, checked in the page and the route. Links are made and revoked on `/admin/screen-links`.
+
+→ `modules/wall-screen.md`
+
 ## Public pages
 
-`/privacy` and `/data-deletion` are public pages (`app/privacy/page.tsx`, `app/data-deletion/page.tsx`). They render per request like every page, so their scripts carry the CSP nonce (`SECURITY-HEADERS.md`). Middleware lists both in `PUBLIC_PATHS`, so a missing session does not redirect to `/auth/login`, and a session does not redirect away. `ClientLayout` treats both like `/`: no sidebar and no app chrome, logged out or logged in. Changeable facts live in `lib/legal/privacyConfig.ts`. The logged-out homepage (`app/page.tsx`) links to `/privacy`. `/privacy` links to `/data-deletion`. Logged-in `/` still redirects to `/dashboard`.
+`/screen/[link]` (wall screen, section 17) also passes middleware with no session, on its signed device link; it is not a public page. `/privacy` and `/data-deletion` are public pages (`app/privacy/page.tsx`, `app/data-deletion/page.tsx`). They render per request like every page, so their scripts carry the CSP nonce (`SECURITY-HEADERS.md`). Middleware lists both in `PUBLIC_PATHS`, so a missing session does not redirect to `/auth/login`, and a session does not redirect away. `ClientLayout` treats both like `/`: no sidebar and no app chrome, logged out or logged in. Changeable facts live in `lib/legal/privacyConfig.ts`. The logged-out homepage (`app/page.tsx`) links to `/privacy`. `/privacy` links to `/data-deletion`. Logged-in `/` still redirects to `/dashboard`.
 
 ---
 

@@ -14,6 +14,7 @@ import {
 import { CSP_REPORT_PATH } from './lib/security/cspReport';
 import { applySecurityHeaders } from './lib/security/headers';
 import { featureEnvValue } from './lib/features/registry';
+import { isScreenLinkPath } from './lib/screen/paths';
 
 const STATIC_PATHS = ['/favicon.ico', '/robots.txt', '/sitemap.xml'];
 const PUBLIC_PATHS = ['/', '/forbidden', '/privacy', '/data-deletion'];
@@ -135,6 +136,10 @@ async function authGate(request: NextRequest, event?: NextFetchEvent): Promise<N
   }
 
   if (pathname !== '/' && PUBLIC_PATHS.includes(pathname)) {
+    return continueResponse;
+  }
+
+  if (isScreenLinkPath(pathname)) {
     return continueResponse;
   }
 

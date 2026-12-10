@@ -35,6 +35,11 @@ export const API_ROUTE_GUARD_ALLOWLIST: {
     reason: "public: signed frame URL via verifyFrameToken (no Auth0 session)",
   },
   {
+    file: "app/api/screen/[link]/feed/route.ts",
+    reason:
+      "public: signed wall screen device link via resolveScreenLink (wall screen D6); serves only the aggregate snapshot, no dollar amounts, no plan detail",
+  },
+  {
     file: "app/api/csp-report/route.ts",
     reason: "public: browser CSP violation reports arrive with no session (B55, S27); rate limited, logs only, no tenant data",
   },
