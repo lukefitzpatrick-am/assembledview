@@ -230,6 +230,7 @@ pct === 100 → fee = 0 (division guard)
 
 - Campaign follows are staff only: no client route reads `campaign_follows`, and a client never sees who follows a campaign. Other areas read follows through `listFollowedMbas`, never their own query.
 - Microsoft 365 links (`m365_links`) are admin only, and the app never creates, moves, renames or deletes anything in Microsoft 365 from them. A scan only adds links for records that have none; it never replaces or archives a link a person made. Unlinking archives the row, never deletes it. One active link per record (`record_type`, `lower(record_key)`). Other areas read links through `lib/m365/links/store.server.ts`, never their own query.
+- AV writes to Microsoft 365 only through `lib/m365/links/write.ts` on the provisioning certificate (never a client secret), only POSTs that make something new (channel, folder, Team member), and only staff addresses join a Team. A same-named channel stops a create; an existing folder is reused, never replaced.
 
 ## Naming / trafficking law
 

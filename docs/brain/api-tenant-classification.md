@@ -117,6 +117,9 @@ Existing `/api/admin/*` handlers in this recount: **36** methods across **31** f
 | GET | `/api/admin/m365-links` | admin-only | requireRole | `app/api/admin/m365-links/route.ts` |
 | POST | `/api/admin/m365-links` | admin-only | requireRole | `app/api/admin/m365-links/route.ts` |
 | POST | `/api/admin/m365-links/scan` | admin-only | requireRole | `app/api/admin/m365-links/scan/route.ts` |
+| POST | `/api/admin/m365-links/campaign` | admin-only | requireRole | `app/api/admin/m365-links/campaign/route.ts` |
+| GET | `/api/admin/m365-links/template` | admin-only | requireRole | `app/api/admin/m365-links/template/route.ts` |
+| POST | `/api/admin/m365-links/template` | admin-only | requireRole | `app/api/admin/m365-links/template/route.ts` |
 | GET | `/api/admin/m365-reconciliation` | admin-only | requireRole | `app/api/admin/m365-reconciliation/route.ts` |
 | GET | `/api/admin/migration-diffs` | admin-only | requireRole | `app/api/admin/migration-diffs/route.ts` |
 | GET | `/api/admin/myhours-mapping` | admin-only | requireRole | `app/api/admin/myhours-mapping/route.ts` |

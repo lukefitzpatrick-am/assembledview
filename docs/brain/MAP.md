@@ -37,7 +37,7 @@ Rule of direction: **L5 never talks to L2.** A page calls an API route or a serv
 | 11 | [Planning tools](#11-planning--insights) | `/tools/behavioural-planner`, `/insights` | `components/planning/`, `components/insights/` | `lib/planning/`, `lib/insights/` | `/api/planning`, `/api/insights` | `planning_audiences`, `planning_audience_uploads`, `planning_uploaded_audiences`, `campaign_insights` |
 | 12 | [Knowledge hub](#12-knowledge-hub) | `/knowledge` | `components/learning/` | `src/lib/learning/`, `src/data/learning/` | — | none (file-driven) |
 | 13 | [AVA](#13-ava) | floating widget | `components/ava/`, `components/ChatWidget.tsx` | `lib/ava/`, `src/ava/` | `/api/chat-v2` | reads most, writes few |
-| 14 | [Admin & M365](#14-admin--m365) | `/admin/*` | `components/admin/`, `components/best-practice/` | `lib/m365/`, `lib/ops/` | `/api/admin` | `m365_provisioning_log`, `m365_links` (0143), `media_container_best_practice` |
+| 14 | [Admin & M365](#14-admin--m365) | `/admin/*` | `components/admin/`, `components/best-practice/` | `lib/m365/`, `lib/ops/` | `/api/admin` | `m365_provisioning_log`, `m365_links` (0143, 0147, 0149), `m365_folder_templates` (0148), `media_container_best_practice` |
 | 15 | [Roz (Site Watch)](#15-roz-site-watch) | (no UI yet; phase 3) | — | `lib/siteWatch/` | `/api/cron/site-watch-*` | `site_watch_sites`, `site_watch_runs`, `site_watch_pages`, `site_watch_changes` (0122) |
 | 16 | [Data quality queue](#16-data-quality-queue) | `/data-quality` | `components/dataQuality/` | `lib/dataQuality/` | `/api/data-quality` | `data_quality_items` |
 

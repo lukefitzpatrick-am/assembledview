@@ -1,0 +1,128 @@
+/**
+ * Phase 1 Graph writes for "create a campaign", on the AssembledView
+ * Provisioning app with a certificate token:
+ *   POST /teams/{id}/channels                      Channel.Create (standard channel)
+ *   POST /sites/{site id}/drive/items/{id}/children Sites.Selected, write, per site
+ *   POST /teams/{id}/members                       TeamMember.ReadWrite.All
+ * Only ever POST to make something new. Nothing here renames, moves or deletes
+ * (no PATCH, no DELETE). A folder that already exists is reused, never replaced.
+ */
+import { MS_GRAPH_BASE_URL } from "@/lib/config/endpoints"
+import type { GraphTransport } from "@/lib/m365/graphTransport"
+import { graphErrorText, GraphReadError } from "@/lib/m365/links/graph"
+
+export type MadeChannel = { id: string; webUrl: string | null }
+export type MadeFolder = { id: string; name: string; webUrl: string; driveId: string }
+
+export type GraphWriter = {
+  createChannel(teamId: string, displayName: string, description: string): Promise<MadeChannel>
+  siteId(sitePath: string): Promise<string>
+  /** A folder under parentId ("root" for the library root), made if missing. `made` is false when it was already there. */
+  ensureFolder(siteId: string, parentId: string, name: string): Promise<MadeFolder & { made: boolean }>
+  /** Adds a staff member to the Team (member role). True when added or already there. */
+  addMember(teamId: string, email: string): Promise<void>
+}
+
+type DriveItem = { id: string; name: string; webUrl: string; parentReference?: { driveId?: string } }
+
+export function createGraphWriter(input: {
+  transport: GraphTransport
+  token: () => Promise<string>
+  sharepointHost: string
+  baseUrl?: string
+}): GraphWriter {
+  const base = input.baseUrl ?? MS_GRAPH_BASE_URL
+
+  async function call(method: "GET" | "POST", path: string, what: string, body?: unknown, ok: number[] = []): Promise<{ status: number; json: unknown }> {
+    const res = await input.transport({
+      method,
+      url: `${base}${path}`,
+      headers: { Authorization: `Bearer ${await input.token()}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : null,
+    })
+    if (res.status === 429) throw new GraphReadError(429, `Microsoft is busy. Try again in ${res.headers["retry-after"] ?? "a minute"} seconds.`)
+    if ((res.status < 200 || res.status >= 300) && !ok.includes(res.status)) throw new GraphReadError(res.status, graphErrorText(res.status, res.bodyText, what))
+    let json: unknown = null
+    try {
+      json = res.bodyText ? JSON.parse(res.bodyText) : null
+    } catch {
+      json = null
+    }
+    return { status: res.status, json }
+  }
+
+  const folder = (d: DriveItem): MadeFolder => ({ id: d.id, name: d.name, webUrl: d.webUrl, driveId: d.parentReference?.driveId ?? "" })
+
+  return {
+    async createChannel(teamId, displayName, description) {
+      const { json } = await call("POST", `/teams/${encodeURIComponent(teamId)}/channels`, `a new channel "${displayName}"`, {
+        displayName,
+        description,
+        membershipType: "standard",
+      })
+      const c = json as { id?: string; webUrl?: string }
+      if (!c?.id) throw new GraphReadError(502, "Microsoft made the channel but gave no id.")
+      return { id: c.id, webUrl: c.webUrl ?? null }
+    },
+    async siteId(sitePath) {
+      if (!/^\/sites\/[A-Za-z0-9._-]+$/.test(sitePath)) throw new GraphReadError(400, "Not a site address.")
+      const { json } = await call("GET", `/sites/${input.sharepointHost}:${sitePath}?$select=id`, `the site ${sitePath}`)
+      const id = (json as { id?: string })?.id
+      if (!id) throw new GraphReadError(502, `Microsoft gave no id for the site ${sitePath}.`)
+      return id
+    },
+    async ensureFolder(siteId, parentId, name) {
+      const parent = parentId === "root" ? "root" : `items/${encodeURIComponent(parentId)}`
+      const drive = `/sites/${encodeURIComponent(siteId)}/drive`
+      const made = await call(
+        "POST",
+        `${drive}/${parent}/children`,
+        `the folder "${name}"`,
+        { name, folder: {}, "@microsoft.graph.conflictBehavior": "fail" },
+        [409],
+      )
+      if (made.status !== 409) return { ...folder(made.json as DriveItem), made: true }
+      // Already there: read it by path and reuse it.
+      const { json } = await call("GET", `${drive}/${parent}:/${encodeURIComponent(name)}?$select=id,name,webUrl,parentReference`, `the folder "${name}"`)
+      return { ...folder(json as DriveItem), made: false }
+    },
+    async addMember(teamId, email) {
+      await call(
+        "POST",
+        `/teams/${encodeURIComponent(teamId)}/members`,
+        `adding ${email} to the Team`,
+        {
+          "@odata.type": "#microsoft.graph.aadUserConversationMember",
+          roles: [],
+          "user@odata.bind": `${base}/users('${encodeURIComponent(email)}')`,
+        },
+        [409],
+      )
+    },
+  }
+}
+
+const BAD = /[~#%&*{}+/\\:<>?|'",]/g
+
+/**
+ * Teams channel name for a campaign: "<campaign name> - <mba>", at most 50
+ * characters, without the characters Teams refuses. The MBA always stays at
+ * the end; the campaign name is shortened first.
+ */
+export function campaignChannelName(campaignName: string, mba: string): string {
+  const suffix = ` - ${mba.trim()}`
+  const clean = campaignName.replace(BAD, " ").replace(/\s+/g, " ").trim().replace(/^[._\s]+/, "")
+  const room = 50 - suffix.length
+  const head = clean.length > room ? clean.slice(0, room).trim() : clean
+  const name = head ? `${head}${suffix}` : mba.trim()
+  return name.replace(/\.+$/, "")
+}
+
+/** Same domain as STAFF_ROSTER_EMAIL_DOMAIN (lib/codex/rosterEligibility.ts); kept here so this file has no auth imports. */
+const STAFF_ROSTER_EMAIL_DOMAIN = "assembledmedia.com.au"
+
+/** Staff only: Assembled Media addresses. Anyone else is refused before Microsoft is called. */
+export function isStaffEmail(email: string): boolean {
+  const e = email.trim().toLowerCase()
+  return /^[^\s@]+@[^\s@]+$/.test(e) && e.endsWith(`@${STAFF_ROSTER_EMAIL_DOMAIN}`)
+}

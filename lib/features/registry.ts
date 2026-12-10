@@ -662,6 +662,19 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "m365_campaign_create",
+    requiresMarker: "0149_m365_links_status",
+    label: "Microsoft 365: set up a campaign in Teams",
+    description:
+      "Phase 1 of one place to create (Luke approved 9 Dec 2026). On: a campaign whose client is linked to its Team gets Set up in Teams on its edit page: AV makes a standard channel \"<campaign> - <MBA>\" in the client's Team, its folder, and the folders from the campaign folder template (Admin > M365 reconciliation), adds the people picked to the Team and makes them follow the campaign. Never renames, moves or deletes anything; a channel of the same name stops it. Needs migrations 0148 and 0149 and the provisioning certificate (M365_PROVISIONING_CERT_PEM_BASE64) with Channel.Create, TeamMember.ReadWrite.All and write on the client sites. Off: the button is hidden and POST /api/admin/m365-links/campaign is 404.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "ava_helpers",
     label: "Ava: decision helpers",
     description:

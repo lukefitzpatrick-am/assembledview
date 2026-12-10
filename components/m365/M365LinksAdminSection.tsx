@@ -22,6 +22,8 @@ type LinkRow = {
   webUrl: string
   channelWebUrl: string | null
   linkedBy: string
+  status?: string
+  lastError?: string | null
 }
 
 const REASON: Record<UnmatchedFolder["reason"], string> = {
@@ -306,7 +308,14 @@ function ActiveLinks({ links, onUnlink }: { links: LinkRow[]; onUnlink: (id: num
           <TableBody>
             {links.map((l) => (
               <TableRow key={l.id}>
-                <TableCell>{TYPE_LABEL[l.recordType]}</TableCell>
+                <TableCell>
+                  {TYPE_LABEL[l.recordType]}
+                  {l.status && l.status !== "ready" ? (
+                    <Badge variant="attention" size="sm" className="ml-2" title={l.lastError ?? undefined}>
+                      {l.status === "failed" ? "Set-up failed" : "Being set up"}
+                    </Badge>
+                  ) : null}
+                </TableCell>
                 <TableCell className="font-mono text-sm">{l.recordType === "not_a_client" ? "—" : l.recordType === "not_a_campaign" ? l.clientCode : l.recordKey}</TableCell>
                 <TableCell>
                   {l.recordType === "not_a_client" ? (
@@ -317,7 +326,7 @@ function ActiveLinks({ links, onUnlink }: { links: LinkRow[]; onUnlink: (id: num
                     </a>
                   )}
                 </TableCell>
-                <TableCell className="text-sm text-muted-foreground">{l.linkedBy === "person" ? "A person" : "Scan"}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">{l.linkedBy === "person" ? "A person" : l.linkedBy === "created" ? "Made by AV" : "Scan"}</TableCell>
                 <TableCell>
                   <Button size="sm" variant="ghost" onClick={() => onUnlink(l.id)}>
                     Unlink
