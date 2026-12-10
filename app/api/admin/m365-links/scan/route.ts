@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
 import { normaliseEmail } from "@/lib/email/address"
 import { GraphReadError } from "@/lib/m365/links/graph"
-import { provisioningGraphReader } from "@/lib/m365/links/reader.server"
+import { missingProvisioningEnv, provisioningGraphReader } from "@/lib/m365/links/reader.server"
 import { scanM365 } from "@/lib/m365/links/scan"
 import { insertLinks, listActiveLinks, loadAvKeys, toActive } from "@/lib/m365/links/store.server"
 import { requireAdmin } from "@/lib/requireRole"
@@ -26,7 +26,7 @@ async function handlePOST(request: NextRequest) {
   const reader = provisioningGraphReader()
   if (!reader) {
     return NextResponse.json(
-      { error: "The AssembledView Provisioning app is not set up yet (M365_PROVISIONING_CLIENT_ID and M365_PROVISIONING_CLIENT_SECRET)." },
+      { error: `The AssembledView Provisioning app is not set up yet. Missing: ${missingProvisioningEnv().join(", ")}.` },
       { status: 503 },
     )
   }

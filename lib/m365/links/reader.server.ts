@@ -12,12 +12,19 @@ import { createPartnerGraphToken } from "@/lib/partner-ingest/graphToken"
 
 let token: (() => Promise<string>) | null = null
 
+const ENV = ["M365_TENANT_ID", "M365_PROVISIONING_CLIENT_ID", "M365_PROVISIONING_CLIENT_SECRET"] as const
+
+/** The env vars the provisioning app needs that are not set here (names only, never values). */
+export function missingProvisioningEnv(): string[] {
+  return ENV.filter((name) => !process.env[name]?.trim())
+}
+
 /** Null when the provisioning app is not set up in this environment. */
 export function provisioningGraphReader(): GraphReader | null {
-  const tenantId = process.env.M365_TENANT_ID?.trim()
-  const clientId = process.env.M365_PROVISIONING_CLIENT_ID?.trim()
-  const clientSecret = process.env.M365_PROVISIONING_CLIENT_SECRET?.trim()
-  if (!tenantId || !clientId || !clientSecret) return null
+  if (missingProvisioningEnv().length) return null
+  const tenantId = process.env.M365_TENANT_ID!.trim()
+  const clientId = process.env.M365_PROVISIONING_CLIENT_ID!.trim()
+  const clientSecret = process.env.M365_PROVISIONING_CLIENT_SECRET!.trim()
   const transport = createFetchGraphTransport()
   token ??= createPartnerGraphToken({ credentials: { tenantId, clientId, clientSecret }, transport })
   return createGraphReader({ transport, token, sharepointHost: SHAREPOINT_HOST })
