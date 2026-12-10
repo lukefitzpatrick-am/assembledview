@@ -393,6 +393,13 @@
       "when": 1796876943635,
       "tag": "0058_campaign_setups",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796881374763,
+      "tag": "0059_campaign_step_marks",
+      "breakpoints": true
     }
   ]
 }
