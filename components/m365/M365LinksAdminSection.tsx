@@ -15,9 +15,9 @@ import type { ScanReport } from "@/lib/m365/links/scan"
 
 type LinkRow = {
   id: number
-  recordType: "client" | "campaign" | "not_a_campaign"
+  recordType: "client" | "campaign" | "not_a_campaign" | "not_a_client"
   recordKey: string
-  clientCode: string
+  clientCode: string | null
   name: string
   webUrl: string
   channelWebUrl: string | null
@@ -149,7 +149,8 @@ function UnmatchedTeams({ teams, onLink }: { teams: GraphTeam[]; onLink: OnLink 
       <h3 className="text-base font-medium text-foreground">Teams with no client code ({left.length})</h3>
       <p className="text-sm text-muted-foreground">
         Type the AV client code and paste the Team&apos;s SharePoint site address (for example
-        https://…/sites/cli-krusty), then Link.
+        https://…/sites/cli-krusty), then Link. For a Team that is not a client (Assembled Media, New Business),
+        press Not a client and the scan stops listing it.
       </p>
       <div className="overflow-x-auto rounded-card border border-border bg-card shadow-e1">
         <Table>
@@ -184,7 +185,7 @@ function TeamRow({ team, onLink, onDone }: { team: GraphTeam; onLink: OnLink; on
       <TableCell>
         <Input aria-label={`Site address for ${team.displayName}`} value={site} onChange={(e) => setSite(e.target.value)} className="h-9 min-w-[18rem]" />
       </TableCell>
-      <TableCell>
+      <TableCell className="flex gap-2">
         <Button
           size="sm"
           variant="outline"
@@ -197,6 +198,9 @@ function TeamRow({ team, onLink, onDone }: { team: GraphTeam; onLink: OnLink; on
           }
         >
           Link
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => onLink({ action: "hide_team", teamId: team.id, name: team.displayName }, onDone)}>
+          Not a client
         </Button>
       </TableCell>
     </TableRow>
@@ -278,6 +282,7 @@ const TYPE_LABEL: Record<LinkRow["recordType"], string> = {
   client: "Client",
   campaign: "Campaign",
   not_a_campaign: "Not a campaign",
+  not_a_client: "Not a client",
 }
 
 function ActiveLinks({ links, onUnlink }: { links: LinkRow[]; onUnlink: (id: number) => void }) {
@@ -302,11 +307,15 @@ function ActiveLinks({ links, onUnlink }: { links: LinkRow[]; onUnlink: (id: num
             {links.map((l) => (
               <TableRow key={l.id}>
                 <TableCell>{TYPE_LABEL[l.recordType]}</TableCell>
-                <TableCell className="font-mono text-sm">{l.recordType === "not_a_campaign" ? l.clientCode : l.recordKey}</TableCell>
+                <TableCell className="font-mono text-sm">{l.recordType === "not_a_client" ? "—" : l.recordType === "not_a_campaign" ? l.clientCode : l.recordKey}</TableCell>
                 <TableCell>
-                  <a href={l.webUrl} target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">
-                    {l.name}
-                  </a>
+                  {l.recordType === "not_a_client" ? (
+                    l.name
+                  ) : (
+                    <a href={l.webUrl} target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">
+                      {l.name}
+                    </a>
+                  )}
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">{l.linkedBy === "person" ? "A person" : "Scan"}</TableCell>
                 <TableCell>

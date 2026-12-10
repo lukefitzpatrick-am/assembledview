@@ -83,6 +83,16 @@ test("a rescan links a new campaign folder of a client linked before, and drops 
   assert.deepEqual(inserts.map((i) => i.recordKey), ["krusty013"])
 })
 
+test("a Team marked not a client leaves the to-do list", async () => {
+  const { report } = await scanM365({
+    reader: reader(),
+    avCodes: ["krusty"],
+    avMbas: [],
+    existing: [{ recordType: "not_a_client", recordKey: "t2", itemId: null, teamId: "t2" }],
+  })
+  assert.deepEqual(report.unmatchedTeams.map((t) => t.id), ["t3"])
+})
+
 test("Microsoft busy stops the whole scan", async () => {
   const r = reader({ listChannels: async () => { throw new GraphReadError(429, "busy") } })
   await assert.rejects(scanM365({ reader: r, avCodes: ["krusty"], avMbas: [], existing: [] }), GraphReadError)

@@ -1,0 +1,5 @@
+ALTER TABLE "m365_links" DROP CONSTRAINT "m365_links_record_type_check";--> statement-breakpoint
+ALTER TABLE "m365_links" DROP CONSTRAINT "m365_links_client_code_check";--> statement-breakpoint
+ALTER TABLE "m365_links" ALTER COLUMN "client_code" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "m365_links" ADD CONSTRAINT "m365_links_record_type_check" CHECK ("m365_links"."record_type" IN ('client', 'campaign', 'not_a_campaign', 'not_a_client'));--> statement-breakpoint
+ALTER TABLE "m365_links" ADD CONSTRAINT "m365_links_client_code_check" CHECK (("m365_links"."record_type" = 'not_a_client' AND "m365_links"."client_code" IS NULL) OR ("m365_links"."record_type" <> 'not_a_client' AND "m365_links"."client_code" IS NOT NULL AND "m365_links"."client_code" = lower(btrim("m365_links"."client_code")) AND "m365_links"."client_code" <> ''));

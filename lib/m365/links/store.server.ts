@@ -14,6 +14,8 @@ import { isMissingRelation } from "@/lib/db/pgError"
 import type { ActiveLink, NewLink } from "@/lib/m365/links/scan"
 
 export const M365_LINKS_MARKER = "0143_m365_links"
+/** 0147 lets a Team be marked "not a client" (client_code null). */
+export const NOT_A_CLIENT_MARKER = "0147_m365_links_not_a_client"
 
 export type M365LinkRow = typeof m365Links.$inferSelect
 
@@ -87,13 +89,28 @@ export function toActive(rows: M365LinkRow[]): ActiveLink[] {
 /** Stores scan or person links. A record that already has an active link is skipped. Returns how many were stored. */
 export async function insertLinks(links: NewLink[], linkedBy: "matched" | "person", actorEmail: string): Promise<number | null> {
   if (links.length === 0) return (await ready()) ? 0 : null
-  const rows = await guard(() =>
-    getDb()
-      .insert(m365Links)
-      .values(links.map((l) => ({ ...l, clientCode: l.clientCode.toLowerCase(), linkedBy, createdByEmail: actorEmail })))
-      .onConflictDoNothing()
-      .returning({ id: m365Links.id }),
-  )
+  return insertRows(links.map((l) => ({ ...l, clientCode: l.clientCode.toLowerCase(), linkedBy, createdByEmail: actorEmail })))
+}
+
+/** "Not a client": the scan stops listing this Team. Needs 0147; null before it. */
+export async function hideTeam(teamId: string, name: string, actorEmail: string): Promise<number | null> {
+  if (!(await isMarkerApplied(NOT_A_CLIENT_MARKER))) return null
+  return insertRows([
+    {
+      recordType: "not_a_client",
+      recordKey: teamId,
+      clientCode: null,
+      teamId,
+      name,
+      webUrl: "https://teams.microsoft.com/",
+      linkedBy: "person",
+      createdByEmail: actorEmail,
+    },
+  ])
+}
+
+async function insertRows(values: (typeof m365Links.$inferInsert)[]): Promise<number | null> {
+  const rows = await guard(() => getDb().insert(m365Links).values(values).onConflictDoNothing().returning({ id: m365Links.id }))
   return rows === null ? null : rows.length
 }
 

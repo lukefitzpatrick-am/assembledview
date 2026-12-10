@@ -14,7 +14,7 @@ import {
   type UnmatchedFolder,
 } from "@/lib/m365/links/match"
 
-export type LinkRecordType = "client" | "campaign" | "not_a_campaign"
+export type LinkRecordType = "client" | "campaign" | "not_a_campaign" | "not_a_client"
 
 export type ActiveLink = {
   recordType: LinkRecordType
@@ -83,7 +83,9 @@ export async function scanM365(input: {
       return p ? [{ code: p.code, team, sitePath: p.sitePath }] : []
     }),
   ]
-  const unmatched = split.unmatched.filter((t) => !personTeams.has(t.id))
+  // Teams a person marked "not a client" (Assembled Media, New Business ...) leave the to-do list.
+  const hidden = new Set(input.existing.filter((l) => l.recordType === "not_a_client").map((l) => l.recordKey))
+  const unmatched = split.unmatched.filter((t) => !personTeams.has(t.id) && !hidden.has(t.id))
   const inserts: NewLink[] = []
   const unmatchedFolders: UnmatchedFolder[] = []
   const errors: ScanReport["errors"] = []

@@ -8,6 +8,7 @@ import { normaliseEmail } from "@/lib/email/address"
 import { parsePersonLink } from "@/lib/m365/links/personLink"
 import {
   archiveLink,
+  hideTeam,
   insertLinks,
   linkForCampaign,
   linksForClient,
@@ -24,7 +25,8 @@ const NOT_READY = () => NextResponse.json({ error: "Run SQL 0143 first.", ready:
 /**
  * Microsoft 365 links (admins). GET ?client=<code> | ?mba=<mba> | (all).
  * POST { action: "link", ... } stores a link a person picked;
- * POST { action: "unlink", id } archives one. Nothing here calls Microsoft.
+ * POST { action: "unlink", id } archives one;
+ * POST { action: "hide_team", teamId, name } marks a Team "not a client" (0147). Nothing here calls Microsoft.
  */
 export async function GET(request: NextRequest) {
   const gate = await requireAdmin(request)
@@ -59,7 +61,17 @@ async function handlePOST(request: NextRequest) {
       if (done === null) return NOT_READY()
       return done ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "No such link." }, { status: 404 })
     }
-    if (body?.action !== "link") return NextResponse.json({ error: "action must be link or unlink." }, { status: 400 })
+    if (body?.action === "hide_team") {
+      const teamId = typeof body.teamId === "string" ? body.teamId.trim() : ""
+      const name = typeof body.name === "string" ? body.name.trim() : ""
+      if (!teamId || teamId.length > 200 || !name || name.length > 400) {
+        return NextResponse.json({ error: "teamId and name are required." }, { status: 400 })
+      }
+      const stored = await hideTeam(teamId, name, actor)
+      if (stored === null) return NextResponse.json({ error: "Run SQL 0147 first.", ready: false }, { status: 503 })
+      return NextResponse.json({ ok: true })
+    }
+    if (body?.action !== "link") return NextResponse.json({ error: "action must be link, unlink or hide_team." }, { status: 400 })
 
     const parsed = parsePersonLink(body, SHAREPOINT_HOST)
     if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 })
