@@ -104,10 +104,11 @@ export function M365LinksAdminSection() {
       {report ? (
         <>
           {report.errors.length ? (
-            <ul className="text-sm text-muted-foreground">
-              {report.errors.map((e) => (
-                <li key={`${e.code}-${e.teamName}`}>
-                  Could not read {e.teamName}: {e.message}
+            <ul className="space-y-1 text-sm text-muted-foreground">
+              {groupErrors(report.errors).map((g) => (
+                <li key={g.message}>
+                  Could not read {g.teams.length === 1 ? g.teams[0] : `${g.teams.length} Teams`}: {g.message}
+                  {g.teams.length > 1 ? <span className="block text-xs">{g.teams.join(", ")}</span> : null}
                 </li>
               ))}
             </ul>
@@ -125,6 +126,16 @@ export function M365LinksAdminSection() {
       {links ? <ActiveLinks links={links} onUnlink={(id) => save({ action: "unlink", id })} /> : null}
     </section>
   )
+}
+
+/** One line per distinct failure: the same error on many sites reads once, with the Teams listed under it. */
+function groupErrors(errors: ScanReport["errors"]): { message: string; teams: string[] }[] {
+  const groups = new Map<string, string[]>()
+  for (const e of errors) {
+    const key = e.message.replace(/\/sites\/[A-Za-z0-9._-]+/g, "/sites/…")
+    groups.set(key, [...(groups.get(key) ?? []), e.teamName])
+  }
+  return [...groups].map(([message, teams]) => ({ message, teams }))
 }
 
 type OnLink = (body: Record<string, unknown>, onDone?: () => void) => Promise<void>

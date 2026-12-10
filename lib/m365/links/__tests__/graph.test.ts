@@ -33,8 +33,10 @@ test("listTeams follows nextLink and only ever sends GET with the token", async 
 })
 
 test("listRootFolders keeps folders only and refuses anything but a site path", async () => {
-  const url = `${base}/sites/x.sharepoint.com:/sites/cli-krusty:/drive/root/children?$select=id,name,webUrl,folder,parentReference&$top=999`
+  const siteUrl = `${base}/sites/x.sharepoint.com:/sites/cli-krusty?$select=id,webUrl`
+  const url = `${base}/sites/x.sharepoint.com%2Cabc%2Cdef/drive/root/children?$select=id,name,webUrl,folder,parentReference`
   const { transport } = fake({
+    [siteUrl]: { body: { id: "x.sharepoint.com,abc,def", webUrl: "https://x.sharepoint.com/sites/cli-krusty" } },
     [url]: {
       body: {
         value: [
@@ -64,4 +66,17 @@ test("a next page off Graph is refused, so the token never leaves Graph", async 
   })
   await assert.rejects(reader(transport).listTeams(), GraphReadError)
   assert.equal(calls.length, 1)
+})
+
+test("errors carry Microsoft's code and message and what was being read", async () => {
+  const { transport } = fake({
+    [`${base}/sites/x.sharepoint.com:/sites/cli-boss?$select=id,webUrl`]: {
+      status: 400,
+      body: { error: { code: "invalidRequest", message: "Invalid hostname for this tenancy" } },
+    },
+  })
+  await assert.rejects(reader(transport).listRootFolders("/sites/cli-boss"), (e: unknown) => {
+    const m = (e as Error).message
+    return e instanceof GraphReadError && e.status === 400 && m.includes("the site /sites/cli-boss") && m.includes("invalidRequest, Invalid hostname for this tenancy")
+  })
 })
