@@ -85,9 +85,9 @@ function M365ReconciliationPageInner() {
       <header className="space-y-1">
         <PageHeader title={pageLabel} />
         <p className="text-sm text-muted-foreground">
-          Read-only client ↔ M365 identity check. Graph verification stays pending
-          until provisioning credentials are live. Unmatched plan MBA numbers
-          cannot be provisioned and need a per-row decision.
+          Clients and their identifiers as AV stores them, and plan MBA numbers with no
+          client. Whether each client is linked to its Team and site is shown in the
+          Microsoft 365 links section.
         </p>
       </header>
 
@@ -125,7 +125,6 @@ function M365ReconciliationPageInner() {
                         <TableHead>Stored teams group id</TableHead>
                         <TableHead>Dashboard slug</TableHead>
                         <TableHead>Casing anomaly</TableHead>
-                        <TableHead>Checked against Graph</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -177,9 +176,6 @@ function M365ReconciliationPageInner() {
                               ) : (
                                 <span className="text-muted-foreground">—</span>
                               )}
-                            </TableCell>
-                            <TableCell className="text-sm text-muted-foreground">
-                              {row.checkedAgainstGraph}
                             </TableCell>
                           </TableRow>
                         )
