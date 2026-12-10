@@ -678,7 +678,7 @@ export const FEATURE_DEFINITIONS = [
     key: "plan_private_drafts",
     label: "Campaign path: private drafts (Publish sends to the client)",
     description:
-      "Campaign path phase E (Q312, Luke decided 10 Dec 2026). On: Save keeps a private draft and Publish sends a version to the client. A new plan's first Save is a private v1 (no published version, so clients see nothing for it). On an unpublished plan Save overwrites that draft; on a published plan Save writes the person's working draft (plan_working_drafts) and leaves the published version alone. The plan pages show Publish beside Save. Off: every Save publishes, exactly as today (the interim setting, C-78).",
+      "Campaign path phase E (Q312, Luke decided 10 Dec 2026). On: Save keeps a private draft and Publish sends a version to the client. On a published plan Save writes the person's working draft (plan_working_drafts) and leaves the published version alone; on an unpublished draft version Save overwrites it. The plan pages show Publish beside Save. A brand new plan's first Save still publishes v1, as before the interim setting, because pacing and finance read the newest version of a plan that has none published. Off: every Save publishes, exactly as today (the interim setting, C-78).",
     area: "planning",
     defaultOn: false,
     clientVisible: true,

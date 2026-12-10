@@ -635,13 +635,13 @@ describe("plan_private_drafts off (interim)", () => {
     assert.equal(showExplicitPublishButton(false), true)
   }))
 
-  it("private drafts: a new plan's first Save is a private v1; Publish still mints v1", privateDrafts(() => {
+  it("private drafts: a new plan's first Save still publishes v1 (no private-only masters)", privateDrafts(() => {
     const first = { forceIncrement: false, publishedVersionNumber: 0, versionRowCount: 0, tipPublishedAt: null }
-    assert.deepEqual(resolvePostgresSaveMode(first), { mode: "draft", versionNumber: 1, uiMode: "overwrite" })
+    assert.deepEqual(resolvePostgresSaveMode(first), { mode: "publish", versionNumber: 1, uiMode: "increment" })
     assert.deepEqual(resolvePostgresSaveMode({ ...first, intent: "publish" }), { mode: "publish", versionNumber: 1, uiMode: "increment" })
-    // Then the private v1 is the unpublished tip: Save overwrites it, Publish cuts v2.
-    const tip = { forceIncrement: false, publishedVersionNumber: 1, editingVersionNumber: 1, versionRowCount: 1, tipPublishedAt: null }
-    assert.equal(resolvePostgresSaveMode(tip).uiMode, "overwrite")
+    // On the published v1, Save is a working draft and Publish cuts v2.
+    const tip = { forceIncrement: false, publishedVersionNumber: 1, editingVersionNumber: 1, versionRowCount: 1, tipPublishedAt: "2026-12-10T00:00:00Z" }
+    assert.equal(resolvePostgresSaveMode(tip).uiMode, "working_draft")
     assert.deepEqual(resolvePostgresSaveMode({ ...tip, intent: "publish" }), { mode: "publish", versionNumber: 2, uiMode: "increment" })
   }))
 })

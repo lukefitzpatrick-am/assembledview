@@ -19,12 +19,12 @@ test("approval file name follows CAM-08 and keeps the uploaded extension", () =>
   assert.equal(approvalFileName("krusty012", 1, "2026-01-05", "re approval.eml"), "krusty012 - Client approval - v1 - 20260105.eml")
 })
 
-test("approval files: pdf, email or picture, not empty, at most 25 MB", () => {
+test("approval files: pdf, email or picture, not empty, at most 4 MB", () => {
   assert.equal(approvalFileProblem("mba.pdf", 10), null)
   assert.equal(approvalFileProblem("mail.msg", 10), null)
   assert.match(approvalFileProblem("plan.xlsx", 10) ?? "", /PDF/)
   assert.match(approvalFileProblem("mba.pdf", 0) ?? "", /empty/)
-  assert.match(approvalFileProblem("mba.pdf", 26 * 1024 * 1024) ?? "", /25 MB/)
+  assert.match(approvalFileProblem("mba.pdf", 5 * 1024 * 1024) ?? "", /4 MB/)
 })
 
 test("the plain note names what changed; first and unchanged versions say so", () => {

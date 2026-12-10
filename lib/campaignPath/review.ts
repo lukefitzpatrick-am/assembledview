@@ -12,14 +12,15 @@ export const PUBLISH_NOTE_MAX = 300
 
 /** Files a client approval arrives as: the signed MBA, a scan or photo, or the email itself. */
 export const APPROVAL_EXTENSIONS = ["pdf", "eml", "msg", "png", "jpg", "jpeg"] as const
-export const APPROVAL_MAX_BYTES = 25 * 1024 * 1024
+/** Vercel caps a request body near 4.5 MB, so an upload through the app stops at 4 MB. */
+export const APPROVAL_MAX_BYTES = 4 * 1024 * 1024
 
 const extOf = (name: string) => name.toLowerCase().split(".").pop() ?? ""
 
 export function approvalFileProblem(name: string, size: number): string | null {
   if (!(APPROVAL_EXTENSIONS as readonly string[]).includes(extOf(name))) return "Use a PDF, an email (.eml or .msg) or a picture (.png or .jpg)."
   if (size <= 0) return "The file is empty."
-  if (size > APPROVAL_MAX_BYTES) return "The file is over 25 MB."
+  if (size > APPROVAL_MAX_BYTES) return "The file is over 4 MB. Save a smaller PDF, or put it in 07 by hand."
   return null
 }
 

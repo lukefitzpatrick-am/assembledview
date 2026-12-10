@@ -17,7 +17,7 @@ type Ctx = { params: Promise<{ mba_number: string }> }
 /**
  * The review step (campaign path phase E). Staff only: clients never see
  * notes, approvals or the warning.
- *   GET   published versions with their notes (plan_publish_note), approvals
+ *   GET   (?part=warning | review) published versions with their notes (plan_publish_note), approvals
  *         (campaign_approval_upload) and the booking warning (campaign_booking_warning)
  *   POST  { action: "draft_note", versionNumber }               AVA drafts (saves nothing)
  *         { action: "save_note", versionNumber, note, avaDrafted } empty note = not needed
@@ -45,9 +45,11 @@ export async function GET(request: NextRequest, ctx: Ctx) {
   const g = await gate(request, ctx)
   if ("response" in g) return g.response as NextResponse
   try {
-    const review = g.on.note || g.on.approval ? await readReview(g.mba) : null
+    // ?part=warning (the banner) skips the notes and approvals; ?part=review (the dialog) skips the folder read.
+    const part = new URL(request.url).searchParams.get("part")
+    const review = part !== "warning" && (g.on.note || g.on.approval) ? await readReview(g.mba) : null
     let warning: string | null = null
-    if (g.on.warning) {
+    if (g.on.warning && part !== "review") {
       try {
         warning = await bookingWarning(g.mba)
       } catch (err) {

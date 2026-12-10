@@ -28,6 +28,7 @@ import {
 import { readPlanVersionChanges } from "@/lib/data/readPlanVersionChanges"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { storedPlanFileTarget } from "@/lib/docs/servePlanFile"
+import { isUniqueViolation } from "@/lib/db/pgError"
 import { isFeatureOn } from "@/lib/features/server"
 import { GraphReadError } from "@/lib/m365/links/graph"
 
@@ -112,13 +113,21 @@ export async function savePublishNote(mba: string, versionNumber: number, raw: u
   if (!m) return fail(404, "Campaign not found.")
   if (!(await isPublished(m.id, versionNumber))) return fail(400, `v${versionNumber} hasn't been published.`)
   const note = cleanNote(raw)
-  await getDb().transaction(async (tx) => {
+  try {
+    await getDb().transaction(async (tx) => {
     await tx
       .update(planPublishNotes)
       .set({ archivedAt: sql`now()`, archivedBy: by })
       .where(and(eq(planPublishNotes.mbaNumber, m.mba), eq(planPublishNotes.versionNumber, versionNumber), isNull(planPublishNotes.archivedAt)))
     await tx.insert(planPublishNotes).values({ mbaNumber: m.mba, versionNumber, note, avaDrafted: avaDrafted && note !== "", writtenBy: by })
-  })
+    })
+  } catch (err) {
+    // Two saves at once: the unique active-note index stops the second.
+    if (isUniqueViolation(err, "plan_publish_notes_active_uq")) {
+      return fail(409, "Someone else just saved this note. Reopen Review to see it.")
+    }
+    throw err
+  }
   return { ok: true as const, note }
 }
 
@@ -169,13 +178,16 @@ export async function uploadApproval(input: {
   const m = await masterOf(input.mba)
   if (!m) return fail(404, "Campaign not found.")
   if (!(await isPublished(m.id, input.versionNumber))) return fail(400, `v${input.versionNumber} hasn't been published. Approve a version the client has seen.`)
+  let uploaded = ""
   try {
     const folder = await openCampaignFolder(m.mba)
     if (!folder.ok) return folder
     const f07 = numberedFolder(folder.children, 7)
     if (!f07) return fail(409, "This campaign's folder has no 07. MBA & PO. Use Add missing folders first.")
-    const saved = await folder.writer.uploadNewFile(folder.siteId, f07.id, approvalFileName(m.mba, input.versionNumber, input.approvedOn, input.name), input.bytes)
+    // adoptSameSize: a retry after a failed row write reuses the file already in 07.
+    const saved = await folder.writer.uploadNewFile(folder.siteId, f07.id, approvalFileName(m.mba, input.versionNumber, input.approvedOn, input.name), input.bytes, { adoptSameSize: true })
     if (!saved.id || !saved.webUrl.startsWith("https://")) throw new GraphReadError(502, "Microsoft didn't say where the file went. Check 07. MBA & PO.")
+    uploaded = `${saved.name} (${saved.id})`
     await getDb().insert(campaignApprovals).values({
       mbaNumber: m.mba,
       versionNumber: input.versionNumber,
@@ -189,7 +201,7 @@ export async function uploadApproval(input: {
     return { ok: true, fileName: saved.name, webUrl: saved.webUrl }
   } catch (err) {
     if (!(err instanceof GraphReadError)) console.error("[approval upload] failed", err)
-    await log(m.mba, input.by, "approval_uploaded", "failure", err instanceof Error ? err.message : String(err))
+    await log(m.mba, input.by, "approval_uploaded", "failure", `${err instanceof Error ? err.message : String(err)}${uploaded ? `; file already in 07: ${uploaded}` : ""}`)
     return err instanceof GraphReadError ? graphFail(err, "") : fail(502, "Could not save the approval. Try again.")
   }
 }
@@ -227,6 +239,10 @@ export async function bookingWarning(mba: string): Promise<string | null> {
  */
 export async function filePublishedDocuments(input: { mba: string; versionId: number; actor: string }): Promise<void> {
   if (!(await isFeatureOn("campaign_publish_files_to_teams"))) return
+  // The stored MBA (its case matches the Blob folder plans/<mba>/), not what the browser sent.
+  const m = await masterOf(input.mba)
+  if (!m) return
+  const mba = m.mba
   const [v] = await getDb()
     .select({ mediaPlanFile: mediaPlanVersions.mediaPlanFile, mbaPdfFile: mediaPlanVersions.mbaPdfFile, publishedAt: mediaPlanVersions.publishedAt })
     .from(mediaPlanVersions)
@@ -235,13 +251,13 @@ export async function filePublishedDocuments(input: { mba: string; versionId: nu
   if (!v?.publishedAt) return
   const done: string[] = []
   try {
-    const folder = await openCampaignFolder(input.mba)
+    const folder = await openCampaignFolder(mba)
     if (!folder.ok) return // not linked to Teams: nothing to file, nothing to log
     for (const [file, n] of [
       [v.mediaPlanFile, 6],
       [v.mbaPdfFile, 7],
     ] as const) {
-      const stored = storedPlanFileTarget(file, input.mba)
+      const stored = storedPlanFileTarget(file, mba)
       const target = numberedFolder(folder.children, n)
       if (!stored || !target) continue
       const blob = await getPrivateBlob(stored.target)
@@ -250,9 +266,9 @@ export async function filePublishedDocuments(input: { mba: string; versionId: nu
       const saved = await folder.writer.uploadNewFile(folder.siteId, target.id, stored.filename, bytes, { adoptSameSize: true })
       done.push(`${target.name}/${saved.name}`)
     }
-    await log(input.mba, input.actor, "publish_files_filed", "success", done.join("; ") || "no stored files to file")
+    await log(mba, input.actor, "publish_files_filed", "success", done.join("; ") || "no stored files to file")
   } catch (err) {
     console.warn("[publish files] filing to Teams failed", err)
-    await log(input.mba, input.actor, "publish_files_filed", "failure", `${err instanceof Error ? err.message : String(err)}; filed: ${done.join("; ")}`)
+    await log(mba, input.actor, "publish_files_filed", "failure", `${err instanceof Error ? err.message : String(err)}; filed: ${done.join("; ")}`)
   }
 }

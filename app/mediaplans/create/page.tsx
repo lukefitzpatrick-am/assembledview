@@ -4342,9 +4342,7 @@ function CreateMediaPlan() {
         description:
           modeResolved.uiMode === "increment_unpublished"
             ? `Cut v${modeResolved.versionNumber} (unpublished) — approval scope changed`
-            : modeResolved.uiMode === "overwrite"
-              ? `Saved v${modeResolved.versionNumber} as a private draft. Clients can't see it until you press Publish on the plan page.`
-              : `Saved as version ${modeResolved.versionNumber}`,
+            : `Saved as version ${modeResolved.versionNumber}`,
       })
       return "ok"
     } catch (err: any) {

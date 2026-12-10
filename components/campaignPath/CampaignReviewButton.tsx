@@ -25,8 +25,8 @@ type Review = { published: Published[]; approvals: Approval[]; warning: string |
 
 const base = (mba: string) => `/api/mediaplans/mba/${encodeURIComponent(mba)}/review`
 
-async function readReview(mba: string): Promise<Review | { error: string }> {
-  const res = await fetch(base(mba)).catch(() => null)
+async function readReview(mba: string, part: "warning" | "review"): Promise<Review | { error: string }> {
+  const res = await fetch(`${base(mba)}?part=${part}`).catch(() => null)
   const body = res ? ((await res.json().catch(() => ({}))) as Partial<Review> & { error?: string }) : {}
   if (!res?.ok) return { error: body.error || "Could not load the review step." }
   return { published: body.published ?? [], approvals: body.approvals ?? [], warning: body.warning ?? null }
@@ -39,7 +39,7 @@ export function CampaignBookingWarning({ mbaNumber }: { mbaNumber: string }) {
   useEffect(() => {
     if (!on) return
     let live = true
-    void readReview(mbaNumber).then((r) => {
+    void readReview(mbaNumber, "warning").then((r) => {
       if (live && "published" in r) setWarning(r.warning)
     })
     return () => {
@@ -72,7 +72,7 @@ export function CampaignReviewButton({ mbaNumber }: { mbaNumber: string }) {
 
   const load = async () => {
     setReview(null)
-    const r = await readReview(mbaNumber)
+    const r = await readReview(mbaNumber, "review")
     if ("error" in r) return setMessage(r.error)
     setReview(r)
     const newest = r.published[0]
