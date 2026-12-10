@@ -66,6 +66,7 @@ export function CampaignShellPage({ mba }: { mba: string }) {
   const [dateMsg, setDateMsg] = useState<string | null>(null)
   const [cancelAsk, setCancelAsk] = useState(false)
   const [cancelMsg, setCancelMsg] = useState<string | null>(null)
+  const [cancelling, setCancelling] = useState(false)
   const autoRan = useRef(false)
   const filing = useRef(false)
 
@@ -177,12 +178,14 @@ export function CampaignShellPage({ mba }: { mba: string }) {
   const offerCancel = !cancelled && clientFeatureOn("campaign_path_strip") && Boolean(shell.end) && melbourneParts(new Date()).ymd > String(shell.end).slice(0, 10)
   const cancelShell = async () => {
     setCancelMsg(null)
+    setCancelling(true)
     const res = await fetch(`/api/mediaplans/mba/${encodeURIComponent(shell.mba)}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: "cancelled" }),
     }).catch(() => null)
     const b = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : {}
+    setCancelling(false)
     if (!res?.ok) return setCancelMsg(b.error || "Could not cancel. Try again.")
     setCancelAsk(false)
     await loadShell()
@@ -200,7 +203,7 @@ export function CampaignShellPage({ mba }: { mba: string }) {
                 cancelAsk ? (
                   <>
                     <span className="text-sm text-muted-foreground">Cancel this campaign? It ended with no plan.</span>
-                    <Button variant="outline" onClick={() => void cancelShell()}>Yes, cancel it</Button>
+                    <Button variant="outline" disabled={cancelling} onClick={() => void cancelShell()}>Yes, cancel it</Button>
                     <Button variant="ghost" onClick={() => setCancelAsk(false)}>Keep it</Button>
                   </>
                 ) : (
@@ -214,8 +217,8 @@ export function CampaignShellPage({ mba }: { mba: string }) {
           )
         }
       />
-      {/* Remounts when the Teams link changes, so Set up reads again. */}
-      <CampaignPathStrip key={link === undefined ? "loading" : (link?.status ?? (link ? "ready" : "none"))} mbaNumber={shell.mba} />
+      {/* Remounts when the Teams link or the status changes, so the steps read again. */}
+      <CampaignPathStrip key={`${link === undefined ? "loading" : (link?.status ?? (link ? "ready" : "none"))}-${shell.status}`} mbaNumber={shell.mba} />
       {cancelMsg ? <p className="text-sm text-destructive" role="alert">{cancelMsg}</p> : null}
       {briefFailed ? <p className="text-sm text-destructive">These brief files did not upload: {briefFailed}. Add them in Teams once it is set up.</p> : null}
       {warn ? <p className="text-sm text-tone-attention-fg">{warn}</p> : null}

@@ -13,7 +13,9 @@
  * - Peer reviewed is an optional tick on the latest version: no step waits on
  *   it and nothing warns without it (Q304).
  * - Report: the PCA is due 4 to 6 weeks after the end date (Q324). Close is
- *   offered once the end date has passed.
+ *   offered once the campaign has ended (approved or booked past its end date,
+ *   or a legacy Completed status), never on a campaign that never ran: that
+ *   one is cancelled instead (Q297).
  */
 import type { CampaignStepMark } from "@/db/schema/campaignStepMarks"
 import { addDaysISO } from "@/lib/dates/civil"
@@ -85,7 +87,6 @@ export function campaignPath(f: PathFacts): CampaignPath {
   const response = mark("response_presented")
   const peer = f.latestVersion == null ? null : mark("peer_reviewed", f.latestVersion)
   const closedMark = mark("closed")
-  const ended = end != null && f.today > end
 
   const done = [
     Boolean(brief),
@@ -107,7 +108,7 @@ export function campaignPath(f: PathFacts): CampaignPath {
     teamsDetail,
     response ? `Presented: ${who(response)}` : null,
     f.latestVersion != null ? `Plan v${f.latestVersion}` : "No plan yet",
-    [phase === "approved" || phase === "booked" ? (phase === "approved" ? "Approved" : "Booked") : done[4] ? "Approved" : null, peer ? `Peer reviewed v${peer.versionNumber}: ${who(peer)}` : null]
+    [done[4] ? (String(f.status ?? "").trim().toLowerCase() === "booked" ? "Booked" : "Approved") : null, peer ? `Peer reviewed v${peer.versionNumber}: ${who(peer)}` : null]
       .filter(Boolean)
       .join(" · ") || null,
     phase === "live" && end ? `Live to ${day(end)}` : phase === "completed" && end ? `Ended ${day(end)}` : done[4] && start ? `Starts ${day(start)}` : null,
@@ -125,7 +126,7 @@ export function campaignPath(f: PathFacts): CampaignPath {
         [],
         f.latestVersion != null ? [toggle("peer_reviewed", Boolean(peer), `Peer reviewed v${f.latestVersion}`, "Untick peer review", f.latestVersion)] : [],
         [],
-        closedMark ? [toggle("closed", true, "", "Reopen")] : ended ? [toggle("closed", false, "Close campaign", "")] : [],
+        closedMark ? [toggle("closed", true, "", "Reopen")] : done[5] ? [toggle("closed", false, "Close campaign", "")] : [],
       ]
 
   const steps = PATH_STEPS.map((s, i): PathStep => {
@@ -144,7 +145,7 @@ export function markRefusal(path: CampaignPath, action: { mark: CampaignStepMark
   if (path.cancelled) return "This campaign is cancelled."
   const offered = path.steps.flatMap((s) => s.actions).some((a) => a.mark === action.mark && a.on === action.on)
   if (!offered) {
-    if (action.mark === "closed" && action.on) return "Close the campaign after its end date."
+    if (action.mark === "closed" && action.on) return "Close the campaign once it has ended. A campaign that never ran is cancelled instead."
     return "That tick isn't offered on this campaign now. Reload the page."
   }
   if (action.mark === "peer_reviewed" && action.versionNumber !== latestVersion) return "A newer plan version exists. Reload the page."

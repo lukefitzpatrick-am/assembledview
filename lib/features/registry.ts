@@ -679,7 +679,7 @@ export const FEATURE_DEFINITIONS = [
     requiresMarker: "0151_campaign_step_marks",
     label: "Campaign path: the seven-step strip",
     description:
-      "Campaign path phase C (Luke decided Q290-334, 10 Dec 2026). On: the campaign page and the plan edit page show Brief, Set up, Plan, Build, Review, Live, Report beside the status, with the step the campaign is on. Staff tick Brief confirmed, Response presented, Peer reviewed (optional, per version, no warning) and Close campaign (after the end date; Report shows the PCA due 4 to 6 weeks after the end). Untick archives the tick. The strip never changes the status. Campaigns made before Create campaign show steps 1 to 3 as Before AV. Needs migration 0151. Off: no strip and GET/POST /api/mediaplans/mba/<mba>/path are 404.",
+      "Campaign path phase C (Luke decided Q290-334, 10 Dec 2026). On: the campaign page and the plan edit page show Brief, Set up, Plan, Build, Review, Live, Report beside the status, with the step the campaign is on. Staff tick Brief confirmed, Response presented, Peer reviewed (optional, per version, no warning) and Close campaign (once it has ended; Report shows the PCA due 4 to 6 weeks after the end; a campaign that never ran is cancelled instead). Untick archives the tick. The strip never changes the status. Campaigns made before Create campaign show steps 1 to 3 as Before AV. Needs migration 0151. Off: no strip and GET/POST /api/mediaplans/mba/<mba>/path are 404.",
     area: "platform",
     defaultOn: false,
     clientVisible: true,

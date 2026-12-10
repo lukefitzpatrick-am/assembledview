@@ -71,7 +71,7 @@ test("approved, ended: Report is now with the PCA window 4 to 6 weeks on; Close 
 test("Close is refused before the end date", () => {
   const p = campaignPath({ ...base, status: "approved", latestVersion: 4, today: "2027-03-31" })
   assert.equal(p.steps[6].actions.length, 0)
-  assert.equal(markRefusal(p, { mark: "closed", on: true }, 4), "Close the campaign after its end date.")
+  assert.equal(markRefusal(p, { mark: "closed", on: true }, 4), "Close the campaign once it has ended. A campaign that never ran is cancelled instead.")
 })
 
 test("closed: no step is now, Reopen offered", () => {
@@ -91,4 +91,17 @@ test("cancelled: no now, no ticks, any tick refused", () => {
 
 test("Teams skipped counts as set up", () => {
   assert.equal(campaignPath({ ...base, teamsSkipped: true }).steps[1].state, "done")
+})
+
+test("a Planned campaign with no plan past its end date is not offered Close (it is cancelled instead)", () => {
+  const p = campaignPath({ ...base, today: "2027-04-02" })
+  assert.equal(p.steps[6].actions.length, 0)
+  assert.match(markRefusal(p, { mark: "closed", on: true }, null) ?? "", /cancelled instead/)
+})
+
+test("a legacy Completed campaign with no end date can be closed; booked reads Booked", () => {
+  const p = campaignPath({ ...base, status: "completed", end: null, latestVersion: 2 })
+  assert.equal(p.steps[6].actions[0].label, "Close campaign")
+  const b = campaignPath({ ...base, status: "booked", latestVersion: 2, today: "2027-02-10" })
+  assert.equal(b.steps[4].detail, "Booked")
 })

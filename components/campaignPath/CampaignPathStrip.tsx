@@ -22,7 +22,7 @@ const STATE_TEXT: Record<PathStepState, string> = {
   done: "Done",
   now: "Now",
   todo: "To do",
-  not_ticked: "Not ticked",
+  not_ticked: "Not done",
   before_av: "Before AV",
 }
 
@@ -30,6 +30,7 @@ export function CampaignPathStrip({ mbaNumber }: { mbaNumber: string }) {
   const on = clientFeatureOn("campaign_path_strip")
   const [path, setPath] = useState<PathView | null>(null)
   const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState("")
   const url = `/api/mediaplans/mba/${encodeURIComponent(mbaNumber)}/path`
 
   const load = useCallback(async () => {
@@ -51,7 +52,10 @@ export function CampaignPathStrip({ mbaNumber }: { mbaNumber: string }) {
         body: JSON.stringify({ mark: a.mark, on: a.on, versionNumber: a.versionNumber }),
       })
       const body = (await res.json().catch(() => ({}))) as { path?: PathView; error?: string }
-      if (res.ok && body.path) setPath(body.path)
+      if (res.ok && body.path) {
+        setPath(body.path)
+        setSaid(`Saved: ${a.label}`)
+      }
       else {
         toast({ variant: "destructive", title: "Not saved", description: body.error || "Could not save. Try again." })
         void load()
@@ -67,8 +71,7 @@ export function CampaignPathStrip({ mbaNumber }: { mbaNumber: string }) {
   const actions = path.steps.flatMap((s) => s.actions)
   return (
     <section aria-label="Campaign path" className="w-full space-y-2">
-      {path.cancelled ? <p className="text-sm text-muted-foreground">Cancelled: the steps stop here.</p> : null}
-      {path.closed ? <p className="text-sm text-muted-foreground">Closed: every step is done.</p> : null}
+      {path.cancelled ? <p className="text-sm text-muted-foreground">Cancelled: the steps stop here.</p> : path.closed ? <p className="text-sm text-muted-foreground">Closed.</p> : null}
       <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         {path.steps.map((s, i) => (
           <li
@@ -94,12 +97,16 @@ export function CampaignPathStrip({ mbaNumber }: { mbaNumber: string }) {
       {actions.length > 0 ? (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Campaign path ticks">
           {actions.map((a) => (
-            <Button key={`${a.mark}-${a.on}`} type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={busy} onClick={() => void press(a)}>
+            <Button
+              key={`${a.mark}-${a.on}`}
+              aria-label={`${a.label} (${path.steps.find((s) => s.actions.includes(a))?.label ?? ""} step)`}
+              type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={busy} onClick={() => void press(a)}>
               {a.label}
             </Button>
           ))}
         </div>
       ) : null}
+      <p className="sr-only" role="status" aria-live="polite">{said}</p>
     </section>
   )
 }

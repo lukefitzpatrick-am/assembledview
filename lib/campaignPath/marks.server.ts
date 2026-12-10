@@ -71,20 +71,22 @@ export type MarkOutcome = { ok: true; path: PathView } | { ok: false; status: nu
 /**
  * Ticks or unticks one step. The campaign row is locked so two presses are
  * judged one after the other; the strip's rules are checked again on fresh
- * facts. Untick archives the active row (kept). A tick already there is a no-op.
+ * facts. Untick archives the active row (kept). A tick already as asked is a
+ * no-op that answers ok.
  */
 export async function setStepMark(mbaInput: string, input: MarkInput, actor: string, today: string): Promise<MarkOutcome> {
   try {
     return await getDb().transaction(async (tx) => {
-      const [locked] = await tx
-        .select({ id: mediaPlanMasters.id })
-        .from(mediaPlanMasters)
-        .where(sql`lower(${mediaPlanMasters.mbaNumber}) = lower(${mbaInput.trim()})`)
-        .limit(1)
-        .for("update")
-      if (!locked) return { ok: false, status: 404, error: "Campaign not found." }
-      const loaded = await loadFacts(tx, mbaInput, today)
-      if (!loaded) return { ok: false, status: 404, error: "Campaign not found." }
+      const first = await loadFacts(tx, mbaInput, today)
+      if (!first) return { ok: false, status: 404, error: "Campaign not found." }
+      // Lock the campaign judged above (exact spelling), so two presses are judged one after the other.
+      await tx.select({ id: mediaPlanMasters.id }).from(mediaPlanMasters).where(eq(mediaPlanMasters.mbaNumber, first.mba)).limit(1).for("no key update")
+      const loaded = (await loadFacts(tx, first.mba, today))!
+      const view = (facts: PathFacts): PathView => ({ mba: loaded.mba, latestVersion: facts.latestVersion, ...campaignPath(facts) })
+      // Already as asked (a second tab, a double press): nothing to save.
+      const wanted = input.mark === "peer_reviewed" ? (input.versionNumber ?? null) : null
+      const present = loaded.facts.marks.some((m) => m.step === input.mark && (wanted == null || m.versionNumber === wanted))
+      if (present === input.on) return { ok: true, path: view(loaded.facts) }
       const refusal = markRefusal(campaignPath(loaded.facts), input, loaded.facts.latestVersion)
       if (refusal) return { ok: false, status: 409, error: refusal }
       const versionNumber = input.mark === "peer_reviewed" ? (input.versionNumber ?? null) : null
@@ -103,11 +105,10 @@ export async function setStepMark(mbaInput: string, input: MarkInput, actor: str
             ),
           )
       }
-      const after = await loadFacts(tx, loaded.mba, today)
-      return { ok: true, path: { mba: loaded.mba, latestVersion: after!.facts.latestVersion, ...campaignPath(after!.facts) } }
+      return { ok: true, path: view((await loadFacts(tx, loaded.mba, today))!.facts) }
     })
   } catch (err) {
-    // Two tabs ticking the same step at once: the first one won, so this one is done too.
+    // Belt and braces: the lock makes this rare; the first tick won, so this one is done too.
     if (isUniqueViolation(err)) {
       const path = await getCampaignPath(mbaInput, today)
       if (path) return { ok: true, path }
