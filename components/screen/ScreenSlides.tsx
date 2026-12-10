@@ -1,0 +1,293 @@
+/**
+ * Wall screen slides, drawn on a 1920x1080 stage (wall screen discovery).
+ * Brand 05b: ink, white and sand grounds in turn, Jakarta 800 headings with
+ * one Instrument Serif phrase, lime outcome, sky insight, forest action.
+ * D1: counts and names only, never a dollar amount.
+ */
+import Image from "next/image"
+import type { ReactNode } from "react"
+
+import { parseDateOnlyString } from "@/lib/dates/civil"
+import { formatPercent } from "@/lib/format/money"
+import type { ScreenSnapshot } from "@/lib/screen/types"
+import { cn } from "@/lib/utils"
+
+export type ScreenGround = "ink" | "white" | "sand"
+
+export type ScreenSlide = { key: string; ground: ScreenGround; source: string; body: ReactNode }
+
+const fmt = new Intl.NumberFormat("en-AU")
+const n = (v: number) => fmt.format(v)
+
+function plural(count: number, one: string, many: string) {
+  return count === 1 ? one : many
+}
+
+function Serif({ children }: { children: ReactNode }) {
+  return <em className="font-serif font-normal italic">{children}</em>
+}
+
+function Title({ children, className }: { children: ReactNode; className?: string }) {
+  return <h2 className={cn("m-0 max-w-[1400px] text-[84px] font-extrabold leading-[1.02] tracking-[-1px]", className)}>{children}</h2>
+}
+
+function Pill({ children, ground }: { children: ReactNode; ground: ScreenGround }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-pill px-[30px] py-3 text-[30px] font-bold",
+        ground === "ink" ? "bg-am-panel text-am-white" : ground === "sand" ? "bg-am-white text-am-ink" : "bg-am-sand text-am-ink",
+      )}
+    >
+      {children}
+    </span>
+  )
+}
+
+function Bars({ rows, tone }: { rows: { label: string; value: number }[]; tone: string }) {
+  const max = Math.max(1, ...rows.map((r) => r.value))
+  return (
+    <div className="grid gap-[22px]">
+      {rows.map((r) => (
+        <div key={r.label} className="grid grid-cols-[360px_1fr_90px] items-center gap-6 text-[32px] font-bold">
+          <span>{r.label}</span>
+          <div className={cn("h-11 rounded-pill", tone)} style={{ width: `${(r.value / max) * 100}%` }} />
+          <span className="text-right">{n(r.value)}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const DAY = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short" })
+const LONG_DAY = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long" })
+
+/** A Melbourne `YYYY-MM-DD` as "11 Dec" (local-midnight Date, no zone shift). */
+function formatDay(iso: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? DAY.format(parseDateOnlyString(iso)) : ""
+}
+
+function formatLongDay(iso: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? LONG_DAY.format(parseDateOnlyString(iso)) : ""
+}
+
+export function buildScreenSlides(s: ScreenSnapshot): ScreenSlide[] {
+  const slides: ScreenSlide[] = []
+
+  slides.push({
+    key: "opener",
+    ground: "ink",
+    source: "Published plans in AssembledView",
+    body: (
+      <>
+        <div className="text-[30px] font-bold text-am-muted-on-black">{formatLongDay(s.asOfDate)}</div>
+        <Title className="mt-5 text-[96px]">
+          This is what we&apos;re <Serif>building</Serif> right now.
+        </Title>
+        <div className="mt-[90px] grid grid-cols-3 gap-10">
+          {[
+            { v: s.live.campaigns, l: plural(s.live.campaigns, "campaign live today", "campaigns live today"), lime: true },
+            { v: s.upcoming.campaigns, l: "starting in the next 30 days", lime: false },
+            { v: s.live.clients, l: plural(s.live.clients, "client in market", "clients in market"), lime: false },
+          ].map((t) => (
+            <div key={t.l} className="rounded-[28px] bg-am-panel px-12 py-11">
+              <div className={cn("text-[150px] font-extrabold leading-[0.9] tracking-[-4px]", t.lime ? "text-am-lime" : "text-am-white")}>
+                {n(t.v)}
+              </div>
+              <div className="mt-5 text-[32px] text-am-muted-on-black">{t.l}</div>
+            </div>
+          ))}
+        </div>
+        <div className="absolute right-[120px] top-24 flex items-end gap-4" aria-hidden>
+          <span className="block h-[90px] w-[70px] rounded-t-pill bg-am-sky" />
+          <span className="block h-[130px] w-[70px] rounded-t-pill bg-am-forest" />
+          <span className="block h-[170px] w-[70px] rounded-t-pill bg-am-lime" />
+        </div>
+      </>
+    ),
+  })
+
+  if (s.live.campaigns > 0) {
+    slides.push({
+      key: "live",
+      ground: "white",
+      source: "Published plans and line items",
+      body: (
+        <>
+          <Title>
+            {n(s.live.campaigns)} {plural(s.live.campaigns, "campaign is", "campaigns are")} live <Serif>today</Serif>.
+          </Title>
+          <div className="mt-[70px] grid grid-cols-[1fr_1.25fr] items-start gap-[100px]">
+            <div>
+              <div className="text-[300px] font-extrabold leading-[0.85] tracking-[-8px] text-am-forest">{n(s.live.campaigns)}</div>
+              <div className="mt-[30px] text-[32px] text-am-muted">
+                across {n(s.live.clients)} {plural(s.live.clients, "client", "clients")}
+              </div>
+              <div className="mt-10 flex max-h-[260px] flex-wrap gap-[14px] overflow-hidden">
+                {s.live.clientNames.slice(0, 10).map((c) => (
+                  <Pill key={c} ground="white">
+                    {c}
+                  </Pill>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="mb-[26px] text-[26px] font-bold text-am-muted">Live campaigns by channel</div>
+              <Bars rows={s.live.byFamily.slice(0, 7).map((f) => ({ label: f.label, value: f.campaigns }))} tone="bg-am-forest" />
+            </div>
+          </div>
+        </>
+      ),
+    })
+  }
+
+  if (s.upcoming.campaigns > 0) {
+    const more = s.upcoming.campaigns - s.upcoming.next.length
+    const dots = ["bg-am-sky", "bg-am-forest", "bg-am-forest", "bg-am-lime"]
+    slides.push({
+      key: "upcoming",
+      ground: "sand",
+      source: "Published plans, next 30 days",
+      body: (
+        <>
+          <Title>
+            {n(s.upcoming.campaigns)} {plural(s.upcoming.campaigns, "campaign goes", "campaigns go")} live in the <Serif>next 30 days</Serif>.
+          </Title>
+          <div className="relative mt-[120px] h-2 rounded-pill bg-am-context" />
+          <div className="-mt-[30px] grid grid-cols-4 gap-9">
+            {s.upcoming.next.map((u, i) => (
+              <div key={`${u.client}-${u.startDate}-${i}`}>
+                <div className={cn("h-[52px] w-[52px] rounded-full border-8 border-am-sand", dots[i] ?? "bg-am-forest")} />
+                <div className="mt-[30px] rounded-[28px] bg-am-white px-10 py-9">
+                  <div className="text-[30px] font-extrabold text-am-forest">{formatDay(u.startDate)}</div>
+                  <div className="mt-[14px] line-clamp-2 text-[38px] font-extrabold leading-[1.1]">{u.client}</div>
+                  <div className="mt-2 line-clamp-2 text-[28px] text-am-muted">{u.campaign}</div>
+                  <div className="mt-[22px] line-clamp-2 text-[24px] font-bold">{u.families.join(" · ")}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          {more > 0 ? <div className="mt-11 text-[28px] text-am-muted">Plus {n(more)} more in the next 30 days.</div> : null}
+        </>
+      ),
+    })
+  }
+
+  if (s.publishers.count > 0) {
+    const names = s.publishers.names
+    const half = Math.ceil(names.length / 2)
+    const rows = [names.slice(0, half), names.slice(half)].filter((r) => r.length > 0)
+    slides.push({
+      key: "publishers",
+      ground: "ink",
+      source: "Live line items by publisher",
+      body: (
+        <>
+          <Title>
+            We&apos;re live with <Serif>{n(s.publishers.count)} {plural(s.publishers.count, "publisher", "publishers")}</Serif> today.
+          </Title>
+          <div className="mt-[22px] max-w-[1100px] text-[30px] text-am-muted-on-black">From national TV to programmatic screens on the street.</div>
+          <div className="-mx-[120px] mt-[120px] grid gap-10 overflow-hidden">
+            {rows.map((r, i) => (
+              <div
+                key={i}
+                className={cn(
+                  "flex w-max gap-[22px] motion-safe:animate-[screen-marquee_40s_linear_infinite]",
+                  i === 1 && "motion-safe:[animation-direction:reverse] motion-safe:[animation-duration:48s]",
+                )}
+              >
+                {[...r, ...r].map((p, j) => (
+                  <span key={`${p}-${j}`} className="whitespace-nowrap rounded-pill bg-am-panel px-12 py-[22px] text-[46px] font-bold text-am-white">
+                    {p}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+    })
+  }
+
+  const p = s.pacing
+  if (p && p.live > 0) {
+    const onTrackPct = formatPercent((p.onTrack / p.live) * 100, { decimals: 0 })
+    const parts = [
+      { v: p.onTrack, l: plural(p.onTrack, "campaign on track", "campaigns on track"), tone: "bg-am-forest" },
+      { v: p.ahead, l: "ahead of plan", tone: "bg-am-sky" },
+      { v: p.behind + p.overPacing, l: "behind or over-pacing, with eyes on them", tone: "bg-am-amber" },
+    ]
+    slides.push({
+      key: "pacing",
+      ground: "sand",
+      source: `Pacing portfolio, ${formatDay(p.asOfDate)}`,
+      body: (
+        <>
+          <Title>
+            {onTrackPct} of live campaigns are <Serif>on track</Serif>.
+          </Title>
+          <div className="mt-[22px] text-[30px] text-am-muted">Checked against plan every morning at 8am.</div>
+          <div className="mt-[90px] flex h-[120px] overflow-hidden rounded-pill bg-am-context">
+            {parts.map((x) => (
+              <div key={x.l} className={x.tone} style={{ width: `${(x.v / p.live) * 100}%` }} />
+            ))}
+          </div>
+          <div className="mt-[60px] grid grid-cols-3 gap-10">
+            {parts.map((x) => (
+              <div key={x.l} className="flex items-center gap-7 rounded-[28px] bg-am-white px-11 py-10">
+                <span className={cn("h-9 w-9 shrink-0 rounded-full", x.tone)} />
+                <div>
+                  <div className="text-[90px] font-extrabold leading-none">{n(x.v)}</div>
+                  <div className="text-[28px] text-am-muted">{x.l}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+    })
+  }
+
+  return slides
+}
+
+export function ScreenFooter({
+  ground,
+  source,
+  index,
+  total,
+  updated,
+}: {
+  ground: ScreenGround
+  source: string
+  index: number
+  total: number
+  updated: string
+}) {
+  const dark = ground === "ink"
+  return (
+    <div className={cn("absolute bottom-11 left-[120px] right-[120px] flex items-center gap-7 text-[22px]", dark ? "text-am-muted-on-black" : "text-am-muted")}>
+      <div className="flex gap-2" aria-hidden>
+        {Array.from({ length: total }, (_, i) => (
+          <i
+            key={i}
+            className={cn(
+              "block h-2 w-11 rounded-pill",
+              i === index ? (dark ? "bg-am-lime" : "bg-am-forest") : dark ? "bg-am-context-black" : "bg-am-context",
+            )}
+          />
+        ))}
+      </div>
+      <span className="text-[20px]">{source}</span>
+      <span>{updated}</span>
+      <Image
+        src={dark ? "/brand/logo-inverted-white.png" : "/brand/logo-full-colour.png"}
+        alt="Assembled Media"
+        width={240}
+        height={40}
+        className="ml-auto h-10 w-auto"
+        priority
+      />
+    </div>
+  )
+}

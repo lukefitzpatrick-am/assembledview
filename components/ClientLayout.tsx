@@ -49,7 +49,7 @@ export function ClientLayout({
   viewAsEnabled?: boolean
 }) {
   const pathname = usePathname()
-  const isHomePage = pathname === "/" || pathname === "/privacy" || pathname === "/data-deletion"
+  const isHomePage = pathname === "/" || pathname === "/privacy" || pathname === "/data-deletion" || (pathname ?? "").startsWith("/screen/")
   const isAuthPage = pathname?.startsWith("/auth")
   const isShellVisible = !isHomePage && !isAuthPage
   const p = pathname ?? ""

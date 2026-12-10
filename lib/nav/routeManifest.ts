@@ -79,6 +79,10 @@ export const ROUTE_MANIFEST_EXCLUSIONS: ReadonlyArray<{
     reason: "API route handlers — not user-facing UI (out of scope for this manifest)",
   },
   {
+    path: "/screen/**",
+    reason: "Office wall screen opened by a signed device link on a kiosk, no sign-in and no navigation (wall screen D6)",
+  },
+  {
     path: "/privacy",
     reason: "Public legal page, reachable signed out, not in navigation",
   },
@@ -471,6 +475,17 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     inSidebar: true,
     roles: ["admin"],
     searchTerms: "reports campaign monthly download generate mba commentary",
+    group: "admin",
+  },
+  {
+    path: "/admin/screen-links",
+    label: "Wall screen links",
+    title: "Wall screen links",
+    icon: "Link2",
+    inPalette: true,
+    inSidebar: false,
+    roles: ["admin"],
+    searchTerms: "wall screen tv office kiosk display link signage board",
     group: "admin",
   },
   {
