@@ -71,7 +71,9 @@ function renderTable(rows: DigestCampaignRow[]): string {
 }
 
 function renderRelabelSection(payload: PacingDigestPayload): string {
-  const relabels = payload.relabels ?? { day: payload.asOfDate, events: [], drift: [] }
+  // The ops digest always carries relabels; a follower's digest (Q320) leaves the section out.
+  if (!payload.relabels) return ""
+  const relabels = payload.relabels
   const events = relabels.events ?? []
   const drift = relabels.drift ?? []
   const eventRows =

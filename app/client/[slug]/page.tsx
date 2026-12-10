@@ -11,6 +11,8 @@ import { ViewAsStartButton } from '@/components/view-as/ViewAsDialog'
 import { loadClientIdentity } from '@/lib/clients/identity.server'
 import { M365OpenLinks } from '@/components/m365/M365OpenLinks'
 import { linksForClient } from '@/lib/m365/links/store.server'
+import { isFeatureOn } from '@/lib/features/server'
+import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -57,7 +59,7 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
   const hasClientId = Number.isFinite(slugClientId) && slugClientId > 0
   const clientCode =
     typeof clientRecord?.mbaidentifier === 'string' ? clientRecord.mbaidentifier.trim().toLowerCase() : ''
-  const [webStatus, identity, m365] = await Promise.all([
+  const [webStatus, identity, m365, wipOn] = await Promise.all([
     hasClientId ? loadWebReportStatusForClientId(slugClientId) : null,
     // UX1 item 8: a failed read hides the Identity section, never the hub.
     hasClientId
@@ -73,6 +75,8 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
           return null
         })
       : null,
+    // Q322: the client WIP view link.
+    isFeatureOn('client_wip_view'),
   ])
   const m365Client = m365?.find((l) => l.recordType === 'client') ?? null
 
@@ -100,6 +104,11 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
         <>
           <ViewAsStartButton slug={slug} clientName={clientData.clientName} />
           <M365OpenLinks link={m365Client} />
+          {wipOn ? (
+            <Link className="text-sm underline underline-offset-4" href={`/client/${encodeURIComponent(slug)}/wip`}>
+              WIP view
+            </Link>
+          ) : null}
         </>
       }
       identityRows={identity}

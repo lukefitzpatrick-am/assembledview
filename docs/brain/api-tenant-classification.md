@@ -481,6 +481,8 @@ Existing `/api/admin/*` handlers in this recount: **36** methods across **31** f
 | GET | `/api/mediaplans/mba/[mba_number]/review` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/review/route.ts` |
 | POST | `/api/mediaplans/mba/[mba_number]/review` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/review/route.ts` |
 | POST | `/api/mediaplans/mba/[mba_number]/review/approval` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/review/approval/route.ts` |
+| GET | `/api/mediaplans/mba/[mba_number]/live` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/live/route.ts` |
+| POST | `/api/mediaplans/mba/[mba_number]/live` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/live/route.ts` |
 | GET | `/api/mediaplans/mba/[mba_number]/material-instructions` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/material-instructions/route.ts` |
 | POST | `/api/mediaplans/mba/[mba_number]/material-instructions` | admin-only | requireRole | `app/api/mediaplans/mba/[mba_number]/material-instructions/route.ts` |
 | PATCH | `/api/mediaplans/mba/[mba_number]/status` | tenant-scoped | checkClientMbaAccess | `app/api/mediaplans/mba/[mba_number]/status/route.ts` |

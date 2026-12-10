@@ -667,6 +667,14 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     roles: ["admin"],
     group: "dashboard",
   },
+  {
+    path: "/client/[slug]/wip",
+    label: "WIP view",
+    title: "Client WIP",
+    inPalette: false,
+    roles: ["admin"],
+    group: "dashboard",
+  },
 
   // ── Pacing channels ────────────────────────────────────────────────
   {

@@ -3,6 +3,9 @@ import { NextResponse } from "next/server"
 import { assertCronSecret } from "@/lib/auth/assertCronSecret"
 import { getOpsEmailRecipients, sendHtmlEmail } from "@/lib/email/sendHtmlEmail"
 import { buildPacingDigest } from "@/lib/ops/digest/buildPacingDigest"
+import { followerDigestSubject, followerDigests } from "@/lib/ops/digest/followers"
+import { listAllFollows } from "@/lib/campaignFollows/store.server"
+import { isFeatureOn } from "@/lib/features/server"
 import { runCloseUntouchedRelabelTasks } from "@/lib/pacing/relabel/autoClose"
 import {
   buildPacingDigestEmailHtml,
@@ -14,6 +17,29 @@ export const dynamic = "force-dynamic"
 export const maxDuration = 300
 export const runtime = "nodejs"
 export const preferredRegion = ["syd1"]
+
+/**
+ * Q320 (switch pacing_digest_to_followers): after the ops email, one email per
+ * follower listing only the campaigns they follow. A failed send is logged and
+ * the rest still go; it never fails the cron (the ops email has gone).
+ */
+async function sendFollowerDigests(payload: Awaited<ReturnType<typeof buildPacingDigest>>) {
+  if (!(await isFeatureOn("pacing_digest_to_followers"))) return null
+  const follows = await listAllFollows()
+  if (!follows) return { sent: 0, failed: 0 }
+  let sent = 0
+  let failed = 0
+  for (const d of followerDigests(payload, follows)) {
+    try {
+      await sendHtmlEmail({ to: d.email, subject: followerDigestSubject(d.payload), html: buildPacingDigestEmailHtml(d.payload) })
+      sent += 1
+    } catch (err) {
+      failed += 1
+      console.error("[pacing-digest] follower email failed", err)
+    }
+  }
+  return { sent, failed }
+}
 
 /** B34: one-line summary of the data checks for the job log (null when the switch is off). */
 function dataChecksLog(payload: Awaited<ReturnType<typeof buildPacingDigest>>) {
@@ -77,6 +103,11 @@ export async function GET(request: Request) {
       }),
     )
 
+    const followers = await sendFollowerDigests(payload).catch((err: unknown) => {
+      console.error("[pacing-digest] follower digests failed", err)
+      return { sent: 0, failed: -1 }
+    })
+
     logJob(
       JSON.stringify({
         event: "pacing_digest",
@@ -87,6 +118,7 @@ export async function GET(request: Request) {
         closedRelabelTasks,
         relabelEvents: payload.relabels?.events.length ?? 0,
         dataChecks: dataChecksLog(payload),
+        ...(followers ? { followers } : {}),
       }),
     )
 
@@ -94,6 +126,7 @@ export async function GET(request: Request) {
       status: "ok",
       subject,
       recipients: to,
+      ...(followers ? { followers } : {}),
       counts: payload.counts,
       closedRelabelTasks,
       relabelEvents: payload.relabels?.events.length ?? 0,

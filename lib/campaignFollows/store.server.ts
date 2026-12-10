@@ -99,6 +99,17 @@ export async function listCampaignFollowers(mbaNumber: string, database: Reader 
   }
 }
 
+/** Every follow (email and MBA), for the follower digest (Q320). null before 0138. */
+export async function listAllFollows(): Promise<{ email: string; mbaNumber: string }[] | null> {
+  if (!(await isMarkerApplied(FOLLOWS_MARKER))) return null
+  try {
+    return await getDb().select({ email: campaignFollows.email, mbaNumber: campaignFollows.mbaNumber }).from(campaignFollows)
+  } catch (err) {
+    if (isMissingRelation(err)) return null
+    throw err
+  }
+}
+
 export type SetFollowResult = { status: "ok"; mba: string } | { status: "not_found" } | { status: "missing_table" }
 
 /** Follow (on) or unfollow a campaign. Both are idempotent. Unfollow deletes the row. */
