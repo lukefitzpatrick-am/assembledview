@@ -11,6 +11,7 @@ import { sql } from "drizzle-orm"
 import type { Db } from "@/db"
 import { PUBLISHED_VERSION_JOIN_SQL } from "@/lib/mediaplan/publishedVersionGuard"
 import { UPCOMING_WINDOW_DAYS, type ScreenCampaignRow } from "@/lib/screen/buildSnapshot"
+import type { OptimisationDayRow } from "@/lib/screen/optimisations"
 import type { ScreenPacing } from "@/lib/screen/types"
 import { rowsOf } from "@/lib/xero/dbRows"
 
@@ -81,7 +82,7 @@ export async function readLivePublishers(db: Exec, today: string): Promise<strin
 }
 
 /** Postgres 42P01 (undefined table), on the error or the driver error Drizzle wraps. */
-function isMissingTable(err: unknown): boolean {
+export function isMissingTable(err: unknown): boolean {
   const e = err as { code?: unknown; cause?: { code?: unknown } } | null
   return e?.code === "42P01" || e?.cause?.code === "42P01"
 }
@@ -116,6 +117,31 @@ export async function readScreenPacing(db: Exec, today: string): Promise<ScreenP
       behind: n("behind"),
       overPacing: n("over_pacing"),
     }
+  } catch (err) {
+    if (isMissingTable(err)) return null
+    throw err
+  }
+}
+
+/**
+ * Optimisation day rows for the last 30 days (D4, 0136). Null before 0136 is
+ * applied, so the screen runs on 0135 alone.
+ */
+export async function readOptimisationDays(db: Exec, today: string): Promise<OptimisationDayRow[] | null> {
+  try {
+    return rowsOf<{ day: string; platform: OptimisationDayRow["platform"]; account_id: string; account_name: string; human_changes: number }>(
+      await db.execute(sql`
+        SELECT to_char(day, 'YYYY-MM-DD') AS day, platform, account_id, account_name, human_changes
+        FROM public.screen_optimisation_days
+        WHERE day BETWEEN (${today}::date - 30) AND ${today}::date
+      `),
+    ).map((r) => ({
+      day: r.day,
+      platform: r.platform,
+      accountId: r.account_id,
+      accountName: r.account_name,
+      humanChanges: Number(r.human_changes),
+    }))
   } catch (err) {
     if (isMissingTable(err)) return null
     throw err

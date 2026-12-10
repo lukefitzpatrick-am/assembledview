@@ -11,21 +11,39 @@ function rss(items: string): string {
   return `<?xml version="1.0"?><rss version="2.0"><channel><title>Feed</title>${items}</channel></rss>`
 }
 
-function item(over: { title?: string; link?: string; date?: string } = {}): string {
-  return `<item><title>${over.title ?? "Agency wins account"}</title><link>${over.link ?? "https://www.bandt.com.au/agency-wins/"}</link><pubDate>${over.date ?? "Thu, 10 Dec 2026 20:00:00 +0000"}</pubDate><description>Body text never shown</description></item>`
+function item(over: { title?: string; link?: string; date?: string; description?: string } = {}): string {
+  return `<item><title>${over.title ?? "Agency wins account"}</title><link>${over.link ?? "https://www.bandt.com.au/agency-wins/"}</link><pubDate>${over.date ?? "Thu, 10 Dec 2026 20:00:00 +0000"}</pubDate><description>${over.description ?? "A standfirst."}</description><content:encoded>Article body never shown</content:encoded></item>`
 }
 
 function news(source: string, title: string, hoursAgo: number): ScreenNewsItem {
-  return { source, title, link: "", publishedAt: new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString() }
+  return { source, title, summary: "", link: "", publishedAt: new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString() }
 }
 
 describe("parseNewsFeed", () => {
-  it("reads title, link and date from RSS, and no article text", () => {
+  it("reads title, standfirst, link and date from RSS, and never the article body", () => {
     const out = parseNewsFeed(rss(item()), BANDT)
     expect(out).toEqual([
-      { source: "B&T", title: "Agency wins account", link: "https://www.bandt.com.au/agency-wins/", publishedAt: "2026-12-10T20:00:00.000Z" },
+      {
+        source: "B&T",
+        title: "Agency wins account",
+        summary: "A standfirst.",
+        link: "https://www.bandt.com.au/agency-wins/",
+        publishedAt: "2026-12-10T20:00:00.000Z",
+      },
     ])
-    expect(JSON.stringify(out)).not.toContain("Body text")
+    expect(JSON.stringify(out)).not.toContain("Article body")
+  })
+
+  it("cleans the standfirst: tags, WordPress tails, dollar sentences, about two sentences", () => {
+    const description =
+      "<![CDATA[<p>Nine has a new boss. Revenue hit $40m this year. She starts in March. Then a long third sentence that runs on and on well past the point where a wall screen could show it, so it is cut off here and never reaches the screen at all, not even a bit of it [&#8230;]</p><p>The post Nine names a boss appeared first on B&amp;T.</p>]]>"
+    const [story] = parseNewsFeed(rss(item({ description })), BANDT)
+    expect(story!.summary).toBe("Nine has a new boss. She starts in March.")
+  })
+
+  it("leaves the summary empty when the description only repeats the title", () => {
+    const [story] = parseNewsFeed(rss(item({ description: "Agency wins account" })), BANDT)
+    expect(story!.summary).toBe("")
   })
 
   it("unwraps CDATA and decodes entities, with plain dashes and quotes", () => {
@@ -53,29 +71,21 @@ describe("parseNewsFeed", () => {
   it("reads Atom entries", () => {
     const atom = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><title type="html">Atom story</title><link rel="alternate" href="https://www.bandt.com.au/atom/"/><updated>2026-12-10T21:00:00Z</updated></entry></feed>`
     expect(parseNewsFeed(atom, BANDT)).toEqual([
-      { source: "B&T", title: "Atom story", link: "https://www.bandt.com.au/atom/", publishedAt: "2026-12-10T21:00:00.000Z" },
+      { source: "B&T", title: "Atom story", summary: "", link: "https://www.bandt.com.au/atom/", publishedAt: "2026-12-10T21:00:00.000Z" },
     ])
   })
 })
 
 describe("pickNews", () => {
-  it("keeps the last 48 hours, newest first, at most five", () => {
+  const ORDER = ["B&T", "Mi3", "AdNews", "Mumbrella"]
+
+  it("takes each publisher's newest story from the last 72 hours, in feed-list order", () => {
     const out = pickNews(
-      [news("B&T", "a", 1), news("Mi3", "b", 2), news("AdNews", "c", 3), news("Mumbrella", "d", 4), news("B&T", "e", 5), news("Mi3", "f", 6), news("B&T", "old", 49)],
+      [news("Mumbrella", "m", 1), news("B&T", "b-old", 5), news("B&T", "b-new", 2), news("Mi3", "stale", 73), news("AdNews", "a", 3)],
       NOW,
+      ORDER,
     )
-    expect(out.map((i) => i.title)).toEqual(["a", "b", "c", "d", "e"])
-  })
-
-  it("takes one per source in turn so one title can't fill the slide", () => {
-    const bandt = [1, 2, 3, 4, 5, 6].map((h) => news("B&T", `b${h}`, h))
-    const out = pickNews([...bandt, news("Mi3", "m1", 20)], NOW)
-    expect(out.map((i) => i.title)).toEqual(["b1", "b2", "b3", "b4", "m1"])
-  })
-
-  it("shows a story two titles both carry once", () => {
-    const out = pickNews([news("B&T", "Big News!", 1), news("Mi3", "big news", 2)], NOW)
-    expect(out).toHaveLength(1)
+    expect(out.map((i) => `${i.source}:${i.title}`)).toEqual(["B&T:b-new", "AdNews:a", "Mumbrella:m"])
   })
 })
 
@@ -89,15 +99,15 @@ describe("chooseNews", () => {
   })
 
   it("uses fresh headlines when there are any", () => {
-    const out = chooseNews({ stored, now: NOW, fetched: [news("Mi3", "fresh", 1)] })
+    const out = chooseNews({ stored, now: NOW, fetched: [news("Mi3", "fresh", 1)], sourceOrder: ["Mi3"] })
     expect(out).toEqual({ fetchedAt: NOW.toISOString(), items: [news("Mi3", "fresh", 1)] })
   })
 
   it("keeps the stored copy when no fetch ran or every feed failed, for up to a day", () => {
-    expect(chooseNews({ stored, now: NOW, fetched: null })).toBe(stored)
-    expect(chooseNews({ stored, now: NOW, fetched: [] })).toBe(stored)
+    expect(chooseNews({ stored, now: NOW, fetched: null, sourceOrder: [] })).toBe(stored)
+    expect(chooseNews({ stored, now: NOW, fetched: [], sourceOrder: [] })).toBe(stored)
     const old = { ...stored, fetchedAt: new Date(NOW.getTime() - NEWS_KEEP_MS).toISOString() }
-    expect(chooseNews({ stored: old, now: NOW, fetched: null })).toBeNull()
+    expect(chooseNews({ stored: old, now: NOW, fetched: null, sourceOrder: [] })).toBeNull()
   })
 })
 

@@ -206,7 +206,60 @@ function ScreenLinksPage() {
           ))}
         </ul>
       ) : null}
+      <OptimisationsImport />
     </PageShell>
+  )
+}
+
+/**
+ * Imports a wall screen optimisations file (D4): daily counts of changes made
+ * by people in Google Ads and Meta, pulled through the Claude connectors until
+ * Ava reads the change logs itself.
+ */
+function OptimisationsImport() {
+  const { toast } = useToast()
+  const [busy, setBusy] = useState(false)
+
+  async function upload(file: File) {
+    setBusy(true)
+    try {
+      const res = await fetch("/api/admin/screen-optimisations/import", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: await file.text(),
+      })
+      const body = (await res.json().catch(() => null)) as { written?: number; days?: number; message?: string; error?: string } | null
+      if (!res.ok) {
+        toast({ title: "Import failed", description: body?.message || body?.error || "Try again.", variant: "destructive" })
+        return
+      }
+      toast({
+        title: "Optimisations imported",
+        description: `${body?.written ?? 0} rows over ${body?.days ?? 0} days. The screen picks them up at its next build, within 15 minutes.`,
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="mt-8 space-y-3 rounded-card bg-am-sand p-4">
+      <h2 className="text-base font-extrabold">Optimisations import.</h2>
+      <p className="text-sm text-muted-foreground">
+        Load a wall screen optimisations file: changes made by people in Google Ads and Meta, per day and ad account. A day already
+        imported for an account is replaced.
+      </p>
+      <Input
+        type="file"
+        accept="application/json,.json"
+        disabled={busy}
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ""
+          if (file) void upload(file)
+        }}
+      />
+    </section>
   )
 }
 

@@ -31,9 +31,11 @@ export type ScreenPacing = {
 }
 
 export type ScreenNewsItem = {
-  /** B&T, Mi3, AdNews or Mumbrella (D5). */
+  /** B&T, Mi3, AdNews or Mumbrella (D5, as changed by Luke 10 Dec: each one's lead story with its summary). */
   source: string
   title: string
+  /** The publisher's own standfirst from the feed, cut to about two sentences; "" when none. */
+  summary: string
   /** https link on the source's own site, or "". */
   link: string
   /** ISO instant. */
@@ -44,6 +46,21 @@ export type ScreenNews = {
   /** ISO instant the feeds were read. */
   fetchedAt: string
   items: ScreenNewsItem[]
+}
+
+export type ScreenOptimisationPlatform = "google_ads" | "meta"
+
+export type ScreenOptimisations = {
+  /** Last day counted (Melbourne date); the 7 days end here. */
+  throughDate: string
+  last7Days: number
+  /** The 7 days before; null when nothing was imported for them. */
+  prior7Days: number | null
+  byPlatform: { platform: ScreenOptimisationPlatform; label: string; changes: number }[]
+  /** Busiest ad accounts in the last 7 days, most changes first. */
+  topAccounts: { name: string; changes: number }[]
+  /** Ad accounts with at least one change in the last 7 days. */
+  accounts: number
 }
 
 export type ScreenSnapshot = {
@@ -73,6 +90,8 @@ export type ScreenSnapshot = {
   pacing: ScreenPacing | null
   /** Industry headlines (D5). Absent on snapshots built before news shipped; null when no feed answered. */
   news?: ScreenNews | null
+  /** Changes made by people in Google Ads and Meta (D4). Absent before 0136 shipped; null with nothing recent imported. */
+  optimisations?: ScreenOptimisations | null
 }
 
 /** Keys that would mean money reached the snapshot (D1). */

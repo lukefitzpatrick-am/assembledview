@@ -50,7 +50,7 @@ function Bars({ rows, tone }: { rows: { label: string; value: number }[]; tone: 
     <div className="grid gap-[22px]">
       {rows.map((r) => (
         <div key={r.label} className="grid grid-cols-[360px_1fr_90px] items-center gap-6 text-[32px] font-bold">
-          <span>{r.label}</span>
+          <span className="truncate">{r.label}</span>
           <div className={cn("h-11 rounded-pill", tone)} style={{ width: `${(r.value / max) * 100}%` }} />
           <span className="text-right">{n(r.value)}</span>
         </div>
@@ -77,7 +77,7 @@ function newsAge(publishedAt: string, builtAt: string): string {
   if (!Number.isFinite(hours)) return ""
   if (hours < 1) return "Just now"
   if (hours < 24) return `${hours} ${plural(hours, "hour", "hours")} ago`
-  return "Yesterday"
+  return hours < 48 ? "Yesterday" : `${Math.floor(hours / 24)} days ago`
 }
 
 export function buildScreenSlides(s: ScreenSnapshot): ScreenSlide[] {
@@ -257,27 +257,74 @@ export function buildScreenSlides(s: ScreenSnapshot): ScreenSlide[] {
     })
   }
 
-  const news = s.news?.items ?? []
-  if (news.length > 0) {
-    const sources = [...new Set(news.map((i) => i.source))]
+  // D4: changes made by people in Google Ads and Meta, last 7 days.
+  const o = s.optimisations
+  if (o && o.last7Days > 0) {
+    const change = o.prior7Days && o.prior7Days > 0 ? ((o.last7Days - o.prior7Days) / o.prior7Days) * 100 : null
     slides.push({
-      key: "news",
-      ground: "white",
-      source: `Headlines from ${sources.join(", ")}`,
+      key: "optimisations",
+      ground: "ink",
+      source: `Google Ads and Meta change history, 7 days to ${formatDay(o.throughDate)}`,
+      body: (
+        <>
+          <Title>
+            {n(o.last7Days)} {plural(o.last7Days, "optimisation", "optimisations")} made by <Serif>our people</Serif> this week.
+          </Title>
+          <div className="mt-[80px] grid grid-cols-[1fr_1.1fr] items-start gap-[90px]">
+            <div className="rounded-[28px] bg-am-panel px-12 py-11">
+              <div className="text-[220px] font-extrabold leading-[0.85] tracking-[-6px] text-am-lime">{n(o.last7Days)}</div>
+              <div className="mt-6 text-[32px] text-am-muted-on-black">
+                across {n(o.accounts)} ad {plural(o.accounts, "account", "accounts")}
+                {change == null
+                  ? ""
+                  : Math.abs(change) < 0.5
+                    ? ", level with the week before"
+                    : `, ${change > 0 ? "up" : "down"} ${formatPercent(Math.abs(change), { decimals: 0 })} on the week before`}
+              </div>
+              <div className="mt-10 flex flex-wrap gap-[14px]">
+                {o.byPlatform.map((p) => (
+                  <Pill key={p.platform} ground="ink">
+                    {p.label} {n(p.changes)}
+                  </Pill>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="mb-[26px] text-[26px] font-bold text-am-muted-on-black">Busiest accounts</div>
+              <Bars rows={o.topAccounts.map((a) => ({ label: a.name, value: a.changes }))} tone="bg-am-forest-light" />
+            </div>
+          </div>
+        </>
+      ),
+    })
+  }
+
+  // Each publisher's lead story with its own standfirst, two to a slide (D5).
+  const news = s.news?.items ?? []
+  for (let i = 0; i < news.length; i += 2) {
+    const pair = news.slice(i, i + 2)
+    slides.push({
+      key: `news-${i}`,
+      ground: i % 4 === 0 ? "white" : "sand",
+      source: `Lead stories from ${pair.map((p) => p.source).join(" and ")}`,
       body: (
         <>
           <Title>
             What the industry is <Serif>talking about</Serif>.
           </Title>
-          <div className="mt-[70px] grid gap-6">
-            {news.map((item) => (
-              <div key={`${item.source}-${item.publishedAt}-${item.title}`} className="flex items-center gap-10 rounded-[28px] bg-am-sand px-12 py-8">
-                <span className="w-[230px] shrink-0">
-                  <span className="inline-flex items-center gap-3 rounded-pill bg-am-sky px-7 py-3 text-[26px] font-bold text-am-ink">{item.source}</span>
-                </span>
-                <span className="line-clamp-2 text-[42px] font-bold leading-[1.15]">{item.title}</span>
-                <span className="ml-auto shrink-0 text-[26px] text-am-muted">{newsAge(item.publishedAt, s.builtAt)}</span>
-              </div>
+          <div className={cn("mt-[70px] grid gap-10", pair.length === 2 ? "grid-cols-2" : "grid-cols-1")}>
+            {pair.map((item) => (
+              <article
+                key={`${item.source}-${item.publishedAt}`}
+                className={cn("rounded-[28px] px-14 py-12", i % 4 === 0 ? "bg-am-sand" : "bg-am-white")}
+              >
+                <div className="flex items-center gap-5">
+                  <span className="rounded-pill bg-am-sky px-7 py-3 text-[28px] font-bold text-am-ink">{item.source}</span>
+                  <span className="text-[26px] text-am-muted">{newsAge(item.publishedAt, s.builtAt)}</span>
+                </div>
+                <h3 className="mt-8 line-clamp-3 text-[52px] font-extrabold leading-[1.08]">{item.title}</h3>
+                {item.summary ? <p className="mt-7 line-clamp-5 text-[32px] leading-[1.4] text-am-body">{item.summary}</p> : null}
+              </article>
             ))}
           </div>
         </>

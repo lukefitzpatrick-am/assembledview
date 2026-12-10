@@ -8,12 +8,14 @@ import { and, desc, eq, isNull, lt, sql } from "drizzle-orm"
 
 import { getDb, schema, type Db } from "@/db"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { SCREEN_NEWS_FEEDS } from "@/lib/config/endpoints"
 import { buildScreenSnapshot } from "@/lib/screen/buildSnapshot"
 import { chooseNews, newsIsDue } from "@/lib/screen/news"
 import { fetchScreenNews } from "@/lib/screen/newsFetch.server"
 import { screenLinkState, type ScreenLinkRow } from "@/lib/screen/linkState"
 import { screenLinkToken, verifyScreenLinkToken } from "@/lib/screen/linkToken"
-import { readLivePublishers, readScreenCampaigns, readScreenPacing } from "@/lib/screen/sources.server"
+import { summariseOptimisations, type OptimisationDayRow } from "@/lib/screen/optimisations"
+import { readLivePublishers, readOptimisationDays, readScreenCampaigns, readScreenPacing } from "@/lib/screen/sources.server"
 import { assertNoMoney, type ScreenSnapshot } from "@/lib/screen/types"
 
 export { screenLinkState, type ScreenLinkRow }
@@ -29,14 +31,16 @@ export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Da
   const today = getMelbourneTodayISO(now)
   // News is read about hourly; the stored copy rides along in between (D5).
   const stored = (await latestSnapshot(db))?.news ?? null
-  const [campaigns, livePublishers, pacing, fetched] = await Promise.all([
+  const [campaigns, livePublishers, pacing, fetched, optimisationDays] = await Promise.all([
     readScreenCampaigns(db, today),
     readLivePublishers(db, today),
     readScreenPacing(db, today),
     newsIsDue(stored, now) ? fetchScreenNews() : Promise.resolve(null),
+    readOptimisationDays(db, today),
   ])
-  const news = chooseNews({ stored, now, fetched })
-  const snapshot = buildScreenSnapshot({ today, builtAt: now.toISOString(), campaigns, livePublishers, pacing, news })
+  const news = chooseNews({ stored, now, fetched, sourceOrder: SCREEN_NEWS_FEEDS.map((f) => f.source) })
+  const optimisations = optimisationDays ? summariseOptimisations(optimisationDays, today) : null
+  const snapshot = buildScreenSnapshot({ today, builtAt: now.toISOString(), campaigns, livePublishers, pacing, news, optimisations })
   const durationMs = Date.now() - started
   const [row] = await db
     .insert(schema.screenSnapshots)
@@ -54,6 +58,7 @@ export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Da
     publishers: snapshot.publishers.count,
     pacing: snapshot.pacing != null,
     news: snapshot.news?.items.length ?? 0,
+    optimisations: snapshot.optimisations?.last7Days ?? null,
   }
 }
 
@@ -121,4 +126,38 @@ export async function resolveScreenLink(token: string, db: Db = getDb(), now: Da
       .catch((err: unknown) => console.warn("[screen] last_seen_at not written", err))
   }
   return link
+}
+
+/**
+ * Writes imported optimisation days (D4, 0136). A day, platform and account
+ * already stored is replaced. One statement, so a file lands whole or not at all.
+ */
+export async function importOptimisationDays(rows: readonly OptimisationDayRow[], importedBy: string, db: Db = getDb()): Promise<number> {
+  const now = new Date().toISOString()
+  const written = await db
+    .insert(schema.screenOptimisationDays)
+    .values(
+      rows.map((r) => ({
+        day: r.day,
+        platform: r.platform,
+        accountId: r.accountId,
+        accountName: r.accountName,
+        humanChanges: r.humanChanges,
+        source: "connector_import",
+        importedAt: now,
+        importedBy,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [schema.screenOptimisationDays.day, schema.screenOptimisationDays.platform, schema.screenOptimisationDays.accountId],
+      set: {
+        accountName: sql`excluded.account_name`,
+        humanChanges: sql`excluded.human_changes`,
+        source: sql`excluded.source`,
+        importedAt: sql`excluded.imported_at`,
+        importedBy: sql`excluded.imported_by`,
+      },
+    })
+    .returning({ day: schema.screenOptimisationDays.day })
+  return written.length
 }

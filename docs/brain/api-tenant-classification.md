@@ -73,7 +73,7 @@ Daytime decision — **do not move tonight**. Candidates for a single `/api/admi
 
 **Do not move:** `/api/mediaplans/mba/*`, creative MBA routes, pacing campaign tabs, `/api/dashboard/[slug]*`, billing-overrides, mba-line-approvals — tenant-scoped with `checkClientMbaAccess`.
 
-Existing `/api/admin/*` handlers in this recount: **39** methods across **33** files.
+Existing `/api/admin/*` handlers in this recount: **40** methods across **34** files.
 
 ### Admin-only class with mechanism none (this recount): **8**
 
@@ -134,6 +134,7 @@ Existing `/api/admin/*` handlers in this recount: **39** methods across **33** f
 | GET | `/api/admin/screen-links` | admin-only | requireRole | `app/api/admin/screen-links/route.ts` |
 | POST | `/api/admin/screen-links` | admin-only | requireRole | `app/api/admin/screen-links/route.ts` |
 | POST | `/api/admin/screen-links/[id]/revoke` | admin-only | requireRole | `app/api/admin/screen-links/[id]/revoke/route.ts` |
+| POST | `/api/admin/screen-optimisations/import` | admin-only | requireRole | `app/api/admin/screen-optimisations/import/route.ts` |
 | GET | `/api/admin/unmapped-delivery` | admin-only | requireRole | `app/api/admin/unmapped-delivery/route.ts` |
 | GET | `/api/admin/unmapped-placements` | admin-only | requireRole | `app/api/admin/unmapped-placements/route.ts` |
 | GET | `/api/admin/users` | admin-only | requireRole | `app/api/admin/users/route.ts` |

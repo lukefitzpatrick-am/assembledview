@@ -40,7 +40,7 @@ Rule of direction: **L5 never talks to L2.** A page calls an API route or a serv
 | 14 | [Admin & M365](#14-admin--m365) | `/admin/*` | `components/admin/`, `components/best-practice/` | `lib/m365/`, `lib/ops/` | `/api/admin` | `m365_provisioning_log`, `m365_links` (0143, 0147, 0149), `m365_folder_templates` (0148), `media_container_best_practice` |
 | 15 | [Roz (Site Watch)](#15-roz-site-watch) | (no UI yet; phase 3) | — | `lib/siteWatch/` | `/api/cron/site-watch-*` | `site_watch_sites`, `site_watch_runs`, `site_watch_pages`, `site_watch_changes` (0122) |
 | 16 | [Data quality queue](#16-data-quality-queue) | `/data-quality` | `components/dataQuality/` | `lib/dataQuality/` | `/api/data-quality` | `data_quality_items` |
-| 17 | [Wall screen](#17-wall-screen) | `/screen/[link]` (device link, no sign-in), `/admin/screen-links` | `components/screen/` | `lib/screen/` | `/api/screen`, `/api/admin/screen-links`, `/api/cron/screen-snapshot` | `screen_snapshots`, `screen_links` (0135) |
+| 17 | [Wall screen](#17-wall-screen) | `/screen/[link]` (device link, no sign-in), `/admin/screen-links` | `components/screen/` | `lib/screen/` | `/api/screen`, `/api/admin/screen-links`, `/api/cron/screen-snapshot` | `screen_snapshots`, `screen_links` (0135), `screen_optimisation_days` (0136) |
 
 ---
 
@@ -224,7 +224,7 @@ One queue of data problems, each with the plan, the line, the rule and a fix lin
 
 ## 17. Wall screen
 
-The office TV loop of live and upcoming campaigns, clients, publishers, pacing health, industry headlines and a new business holding slide, behind switch `wall_screen` (needs migration 0135). Client names show; dollar amounts never do (D1, `assertNoMoney`). `GET /api/cron/screen-snapshot` (every 15 minutes, acts 06:00 to 19:59 Melbourne) stores one aggregate in `screen_snapshots`. `/screen/[link]` and `GET /api/screen/[link]/feed` pass middleware with no session: the signed device link (`SigningPurpose` `wall-screen`, row in `screen_links`, revocable) is the authorisation, checked in the page and the route. Links are made and revoked on `/admin/screen-links`.
+The office TV loop of live and upcoming campaigns, clients, publishers, pacing health, optimisations from the Google Ads and Meta change logs, industry lead stories and a new business holding slide, behind switch `wall_screen` (needs migration 0135). Client names show; dollar amounts never do (D1, `assertNoMoney`). `GET /api/cron/screen-snapshot` (every 15 minutes, acts 06:00 to 19:59 Melbourne) stores one aggregate in `screen_snapshots`. `/screen/[link]` and `GET /api/screen/[link]/feed` pass middleware with no session: the signed device link (`SigningPurpose` `wall-screen`, row in `screen_links`, revocable) is the authorisation, checked in the page and the route. Links are made and revoked on `/admin/screen-links`.
 
 → `modules/wall-screen.md`
 

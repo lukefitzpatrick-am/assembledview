@@ -73,9 +73,9 @@ Luke asked for news, optimisations, results and a new business slide next. Phase
 
 | Piece | Plan | State | Confidence |
 |---|---|---|---|
-| News (D5) | Fixed feed list `SCREEN_NEWS_FEEDS`. Read when the stored copy is 55 minutes old, inside the 15 minute build. Last 48 hours, one per source in turn, at most five, headline and source on screen. A headline with a dollar figure is dropped (D1). | Built. Feed URLs not reachable from the build machine; Luke to confirm each answers. | 85% |
+| News (D5, changed by Luke 10 Dec) | Each publisher's lead story with a short summary, two to a slide. Lead = the newest item in its feed (the homepage hero isn't in the feed, and scraping homepages breaks when they change). Summary = the publisher's own standfirst from the feed, about two sentences, never the article body. A headline with a dollar figure is skipped; a summary sentence with one is dropped (D1). | Built. B&T feed confirmed by Luke; the other three to confirm. | 85% |
 | New business (D2) | Holding slide, "New business, coming soon", until the opportunities module ships. | Built. | 95% |
-| Optimisations (D4) | No Google Ads or Meta change log reaches AssembledView or Snowflake today. Needs a Google Ads developer token with MCC access and a Meta system user with read access, then a nightly import into a new table (one row per human change). | Waiting on Luke's access decision. | 70% |
+| Optimisations (D4) | Luke, 10 Dec: use the Google Ads and Meta connectors in Claude for now; an Ava capability replaces them later. Claude pulls the change logs and counts changes made by people per day and ad account (every change, Luke); an admin imports the file on `/admin/screen-links` into `screen_optimisation_days` (0136). The Ava reader later writes the same rows. | Built; Meta pull works, Google connector reconnected. | 85% |
 | Results | See below. | Waiting on Luke. | 75% |
 
 ### Results options

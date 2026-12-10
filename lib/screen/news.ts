@@ -1,15 +1,17 @@
 /**
  * Wall screen industry news (wall screen D5). Pure: parses RSS 2.0 and Atom
- * feeds into headlines and picks the few the TV shows. Headline, source and
- * link only, never article text. D1: a headline with a dollar figure is
- * dropped, because the screen never shows a dollar amount.
+ * feeds and picks each publisher's lead story: the newest item in its feed,
+ * with the publisher's own standfirst from the feed as the summary (Luke,
+ * 10 Dec: one or two stories per slide). Never the article body. D1: a
+ * headline with a dollar figure is skipped for the next story, and a summary
+ * sentence with one is dropped.
  */
 import { hasDollarFigure, type ScreenNews, type ScreenNewsItem } from "@/lib/screen/types"
 
-/** Headlines older than this are not shown. */
-const NEWS_MAX_AGE_MS = 48 * 60 * 60 * 1000
-/** Headlines on the slide. */
-const NEWS_SHOWN = 5
+/** Stories older than this are not shown. */
+const NEWS_MAX_AGE_MS = 72 * 60 * 60 * 1000
+/** The summary is cut at a sentence end before this many characters. */
+const SUMMARY_MAX = 260
 /** News is fetched again once the stored copy is this old. */
 export const NEWS_REFRESH_MS = 55 * 60 * 1000
 /** Stored news older than this is dropped when every feed fails. */
@@ -78,6 +80,36 @@ function safeLink(link: string, feedUrl: string): string {
   }
 }
 
+/**
+ * The feed's description as a short summary: tags stripped, WordPress's
+ * "The post ... appeared first on ..." and "[...]" tails removed, sentences
+ * with a dollar figure dropped (D1), cut at a sentence end.
+ */
+function summaryOf(description: string, title: string): string {
+  const text = description
+    .replace(/The post .* appeared first on .*$/i, "")
+    .replace(/\s*(\[(…|\.\.\.|&hellip;)\]|…|\.\.\.)\s*$/u, "")
+    .replace(/\s+/g, " ")
+    .trim()
+  if (!text || text.toLowerCase() === title.toLowerCase()) return ""
+  const sentences = text.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [text]
+  let out = ""
+  for (const raw of sentences) {
+    const sentence = raw.trim()
+    if (!sentence || hasDollarFigure(sentence)) continue
+    // A trailing fragment the publisher cut off reads badly after whole sentences.
+    if (out && !/[.!?]["')\]]*$/.test(sentence)) break
+    const next = out ? `${out} ${sentence}` : sentence
+    if (next.length > SUMMARY_MAX) break
+    out = next
+  }
+  if (!out) {
+    const first = sentences.map((x) => x.trim()).find((x) => x && !hasDollarFigure(x)) ?? ""
+    out = first.length > SUMMARY_MAX ? `${first.slice(0, SUMMARY_MAX).replace(/\s+\S*$/, "")}...` : first
+  }
+  return out
+}
+
 function isoOrNull(value: string): string | null {
   const t = Date.parse(value)
   return Number.isFinite(t) ? new Date(t).toISOString() : null
@@ -97,41 +129,31 @@ export function parseNewsFeed(xml: string, feed: { source: string; url: string }
     )
     if (!title || title.length > TITLE_MAX || !publishedAt || hasDollarFigure(title)) continue
     const link = safeLink(b.atom ? atomLink(b.body) : tagText(b.body, "link"), feed.url)
-    out.push({ source: feed.source, title, link, publishedAt })
+    const description = b.atom ? tagText(b.body, "summary") : tagText(b.body, "description")
+    out.push({ source: feed.source, title, summary: summaryOf(description, title), link, publishedAt })
   }
   return out
 }
 
 /**
- * The headlines the TV shows: the last 48 hours, newest first, one per source
- * in turn so no single title fills the slide, at most five, and a headline
- * that two titles both carry shows once.
+ * Each publisher's lead story: its newest item from the last 72 hours, in
+ * feed-list order (B&T, Mi3, AdNews, Mumbrella). A publisher with nothing
+ * recent is left out.
  */
-export function pickNews(items: readonly ScreenNewsItem[], now: Date): ScreenNewsItem[] {
+export function pickNews(items: readonly ScreenNewsItem[], now: Date, sourceOrder: readonly string[]): ScreenNewsItem[] {
   const cutoff = now.getTime() - NEWS_MAX_AGE_MS
-  const seen = new Set<string>()
-  const bySource = new Map<string, ScreenNewsItem[]>()
-  const fresh = items
-    .filter((i) => {
-      const t = Date.parse(i.publishedAt)
-      return t >= cutoff && t <= now.getTime() + 60 * 60 * 1000
-    })
-    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-  for (const i of fresh) {
-    const key = i.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
-    if (seen.has(key)) continue
-    seen.add(key)
-    bySource.set(i.source, [...(bySource.get(i.source) ?? []), i])
+  const lead = new Map<string, ScreenNewsItem>()
+  for (const i of items) {
+    const t = Date.parse(i.publishedAt)
+    if (t < cutoff || t > now.getTime() + 60 * 60 * 1000) continue
+    const cur = lead.get(i.source)
+    if (!cur || i.publishedAt > cur.publishedAt) lead.set(i.source, i)
   }
-  const queues = [...bySource.values()]
-  const picked: ScreenNewsItem[] = []
-  while (picked.length < NEWS_SHOWN && queues.some((q) => q.length > 0)) {
-    for (const q of queues) {
-      const next = q.shift()
-      if (next && picked.length < NEWS_SHOWN) picked.push(next)
-    }
+  const rank = (s: string) => {
+    const i = sourceOrder.indexOf(s)
+    return i < 0 ? sourceOrder.length : i
   }
-  return picked.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+  return [...lead.values()].sort((a, b) => rank(a.source) - rank(b.source))
 }
 
 /**
@@ -139,10 +161,15 @@ export function pickNews(items: readonly ScreenNewsItem[], now: Date): ScreenNew
  * stored copy while it is under a day old (not due yet, or every feed failed).
  * `fetched` is null when no fetch ran.
  */
-export function chooseNews(input: { stored: ScreenNews | null; now: Date; fetched: ScreenNewsItem[] | null }): ScreenNews | null {
+export function chooseNews(input: {
+  stored: ScreenNews | null
+  now: Date
+  fetched: ScreenNewsItem[] | null
+  sourceOrder: readonly string[]
+}): ScreenNews | null {
   const { stored, now } = input
   if (input.fetched) {
-    const items = pickNews(input.fetched, now)
+    const items = pickNews(input.fetched, now, input.sourceOrder)
     if (items.length > 0) return { fetchedAt: now.toISOString(), items }
   }
   return stored && now.getTime() - Date.parse(stored.fetchedAt) < NEWS_KEEP_MS ? stored : null
