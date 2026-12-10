@@ -3,7 +3,11 @@ import test from "node:test"
 
 import { parseSkeleton, PLAN_SOURCE, skeletonFileName, skeletonSlides } from "../skeleton"
 
-const sources = ["Krusty Brief.pdf", "BBO Schedule.xlsx", PLAN_SOURCE]
+const sources = new Map([
+  ["Krusty Brief.pdf", "Launch the new patty. Measure store visits."],
+  ["BBO Schedule.xlsx", "Rate $12 CPM, 12 panels, total 1,250.00"],
+  [PLAN_SOURCE, "Budget $90,000"],
+])
 
 test("every section in CAM-08 order; a missing section asks to be written", () => {
   const s = parseSkeleton({ sections: [{ key: "measurement", points: [{ text: "Store visits", source: "Krusty Brief.pdf" }], to_fill: [] }], partners: [] }, sources)
@@ -19,6 +23,15 @@ test("a figure without a known file becomes a To fill check; plain words keep no
   )
   assert.deepEqual(s.sections[0].points, [{ text: "Launch the new patty", source: null }, { text: "Rate $12 CPM", source: "BBO Schedule.xlsx" }])
   assert.deepEqual(s.sections[0].toFill, ["Check: Budget $250,000 (no file found for this figure)"])
+})
+
+test("a figure whose number is not in the cited file becomes a check", () => {
+  const s = parseSkeleton(
+    { sections: [{ key: "ask", points: [{ text: "Rate $15 CPM", source: "BBO Schedule.xlsx" }, { text: "Total $1250", source: "BBO Schedule.xlsx" }], to_fill: [] }], partners: [] },
+    sources,
+  )
+  assert.deepEqual(s.sections[0].points, [{ text: "Total $1250", source: "BBO Schedule.xlsx" }])
+  assert.deepEqual(s.sections[0].toFill, ["Check: Rate $15 CPM (not found in BBO Schedule.xlsx)"])
 })
 
 test("partners need a real file; long text is cut; em dashes go", () => {

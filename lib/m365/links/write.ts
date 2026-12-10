@@ -63,7 +63,7 @@ export type DriveChild = { id: string; name: string; isFolder: boolean; size: nu
 export type DownloadTransport = (url: string) => Promise<{ status: number; bytes: Uint8Array }>
 
 export const fetchDownloadTransport: DownloadTransport = async (url) => {
-  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) })
+  const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(60_000) })
   return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()) }
 }
 

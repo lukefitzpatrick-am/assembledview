@@ -30,6 +30,7 @@ import {
 import { buildSkeletonDeck } from "@/lib/campaignPath/skeletonDeck.server"
 import { fetchClientBrainForAdCopy } from "@/lib/creative/adCopy/fetchClientBrain"
 import { formatAUD } from "@/lib/format/money"
+import { GraphReadError } from "@/lib/m365/links/graph"
 
 type Fail = { ok: false; status: number; error: string }
 const fail = (status: number, error: string): Fail => ({ ok: false, status, error })
@@ -40,6 +41,14 @@ const FILE_MAX_BYTES = 10 * 1024 * 1024
 const FILE_TEXT_CAP = 15_000
 const TOTAL_TEXT_CAP = 120_000
 const READABLE = ["pdf", "docx", "pptx", "xlsx", "csv", "txt", "md", "eml"]
+/** Downloads tried at most (files with no text count too). */
+const MAX_ATTEMPTS = SKELETON_MAX_FILES * 2
+/** Stop reading and call AVA by this point, inside the route's 300 s. */
+const DEADLINE_MS = 270_000
+
+/** File text is data: no tag in it can close or open one of ours. */
+const asData = (s: string) => s.replace(/</g, "&lt;").replace(/>/g, "&gt;")
+const attr = (s: string) => s.replace(/["<>&]/g, " ")
 
 export type SkeletonOutcome = { ok: true; name: string; webUrl: string; read: string[]; notRead: string[] } | Fail
 
@@ -88,6 +97,7 @@ async function planText(mbaInput: string): Promise<{ mba: string; clientName: st
 }
 
 export async function draftResponseSkeleton(mbaInput: string, actor: string, today: string): Promise<SkeletonOutcome> {
+  const started = Date.now()
   const plan = await planText(mbaInput)
   if (!plan) return fail(404, "Campaign not found.")
   const mba = plan.mba
@@ -101,33 +111,51 @@ export async function draftResponseSkeleton(mbaInput: string, actor: string, tod
     const responses = (await filesIn04(folder)).files
 
     // Briefs first, then responses; each file read as text within the caps.
-    const candidates = [...briefs.map((b) => ({ id: b.id, name: b.name, size: b.size, where: "01. Brief" })), ...responses.map((r) => ({ id: r.id, name: r.name, size: r.size, where: r.partner ? `04, ${r.partner}` : "04" }))]
+    // A file's label is its name, with the partner subfolder in front so two "Schedule.xlsx" stay apart.
+    const candidates = [
+      ...briefs.map((b) => ({ id: b.id, name: b.name, label: b.name, size: b.size })),
+      ...responses.map((r) => ({ id: r.id, name: r.name, label: r.partner ? `${r.partner}/${r.name}` : r.name, size: r.size })),
+    ]
     const read: string[] = []
     const notRead: string[] = []
     const blocks: string[] = []
+    const texts = new Map<string, string>()
     let total = 0
+    let attempts = 0
     for (const c of candidates) {
       const ext = c.name.toLowerCase().split(".").pop() ?? ""
-      if (!READABLE.includes(ext)) notRead.push(`${c.name} (AVA can't read .${ext} files)`)
-      else if (c.size > FILE_MAX_BYTES) notRead.push(`${c.name} (over 10 MB)`)
-      else if (read.length >= SKELETON_MAX_FILES || total >= TOTAL_TEXT_CAP) notRead.push(`${c.name} (over the ${SKELETON_MAX_FILES} file limit)`)
+      if (!READABLE.includes(ext)) notRead.push(`${c.label} (AVA can't read .${ext} files)`)
+      else if (c.size > FILE_MAX_BYTES) notRead.push(`${c.label} (over 10 MB)`)
+      else if (read.length >= SKELETON_MAX_FILES || attempts >= MAX_ATTEMPTS) notRead.push(`${c.label} (over the ${SKELETON_MAX_FILES} file limit)`)
+      else if (total >= TOTAL_TEXT_CAP) notRead.push(`${c.label} (text limit reached)`)
+      else if (Date.now() - started > DEADLINE_MS / 2) notRead.push(`${c.label} (time limit reached)`)
       else {
-        const got = await folder.writer.downloadFile(folder.siteId, c.id, FILE_MAX_BYTES)
-        const bytes = Buffer.from(got.bytes)
-        const text = (ext === "eml" ? emlText(bytes.toString("utf8")) : await fileText(c.name, bytes).catch(() => null)) ?? ""
+        attempts++
+        let text = ""
+        try {
+          const got = await folder.writer.downloadFile(folder.siteId, c.id, FILE_MAX_BYTES)
+          const bytes = Buffer.from(got.bytes)
+          text = (ext === "eml" ? emlText(bytes.toString("utf8")) : await fileText(c.name, bytes)) ?? ""
+        } catch {
+          notRead.push(`${c.label} (couldn't download or open it)`)
+          continue
+        }
         if (!text.trim()) {
-          notRead.push(`${c.name} (${noTextNote(c.name)})`)
+          notRead.push(`${c.label} (${noTextNote(c.name)})`)
           continue
         }
         const slice = text.slice(0, Math.min(FILE_TEXT_CAP, TOTAL_TEXT_CAP - total))
         total += slice.length
-        read.push(c.name)
-        blocks.push(`<file name="${c.name.replace(/"/g, "'")}" folder="${c.where}">\n${slice}\n</file>`)
+        read.push(c.label)
+        texts.set(c.label, slice)
+        blocks.push(`<file name="${attr(c.label)}">\n${asData(slice)}\n</file>`)
       }
     }
     if (read.length === 0) return fail(409, "AVA found nothing it can read in 01. Brief or 04. Media Responses. Add the brief or a response first.")
 
-    const brain = plan.clientName ? await fetchClientBrainForAdCopy(plan.clientName).catch(() => null) : null
+    const brain = plan.clientName ? (await fetchClientBrainForAdCopy(plan.clientName).catch(() => null))?.slice(0, 4_000) ?? null : null
+    if (plan.text) texts.set(PLAN_SOURCE, plan.text)
+    if (brain) texts.set(BRAIN_SOURCE, brain)
     const res = await completeClaudeMessage(getAnthropicClient(), "report", {
       system: buildSkeletonPrompt({ clientName: plan.clientName || "the client", campaignName: plan.campaignName, mba, today }),
       tools: [EMIT_SKELETON_TOOL],
@@ -137,22 +165,25 @@ export async function draftResponseSkeleton(mbaInput: string, actor: string, tod
           role: "user",
           content: [
             { type: "text", text: blocks.join("\n\n") },
-            { type: "text", text: `<plan source="${PLAN_SOURCE}">\n${plan.text}\n</plan>` },
-            ...(brain ? [{ type: "text" as const, text: `<client_notes source="${BRAIN_SOURCE}">\n${brain.slice(0, 4_000)}\n</client_notes>` }] : []),
-            { type: "text", text: `Return the skeleton with ${EMIT_SKELETON_TOOL.name}. Sources you may name: ${[...read, PLAN_SOURCE, ...(brain ? [BRAIN_SOURCE] : [])].join("; ")}.` },
+            { type: "text", text: `<plan source="${PLAN_SOURCE}">\n${asData(plan.text ?? "")}\n</plan>` },
+            ...(brain ? [{ type: "text" as const, text: `<client_notes source="${BRAIN_SOURCE}">\n${asData(brain)}\n</client_notes>` }] : []),
+            { type: "text", text: `<sources>\n${asData([...texts.keys()].join("\n"))}\n</sources>` },
+            { type: "text", text: `Return the skeleton with ${EMIT_SKELETON_TOOL.name}. Name each source exactly as listed in <sources>.` },
           ],
         },
       ],
-    })
+    }, { signal: AbortSignal.timeout(Math.max(30_000, DEADLINE_MS - (Date.now() - started))) })
     const use = res.content.find((b) => b.type === "tool_use")
     if (use?.type !== "tool_use") return fail(502, "AVA didn't return a skeleton. Try again.")
-    const skeleton = parseSkeleton(use.input, [...read, PLAN_SOURCE, ...(brain ? [BRAIN_SOURCE] : [])])
+    const skeleton = parseSkeleton(use.input, texts)
     const deck = await buildSkeletonDeck(skeletonSlides(skeleton, { clientName: plan.clientName, campaignName: plan.campaignName, mba, today, read, notRead }))
     const saved = await folder.writer.uploadNewFile(folder.siteId, f05.id, skeletonFileName(mba, today), new Uint8Array(deck))
     await log(mba, actor, "success", `${saved.name}; read ${read.length}, not read ${notRead.length}`)
     return { ok: true, name: saved.name, webUrl: saved.webUrl, read, notRead }
   } catch (err) {
-    const out = graphFail(err, "AVA could not write the skeleton.")
+    // Microsoft's own message helps the person; anything else stays in the server log.
+    if (!(err instanceof GraphReadError)) console.error("[response skeleton] failed", err)
+    const out = err instanceof GraphReadError ? graphFail(err, "") : fail(502, "AVA could not write the skeleton. Try again.")
     await log(mba, actor, "failure", out.error)
     return out
   }

@@ -135,7 +135,7 @@ export function CampaignResponsesButton({ mbaNumber }: { mbaNumber: string }) {
               ) : null}
             </div>
           ) : null}
-          {message ? <p className="text-sm text-muted-foreground" role="status">{message}</p> : null}
+          <p className="text-sm text-muted-foreground" role="status">{message}</p>
         </DialogContent>
       </Dialog>
     </>

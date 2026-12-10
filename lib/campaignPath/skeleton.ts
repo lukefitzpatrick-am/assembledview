@@ -102,13 +102,21 @@ const clean = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").re
 const hasFigure = (s: string) => /\d/.test(s)
 
 /**
- * AVA's output, kept within bounds. A point whose source isn't one of the
- * files read (or the plan or client notes) loses that source; if it carries a
- * figure it becomes a To fill line ("Check: ..."), so no figure reaches the deck
- * without a file behind it.
+ * AVA's output, kept within bounds. `sources` maps each source AVA was given
+ * (file label, the AV plan, client notes) to the text it read. A point whose
+ * source isn't one of them loses that source. A point with a figure becomes a
+ * To fill line ("Check: ...") unless its source is known and every number in
+ * the point appears in that source's text, so no figure reaches the deck
+ * without a file that holds it.
  */
-export function parseSkeleton(raw: unknown, sources: readonly string[]): Skeleton {
-  const known = new Map(sources.map((s) => [s.trim().toLowerCase(), s]))
+export function parseSkeleton(raw: unknown, sources: ReadonlyMap<string, string>): Skeleton {
+  const known = new Map([...sources.keys()].map((s) => [s.trim().toLowerCase(), s]))
+  const digits = (s: string) => s.replace(/(\d),(?=\d{3})/g, "$1")
+  const numbersIn = (s: string) => (digits(s).match(/\d+(?:\.\d+)?/g) ?? []).map((n) => n.replace(/\.0+$/, ""))
+  const holds = (source: string, text: string) => {
+    const body = digits(sources.get(source) ?? "")
+    return numbersIn(text).every((n) => new RegExp(`(^|[^\\d.])${n.replace(".", "\\.")}(?![\\d])`).test(body))
+  }
   const r = (raw && typeof raw === "object" ? raw : {}) as { sections?: unknown; partners?: unknown }
   const sortOut = (rawPoints: unknown, rawGaps: unknown) => {
     const points: SkeletonPoint[] = []
@@ -118,7 +126,8 @@ export function parseSkeleton(raw: unknown, sources: readonly string[]): Skeleto
       const text = clean(o.text)
       if (!text) continue
       const source = known.get(clean(o.source).toLowerCase()) ?? null
-      if (!source && hasFigure(text)) toFill.push(`Check: ${text} (no file found for this figure)`)
+      if (hasFigure(text) && !source) toFill.push(`Check: ${text} (no file found for this figure)`)
+      else if (hasFigure(text) && source && !holds(source, text)) toFill.push(`Check: ${text} (not found in ${source})`)
       else points.push({ text, source })
     }
     return { points: points.slice(0, MAX_POINTS), toFill: toFill.slice(0, MAX_GAPS + MAX_POINTS) }
