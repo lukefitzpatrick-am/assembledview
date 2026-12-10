@@ -32,3 +32,13 @@ test("Teams state per campaign row from one list of links", () => {
   assert.equal(teamsStateOf(byMba, "krusty015"), "none")
   assert.equal(teamsStateOf(byMba, "krusty"), "none")
 })
+
+test("folderInClientSpace: a campaign folder must be in its own client's Team and site", async () => {
+  const { folderInClientSpace } = await import("@/lib/m365/links/personLink")
+  const client = { teamId: "team-a", webUrl: "https://x.sharepoint.com/sites/cli-krusty" }
+  assert.equal(folderInClientSpace({ teamId: "team-a", webUrl: "https://x.sharepoint.com/sites/cli-krusty/Shared%20Documents/Patty" }, client), null)
+  assert.equal(folderInClientSpace({ teamId: null, webUrl: "https://x.sharepoint.com/sites/CLI-KRUSTY/x" }, client), null)
+  assert.match(folderInClientSpace({ teamId: "team-b", webUrl: "https://x.sharepoint.com/sites/cli-krusty/x" }, client) ?? "", /another client's Team/)
+  assert.match(folderInClientSpace({ teamId: "team-a", webUrl: "https://x.sharepoint.com/sites/cli-golf/x" }, client) ?? "", /another client's site/)
+  assert.match(folderInClientSpace({ teamId: "team-a", webUrl: "https://x.sharepoint.com/sites/cli-krusty/x" }, null) ?? "", /Link the client first/)
+})

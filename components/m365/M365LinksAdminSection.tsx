@@ -71,6 +71,7 @@ export function M365LinksAdminSection() {
   }, [load])
 
   async function scan() {
+    unlinkedCache.clear()
     setBusy(true)
     setMessage(null)
     const { ok, data } = await call("/api/admin/m365-links/scan", {})
@@ -84,6 +85,8 @@ export function M365LinksAdminSection() {
   }
 
   async function save(body: Record<string, unknown>, onDone?: () => void) {
+    // Any link or unlink changes which campaigns the picker offers.
+    unlinkedCache.clear()
     setMessage(null)
     const { ok, data } = await call("/api/admin/m365-links", body)
     if (!ok) return setMessage(String(data.error ?? "Could not save."))
@@ -255,9 +258,11 @@ const unlinkedCache = new Map<string, Promise<{ mba: string; name: string }[]>>(
 function unlinkedCampaigns(code: string) {
   let p = unlinkedCache.get(code)
   if (!p) {
-    p = call(`/api/admin/m365-links?unlinkedFor=${encodeURIComponent(code)}`).then((r) =>
-      r.ok ? ((r.data.campaigns as { mba: string; name: string }[]) ?? []) : [],
-    )
+    p = call(`/api/admin/m365-links?unlinkedFor=${encodeURIComponent(code)}`).then((r) => {
+      // A failed read is not kept: the next focus tries again.
+      if (!r.ok) unlinkedCache.delete(code)
+      return r.ok ? ((r.data.campaigns as { mba: string; name: string }[]) ?? []) : []
+    })
     unlinkedCache.set(code, p)
   }
   return p

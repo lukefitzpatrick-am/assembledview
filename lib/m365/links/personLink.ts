@@ -51,3 +51,17 @@ export function parsePersonLink(body: Record<string, unknown>, sharepointHost: s
     },
   }
 }
+
+const sitePath = (url: string | null | undefined) => /^(?:https:\/\/[^/]+)?(\/sites\/[A-Za-z0-9._-]+)(?:\/|$)/.exec(String(url ?? "").trim())?.[1]?.toLowerCase() ?? null
+
+/**
+ * A campaign folder must sit in its own client's Team and site: the client's
+ * active link names both. Null when it does, else the reason in plain words.
+ */
+export function folderInClientSpace(link: Pick<NewLink, "teamId" | "webUrl">, clientLink: { teamId: string | null; webUrl: string } | null | undefined): string | null {
+  if (!clientLink?.teamId) return "This client isn't linked to its Team yet. Link the client first."
+  if (link.teamId && link.teamId !== clientLink.teamId) return "That channel is in another client's Team."
+  const want = sitePath(clientLink.webUrl)
+  if (!want || sitePath(link.webUrl) !== want) return "That folder is on another client's site."
+  return null
+}

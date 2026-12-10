@@ -451,9 +451,10 @@ function MediaPlansPageInner() {
 
   const statusCounts = useMemo(() => campaignStatusCounts(scopedPlans), [scopedPlans])
 
+  // Counted within the status chip, so the number matches the rows the filter shows.
   const notInTeamsCount = useMemo(
-    () => (teamsLinks ? scopedPlans.filter((p) => teamsStateOf(teamsLinks, p.mba_number) !== "ready").length : 0),
-    [scopedPlans, teamsLinks],
+    () => (teamsLinks ? filterCampaignsByStatusChip(scopedPlans, statusChip).filter((p) => teamsStateOf(teamsLinks, p.mba_number) !== "ready").length : 0),
+    [scopedPlans, statusChip, teamsLinks],
   )
 
   const visiblePlans = useMemo(() => {
@@ -850,7 +851,7 @@ function MediaPlansPageInner() {
             aria-pressed={notInTeamsOnly}
             onClick={() => setNotInTeamsOnly((v) => !v)}
           >
-            Not in Teams ({notInTeamsCount})
+            Not set up in Teams ({notInTeamsCount})
           </Button>
         </div>
       ) : null}

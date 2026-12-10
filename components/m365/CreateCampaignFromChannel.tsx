@@ -32,7 +32,7 @@ export function CreateCampaignFromChannel({ f, onDone }: { f: UnmatchedFolder; o
   const [tasks, setTasks] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [made, setMade] = useState<{ mba: string; url: string; warnings: string[] } | null>(null)
+  const [made, setMade] = useState<{ mba: string; url: string; linked: boolean; warnings: string[] } | null>(null)
   const requestId = useRef<string>(typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "")
 
   useEffect(() => {
@@ -72,10 +72,10 @@ export function CreateCampaignFromChannel({ f, onDone }: { f: UnmatchedFolder; o
         },
       }),
     }).catch(() => null)
-    const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; mba?: string; campaignPageUrl?: string; warnings?: string[] }
+    const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; mba?: string; linked?: boolean; campaignPageUrl?: string; warnings?: string[] }
     setBusy(false)
     if (!res?.ok || !b.mba) return setError(b.error ?? "The campaign could not be made.")
-    setMade({ mba: b.mba, url: b.campaignPageUrl ?? `/mediaplans/mba/${encodeURIComponent(b.mba)}`, warnings: b.warnings ?? [] })
+    setMade({ mba: b.mba, url: b.campaignPageUrl ?? `/mediaplans/mba/${encodeURIComponent(b.mba)}`, linked: b.linked === true, warnings: b.warnings ?? [] })
   }
 
   function onOpenChange(next: boolean) {
@@ -100,7 +100,7 @@ export function CreateCampaignFromChannel({ f, onDone }: { f: UnmatchedFolder; o
           {made ? (
             <div className="space-y-2 text-sm">
               <p>
-                Made {made.mba} and linked it.{" "}
+                {made.linked ? `Made ${made.mba} and linked it to this channel.` : `Made ${made.mba}, but it is not linked to this channel yet.`}{" "}
                 <Link className="underline underline-offset-4" href={made.url}>
                   Open the campaign
                 </Link>

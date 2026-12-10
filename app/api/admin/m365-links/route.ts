@@ -5,7 +5,8 @@ import { canonicalMba } from "@/lib/campaignFollows/store.server"
 import { SHAREPOINT_HOST } from "@/lib/config/endpoints"
 import { getDb } from "@/db"
 import { normaliseEmail } from "@/lib/email/address"
-import { parsePersonLink } from "@/lib/m365/links/personLink"
+import { m365ProvisioningLog } from "@/db/schema"
+import { folderInClientSpace, parsePersonLink } from "@/lib/m365/links/personLink"
 import {
   archiveLink,
   hideTeam,
@@ -102,10 +103,22 @@ async function handlePOST(request: NextRequest) {
       if (active.some((l) => l.itemId === link.itemId)) {
         return NextResponse.json({ error: "That folder already has a link. Unlink it first." }, { status: 409 })
       }
+      if (link.recordType === "campaign") {
+        // Phase B: a campaign's folder must be in its own client's Team and site.
+        const clientLink = active.find((l) => l.recordType === "client" && l.recordKey.toLowerCase() === link.clientCode)
+        const away = folderInClientSpace(link, clientLink)
+        if (away) return NextResponse.json({ error: away }, { status: 400 })
+      }
     }
     const stored = await insertLinks([link], "person", actor)
     if (stored === null) return NOT_READY()
     if (stored === 0) return NextResponse.json({ error: "That record already has a link. Unlink it first." }, { status: 409 })
+    if (link.recordType === "campaign") {
+      await getDb()
+        .insert(m365ProvisioningLog)
+        .values({ entityType: "campaign", entityId: link.recordKey, action: "channel_linked", actor, outcome: "success", error: link.name })
+        .catch((err) => console.error("[api/admin/m365-links] provisioning log", err))
+    }
     return NextResponse.json({ ok: true })
   } catch (err) {
     console.error("[api/admin/m365-links POST]", err)
