@@ -30,11 +30,21 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatAUD } from "@/lib/format/money"
 import { formArrayErrorMessage } from "@/lib/scopes/formArrayError"
 import { scopeBreakdownCheck } from "@/lib/scopes/scopeBreakdownCheck"
-import { normaliseScopeCostRows, scopeCreateSchema, scopeValidationToastDescription, type ScopeFormValues } from "@/lib/scopes/scopeForm"
+import { normaliseScopeCostRows, SCOPE_TEXT_SECTIONS, scopeCreateSchema, scopeValidationToastDescription, type ScopeFormValues } from "@/lib/scopes/scopeForm"
 import { addMonthsISO } from "@/lib/dates/civil"
 import { SCOPE_CREATE_STAGES } from "@/lib/scopes/scopeStage"
 import { scopeMonthYearOptions } from "@/lib/scopes/scopeListHelpers"
 import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
+import { scopeTypeLabel, BILL_SHAPES } from "@/lib/scopes/scopeTemplates"
+
+// Q201: create in steps. The brief step (AVA drafting) arrives with pack 5.
+// Every step stays mounted so the form keeps its values and validates as one.
+const STEPS = [
+  { label: "Client and type", fields: ["client_name", "contact_name", "contact_email", "scope_date", "project_name", "project_status", "scope_type", "bill_shape", "valued_at"] },
+  { label: "Sections", fields: SCOPE_TEXT_SECTIONS.map((s) => s.key as string) },
+  { label: "Money", fields: ["cost", "billing_schedule", "payment_terms_and_conditions"] },
+  { label: "Check and download", fields: [] as string[] },
+]
 
 
 interface Client {
@@ -53,6 +63,11 @@ export default function CreateScopePage() {
   const [selectedClient, setSelectedClient] = useState<Client | null>(null)
   const [scopeId, setScopeId] = useState<string>("")
   const [scopeIdError, setScopeIdError] = useState(false)
+  const [step, setStep] = useState(0)
+  const goToStep = (i: number) => {
+    setStep(i)
+    window.scrollTo({ top: 0 })
+  }
 
   const form = useForm<ScopeFormValues>({
     resolver: zodResolver(scopeCreateSchema),
@@ -199,6 +214,7 @@ export default function CreateScopePage() {
   const totalCost = watchedCost.reduce((sum, item) => sum + (Number(item.cost) || 0), 0)
   // Warning only: `cost` has no fixed meaning, so a mismatch never blocks Save.
   const breakdown = scopeBreakdownCheck({ cost: watchedCost, billing_schedule: watchedBilling })
+  const filledSections = SCOPE_TEXT_SECTIONS.filter((sec) => String(form.watch(sec.key) ?? "").trim() !== "").length
 
   const handleCostChange = (index: number, field: "expense_category" | "description" | "cost", value: string | number) => {
     const currentCost = form.getValues("cost")
@@ -264,6 +280,15 @@ export default function CreateScopePage() {
   }
 
   const onInvalid = (errors: unknown) => {
+    // Jump to the first step with a failing field.
+    const keys = Object.keys((errors ?? {}) as Record<string, unknown>)
+    const first = STEPS.findIndex((st) => st.fields.some((f) => keys.includes(f)))
+    if (first >= 0) {
+      setStep(first)
+      // Focus once the step is visible; a hidden field cannot take focus.
+      const key = keys.find((k) => STEPS[first].fields.includes(k))
+      requestAnimationFrame(() => key && form.setFocus(key as keyof ScopeFormValues))
+    }
     toast({
       title: "Scope not saved",
       description: scopeValidationToastDescription(errors),
@@ -340,6 +365,24 @@ export default function CreateScopePage() {
           <PageHeader title="Create Scope of Work" />
         </div>
 
+        <nav aria-label="Create steps">
+          <ol className="flex flex-wrap gap-2">
+            {STEPS.map((st, i) => (
+              <li key={st.label}>
+                <Button
+                  type="button"
+                  variant={i === step ? "default" : "outline"}
+                  size="sm"
+                  aria-current={i === step ? "step" : undefined}
+                  onClick={() => goToStep(i)}
+                >
+                  {i + 1}. {st.label}
+                </Button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+
         <Form {...form}>
           <form
             onSubmit={(e) => {
@@ -348,6 +391,9 @@ export default function CreateScopePage() {
             }}
             className="space-y-6"
           >
+            <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+            <div className="min-w-0 space-y-6">
+            <div className={cn("space-y-6", step !== 0 && "hidden")}>
             <Card>
               <CardHeader>
                 <CardTitle>Client Information</CardTitle>
@@ -518,8 +564,14 @@ export default function CreateScopePage() {
                   />
                 </div>
                 <ScopeTypeFields templates={scopeTemplates} prefillOnPick={true} />
+                <p className="rounded-card bg-surface-panel px-3 py-2 text-xs text-muted-foreground">
+                  A media retainer is never a scope. Media management fees sit on the client record.
+                </p>
               </CardContent>
             </Card>
+            </div>
+
+            <div className={cn("space-y-6", step !== 1 && "hidden")}>
 
             <Card>
               <CardHeader>
@@ -529,6 +581,9 @@ export default function CreateScopePage() {
                 <ScopeTextSectionFields guidance={scopeTemplate?.guidance} />
               </CardContent>
             </Card>
+            </div>
+
+            <div className={cn("space-y-6", step !== 2 && "hidden")}>
 
             <Card>
               <CardHeader>
@@ -795,12 +850,60 @@ export default function CreateScopePage() {
                 </p>
               </div>
             ) : null}
+            </div>
+            <div className={cn("space-y-6", step !== 3 && "hidden")}>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Check before you save</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  <p>
+                    Sections filled: {filledSections} of {SCOPE_TEXT_SECTIONS.length}.
+                    {filledSections < SCOPE_TEXT_SECTIONS.length ? " Empty sections are left off the document." : ""}
+                  </p>
+                  <p>Save it as {form.watch("project_status") || "Draft"}, then download the PDF to send. Sign, start or close it from the scope page.</p>
+                </CardContent>
+              </Card>
+            </div>
+            </div>
+            <aside aria-label="Summary" className="h-fit rounded-card bg-surface-panel p-4 text-sm lg:sticky lg:top-4">
+              <h2 className="mb-2 font-semibold">Summary</h2>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                <dt className="text-muted-foreground">Client</dt>
+                <dd className="text-right">{form.watch("client_name") || "None"}</dd>
+                <dt className="text-muted-foreground">Project</dt>
+                <dd className="text-right">{form.watch("project_name") || "None"}</dd>
+                <dt className="text-muted-foreground">Type</dt>
+                <dd className="text-right">
+                  {[scopeTypeLabel(form.watch("scope_type")), BILL_SHAPES.find((b) => b.key === form.watch("bill_shape"))?.label]
+                    .filter(Boolean)
+                    .join(", ") || "None"}
+                </dd>
+                <dt className="text-muted-foreground">Fees</dt>
+                <dd className="num text-right font-semibold">{formatAUD(totalCost)}</dd>
+                <dt className="text-muted-foreground">Billing schedule</dt>
+                <dd className={cn("num text-right", breakdown.matches ? "text-status-on-track-fg" : "text-status-behind-fg")}>
+                  {formatAUD(breakdown.scheduleTotal)} {breakdown.matches ? "matches" : "differs"}
+                </dd>
+                <dt className="text-muted-foreground">Scope ID</dt>
+                <dd className="num text-right font-mono text-xs">{scopeId || "After client"}</dd>
+              </dl>
+            </aside>
+            </div>
           </form>
         </Form>
       </div>
 
       {/* Sticky Footer */}
       <ScopeFooterBar>
+          <Button type="button" variant="outline" disabled={step === 0} onClick={() => goToStep(step - 1)}>
+            Back
+          </Button>
+          {step < STEPS.length - 1 ? (
+            <Button type="button" variant="outline" onClick={() => goToStep(step + 1)}>
+              Next: {STEPS[step + 1].label}
+            </Button>
+          ) : null}
           <Button
             variant="outline"
             onClick={handleDownload}
