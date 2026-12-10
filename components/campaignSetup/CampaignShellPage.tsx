@@ -15,7 +15,10 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 
+import { fileHeldBriefs } from "@/components/campaignSetup/fileHeldBriefs"
+import { CampaignFolderCheck } from "@/components/m365/CampaignFolderCheck"
 import { CampaignM365Links } from "@/components/m365/CampaignM365Links"
+import { LinkExistingChannelButton } from "@/components/m365/LinkExistingChannelButton"
 import { M365OpenLinks } from "@/components/m365/M365OpenLinks"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
@@ -87,30 +90,15 @@ export function CampaignShellPage({ mba }: { mba: string }) {
     return l
   }, [mba])
 
-  /** One file per call (each call stays inside the time limit); calls again while the server says there is more. */
+  /** One file per call (each call stays inside the time limit); fileHeldBriefs calls again while there is more. */
   const fileBriefs = useCallback(
     async (retryFailed = false) => {
       if (filing.current) return
       filing.current = true
       setFileMsg("Filing the brief in 01. Brief…")
-      let failed = 0
-      let error: string | null = null
-      for (let i = 0; i < 12; i++) {
-        const res = await fetch("/api/campaigns/setup/briefs", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mba, file: true, retry: retryFailed && i === 0 }),
-        }).catch(() => null)
-        const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; failed?: number; more?: boolean }
-        if (!res?.ok) {
-          error = b.error ?? "The brief could not be filed."
-          break
-        }
-        failed += b.failed ?? 0
-        if (!b.more) break
-      }
+      const r = await fileHeldBriefs(mba, retryFailed)
       filing.current = false
-      setFileMsg(error ?? (failed ? `${failed} brief file(s) could not be filed; see below.` : null))
+      setFileMsg(r.error ?? (r.failed ? `${r.failed} brief file(s) could not be filed; see below.` : null))
       await loadShell()
     },
     [mba, loadShell],
@@ -205,15 +193,28 @@ export function CampaignShellPage({ mba }: { mba: string }) {
           {link === undefined ? (
             <p className="text-sm text-muted-foreground">Checking Teams.</p>
           ) : linked ? (
-            <M365OpenLinks link={link} folderLabel="Open folder" />
+            <>
+              <M365OpenLinks link={link} folderLabel="Open folder" />
+              <CampaignFolderCheck mba={shell.mba} />
+            </>
           ) : (
             <>
               {shell.teamsSkippedReason ? <p className="text-sm text-muted-foreground">Not set up in Teams at Create: {shell.teamsSkippedReason}</p> : null}
               {link?.status ? <p className="text-sm text-muted-foreground">Teams: not finished.{link.lastError ? ` Last time: ${link.lastError}` : ""}</p> : null}
               {clash ? (
-                <p className="text-sm">
-                  Link that channel to this campaign on <Link className="underline underline-offset-4" href="/admin/m365-reconciliation">Admin &gt; M365 reconciliation</Link>.
-                </p>
+                <div className="space-y-2 text-sm">
+                  <p>A channel with this campaign&apos;s name is already in the client&apos;s Team. Link it to this campaign instead; nothing in Teams is changed.</p>
+                  <LinkExistingChannelButton
+                    mba={shell.mba}
+                    onLinked={() => {
+                      setClash(false)
+                      setTeamsMsg("Linked to the existing channel.")
+                      void loadLink().then((l) => {
+                        if (l && (l.status ?? "ready") === "ready" && shell.briefFiles.some((f) => !f.filedAt)) void fileBriefs()
+                      })
+                    }}
+                  />
+                </div>
               ) : null}
               {clientFeatureOn("m365_campaign_create") ? (
                 running ? null : link?.status || !shell.teamsSkippedReason ? (

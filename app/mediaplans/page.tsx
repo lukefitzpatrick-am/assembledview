@@ -61,7 +61,18 @@ import {
 } from "@/lib/dates/auFinancialYear"
 import { useAuthContext } from "@/contexts/AuthContext"
 import { clientFeatureOn } from "@/lib/features/client"
-import { createCampaignHref, shellListRows, shellPageHref, type ShellApiRow } from "@/lib/campaignSetup/listRows"
+import {
+  campaignLinksByMba,
+  createCampaignHref,
+  shellListRows,
+  shellPageHref,
+  TEAMS_STATE_LABEL,
+  teamsStateOf,
+  type ListLink,
+  type ShellApiRow,
+} from "@/lib/campaignSetup/listRows"
+import { CampaignM365Links } from "@/components/m365/CampaignM365Links"
+import { Badge } from "@/components/ui/badge"
 import { normalizeClientFilterValue } from "@/lib/dashboard/homeDashboardFilters"
 import {
   findPinnedClientsView,
@@ -189,6 +200,18 @@ function MediaPlansPageInner() {
     parseAuFySearchParam(searchParams.get("fy")),
   )
   const [statusChip, setStatusChip] = useState<CampaignListChip>("all")
+  // Phase B: campaign links from one read of every link (m365_campaign_create on). null = not shown.
+  const [teamsLinks, setTeamsLinks] = useState<Map<string, ListLink> | null>(null)
+  const [notInTeamsOnly, setNotInTeamsOnly] = useState(false)
+  const loadTeamsLinks = useCallback(async () => {
+    if (!clientFeatureOn("m365_campaign_create")) return
+    const res = await fetch("/api/admin/m365-links").catch(() => null)
+    const body = res?.ok ? ((await res.json().catch(() => null)) as { links?: ListLink[] } | null) : null
+    setTeamsLinks(body?.links ? campaignLinksByMba(body.links) : null)
+  }, [])
+  useEffect(() => {
+    void loadTeamsLinks()
+  }, [loadTeamsLinks])
   // Campaigns this person follows (0138). null hides the star column (before 0138, or the read failed).
   const [followed, setFollowed] = useState<ReadonlySet<string> | null>(null)
   const [urlHydrated, setUrlHydrated] = useState(false)
@@ -428,15 +451,21 @@ function MediaPlansPageInner() {
 
   const statusCounts = useMemo(() => campaignStatusCounts(scopedPlans), [scopedPlans])
 
+  const notInTeamsCount = useMemo(
+    () => (teamsLinks ? scopedPlans.filter((p) => teamsStateOf(teamsLinks, p.mba_number) !== "ready").length : 0),
+    [scopedPlans, teamsLinks],
+  )
+
   const visiblePlans = useMemo(() => {
-    const matched = filterCampaignsByStatusChip(scopedPlans, statusChip)
+    const byStatus = filterCampaignsByStatusChip(scopedPlans, statusChip)
+    const matched = teamsLinks && notInTeamsOnly ? byStatus.filter((p) => teamsStateOf(teamsLinks, p.mba_number) !== "ready") : byStatus
     // Followed campaigns first, then newest first.
     return [...matched].sort(
       (a, b) =>
         Number(followed?.has(b.mba_number) ?? 0) - Number(followed?.has(a.mba_number) ?? 0) ||
         (b.created_at ?? 0) - (a.created_at ?? 0),
     )
-  }, [scopedPlans, statusChip, followed])
+  }, [scopedPlans, statusChip, followed, teamsLinks, notInTeamsOnly])
 
   const tableColumns = useMemo<DataTableColumn<MediaPlan>[]>(
     () => ([
@@ -479,13 +508,23 @@ function MediaPlansPageInner() {
         header: "Status",
         accessor: (plan) => plan.campaign_status || "",
         sortable: false,
-        cell: (plan) => (
-          <CampaignStatusBadge
-            status={plan.campaign_status}
-            startDate={plan.campaign_start_date}
-            endDate={plan.campaign_end_date}
-          />
-        ),
+        cell: (plan) => {
+          const teams = teamsLinks ? teamsStateOf(teamsLinks, plan.mba_number) : "ready"
+          return (
+            <span className="flex flex-wrap items-center gap-1">
+              <CampaignStatusBadge
+                status={plan.campaign_status}
+                startDate={plan.campaign_start_date}
+                endDate={plan.campaign_end_date}
+              />
+              {teams !== "ready" ? (
+                <Badge variant={teams === "failed" ? "attention" : "neutral"} size="sm">
+                  {TEAMS_STATE_LABEL[teams]}
+                </Badge>
+              ) : null}
+            </span>
+          )
+        },
       },
       {
         id: "dates",
@@ -520,19 +559,30 @@ function MediaPlansPageInner() {
         accessor: () => "",
         sortable: false,
         csv: false,
-        cell: (plan) =>
-          plan.is_shell ? (
-            <Button asChild size="sm" variant="outline">
-              <Link href={shellPageHref(plan.mba_number)}>Open</Link>
-            </Button>
-          ) : (
-            <CampaignListActions
-              plan={{ ...plan, campaign_name: plan.mp_campaignname || plan.campaign_name || "" }}
-            />
-          ),
+        cell: (plan) => (
+          <span className="flex flex-wrap items-center gap-2">
+            {plan.is_shell ? (
+              <Button asChild size="sm" variant="outline">
+                <Link href={shellPageHref(plan.mba_number)}>Open</Link>
+              </Button>
+            ) : (
+              <CampaignListActions
+                plan={{ ...plan, campaign_name: plan.mp_campaignname || plan.campaign_name || "" }}
+              />
+            )}
+            {teamsLinks && plan.mba_number && teamsStateOf(teamsLinks, plan.mba_number) !== "ready" ? (
+              <CampaignM365Links
+                mbaNumber={plan.mba_number}
+                known={teamsLinks.get(plan.mba_number.trim().toLowerCase()) ?? null}
+                onChanged={() => void loadTeamsLinks()}
+                folderCheck={false}
+              />
+            ) : null}
+          </span>
+        ),
       },
     ] satisfies DataTableColumn<MediaPlan>[]).filter((column) => followed !== null || column.id !== "follow"),
-    [followed, setFollowing],
+    [followed, setFollowing, teamsLinks, loadTeamsLinks],
   )
 
   const clearCampaignFilters = useCallback(() => {
@@ -540,6 +590,7 @@ function MediaPlansPageInner() {
     setSearchTerm("")
     setSelectedClients([])
     setStatusChip("all")
+    setNotInTeamsOnly(false)
   }, [])
 
   const writeSavedViewsToStorage = useCallback(
@@ -609,8 +660,9 @@ function MediaPlansPageInner() {
     selectedClients.length > 0 ||
     !fyIsDefault ||
     statusChip !== "all" ||
+    notInTeamsOnly ||
     mine.on
-  const clearable = Boolean(searchTerm.trim()) || selectedClients.length > 0 || statusChip !== "all"
+  const clearable = Boolean(searchTerm.trim()) || selectedClients.length > 0 || statusChip !== "all" || notInTeamsOnly
   // An older year from the URL (?fy=2019) still shows in the dropdown.
   const fyOptions = useMemo(() => {
     const options = auFyFilterOptions()
@@ -790,6 +842,18 @@ function MediaPlansPageInner() {
           />
         ))}
       </div>
+      {teamsLinks ? (
+        <div>
+          <Button
+            size="sm"
+            variant={notInTeamsOnly ? "action" : "outline"}
+            aria-pressed={notInTeamsOnly}
+            onClick={() => setNotInTeamsOnly((v) => !v)}
+          >
+            Not in Teams ({notInTeamsCount})
+          </Button>
+        </div>
+      ) : null}
       {statusChip === "cancelled" ? (
         <p className="text-sm">
           Showing cancelled campaigns only.{" "}

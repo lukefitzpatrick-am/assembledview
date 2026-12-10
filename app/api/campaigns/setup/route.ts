@@ -10,6 +10,7 @@ import {
   suggestedTeam,
   updateShellDates,
 } from "@/lib/campaignSetup/store.server"
+import { createShellFromChannel, parseChannelFolder } from "@/lib/campaignSetup/fromChannel.server"
 import { parseSetupInput } from "@/lib/campaignSetup/validate"
 import { loadRosterPeople } from "@/lib/codex/rosterRead"
 import { isStaffEmail } from "@/lib/m365/links/write"
@@ -30,6 +31,7 @@ export const dynamic = "force-dynamic"
  *   GET ?mba=           one campaign made by Create campaign (the campaign page)
  *   GET ?clientId=      the Create screen's client facts: Teams link, suggested team, open campaigns
  *   POST                make the shell (quick; no Microsoft 365)
+ *   POST {..., fromChannel} phase B: make the shell for a channel made in Teams first, and link it
  *   PATCH {mba,start,end} change a shell's dates before its plan exists
  */
 const notFound = () => NextResponse.json({ error: "Not found" }, { status: 404 })
@@ -75,7 +77,9 @@ async function handlePOST(request: NextRequest) {
   if (!(await isFeatureOn("campaign_shell_create"))) return notFound()
   const actor = normaliseEmail(gate.session?.user?.email)
   if (!actor) return NextResponse.json({ error: "Your login has no email." }, { status: 400 })
-  const parsed = parseSetupInput(await request.json().catch(() => null), melbourneParts(new Date()).ymd)
+  const raw = (await request.json().catch(() => null)) as Record<string, unknown> | null
+  if (raw?.fromChannel) return createFromChannel(raw, actor)
+  const parsed = parseSetupInput(raw, melbourneParts(new Date()).ymd)
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
   if (parsed.value.teamsSkippedReason === null && !(await isFeatureOn("m365_campaign_create"))) {
     return NextResponse.json({ error: "Set up in Teams is switched off. Untick it and give the reason." }, { status: 400 })
@@ -87,6 +91,27 @@ async function handlePOST(request: NextRequest) {
     return NextResponse.json({ ok: true, mba: v.mba, replayed: v.replayed, tasksMade: v.tasksMade, warnings: v.warnings, campaignPageUrl: `/mediaplans/mba/${encodeURIComponent(v.mba)}` })
   } catch (err) {
     console.error("[api/campaigns/setup POST]", err)
+    return NextResponse.json({ error: safeErrorMessage(err) }, { status: 500 })
+  }
+}
+
+/** Phase B: no Teams call (the channel exists); the lead is the team; then the scanned channel is linked. */
+async function createFromChannel(raw: Record<string, unknown>, actor: string) {
+  const folder = parseChannelFolder(raw.fromChannel)
+  if (!folder.ok) return NextResponse.json({ error: folder.error }, { status: 400 })
+  const lead = typeof raw.accountLead === "string" ? raw.accountLead : ""
+  const parsed = parseSetupInput(
+    { ...raw, team: [lead], setUpTeams: false, teamsSkippedReason: `Made from the existing channel "${folder.link.name}".`.slice(0, 500) },
+    melbourneParts(new Date()).ymd,
+  )
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
+  try {
+    const out = await createShellFromChannel(parsed.value, folder.link, actor)
+    if (!out.ok) return NextResponse.json({ error: out.error }, { status: out.status })
+    const v = out.value
+    return NextResponse.json({ ok: true, mba: v.mba, linked: out.linked ?? false, replayed: v.replayed, warnings: v.warnings, campaignPageUrl: `/mediaplans/mba/${encodeURIComponent(v.mba)}` })
+  } catch (err) {
+    console.error("[api/campaigns/setup POST fromChannel]", err)
     return NextResponse.json({ error: safeErrorMessage(err) }, { status: 500 })
   }
 }

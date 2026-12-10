@@ -5,7 +5,7 @@
  */
 import "server-only"
 
-import { and, asc, eq, isNull, sql } from "drizzle-orm"
+import { and, asc, desc, eq, isNull, notExists, sql } from "drizzle-orm"
 
 import { getDb } from "@/db"
 import { clients, m365Links, mediaPlanMasters } from "@/db/schema"
@@ -124,4 +124,35 @@ export async function archiveLink(id: number, actorEmail: string): Promise<boole
       .returning({ id: m365Links.id }),
   )
   return rows === null ? null : rows.length === 1
+}
+
+/**
+ * A client's AV campaigns with no active campaign link, newest first (shells
+ * included, cancelled left out): the "Link to a campaign" picker. Null before 0143.
+ */
+export function unlinkedCampaignsFor(code: string): Promise<{ mba: string; name: string }[] | null> {
+  const c = code.trim().toLowerCase()
+  const db = getDb()
+  return guard(async () => {
+    const rows = await db
+      .select({ mba: mediaPlanMasters.mbaNumber, name: mediaPlanMasters.campaignName, status: mediaPlanMasters.campaignStatus })
+      .from(mediaPlanMasters)
+      .innerJoin(clients, eq(clients.id, mediaPlanMasters.clientId))
+      .where(
+        and(
+          sql`lower(trim(${clients.mbaidentifier})) = ${c}`,
+          notExists(
+            db
+              .select({ one: sql`1` })
+              .from(m365Links)
+              .where(and(active, eq(m365Links.recordType, "campaign"), sql`lower(${m365Links.recordKey}) = lower(${mediaPlanMasters.mbaNumber})`)),
+          ),
+        ),
+      )
+      .orderBy(desc(mediaPlanMasters.id))
+      .limit(200)
+    return rows
+      .filter((r) => r.mba && (r.status ?? "").toLowerCase() !== "cancelled")
+      .map((r) => ({ mba: r.mba, name: (r.name ?? "").trim() || r.mba }))
+  })
 }

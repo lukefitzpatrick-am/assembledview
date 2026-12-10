@@ -6,10 +6,14 @@
  * section changes anything in Microsoft 365.
  */
 import { useCallback, useEffect, useState } from "react"
+import { fileHeldBriefs } from "@/components/campaignSetup/fileHeldBriefs"
+import { CampaignFolderCheck } from "@/components/m365/CampaignFolderCheck"
+import { CreateCampaignFromChannel } from "@/components/m365/CreateCampaignFromChannel"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { clientFeatureOn } from "@/lib/features/client"
 import type { GraphTeam, UnmatchedFolder } from "@/lib/m365/links/match"
 import type { ScanReport } from "@/lib/m365/links/scan"
 
@@ -100,6 +104,10 @@ export function M365LinksAdminSection() {
         Reads Teams, channels and the top folders of each client library, and links the ones that match AV.
         It never creates, moves, renames or deletes anything in Microsoft 365, and never replaces a link
         someone made.
+      </p>
+      <p className="text-sm text-muted-foreground">
+        Not read yet: campaign folders kept inside the General folder (Humanforce, Treasury Wine Collective) or two levels down
+        (legalsuper). Link those campaigns by hand for now.
       </p>
       {notReady ? <p className="text-sm text-muted-foreground">{notReady}</p> : null}
 
@@ -217,7 +225,8 @@ function UnmatchedFolders({ folders, onLink }: { folders: UnmatchedFolder[]; onL
     <div className="space-y-2">
       <h3 className="text-base font-medium text-foreground">Folders not linked to a campaign ({left.length})</h3>
       <p className="text-sm text-muted-foreground">
-        Type the campaign&apos;s MBA number and Link, or mark the folder &quot;Not a campaign&quot; so the scan stops listing it.
+        Pick or type the campaign&apos;s MBA number and Link, make a new AV campaign from the channel, or mark the folder &quot;Not
+        a campaign&quot; so the scan stops listing it.
       </p>
       <div className="overflow-x-auto rounded-card border border-border bg-card shadow-e1">
         <Table>
@@ -241,8 +250,29 @@ function UnmatchedFolders({ folders, onLink }: { folders: UnmatchedFolder[]; onL
   )
 }
 
+/** The client's campaigns with no link yet, read once per client code while the page is open. */
+const unlinkedCache = new Map<string, Promise<{ mba: string; name: string }[]>>()
+function unlinkedCampaigns(code: string) {
+  let p = unlinkedCache.get(code)
+  if (!p) {
+    p = call(`/api/admin/m365-links?unlinkedFor=${encodeURIComponent(code)}`).then((r) =>
+      r.ok ? ((r.data.campaigns as { mba: string; name: string }[]) ?? []) : [],
+    )
+    unlinkedCache.set(code, p)
+  }
+  return p
+}
+
 function FolderRow({ f, onLink, onDone }: { f: UnmatchedFolder; onLink: OnLink; onDone: () => void }) {
   const [mba, setMba] = useState(f.mbaInName ?? "")
+  const [options, setOptions] = useState<{ mba: string; name: string }[]>([])
+  const listId = `unlinked-${f.folder.id}`
+  const linked = (key: string) => () => {
+    unlinkedCache.delete(f.code)
+    // A campaign made by Create campaign may hold brief files: file them into this channel now.
+    if (clientFeatureOn("campaign_shell_create")) void fileHeldBriefs(key).catch(() => null)
+    onDone()
+  }
   const base = {
     action: "link",
     clientCode: f.code,
@@ -266,12 +296,27 @@ function FolderRow({ f, onLink, onDone }: { f: UnmatchedFolder; onLink: OnLink; 
         <Badge variant="neutral" size="sm">{REASON[f.reason]}</Badge>
       </TableCell>
       <TableCell>
-        <Input aria-label={`MBA number for ${f.folder.name}`} value={mba} onChange={(e) => setMba(e.target.value)} className="h-9 w-32" />
+        <Input
+          aria-label={`MBA number for ${f.folder.name}`}
+          value={mba}
+          onChange={(e) => setMba(e.target.value)}
+          onFocus={() => void unlinkedCampaigns(f.code).then(setOptions)}
+          list={listId}
+          className="h-9 w-32"
+        />
+        <datalist id={listId}>
+          {options.map((o) => (
+            <option key={o.mba} value={o.mba}>
+              {o.name}
+            </option>
+          ))}
+        </datalist>
       </TableCell>
       <TableCell className="flex gap-2">
-        <Button size="sm" variant="outline" disabled={!mba.trim()} onClick={() => onLink({ ...base, recordType: "campaign", recordKey: mba }, onDone)}>
+        <Button size="sm" variant="outline" disabled={!mba.trim()} onClick={() => onLink({ ...base, recordType: "campaign", recordKey: mba }, linked(mba.trim()))}>
           Link
         </Button>
+        {clientFeatureOn("campaign_shell_create") ? <CreateCampaignFromChannel f={f} onDone={onDone} /> : null}
         <Button size="sm" variant="ghost" onClick={() => onLink({ ...base, recordType: "not_a_campaign" }, onDone)}>
           Not a campaign
         </Button>
@@ -327,10 +372,11 @@ function ActiveLinks({ links, onUnlink }: { links: LinkRow[]; onUnlink: (id: num
                   )}
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">{l.linkedBy === "person" ? "A person" : l.linkedBy === "created" ? "Made by AV" : "Scan"}</TableCell>
-                <TableCell>
+                <TableCell className="space-y-1">
                   <Button size="sm" variant="ghost" onClick={() => onUnlink(l.id)}>
                     Unlink
                   </Button>
+                  {l.recordType === "campaign" && (l.status ?? "ready") === "ready" ? <CampaignFolderCheck mba={l.recordKey} auto={false} /> : null}
                 </TableCell>
               </TableRow>
             ))}

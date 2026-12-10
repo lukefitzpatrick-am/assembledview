@@ -5,8 +5,14 @@
  * With m365_campaign_create on and no link yet: Set up in Teams (phase 1),
  * which makes the channel and folders and adds the people picked. A set-up
  * that failed part way shows the reason and Retry, which finishes it.
+ * Phase B: a linked campaign shows "11 of 13 folders" (CampaignFolderCheck);
+ * a name clash offers Link this channel instead. The Campaigns list passes
+ * `known` (the link from its one list read) so no row reads on its own.
  */
 import { useCallback, useEffect, useState } from "react"
+import { fileHeldBriefs } from "@/components/campaignSetup/fileHeldBriefs"
+import { CampaignFolderCheck } from "@/components/m365/CampaignFolderCheck"
+import { LinkExistingChannelButton } from "@/components/m365/LinkExistingChannelButton"
 import { M365OpenLinks } from "@/components/m365/M365OpenLinks"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -15,8 +21,21 @@ import { clientFeatureOn } from "@/lib/features/client"
 
 type Link = { webUrl: string; channelWebUrl: string | null; status?: string; lastError?: string | null; name?: string }
 
-export function CampaignM365Links({ mbaNumber }: { mbaNumber: string }) {
-  const [link, setLink] = useState<Link | null | undefined>(undefined)
+export function CampaignM365Links({
+  mbaNumber,
+  known,
+  onChanged,
+  folderCheck = true,
+}: {
+  mbaNumber: string
+  /** The link as the caller already read it (null = none); skips this component's own read. */
+  known?: Link | null
+  /** Called after a set-up or link, so the caller can read its links again. */
+  onChanged?: () => void
+  folderCheck?: boolean
+}) {
+  const [link, setLink] = useState<Link | null | undefined>(known === undefined ? undefined : known)
+  const [clash, setClash] = useState(false)
   const [open, setOpen] = useState(false)
   const [people, setPeople] = useState("")
   const [busy, setBusy] = useState(false)
@@ -31,7 +50,11 @@ export function CampaignM365Links({ mbaNumber }: { mbaNumber: string }) {
   }, [mbaNumber])
 
   useEffect(() => {
-    void load()
+    if (known === undefined) void load()
+  }, [load, known])
+
+  useEffect(() => {
+    if (!open) return
     // Prefill the campaign team with the person setting it up.
     fetch(`/api/mediaplans/mba/${encodeURIComponent(mbaNumber)}/follow`)
       .then((r) => (r.ok ? r.json() : null))
@@ -39,7 +62,7 @@ export function CampaignM365Links({ mbaNumber }: { mbaNumber: string }) {
         if (b?.me) setPeople((p) => p || b.me!)
       })
       .catch(() => {})
-  }, [load, mbaNumber])
+  }, [open, mbaNumber])
 
   async function create() {
     setBusy(true)
@@ -58,6 +81,7 @@ export function CampaignM365Links({ mbaNumber }: { mbaNumber: string }) {
     setBusy(false)
     if (!res?.ok) {
       setMessage(body.error ?? "The set-up failed.")
+      setClash(res?.status === 409 && /already in this client's Team/.test(body.error ?? ""))
       void load()
       return
     }
@@ -68,6 +92,12 @@ export function CampaignM365Links({ mbaNumber }: { mbaNumber: string }) {
     )
     // Keep the result on screen; the Open buttons appear once the dialog is closed.
     setDone(true)
+    fileBriefsIfHeld()
+  }
+
+  /** A campaign made by Create campaign may hold brief files: file them now it is linked (a 404 means none). */
+  function fileBriefsIfHeld() {
+    if (clientFeatureOn("campaign_shell_create")) void fileHeldBriefs(mbaNumber).catch(() => null)
   }
 
   function onOpenChange(next: boolean) {
@@ -75,12 +105,21 @@ export function CampaignM365Links({ mbaNumber }: { mbaNumber: string }) {
     if (!next && done) {
       setDone(false)
       setMessage(null)
+      setClash(false)
       void load()
+      onChanged?.()
     }
   }
 
   if (link === undefined) return null
-  if (link && (link.status ?? "ready") === "ready") return <M365OpenLinks link={link} folderLabel="Open folder" />
+  if (link && (link.status ?? "ready") === "ready") {
+    return (
+      <>
+        <M365OpenLinks link={link} folderLabel="Open folder" />
+        {folderCheck ? <CampaignFolderCheck mba={mbaNumber} /> : null}
+      </>
+    )
+  }
   if (!canCreate) return null
   const failed = link?.status === "failed" || link?.status === "pending"
 
@@ -104,6 +143,16 @@ export function CampaignM365Links({ mbaNumber }: { mbaNumber: string }) {
             <Input value={people} onChange={(e) => setPeople(e.target.value)} placeholder="name@assembledmedia.com.au" />
           </label>
           {message ? <p className="text-sm text-muted-foreground">{message}</p> : null}
+          {clash && !done ? (
+            <LinkExistingChannelButton
+              mba={mbaNumber}
+              onLinked={() => {
+                setMessage("Linked to the existing channel. Nothing in Teams was changed.")
+                setDone(true)
+                fileBriefsIfHeld()
+              }}
+            />
+          ) : null}
           <DialogFooter>
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Close

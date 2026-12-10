@@ -124,3 +124,9 @@ export function briefFileProblem(name: string, size: number): string | null {
 
 /** Channel name shown on the screen before Create. Same rule as phase 1 (campaignChannelName). */
 export { campaignChannelName } from "@/lib/m365/links/write"
+
+/** Name suggested from a channel: any trailing " - <something>" dropped (only in the suggestion). */
+export function suggestedCampaignName(channelName: string): string {
+  const cut = channelName.replace(/\s+-\s+[^-]*$/, "").trim()
+  return cut || channelName.trim()
+}

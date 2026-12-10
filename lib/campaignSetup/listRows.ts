@@ -87,3 +87,27 @@ export function homeShellCampaigns(
       }
     })
 }
+
+/** A campaign link as GET /api/admin/m365-links lists it (the fields the list needs). */
+export type ListLink = { recordType: string; recordKey: string; status?: string; lastError?: string | null; webUrl: string; channelWebUrl: string | null; name?: string }
+export type TeamsState = "ready" | "pending" | "failed" | "none"
+
+/** Campaign links by lower MBA, from one read of every active link (phase B: no read per row). */
+export function campaignLinksByMba(links: ListLink[]): Map<string, ListLink> {
+  const out = new Map<string, ListLink>()
+  for (const l of links) if (l.recordType === "campaign" && l.recordKey) out.set(l.recordKey.trim().toLowerCase(), l)
+  return out
+}
+
+export function teamsStateOf(byMba: Map<string, ListLink>, mba: string | null | undefined): TeamsState {
+  const l = byMba.get(String(mba ?? "").trim().toLowerCase())
+  if (!l) return "none"
+  const s = (l.status ?? "ready").toLowerCase()
+  return s === "failed" ? "failed" : s === "pending" ? "pending" : "ready"
+}
+
+export const TEAMS_STATE_LABEL: Record<Exclude<TeamsState, "ready">, string> = {
+  none: "Not in Teams",
+  pending: "Teams pending",
+  failed: "Teams failed",
+}

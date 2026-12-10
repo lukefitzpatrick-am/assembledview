@@ -14,6 +14,7 @@ import {
   linksForClient,
   listActiveLinks,
   loadAvKeys,
+  unlinkedCampaignsFor,
 } from "@/lib/m365/links/store.server"
 import { requireAdmin } from "@/lib/requireRole"
 
@@ -23,7 +24,8 @@ export const dynamic = "force-dynamic"
 const NOT_READY = () => NextResponse.json({ error: "Run SQL 0143 first.", ready: false }, { status: 503 })
 
 /**
- * Microsoft 365 links (admins). GET ?client=<code> | ?mba=<mba> | (all).
+ * Microsoft 365 links (admins). GET ?client=<code> | ?mba=<mba> | ?unlinkedFor=<code> | (all).
+ * ?unlinkedFor= lists the client's campaigns with no campaign link (the "Link to a campaign" picker).
  * POST { action: "link", ... } stores a link a person picked;
  * POST { action: "unlink", id } archives one;
  * POST { action: "hide_team", teamId, name } marks a Team "not a client" (0147). Nothing here calls Microsoft.
@@ -33,7 +35,12 @@ export async function GET(request: NextRequest) {
   if ("response" in gate) return gate.response
   const client = request.nextUrl.searchParams.get("client")
   const mba = request.nextUrl.searchParams.get("mba")
+  const unlinkedFor = request.nextUrl.searchParams.get("unlinkedFor")
   try {
+    if (unlinkedFor) {
+      const campaigns = await unlinkedCampaignsFor(unlinkedFor)
+      return campaigns === null ? NOT_READY() : NextResponse.json({ ready: true, campaigns })
+    }
     if (mba) {
       const link = await linkForCampaign(mba)
       return link === null ? NOT_READY() : NextResponse.json({ ready: true, link: link ?? null })

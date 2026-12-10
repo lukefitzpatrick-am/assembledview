@@ -18,3 +18,13 @@ export function cleanFolderList(lines: unknown): { folders: string[] } | { error
   if (new Set(folders.map((f) => f.toLowerCase())).size !== folders.length) return { error: "Two folders have the same name." }
   return { folders }
 }
+
+/**
+ * Template folders not among `have` (a campaign folder's direct children).
+ * Exact names, any case: a near miss such as "04. Media Response" counts as
+ * missing, so the person sees it before AV makes anything (AV never renames).
+ */
+export function missingTemplateFolders(template: readonly string[], have: readonly string[]): string[] {
+  const there = new Set(have.map((h) => h.trim().toLowerCase()))
+  return template.filter((t) => !there.has(t.trim().toLowerCase()))
+}
