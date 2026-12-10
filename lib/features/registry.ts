@@ -704,7 +704,7 @@ export const FEATURE_DEFINITIONS = [
     requiresMarker: "0152_campaign_review_records",
     label: "Campaign path: upload the client approval",
     description:
-      "Campaign path phase E (Q305, Luke decided 10 Dec 2026). On: the plan edit page's Review button can upload the signed MBA or the approval email (.pdf, .eml, .msg, .png, .jpg, up to 25 MB) against a published version. AV saves it as a new file in the campaign's 07. MBA & PO as \"<MBA> - Client approval - v<n> - <yyyymmdd>.<ext>\" (never over a file) and lists it; Remove archives the row and leaves the file in Teams. The account lead then sets Approved as today; the status is never changed for them. Needs migration 0152 and the campaign linked to Teams. Off: no upload and /api/mediaplans/mba/<mba>/review/approval is 404.",
+      "Campaign path phase E (Q305, Luke decided 10 Dec 2026). On: the plan edit page's Review button can upload the signed MBA or the approval email (.pdf, .eml, .msg, .png, .jpg, up to 4 MB) against a published version. AV saves it as a new file in the campaign's 07. MBA & PO as \"<MBA> - Client approval - v<n> - <yyyymmdd>.<ext>\" (never over a file) and lists it; Remove archives the row and leaves the file in Teams. The account lead then sets Approved as today; the status is never changed for them. Needs migration 0152 and the campaign linked to Teams. Off: no upload and /api/mediaplans/mba/<mba>/review/approval is 404.",
     area: "platform",
     defaultOn: false,
     clientVisible: true,
