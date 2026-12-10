@@ -386,6 +386,13 @@
       "when": 1796866019927,
       "tag": "0057_m365_links_status",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796876943635,
+      "tag": "0058_campaign_setups",
+      "breakpoints": true
     }
   ]
 }
