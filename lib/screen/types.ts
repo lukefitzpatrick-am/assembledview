@@ -31,7 +31,7 @@ export type ScreenPacing = {
 }
 
 export type ScreenNewsItem = {
-  /** B&T, Mi3, AdNews or Mumbrella (D5, as changed by Luke 10 Dec: each one's lead story with its summary). */
+  /** B&T or Mumbrella (D5 as changed by Luke: each one's lead story with its summary; Mi3 and AdNews have no working feed). */
   source: string
   title: string
   /** The publisher's own standfirst from the feed, cut to about two sentences; "" when none. */

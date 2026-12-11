@@ -85,13 +85,12 @@ export const FACEBOOK_GRAPH_URL = withDefault(
 )
 
 /**
- * Wall screen industry news feeds (wall screen D5): headline, source and link
- * only. Fixed list, so the fetch never follows a user-supplied URL.
+ * Wall screen industry news feeds (wall screen D5): each publisher's lead
+ * story. Fixed list, so the fetch never follows a user-supplied URL. Mi3 and
+ * AdNews publish no working RSS feed, so they are left out (Luke, 11 Dec 2026).
  */
 export const SCREEN_NEWS_FEEDS = [
   { source: "B&T", url: "https://www.bandt.com.au/feed/" },
-  { source: "Mi3", url: "https://www.mi-3.com.au/feed" },
-  { source: "AdNews", url: "https://www.adnews.com.au/feed" },
   { source: "Mumbrella", url: "https://mumbrella.com.au/feed" },
 ] as const
 

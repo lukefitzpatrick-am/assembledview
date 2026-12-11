@@ -141,7 +141,7 @@ export function parseNewsFeed(xml: string, feed: { source: string; url: string }
 
 /**
  * Each publisher's lead story: its newest item from the last 72 hours, in
- * feed-list order (B&T, Mi3, AdNews, Mumbrella). A publisher with nothing
+ * feed-list order (`SCREEN_NEWS_FEEDS`: B&T, then Mumbrella). A publisher with nothing
  * recent is left out.
  */
 export function pickNews(items: readonly ScreenNewsItem[], now: Date, sourceOrder: readonly string[]): ScreenNewsItem[] {

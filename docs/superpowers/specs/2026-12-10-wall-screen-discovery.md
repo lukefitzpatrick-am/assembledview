@@ -62,7 +62,7 @@ Each phase ends with an independent review and `npm run test:all` once. Migratio
 
 ## 6. Open items
 
-- Verify RSS feeds for B&T, Mi3, AdNews and Mumbrella (feed URLs in `SCREEN_NEWS_FEEDS`).
+- RSS feeds checked 11 Dec 2026: B&T and Mumbrella work; Mi3 and AdNews publish no working feed and are left out (Luke: no homepage scraping).
 - Confirm Google Ads developer token / MCC access and a Meta system user with read access.
 - Confirm `line_items.publisher` → `publishers.id` mapping for the publisher count.
 - Opportunities module schema, once shipped.
