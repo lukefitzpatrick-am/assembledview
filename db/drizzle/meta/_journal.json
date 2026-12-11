@@ -428,6 +428,13 @@
       "when": 1796961860066,
       "tag": "0063_wall_screen",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796961956283,
+      "tag": "0064_screen_optimisations",
+      "breakpoints": true
     }
   ]
 }
