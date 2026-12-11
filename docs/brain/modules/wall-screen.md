@@ -1,6 +1,6 @@
 # Module: Wall screen
 
-The office TV that loops an agency overview. Discovery and decisions D1 to D6: `docs/superpowers/specs/2026-12-10-wall-screen-discovery.md`. Phase 1 is the screen, the snapshot, the device links and the Postgres slides. Phase 2 adds results (ROAS lifts), ads in market, each news publisher's lead story, optimisations (D4) and a new business holding slide. Board access is parked (D3).
+The office TV that loops an agency overview. Discovery and decisions D1 to D6: `docs/superpowers/specs/2026-12-10-wall-screen-discovery.md`; handover (state, go-live, open items): `docs/superpowers/HANDOVER-wall-screen-2026-12-11.md`. Phase 1 is the screen, the snapshot, the device links and the Postgres slides. Phase 2 adds results (ROAS lifts), ads in market, each news publisher's lead story, optimisations (D4) and a new business holding slide. Board access is parked (D3).
 
 ## Rules
 
