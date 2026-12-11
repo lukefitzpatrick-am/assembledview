@@ -21,7 +21,7 @@ const SCREEN_LAST_HOUR = 19
  * campaigns, clients, publishers, pacing counts and (about hourly) industry
  * headlines, with no dollar amounts,
  * stores it in screen_snapshots and deletes rows older than two days.
- * Needs the wall_screen switch (Admin > Features), which needs migration 0135.
+ * Needs the wall_screen switch (Admin > Features), which needs migration 0155.
  * From 10am it also works out the day's ROAS lifts and ads in market once.
  * `?force=1` builds outside those hours, reads the news again and runs that
  * daily pass at once (still needs the cron secret).

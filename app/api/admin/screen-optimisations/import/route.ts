@@ -17,14 +17,14 @@ const MAX_BODY_BYTES = 2_000_000
  * POST an optimisations file (wall screen D4): daily counts of changes made
  * by people, per platform and ad account, pulled through the Google Ads and
  * Meta connectors. Admins only. Replaces the same day, platform and account.
- * 409 with the switch off or before migration 0136.
+ * 409 with the switch off or before migration 0156.
  */
 export async function POST(request: NextRequest) {
   const gate = await requireAdmin(request)
   if ("response" in gate) return gate.response
   if (!(await isFeatureOn("wall_screen"))) {
     return NextResponse.json(
-      { error: "feature_off", message: "Turn on Wall screen on Admin > Features first (needs migration 0135)." },
+      { error: "feature_off", message: "Turn on Wall screen on Admin > Features first (needs migration 0155)." },
       { status: 409 },
     )
   }
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     if (isMissingTable(err)) {
       return NextResponse.json(
-        { error: "migration_missing", message: "Run migration 0136 (screen_optimisation_days) first." },
+        { error: "migration_missing", message: "Run migration 0156 (screen_optimisation_days) first." },
         { status: 409 },
       )
     }

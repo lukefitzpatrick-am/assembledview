@@ -1,5 +1,5 @@
 /**
- * Wall screen store (migration 0135): snapshots and device links. Callers
+ * Wall screen store (migration 0155): snapshots and device links. Callers
  * check the wall_screen switch first; it can't be on before the marker.
  */
 import "server-only"
@@ -178,7 +178,7 @@ export async function resolveScreenLink(token: string, db: Db = getDb(), now: Da
 }
 
 /**
- * Writes imported optimisation days (D4, 0136). A day, platform and account
+ * Writes imported optimisation days (D4, 0156). A day, platform and account
  * already stored is replaced. One statement, so a file lands whole or not at all.
  */
 export async function importOptimisationDays(rows: readonly OptimisationDayRow[], importedBy: string, db: Db = getDb()): Promise<number> {

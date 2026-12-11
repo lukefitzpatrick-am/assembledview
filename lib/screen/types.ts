@@ -125,7 +125,7 @@ export type ScreenSnapshot = {
   pacing: ScreenPacing | null
   /** Industry headlines (D5). Absent on snapshots built before news shipped; null when no feed answered. */
   news?: ScreenNews | null
-  /** Changes made by people in Google Ads and Meta (D4). Absent before 0136 shipped; null with nothing recent imported. */
+  /** Changes made by people in Google Ads and Meta (D4). Absent before 0156 shipped; null with nothing recent imported. */
   optimisations?: ScreenOptimisations | null
   /** Biggest ROAS lifts week on week, campaign report numbers (phase 2). Absent before it shipped. */
   results?: ScreenResults | null

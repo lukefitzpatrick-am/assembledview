@@ -1453,7 +1453,7 @@ export const FEATURE_DEFINITIONS = [
     requiresMarker: "0135_wall_screen",
     label: "Wall screen",
     description:
-      "The office wall screen (wall screen discovery D1 to D6). On: every 15 minutes from 6am to 8pm Melbourne a cron builds one snapshot of live and upcoming campaigns, clients, publishers on live plans and the latest pacing counts, with client names and no dollar amounts. The screen opens at /screen/<link> through a signed, revocable device link made on Admin > Wall screen links, with no sign-in. Needs migration 0135 (wall_screen): until it runs this switch reads off and can't be turned on. Off: the cron skips, links stop opening and the feed returns 404. Stored snapshots and links stay.",
+      "The office wall screen (wall screen discovery D1 to D6). On: every 15 minutes from 6am to 8pm Melbourne a cron builds one snapshot of live and upcoming campaigns, clients, publishers on live plans and the latest pacing counts, with client names and no dollar amounts. The screen opens at /screen/<link> through a signed, revocable device link made on Admin > Wall screen links, with no sign-in. Needs migration 0155 (wall_screen): until it runs this switch reads off and can't be turned on. Off: the cron skips, links stop opening and the feed returns 404. Stored snapshots and links stay.",
     area: "platform",
     defaultOn: false,
     clientVisible: false,

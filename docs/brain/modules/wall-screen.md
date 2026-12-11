@@ -6,7 +6,7 @@ The office TV that loops an agency overview. Discovery and decisions D1 to D6: `
 
 - **No dollar amounts, ever (D1).** Client names and results show; budgets, spend, revenue and media under management never do. `ScreenSnapshot` (`lib/screen/types.ts`) has no money field. `buildScreenSnapshot` blanks any client or campaign name that carries a dollar figure, and `assertNoMoney` refuses a snapshot with a money key or value, both when it is built and when it is served.
 - **Lead stories (D5, changed by Luke 10 Dec).** For each publisher in the fixed feed list `SCREEN_NEWS_FEEDS` (`lib/config/endpoints.ts`), its newest feed item from the last 72 hours: headline, the publisher's own standfirst from the feed `description` (about two sentences, WordPress tails removed), source and link. Never the article body. A headline with a dollar figure is skipped for the next story; a summary sentence with one is dropped; a link off the source's own site or not https is blanked.
-- **Optimisations (D4).** `screen_optimisation_days` (0136): one row per day, platform (`google_ads`, `meta`) and ad account with the count of changes made by people. No person's name. Filled today by connector pulls (C-440). A change counts when its actor is a person: Meta `actor_id` not `0` and actor not `Meta`, application not an automated rule or script; Google change events from the web client, Editor, mobile app or bulk upload, not automated rules, scripts, recommendations or Search Ads 360. Personal ad accounts named after a person are left out of the pull.
+- **Optimisations (D4).** `screen_optimisation_days` (0156): one row per day, platform (`google_ads`, `meta`) and ad account with the count of changes made by people. No person's name. Filled today by connector pulls (C-440). A change counts when its actor is a person: Meta `actor_id` not `0` and actor not `Meta`, application not an automated rule or script; Google change events from the web client, Editor, mobile app or bulk upload, not automated rules, scripts, recommendations or Search Ads 360. Personal ad accounts named after a person are left out of the pull.
 - **Results are ratios only (D1).** `lib/screen/results.server.ts` runs the campaign report's own loaders (`loadDeliverySnapshot` on the published version with `modelProgrammaticSpend`, `loadConversionsForLines`, `conversionsByChannel(...).total.roas`) for the 7 days to Melbourne yesterday and the 7 before, only for clients with conversions on, revenue shown and a value event, and only for campaigns that ran through both whole weeks. Both weeks need ROAS 0.5 or more, so a near-empty week can't read as a huge lift. The three biggest lifts (1% or more) show; ROAS and the change leave the module, never revenue or spend.
 - **Ad previews go through the device link.** `/api/screen/<link>/creative/<0-3>` serves the private Blob preview of the ad at that position in the newest snapshot, and nothing else; the snapshot holds platform and creative key, never a Blob path.
 - **Published cut only.** `lib/screen/sources.server.ts` joins on `PUBLISHED_VERSION_JOIN_SQL` (pointer AND stamp), leaves out test clients (`is_test_client`) and cancelled plans, and selects no money column.
@@ -15,7 +15,7 @@ The office TV that loops an agency overview. Discovery and decisions D1 to D6: `
 ## Switch and data
 
 - Switch `wall_screen` ("Wall screen", Admin > Features), off, `requiresMarker: "0135_wall_screen"`. Off: the cron skips, the page and feed are 404, the admin API is 409.
-- Tables (0135, RLS on, no policies, no ava grant): `screen_snapshots`, `screen_links`. All reads and writes: `lib/screen/store.server.ts`.
+- Tables (0155, RLS on, no policies, no ava grant): `screen_snapshots`, `screen_links`. All reads and writes: `lib/screen/store.server.ts`.
 
 ## Flow
 
@@ -43,5 +43,5 @@ Opener (live today, starting in 30 days, clients in market), live campaigns (cou
 - Publisher count is distinct `line_items.publisher` text (case-insensitive), not `publishers.id` (C-439).
 - Live is campaign dates on the published version, not line flight dates.
 - Pacing counts come from the all-clients portfolio, which includes test clients. Plans with no client are kept.
-- Both screen queries read `clients.is_test_client` (0112). The switch needs only marker 0135.
+- Both screen queries read `clients.is_test_client` (0112). The switch needs only marker `0135_wall_screen` (migration 0155). Files 0155 and 0156 were authored as 0135 and 0136 and keep those marker keys.
 - `SCREEN_CHANNEL_FAMILY` is one more map to complete when a channel is added (`BLAST-RADIUS.md`).

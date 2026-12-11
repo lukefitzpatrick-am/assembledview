@@ -16,7 +16,7 @@ const MAX_EXPIRY_DAYS = 3650
 
 function featureOff() {
   return NextResponse.json(
-    { error: "feature_off", message: "Turn on Wall screen on Admin > Features first (needs migration 0135)." },
+    { error: "feature_off", message: "Turn on Wall screen on Admin > Features first (needs migration 0155)." },
     { status: 409 },
   )
 }

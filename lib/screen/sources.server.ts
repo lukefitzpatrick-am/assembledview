@@ -124,8 +124,8 @@ export async function readScreenPacing(db: Exec, today: string): Promise<ScreenP
 }
 
 /**
- * Optimisation day rows for the last 30 days (D4, 0136). Null before 0136 is
- * applied, so the screen runs on 0135 alone.
+ * Optimisation day rows for the last 30 days (D4, 0156). Null before 0156 is
+ * applied, so the screen runs on 0155 alone.
  */
 export async function readOptimisationDays(db: Exec, today: string): Promise<OptimisationDayRow[] | null> {
   try {
