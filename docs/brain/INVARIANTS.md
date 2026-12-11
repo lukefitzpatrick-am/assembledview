@@ -461,7 +461,8 @@ pct === 100 → fee = 0 (division guard)
 - The wall screen reads only the published cut and leaves out test clients and cancelled plans. Two exceptions: its pacing counts come from the all-clients pacing portfolio, which includes test clients, and plans with no client are kept, as Data quality keeps them.
 - Wall screen news is each publisher's lead story from the fixed `SCREEN_NEWS_FEEDS` list: headline, the feed's own standfirst, source and link, never the article body. A headline with a dollar figure is skipped and a summary sentence with one is dropped.
 - Wall screen optimisations count every change a person made in Google Ads or Meta, one change one count; changes by the platforms, rules and scripts never count. Rows hold no person's name.
-- `/screen/<token>` and `/api/screen/<token>/feed` are the only paths open with no session on a device link. The link (`SigningPurpose` `wall-screen`) is checked in the page and the route, and serves only the stored aggregate snapshot, never plan detail.
+- `/screen/<token>`, `/api/screen/<token>/feed` and `/api/screen/<token>/creative/<0-3>` are the only paths open with no session on a device link. The link (`SigningPurpose` `wall-screen`) is checked in the page and each route, which serve only the stored aggregate snapshot and the previews of the ads it names, never plan detail.
+- Wall screen results are ROAS ratios and their change from the campaign report's own loaders; revenue and spend never leave `lib/screen/results.server.ts`.
 
 ## Data quality queue (S17)
 

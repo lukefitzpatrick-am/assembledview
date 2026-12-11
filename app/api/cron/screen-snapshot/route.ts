@@ -7,7 +7,7 @@ import { buildAndStoreSnapshot } from "@/lib/screen/store.server"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
-export const maxDuration = 60
+export const maxDuration = 300
 export const preferredRegion = ["syd1"]
 
 /** Melbourne hours the screen is on the wall (06:00 to 19:59). */

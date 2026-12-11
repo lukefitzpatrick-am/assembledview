@@ -80,7 +80,10 @@ function newsAge(publishedAt: string, builtAt: string): string {
   return hours < 48 ? "Yesterday" : `${Math.floor(hours / 24)} days ago`
 }
 
-export function buildScreenSlides(s: ScreenSnapshot): ScreenSlide[] {
+const PLATFORM_LABEL = { meta: "Meta", tiktok: "TikTok" } as const
+
+/** `creativeBase` is `/api/screen/<link>/creative`: ad previews load through the device link. */
+export function buildScreenSlides(s: ScreenSnapshot, creativeBase?: string): ScreenSlide[] {
   const slides: ScreenSlide[] = []
 
   slides.push({
@@ -248,6 +251,72 @@ export function buildScreenSlides(s: ScreenSnapshot): ScreenSlide[] {
                 <div>
                   <div className="text-[90px] font-extrabold leading-none">{n(x.v)}</div>
                   <div className="text-[28px] text-am-muted">{x.l}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+    })
+  }
+
+  // Biggest ROAS lifts week on week (campaign report numbers). Ratios only, never dollars (D1).
+  const results = s.results?.items ?? []
+  if (results.length > 0) {
+    slides.push({
+      key: "results",
+      ground: "white",
+      source: `Campaign report ROAS, 7 days to ${formatDay(s.results!.asOfDate)} against the 7 before`,
+      body: (
+        <>
+          <Title>
+            Our biggest <Serif>ROAS lifts</Serif> this week.
+          </Title>
+          <div className={cn("mt-[80px] grid gap-10", results.length === 1 ? "grid-cols-1" : results.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
+            {results.map((r) => (
+              <div key={`${r.client}-${r.campaign}`} className="rounded-[28px] bg-am-sand px-12 py-11">
+                <span className="inline-flex rounded-pill bg-am-lime px-7 py-3 text-[28px] font-bold text-am-ink">
+                  Up {formatPercent(r.changePct, { decimals: 0 })}
+                </span>
+                <div className="mt-8 text-[150px] font-extrabold leading-[0.9] tracking-[-4px] text-am-forest">{r.roas.toFixed(2)}x</div>
+                <div className="mt-3 text-[28px] text-am-muted">ROAS, from {r.roasBefore.toFixed(2)}x the week before</div>
+                <div className="mt-9 line-clamp-2 text-[40px] font-extrabold leading-[1.1]">{r.client}</div>
+                <div className="mt-2 line-clamp-2 text-[28px] text-am-muted">{r.campaign}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+    })
+  }
+
+  // Ads in market: each client's most-seen ad this week, previews through the device link.
+  const ads = creativeBase ? (s.creative?.items ?? []) : []
+  if (ads.length > 0) {
+    slides.push({
+      key: "creative",
+      ground: "sand",
+      source: `Most-seen ads on Meta and TikTok, 7 days to ${formatDay(s.creative!.asOfDate)}`,
+      body: (
+        <>
+          <Title>
+            What&apos;s <Serif>in market</Serif> right now.
+          </Title>
+          <div className={cn("mt-[60px] grid gap-9", ads.length >= 4 ? "grid-cols-4" : ads.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+            {ads.map((ad, i) => (
+              <div key={`${ad.platform}-${ad.creativeKey}`} className="overflow-hidden rounded-[28px] bg-am-white">
+                <div className="relative h-[470px] bg-am-context">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- private preview streamed through the device link */}
+                  <img
+                    src={`${creativeBase}/${i}?d=${encodeURIComponent(s.creative!.asOfDate)}`}
+                    alt={`${ad.client} ad`}
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                <div className="px-9 py-7">
+                  <span className="inline-flex rounded-pill bg-am-sky px-5 py-2 text-[22px] font-bold text-am-ink">{PLATFORM_LABEL[ad.platform]}</span>
+                  <div className="mt-4 line-clamp-1 text-[34px] font-extrabold leading-[1.1]">{ad.client}</div>
+                  <div className="mt-1 line-clamp-1 text-[24px] text-am-muted">{n(ad.impressions)} impressions this week</div>
                 </div>
               </div>
             ))}

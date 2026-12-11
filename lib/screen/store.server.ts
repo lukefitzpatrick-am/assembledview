@@ -7,7 +7,7 @@ import "server-only"
 import { and, desc, eq, isNull, lt, sql } from "drizzle-orm"
 
 import { getDb, schema, type Db } from "@/db"
-import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { getMelbourneTodayISO, getMelbourneYesterdayISO } from "@/lib/dates/melbourne"
 import { SCREEN_NEWS_FEEDS } from "@/lib/config/endpoints"
 import { buildScreenSnapshot } from "@/lib/screen/buildSnapshot"
 import { chooseNews, newsIsDue } from "@/lib/screen/news"
@@ -15,6 +15,9 @@ import { fetchScreenNews } from "@/lib/screen/newsFetch.server"
 import { screenLinkState, type ScreenLinkRow } from "@/lib/screen/linkState"
 import { screenLinkToken, verifyScreenLinkToken } from "@/lib/screen/linkToken"
 import { summariseOptimisations, type OptimisationDayRow } from "@/lib/screen/optimisations"
+import { resultsAreDue } from "@/lib/screen/results"
+import { computeScreenResults } from "@/lib/screen/results.server"
+import { computeScreenCreative } from "@/lib/screen/creative.server"
 import { readLivePublishers, readOptimisationDays, readScreenCampaigns, readScreenPacing } from "@/lib/screen/sources.server"
 import { assertNoMoney, type ScreenSnapshot } from "@/lib/screen/types"
 
@@ -30,7 +33,8 @@ export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Da
   const started = Date.now()
   const today = getMelbourneTodayISO(now)
   // News is read about hourly; the stored copy rides along in between (D5).
-  const stored = (await latestSnapshot(db))?.news ?? null
+  const previous = await latestSnapshot(db)
+  const stored = previous?.news ?? null
   const [campaigns, livePublishers, pacing, fetched, optimisationDays] = await Promise.all([
     readScreenCampaigns(db, today),
     readLivePublishers(db, today),
@@ -40,7 +44,23 @@ export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Da
   ])
   const news = chooseNews({ stored, now, fetched, sourceOrder: SCREEN_NEWS_FEEDS.map((f) => f.source) })
   const optimisations = optimisationDays ? summariseOptimisations(optimisationDays, today) : null
-  const snapshot = buildScreenSnapshot({ today, builtAt: now.toISOString(), campaigns, livePublishers, pacing, news, optimisations })
+  // ROAS lifts are worked out once a day, then ride along (Snowflake reads).
+  const yesterday = getMelbourneYesterdayISO(now)
+  const storedResults = previous?.results ?? null
+  const results = resultsAreDue(storedResults, yesterday)
+    ? await computeScreenResults(campaigns, yesterday, started).catch((err: unknown) => {
+        console.error("[screen] results failed", err)
+        return storedResults
+      })
+    : storedResults
+  const storedCreative = previous?.creative ?? null
+  const creative = resultsAreDue(storedCreative, yesterday)
+    ? await computeScreenCreative(db, campaigns, today, yesterday).catch((err: unknown) => {
+        console.error("[screen] creative failed", err)
+        return storedCreative
+      })
+    : storedCreative
+  const snapshot = buildScreenSnapshot({ today, builtAt: now.toISOString(), campaigns, livePublishers, pacing, news, optimisations, results, creative })
   const durationMs = Date.now() - started
   const [row] = await db
     .insert(schema.screenSnapshots)
@@ -59,6 +79,8 @@ export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Da
     pacing: snapshot.pacing != null,
     news: snapshot.news?.items.length ?? 0,
     optimisations: snapshot.optimisations?.last7Days ?? null,
+    results: snapshot.results?.items.length ?? null,
+    creative: snapshot.creative?.items.length ?? null,
   }
 }
 

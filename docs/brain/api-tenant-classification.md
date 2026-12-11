@@ -565,6 +565,7 @@ Existing `/api/admin/*` handlers in this recount: **40** methods across **34** f
 | POST | `/api/scopes-of-work/generate-pdf` | admin-only | requireRole | `app/api/scopes-of-work/generate-pdf/route.ts` |
 | POST | `/api/scopes-of-work/draft` | admin-only | requireRole | `app/api/scopes-of-work/draft/route.ts` |
 | POST | `/api/scopes-of-work/generate-scope-id` | admin-only | requireRole | `app/api/scopes-of-work/generate-scope-id/route.ts` |
+| GET | `/api/screen/[link]/creative/[n]` | public | none | `app/api/screen/[link]/creative/[n]/route.ts` |
 | GET | `/api/screen/[link]/feed` | public | none | `app/api/screen/[link]/feed/route.ts` |
 | POST | `/api/view-as/audit` | admin-only | requireRole | `app/api/view-as/audit/route.ts` |
 | POST | `/api/view-as/exit` | admin-only | requireRole | `app/api/view-as/exit/route.ts` |

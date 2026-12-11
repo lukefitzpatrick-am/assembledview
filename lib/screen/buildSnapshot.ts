@@ -13,6 +13,8 @@ import {
   hasDollarFigure,
   type ScreenNews,
   type ScreenOptimisations,
+  type ScreenCreatives,
+  type ScreenResults,
   type ScreenPacing,
   type ScreenSnapshot,
 } from "@/lib/screen/types"
@@ -79,6 +81,8 @@ export function buildScreenSnapshot(input: {
   pacing: ScreenPacing | null
   news?: ScreenNews | null
   optimisations?: ScreenOptimisations | null
+  results?: ScreenResults | null
+  creative?: ScreenCreatives | null
 }): ScreenSnapshot {
   const live = input.campaigns.filter((r) => isLiveOn(r, input.today))
   const upcoming = input.campaigns
@@ -129,6 +133,22 @@ export function buildScreenSnapshot(input: {
     pacing: input.pacing,
     news: input.news ?? null,
     optimisations: input.optimisations ?? null,
+    results: input.results
+      ? {
+          asOfDate: input.results.asOfDate,
+          items: input.results.items
+            .map((r) => ({ ...r, client: clean(r.client), campaign: clean(r.campaign) || "Campaign" }))
+            .filter((r) => r.client),
+        }
+      : null,
+    creative: input.creative
+      ? {
+          asOfDate: input.creative.asOfDate,
+          items: input.creative.items
+            .map((c) => ({ ...c, client: clean(c.client), campaign: clean(c.campaign) || "Campaign" }))
+            .filter((c) => c.client),
+        }
+      : null,
   }
   assertNoMoney(snapshot)
   return snapshot

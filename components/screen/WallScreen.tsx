@@ -39,7 +39,10 @@ export function WallScreen({ token, initial }: { token: string; initial: ScreenS
   const frame = useRef<HTMLDivElement>(null)
   const loadedAt = useRef(Date.now())
 
-  const slides = useMemo(() => (snapshot ? buildScreenSlides(snapshot) : []), [snapshot])
+  const slides = useMemo(
+    () => (snapshot ? buildScreenSlides(snapshot, `/api/screen/${encodeURIComponent(token)}/creative`) : []),
+    [snapshot, token],
+  )
   const current = slides.length > 0 ? slides[index % slides.length]! : null
 
   useEffect(() => {

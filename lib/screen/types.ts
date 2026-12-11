@@ -63,6 +63,39 @@ export type ScreenOptimisations = {
   accounts: number
 }
 
+export type ScreenResult = {
+  client: string
+  campaign: string
+  /** Last 7 days, as a ratio (4.25 is 4.25x). Never the revenue or spend behind it (D1). */
+  roas: number
+  /** The 7 days before. */
+  roasBefore: number
+  /** Change on the week before, in percent. */
+  changePct: number
+}
+
+export type ScreenResults = {
+  /** Melbourne yesterday when computed: the last day counted. */
+  asOfDate: string
+  items: ScreenResult[]
+}
+
+export type ScreenCreative = {
+  client: string
+  campaign: string
+  platform: "meta" | "tiktok"
+  /** Key into creative_preview_cache; the image is served only through the device link, by position. */
+  creativeKey: string
+  /** Last 7 days. */
+  impressions: number
+}
+
+export type ScreenCreatives = {
+  /** Melbourne yesterday when picked: the last day counted. */
+  asOfDate: string
+  items: ScreenCreative[]
+}
+
 export type ScreenSnapshot = {
   version: typeof SCREEN_SNAPSHOT_VERSION
   /** ISO instant the snapshot was built. */
@@ -92,6 +125,10 @@ export type ScreenSnapshot = {
   news?: ScreenNews | null
   /** Changes made by people in Google Ads and Meta (D4). Absent before 0136 shipped; null with nothing recent imported. */
   optimisations?: ScreenOptimisations | null
+  /** Biggest ROAS lifts week on week, campaign report numbers (phase 2). Absent before it shipped. */
+  results?: ScreenResults | null
+  /** Ads in market: each client's most-seen ad with a cached preview, last 7 days. Absent before it shipped. */
+  creative?: ScreenCreatives | null
 }
 
 /** Keys that would mean money reached the snapshot (D1). */
