@@ -29,7 +29,22 @@ const SNAPSHOT_KEEP_MS = 2 * 24 * 60 * 60 * 1000
 /** last_seen_at is written at most this often per link. */
 const LAST_SEEN_EVERY_MS = 5 * 60 * 1000
 
-export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Date()) {
+async function insertSnapshot(db: Db, snapshot: ScreenSnapshot, durationMs: number): Promise<number> {
+  const [row] = await db
+    .insert(schema.screenSnapshots)
+    .values({ payload: snapshot, durationMs })
+    .returning({ id: schema.screenSnapshots.id })
+  return row!.id
+}
+
+/**
+ * Builds and stores the snapshot. The quick parts are stored first, carrying
+ * the stored results and creative, so a slow daily pass can never leave the
+ * screen stale. Then, when `dailyPass` is allowed and nothing is stored for
+ * yesterday, results and creative are worked out and a second snapshot is
+ * stored with them.
+ */
+export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Date(), opts: { dailyPass?: boolean } = {}) {
   const started = Date.now()
   const today = getMelbourneTodayISO(now)
   // News is read about hourly; the stored copy rides along in between (D5).
@@ -44,34 +59,42 @@ export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Da
   ])
   const news = chooseNews({ stored, now, fetched, sourceOrder: SCREEN_NEWS_FEEDS.map((f) => f.source) })
   const optimisations = optimisationDays ? summariseOptimisations(optimisationDays, today) : null
-  // ROAS lifts are worked out once a day, then ride along (Snowflake reads).
+  const base = { today, builtAt: now.toISOString(), campaigns, livePublishers, pacing, news, optimisations }
+  let results = previous?.results ?? null
+  let creative = previous?.creative ?? null
+  let snapshot = buildScreenSnapshot({ ...base, results, creative })
+  let rowId = await insertSnapshot(db, snapshot, Date.now() - started)
+
+  // ROAS lifts and ads in market: once a day, then they ride along (Snowflake reads).
   const yesterday = getMelbourneYesterdayISO(now)
-  const storedResults = previous?.results ?? null
-  const results = resultsAreDue(storedResults, yesterday)
-    ? await computeScreenResults(campaigns, yesterday, started).catch((err: unknown) => {
+  const resultsDue = opts.dailyPass === true && resultsAreDue(results, yesterday)
+  const creativeDue = opts.dailyPass === true && resultsAreDue(creative, yesterday)
+  if (resultsDue || creativeDue) {
+    if (resultsDue) {
+      const pass = await computeScreenResults(campaigns, yesterday, Date.now()).catch((err: unknown) => {
         console.error("[screen] results failed", err)
-        return storedResults
+        return null
       })
-    : storedResults
-  const storedCreative = previous?.creative ?? null
-  const creative = resultsAreDue(storedCreative, yesterday)
-    ? await computeScreenCreative(db, campaigns, today, yesterday).catch((err: unknown) => {
+      if (pass?.complete) results = pass.results
+    }
+    if (creativeDue) {
+      const picked = await computeScreenCreative(db, campaigns, today, yesterday).catch((err: unknown) => {
         console.error("[screen] creative failed", err)
-        return storedCreative
+        return null
       })
-    : storedCreative
-  const snapshot = buildScreenSnapshot({ today, builtAt: now.toISOString(), campaigns, livePublishers, pacing, news, optimisations, results, creative })
+      if (picked) creative = picked
+    }
+    snapshot = buildScreenSnapshot({ ...base, results, creative })
+    rowId = await insertSnapshot(db, snapshot, Date.now() - started)
+  }
   const durationMs = Date.now() - started
-  const [row] = await db
-    .insert(schema.screenSnapshots)
-    .values({ payload: snapshot, durationMs })
-    .returning({ id: schema.screenSnapshots.id })
+  const row = { id: rowId }
   const cutoff = new Date(now.getTime() - SNAPSHOT_KEEP_MS).toISOString()
   await db
     .delete(schema.screenSnapshots)
-    .where(and(lt(schema.screenSnapshots.builtAt, cutoff), sql`${schema.screenSnapshots.id} <> ${row!.id}`))
+    .where(and(lt(schema.screenSnapshots.builtAt, cutoff), sql`${schema.screenSnapshots.id} <> ${row.id}`))
   return {
-    snapshotId: row!.id,
+    snapshotId: row.id,
     durationMs,
     live: snapshot.live.campaigns,
     upcoming: snapshot.upcoming.campaigns,

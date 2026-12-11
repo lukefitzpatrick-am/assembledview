@@ -41,6 +41,11 @@ describe("parseNewsFeed", () => {
     expect(story!.summary).toBe("Nine has a new boss. She starts in March.")
   })
 
+  it("strips HTML a feed has escaped, and keeps a summary that mentions a post", () => {
+    const [story] = parseNewsFeed(rss(item({ description: "&lt;p&gt;The post-Christmas lull is real. Agencies feel it.&lt;/p&gt;" })), BANDT)
+    expect(story!.summary).toBe("The post-Christmas lull is real. Agencies feel it.")
+  })
+
   it("leaves the summary empty when the description only repeats the title", () => {
     const [story] = parseNewsFeed(rss(item({ description: "Agency wins account" })), BANDT)
     expect(story!.summary).toBe("")
@@ -100,7 +105,13 @@ describe("chooseNews", () => {
 
   it("uses fresh headlines when there are any", () => {
     const out = chooseNews({ stored, now: NOW, fetched: [news("Mi3", "fresh", 1)], sourceOrder: ["Mi3"] })
-    expect(out).toEqual({ fetchedAt: NOW.toISOString(), items: [news("Mi3", "fresh", 1)] })
+    expect(out).toEqual({ fetchedAt: NOW.toISOString(), items: [news("Mi3", "fresh", 1), news("B&T", "stored", 1)] })
+  })
+
+  it("keeps a publisher's stored story when only its feed failed", () => {
+    const both = { fetchedAt: stored.fetchedAt, items: [news("B&T", "old b", 5), news("Mi3", "old m", 5)] }
+    const out = chooseNews({ stored: both, now: NOW, fetched: [news("B&T", "new b", 1)], sourceOrder: ["B&T", "Mi3"] })
+    expect(out?.items.map((i) => i.title)).toEqual(["new b", "old m"])
   })
 
   it("keeps the stored copy when no fetch ran or every feed failed, for up to a day", () => {

@@ -35,12 +35,13 @@ export async function computeScreenResults(
   campaigns: readonly ScreenCampaignRow[],
   yesterday: string,
   startedAt: number = Date.now(),
-): Promise<ScreenResults> {
+): Promise<{ results: ScreenResults; complete: boolean }> {
   const candidates: { client: string; campaign: string; roas: number | null; roasBefore: number | null }[] = []
   for (const row of campaigns) {
     if (Date.now() - startedAt > BUDGET_MS) {
+      // A cut-short pass is not stored as the day's answer; the next build tries again.
       console.warn("[screen] results stopped at the time budget")
-      break
+      return { results: { asOfDate: yesterday, items: pickResults(candidates) }, complete: false }
     }
     const windows = resultWindows(yesterday, row.startDate, row.endDate)
     if (!windows) continue
@@ -57,5 +58,5 @@ export async function computeScreenResults(
       console.warn("[screen] results skipped a campaign", row.mbaNumber, err instanceof Error ? err.message : err)
     }
   }
-  return { asOfDate: yesterday, items: pickResults(candidates) }
+  return { results: { asOfDate: yesterday, items: pickResults(candidates) }, complete: true }
 }

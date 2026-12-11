@@ -33,6 +33,7 @@ describe("pickResults", () => {
       { client: "F", campaign: "f", roas: 5, roasBefore: 0 },
       { client: "G", campaign: "g", roas: 1.5, roasBefore: 1 },
       { client: "H", campaign: "h", roas: 1.2, roasBefore: 1 },
+      { client: "I", campaign: "i", roas: 2.4, roasBefore: 0.1 },
     ])
     expect(out).toEqual([
       { client: "B", campaign: "b", roas: 2, roasBefore: 1, changePct: 100 },

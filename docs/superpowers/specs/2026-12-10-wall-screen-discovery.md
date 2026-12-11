@@ -1,6 +1,6 @@
 # Agency wall screen — discovery
 
-**Date:** 2026-12-10 · **Status: Approved by Luke 2026-12-10. Phase 1 shipped and smoked 2026-12-10. Phase 2 (section 7) in build; its results design waits on Luke.**
+**Date:** 2026-12-10 · **Status: Approved by Luke 2026-12-10. Phase 1 shipped and smoked 2026-12-10. Phase 2 (section 7) built and reviewed 2026-12-11; go-live waits on Luke.**
 Mocks and the visual plan: https://claude.ai/artifact/42KBMYKWYiyRj8r5isYvXE (sample data throughout).
 
 ## 1. Goal
@@ -86,4 +86,4 @@ The warehouse has purchase revenue for clients whose conversions switch is on (`
 - **A (recommended): reuse the campaign report numbers.** Once a day, the first build after 06:00 runs the same loaders the campaign report uses (`loadConversionsForLines` plus report spend) for each live campaign of a client with purchase value tracked, last 7 days against the 7 before. The slide shows the three biggest ROAS improvements, for example "4.2x ROAS, up 18% on last week". Same number the client sees in their report.
 - **B: one Snowflake query.** Revenue and spend joined by line item in one read. Faster, but a second ROAS calculation that can disagree with the client report.
 
-What raises confidence to 90%: the names of one or two clients with conversions on and purchase value tracked, to check the slide's ROAS against their campaign report, and a timing run of option A over the 45 live campaigns inside the 60 second cron limit.
+What raises confidence to 90%: the names of one or two clients with conversions on and purchase value tracked, to check the slide's ROAS against their campaign report, and a timing run of option A inside the cron limit (now 300 seconds, with a 150 second budget for the results pass).

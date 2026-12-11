@@ -56,7 +56,11 @@ function tagText(block: string, tag: string): string {
   const m = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "i"))
   if (!m) return ""
   const raw = m[1]!.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-  return decodeEntities(raw.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim()
+  // Strip tags, decode, then strip again: some feeds escape their HTML (&lt;p&gt;).
+  return decodeEntities(raw.replace(/<[^>]*>/g, " "))
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
 }
 
 /** Atom `<link href>`: the alternate link, or the first link without a rel. */
@@ -87,7 +91,7 @@ function safeLink(link: string, feedUrl: string): string {
  */
 function summaryOf(description: string, title: string): string {
   const text = description
-    .replace(/The post .* appeared first on .*$/i, "")
+    .replace(/\s*The post [^.]{0,200}? appeared first on [^.]{0,80}\.?\s*$/i, "")
     .replace(/\s*(\[(…|\.\.\.|&hellip;)\]|…|\.\.\.)\s*$/u, "")
     .replace(/\s+/g, " ")
     .trim()
@@ -169,8 +173,13 @@ export function chooseNews(input: {
 }): ScreenNews | null {
   const { stored, now } = input
   if (input.fetched) {
-    const items = pickNews(input.fetched, now, input.sourceOrder)
-    if (items.length > 0) return { fetchedAt: now.toISOString(), items }
+    const fresh = pickNews(input.fetched, now, input.sourceOrder)
+    if (fresh.length > 0) {
+      // A publisher whose feed failed this time keeps its stored story (still under 72 hours).
+      const have = new Set(fresh.map((i) => i.source))
+      const kept = stored ? pickNews(stored.items.filter((i) => !have.has(i.source)), now, input.sourceOrder) : []
+      return { fetchedAt: now.toISOString(), items: pickNews([...fresh, ...kept], now, input.sourceOrder) }
+    }
   }
   return stored && now.getTime() - Date.parse(stored.fetchedAt) < NEWS_KEEP_MS ? stored : null
 }
