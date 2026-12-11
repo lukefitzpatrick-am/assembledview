@@ -421,6 +421,13 @@
       "when": 1796890466240,
       "tag": "0062_campaign_month_end_marks",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796961860066,
+      "tag": "0063_wall_screen",
+      "breakpoints": true
     }
   ]
 }
