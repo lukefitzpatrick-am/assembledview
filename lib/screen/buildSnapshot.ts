@@ -13,6 +13,7 @@ import {
   hasDollarFigure,
   type ScreenNews,
   type ScreenOptimisations,
+  type ScreenCampaignResults,
   type ScreenCreatives,
   type ScreenResults,
   type ScreenPacing,
@@ -82,6 +83,7 @@ export function buildScreenSnapshot(input: {
   news?: ScreenNews | null
   optimisations?: ScreenOptimisations | null
   results?: ScreenResults | null
+  campaignResults?: ScreenCampaignResults | null
   creative?: ScreenCreatives | null
 }): ScreenSnapshot {
   const live = input.campaigns.filter((r) => isLiveOn(r, input.today))
@@ -137,6 +139,14 @@ export function buildScreenSnapshot(input: {
       ? {
           asOfDate: input.results.asOfDate,
           items: input.results.items
+            .map((r) => ({ ...r, client: clean(r.client), campaign: clean(r.campaign) || "Campaign" }))
+            .filter((r) => r.client),
+        }
+      : null,
+    campaignResults: input.campaignResults
+      ? {
+          asOfDate: input.campaignResults.asOfDate,
+          items: input.campaignResults.items
             .map((r) => ({ ...r, client: clean(r.client), campaign: clean(r.campaign) || "Campaign" }))
             .filter((r) => r.client),
         }

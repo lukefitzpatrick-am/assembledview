@@ -463,6 +463,7 @@ pct === 100 → fee = 0 (division guard)
 - Wall screen optimisations count every change a person made in Google Ads or Meta, one change one count; changes by the platforms, rules and scripts never count. Rows never name who made a change.
 - `/screen/<token>`, `/api/screen/<token>/feed` and `/api/screen/<token>/creative/<0-3>` are the only paths open with no session on a device link. The link (`SigningPurpose` `wall-screen`) is checked in the page and each route, which serve only the stored aggregate snapshot and the previews of the ads it names, never plan detail.
 - Wall screen results are ROAS ratios and their change from the campaign report's own loaders; revenue and spend never leave `lib/screen/results.server.ts`.
+- Wall screen campaign results are delivered against expected (percent), share of the flight gone, impressions, clicks, CTR and video views; budget and spend never leave `lib/screen/campaignResults.server.ts`.
 
 ## Data quality queue (S17)
 

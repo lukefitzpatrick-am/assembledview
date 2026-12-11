@@ -82,6 +82,27 @@ export type ScreenResults = {
   items: ScreenResult[]
 }
 
+/** One live campaign's delivery, from the campaign dashboard's own loaders. Counts and ratios only (D1). */
+export type ScreenCampaignResult = {
+  client: string
+  campaign: string
+  /** Delivered against expected to date, percent: the Pacing figure. */
+  deliveredPct: number
+  /** Share of the flight gone, percent. */
+  timePct: number
+  impressions: number
+  clicks: number
+  /** Clicks per impression as a fraction; null with no impressions. */
+  ctr: number | null
+  videoViews: number
+}
+
+export type ScreenCampaignResults = {
+  /** Melbourne yesterday when computed: the last day counted. */
+  asOfDate: string
+  items: ScreenCampaignResult[]
+}
+
 export type ScreenCreative = {
   client: string
   campaign: string
@@ -129,6 +150,8 @@ export type ScreenSnapshot = {
   optimisations?: ScreenOptimisations | null
   /** Biggest ROAS lifts week on week, campaign report numbers (phase 2). Absent before it shipped. */
   results?: ScreenResults | null
+  /** Campaign results: the biggest live campaigns' delivery to date. Absent before it shipped. */
+  campaignResults?: ScreenCampaignResults | null
   /** Ads in market: each client's most-seen ad with a cached preview, last 7 days. Absent before it shipped. */
   creative?: ScreenCreatives | null
 }

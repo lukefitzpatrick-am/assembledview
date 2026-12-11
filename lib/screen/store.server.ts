@@ -18,6 +18,7 @@ import { summariseOptimisations, type OptimisationDayRow } from "@/lib/screen/op
 import { resultsAreDue } from "@/lib/screen/results"
 import { computeScreenResults } from "@/lib/screen/results.server"
 import { computeScreenCreative } from "@/lib/screen/creative.server"
+import { computeScreenCampaignResults } from "@/lib/screen/campaignResults.server"
 import { readLivePublishers, readOptimisationDays, readScreenCampaigns, readScreenPacing } from "@/lib/screen/sources.server"
 import { assertNoMoney, type ScreenSnapshot } from "@/lib/screen/types"
 
@@ -66,14 +67,16 @@ export async function buildAndStoreSnapshot(
   const base = { today, builtAt: now.toISOString(), campaigns, livePublishers, pacing, news, optimisations }
   let results = previous?.results ?? null
   let creative = previous?.creative ?? null
-  let snapshot = buildScreenSnapshot({ ...base, results, creative })
+  let campaignResults = previous?.campaignResults ?? null
+  let snapshot = buildScreenSnapshot({ ...base, results, campaignResults, creative })
   let rowId = await insertSnapshot(db, snapshot, Date.now() - started)
 
   // ROAS lifts and ads in market: once a day, then they ride along (Snowflake reads).
   const yesterday = getMelbourneYesterdayISO(now)
   const resultsDue = opts.dailyPass === true && resultsAreDue(results, yesterday)
   const creativeDue = opts.dailyPass === true && resultsAreDue(creative, yesterday)
-  if (resultsDue || creativeDue) {
+  const campaignResultsDue = opts.dailyPass === true && resultsAreDue(campaignResults, yesterday)
+  if (resultsDue || creativeDue || campaignResultsDue) {
     if (resultsDue) {
       const pass = await computeScreenResults(campaigns, yesterday, Date.now()).catch((err: unknown) => {
         console.error("[screen] results failed", err)
@@ -88,7 +91,14 @@ export async function buildAndStoreSnapshot(
       })
       if (picked) creative = picked
     }
-    snapshot = buildScreenSnapshot({ ...base, results, creative })
+    if (campaignResultsDue) {
+      const worked = await computeScreenCampaignResults(db, campaigns, today, yesterday).catch((err: unknown) => {
+        console.error("[screen] campaign results failed", err)
+        return null
+      })
+      if (worked) campaignResults = worked
+    }
+    snapshot = buildScreenSnapshot({ ...base, results, campaignResults, creative })
     rowId = await insertSnapshot(db, snapshot, Date.now() - started)
   }
   const durationMs = Date.now() - started
@@ -107,6 +117,7 @@ export async function buildAndStoreSnapshot(
     news: snapshot.news?.items.length ?? 0,
     optimisations: snapshot.optimisations?.last7Days ?? null,
     results: snapshot.results?.items.length ?? null,
+    campaignResults: snapshot.campaignResults?.items.length ?? null,
     creative: snapshot.creative?.items.length ?? null,
   }
 }

@@ -261,6 +261,50 @@ export function buildScreenSlides(s: ScreenSnapshot, creativeBase?: string): Scr
     })
   }
 
+  // Campaign results: the biggest live campaigns, delivered against expected and what they returned (D1: counts only).
+  const campaignResults = s.campaignResults?.items ?? []
+  if (campaignResults.length > 0) {
+    slides.push({
+      key: "campaign-results",
+      ground: "ink",
+      source: `Campaign dashboards, delivery to ${formatDay(s.campaignResults!.asOfDate)}`,
+      body: (
+        <>
+          <Title>
+            How our biggest campaigns are <Serif>performing</Serif>.
+          </Title>
+          <div className={cn("mt-[70px] grid gap-8", campaignResults.length >= 4 ? "grid-cols-4" : campaignResults.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+            {campaignResults.map((r) => (
+              <div key={`${r.client}-${r.campaign}`} className="flex flex-col rounded-[28px] bg-am-panel px-10 py-10 text-am-white">
+                <div className="line-clamp-2 text-[36px] font-extrabold leading-[1.1]">{r.client}</div>
+                <div className="mt-2 line-clamp-2 min-h-[64px] text-[24px] text-am-muted-on-black">{r.campaign}</div>
+                <div className="mt-8 text-[110px] font-extrabold leading-[0.9] tracking-[-3px] text-am-lime">
+                  {formatPercent(r.deliveredPct, { decimals: 0 })}
+                </div>
+                <div className="mt-3 text-[24px] text-am-muted-on-black">
+                  delivered against expected, {formatPercent(r.timePct, { decimals: 0 })} of the flight gone
+                </div>
+                <dl className="mt-9 grid gap-4 text-[26px]">
+                  {[
+                    { l: "Impressions", v: n(r.impressions) },
+                    { l: "Clicks", v: n(r.clicks) },
+                    { l: "CTR", v: r.ctr == null ? "None yet" : formatPercent(r.ctr * 100, { decimals: 2 }) },
+                    ...(r.videoViews > 0 ? [{ l: "Video views", v: n(r.videoViews) }] : []),
+                  ].map((x) => (
+                    <div key={x.l} className="flex justify-between gap-4 border-t border-am-muted-on-black/30 pt-4">
+                      <dt className="text-am-muted-on-black">{x.l}</dt>
+                      <dd className="font-bold">{x.v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+    })
+  }
+
   // Biggest ROAS lifts week on week (campaign report numbers). Ratios only, never dollars (D1).
   const results = s.results?.items ?? []
   if (results.length > 0) {

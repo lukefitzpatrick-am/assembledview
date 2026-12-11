@@ -17,11 +17,12 @@ An office TV that loops an agency overview, opened by a signed, revocable device
 3. **Upcoming:** the soonest four starts on a journey line.
 4. **Publishers:** two scrolling rows of publishers on live plans.
 5. **Pacing health:** share on track, ahead, behind or over-pacing.
-6. **ROAS lifts:** up to three campaigns whose ROAS rose week on week.
-7. **Ads in market:** each live client's most-seen Meta or TikTok ad, top four.
-8. **Optimisations:** changes our people made in Google Ads and Meta this week.
-9. **Industry news:** lead stories from B&T and Mumbrella, two per slide, each with its key image.
-10. **New business:** a holding slide until the opportunities module ships.
+6. **Campaign results:** the four biggest live campaigns, delivered against expected, impressions, clicks, CTR and video views (added 11 Dec, Luke's "campaign details").
+7. **ROAS lifts:** up to three campaigns whose ROAS rose week on week.
+8. **Ads in market:** each live client's most-seen Meta or TikTok ad, top four.
+9. **Optimisations:** changes our people made in Google Ads and Meta this week.
+10. **Industry news:** lead stories from B&T and Mumbrella, two per slide, each with its key image.
+11. **New business:** a holding slide until the opportunities module ships.
 
 A slide with nothing to show is skipped.
 
