@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { NEWS_KEEP_MS, NEWS_REFRESH_MS, chooseNews, newsIsDue, parseNewsFeed, pickNews } from "@/lib/screen/news"
+import { NEWS_KEEP_MS, NEWS_REFRESH_MS, chooseNews, feedImageOf, newsIsDue, pageImageOf, parseNewsFeed, pickNews } from "@/lib/screen/news"
 import { buildScreenSnapshot } from "@/lib/screen/buildSnapshot"
 import { findMoney, type ScreenNewsItem } from "@/lib/screen/types"
 
@@ -134,5 +134,45 @@ describe("snapshot with news", () => {
     })
     expect(s.news?.items).toHaveLength(1)
     expect(findMoney(s)).toEqual([])
+  })
+})
+
+describe("news images", () => {
+  const FEED = BANDT.url
+
+  it("takes media:content, then media:thumbnail, then an image enclosure", () => {
+    expect(feedImageOf('<media:content url="https://cdn.example.com/a.jpg" medium="image" />', FEED)).toBe("https://cdn.example.com/a.jpg")
+    expect(feedImageOf('<media:thumbnail url="https://cdn.example.com/t.png"/>', FEED)).toBe("https://cdn.example.com/t.png")
+    expect(feedImageOf('<enclosure url="https://cdn.example.com/e.webp" type="image/webp" length="1"/>', FEED)).toBe("https://cdn.example.com/e.webp")
+    expect(feedImageOf('<enclosure url="https://cdn.example.com/a.mp3" type="audio/mpeg"/>', FEED)).toBe("")
+  })
+
+  it("falls back to the first img in the item's HTML, escaped or in CDATA", () => {
+    expect(feedImageOf('<description>&lt;img src="https://www.bandt.com.au/wp-content/x.jpg" /&gt; Text</description>', FEED)).toBe(
+      "https://www.bandt.com.au/wp-content/x.jpg",
+    )
+    expect(feedImageOf('<content:encoded><![CDATA[<p><img class="a" src="/wp-content/y.jpg"></p>]]></content:encoded>', FEED)).toBe(
+      "https://www.bandt.com.au/wp-content/y.jpg",
+    )
+  })
+
+  it("keeps https only and never a dollar figure", () => {
+    expect(feedImageOf('<media:thumbnail url="http://cdn.example.com/t.png"/>', FEED)).toBe("")
+    expect(feedImageOf('<media:thumbnail url="javascript:alert(1)"/>', FEED)).toBe("")
+    expect(feedImageOf('<media:thumbnail url="https://cdn.example.com/$50-deal.png"/>', FEED)).toBe("")
+  })
+
+  it("reads og:image from an article page in either attribute order", () => {
+    const page = "https://www.bandt.com.au/story/"
+    expect(pageImageOf('<head><meta property="og:image" content="https://cdn.example.com/og.jpg"></head>', page)).toBe("https://cdn.example.com/og.jpg")
+    expect(pageImageOf('<meta content="/img/og.jpg" property="og:image" />', page)).toBe("https://www.bandt.com.au/img/og.jpg")
+    expect(pageImageOf('<meta name="twitter:image" content="https://cdn.example.com/tw.jpg">', page)).toBe("https://cdn.example.com/tw.jpg")
+    expect(pageImageOf("<title>No image</title>", page)).toBe("")
+  })
+
+  it("puts the feed image on the parsed item, and leaves it off when there is none", () => {
+    const withImage = item().replace("</item>", '<media:content url="https://cdn.example.com/a.jpg" medium="image"/></item>')
+    expect(parseNewsFeed(rss(withImage), BANDT)[0]?.image).toBe("https://cdn.example.com/a.jpg")
+    expect(parseNewsFeed(rss(item()), BANDT)[0]).not.toHaveProperty("image")
   })
 })

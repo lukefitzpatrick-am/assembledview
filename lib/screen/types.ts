@@ -40,6 +40,8 @@ export type ScreenNewsItem = {
   link: string
   /** ISO instant. */
   publishedAt: string
+  /** The story's key image (https, from the feed or the article's og:image); absent when none. */
+  image?: string
 }
 
 export type ScreenNews = {

@@ -114,6 +114,76 @@ function summaryOf(description: string, title: string): string {
   return out
 }
 
+/** Longest image URL kept. */
+const IMAGE_URL_MAX = 800
+
+/**
+ * An https image URL resolved against `base`, or "". Any host, since
+ * publishers serve images from CDNs; the TV loads it directly.
+ */
+function safeImage(url: string, base: string): string {
+  try {
+    const u = new URL(decodeEntities(url.trim()), base)
+    if (u.protocol !== "https:" || u.href.length > IMAGE_URL_MAX || hasDollarFigure(u.href)) return ""
+    return u.href
+  } catch {
+    return ""
+  }
+}
+
+function attr(tag: string, name: string): string {
+  return tag.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']+)["']`, "i"))?.[1] ?? ""
+}
+
+/** The raw (unstripped) contents of the first `<tag>`, CDATA unwrapped and entities decoded. */
+function tagHtml(block: string, tag: string): string {
+  const m = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "i"))
+  return m ? decodeEntities(m[1]!.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")) : ""
+}
+
+/**
+ * The story's key image from the feed item: media:content or media:thumbnail,
+ * an image enclosure, then the first <img> in the item's HTML. "" when none.
+ */
+export function feedImageOf(block: string, feedUrl: string): string {
+  const tags = [...block.matchAll(/<(media:content|media:thumbnail|enclosure)\b[^>]*>/gi)].map((m) => ({ name: m[1]!.toLowerCase(), tag: m[0] }))
+  const candidates: string[] = []
+  for (const t of tags) {
+    const url = attr(t.tag, "url")
+    if (!url) continue
+    const type = attr(t.tag, "type").toLowerCase()
+    const medium = attr(t.tag, "medium").toLowerCase()
+    const looksImage = /\.(jpe?g|png|webp|gif)(\?|$)/i.test(url)
+    if (t.name === "media:thumbnail" || medium === "image" || type.startsWith("image/") || (t.name === "media:content" && !type && !medium && looksImage)) {
+      candidates.push(url)
+    }
+  }
+  for (const tag of ["content:encoded", "description", "content", "summary"]) {
+    const img = tagHtml(block, tag).match(/<img\b[^>]*>/i)?.[0]
+    const src = img ? attr(img, "src") : ""
+    if (src) candidates.push(src)
+  }
+  for (const c of candidates) {
+    const safe = safeImage(c, feedUrl)
+    if (safe) return safe
+  }
+  return ""
+}
+
+/** og:image (or twitter:image) from an article page's HTML, resolved against the page URL, or "". */
+export function pageImageOf(html: string, pageUrl: string): string {
+  for (const want of ["og:image:secure_url", "og:image", "twitter:image"]) {
+    for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
+      const tag = m[0]
+      const key = (attr(tag, "property") || attr(tag, "name")).toLowerCase()
+      if (key !== want) continue
+      const safe = safeImage(attr(tag, "content"), pageUrl)
+      if (safe) return safe
+    }
+  }
+  return ""
+}
+
 function isoOrNull(value: string): string | null {
   const t = Date.parse(value)
   return Number.isFinite(t) ? new Date(t).toISOString() : null
@@ -134,7 +204,8 @@ export function parseNewsFeed(xml: string, feed: { source: string; url: string }
     if (!title || title.length > TITLE_MAX || !publishedAt || hasDollarFigure(title)) continue
     const link = safeLink(b.atom ? atomLink(b.body) : tagText(b.body, "link"), feed.url)
     const description = b.atom ? tagText(b.body, "summary") : tagText(b.body, "description")
-    out.push({ source: feed.source, title, summary: summaryOf(description, title), link, publishedAt })
+    const image = feedImageOf(b.body, feed.url)
+    out.push({ source: feed.source, title, summary: summaryOf(description, title), link, publishedAt, ...(image ? { image } : {}) })
   }
   return out
 }

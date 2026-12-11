@@ -30,9 +30,15 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const item = (await latestSnapshot())?.creative?.items[index]
     if (!item) return notFound()
     const row = await readScreenCreativePreview(getDb(), item.platform, item.creativeKey)
-    if (!row) return notFound()
+    if (!row) {
+      console.warn("[screen-creative] no cached preview", index)
+      return notFound()
+    }
     const blob = await getPrivateBlob(row.blobPathname)
-    if (!blob || blob.statusCode !== 200 || !blob.stream) return notFound()
+    if (!blob || blob.statusCode !== 200 || !blob.stream) {
+      console.warn("[screen-creative] preview blob unreadable", index, blob?.statusCode ?? "none")
+      return notFound()
+    }
     return new NextResponse(blob.stream, {
       status: 200,
       headers: {
@@ -42,7 +48,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       },
     })
   } catch (err) {
-    if (err instanceof BlobNotFoundError) return notFound()
+    if (err instanceof BlobNotFoundError) {
+      console.warn("[screen-creative] preview blob missing", index)
+      return notFound()
+    }
     console.error("[screen-creative]", err)
     return NextResponse.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } })
   }

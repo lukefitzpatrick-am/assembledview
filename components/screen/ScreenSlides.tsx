@@ -7,6 +7,7 @@
 import Image from "next/image"
 import type { ReactNode } from "react"
 
+import { ScreenImage } from "@/components/screen/ScreenImage"
 import { parseDateOnlyString } from "@/lib/dates/civil"
 import { formatPercent } from "@/lib/format/money"
 import type { ScreenSnapshot } from "@/lib/screen/types"
@@ -306,8 +307,7 @@ export function buildScreenSlides(s: ScreenSnapshot, creativeBase?: string): Scr
             {ads.map((ad, i) => (
               <div key={`${ad.platform}-${ad.creativeKey}`} className="overflow-hidden rounded-[28px] bg-am-white">
                 <div className="relative h-[470px] bg-am-context">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- private preview streamed through the device link */}
-                  <img
+                  <ScreenImage
                     src={`${creativeBase}/${i}?d=${encodeURIComponent(s.creative!.asOfDate)}`}
                     alt={`${ad.client} ad`}
                     className="h-full w-full object-contain"
@@ -372,6 +372,8 @@ export function buildScreenSlides(s: ScreenSnapshot, creativeBase?: string): Scr
   const news = s.news?.items ?? []
   for (let i = 0; i < news.length; i += 2) {
     const pair = news.slice(i, i + 2)
+    // Image band on both cards when either story has one, so the pair lines up.
+    const withImages = pair.some((p) => p.image)
     slides.push({
       key: `news-${i}`,
       ground: i % 4 === 0 ? "white" : "sand",
@@ -381,18 +383,29 @@ export function buildScreenSlides(s: ScreenSnapshot, creativeBase?: string): Scr
           <Title>
             What the industry is <Serif>talking about</Serif>.
           </Title>
-          <div className={cn("mt-[70px] grid gap-10", pair.length === 2 ? "grid-cols-2" : "grid-cols-1")}>
+          <div className={cn("grid gap-10", withImages ? "mt-[48px]" : "mt-[70px]", pair.length === 2 ? "grid-cols-2" : "grid-cols-1")}>
             {pair.map((item) => (
               <article
                 key={`${item.source}-${item.publishedAt}`}
-                className={cn("rounded-[28px] px-14 py-12", i % 4 === 0 ? "bg-am-sand" : "bg-am-white")}
+                className={cn("overflow-hidden rounded-[28px]", i % 4 === 0 ? "bg-am-sand" : "bg-am-white")}
               >
-                <div className="flex items-center gap-5">
-                  <span className="rounded-pill bg-am-sky px-7 py-3 text-[28px] font-bold text-am-ink">{item.source}</span>
-                  <span className="text-[26px] text-am-muted">{newsAge(item.publishedAt, s.builtAt)}</span>
+                {withImages ? (
+                  <div className="h-[280px] bg-am-context">
+                    {item.image ? <ScreenImage src={item.image} alt="" className="h-full w-full object-cover" /> : null}
+                  </div>
+                ) : null}
+                <div className={withImages ? "px-12 py-9" : "px-14 py-12"}>
+                  <div className="flex items-center gap-5">
+                    <span className="rounded-pill bg-am-sky px-7 py-3 text-[28px] font-bold text-am-ink">{item.source}</span>
+                    <span className="text-[26px] text-am-muted">{newsAge(item.publishedAt, s.builtAt)}</span>
+                  </div>
+                  <h3 className={cn("line-clamp-3 font-extrabold leading-[1.08]", withImages ? "mt-6 text-[44px]" : "mt-8 text-[52px]")}>{item.title}</h3>
+                  {item.summary ? (
+                    <p className={cn("leading-[1.4] text-am-body", withImages ? "mt-5 line-clamp-2 text-[28px]" : "mt-7 line-clamp-5 text-[32px]")}>
+                      {item.summary}
+                    </p>
+                  ) : null}
                 </div>
-                <h3 className="mt-8 line-clamp-3 text-[52px] font-extrabold leading-[1.08]">{item.title}</h3>
-                {item.summary ? <p className="mt-7 line-clamp-5 text-[32px] leading-[1.4] text-am-body">{item.summary}</p> : null}
               </article>
             ))}
           </div>

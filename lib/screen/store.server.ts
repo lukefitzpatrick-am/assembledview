@@ -44,7 +44,11 @@ async function insertSnapshot(db: Db, snapshot: ScreenSnapshot, durationMs: numb
  * yesterday, results and creative are worked out and a second snapshot is
  * stored with them.
  */
-export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Date(), opts: { dailyPass?: boolean } = {}) {
+export async function buildAndStoreSnapshot(
+  db: Db = getDb(),
+  now: Date = new Date(),
+  opts: { dailyPass?: boolean; refreshNews?: boolean } = {},
+) {
   const started = Date.now()
   const today = getMelbourneTodayISO(now)
   // News is read about hourly; the stored copy rides along in between (D5).
@@ -54,7 +58,7 @@ export async function buildAndStoreSnapshot(db: Db = getDb(), now: Date = new Da
     readScreenCampaigns(db, today),
     readLivePublishers(db, today),
     readScreenPacing(db, today),
-    newsIsDue(stored, now) ? fetchScreenNews() : Promise.resolve(null),
+    opts.refreshNews || newsIsDue(stored, now) ? fetchScreenNews(fetch, now) : Promise.resolve(null),
     readOptimisationDays(db, today),
   ])
   const news = chooseNews({ stored, now, fetched, sourceOrder: SCREEN_NEWS_FEEDS.map((f) => f.source) })

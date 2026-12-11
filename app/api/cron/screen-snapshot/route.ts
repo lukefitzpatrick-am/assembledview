@@ -23,8 +23,8 @@ const SCREEN_LAST_HOUR = 19
  * stores it in screen_snapshots and deletes rows older than two days.
  * Needs the wall_screen switch (Admin > Features), which needs migration 0135.
  * From 10am it also works out the day's ROAS lifts and ads in market once.
- * `?force=1` builds outside those hours and runs that daily pass at once
- * (still needs the cron secret).
+ * `?force=1` builds outside those hours, reads the news again and runs that
+ * daily pass at once (still needs the cron secret).
  */
 export async function GET(request: Request) {
   if (!assertCronSecret(request)) {
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   }
   try {
     const dailyPass = force || hour >= DAILY_PASS_FIRST_HOUR
-    return NextResponse.json({ status: "ok", ...(await buildAndStoreSnapshot(undefined, undefined, { dailyPass })) })
+    return NextResponse.json({ status: "ok", ...(await buildAndStoreSnapshot(undefined, undefined, { dailyPass, refreshNews: force })) })
   } catch (err) {
     console.error("[screen-snapshot]", err)
     return NextResponse.json({ status: "error", message: err instanceof Error ? err.message : "build failed" }, { status: 500 })
