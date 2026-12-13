@@ -1,4 +1,5 @@
-import { AdminHome } from "@/components/dashboard/AdminHome"
+import { HomeVersionTabs } from "@/components/dashboard/HomeVersionTabs"
+import { homeVersionFrom } from "@/lib/dashboard/homeVersion"
 import { redirect } from "next/navigation"
 import { auth0 } from "@/lib/auth0"
 import { getUserClientIdentifier, getUserRoles, getUserPrimaryMbaNumber, getUserMbaNumbers } from "@/lib/rbac"
@@ -6,7 +7,7 @@ import { pageMetadata } from "@/lib/nav/routeManifest"
 
 export const metadata = pageMetadata("/dashboard")
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
   const session = await auth0.getSession()
   const user = session?.user
 
@@ -58,6 +59,6 @@ export default async function DashboardPage() {
     redirect("/unauthorized")
   }
 
-  // Admin access granted
-  return <AdminHome />
+  // Admin access granted. New and classic home side by side during the rollout; ?view=new|classic picks one.
+  return <HomeVersionTabs fromLink={homeVersionFrom((await searchParams).view)} />
 }

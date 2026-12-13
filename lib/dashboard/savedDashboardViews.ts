@@ -137,7 +137,7 @@ export function readClientsFromLegacyPinKey(key: string | null): string[] {
   }
 }
 
-function cloneDashboardViewFilters(f: DashboardViewFilters): DashboardViewFilters {
+export function cloneDashboardViewFilters(f: DashboardViewFilters): DashboardViewFilters {
   return {
     campaignSearch: f.campaignSearch,
     clients: [...f.clients],

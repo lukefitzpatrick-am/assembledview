@@ -10,6 +10,7 @@
 
 import { BRAND } from '@/lib/brand';
 import { BRAND_SERIES, MEDIA_TYPE_COLOUR } from '@/lib/design/mediaFamilies';
+import { useTheme } from 'next-themes';
 import { formatMoney, formatMoneyCompact } from '@/lib/format/money';
 import {
   getMediaColor,
@@ -169,6 +170,12 @@ export function getChartTheme(mode: ChartMode) {
     barRadius: 999,
     barGap: 2,
   }
+}
+
+/** Chart theme for the current light or dark mode (the classic home's charts). */
+export function useChartTheme() {
+  const { resolvedTheme } = useTheme()
+  return getChartTheme(resolvedTheme === 'dark' ? 'dark' : 'light')
 }
 
 const CHANNEL_COLOR_ALIASES: Record<string, keyof typeof CHANNEL_COLORS> = {
