@@ -81,4 +81,17 @@ describe("Xero sync consecutive stage failures", () => {
     )
     assert.deepEqual(alerted, ["contacts"])
   })
+
+  it("does not alert while an incomplete stage keeps storing rows (PDF backlog, 13 Dec)", () => {
+    const alerted = xeroStageConsecutiveFailures(
+      [
+        { id: 12, stage: "pdfs", status: "incomplete", run_started_at: hoursAgo(1), invoices_upserted: 10 },
+        { id: 11, stage: "pdfs", status: "incomplete", run_started_at: hoursAgo(25), invoices_upserted: "10" },
+        { id: 10, stage: "import", status: "incomplete", run_started_at: hoursAgo(1), invoices_upserted: 0 },
+        { id: 9, stage: "import", status: "incomplete", run_started_at: hoursAgo(25), invoices_upserted: null },
+      ],
+      NOW,
+    )
+    assert.deepEqual(alerted, ["import"])
+  })
 })

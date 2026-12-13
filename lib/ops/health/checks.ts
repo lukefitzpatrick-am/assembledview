@@ -21,6 +21,8 @@ import { addDaysISO } from "@/lib/dates/civil"
 
 const SEARCH_FACT = "ASSEMBLEDVIEW.MART.SEARCH_PACING_FACT"
 const PACING_FACT = "ASSEMBLEDVIEW.MART.PACING_FACT"
+/** Carries SOURCE ('Taboola', 'DV360', ...); PACING_FACT labels both 'Programmatic - Display'. */
+const PLATFORM_SPEND_DAY = "ASSEMBLEDVIEW.MART.VW_PLATFORM_SPEND_LINE_DAY"
 
 type PlatformSpec = {
   name: string
@@ -36,18 +38,15 @@ const PLATFORMS: PlatformSpec[] = [
   { name: "google", table: SEARCH_FACT, channelWhere: null },
   { name: "meta", table: SOCIAL_PACING_TABLE, channelWhere: "LOWER(CHANNEL) LIKE '%meta%'" },
   { name: "tiktok", table: SOCIAL_PACING_TABLE, channelWhere: "LOWER(CHANNEL) LIKE '%tiktok%'" },
-  { name: "taboola", table: PACING_FACT, channelWhere: "LOWER(CHANNEL) LIKE '%taboola%'" },
+  // VW_PACING_TABOOLA writes CHANNEL 'Programmatic - Display', so a CHANNEL
+  // filter never matched Taboola; SOURCE in the spend view does.
+  { name: "taboola", table: PLATFORM_SPEND_DAY, channelWhere: "SOURCE = 'Taboola'" },
   {
     name: "cm360",
     table: PACING_FACT,
     channelWhere: "(LOWER(CHANNEL) LIKE '%ad serving%' OR LOWER(CHANNEL) LIKE '%cm360%')",
   },
-  {
-    name: "dv360",
-    table: PACING_FACT,
-    channelWhere:
-      "(LOWER(CHANNEL) LIKE '%dv360%' OR (LOWER(CHANNEL) LIKE '%programmatic%' AND LOWER(CHANNEL) NOT LIKE '%taboola%'))",
-  },
+  { name: "dv360", table: PLATFORM_SPEND_DAY, channelWhere: "SOURCE = 'DV360'" },
 ]
 
 type FreshnessRow = {
@@ -195,6 +194,8 @@ export type XeroStageLogRow = {
   stage: string | null
   status: string | null
   run_started_at: string | Date | null
+  /** Rows the stage stored. An `incomplete` run that stored rows is progress. */
+  invoices_upserted?: number | string | null
 }
 
 function ageHours(startedAt: Date, now: Date): number {
@@ -202,8 +203,9 @@ function ageHours(startedAt: Date, now: Date): number {
 }
 
 /**
- * Newest success row per stage. Green only when every stage succeeded within
- * 36h. Any missing or older success is red. There is no amber band.
+ * Newest success row per stage (an `incomplete` run that stored rows counts,
+ * so a PDF backlog draining 10 a run stays green). Green only when every stage
+ * succeeded within 36h. Any missing or older success is red. There is no amber band.
  */
 export function xeroSyncFreshnessFromStages(
   newestSuccessByStage: Partial<Record<XeroSyncStageName, XeroStageSuccess | null>>,
@@ -244,13 +246,15 @@ function isStaleRunning(row: XeroStageLogRow, now: Date): boolean {
 }
 
 function isStageFailure(row: XeroStageLogRow, now: Date): boolean {
-  if (row.status === "failed" || row.status === "incomplete") return true
+  if (row.status === "failed") return true
+  if (row.status === "incomplete") return !(Number(row.invoices_upserted ?? 0) > 0)
   return isStaleRunning(row, now)
 }
 
 /**
  * A stage alerts when its two newest considered runs both failed or timed out.
- * `incomplete` is the clean budget stop. A `running` row older than 2h is a
+ * `incomplete` is the clean budget stop; it counts as a failure only when it
+ * stored nothing (an incomplete run that stored rows is a backlog draining). A `running` row older than 2h is a
  * platform kill. A `running` row newer than 2h is still in flight and skipped.
  */
 export function xeroStageConsecutiveFailures(
@@ -297,7 +301,7 @@ export async function checkXeroSyncFreshness(
       SELECT DISTINCT ON (stage)
         stage, run_started_at
       FROM xero_sync_log
-      WHERE status = 'success'
+      WHERE (status = 'success' OR (status = 'incomplete' AND COALESCE(invoices_upserted, 0) > 0))
         AND stage IN ('invoices', 'import', 'contacts', 'pdfs')
       ORDER BY stage, run_started_at DESC NULLS LAST
     `)
@@ -333,7 +337,7 @@ export async function checkXeroStageFailures(
 ): Promise<OpsCheckResult> {
   try {
     const result = await db.execute(sql`
-      SELECT id, stage, status, run_started_at
+      SELECT id, stage, status, run_started_at, invoices_upserted
       FROM xero_sync_log
       WHERE stage IN ('invoices', 'import', 'contacts', 'pdfs')
       ORDER BY id DESC
