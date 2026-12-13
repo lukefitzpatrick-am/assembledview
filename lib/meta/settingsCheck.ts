@@ -57,6 +57,8 @@ export type MetaSettingsResult = {
   account: MetaAccount
   counts: { campaigns: number; adSets: number; ads: number }
   findings: MetaFinding[]
+  /** Set by the server read when a list hit its page limit (C-641). */
+  truncated?: boolean
 }
 
 export type MetaSettingsAccountResult =
@@ -98,8 +100,7 @@ function adUrls(c: MetaCreative | undefined): string[] {
 
 /**
  * Keep the items that belong to the plan: a campaign or ad set whose name
- * carries the MBA, everything under them, and ads named for the plan. Archived
- * and deleted items are dropped.
+ * carries the MBA, and everything under them. Archived and deleted items are dropped.
  */
 export function checkMetaSettings(input: {
   mbaNumber: string
@@ -117,7 +118,7 @@ export function checkMetaSettings(input: {
     (a) => live(a) && (planCampaignIds.has(String(a.campaign_id)) || nameIsForPlan(a.name, mbaNumber)),
   )
   const adSetIds = new Set(adSets.map((a) => a.id))
-  const ads = input.ads.filter((ad) => live(ad) && (adSetIds.has(String(ad.adset_id)) || nameIsForPlan(ad.name, mbaNumber)))
+  const ads = input.ads.filter((ad) => live(ad) && adSetIds.has(String(ad.adset_id)))
   const campaignIds = new Set([...planCampaignIds, ...adSets.map((a) => String(a.campaign_id))])
 
   const findings: MetaFinding[] = []

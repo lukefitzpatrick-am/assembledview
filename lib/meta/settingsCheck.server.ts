@@ -6,6 +6,7 @@ import { clientIdForMba } from "@/lib/pacing/relabel/match/load"
 import { MetaGraphError, metaGetList, metaGetObject } from "./graph.server"
 import {
   checkMetaSettings,
+  nameIsForPlan,
   type MetaAccount,
   type MetaAd,
   type MetaAdSet,
@@ -23,27 +24,41 @@ async function checkAccount(token: string, accountRef: string, mbaNumber: string
   const act = `act_${accountRef}`
   // Meta's name filter; the pure check re-reads names with the line id rules.
   const byName = { filtering: JSON.stringify([{ field: "name", operator: "CONTAIN", value: mbaNumber }]) }
-  const [account, campaigns, namedAdSets] = await Promise.all([
+  let truncated = false
+  const list = async <T>(edge: string, params: Record<string, string>) => {
+    const r = await metaGetList<T>(token, `${act}/${edge}`, params)
+    truncated ||= r.truncated
+    return r.items
+  }
+  // Meta's filter takes an id list; keep each query string short.
+  const listIn = async <T>(edge: string, fields: string, field: string, ids: string[]) =>
+    (
+      await Promise.all(
+        chunks(ids, 50).map((part) =>
+          list<T>(edge, { fields, filtering: JSON.stringify([{ field, operator: "IN", value: part }]) }),
+        ),
+      )
+    ).flat()
+
+  const [account, namedCampaigns, namedAdSets] = await Promise.all([
     metaGetObject<MetaAccount>(token, act, { fields: "id,name,currency" }),
-    metaGetList<MetaCampaign>(token, `${act}/campaigns`, { fields: "id,name,effective_status", ...byName }),
-    metaGetList<MetaAdSet>(token, `${act}/adsets`, { fields: AD_SET_FIELDS, ...byName }),
+    list<MetaCampaign>("campaigns", { fields: "id,name,effective_status", ...byName }),
+    list<MetaAdSet>("adsets", { fields: AD_SET_FIELDS, ...byName }),
   ])
+  const campaigns = namedCampaigns.filter((c) => nameIsForPlan(c.name, mbaNumber))
   // Ad sets under a plan campaign whose own names lack the MBA.
-  const campaignIds = campaigns.map((c) => c.id)
-  const underCampaigns = campaignIds.length
-    ? await metaGetList<MetaAdSet>(token, `${act}/adsets`, {
-        fields: AD_SET_FIELDS,
-        filtering: JSON.stringify([{ field: "campaign.id", operator: "IN", value: campaignIds }]),
-      })
-    : []
-  const adSets = [...new Map([...namedAdSets, ...underCampaigns].map((a) => [a.id, a])).values()]
-  const ads = adSets.length
-    ? await metaGetList<MetaAd>(token, `${act}/ads`, {
-        fields: AD_FIELDS,
-        filtering: JSON.stringify([{ field: "adset.id", operator: "IN", value: adSets.map((a) => a.id) }]),
-      })
-    : []
-  return checkMetaSettings({ mbaNumber, account, campaigns, adSets, ads })
+  const underCampaigns = await listIn<MetaAdSet>("adsets", AD_SET_FIELDS, "campaign.id", campaigns.map((c) => c.id))
+  const adSets = [...new Map([...namedAdSets, ...underCampaigns].map((a) => [a.id, a])).values()].filter(
+    (a) => nameIsForPlan(a.name, mbaNumber) || campaigns.some((c) => c.id === a.campaign_id),
+  )
+  const ads = await listIn<MetaAd>("ads", AD_FIELDS, "adset.id", adSets.map((a) => a.id))
+  return { ...checkMetaSettings({ mbaNumber, account, campaigns, adSets, ads }), truncated }
+}
+
+function chunks<T>(xs: T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < xs.length; i += size) out.push(xs.slice(i, i + size))
+  return out
 }
 
 /** Read every active Meta ad account on the plan's client and check the plan's items. Read only. */

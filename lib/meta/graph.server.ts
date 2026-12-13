@@ -65,17 +65,21 @@ export async function metaGetObject<T>(token: string, path: string, params: Reco
 }
 
 /**
- * A list edge, following `paging.next` up to MAX_PAGES.
+ * A list edge, following `paging.next` up to MAX_PAGES; `truncated` when more pages were left.
  * shortcut: no retry or back-off on rate limits (codes 17, 80004); the error is shown. Add back-off with the push phase.
  */
-export async function metaGetList<T>(token: string, path: string, params: Record<string, string>): Promise<T[]> {
-  const out: T[] = []
+export async function metaGetList<T>(
+  token: string,
+  path: string,
+  params: Record<string, string>,
+): Promise<{ items: T[]; truncated: boolean }> {
+  const items: T[] = []
   let url: URL | null = graphUrl(path, { limit: "200", ...params })
   for (let page = 0; url && page < MAX_PAGES; page++) {
     const body = await getJson(url, token)
-    out.push(...((body.data as T[] | undefined) ?? []))
+    items.push(...((body.data as T[] | undefined) ?? []))
     const next = (body.paging as { next?: string } | undefined)?.next
     url = next ? new URL(next) : null
   }
-  return out
+  return { items, truncated: url != null }
 }

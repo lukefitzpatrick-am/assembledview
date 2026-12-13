@@ -64,7 +64,7 @@ export function MetaSettingsCheckPanel({ mbaNumber }: { mbaNumber: string }) {
               differ from Assembled defaults. Read only: nothing is changed in Meta.
             </CardDescription>
           </div>
-          <Button size="sm" variant="outline" onClick={() => void run()} disabled={loading}>
+          <Button size="sm" variant="outline" onClick={() => void run()} disabled={loading} aria-busy={loading}>
             {data ? "Check again" : "Check Meta now"}
           </Button>
         </div>
@@ -95,7 +95,12 @@ export function MetaSettingsCheckPanel({ mbaNumber }: { mbaNumber: string }) {
                     {acc.result.counts.adSets} ad sets, {acc.result.counts.ads} ads for this plan.
                   </span>
                 </p>
-                {acc.result.counts.adSets + acc.result.counts.ads === 0 ? (
+                {acc.result.truncated ? (
+                  <p className="text-sm text-muted-foreground">
+                    Meta returned more items than one check reads (2,000 per list), so some may not be checked.
+                  </p>
+                ) : null}
+                {acc.result.counts.campaigns + acc.result.counts.adSets === 0 ? (
                   <p className="text-sm text-muted-foreground">Nothing in this account carries {mbaNumber} in its name.</p>
                 ) : acc.result.findings.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Everything checked matches Assembled defaults.</p>
