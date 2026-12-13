@@ -48,6 +48,13 @@ test("re-selecting the same client skips; empty current does not skip first pick
   assert.equal(shouldSkipClientChange("", "42"), false)
 })
 
+test("re-picking the same client refills a blank MBA identifier or number (PGA, 3 Dec)", () => {
+  assert.equal(shouldSkipClientChange("20", "20", { mbaidentifier: "pgaaus", mbaNumber: "pgaaus019" }), true)
+  assert.equal(shouldSkipClientChange("20", "20", { mbaidentifier: "", mbaNumber: "" }), false)
+  assert.equal(shouldSkipClientChange("20", "20", { mbaidentifier: "pgaaus", mbaNumber: "" }), false)
+  assert.equal(shouldSkipClientChange("20", "20", { mbaidentifier: null, mbaNumber: "pgaaus019" }), false)
+})
+
 test("two back-to-back selections: only the second token may apply", () => {
   const ref = { current: 0 }
   const firstToken = beginMbaNumberRequest(ref)

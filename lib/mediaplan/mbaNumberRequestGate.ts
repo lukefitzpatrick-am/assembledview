@@ -19,10 +19,17 @@ export function shouldApplyMbaNumberResponse(
   return requestToken === currentToken
 }
 
-/** Re-opening the client selector on the same id is not a client change. */
+/**
+ * Re-opening the client selector on the same id is not a client change,
+ * unless the form lost the client's MBA identifier or number (draft restore
+ * or revert resets the form but not the picker): then re-picking refills them.
+ */
 export function shouldSkipClientChange(
   currentClientId: string,
-  nextClientId: string
+  nextClientId: string,
+  formIds?: { mbaidentifier?: string | null; mbaNumber?: string | null }
 ): boolean {
-  return nextClientId !== "" && nextClientId === currentClientId
+  if (nextClientId === "" || nextClientId !== currentClientId) return false
+  if (!formIds) return true
+  return Boolean(formIds.mbaidentifier) && Boolean(formIds.mbaNumber)
 }

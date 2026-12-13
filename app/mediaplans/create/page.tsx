@@ -2500,7 +2500,12 @@ function CreateMediaPlan() {
   )
 
   const handleClientChange = (clientId: string) => {
-    if (shouldSkipClientChange(selectedClientId, clientId)) {
+    if (
+      shouldSkipClientChange(selectedClientId, clientId, {
+        mbaidentifier: form.getValues("mbaidentifier"),
+        mbaNumber: form.getValues("mba_number"),
+      })
+    ) {
       return
     }
     // B6 notes F1: once the first Save created the master, the MBA number and
