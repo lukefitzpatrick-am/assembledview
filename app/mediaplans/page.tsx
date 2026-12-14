@@ -733,12 +733,17 @@ function MediaPlansPageInner() {
         }
         punctuate={false}
         actions={
-          <Button asChild className="h-9 whitespace-nowrap">
-            <Link href={createCampaignHref(clientFeatureOn("campaign_shell_create"))}>
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Create campaign
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" className="h-9 whitespace-nowrap">
+              <Link href="/admin/schedule-ingest">Load publisher schedule</Link>
+            </Button>
+            <Button asChild className="h-9 whitespace-nowrap">
+              <Link href={createCampaignHref(clientFeatureOn("campaign_shell_create"))}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Create campaign
+              </Link>
+            </Button>
+          </div>
         }
       />
 
