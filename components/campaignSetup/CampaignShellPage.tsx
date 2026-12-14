@@ -316,7 +316,7 @@ export function CampaignShellPage({ mba }: { mba: string }) {
               )}
             </dd>
             <dt className="text-muted-foreground">Response due</dt>
-            <dd>{shell.responseDue}</dd>
+            <dd>{shell.responseDue || "Not set"}</dd>
             <dt className="text-muted-foreground">Client approval by</dt>
             <dd>{shell.approvalDue ?? "Not set"}</dd>
             <dt className="text-muted-foreground">Budget ex GST</dt>

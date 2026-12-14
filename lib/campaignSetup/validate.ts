@@ -5,6 +5,7 @@
 import { folderNameProblem } from "@/lib/m365/links/folderTemplate"
 import { isStaffEmail } from "@/lib/m365/links/write"
 import { END_BEFORE_START_MESSAGE } from "@/lib/mediaplan/dateOrder"
+import { DEFAULT_RESPONSE_TYPE, isResponseType, type ResponseType } from "./responseTypes"
 
 /** Same cap as Set up in Teams (phase 1), so the Teams call stays inside its time limit. */
 export const MAX_TEAM = 10
@@ -19,7 +20,10 @@ export type SetupInput = {
   end: string
   accountLead: string
   team: string[]
-  responseDue: string
+  /** Optional since 0163 (Luke, 14 Dec 2026). */
+  responseDue: string | null
+  /** Which campaign tasks Create makes (responseTypes.ts). */
+  responseType: ResponseType
   approvalDue: string | null
   /** Dollars ex GST, or null. */
   budget: number | null
@@ -72,8 +76,10 @@ export function parseSetupInput(body: unknown, today: string): { ok: true; value
   if (outside.length) return { ok: false, error: `Only Assembled Media staff can be on the team: ${outside.join(", ")}` }
   if (team.length > MAX_TEAM) return { ok: false, error: `Pick at most ${MAX_TEAM} people for the team.` }
   const responseDue = str(b.responseDue)
-  if (!isRealDay(responseDue)) return { ok: false, error: "Give the date the response is due to the client." }
-  if (responseDue < today) return { ok: false, error: "The response due date can't be in the past." }
+  if (responseDue && !isRealDay(responseDue)) return { ok: false, error: "The response due date isn't a real date." }
+  if (responseDue && responseDue < today) return { ok: false, error: "The response due date can't be in the past." }
+  const rawType = str(b.responseType).toLowerCase()
+  if (rawType && !isResponseType(rawType)) return { ok: false, error: "Response type must be Simple, Standard or Full response." }
   const approvalRaw = str(b.approvalDue)
   if (approvalRaw && !isRealDay(approvalRaw)) return { ok: false, error: "The client approval date isn't a real date." }
   let budget: number | null = null
@@ -98,7 +104,8 @@ export function parseSetupInput(body: unknown, today: string): { ok: true; value
       end,
       accountLead,
       team,
-      responseDue,
+      responseDue: responseDue || null,
+      responseType: rawType ? (rawType as ResponseType) : DEFAULT_RESPONSE_TYPE,
       approvalDue: approvalRaw || null,
       budget,
       howBriefed: (how || null) as HowBriefed | null,

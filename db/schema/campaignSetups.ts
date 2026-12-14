@@ -34,7 +34,7 @@ export const campaignSetups = pgTable(
     requestId: text("request_id").notNull(),
     accountLeadEmail: text("account_lead_email").notNull(),
     teamEmails: text("team_emails").array().notNull().default(sql`'{}'`),
-    responseDueOn: date("response_due_on", { mode: "string" }).notNull(),
+    responseDueOn: date("response_due_on", { mode: "string" }),
     approvalDueOn: date("approval_due_on", { mode: "string" }),
     howBriefed: text("how_briefed"),
     teamsSkippedReason: text("teams_skipped_reason"),

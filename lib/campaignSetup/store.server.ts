@@ -23,6 +23,8 @@ import { allocateNextMbaNumber } from "@/lib/mediaplan/allocateNextMbaNumber"
 import type { SetupInput } from "@/lib/campaignSetup/validate"
 
 export const SETUP_MARKER = "0150_campaign_setups"
+/** 0163: response_due_on may be null. Before it, Create still needs the date. */
+export const RESPONSE_DUE_OPTIONAL_MARKER = "0163_campaign_setups_response_due_optional"
 /** A second press with the same request id inside this window gets the first result. */
 export const REPLAY_WINDOW_MS = 10 * 60 * 1000
 const MAX_NUMBER_TRIES = 3
@@ -120,6 +122,8 @@ export async function createShellWith(input: SetupInput, actor: string, d: Shell
 
 export async function createCampaignShell(input: SetupInput, actor: string): Promise<ShellOutcome> {
   if (!(await isMarkerApplied(SETUP_MARKER))) return { ok: false, status: 503, error: "Run SQL 0150 first." }
+  if (!input.responseDue && !(await isMarkerApplied(RESPONSE_DUE_OPTIONAL_MARKER)))
+    return { ok: false, status: 400, error: "Give the response due date. It becomes optional once SQL 0163 is run." }
   const db = getDb()
   return createShellWith(input, actor, {
     now: () => Date.now(),
@@ -177,7 +181,7 @@ export async function createCampaignShell(input: SetupInput, actor: string): Pro
       return r.status === "ok"
     },
     async seedTasks({ mba, input, actor }) {
-      return seedShellTasks({ mba, clientId: input.clientId, start: input.start, end: input.end, responseDue: input.responseDue, actorEmail: actor })
+      return seedShellTasks({ mba, clientId: input.clientId, start: input.start, end: input.end, responseDue: input.responseDue, responseType: input.responseType, actorEmail: actor })
     },
   })
 }
@@ -194,6 +198,7 @@ export type ShellRow = {
   budgetCents: number | null
   accountLead: string
   team: string[]
+  /** "" when none was given (0163). */
   responseDue: string
   approvalDue: string | null
   howBriefed: string | null
@@ -243,7 +248,7 @@ function shape(r: Record<string, unknown>, hasVersion: boolean): ShellRow {
     budgetCents: r.budgetCents == null ? null : Number(r.budgetCents),
     accountLead: String(r.accountLead),
     team: (r.team as string[]) ?? [],
-    responseDue: String(r.responseDue),
+    responseDue: r.responseDue == null ? "" : String(r.responseDue),
     approvalDue: (r.approvalDue as string | null) ?? null,
     howBriefed: (r.howBriefed as string | null) ?? null,
     teamsSkippedReason: (r.teamsSkippedReason as string | null) ?? null,

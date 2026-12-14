@@ -1,9 +1,10 @@
 "use client"
 
 /**
- * Create campaign (phase A, switch campaign_shell_create). One page: the brief
- * drop zone, the campaign facts, the team, Set up in Teams and the tasks, with
- * a box that says what pressing Create will do. Create saves the campaign with
+ * Create campaign (phase A, switch campaign_shell_create). One page: the
+ * campaign facts, the brief and response (response type, optional response
+ * date, brief drop zone), the team with Set up in Teams and the tasks, and a
+ * checklist of exactly what Create will make, tasks and dates included. Create saves the campaign with
  * no plan (call 1), uploads the brief files, then opens the campaign page,
  * which sets it up in Teams and files the brief. "Create and add media now"
  * does the same, then the campaign page opens the plan form for it; otherwise
@@ -13,7 +14,7 @@
 import { upload } from "@vercel/blob/client"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
@@ -22,6 +23,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Combobox } from "@/components/ui/combobox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Segmented, SegmentedItem } from "@/components/ui/segmented"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuthContext } from "@/contexts/AuthContext"
 import {
@@ -30,11 +32,21 @@ import {
   briefFileProblem,
   campaignChannelName,
   campaignNameProblem,
-  HOW_BRIEFED,
   MAX_TEAM,
   parseSetupInput,
 } from "@/lib/campaignSetup/validate"
+import {
+  DEFAULT_RESPONSE_TYPE,
+  isResponseType,
+  profileForResponseType,
+  RESPONSE_TYPE_HINT,
+  RESPONSE_TYPE_LABEL,
+  RESPONSE_TYPES,
+  type ResponseType,
+} from "@/lib/campaignSetup/responseTypes"
 import { getClientDisplayName } from "@/lib/clients/slug"
+import { expandSeedDueDates } from "@/lib/codex/seedProfile"
+import { formatHomeStartDay } from "@/lib/dashboard/homeBrief"
 import { fetchClientsList } from "@/lib/clients/fetchClientsList"
 import { melbourneParts } from "@/lib/dates/melbourne"
 import { clientFeatureOn } from "@/lib/features/client"
@@ -78,7 +90,7 @@ export function CreateCampaignScreen(props: {
   const [responseDue, setResponseDue] = useState("")
   const [approvalDue, setApprovalDue] = useState("")
   const [budget, setBudget] = useState("")
-  const [howBriefed, setHowBriefed] = useState("")
+  const [responseType, setResponseType] = useState<ResponseType>(DEFAULT_RESPONSE_TYPE)
   const [teamsTick, setTeamsTick] = useState(true)
   const [skipReason, setSkipReason] = useState("")
   const [tasksTick, setTasksTick] = useState(true)
@@ -154,13 +166,28 @@ export function CreateCampaignScreen(props: {
     responseDue,
     approvalDue,
     budget: budget.trim() === "" ? null : budget.replace(/[$,\s]/g, ""),
-    howBriefed,
+    responseType,
     setUpTeams: teamsOn,
     teamsSkippedReason: teamsOn ? "" : skipReason.trim() || (teamsBlocked ?? ""),
     makeTasks: tasksTick,
   }
   const check = parseSetupInput(body, today)
   const channel = name.trim() && nextMba ? campaignChannelName(name.trim(), nextMba) : null
+  // The tasks Create will make, as the server will make them (same profile and dates).
+  const { taskRows, taskCount } = useMemo(() => {
+    const profile = profileForResponseType(responseType)
+    // A date input can hold a 5-digit year; the date maths throws on anything but YYYY-MM-DD.
+    const ymd = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v)
+    if (!ymd(start) || !ymd(end) || end < start) {
+      const rows = profile.tasks.map((t) => ({ label: t.label, due: "" }))
+      return { taskRows: rows, taskCount: rows.length }
+    }
+    const rows = expandSeedDueDates({ profile, campaignStart: start, campaignEnd: end, responseDue: ymd(responseDue) ? responseDue : null })
+    const monthly = rows.filter((r) => r.label.startsWith("Monthly report"))
+    const out = rows.filter((r) => !r.label.startsWith("Monthly report")).map((r) => ({ label: r.label, due: formatHomeStartDay(r.dueYmd) }))
+    if (monthly.length) out.splice(out.findIndex((r) => r.label === "Go-live check") + 1, 0, { label: monthly.length === 1 ? "Monthly report" : `Monthly report (${monthly.length}, each month end)`, due: formatHomeStartDay(monthly[0].dueYmd) })
+    return { taskRows: out, taskCount: rows.length }
+  }, [responseType, start, end, responseDue])
 
   function addFiles(list: FileList | null) {
     if (!list) return
@@ -244,12 +271,83 @@ export function CreateCampaignScreen(props: {
         title="Create campaign"
         lede="Make the campaign the day the brief arrives. AV saves it, sets it up in Teams with its folders, files the brief and makes the tasks. Add the media now, or later from the campaign page."
       />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="space-y-6">
+          <section className={SECTION} aria-labelledby="campaign-h">
+            <h2 id="campaign-h" className="text-base font-medium text-foreground">Campaign</h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="client">Client (required)</Label>
+                <Combobox id="client" options={clientOptions} value={clientId} onValueChange={setClientId} placeholder="Pick a client" searchPlaceholder="Search clients" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="name">Campaign name (required){filledMark("name")}</Label>
+                <Input id="name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+                {name.trim() && campaignNameProblem(name.trim()) ? <p className="text-sm text-destructive">{campaignNameProblem(name.trim())}</p> : null}
+              </div>
+            </div>
+            {facts?.open.length ? (
+              <div className="rounded-card border border-border p-3 text-sm">
+                <p className="font-medium text-foreground">More for a campaign this client already has? Add it to that campaign as a new version instead.</p>
+                <ul className="mt-1 space-y-1">
+                  {facts.open.map((c) => (
+                    <li key={c.mba}>
+                      <Link className="underline underline-offset-4" href={`/mediaplans/mba/${encodeURIComponent(c.mba)}/edit`}>
+                        {c.name} ({c.mba})
+                      </Link>{" "}
+                      <span className="text-muted-foreground">{[c.status, c.start && c.end ? `${c.start} to ${c.end}` : ""].filter(Boolean).join(", ")}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1">
+                <Label htmlFor="start">Start (required){filledMark("start")}</Label>
+                <Input id="start" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="end">End (required){filledMark("end")}</Label>
+                <Input id="end" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="budget">Budget ex GST{filledMark("budget")}</Label>
+                <Input id="budget" inputMode="decimal" placeholder="$" value={budget} onChange={(e) => setBudget(e.target.value)} />
+              </div>
+            </div>
+          </section>
+
           <section className={SECTION} aria-labelledby="brief-h">
-            <h2 id="brief-h" className="text-lg font-medium text-foreground">Brief</h2>
+            <h2 id="brief-h" className="text-base font-medium text-foreground">Brief and response</h2>
+            <div className="space-y-2">
+              <p id="type-l" className="text-sm font-medium leading-none">Response type</p>
+              <Segmented
+                aria-labelledby="type-l"
+                value={responseType}
+                onValueChange={(v) => {
+                  if (isResponseType(v)) setResponseType(v)
+                }}
+              >
+                {RESPONSE_TYPES.map((t) => (
+                  <SegmentedItem key={t} value={t}>
+                    {RESPONSE_TYPE_LABEL[t]}
+                  </SegmentedItem>
+                ))}
+              </Segmented>
+              <p className="text-sm text-muted-foreground">{RESPONSE_TYPE_HINT[responseType]} The tasks it makes are listed on the right.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="due">Response due to client (optional)</Label>
+                <Input id="due" type="date" value={responseDue} min={today} onChange={(e) => setResponseDue(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="approval">Client approval needed by</Label>
+                <Input id="approval" type="date" value={approvalDue} onChange={(e) => setApprovalDue(e.target.value)} />
+              </div>
+            </div>
             <label
-              className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-card border border-dashed border-border p-4 text-sm text-muted-foreground hover:bg-row-hover"
+              className="flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-card border border-dashed border-border p-4 text-sm text-muted-foreground hover:bg-row-hover"
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault()
@@ -280,158 +378,132 @@ export function CreateCampaignScreen(props: {
                 ))}
               </ul>
             ) : null}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="how">How briefed</Label>
-                <select id="how" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={howBriefed} onChange={(e) => setHowBriefed(e.target.value)}>
-                  <option value="">Not said</option>
-                  {HOW_BRIEFED.map((h) => (
-                    <option key={h} value={h}>
-                      {h[0].toUpperCase() + h.slice(1)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </section>
-
-          <section className={SECTION} aria-labelledby="campaign-h">
-            <h2 id="campaign-h" className="text-lg font-medium text-foreground">Campaign</h2>
-            <div className="space-y-1">
-              <Label htmlFor="client">Client (required)</Label>
-              <Combobox id="client" options={clientOptions} value={clientId} onValueChange={setClientId} placeholder="Pick a client" searchPlaceholder="Search clients" />
-            </div>
-            {facts?.open.length ? (
-              <div className="rounded-card border border-border p-3 text-sm">
-                <p className="font-medium text-foreground">More for a campaign this client already has? Add it to that campaign as a new version instead.</p>
-                <ul className="mt-1 space-y-1">
-                  {facts.open.map((c) => (
-                    <li key={c.mba}>
-                      <Link className="underline underline-offset-4" href={`/mediaplans/mba/${encodeURIComponent(c.mba)}/edit`}>
-                        {c.name} ({c.mba})
-                      </Link>{" "}
-                      <span className="text-muted-foreground">{[c.status, c.start && c.end ? `${c.start} to ${c.end}` : ""].filter(Boolean).join(", ")}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            <div className="space-y-1">
-              <Label htmlFor="name">Campaign name (required){filledMark("name")}</Label>
-              <Input id="name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
-              {name.trim() && campaignNameProblem(name.trim()) ? <p className="text-sm text-destructive">{campaignNameProblem(name.trim())}</p> : null}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="start">Start (required){filledMark("start")}</Label>
-                <Input id="start" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="end">End (required){filledMark("end")}</Label>
-                <Input id="end" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="due">Response due to client (required)</Label>
-                <Input id="due" type="date" value={responseDue} min={today} onChange={(e) => setResponseDue(e.target.value)} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="approval">Client approval needed by</Label>
-                <Input id="approval" type="date" value={approvalDue} onChange={(e) => setApprovalDue(e.target.value)} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="budget">Budget ex GST{filledMark("budget")}</Label>
-                <Input id="budget" inputMode="decimal" placeholder="$" value={budget} onChange={(e) => setBudget(e.target.value)} />
-              </div>
-            </div>
           </section>
 
           <section className={SECTION} aria-labelledby="team-h">
-            <h2 id="team-h" className="text-lg font-medium text-foreground">Team</h2>
-            <div className="space-y-1">
-              <Label htmlFor="lead">Account lead (required)</Label>
-              {staffOptions.length ? (
-                <Combobox id="lead" options={staffOptions} value={lead} onValueChange={setLead} placeholder="Pick the account lead" searchPlaceholder="Search staff" />
+            <h2 id="team-h" className="text-base font-medium text-foreground">Team</h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="lead">Account lead (required)</Label>
+                {staffOptions.length ? (
+                  <Combobox id="lead" options={staffOptions} value={lead} onValueChange={setLead} placeholder="Pick the account lead" searchPlaceholder="Search staff" />
+                ) : (
+                  <Input id="lead" value={lead} onChange={(e) => setLead(e.target.value)} placeholder="name@assembledmedia.com.au" />
+                )}
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="team">Campaign team</Label>
+                <Input id="team" value={team} list="staff-emails" onChange={(e) => setTeam(e.target.value)} aria-describedby="team-hint" />
+                <p id="team-hint" className="text-[13px] text-muted-foreground">
+                  Assembled Media addresses, separated by commas. Up to {MAX_TEAM} with the account lead.
+                </p>
+                <datalist id="staff-emails">
+                  {(facts?.staff ?? []).map((s) => (
+                    <option key={s.email} value={s.email}>
+                      {s.name}
+                    </option>
+                  ))}
+                </datalist>
+              </div>
+            </div>
+            {facts?.suggested.filter((s) => !people.includes(s)).length ? (
+              <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                <span className="text-muted-foreground">Suggested:</span>
+                {facts.suggested
+                  .filter((s) => !people.includes(s))
+                  .map((s) => (
+                    <Button key={s} type="button" variant="outline" size="sm" onClick={() => setTeam([...people, s].join(", "))}>
+                      {s}
+                    </Button>
+                  ))}
+              </div>
+            ) : null}
+            <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-4">
+              {teamsBlocked ? (
+                <p className="text-sm text-muted-foreground">Set up in Teams isn&apos;t available here: {teamsBlocked}</p>
               ) : (
-                <Input id="lead" value={lead} onChange={(e) => setLead(e.target.value)} placeholder="name@assembledmedia.com.au" />
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={teamsTick} onCheckedChange={(v) => setTeamsTick(v === true)} />
+                  Set up in Teams (channel, folders, team)
+                </label>
               )}
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="team">Campaign team (Assembled Media addresses, separated by commas; up to {MAX_TEAM} with the account lead)</Label>
-              <Input id="team" value={team} list="staff-emails" onChange={(e) => setTeam(e.target.value)} />
-              <datalist id="staff-emails">
-                {(facts?.staff ?? []).map((s) => (
-                  <option key={s.email} value={s.email}>
-                    {s.name}
-                  </option>
-                ))}
-              </datalist>
-              {facts?.suggested.filter((s) => !people.includes(s)).length ? (
-                <div className="flex flex-wrap items-center gap-2 pt-1 text-[13px]">
-                  <span className="text-muted-foreground">Suggested:</span>
-                  {facts.suggested
-                    .filter((s) => !people.includes(s))
-                    .map((s) => (
-                      <Button key={s} type="button" variant="outline" size="sm" onClick={() => setTeam([...people, s].join(", "))}>
-                        {s}
-                      </Button>
-                    ))}
-                </div>
-              ) : null}
-            </div>
-          </section>
-
-          <section className={SECTION} aria-labelledby="setup-h">
-            <h2 id="setup-h" className="text-lg font-medium text-foreground">Set up</h2>
-            {teamsBlocked ? (
-              <p className="text-sm text-muted-foreground">Set up in Teams isn&apos;t available here: {teamsBlocked}</p>
-            ) : (
               <label className="flex items-center gap-2 text-sm">
-                <Checkbox checked={teamsTick} onCheckedChange={(v) => setTeamsTick(v === true)} />
-                Set up in Teams (channel, folders, team)
+                <Checkbox checked={tasksTick} onCheckedChange={(v) => setTasksTick(v === true)} />
+                Make the campaign tasks
               </label>
-            )}
+            </div>
             {!teamsOn ? (
               <div className="space-y-1">
                 <Label htmlFor="reason">Why not in Teams? (required)</Label>
                 <Textarea id="reason" value={skipReason} maxLength={500} onChange={(e) => setSkipReason(e.target.value)} placeholder={teamsBlocked ?? ""} />
               </div>
             ) : null}
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={tasksTick} onCheckedChange={(v) => setTasksTick(v === true)} />
-              Make the campaign tasks
-            </label>
           </section>
         </div>
 
-        <aside className="h-fit space-y-3 rounded-card border border-border bg-card p-4 text-sm lg:sticky lg:top-4" aria-label="What Create will do">
-          <h2 className="text-base font-medium text-foreground">Pressing Create will</h2>
-          <ul className="list-disc space-y-1 pl-5">
-            <li>Save the campaign{nextMba ? ` as ${nextMba}` : ""}, status Planned. Media goes in now with the second button, or later with Add media.</li>
+        <aside className="h-fit space-y-4 rounded-card border border-border bg-card p-4 text-sm xl:sticky xl:top-4" aria-labelledby="will-h">
+          <h2 id="will-h" className="text-base font-medium text-foreground">Create will make</h2>
+          <ul className="space-y-2">
+            <WillItem>
+              The campaign{nextMba ? ` ${nextMba}` : ""}, status Planned
+            </WillItem>
             {teamsOn ? (
-              <li>
-                Make the channel {channel ? <strong>&ldquo;{channel}&rdquo;</strong> : "“Campaign Name - MBA Number”"} in the client&apos;s Team, with the campaign folders inside.
-              </li>
+              <WillItem>
+                Teams channel {channel ? <strong>&ldquo;{channel}&rdquo;</strong> : "“Campaign Name - MBA Number”"} with the campaign folders
+              </WillItem>
             ) : (
-              <li>Not set it up in Teams. You can use Set up in Teams later.</li>
+              <WillItem off>Not in Teams yet (Set up in Teams later)</WillItem>
             )}
-            {files.length ? <li>{teamsOn ? `File the brief (${files.length}) in 01. Brief.` : `Keep the brief (${files.length}) on the campaign until Teams is set up.`}</li> : null}
-            <li>
-              {teamsOn ? "Add " : "Make "}
-              {leadAndTeam.length} {leadAndTeam.length === 1 ? "person" : "people"}
-              {teamsOn ? " to the Team, all following the campaign." : " follow the campaign."}
-            </li>
-            {tasksTick ? <li>Make the campaign tasks, the early ones dated from the response date.</li> : null}
+            {files.length ? <WillItem>{teamsOn ? `Brief filed in 01. Brief (${files.length})` : `Brief kept on the campaign (${files.length}) until Teams is set up`}</WillItem> : null}
+            <WillItem>
+              {leadAndTeam.length} {leadAndTeam.length === 1 ? "person" : "people"} following{teamsOn ? ", added to the Team" : ""}
+            </WillItem>
           </ul>
+          {tasksTick ? (
+            <div className="space-y-2 border-t border-border pt-3">
+              <h3 className="font-medium text-foreground">
+                Tasks, {RESPONSE_TYPE_LABEL[responseType]} ({taskCount})
+              </h3>
+              <ul className="space-y-1">
+                {taskRows.map((t) => (
+                  <li key={t.label} className="flex items-baseline justify-between gap-3">
+                    <span>{t.label}</span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">{t.due}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-muted-foreground">
+                {!start || !end
+                  ? "Dates appear once start and end are in."
+                  : responseDue
+                    ? "Early tasks are dated back from the response date."
+                    : "Early tasks are dated back from the start."}
+              </p>
+            </div>
+          ) : null}
           <p className="text-muted-foreground">Nothing that already exists in Teams is renamed, moved or deleted.</p>
           {error ? <p className="text-destructive">{error}</p> : !check.ok && (name || start || clientId) ? <p className="text-muted-foreground">{check.error}</p> : null}
-          <Button className="w-full" variant="action" disabled={Boolean(busy) || !check.ok} onClick={() => void create(false)}>
-            {busy ?? "Create campaign"}
-          </Button>
-          <Button className="w-full" variant="outline" disabled={Boolean(busy) || !check.ok} onClick={() => void create(true)}>
-            Create and add media now
-          </Button>
+          <div className="space-y-2">
+            <Button className="w-full" variant="action" disabled={Boolean(busy) || !check.ok} onClick={() => void create(false)}>
+              {busy ?? "Create campaign"}
+            </Button>
+            <Button className="w-full" variant="outline" disabled={Boolean(busy) || !check.ok} onClick={() => void create(true)}>
+              Create and add media now
+            </Button>
+          </div>
         </aside>
       </div>
     </PageShell>
+  )
+}
+
+function WillItem({ children, off = false }: { children: ReactNode; off?: boolean }) {
+  return (
+    <li className="flex gap-2">
+      <span aria-hidden className={off ? "text-muted-foreground" : "text-tone-outcome-fg"}>
+        {off ? "–" : "✓"}
+      </span>
+      <span className={off ? "text-muted-foreground" : undefined}>{children}</span>
+    </li>
   )
 }

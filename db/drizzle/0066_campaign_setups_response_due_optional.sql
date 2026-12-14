@@ -1,0 +1,1 @@
+ALTER TABLE "campaign_setups" ALTER COLUMN "response_due_on" DROP NOT NULL;

@@ -13,6 +13,7 @@ const input: SetupInput = {
   accountLead: "sam@assembledmedia.com.au",
   team: ["sam@assembledmedia.com.au", "jo@assembledmedia.com.au"],
   responseDue: "2027-01-10",
+  responseType: "full",
   approvalDue: null,
   budget: null,
   howBriefed: null,

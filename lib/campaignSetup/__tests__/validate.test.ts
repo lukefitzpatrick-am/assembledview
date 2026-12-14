@@ -72,3 +72,12 @@ test("brief files: allowed types, 25 MB, names SharePoint takes", () => {
   assert.match(briefFileProblem("brief.pdf", 26 * 1024 * 1024) ?? "", /25 MB/)
   assert.match(briefFileProblem("a:b.pdf", 10) ?? "", /characters/)
 })
+
+test("response due is optional; response type defaults to full and must be known", () => {
+  const none = parseSetupInput({ ...base, responseDue: "" }, today)
+  assert.ok(none.ok && none.value.responseDue === null && none.value.responseType === "full")
+  const simple = parseSetupInput({ ...base, responseType: "Simple" }, today)
+  assert.ok(simple.ok && simple.value.responseType === "simple")
+  assert.equal(parseSetupInput({ ...base, responseType: "huge" }, today).ok, false)
+  assert.equal(parseSetupInput({ ...base, responseDue: "2027-02-30" }, today).ok, false)
+})

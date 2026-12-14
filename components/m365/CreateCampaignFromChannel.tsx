@@ -151,7 +151,7 @@ export function CreateCampaignFromChannel({ f, onDone }: { f: UnmatchedFolder; o
               Close
             </Button>
             {made ? null : (
-              <Button variant="action" onClick={() => void create()} disabled={busy || !client || !name.trim() || !start || !end || !lead.trim() || !responseDue}>
+              <Button variant="action" onClick={() => void create()} disabled={busy || !client || !name.trim() || !start || !end || !lead.trim()}>
                 {busy ? "Making…" : "Create campaign"}
               </Button>
             )}
