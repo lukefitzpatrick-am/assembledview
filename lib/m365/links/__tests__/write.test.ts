@@ -46,6 +46,12 @@ test("the writer only ever sends GET or POST", async () => {
   assert.ok(calls.every((c) => c.method === "GET" || c.method === "POST"))
   const channel = JSON.parse(calls[0].body ?? "{}")
   assert.equal(channel.membershipType, "standard")
+  assert.equal(channel.members, undefined)
+  await writer.createChannel("t1", "Chum Bucket", "d", { privateMembers: ["sandy@assembledmedia.com.au", "sam@assembledmedia.com.au"] })
+  const priv = JSON.parse(calls[calls.length - 1].body ?? "{}")
+  assert.equal(priv.membershipType, "private")
+  assert.deepEqual(priv.members.map((m: { roles: string[] }) => m.roles), [["owner"], []], "the first person owns the private channel")
+  assert.match(priv.members[0]["user@odata.bind"], /users\('sandy@assembledmedia\.com\.au'\)$/)
 })
 
 test("ensureFolder reuses a folder that is already there instead of failing or replacing it", async () => {

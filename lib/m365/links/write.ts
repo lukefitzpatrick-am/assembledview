@@ -1,7 +1,7 @@
 /**
  * Phase 1 Graph writes for "create a campaign", on the AssembledView
  * Provisioning app with a certificate token:
- *   POST /teams/{id}/channels                      Channel.Create (standard channel)
+ *   POST /teams/{id}/channels                      Channel.Create (standard, or private for NDA prospects)
  *   POST /sites/{site id}/drive/items/{id}/children Sites.Selected, write, per site
  *   POST /teams/{id}/members                       TeamMember.ReadWrite.All
  * Only ever POST to make something new. Nothing here renames, moves or deletes
@@ -15,7 +15,8 @@ export type MadeChannel = { id: string; webUrl: string | null }
 export type MadeFolder = { id: string; name: string; webUrl: string; driveId: string }
 
 export type GraphWriter = {
-  createChannel(teamId: string, displayName: string, description: string): Promise<MadeChannel>
+  /** A standard channel, or a private one when `privateMembers` is given (first = owner, NDA prospects). */
+  createChannel(teamId: string, displayName: string, description: string, opts?: { privateMembers?: string[] }): Promise<MadeChannel>
   siteId(sitePath: string): Promise<string>
   /** A folder under parentId ("root" for the library root), made if missing. `made` is false when it was already there. */
   ensureFolder(siteId: string, parentId: string, name: string): Promise<MadeFolder & { made: boolean }>
@@ -118,11 +119,19 @@ export function createGraphWriter(input: {
   const folder = (d: DriveItem): MadeFolder => ({ id: d.id, name: d.name, webUrl: d.webUrl, driveId: d.parentReference?.driveId ?? "" })
 
   return {
-    async createChannel(teamId, displayName, description) {
+    async createChannel(teamId, displayName, description, opts) {
+      const people = opts?.privateMembers
+      // A private channel made by an app must name its people, with at least one owner (Graph rule).
+      const members = people?.map((email, i) => ({
+        "@odata.type": "#microsoft.graph.aadUserConversationMember",
+        roles: i === 0 ? ["owner"] : [],
+        "user@odata.bind": `${base}/users('${email}')`,
+      }))
       const { json } = await call("POST", `/teams/${encodeURIComponent(teamId)}/channels`, `a new channel "${displayName}"`, {
         displayName,
         description,
-        membershipType: "standard",
+        membershipType: people ? "private" : "standard",
+        ...(members ? { members } : {}),
       })
       const c = json as { id?: string; webUrl?: string }
       if (!c?.id) throw new GraphReadError(502, "Microsoft made the channel but gave no id.")

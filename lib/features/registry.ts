@@ -1461,6 +1461,19 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "new_business",
+    requiresMarker: "0162_opportunities",
+    label: "New business",
+    description:
+      "NB1 (Q360-369, Luke 14 Dec 2026). The New business section in the sidebar, above Plan: New business home (open pipeline, won this financial year, next steps due, New Business channels not yet in AV) and Opportunities (board by Lead, RFP and Pitch, a table with CSV, each opportunity's page). An opportunity's value is expected total billing, ex GST. Making one makes its channel in the New Business Team (/sites/NewBusiness) with six pitch folders, on the AssembledView Provisioning certificate; NDA prospects get a private channel and no folders. With Codex projects on it also makes a pitch project with five starter tasks. Never renames, moves or deletes anything in Microsoft 365. Admins only. Needs migration 0162 (opportunities): until it runs this switch reads off and can't be turned on. Off: the section, pages and routes are hidden. Stored opportunities stay.",
+    area: "platform",
+    defaultOn: true,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "wall_screen",
     requiresMarker: "0135_wall_screen",
     label: "Wall screen",

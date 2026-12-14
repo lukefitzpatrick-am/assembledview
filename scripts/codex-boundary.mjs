@@ -113,6 +113,16 @@ export const CODEX_SERVER_WRITERS = [
     why: "Create campaign makes the campaign tasks from the Campaign profile when the person ticks it (Luke, 10 Dec: Q302)",
   },
   {
+    file: "lib/newBusiness/codex.server.ts",
+    may: { "lib/codex/projectsRepo.ts": ["createProject", "createTasksInSection"] },
+    callers: {
+      "app/api/new-business/opportunities/route.ts": ["startPitchProject"],
+      "app/api/new-business/opportunities/[id]/teams/route.ts": ["startPitchProject"],
+      "app/new-business/opportunities/[id]/page.tsx": ["codexPitchOn"],
+    },
+    why: "a new opportunity gets its Codex pitch project with five starter tasks (Luke, 14 Dec: Q365)",
+  },
+  {
     file: "lib/ava/actions/mailDraft.ts",
     may: { "lib/codex/m365Token.ts": ["getGraphAccessToken"] },
     callers: { "lib/ava/actions/confirm.ts": ["saveOutlookDraft", "MailDraftResult"] },

@@ -196,7 +196,8 @@ export function AppSidebar({
         (item) =>
           (item.path !== "/pacing/admin/relabels" || canSeeRelabelNav(userRoles)) &&
           // The page is not found with the switch off, so no link to it then.
-          (item.path !== "/data-quality" || clientFeatureOn("data_quality_queue")),
+          (item.path !== "/data-quality" || clientFeatureOn("data_quality_queue")) &&
+          (!item.path.startsWith("/new-business") || clientFeatureOn("new_business")),
       ),
     }))
     // Codex: only with CODEX_V2 on and a role in CODEX_SHADOW_ROLES.

@@ -1,0 +1,101 @@
+/**
+ * NB1 store: the only reader and writer of opportunities and
+ * opportunity_stage_events. Archive, never delete. Callers are admin-only
+ * routes and pages behind the new_business switch.
+ */
+import "server-only"
+
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm"
+
+import { schema, type Db } from "@/db"
+import { isOpen, type OpportunityInput, type Stage } from "@/lib/newBusiness/opportunity"
+
+const { opportunities, opportunityStageEvents, clients } = schema
+
+export type OpportunityRow = typeof opportunities.$inferSelect & { clientName: string | null }
+export type StageEvent = typeof opportunityStageEvents.$inferSelect
+
+/** Every opportunity still in use, newest first, with its client's name. A small table: pages filter it. */
+export async function listOpportunities(db: Db): Promise<OpportunityRow[]> {
+  const rows = await db
+    .select({ o: opportunities, clientName: clients.mpClientName })
+    .from(opportunities)
+    .leftJoin(clients, eq(clients.id, opportunities.clientId))
+    .where(isNull(opportunities.archivedAt))
+    .orderBy(desc(opportunities.updatedAt))
+  return rows.map((r) => ({ ...r.o, clientName: r.clientName }))
+}
+
+export async function getOpportunity(db: Db, id: number): Promise<{ row: OpportunityRow; events: StageEvent[] } | null> {
+  const [r] = await db
+    .select({ o: opportunities, clientName: clients.mpClientName })
+    .from(opportunities)
+    .leftJoin(clients, eq(clients.id, opportunities.clientId))
+    .where(and(eq(opportunities.id, id), isNull(opportunities.archivedAt)))
+    .limit(1)
+  if (!r) return null
+  const events = await db.select().from(opportunityStageEvents).where(eq(opportunityStageEvents.opportunityId, id)).orderBy(asc(opportunityStageEvents.changedAt), asc(opportunityStageEvents.id))
+  return { row: { ...r.o, clientName: r.clientName }, events }
+}
+
+function columns(input: OpportunityInput) {
+  const { name, clientId, stage, ownerEmail, valueCents, source, nextStep, nextStepDue, nda, notes, lostReason } = input
+  return Object.fromEntries(
+    Object.entries({ name, clientId, stage, ownerEmail, valueCents, source, nextStep, nextStepDue, nda, notes, lostReason }).filter(([, v]) => v !== undefined),
+  ) as Partial<typeof opportunities.$inferInsert>
+}
+
+const closes = (stage: Stage) => (isOpen(stage) ? null : sql`now()`)
+
+export type SaveResult = { ok: true; id: number } | { ok: false; status: number; error: string }
+
+/** A lost opportunity needs a reason (plan section 4). */
+function lostNeedsReason(stage: Stage | undefined, reason: string | null | undefined, existing: string | null): string | null {
+  return stage === "lost" && !(reason ?? existing) ? "Say why it was lost." : null
+}
+
+export async function createOpportunity(db: Db, input: OpportunityInput, actor: string, extra: Partial<typeof opportunities.$inferInsert> = {}): Promise<SaveResult> {
+  const stage = input.stage ?? "lead"
+  const bad = lostNeedsReason(stage, input.lostReason, null)
+  if (bad) return { ok: false, status: 400, error: bad }
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(opportunities)
+      .values({ ...columns(input), ...extra, name: input.name!, stage, ownerEmail: input.ownerEmail ?? actor, createdBy: actor, closedAt: closes(stage) } as typeof opportunities.$inferInsert)
+      .returning({ id: opportunities.id })
+    await tx.insert(opportunityStageEvents).values({ opportunityId: row.id, fromStage: null, toStage: stage, changedBy: actor })
+    return { ok: true as const, id: row.id }
+  })
+}
+
+export async function updateOpportunity(db: Db, id: number, input: OpportunityInput, actor: string): Promise<SaveResult> {
+  return db.transaction(async (tx) => {
+    const [cur] = await tx.select().from(opportunities).where(and(eq(opportunities.id, id), isNull(opportunities.archivedAt))).for("update").limit(1)
+    if (!cur) return { ok: false as const, status: 404, error: "Opportunity not found." }
+    const bad = lostNeedsReason(input.stage, input.lostReason, cur.lostReason)
+    if (bad) return { ok: false as const, status: 400, error: bad }
+    const moved = input.stage !== undefined && input.stage !== cur.stage
+    await tx
+      .update(opportunities)
+      .set({ ...columns(input), ...(moved ? { closedAt: closes(input.stage!) } : {}), updatedAt: sql`now()` })
+      .where(eq(opportunities.id, id))
+    if (moved) await tx.insert(opportunityStageEvents).values({ opportunityId: id, fromStage: cur.stage, toStage: input.stage!, changedBy: actor })
+    return { ok: true as const, id }
+  })
+}
+
+export async function setOpportunityTeams(db: Db, id: number, values: Partial<typeof opportunities.$inferInsert>): Promise<void> {
+  await db.update(opportunities).set({ ...values, updatedAt: sql`now()` }).where(eq(opportunities.id, id))
+}
+
+/** Channel ids already on an opportunity (archived ones too, so an archived prospect's channel is not offered again). */
+export async function linkedChannelIds(db: Db): Promise<Set<string>> {
+  const rows = await db.select({ c: opportunities.channelId }).from(opportunities).where(sql`${opportunities.channelId} IS NOT NULL`)
+  return new Set(rows.map((r) => r.c!))
+}
+
+/** Clients for the "Existing client" picker, by name. */
+export async function listClientOptions(db: Db): Promise<{ id: number; name: string }[]> {
+  const rows = await db.select({ id: clients.id, name: clients.mpClientName }).from(clients).orderBy(asc(clients.mpClientName))
+  return rows.filter((r) => r.name?.trim()).map((r) => ({ id: r.id, name: r.name!.trim() }))
+}

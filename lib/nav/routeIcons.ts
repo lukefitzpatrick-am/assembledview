@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react"
 import {
   BookOpen,
+  Briefcase,
   Building2,
   Calculator,
   ClipboardList,
@@ -19,6 +20,7 @@ import {
   MessageSquare,
   PlusCircle,
   Shield,
+  Target,
   TrendingUp,
   UserCircle,
   Users,
@@ -49,4 +51,6 @@ export const ROUTE_ICON_MAP: Record<RouteIconKey, LucideIcon> = {
   Cloud,
   Clock,
   MessageSquare,
+  Briefcase,
+  Target,
 }

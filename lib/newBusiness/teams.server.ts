@@ -1,0 +1,129 @@
+/**
+ * NB1 server side of a prospect's Teams channel: finds the New Business Team,
+ * runs provisionProspect with real Graph calls on the provisioning
+ * certificate, and keeps the opportunity's teams_* columns up to date. Also
+ * lists New Business channels not yet in AV and links one (read only in
+ * Microsoft 365). Never renames, moves or deletes anything there.
+ */
+import "server-only"
+
+import { getDb } from "@/db"
+import { isUniqueViolation } from "@/lib/db/pgError"
+import { missingWriteEnv, provisioningClients } from "@/lib/m365/links/create.server"
+import { GraphReadError } from "@/lib/m365/links/graph"
+import type { GraphChannel } from "@/lib/m365/links/match"
+import { prospectChannelName } from "@/lib/newBusiness/opportunity"
+import { createOpportunity, getOpportunity, linkedChannelIds, setOpportunityTeams } from "@/lib/newBusiness/store.server"
+import { ProspectChannelClashError, provisionProspect, type ProspectTeamsState } from "@/lib/newBusiness/teams"
+
+/** The New Business Team (M365 check, 9 Dec). */
+export const NB_TEAM_NAME = "New Business"
+export const NB_SITE_PATH = "/sites/NewBusiness"
+
+type Fail = { ok: false; status: number; error: string }
+
+function envFail(): Fail | null {
+  const missing = missingWriteEnv()
+  return missing.length ? { ok: false, status: 503, error: `Microsoft 365 needs the provisioning certificate. Missing: ${missing.join(", ")}.` } : null
+}
+
+async function nbTeam(reader: ReturnType<typeof provisioningClients>["reader"]): Promise<{ id: string; displayName: string } | Fail> {
+  const team = (await reader.listTeams()).find((t) => t.displayName.trim().toLowerCase() === NB_TEAM_NAME.toLowerCase())
+  return team ?? { ok: false, status: 409, error: `No Team called "${NB_TEAM_NAME}" was found.` }
+}
+
+function graphFail(err: unknown, fallback: string): Fail {
+  const message = err instanceof Error ? err.message : fallback
+  if (err instanceof ProspectChannelClashError) return { ok: false, status: 409, error: message }
+  if (err instanceof GraphReadError) return { ok: false, status: err.status === 429 ? 429 : 502, error: message }
+  console.error("[new business teams]", err)
+  return { ok: false, status: 500, error: message }
+}
+
+export type TeamsOutcome = { ok: true; madeFolders: number; reusedFolders: number; peopleFailed: { email: string; error: string }[] } | Fail
+
+/** Makes (or finishes) the opportunity's channel and folders. people = staff emails, already checked. */
+export async function setUpProspectInTeams(id: number, people: string[]): Promise<TeamsOutcome> {
+  const db = getDb()
+  const found = await getOpportunity(db, id)
+  if (!found) return { ok: false, status: 404, error: "Opportunity not found." }
+  const o = found.row
+  if (o.teamsStatus === "ready" || o.teamsStatus === "linked") return { ok: false, status: 409, error: "This opportunity already has its channel." }
+  const bad = envFail()
+  if (bad) return bad
+
+  const { reader, writer } = provisioningClients()
+  let teamId = o.teamId
+  try {
+    if (!teamId) {
+      const team = await nbTeam(reader)
+      if ("ok" in team) return team
+      teamId = team.id
+    }
+    const existing: ProspectTeamsState | null =
+      o.teamsStatus === "none" ? null : { channelId: o.channelId, channelWebUrl: o.channelWebUrl, folderItemId: o.folderItemId, folderWebUrl: o.folderWebUrl }
+    const result = await provisionProspect(
+      { channelName: prospectChannelName(o.name) || `Prospect ${id}`, description: "", teamId, sitePath: NB_SITE_PATH, nda: o.nda, people, existing },
+      {
+        writer,
+        listChannels: (t) => reader.listChannels(t),
+        saveProgress: (s) => setOpportunityTeams(db, id, { ...s, teamId, teamsStatus: "pending", teamsError: null }),
+      },
+    )
+    await setOpportunityTeams(db, id, { teamsStatus: "ready", teamsError: null })
+    return { ok: true, madeFolders: result.madeFolders, reusedFolders: result.reusedFolders, peopleFailed: result.peopleFailed }
+  } catch (err) {
+    const fail = graphFail(err, "The set-up failed.")
+    // A clash on a first run saved nothing, so the opportunity stays "none" and can be linked instead.
+    if (!(err instanceof ProspectChannelClashError)) await setOpportunityTeams(db, id, { teamsStatus: "failed", teamsError: fail.error.slice(0, 1000) })
+    return fail
+  }
+}
+
+const SKIP = /^(general|zz)/i
+
+/** New Business channels with no opportunity in AV (not General, not the Team's own renamed General, not zz archive channels). */
+export async function listUnlinkedChannels(): Promise<{ ok: true; channels: GraphChannel[] } | Fail> {
+  const bad = envFail()
+  if (bad) return bad
+  try {
+    const { reader } = provisioningClients()
+    const team = await nbTeam(reader)
+    if ("ok" in team) return team
+    const linked = await linkedChannelIds(getDb())
+    const channels = (await reader.listChannels(team.id)).filter(
+      (c) => !linked.has(c.id) && !SKIP.test(c.displayName.trim()) && c.displayName.trim().toLowerCase() !== team.displayName.trim().toLowerCase(),
+    )
+    return { ok: true, channels: channels.sort((a, b) => a.displayName.localeCompare(b.displayName)) }
+  } catch (err) {
+    return graphFail(err, "Could not read the New Business Team.")
+  }
+}
+
+/** "Create opportunity from this channel": a Lead named after the channel, linked to it and its folder. Reads Microsoft 365 only. */
+export async function createFromChannel(channelId: string, actor: string): Promise<{ ok: true; id: number } | Fail> {
+  const list = await listUnlinkedChannels()
+  if (!list.ok) return list
+  const ch = list.channels.find((c) => c.id === channelId)
+  if (!ch) return { ok: false, status: 404, error: "That channel is not in the list any more. Refresh the page." }
+  try {
+    const { reader } = provisioningClients()
+    const team = await nbTeam(reader)
+    if ("ok" in team) return team
+    const { folders } = await reader.listRootFolders(NB_SITE_PATH)
+    const folder = folders.find((f) => f.name.trim().toLowerCase() === ch.displayName.trim().toLowerCase())
+    const name = ch.displayName.trim().slice(0, 120)
+    const saved = await createOpportunity(getDb(), { name }, actor, {
+      teamsStatus: "linked",
+      teamId: team.id,
+      channelId: ch.id,
+      channelWebUrl: ch.webUrl,
+      folderItemId: folder?.id ?? null,
+      folderWebUrl: folder?.webUrl ?? null,
+    })
+    return saved
+  } catch (err) {
+    if (isUniqueViolation(err, "opportunities_channel_uq")) return { ok: false, status: 409, error: "That channel was just linked. Refresh the page." }
+    return graphFail(err, "Could not link the channel.")
+  }
+}

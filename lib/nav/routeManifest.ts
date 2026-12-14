@@ -32,6 +32,8 @@ export type RouteIconKey =
   | "Cloud"
   | "Clock"
   | "MessageSquare"
+  | "Briefcase"
+  | "Target"
 
 export type RouteManifestEntry = {
   /** App Router path, e.g. `/mediaplans/mba/[mba_number]/edit`. */
@@ -139,7 +141,7 @@ export const ROUTE_MANIFEST_EXCLUSIONS: ReadonlyArray<{
 export type AdminSidebarGroupTone = "default" | "muted"
 
 export type AdminSidebarGroup = {
-  id: "top" | "plan" | "deliver" | "finance" | "work" | "admin"
+  id: "top" | "newBusiness" | "plan" | "deliver" | "finance" | "work" | "admin"
   /** Null = ungrouped top cluster (no section heading). */
   label: string | null
   tone?: AdminSidebarGroupTone
@@ -148,6 +150,8 @@ export type AdminSidebarGroup = {
 
 export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
   { id: "top", label: null, paths: ["/dashboard", "/knowledge"] },
+  // Luke 14 Dec 2026 (Q360): new business sits above Plan, where a campaign starts.
+  { id: "newBusiness", label: "New business", paths: ["/new-business", "/new-business/opportunities"] },
   {
     id: "plan",
     label: "Plan",
@@ -467,6 +471,37 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     searchTerms:
       "schedule ingest upload qms sca jcdecaux publisher review accept panels",
     group: "campaigns",
+  },
+  {
+    path: "/new-business",
+    label: "New business home",
+    title: "New business",
+    icon: "Briefcase",
+    inPalette: true,
+    inSidebar: true,
+    sidebarExact: true,
+    roles: ["admin"],
+    searchTerms: "new business pipeline pitch prospect rfp lead won lost",
+    group: "core",
+  },
+  {
+    path: "/new-business/opportunities",
+    label: "Opportunities",
+    title: "Opportunities",
+    icon: "Target",
+    inPalette: true,
+    inSidebar: true,
+    roles: ["admin"],
+    searchTerms: "new business opportunities pitch prospect rfp lead board",
+    group: "core",
+  },
+  {
+    path: "/new-business/opportunities/[id]",
+    label: "Opportunity",
+    title: "Opportunity",
+    inPalette: false,
+    roles: ["admin"],
+    group: "core",
   },
   {
     path: "/site-watch",

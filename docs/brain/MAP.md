@@ -41,6 +41,7 @@ Rule of direction: **L5 never talks to L2.** A page calls an API route or a serv
 | 15 | [Roz (Site Watch)](#15-roz-site-watch) | `/site-watch` | — | `lib/siteWatch/` | `/api/cron/site-watch-*` | `site_watch_sites`, `site_watch_runs`, `site_watch_pages`, `site_watch_changes` (0122) |
 | 16 | [Data quality queue](#16-data-quality-queue) | `/data-quality` | `components/dataQuality/` | `lib/dataQuality/` | `/api/data-quality` | `data_quality_items` |
 | 17 | [Wall screen](#17-wall-screen) | `/screen/[link]` (device link, no sign-in), `/admin/screen-links` | `components/screen/` | `lib/screen/` | `/api/screen`, `/api/admin/screen-links`, `/api/cron/screen-snapshot` | `screen_snapshots`, `screen_links` (0135), `screen_optimisation_days` (0136) |
+| 18 | [New business](#18-new-business) | `/new-business`, `/new-business/opportunities` | `app/new-business/_components/` | `lib/newBusiness/` | `/api/new-business` | `opportunities`, `opportunity_stage_events` (0162) |
 
 ---
 
@@ -229,6 +230,10 @@ One queue of data problems, each with the plan, the line, the rule and a fix lin
 The office TV loop of live and upcoming campaigns, clients, publishers, pacing health, the week's biggest ROAS lifts, ads in market, optimisations from the Google Ads and Meta change logs, industry lead stories and a new business holding slide, behind switch `wall_screen` (needs migration 0135). Client names show; dollar amounts never do (D1, `assertNoMoney`). `GET /api/cron/screen-snapshot` (every 15 minutes, acts 06:00 to 19:59 Melbourne) stores one aggregate in `screen_snapshots`. `/screen/[link]`, `GET /api/screen/[link]/feed` and `GET /api/screen/[link]/creative/[n]` pass middleware with no session: the signed device link (`SigningPurpose` `wall-screen`, row in `screen_links`, revocable) is the authorisation, checked in the page and the route. Links are made and revoked on `/admin/screen-links`.
 
 → `modules/wall-screen.md`
+
+## 18. New business
+
+Pitches and prospects (NB1, Luke Q360-369), behind switch `new_business` (needs migration 0162), admins only. Sidebar group "New business" above Plan: New business home (pipeline tiles, next steps due, New Business channels not in AV) and Opportunities (board by Lead, RFP, Pitch; table with CSV; `/new-business/opportunities/[id]`). Stages are Lead, RFP, Pitch, Won, Lost; no score. `value_cents` is expected total billing, ex GST. `lib/newBusiness/store.server.ts` is the only reader and writer of `opportunities` and `opportunity_stage_events` (every stage move). Creating an opportunity makes its channel in the New Business Team (`/sites/NewBusiness`) and six pitch folders (`lib/newBusiness/teams.ts`, same rules as campaign provisioning: pending row before the channel, a first-run name clash stops, retry adopts its own); NDA = private channel, no folders (C-650). With Codex projects on it also makes a `pitch` project with five tasks (`lib/newBusiness/codex.server.ts`, a named C-200 writer).
 
 ## Public pages
 
