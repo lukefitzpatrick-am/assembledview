@@ -18,7 +18,8 @@ const has = (v: unknown, re: RegExp) => typeof v === "string" && re.test(v)
 function hostOf(url: unknown, base: string): string | null {
   if (typeof url !== "string" || !url) return null
   try {
-    return new URL(url, base).host
+    // www. and the bare host are one site (C-645): a canonical flipping between them is not "another host".
+    return new URL(url, base).host.replace(/^www\./, "")
   } catch {
     return null
   }

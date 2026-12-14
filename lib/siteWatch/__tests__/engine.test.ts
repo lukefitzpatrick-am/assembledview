@@ -111,6 +111,11 @@ test("brief 5.4: the critical, high, medium and low rules", () => {
   assert.deepEqual(changed((h) => h.replace("Line one", "Line two"), false), [{ field: "page_text", severity: "low" }])
   assert.deepEqual(changed((h) => h.replace("color:red", "color:blue")), [{ field: "inline_css", severity: "low" }])
   assert.deepEqual(changed((h) => h.replace('class="hero"', 'class="hero2"')), [{ field: "layout", severity: "low" }])
+  const canon = (before: string, after: string) =>
+    severityFor({ url: "https://www.mh.test/a", category: "technical", field: "canonical", before, after }, { isKeyPage: true })
+  assert.equal(canon("https://www.group.test/a", "https://group.test/a"), "medium", "C-645: www. and bare host are one host")
+  assert.equal(canon("https://www.mh.test/a", "https://group.test/a"), "critical")
+  assert.equal(canon("https://group.test/a", "https://mh.test/a"), "medium", "back to the page's own host")
   assert.equal(severityFor({ url, category: "technical", field: "status", before: 200, after: 404 }, { isKeyPage: true }), "critical")
   assert.equal(severityFor({ url, category: "technical", field: "page_failed", after: "timed out" }, { isKeyPage: false }), "medium")
   assert.equal(
