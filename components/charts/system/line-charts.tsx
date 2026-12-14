@@ -41,6 +41,8 @@ export interface LineProps {
   dots?: boolean;
   showLegend?: boolean;
   className?: string;
+  /** Width of the value axis (px). Default 40; wider for labels like "$180.0K". */
+  yAxisWidth?: number;
 }
 
 /** `percent` values are ratios (1 = 100%), never guessed from the number's size. */
@@ -53,7 +55,7 @@ const valueFormatters = {
 
 /** Single or multi-line trend. */
 export function LineChart({
-  data, xKey, series, valueFormat = 'compact', smooth = true, dots = true, showLegend, className,
+  data, xKey, series, valueFormat = 'compact', smooth = true, dots = true, showLegend, className, yAxisWidth = 40,
 }: LineProps) {
   const cfg = withConfig(series);
   const vf = valueFormatters[valueFormat];
@@ -62,7 +64,7 @@ export function LineChart({
       <RLineChart data={data} margin={{ top: 8, right: 12, left: 4, bottom: 4 }}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey={xKey} {...axisProps} />
-        <YAxis width={40} tickFormatter={vf} {...axisProps} />
+        <YAxis width={yAxisWidth} tickFormatter={vf} {...axisProps} />
         <ChartTooltip content={<ChartTooltipContent formatter={(v) => vf(Number(v))} />} />
         {(showLegend ?? series.length > 1) && <ChartLegend content={<ChartLegendContent />} />}
         {series.map((s) => (

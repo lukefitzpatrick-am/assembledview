@@ -13,12 +13,19 @@ import { M365OpenLinks } from '@/components/m365/M365OpenLinks'
 import { linksForClient } from '@/lib/m365/links/store.server'
 import { isFeatureOn } from '@/lib/features/server'
 import Link from 'next/link'
+import { parseHubTab } from '@/lib/clients/hubTabs'
+import { resolveMetaPageIdForClient } from '@/lib/clients/metaPageIdServer'
 
 export const dynamic = 'force-dynamic'
 
 interface PageProps {
   params: Promise<{ slug: string }>
-  searchParams?: Promise<{ fy?: string | string[]; startDate?: string | string[]; endDate?: string | string[] }>
+  searchParams?: Promise<{
+    fy?: string | string[]
+    startDate?: string | string[]
+    endDate?: string | string[]
+    tab?: string | string[]
+  }>
 }
 
 export default async function ClientHubDetailPage({ params, searchParams }: PageProps) {
@@ -59,7 +66,7 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
   const hasClientId = Number.isFinite(slugClientId) && slugClientId > 0
   const clientCode =
     typeof clientRecord?.mbaidentifier === 'string' ? clientRecord.mbaidentifier.trim().toLowerCase() : ''
-  const [webStatus, identity, m365, wipOn] = await Promise.all([
+  const [webStatus, identity, m365, wipOn, metaPageId] = await Promise.all([
     hasClientId ? loadWebReportStatusForClientId(slugClientId) : null,
     // UX1 item 8: a failed read hides the Identity section, never the hub.
     hasClientId
@@ -77,6 +84,8 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
       : null,
     // Q322: the client WIP view link.
     isFeatureOn('client_wip_view'),
+    // Creative tab (Q370): same Meta page id as /dashboard/[slug]/creative. A failed read leaves it blank.
+    resolveMetaPageIdForClient(hasClientId ? slugClientId : null, slugRow?.idmeta).catch(() => ''),
   ])
   const m365Client = m365?.find((l) => l.recordType === 'client') ?? null
 
@@ -112,6 +121,8 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
         </>
       }
       identityRows={identity}
+      hubTab={parseHubTab(sp?.tab)}
+      creativeMetaPageId={metaPageId}
     />
   )
 }

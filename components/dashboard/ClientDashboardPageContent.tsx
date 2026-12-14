@@ -53,6 +53,13 @@ import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { isCampaignDueToStart } from "@/lib/dashboard/homeBrief"
 import type { WebReportAdminStatus } from "@/lib/webReport/admin/status"
 import type { Campaign as LegacyCampaign, ClientDashboardData as LegacyClientDashboardData } from "@/lib/types/dashboard"
+import { HubTabBar } from "@/components/client-hub/HubTabBar"
+import { HubOverview, type HubOverviewCampaign } from "@/components/client-hub/HubOverview"
+import { HubWebTab } from "@/components/client-hub/HubWebTab"
+import { HubMediaResults } from "@/components/client-hub/HubMediaResults"
+import { ClientBrainPanel } from "@/components/dashboard/ClientBrainPanel"
+import { ClientCreativePicker, type ClientCampaignOption } from "@/components/creative/ClientCreativePicker"
+import { hubTabHref, parseHubTab, type HubTab } from "@/lib/clients/hubTabs"
 
 /** Codex work view (P1-7), read only; loaded only when shown. */
 const CodexWorkPanel = dynamic(() => import("@/components/codex-read/CodexWorkPanel"), { ssr: false })
@@ -87,6 +94,13 @@ export interface ClientDashboardPageContentProps {
   extraHubActions?: ReactNode
   /** UX1 item 8: the client hub's Identity rows (admin hub only). */
   identityRows?: ClientIdentityRow[] | null
+  /**
+   * Client hub only (Q370/Q375): the tab the page opened on. Staff only (Q374);
+   * the client dashboard never passes it and keeps its single long page.
+   */
+  hubTab?: HubTab
+  /** Client hub Creative tab: the client's Meta page id, resolved server-side. */
+  creativeMetaPageId?: string
 }
 
 /** `/api/dashboard/[slug]/delivered` response shape — see `getDeliveredTotalsForClient`. */
@@ -184,8 +198,29 @@ export function ClientDashboardPageContent({
   webReportStatus = null,
   extraHubActions = null,
   identityRows = null,
+  hubTab,
+  creativeMetaPageId = "",
 }: ClientDashboardPageContentProps) {
   const isAdmin = campaignLinkMode === "adminHub"
+  /** Tabs only on the staff hub with a tab given (Q374: clients unchanged). */
+  const tabbed = isAdmin && hubTab !== undefined
+  const [tab, setTab] = useState<HubTab>(hubTab ?? "overview")
+  useEffect(() => {
+    if (!tabbed) return
+    const onPop = () => setTab(parseHubTab(new URLSearchParams(window.location.search).get("tab")))
+    window.addEventListener("popstate", onPop)
+    return () => window.removeEventListener("popstate", onPop)
+  }, [tabbed])
+  const openTab = useCallback(
+    (next: HubTab) => {
+      window.history.pushState(null, "", hubTabHref(slug, next, new URLSearchParams(window.location.search)))
+      setTab(next)
+      document.getElementById("client-hub-tabs")?.scrollIntoView({ block: "start" })
+    },
+    [slug],
+  )
+  /** Is a section on the current tab? Every section shows when the page is not tabbed. */
+  const onTab = (id: HubTab) => !tabbed || tab === id
   const clientIdRaw = clientData.clientRecord?.id
   const clientIdForInsights =
     typeof clientIdRaw === "number" && Number.isFinite(clientIdRaw) && clientIdRaw > 0
@@ -278,6 +313,43 @@ export function ClientDashboardPageContent({
       .filter((campaign) => campaign.status === "planned" && isCampaignDueToStart(campaign.launchDate, todayIso, undefined, false))
       .sort((a, b) => new Date(a.launchDate || "").getTime() - new Date(b.launchDate || "").getTime())
   }, [allCampaigns])
+
+  const hubCampaigns = useMemo<HubOverviewCampaign[]>(() => {
+    if (!tabbed) return []
+    const todayIso = getMelbourneTodayISO()
+    return allCampaigns.map((campaign) => ({
+      mbaNumber: campaign.mbaNumber,
+      status: campaign.status,
+      startDate: campaign.startDate,
+      endDate: campaign.endDate,
+      isDueToStart:
+        campaign.status === "planned" && isCampaignDueToStart(campaign.launchDate, todayIso, undefined, false),
+      name: campaign.name,
+      mediaTypes: campaign.mediaTypes,
+      href: campaign.href,
+      totalBudget: campaign.totalBudget,
+    }))
+  }, [allCampaigns, tabbed])
+
+  /** Creative tab options: every campaign once, like /dashboard/[slug]/creative. */
+  const creativeOptions = useMemo<ClientCampaignOption[]>(() => {
+    if (!tabbed) return []
+    const seen = new Set<string>()
+    const options: ClientCampaignOption[] = []
+    for (const campaign of clientData.allCampaigns ?? []) {
+      const mbaNumber = String(campaign.mbaNumber ?? "").trim()
+      if (!mbaNumber || seen.has(mbaNumber)) continue
+      seen.add(mbaNumber)
+      options.push({
+        mbaNumber,
+        campaignName: campaign.campaignName,
+        status: campaign.status,
+        startDate: campaign.startDate,
+        endDate: campaign.endDate,
+      })
+    }
+    return options
+  }, [clientData.allCampaigns, tabbed])
 
   /**
    * KPI-bar (Task 2 / FX-1): "Planned to date" and "Plan committed" share the booked/approved/completed
@@ -439,12 +511,78 @@ export function ClientDashboardPageContent({
           />
         </motion.section>
 
+        {tabbed ? (
+          <div id="client-hub-tabs" className="mt-6 w-full scroll-mt-24 lg:mt-8">
+            <HubTabBar slug={slug} tab={tab} onChange={setTab} campaignCount={allCampaigns.length} />
+          </div>
+        ) : null}
+
         {invoiceData && overdueNoticeFact(invoiceData) ? (
           <motion.section variants={sectionVariants} className="mt-6 w-full lg:mt-8">
             <ClientOverdueNotice data={invoiceData} accountsContactEmail={accountsContactEmail} />
           </motion.section>
         ) : null}
 
+        {tabbed && tab === "overview" ? (
+          <section className="mt-6 w-full lg:mt-8">
+            <HubOverview
+              campaigns={hubCampaigns}
+              overdueCount={invoiceData ? (invoiceData.summary.overdueCount ?? 0) : null}
+              overdueCents={invoiceData ? (invoiceData.summary.overdueCents ?? 0) : null}
+              outstandingCount={outstandingInvoices ? outstandingInvoices.count : invoiceData ? invoiceData.invoices.length : null}
+              webReportStatus={webReportStatus}
+              onOpenTab={openTab}
+              results={
+                <HubMediaResults
+                  slug={slug}
+                  monthlySpend={clientData.monthlySpend}
+                  rangeStartISO={rangeStartISO}
+                  rangeEndISO={rangeEndISO}
+                />
+              }
+            />
+          </section>
+        ) : null}
+
+        {tabbed && tab === "web" ? (
+          <section className="mt-6 w-full lg:mt-8">
+            <HubWebTab slug={slug} />
+          </section>
+        ) : null}
+
+        {tabbed && tab === "creative" ? (
+          <section className="mt-6 w-full lg:mt-8">
+            <ClientCreativePicker campaigns={creativeOptions} metaPageId={creativeMetaPageId} />
+          </section>
+        ) : null}
+
+        {tabbed && tab === "brain" ? (
+          <section className="mt-6 w-full rounded-card border border-border bg-card lg:mt-8">
+            <ClientBrainPanel clientName={clientData.clientName} record={clientData.clientRecord ?? null} />
+          </section>
+        ) : null}
+
+        {tabbed && tab === "setup" ? (
+          <section className="mt-6 w-full space-y-4 lg:mt-8" aria-label="Client setup">
+            <div className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-card p-4">
+              <Button type="button" variant="outline" onClick={() => setDetailsModalOpen(true)}>
+                Client details and accounts
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setKpisModalOpen(true)}>
+                KPIs and targets
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setFinanceModalOpen(true)}>
+                Finance
+              </Button>
+              <Button type="button" variant="outline" asChild>
+                <Link href={`/dashboard/${encodeURIComponent(slug)}/web/builder`}>Edit Web & search report</Link>
+              </Button>
+            </div>
+            {identityRows && identityRows.length > 0 ? <ClientIdentitySection rows={identityRows} /> : null}
+          </section>
+        ) : null}
+
+        {onTab("campaigns") ? (
         <motion.section variants={sectionVariants} className="mt-6 w-full lg:mt-8">
           {/* HeroKPIBar: averageRoas / roasTrend omitted (fabricated); restore with real KPI aggregation (Domain 10). */}
           {/* totalSpend/totalBudget/budgetUtilized: same booked/approved/completed campaign set +
@@ -473,7 +611,9 @@ export function ClientDashboardPageContent({
             deliveredAssumedSpend={hubAssumed.assumedSpend}
           />
         </motion.section>
+        ) : null}
 
+        {onTab("campaigns") ? (
         <motion.section variants={sectionVariants} className="mt-8 w-full space-y-4 lg:mt-10 lg:space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -553,11 +693,14 @@ export function ClientDashboardPageContent({
           )}
         </ViewStateBoundary>
         </motion.section>
+        ) : null}
 
         <motion.section
           id={CLIENT_INVOICES_SECTION_ID}
           variants={sectionVariants}
           className="mt-8 w-full scroll-mt-24 lg:mt-10"
+          // Kept mounted on every tab: the Overview counters read its invoices.
+          hidden={!onTab("invoices")}
         >
           <ClientInvoicesPanel
             slug={slug}
@@ -566,6 +709,7 @@ export function ClientDashboardPageContent({
           />
         </motion.section>
 
+        {onTab("campaigns") ? (
         <motion.section variants={sectionVariants} className="mt-8 w-full lg:mt-10">
           <Suspense fallback={loadingFallback}>
             <SpendingInsightsSection
@@ -580,8 +724,9 @@ export function ClientDashboardPageContent({
             />
           </Suspense>
         </motion.section>
+        ) : null}
 
-        {isAdmin && clientIdForInsights != null ? (
+        {isAdmin && clientIdForInsights != null && onTab("work") ? (
           <motion.section variants={sectionVariants} className="mt-8 w-full lg:mt-10">
             <RecentInsightsPanel
               title="Recent insights"
@@ -592,25 +737,26 @@ export function ClientDashboardPageContent({
           </motion.section>
         ) : null}
 
-        {isClientHub && isAdmin && clientIdForInsights != null ? (
+        {isClientHub && isAdmin && clientIdForInsights != null && onTab("work") ? (
           <motion.section variants={sectionVariants} className="mt-8 w-full lg:mt-10">
             <ClientMeetingsSection clientId={clientIdForInsights} />
           </motion.section>
         ) : null}
 
         {/* Codex work view (P1-7), read only; renders nothing unless codex_work_views is on and Codex lets this admin in. */}
-        {isClientHub && isAdmin && clientIdForInsights != null && clientFeatureOn("codex_work_views") ? (
+        {isClientHub && isAdmin && clientIdForInsights != null && clientFeatureOn("codex_work_views") && onTab("work") ? (
           <motion.section variants={sectionVariants} className="mt-8 w-full lg:mt-10">
             <CodexWorkPanel kind="client" refValue={String(clientIdForInsights)} label="Work in Tasks" showMeetings={false} />
           </motion.section>
         ) : null}
 
-        {isClientHub && isAdmin && identityRows && identityRows.length > 0 ? (
+        {!tabbed && isClientHub && isAdmin && identityRows && identityRows.length > 0 ? (
           <motion.section variants={sectionVariants} className="mt-8 w-full lg:mt-10">
             <ClientIdentitySection rows={identityRows} />
           </motion.section>
         ) : null}
 
+        {onTab("campaigns") ? (
         <motion.section variants={sectionVariants} className="mt-8 w-full lg:mt-10">
           <UpcomingCampaignsSection
             campaigns={upcomingCampaigns}
@@ -618,6 +764,7 @@ export function ClientDashboardPageContent({
             viewAllHref={`/dashboard/${encodeURIComponent(slug)}?status=planned`}
           />
         </motion.section>
+        ) : null}
 
       </motion.div>
 

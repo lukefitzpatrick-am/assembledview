@@ -247,6 +247,8 @@ export interface ComboProps {
   sharedAxis?: boolean;
   showLegend?: boolean;
   className?: string;
+  /** Width of the left value axis (px). Default 44; wider for labels like "$180.0K". */
+  yAxisWidth?: number;
 }
 
 type ComboBarClick = { payload?: Datum };
@@ -256,6 +258,7 @@ export function ComboChart({
   data, xKey, bar, line, bars: barsProp, lines: linesProp,
   barFormat = 'compact', lineFormat = 'compact',
   referenceLines, highlightedCategory, onCategoryClick, sharedAxis = false, showLegend = true, className,
+  yAxisWidth = 44,
 }: ComboProps) {
   const lineAxis = sharedAxis ? 'l' : 'r';
   const bars = barsProp?.length ? barsProp : bar ? [bar] : [];
@@ -278,7 +281,7 @@ export function ComboChart({
           {...axisProps}
           {...categoryAxis}
         />
-        <YAxis yAxisId="l" width={44} tickFormatter={bvf} {...axisProps} />
+        <YAxis yAxisId="l" width={yAxisWidth} tickFormatter={bvf} {...axisProps} />
         {sharedAxis ? null : (
           <YAxis yAxisId="r" orientation="right" width={40} tickFormatter={lvf} {...axisProps} />
         )}
