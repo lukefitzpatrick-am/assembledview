@@ -308,7 +308,7 @@ export function LinesClient({ isStaff }: { isStaff: boolean }) {
       ) : shown.length === 0 ? (
         <EmptyState
           title="None of your campaigns is live"
-          message="No campaign you follow or own has a live line for this date. Choose All in the top bar to see every line."
+          message="No campaign for your clients has a live line for this date. Choose All in the top bar to see every line."
         />
       ) : (
         <div className="overflow-x-auto rounded-card border border-border bg-card">

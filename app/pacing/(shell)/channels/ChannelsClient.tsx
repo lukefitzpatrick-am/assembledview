@@ -83,7 +83,7 @@ export function ChannelsClient({ isStaff }: { isStaff: boolean }) {
       ) : channels.length === 0 ? (
         <EmptyState
           title="None of your campaigns is live"
-          message="No campaign you follow or own has a live line for this date. Choose All in the top bar to see every line."
+          message="No campaign for your clients has a live line for this date. Choose All in the top bar to see every line."
         />
       ) : (
         channels.map(({ channel, all, toFix, needing }) => {

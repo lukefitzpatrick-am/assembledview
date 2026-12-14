@@ -6,6 +6,7 @@ type MyCampaignsResponse = {
   mbas: string[]
   followed: number
   owned: number
+  sameClient?: number
   followsReady: boolean
 }
 
@@ -41,7 +42,8 @@ function readChoice(): "mine" | "all" | null {
 }
 
 /**
- * My campaigns (Q152): followed plus owned. Staff only. Every Pacing view
+ * My campaigns (Q152): followed plus owned, plus the other published campaigns
+ * of those clients (Luke, 14 Dec). Staff only. Every Pacing view
  * opens on Mine when the person has any (Luke, 9 Dec), else All. Choosing
  * All lasts this visit (session storage), for Today, All lines, By channel
  * and Campaigns alike; the next visit opens on Mine again.

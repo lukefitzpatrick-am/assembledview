@@ -127,13 +127,27 @@ describe("Pacing pack 3 on Postgres (0140, 0141)", { skip }, () => {
     assert.deepEqual(rows.map((r) => [r.page, r.opens]), [["lines", 1], ["today", 2]])
   })
 
-  it("my campaigns: owned by the finance owner rule, then followed", async () => {
+  it("my campaigns: owned by the finance owner rule, then followed, then the rest of those clients' campaigns", async () => {
     // KRUSTY001 is client 1 (finance owner fin). KRUSTY002 has no finance owner, published by Sam.
     // KRUSTY003 was published by an inactive member; KRUSTY004 has no publisher.
-    assert.deepEqual(await mine.listMyCampaigns("fin@am.test"), { mbas: ["krusty001"], followed: 0, owned: 1, followsReady: false })
-    assert.deepEqual(await mine.listMyCampaigns("SAM@am.test"), { mbas: ["krusty002"], followed: 0, owned: 1, followsReady: false })
+    assert.deepEqual(await mine.listMyCampaigns("fin@am.test"), { mbas: ["krusty001"], followed: 0, owned: 1, sameClient: 0, followsReady: false })
+    // Sam owns KRUSTY002; KRUSTY003 and KRUSTY004 are published campaigns of the same client.
+    assert.deepEqual(await mine.listMyCampaigns("SAM@am.test"), {
+      mbas: ["krusty002", "krusty003", "krusty004"],
+      followed: 0,
+      owned: 1,
+      sameClient: 2,
+      followsReady: false,
+    })
     await sql.unsafe(FOLLOWS)
-    await sql`INSERT INTO public.campaign_follows (mba_number, email) VALUES ('KRUSTY004', 'sam@am.test')`
-    assert.deepEqual(await mine.listMyCampaigns("sam@am.test"), { mbas: ["krusty002", "krusty004"], followed: 1, owned: 1, followsReady: true })
+    await sql`INSERT INTO public.campaign_follows (mba_number, email) VALUES ('KRUSTY001', 'sam@am.test')`
+    // Following KRUSTY001 brings client 1 in too (it has no other campaign).
+    assert.deepEqual(await mine.listMyCampaigns("sam@am.test"), {
+      mbas: ["krusty001", "krusty002", "krusty003", "krusty004"],
+      followed: 1,
+      owned: 1,
+      sameClient: 2,
+      followsReady: true,
+    })
   })
 })

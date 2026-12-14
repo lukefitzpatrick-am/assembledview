@@ -182,7 +182,7 @@ export function PortfolioClient({ isStaff = false }: { isStaff?: boolean }) {
       ) : mine.on && displayed.length === 0 ? (
         <EmptyState
           title={filtersOn ? "None of your campaigns matches these filters" : "None of your campaigns is live"}
-          message="Mine shows only the campaigns you follow or own. Choose All in the top bar to see every campaign."
+          message="Mine shows the campaigns for your clients: the ones you follow or own, and those clients' other campaigns. Choose All in the top bar to see every campaign."
         />
       ) : filtersOn && displayed.length === 0 ? (
         <PacingFilterEmptyState />

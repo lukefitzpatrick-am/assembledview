@@ -9,7 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
 import { PacingClientFilterUnavailable, PacingFilterEmptyState } from "@/components/pacing/PacingFilterResultMeta"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { CHANNEL_LABEL, CHANNEL_ORDER, PaceBadge } from "@/components/pacing/lines/LineParts"
-import { LineTable, LineTableCard, type LineTableRow } from "@/components/pacing/lines/LineTable"
+import { bookedLabel, LineTable, LineTableCard, type LineTableRow } from "@/components/pacing/lines/LineTable"
 import { useScenarioPlanner } from "@/components/pacing/scenario/ScenarioPlannerContext"
 import { useLineActions } from "@/components/pacing/lines/useLineActions"
 import { useMyCampaigns } from "@/components/pacing/lines/useMyCampaigns"
@@ -161,6 +161,111 @@ function ActionedList({ items, onUndo }: { items: Item[]; onUndo: (id: number) =
   )
 }
 
+type CampaignSummary = {
+  mba: string
+  name: string
+  client: string
+  lines: PacingLine[]
+  fix: number
+  watch: number
+  onTarget: number
+  actioned: number
+}
+
+function campaignRank(c: CampaignSummary): number {
+  if (c.fix) return 0
+  if (c.watch) return 1
+  if (c.onTarget) return 2
+  if (c.actioned) return 3
+  return 4
+}
+
+/**
+ * One row per campaign in view, so the home page shows every campaign and its
+ * state (Luke, 14 Dec): to fix, to watch, on target, actioned, not paced yet.
+ * An issue marked as actioned counts as actioned, as on the counters.
+ */
+function summariseCampaigns(lines: PacingLine[], countTo: string, isMarked: (line: PacingLine, issue: LineIssue) => boolean): CampaignSummary[] {
+  const byMba = new Map<string, CampaignSummary>()
+  for (const line of lines) {
+    const key = line.mba.toLowerCase()
+    const entry = byMba.get(key) ?? { mba: line.mba, name: line.campaignName, client: line.client, lines: [], fix: 0, watch: 0, onTarget: 0, actioned: 0 }
+    entry.lines.push(line)
+    const issue = lineIssue(line, countTo)
+    if (issue && isMarked(line, issue)) entry.actioned += 1
+    else if (issue?.urgency === "fix") entry.fix += 1
+    else if (issue) entry.watch += 1
+    else if (line.pace !== "no_data" && isLineInFlight(line, countTo)) entry.onTarget += 1
+    byMba.set(key, entry)
+  }
+  return [...byMba.values()].sort(
+    (a, b) => campaignRank(a) - campaignRank(b) || b.fix - a.fix || b.watch - a.watch || a.name.localeCompare(b.name),
+  )
+}
+
+function CampaignState({ campaign }: { campaign: CampaignSummary }) {
+  if (campaign.fix) return <Badge variant="critical" size="sm">{campaign.fix} to fix</Badge>
+  if (campaign.watch) return <Badge variant="attention" size="sm">{campaign.watch} to watch</Badge>
+  if (campaign.onTarget)
+    return (
+      <Badge variant="action" size="sm" className="gap-1">
+        <CheckCircle2 aria-hidden className="h-3 w-3" />
+        On target
+      </Badge>
+    )
+  if (campaign.actioned) return <Badge variant="neutral" size="sm">Actioned</Badge>
+  return <Badge variant="neutral" size="sm">Not paced yet</Badge>
+}
+
+/** Every campaign in view with its state, on the home page. Open under Mine, folded under All (it can be long). */
+function CampaignsInView({ campaigns, mineOn, filters }: { campaigns: CampaignSummary[]; mineOn: boolean; filters: Parameters<typeof pacingHref>[1] }) {
+  if (campaigns.length === 0) return null
+  const onTarget = campaigns.filter((c) => !c.fix && !c.watch && c.onTarget).length
+  const needAction = campaigns.filter((c) => c.fix || c.watch).length
+  return (
+    <details open={mineOn} className="overflow-hidden rounded-card border border-border bg-card">
+      <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+        <span className="text-base font-semibold">{mineOn ? "Your campaigns" : "All campaigns"}</span>
+        <span className="text-sm text-muted-foreground">
+          {campaigns.length} campaigns, {needAction} need action, {onTarget} on target
+        </span>
+      </summary>
+      <div className="overflow-x-auto border-t border-border">
+        <table className="w-full min-w-[720px] border-collapse text-sm">
+          <caption className="sr-only">Every campaign in view with its state, the ones that need action first</caption>
+          <thead>
+            <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <th scope="col" className="px-3 py-2 font-medium">Campaign</th>
+              <th scope="col" className="px-3 py-2 font-medium">State</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">Lines</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">Spent of booked</th>
+            </tr>
+          </thead>
+          <tbody>
+            {campaigns.map((campaign) => (
+              <tr key={campaign.mba} className="border-b border-border last:border-b-0 hover:bg-muted/40">
+                <th scope="row" className="px-3 py-2 text-left font-normal">
+                  <Link href={pacingHref(campaignOverviewPath(campaign.mba, undefined, "today"), filters)} className="font-medium underline-offset-4 hover:underline">
+                    {campaign.name}
+                  </Link>
+                  <span className="block text-xs text-muted-foreground">
+                    <span className="font-mono">{campaign.mba}</span> · {campaign.client}
+                  </span>
+                </th>
+                <td className="px-3 py-2">
+                  <CampaignState campaign={campaign} />
+                </td>
+                <td className="px-3 py-2 text-right tabular-nums">{campaign.lines.length}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{bookedLabel(campaign.lines)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  )
+}
+
 const COUNTER_LABEL: Record<Exclude<Counter, "all">, string> = {
   on_target: "on target lines",
   behind: "behind",
@@ -194,6 +299,15 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
       .filter((line) => mine.shows(line.mba) && line.pace !== "no_data" && isLineInFlight(line, countTo) && lineIssue(line, countTo) == null)
       .sort((a, b) => a.campaignName.localeCompare(b.campaignName) || a.lineItemId.localeCompare(b.lineItemId))
   }, [lines, data?.countToDate, mine])
+  const campaigns = useMemo(
+    () =>
+      summariseCampaigns(
+        lines.filter((line) => mine.shows(line.mba)),
+        data?.countToDate ?? "",
+        (line, issue) => markFor(actions.marks, line, issue.kind, data?.asOfDate ?? "") != null,
+      ),
+    [lines, data?.countToDate, data?.asOfDate, mine, actions.marks],
+  )
   const { items, actioned, openEverywhere } = useMemo(() => {
     const viewDay = data?.asOfDate ?? ""
     const scoped = allIssues
@@ -269,13 +383,15 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
         <span className="text-xs text-muted-foreground">{adminCountToLabel(data.asOfDate, data.countToDate)}</span>
         {mine.on ? (
           <span className="text-xs text-muted-foreground">
-            Campaigns you follow or own. {openEverywhere} lines need action across all campaigns.
+            Campaigns for your clients. {openEverywhere} lines need action across all campaigns.
           </span>
         ) : null}
         <Link href={pacingHref("/pacing/campaigns", filters)} className="text-xs underline underline-offset-4">
           {mine.on ? "See all your campaigns" : "See every campaign"}
         </Link>
       </p>
+
+      {counter === "all" ? <CampaignsInView campaigns={campaigns} mineOn={mine.on} filters={filters} /> : null}
 
       {items.length === 0 && !showingOnTarget ? (
         pacingFiltersActive(filters) && lines.length === 0 ? (

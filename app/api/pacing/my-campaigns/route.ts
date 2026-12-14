@@ -5,7 +5,7 @@ import { requirePacingStaff } from "@/lib/pacing/staffGate"
 
 export const dynamic = "force-dynamic"
 
-/** GET: the signed-in staff member's campaigns, followed plus owned (Q152). Staff only. */
+/** GET: the signed-in staff member's campaigns, followed plus owned plus those clients' other campaigns (Q152). Staff only. */
 export async function GET(request: NextRequest) {
   const staff = await requirePacingStaff(request)
   if ("response" in staff) return staff.response

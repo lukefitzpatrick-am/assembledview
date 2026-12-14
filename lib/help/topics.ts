@@ -166,7 +166,7 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     summary: "Delivery against plan for live campaigns. Figures run to yesterday.",
     steps: [
       { text: "The bar at the top holds everything: client first, then channel, search, the day, the view and More." },
-      { text: "Today lists the lines that need you, most money at stake first. Press a counter card (Behind, Over pacing and so on) to see only those. On target shows the live lines that need nothing, and See all your campaigns opens the Campaigns view. Lines are grouped by channel: Search, Social, Programmatic, Direct digital, then Ad serving." },
+      { text: "Today lists the lines that need you, most money at stake first. Press a counter card (Behind, Over pacing and so on) to see only those. Your campaigns lists every campaign in view with its state. On target shows the live lines that need nothing. Lines are grouped by channel: Search, Social, Programmatic, Direct digital, then Ad serving." },
       { text: "Click a line on Today or By channel to see its whole campaign: tiles, the campaign against plan, what to do in order, and every line." },
       { text: "By channel shows one table per channel, all at once. Only lines that need action trims every table." },
       { text: "All lines shows every line grouped by campaign." },
@@ -180,7 +180,7 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
       "Money at stake is where the line finishes if it keeps its share of expected, minus what was booked.",
       "Spend that reaches no line is on Data issues, under More. Match it there.",
       "Mark as actioned takes an issue off Today for 3 working days with your name on it. It comes back after that if it still needs action.",
-      "Pacing opens on Mine: the campaigns you follow or own. Switch to All to see everyone's for this visit.",
+      "Pacing opens on Mine: every campaign for your clients (the clients of campaigns you follow or own). Switch to All to see everyone's for this visit.",
     ],
   },
   "/pacing/admin/relabels": {

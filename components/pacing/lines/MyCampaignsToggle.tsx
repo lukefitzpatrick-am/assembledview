@@ -3,7 +3,7 @@
 import { segmentChipClass } from "@/components/layout/navChip"
 import { cn } from "@/lib/utils"
 
-/** Mine or All: My campaigns (followed plus owned, Q152) or every campaign. Two buttons, the pressed one shows the view. */
+/** Mine or All: My campaigns (followed plus owned, Q152, plus the rest of those clients' campaigns) or every campaign. Two buttons, the pressed one shows the view. */
 export function MyCampaignsToggle({
   on,
   count,

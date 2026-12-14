@@ -2,7 +2,8 @@
  * Pacing "My campaigns" (Q152): campaigns the person follows plus campaigns
  * where they are the plan owner (the client's finance owner, else the
  * published version's last publisher: `PLAN_OWNER_EMAIL_SQL`, the same owner
- * the Data quality queue uses). Staff only.
+ * the Data quality queue uses), plus every other published campaign of
+ * those clients (Luke, 14 Dec: "all campaigns, for my clients"). Staff only.
  */
 import "server-only"
 
@@ -15,10 +16,12 @@ import { normaliseEmail } from "@/lib/email/address"
 import { rowsOf } from "@/lib/xero/dbRows"
 
 export type MyCampaigns = {
-  /** MBA numbers, lower case, followed or owned. */
+  /** MBA numbers, lower case: followed, owned, and the rest of those clients' published campaigns. */
   mbas: string[]
   followed: number
   owned: number
+  /** Campaigns added only because their client is one of the person's clients. */
+  sameClient: number
   /** False before 0138 (follows table missing): owned only. */
   followsReady: boolean
 }
@@ -37,13 +40,34 @@ export async function listMyCampaigns(login: string): Promise<MyCampaigns> {
     `),
   ])
   const owned = rowsOf<{ mba: string }>(ownedRows).map((r) => r.mba.toLowerCase())
-  const mbas = new Set([...(followed ?? []).map((m) => m.toLowerCase()), ...owned])
-  return { mbas: [...mbas].sort(), followed: followed?.length ?? 0, owned: owned.length, followsReady: followed !== null }
+  const direct = new Set([...(followed ?? []).map((m) => m.toLowerCase()), ...owned])
+  const mbas = new Set(direct)
+  if (direct.size > 0) {
+    // The other published campaigns of the same clients.
+    const siblingRows = await getDb().execute(sql`
+      SELECT lower(s.mba_number) AS mba
+      FROM media_plan_masters s
+      WHERE s.published_version_id IS NOT NULL
+        AND s.client_id IN (
+          SELECT m.client_id FROM media_plan_masters m
+          WHERE m.client_id IS NOT NULL
+            AND lower(m.mba_number) IN (SELECT jsonb_array_elements_text(${JSON.stringify([...direct])}::jsonb))
+        )
+    `)
+    for (const row of rowsOf<{ mba: string }>(siblingRows)) mbas.add(row.mba)
+  }
+  return {
+    mbas: [...mbas].sort(),
+    followed: followed?.length ?? 0,
+    owned: owned.length,
+    sameClient: mbas.size - direct.size,
+    followsReady: followed !== null,
+  }
 }
 
 /**
  * Client ids of the person's campaigns (Q372, 14 Dec 2026): the sidebar lists
- * these clients under Clients. Same followed-plus-owned rule as My campaigns.
+ * these clients under Clients. The same clients as My campaigns.
  */
 export async function listMyClientIds(login: string): Promise<number[]> {
   const { mbas } = await listMyCampaigns(login)
