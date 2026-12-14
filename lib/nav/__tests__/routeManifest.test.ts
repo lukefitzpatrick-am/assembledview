@@ -92,9 +92,9 @@ test("Home / Clients / Users labels and Create Campaign is palette-only", () => 
     (ADMIN_SIDEBAR_PATHS as readonly string[]).includes("/admin/m365-reconciliation")
   )
   assert.ok((ADMIN_SIDEBAR_PATHS as readonly string[]).includes("/publishers"))
-  assert.ok(
-    (ADMIN_SIDEBAR_PATHS as readonly string[]).includes("/admin/schedule-ingest")
-  )
+  // Luke 14 Dec 2026: Schedule ingest left the sidebar (Campaigns page button + palette).
+  assert.ok(!(ADMIN_SIDEBAR_PATHS as readonly string[]).includes("/admin/schedule-ingest"))
+  assert.equal(getRouteByExactPath("/admin/schedule-ingest")!.inPalette, true)
   assert.ok((ADMIN_SIDEBAR_PATHS as readonly string[]).includes("/admin/reports"))
   assert.equal(getRouteByExactPath("/admin/reports")!.label, "Reports")
   assert.equal(getRouteByExactPath("/admin/reports")!.roles?.[0], "admin")

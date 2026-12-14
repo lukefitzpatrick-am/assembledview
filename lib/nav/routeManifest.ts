@@ -151,8 +151,8 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
   {
     id: "plan",
     label: "Plan",
-    // UX2 (Luke, 1 Dec 2026): planners load publisher schedules, so Schedule ingest sits here, not in Admin.
-    paths: ["/tools/behavioural-planner", "/mediaplans", "/admin/schedule-ingest", "/scopes-of-work"],
+    // Luke 14 Dec 2026: Schedule ingest is off the sidebar; it opens from the Campaigns page, publishers and the palette.
+    paths: ["/tools/behavioural-planner", "/mediaplans", "/scopes-of-work"],
   },
   {
     id: "deliver",
@@ -460,7 +460,7 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     title: "Schedule ingest",
     icon: "Layers",
     inPalette: true,
-    inSidebar: true,
+    inSidebar: false,
     roles: ["admin"],
     searchTerms:
       "schedule ingest upload qms sca jcdecaux publisher review accept panels",
