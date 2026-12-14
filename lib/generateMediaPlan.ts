@@ -858,12 +858,10 @@ export async function generateMediaPlan(
       if (share === 0) continue;
       if (!monthlyByChannel[mediaKey]) monthlyByChannel[mediaKey] = {};
       monthlyByChannel[mediaKey][monthYear] = (monthlyByChannel[mediaKey][monthYear] || 0) + share;
-      if (mbaTotalsLayout === "aa") {
-        const bySupplier = monthlyBySupplier[mediaKey] ?? (monthlyBySupplier[mediaKey] = {});
-        const byFormat = bySupplier[supplier] ?? (bySupplier[supplier] = {});
-        const months = aaFormatMonths(byFormat, format);
-        months[monthYear] = (months[monthYear] || 0) + share;
-      }
+      const bySupplier = monthlyBySupplier[mediaKey] ?? (monthlyBySupplier[mediaKey] = {});
+      const byFormat = bySupplier[supplier] ?? (bySupplier[supplier] = {});
+      const months = aaFormatMonths(byFormat, format);
+      months[monthYear] = (months[monthYear] || 0) + share;
     }
   }
 
@@ -2427,19 +2425,19 @@ export async function generateMediaPlan(
 
   applyWorkbookPrintSetup(sheet, "1:8")
 
-  if (mbaTotalsLayout === "aa") {
-    addAaWorkbookSheets(workbook, {
-      monthKeys,
-      monthlyByChannel,
-      monthlyBySupplier,
-      mediaItems,
-      showClientPays: options?.aaShowClientPays === true,
-    })
-    if (options?.draft) {
-      for (const name of ["Monthly by supplier", "Insertions"]) {
-        const extra = workbook.getWorksheet(name)
-        if (extra) applyDraftStampToWorksheet(extra)
-      }
+  // Both layouts carry Monthly by supplier and Insertions (Q353-355). Clients
+  // never get them: exportSheetVisibility keeps both staff and supplier only.
+  addAaWorkbookSheets(workbook, {
+    monthKeys,
+    monthlyByChannel,
+    monthlyBySupplier,
+    mediaItems,
+    showClientPays: mbaTotalsLayout === "aa" && options?.aaShowClientPays === true,
+  })
+  if (options?.draft) {
+    for (const name of ["Monthly by supplier", "Insertions"]) {
+      const extra = workbook.getWorksheet(name)
+      if (extra) applyDraftStampToWorksheet(extra)
     }
   }
 

@@ -16,7 +16,7 @@ const SHEET_AUDIENCES: SheetAudienceMap = {
   "Media Plan": ["internal", "supplier", "client"],
   "Campaign KPIs": ["internal", "client"],
   [AA_SUPPLIER_SHEET]: ["internal", "supplier"],
-  [AA_INSERTIONS_SHEET]: ["internal", "supplier", "client"],
+  [AA_INSERTIONS_SHEET]: ["internal", "supplier"],
   // AA pack summary workbook.
   Summary: ["internal", "supplier"],
 }

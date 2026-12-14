@@ -93,7 +93,7 @@ async function sheetNames(res: Response): Promise<string[]> {
 }
 
 const ALL = ["Media Plan", "Monthly by supplier", "Insertions"]
-const CLIENT = ["Media Plan", "Insertions"]
+const CLIENT = ["Media Plan"]
 
 async function download(kind: string): Promise<Response> {
   const { GET } = await import("../route.js")

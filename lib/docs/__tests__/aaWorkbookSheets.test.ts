@@ -220,31 +220,35 @@ function monthAmountOnPlan(sheet: ExcelJS.Worksheet, totalLabel: string, monthNa
   throw new Error(`${monthName} not found for ${totalLabel}`)
 }
 
-test("non-AA workbooks stay byte-for-byte the same aside from the core timestamp", async () => {
+async function mediaPlanSheetHash(buf: Buffer): Promise<string> {
+  const zip = await JSZip.loadAsync(buf)
+  const sheet = zip.files["xl/worksheets/sheet1.xml"]
+  return createHash("sha256").update(await sheet!.async("nodebuffer")).digest("hex")
+}
+
+test("standard workbooks add Monthly by supplier and Insertions; the Media Plan sheet is unchanged (Q353-355)", async () => {
   const standard = await generateMediaPlan(header, baselineItems(), mba, { asOf })
-  const standardBuf = Buffer.from(await standard.xlsx.writeBuffer())
-  assert.deepEqual(standard.worksheets.map((sheet) => sheet.name), ["Media Plan"])
+  assert.deepEqual(standard.worksheets.map((sheet) => sheet.name), ["Media Plan", AA_SUPPLIER_SHEET, AA_INSERTIONS_SHEET])
   assert.equal(
-    await stableHash(standardBuf),
-    "842a18cbad16a93678631ac08fe2162e507256febf7790fee00061481303fdc2",
+    await mediaPlanSheetHash(Buffer.from(await standard.xlsx.writeBuffer())),
+    "bf517b44fa1682a6d6223f0e4cc00658218e68c995e7152f774fc9183c836436",
   )
 
   const draft = await generateMediaPlan(header, baselineItems(), mba, { asOf, draft: true })
-  const draftBuf = Buffer.from(await draft.xlsx.writeBuffer())
-  assert.deepEqual(draft.worksheets.map((sheet) => sheet.name), ["Media Plan"])
+  assert.deepEqual(draft.worksheets.map((sheet) => sheet.name), ["Media Plan", AA_SUPPLIER_SHEET, AA_INSERTIONS_SHEET])
   assert.equal(
-    await stableHash(draftBuf),
-    "a480c05620cc28ae91d80ec1257a3e033059067f0287f09903640d1fbe562f82",
+    await mediaPlanSheetHash(Buffer.from(await draft.xlsx.writeBuffer())),
+    "ec5607032a056da88847821946b4e74c24eb0cf220ea046f4ff1f2c7e3494518",
   )
 
   const withKpi = await generateMediaPlan(header, baselineItems(), mba, { asOf })
   addKPISheet(withKpi, [kpi], { publishers: [] })
-  const kpiBuf = Buffer.from(await withKpi.xlsx.writeBuffer())
-  assert.deepEqual(withKpi.worksheets.map((sheet) => sheet.name), ["Media Plan", "Campaign KPIs"])
-  assert.equal(
-    await stableHash(kpiBuf),
-    "64e986f4a1c31912fa21f5ee90a75348d3a488fe5835fba5a38e1f6671acd04e",
-  )
+  assert.deepEqual(withKpi.worksheets.map((sheet) => sheet.name), [
+    "Media Plan",
+    AA_SUPPLIER_SHEET,
+    AA_INSERTIONS_SHEET,
+    "Campaign KPIs",
+  ])
 })
 
 test("AA monthly-by-supplier subtotals match the Media Plan months", async () => {

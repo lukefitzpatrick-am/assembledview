@@ -14,7 +14,7 @@
     "bvod": 1,
     "production": 1
   },
-  "expectedWorkbookSheetNames": ["Media Plan"],
+  "expectedWorkbookSheetNames": ["Media Plan", "Monthly by supplier", "Insertions"],
   "mbaDataTotals": {
     "gross_media": 75500,
     "service_fee": 5000,

@@ -159,7 +159,7 @@ test("draft and published share cells apart from the stamp, and AA skips the KPI
   await draftWb.xlsx.load(draft.buffer as unknown as ExcelJS.Buffer)
   await aaWb.xlsx.load(aa.buffer as unknown as ExcelJS.Buffer)
 
-  assert.equal(publishedWb.worksheets.length, 2)
+  assert.equal(publishedWb.worksheets.length, 4)
   assert.equal(publishedWb.getWorksheet("Campaign KPIs") != null, true)
   assert.equal(draftWb.getWorksheet("Campaign KPIs") != null, true)
   assert.equal(aaWb.getWorksheet("Campaign KPIs"), undefined)

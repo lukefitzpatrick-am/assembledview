@@ -107,11 +107,11 @@ const kpi: KPISheetRow = {
   calculatedReach: null,
 }
 
-test("a client gets the AA workbook without Monthly by supplier, and the Media Plan sheet intact", async () => {
+test("a client gets the AA workbook without Monthly by supplier or Insertions (Q353), and the Media Plan sheet intact", async () => {
   const source = await aaBuffer()
   const before = await load(source)
   const after = await load(await filterWorkbookBufferForAudience(source, "client"))
-  assert.deepEqual(after.worksheets.map((ws) => ws.name), ["Media Plan", AA_INSERTIONS_SHEET])
+  assert.deepEqual(after.worksheets.map((ws) => ws.name), ["Media Plan"])
   const plan = after.getWorksheet("Media Plan")!
   assert.deepEqual(texts(plan), texts(before.getWorksheet("Media Plan")!))
   assert.deepEqual(plan.model.merges, before.getWorksheet("Media Plan")!.model.merges)
@@ -131,7 +131,7 @@ test("the client logo survives the filter", async () => {
   assert.equal(after.getWorksheet("Media Plan")!.getImages().length, 1)
 })
 
-test("a supplier keeps every AA sheet, and loses Campaign KPIs from a plan workbook", async () => {
+test("a supplier keeps every AA sheet, and loses Campaign KPIs from a standard plan workbook", async () => {
   const aa = await load(await filterWorkbookBufferForAudience(await aaBuffer(), "supplier"))
   assert.deepEqual(aa.worksheets.map((ws) => ws.name), ["Media Plan", AA_SUPPLIER_SHEET, AA_INSERTIONS_SHEET])
 
@@ -139,7 +139,9 @@ test("a supplier keeps every AA sheet, and loses Campaign KPIs from a plan workb
   addKPISheet(standard, [kpi])
   const buffer = await toBuffer(standard)
   const supplier = await load(await filterWorkbookBufferForAudience(buffer, "supplier"))
-  assert.deepEqual(supplier.worksheets.map((ws) => ws.name), ["Media Plan"])
+  assert.deepEqual(supplier.worksheets.map((ws) => ws.name), ["Media Plan", AA_SUPPLIER_SHEET, AA_INSERTIONS_SHEET])
+  const staff = await load(buffer)
+  assert.deepEqual(staff.worksheets.map((ws) => ws.name), ["Media Plan", AA_SUPPLIER_SHEET, AA_INSERTIONS_SHEET, "Campaign KPIs"])
   const client = await load(await filterWorkbookBufferForAudience(buffer, "client"))
   assert.deepEqual(client.worksheets.map((ws) => ws.name), ["Media Plan", "Campaign KPIs"])
 })
