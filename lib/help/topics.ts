@@ -166,7 +166,7 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     summary: "Delivery against plan for live campaigns. Figures run to yesterday.",
     steps: [
       { text: "The bar at the top holds everything: client first, then channel, search, the day, the view and More." },
-      { text: "Today lists the lines that need you, most money at stake first. Press a counter card (Behind, Over pacing and so on) to see only those. Lines are grouped by channel: Search, Social, Programmatic, Direct digital, then Ad serving." },
+      { text: "Today lists the lines that need you, most money at stake first. Press a counter card (Behind, Over pacing and so on) to see only those. On target shows the live lines that need nothing, and See all your campaigns opens the Campaigns view. Lines are grouped by channel: Search, Social, Programmatic, Direct digital, then Ad serving." },
       { text: "Click a line on Today or By channel to see its whole campaign: tiles, the campaign against plan, what to do in order, and every line." },
       { text: "By channel shows one table per channel, all at once. Only lines that need action trims every table." },
       { text: "All lines shows every line grouped by campaign." },

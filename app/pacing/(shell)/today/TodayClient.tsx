@@ -21,14 +21,14 @@ import { formatWholeMoney } from "@/lib/pacing/channel/lineCardFormat"
 import { adminCountToLabel } from "@/lib/pacing/countTo"
 import { campaignOverviewPath } from "@/lib/pacing/lines/campaignOverview"
 import { lineDeepDiveHref } from "@/lib/pacing/lines/lineDeepDive"
-import { compareIssues, lineIssue, type LineIssue, type LineIssueKind } from "@/lib/pacing/lines/lineIssues"
+import { compareIssues, isLineInFlight, lineIssue, type LineIssue, type LineIssueKind } from "@/lib/pacing/lines/lineIssues"
 import type { PacingLine } from "@/lib/pacing/lines/types"
 import { pacingHref } from "@/lib/pacing/pacingHref"
 import { pacingFiltersActive } from "@/lib/pacing/usePacingClientIdToNameMap"
 import { usePacingFilterStore } from "@/lib/pacing/usePacingFilterStore"
 import { cn } from "@/lib/utils"
 
-type Counter = "all" | Exclude<LineIssueKind, "ahead">
+type Counter = "all" | "on_target" | Exclude<LineIssueKind, "ahead">
 
 type Item = { line: PacingLine; issue: LineIssue; mark?: LineActionMark | null }
 
@@ -162,6 +162,7 @@ function ActionedList({ items, onUndo }: { items: Item[]; onUndo: (id: number) =
 }
 
 const COUNTER_LABEL: Record<Exclude<Counter, "all">, string> = {
+  on_target: "on target lines",
   behind: "behind",
   over_pacing: "over pacing",
   kpi_off: "KPI off target",
@@ -185,6 +186,14 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
     [lines, data?.countToDate],
   )
   // Q152 My campaigns, then Q158 marks: a marked issue moves to Actioned until its window ends.
+  // In-flight lines that need nobody: the On target counter (Luke, 14 Dec).
+  const onTarget = useMemo(() => {
+    const countTo = data?.countToDate ?? ""
+    // A line with spend but no pacing data has no issue either; it is not on target.
+    return lines
+      .filter((line) => mine.shows(line.mba) && line.pace !== "no_data" && isLineInFlight(line, countTo) && lineIssue(line, countTo) == null)
+      .sort((a, b) => a.campaignName.localeCompare(b.campaignName) || a.lineItemId.localeCompare(b.lineItemId))
+  }, [lines, data?.countToDate, mine])
   const { items, actioned, openEverywhere } = useMemo(() => {
     const viewDay = data?.asOfDate ?? ""
     const scoped = allIssues
@@ -208,17 +217,27 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
   const noDelivery = byKind("no_delivery")
   const kpiNames = [...new Set(kpiOff.flatMap(({ line }) => line.kpis.filter((k) => k.status === "off-target").map((k) => k.label)))]
 
-  const shown = counter === "all" ? items : items.filter((item) => item.issue.kind === counter)
-  const toRows = (list: Item[]): LineTableRow[] =>
+  const showingOnTarget = counter === "on_target"
+  const shown: Array<{ line: PacingLine; issue: LineIssue | null }> = showingOnTarget
+    ? onTarget.map((line) => ({ line, issue: null }))
+    : counter === "all"
+      ? items
+      : items.filter((item) => item.issue.kind === counter)
+  const toRows = (list: Array<{ line: PacingLine; issue: LineIssue | null }>): LineTableRow[] =>
     list.map(({ line, issue }) => ({ line, issue, href: pacingHref(campaignOverviewPath(line.mba, line.lineItemId, "today"), filters) }))
   const byChannel = CHANNEL_ORDER.map((channel) => {
     const list = shown.filter((item) => item.line.channel === channel)
-    return { channel, list, fixCount: list.filter((item) => item.issue.urgency === "fix").length }
+    return { channel, list, fixCount: list.filter((item) => item.issue?.urgency === "fix").length }
   }).filter((group) => group.list.length > 0)
   const toggle = (next: Counter) => setCounter((current) => (current === next ? "all" : next))
   const todo = ({ line, issue }: LineTableRow) =>
-    issue ? <WhatToDo line={line} issue={issue} onMark={canMark ? () => actions.mark(line, issue.kind) : undefined} /> : null
+    issue ? (
+      <WhatToDo line={line} issue={issue} onMark={canMark ? () => actions.mark(line, issue.kind) : undefined} />
+    ) : (
+      <span className="text-sm text-muted-foreground">Nothing to do</span>
+    )
   const stakeLabel = (list: Item[]) => `${formatWholeMoney(sumStake(list, 0))} at stake`
+  const bookedOnTarget = onTarget.reduce((total, line) => total + (line.verificationOnly ? 0 : line.budget), 0)
 
   return (
     <div className="space-y-4">
@@ -229,12 +248,13 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
       ) : null}
 
       {/* Top option 2: the counters are the status filter. */}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
         <CounterButton icon={CircleDot} label="All that need action" count={items.length} money={stakeLabel(items)} pressed={counter === "all"} onClick={() => setCounter("all")} />
         <CounterButton icon={ArrowDown} label="Behind" tone="attention" count={behind.length} money={`${formatWholeMoney(sumStake(behind, -1))} short by finish`} pressed={counter === "behind"} onClick={() => toggle("behind")} />
         <CounterButton icon={TriangleAlert} label="Over pacing" tone="critical" count={over.length} money={`${formatWholeMoney(sumStake(over, 1))} over by finish`} pressed={counter === "over_pacing"} onClick={() => toggle("over_pacing")} />
         <CounterButton icon={XCircle} label="KPI off target" tone="critical" count={kpiOff.length} money={kpiNames.length ? kpiNames.join(" and ") : "None"} pressed={counter === "kpi_off"} onClick={() => toggle("kpi_off")} />
         <CounterButton icon={CircleSlash} label="No delivery yet" tone="critical" count={noDelivery.length} money={`${formatWholeMoney(sumStake(noDelivery, -1))} booked`} pressed={counter === "no_delivery"} onClick={() => toggle("no_delivery")} />
+        <CounterButton icon={CheckCircle2} label="On target" count={onTarget.length} money={`${formatWholeMoney(bookedOnTarget)} booked`} pressed={showingOnTarget} onClick={() => toggle("on_target")} />
       </div>
 
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -252,9 +272,12 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
             Campaigns you follow or own. {openEverywhere} lines need action across all campaigns.
           </span>
         ) : null}
+        <Link href={pacingHref("/pacing/campaigns", filters)} className="text-xs underline underline-offset-4">
+          {mine.on ? "See all your campaigns" : "See every campaign"}
+        </Link>
       </p>
 
-      {items.length === 0 ? (
+      {items.length === 0 && !showingOnTarget ? (
         pacingFiltersActive(filters) && lines.length === 0 ? (
           <PacingFilterEmptyState />
         ) : (
@@ -266,7 +289,7 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
             <p className="text-sm">
               {actioned.length
                 ? `Nothing else needs action. ${actioned.length} marked as actioned are below.`
-                : `All ${lines.filter((line) => mine.shows(line.mba)).length} lines in view are on track and on target.`}
+                : `All ${onTarget.length} live lines in view are on track and on target.`}
             </p>
             <Link href={pacingHref("/pacing/channels", filters)} className="text-sm underline underline-offset-4">
               See every line by channel
@@ -275,8 +298,13 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
         )
       ) : (
         <>
-          {byChannel.length === 0 ? (
-            <EmptyState title="Nothing here" message="No line in this view needs this kind of action." />
+          {byChannel.length === 0 && showingOnTarget && pacingFiltersActive(filters) && lines.length === 0 ? (
+            <PacingFilterEmptyState />
+          ) : byChannel.length === 0 ? (
+            <EmptyState
+              title="Nothing here"
+              message={showingOnTarget ? "No live line in this view is on target yet." : "No line in this view needs this kind of action."}
+            />
           ) : null}
           {/* Grouped by channel in the organisation's order; fix first, then most money at stake, inside each. */}
           {byChannel.map(({ channel, list, fixCount }) => (
@@ -284,15 +312,23 @@ export function TodayClient({ isStaff }: { isStaff: boolean }) {
               key={channel}
               id={`today-${channel}`}
               title={CHANNEL_LABEL[channel]}
-              count={[fixCount ? `${fixCount} to fix` : "", list.length > fixCount ? `${list.length - fixCount} to watch` : ""].filter(Boolean).join(", ")}
-              right={stakeLabel(list)}
+              count={
+                showingOnTarget
+                  ? `${list.length} on target`
+                  : [fixCount ? `${fixCount} to fix` : "", list.length > fixCount ? `${list.length - fixCount} to watch` : ""].filter(Boolean).join(", ")
+              }
+              right={showingOnTarget ? undefined : stakeLabel(list as Item[])}
             >
               <LineTable
                 rows={toRows(list)}
                 asOf={asOf}
                 variant="today"
                 tint={false}
-                caption={`${CHANNEL_LABEL[channel]} lines that need action, fix first then most money at stake`}
+                caption={
+                  showingOnTarget
+                    ? `${CHANNEL_LABEL[channel]} lines on target`
+                    : `${CHANNEL_LABEL[channel]} lines that need action, fix first then most money at stake`
+                }
                 todo={todo}
               />
             </LineTableCard>
