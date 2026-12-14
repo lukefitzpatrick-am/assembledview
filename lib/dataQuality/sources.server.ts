@@ -18,6 +18,12 @@
  *   Test-client plans are skipped. The read stops at 60 s (a failed read).
  *   A failed read leaves the open items as they are: no data is not "fixed".
  *
+ * - Started but still Planned (Q410/Q411, Luke 14 Dec 2026): a published plan
+ *   whose start date has passed and whose end has not, still marked planned
+ *   or draft on the master. Only booked and approved campaigns are paced and
+ *   counted, so it shows no pacing, spend or delivery. One item per plan.
+ *   Test-client plans are skipped.
+ *
  * The B34 Snowflake checks (CM360 drift, label map duplicates) are not
  * sources yet: they read a sample, not every row, and a sample would resolve
  * items still broken. Stage 2.
@@ -38,6 +44,7 @@ import type { UnmappedPlacementQueryFn } from "@/lib/pacing/admin/unmappedPlacem
 import type { RelabelDriftFinding } from "@/lib/pacing/relabel/drift"
 import { relabelsHref } from "@/lib/pacing/relabel/shared/relabelPageUrl"
 import { querySnowflake } from "@/lib/snowflake/query"
+import { formatDateShort } from "@/lib/format/date"
 import { rowsOf } from "@/lib/xero/dbRows"
 
 import { recordFindings, type DataQualityFinding, type RecordResult } from "./items.server"
@@ -98,6 +105,39 @@ async function publishValidationFindings(db: Exec): Promise<DataQualityFinding[]
     byPlan.set(row.mba_number, list)
   }
   return [...byPlan].flatMap(([mba, planRows]) => publishFindingsForPlan(mba, planRows))
+}
+
+const STARTED_PLANNED_RULE_KEYS = ["status.started_still_planned"] as const
+
+/**
+ * Q411: published plans that have started (Sydney today) and not ended, still
+ * planned or draft on the master (`campaign_status` is commercial status and
+ * lives there). Test and internal clients are skipped.
+ */
+async function startedStillPlannedFindings(db: Exec): Promise<DataQualityFinding[]> {
+  const rows = rowsOf<{ mba_number: string; campaign_start_date: string }>(
+    await db.execute(sql`
+      SELECT m.mba_number, m.campaign_start_date::text AS campaign_start_date
+      FROM media_plan_masters m
+      LEFT JOIN clients c ON c.id = m.client_id
+      WHERE m.published_version_id IS NOT NULL
+        AND lower(trim(coalesce(m.campaign_status, ''))) IN ('planned', 'draft')
+        AND m.campaign_start_date <= (now() AT TIME ZONE 'Australia/Sydney')::date
+        AND (m.campaign_end_date IS NULL OR m.campaign_end_date >= (now() AT TIME ZONE 'Australia/Sydney')::date)
+        AND NOT coalesce(c.is_test_client, false)
+      ORDER BY m.mba_number
+    `),
+  )
+  return rows.map((row) => ({
+    ruleKey: "status.started_still_planned",
+    mbaNumber: row.mba_number,
+    lineItemId: null,
+    message:
+      `Started on ${formatDateShort(`${row.campaign_start_date}T00:00:00`)} but still marked Planned, so it has no pacing, ` +
+      "spend or delivery. If it is running, set it to Booked or Approved and publish.",
+    fixLabel: "Open the plan",
+    fixHref: planEditHref(row.mba_number),
+  }))
 }
 
 /** Drift findings with a plan; one per plan and target line (two entities on one line share an item). */
@@ -169,6 +209,8 @@ async function readUnmatchedDelivery(query: UnmappedPlacementQueryFn, deadlineMs
 export type SweepResult = {
   publish: RecordResult | null
   relabelDrift: RecordResult | null
+  /** Q411: started but still Planned. */
+  startedPlanned?: RecordResult | null
   /** S5b: absent when the queue read failed. */
   unmatchedDelivery?: RecordResult
 }
@@ -195,6 +237,7 @@ export async function runDataQualitySweep(
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('data_quality_sweep'))`)
     const publish = await recordFindings(PUBLISH_RULE_KEYS, await publishValidationFindings(tx), tx)
     const drift = relabelDrift ? await recordFindings(["relabel.drift"], relabelDriftFindings(relabelDrift), tx) : null
+    const startedPlanned = await recordFindings(STARTED_PLANNED_RULE_KEYS, await startedStillPlannedFindings(tx), tx)
     const delivery = unmatched
       ? await recordFindings(
           ["delivery.unmatched"],
@@ -202,6 +245,6 @@ export async function runDataQualitySweep(
           tx,
         )
       : null
-    return { publish, relabelDrift: drift, ...(delivery ? { unmatchedDelivery: delivery } : {}) }
+    return { publish, relabelDrift: drift, startedPlanned, ...(delivery ? { unmatchedDelivery: delivery } : {}) }
   })
 }

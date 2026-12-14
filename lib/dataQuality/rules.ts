@@ -17,7 +17,11 @@ export const PUBLISH_RULES = [
   "package_no_quantity",
 ] as const satisfies readonly PublishRule[]
 
-export type DataQualityRuleKey = `publish.${(typeof PUBLISH_RULES)[number]}` | "relabel.drift" | "delivery.unmatched"
+export type DataQualityRuleKey =
+  | `publish.${(typeof PUBLISH_RULES)[number]}`
+  | "relabel.drift"
+  | "delivery.unmatched"
+  | "status.started_still_planned"
 
 const DATA_QUALITY_RULES: Readonly<Record<DataQualityRuleKey, { label: string; overdueDays?: number }>> = {
   "publish.no_publisher": { label: "Line has no publisher" },
@@ -28,6 +32,8 @@ const DATA_QUALITY_RULES: Readonly<Record<DataQualityRuleKey, { label: string; o
   "publish.package_no_quantity": { label: "Package line with no quantity" },
   "relabel.drift": { label: "Relabel drift" },
   "delivery.unmatched": { label: "Delivery on no plan line" },
+  // Q411: a running campaign still marked Planned has no pacing, spend or delivery. Overdue after a day.
+  "status.started_still_planned": { label: "Started but still Planned", overdueDays: 1 },
 }
 
 /** An item is overdue once it has been open more than this many days, unless its rule says otherwise. */
