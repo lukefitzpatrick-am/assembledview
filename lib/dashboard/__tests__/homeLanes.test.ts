@@ -9,6 +9,7 @@ import { bucketMyList } from "../../ava/inbox/myList.js"
 import {
   bucketMeetings,
   clientSpendChart,
+  clientSpendCsvRows,
   groupStarts,
   homeBrief,
   homeCampaignLists,
@@ -85,6 +86,18 @@ test("clientSpendChart: biggest seven clients get their own series, the rest sta
   const mine = clientSpendChart(rows, new Set(["b", "i"]))
   assert.deepEqual(mine.series.map((s) => s.label), ["B", "I"])
   assert.deepEqual(mine.data[1], { month: "Aug", c0: 0, c1: 0 })
+})
+
+test("clientSpendCsvRows: every client gets a column (no Other), plus a Total; Mine keeps its clients only", () => {
+  const clients = ["A", "B", "C", "D", "E", "F", "G", "H", "I"]
+  const rows = [{ month: "Jul", data: clients.map((c, i) => ({ client: c, amount: 100.004 - i })) }, { month: "Aug", data: [{ client: "A", amount: 5 }] }]
+  const all = clientSpendCsvRows(rows, null)
+  assert.deepEqual(all.columns, ["Month", ...clients, "Total"])
+  assert.equal(all.rows[0]!.I, 92)
+  assert.equal(all.rows[1]!.Total, 5)
+  const mine = clientSpendCsvRows(rows, new Set(["b"]))
+  assert.deepEqual(mine.columns, ["Month", "B", "Total"])
+  assert.deepEqual(mine.rows[0], { Month: "Jul", B: 99, Total: 99 })
 })
 
 test("groupStarts rolls lines up by day then campaign, followed first, then most lines", () => {

@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 
 import { connectHref, Row, Status, useMyList } from "@/components/ava/MyListPanel"
-import { StackedBarChart } from "@/components/charts/system"
+import { ChartExportToolbar, exportCsv, StackedBarChart } from "@/components/charts/system"
+import { downloadChartPngWithLegend } from "@/components/dashboard/chartPngWithLegend"
+import { chartExportFilename } from "@/lib/charts/chartExport"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { greetingFirstName, melbourneDayPart } from "@/components/layout/pageTitleCopy"
 import { lineDeepDiveHref } from "@/lib/pacing/lines/lineDeepDive"
@@ -24,6 +25,7 @@ import { formatHomeStartDay, plannedBarsFromClientMonths, type HomeMonthBar } fr
 import {
   bucketMeetings,
   clientSpendChart,
+  clientSpendCsvRows,
   groupStarts,
   homeBrief,
   homeCampaignLists,
@@ -82,7 +84,6 @@ type MeetingsResponse = { meetings: MyMeeting[]; needs?: "calendar"; unavailable
  * and the campaign lists; tasks and meetings are the person's own either way.
  */
 export function AdminHome() {
-  const router = useRouter()
   const { user } = useAuthContext()
   const today = getMelbourneTodayISO()
   const my = useMyList()
@@ -156,6 +157,8 @@ export function AdminHome() {
     () => (monthRows && mineReady && (!mine.on || myClients) ? clientSpendChart(monthRows, myClients) : null),
     [monthRows, mineReady, mine.on, myClients],
   )
+  const spendRef = useRef<HTMLDivElement | null>(null)
+  const spendTitle = `Spend by month by client${mine.on ? ", clients of your campaigns" : ""}`
   // Mine needs the plan list to know your clients: without it the chart can't be filtered.
   const chartFailed = months === "error" || (mine.on && plansRaw === "error")
   const myDay: MyDay | null = priorities !== "loading" && priorities !== "error" && priorities ? shapeMyDay(priorities) : null
@@ -193,8 +196,9 @@ export function AdminHome() {
             <Button type="button" variant="outline" className="h-9" onClick={() => openAvaChat({ message: "What should I do today?" })}>
               Ask Ava
             </Button>
-            <Button type="button" className="h-9 whitespace-nowrap" onClick={() => router.push(createCampaignHref(shellsOn))}>
-              {shellsOn ? "Create campaign" : "Create Media Plan"}
+            {/* A plain link, so it works the moment the page shows, before its scripts have loaded. */}
+            <Button asChild className="h-9 whitespace-nowrap">
+              <Link href={createCampaignHref(shellsOn)}>Create campaign</Link>
             </Button>
           </div>
         }
@@ -280,11 +284,31 @@ export function AdminHome() {
       </div>
 
       <section aria-labelledby="home-spend" className={`${CARD} flex flex-col gap-3`}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="home-spend" className="text-base font-bold text-foreground">
-            Spend by month by client{mine.on ? ", clients of your campaigns" : ""}
+            {spendTitle}
           </h2>
-          <Link href="/finance/investment" className={LINK}>Finance</Link>
+          <div className="flex items-center gap-3">
+            <Link href="/finance/investment" className={LINK}>Finance</Link>
+            {chart && chart.total > 0 ? (
+              <ChartExportToolbar
+                onPng={() =>
+                  void downloadChartPngWithLegend(
+                    spendRef.current,
+                    spendTitle,
+                    // The chart's own series colours (BarChart's default palette).
+                    chart.series.map((s, i) => ({ label: s.label, colour: `var(--av-chart-${(i % 8) + 1})` })),
+                    chartExportFilename("home", spendTitle, "png"),
+                  )
+                }
+                onCsv={() => {
+                  if (!monthRows) return
+                  const csv = clientSpendCsvRows(monthRows, myClients)
+                  exportCsv(csv.rows, chartExportFilename("home", spendTitle, "csv"), csv.columns)
+                }}
+              />
+            ) : null}
+          </div>
         </div>
         {chartFailed ? (
           <Muted>Spend by month could not be loaded.</Muted>
@@ -293,7 +317,9 @@ export function AdminHome() {
         ) : chart.total === 0 ? (
           <Muted>No planned spend this financial year{mine.on ? " for the clients of your campaigns" : ""}.</Muted>
         ) : (
-          <StackedBarChart data={chart.data} xKey="month" series={chart.series} valueFormat="dollars" plotHeight={260} />
+          <div ref={spendRef}>
+            <StackedBarChart data={chart.data} xKey="month" series={chart.series} valueFormat="dollars" plotHeight={260} yAxisWidth={64} />
+          </div>
         )}
         <p className="text-[12px] text-muted-foreground">
           This financial year, July first, from published plans. Ex GST.{mine.on ? " Whole client spend for each client with a campaign you follow or own." : ""}

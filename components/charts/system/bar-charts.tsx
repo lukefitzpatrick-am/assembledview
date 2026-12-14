@@ -95,6 +95,8 @@ export interface BarProps {
   legendVerticalAlign?: 'top' | 'bottom';
   /** Dashed guides on the numeric axis (e.g. DFII = 100). */
   referenceLines?: ChartReferenceLine[];
+  /** Width of the value axis on vertical bars (px). Default 44; wider for labels like "$180.0K". */
+  yAxisWidth?: number;
 }
 
 type BarSegClick = { payload?: Datum; value?: number | [number, number] };
@@ -102,7 +104,7 @@ type BarSegClick = { payload?: Datum; value?: number | [number, number] };
 /** Vertical/horizontal bars, grouped / stacked / 100%-stacked. */
 export function BarChart({
   data, xKey, series, valueFormat = 'compact', layout = 'group', horizontal = false, showLegend, className,
-  plotHeight, onSeriesClick, legendVerticalAlign = 'top', referenceLines,
+  plotHeight, onSeriesClick, legendVerticalAlign = 'top', referenceLines, yAxisWidth = 44,
 }: BarProps) {
   const cfg = withConfig(series);
   const vf = vfMap[valueFormat];
@@ -116,7 +118,7 @@ export function BarChart({
   );
   const num = (
     <YAxis tickFormatter={layout === 'expand' ? (v) => fmt.percent(v) : vf}
-      width={horizontal ? undefined : 44} {...axisProps} />
+      width={horizontal ? undefined : yAxisWidth} {...axisProps} />
   );
   // 100% stacked: the tooltip shows each series' share of its stack, not the raw value.
   const tooltipFormat = (v: unknown, _name: unknown, _item: unknown, _i: number, row: unknown) => {

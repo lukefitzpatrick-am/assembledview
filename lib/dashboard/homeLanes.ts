@@ -272,6 +272,7 @@ export const OTHER_CLIENTS = "Other clients"
 export function clientSpendChart(
   rows: ReadonlyArray<{ month?: string | null; data?: ReadonlyArray<{ client?: string | null; amount?: number | null }> | null }>,
   keep: ReadonlySet<string> | null,
+  limit = CHART_CLIENTS,
 ): { data: Array<Record<string, number | string>>; series: Array<{ key: string; label: string }>; total: number } {
   const totals = new Map<string, number>()
   const months = rows.map((row) => {
@@ -286,7 +287,7 @@ export function clientSpendChart(
     return { month: (row.month ?? "").trim(), byClient }
   })
   const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c)
-  const named = ranked.length > CHART_CLIENTS + 1 ? ranked.slice(0, CHART_CLIENTS) : ranked
+  const named = ranked.length > limit + 1 ? ranked.slice(0, limit) : ranked
   const labels = ranked.length > named.length ? [...named, OTHER_CLIENTS] : named
   const series = labels.map((label, i) => ({ key: `c${i}`, label }))
   const keyOf = (client: string) => `c${named.includes(client) ? named.indexOf(client) : named.length}`
@@ -299,4 +300,30 @@ export function clientSpendChart(
       return row
     })
   return { data, series, total: [...totals.values()].reduce((a, b) => a + b, 0) }
+}
+
+/**
+ * The chart's download: one row per month, a column for every client (no
+ * "Other clients" bucket) and a total, in dollars ex GST. Same filter as the chart.
+ */
+export function clientSpendCsvRows(
+  rows: Parameters<typeof clientSpendChart>[0],
+  keep: ReadonlySet<string> | null,
+): { rows: Array<Record<string, string | number>>; columns: string[] } {
+  const all = clientSpendChart(rows, keep, Number.POSITIVE_INFINITY)
+  const columns = ["Month", ...all.series.map((s) => s.label), "Total"]
+  return {
+    columns,
+    rows: all.data.map((d) => {
+      const row: Record<string, string | number> = { Month: String(d.month) }
+      let total = 0
+      for (const s of all.series) {
+        const v = Math.round(Number(d[s.key]) * 100) / 100
+        row[s.label] = v
+        total += v
+      }
+      row.Total = Math.round(total * 100) / 100
+      return row
+    }),
+  }
 }
