@@ -79,13 +79,18 @@ export function copySingleLineItemFromAutoTemplate(
 ): boolean {
   const monthYears = targetMonths.map((m) => m.monthYear)
   let touched = false
+  const want = lineItemIdKey(lineItemId)
+  const templateLine = (am: BillingMonth | undefined) =>
+    (am?.lineItems?.[mediaKey as keyof NonNullable<BillingMonth["lineItems"]>] as BillingLineItem[] | undefined)?.find(
+      (li) => lineItemIdKey(li.id) === want
+    )
   for (const month of targetMonths) {
     const templateMonth = autoTemplateWithLineItems.find((am) => am.monthYear === month.monthYear)
-    const tArr = templateMonth?.lineItems?.[mediaKey as keyof NonNullable<BillingMonth["lineItems"]>] as
-      | BillingLineItem[]
-      | undefined
-    const want = lineItemIdKey(lineItemId)
-    const tLi = tArr?.find((li) => lineItemIdKey(li.id) === want)
+    // A Prebill month before the campaign start has no template month: every
+    // template row carries the line's full month maps, so any row will do.
+    const tLi =
+      templateLine(templateMonth) ??
+      (templateMonth ? undefined : autoTemplateWithLineItems.map(templateLine).find(Boolean))
     const wArr = month.lineItems?.[mediaKey as keyof NonNullable<BillingMonth["lineItems"]>] as
       | BillingLineItem[]
       | undefined
@@ -104,6 +109,8 @@ export function copySingleLineItemFromAutoTemplate(
     }
     wLi.preBill = false
     wLi.preBillSnapshot = undefined
+    wLi.adServingBillingMode = "auto"
+    wLi.preBillAdServingSnapshot = undefined
   }
   return touched
 }

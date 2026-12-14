@@ -13,6 +13,7 @@
 import type { BillingMonth } from "@/lib/billing/types"
 import type { BillingOverrideRow } from "@/lib/finance/billingOverrides"
 import {
+  removeOptimisticAdServingOverrideRow,
   removeOptimisticFeeOverrideRow,
   removeOptimisticMediaOverrideRow,
   toBillingOverrideLineItemId,
@@ -50,8 +51,8 @@ export function removeLineFromPendingBillingOverrideRows(
   pending: BillingOverrideRow[],
   lineItemId: string
 ): BillingOverrideRow[] {
-  return removeOptimisticFeeOverrideRow(
-    removeOptimisticMediaOverrideRow(pending, lineItemId),
+  return removeOptimisticAdServingOverrideRow(
+    removeOptimisticFeeOverrideRow(removeOptimisticMediaOverrideRow(pending, lineItemId), lineItemId),
     lineItemId
   )
 }

@@ -95,6 +95,8 @@ import {
   clearPrebillMeta,
   costPrebillMonths,
   prebillLineMonths,
+  buildPrebillPrompt,
+  type PrebillPrompt,
   recalculateManualBillingTotals,
   unprebillLineMonths,
 } from "@/app/mediaplans/_form/manualBilling"
@@ -1105,11 +1107,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   const manualBillingOverrideMetaRef = useRef<Map<string, LineOverrideMeta[]>>(new Map())
   /** MB-8: last Prebill scope + per-line confirms for this draft session. */
   const prebillScopeMemoryRef = useRef(createPrebillScopeSessionMemory())
-  const [prebillScopePrompt, setPrebillScopePrompt] = useState<{
-    mediaKey: string
-    lineItemId: string
-    defaultScope: PrebillScope
-  } | null>(null)
+  const [prebillScopePrompt, setPrebillScopePrompt] = useState<PrebillPrompt | null>(null)
   /**
    * MB-24 — fetch-only saved billing_overrides for provenance + save baseline.
    * Written ONLY by successful fetch and plan-change reset. Never optimistic.
@@ -4158,43 +4156,41 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     }
 
     const lineFeeTotal = sumLineFeeAcrossMonths(autoMonths, lineItemId)
-    // No fee to move → media-only without prompting.
-    if (lineFeeTotal <= 0.005) {
-      applyManualBillingPrebillScope(mediaKey, lineItemId, "media_only", base)
-      return
-    }
-
-    const remembered = rememberedPrebillScope(prebillScopeMemoryRef.current, lineItemId)
-    if (remembered) {
-      applyManualBillingPrebillScope(mediaKey, lineItemId, remembered, base)
-      return
-    }
-
-    setPrebillScopePrompt({
-      mediaKey,
-      lineItemId,
-      defaultScope: prebillScopeMemoryRef.current.lastChoice,
-    })
+    // Q352: the dialog always asks which month to bill into; the media or
+    // media + fee choice shows only when the line has a fee.
+    setPrebillScopePrompt(
+      buildPrebillPrompt({
+        mediaKey,
+        lineItemId,
+        months: base,
+        autoReferenceMonths: manualBillingAutoReferenceMonths,
+        lineFeeTotal,
+        rememberedScope: rememberedPrebillScope(prebillScopeMemoryRef.current, lineItemId),
+        lastScope: prebillScopeMemoryRef.current.lastChoice,
+      })
+    )
   }
 
   function applyManualBillingPrebillScope(
     mediaKey: string,
     lineItemId: string,
     scope: PrebillScope,
-    baseMonths?: BillingMonth[]
+    baseMonths?: BillingMonth[],
+    targetMonthYear?: string
   ) {
     const base = baseMonths ?? manualBillingMonths
     if (!base.length) return
     rememberPrebillScope(prebillScopeMemoryRef.current, lineItemId, scope)
-    const { months, feeMoved } = prebillLineMonths({
+    const { months, feeMoved, adServingMoved } = prebillLineMonths({
       months: base,
       autoReferenceMonths: manualBillingAutoReferenceMonths,
       mediaKey,
       lineItemId,
       scope,
+      targetMonthYear,
     })
     setManualBillingMonths(months)
-    applyPrebillMeta(manualBillingOverrideMetaRef.current, lineItemId, feeMoved)
+    applyPrebillMeta(manualBillingOverrideMetaRef.current, lineItemId, feeMoved, adServingMoved)
     // MB-24: Prebill mutates draft months + meta only. Display comes from
     // resolveMbaBillingModalState (draft layer). Never write savedBillingOverrideRows.
   }
@@ -4208,7 +4204,12 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       void handleManualBillingLineItemPrebill(mediaKey, lineItemId)
       return
     }
-    const undone = unprebillLineMonths({ months: manualBillingMonths, mediaKey, lineItemId })
+    const undone = unprebillLineMonths({
+      months: manualBillingMonths,
+      mediaKey,
+      lineItemId,
+      autoReferenceMonths: manualBillingAutoReferenceMonths,
+    })
     if (!undone) return
     setManualBillingMonths(undone.months)
     clearPrebillMeta(manualBillingOverrideMetaRef.current, lineItemId)
@@ -9656,12 +9657,16 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       <PrebillScopeDialog
         open={prebillScopePrompt != null}
         defaultScope={prebillScopePrompt?.defaultScope ?? "media_only"}
+        monthOptions={prebillScopePrompt?.monthOptions}
+        defaultMonth={prebillScopePrompt?.defaultMonth}
+        campaignFirstMonth={prebillScopePrompt?.defaultMonth}
+        showScope={prebillScopePrompt?.showScope ?? true}
         onCancel={() => setPrebillScopePrompt(null)}
-        onChoose={(scope) => {
+        onChoose={(scope, monthYear) => {
           const pending = prebillScopePrompt
           setPrebillScopePrompt(null)
           if (!pending) return
-          applyManualBillingPrebillScope(pending.mediaKey, pending.lineItemId, scope)
+          applyManualBillingPrebillScope(pending.mediaKey, pending.lineItemId, scope, undefined, monthYear)
         }}
       />
 

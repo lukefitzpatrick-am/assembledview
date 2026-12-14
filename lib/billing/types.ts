@@ -53,6 +53,12 @@ export type BillingLineItem = {
   totalFeeAmount?: number;
   adServingMonthlyAmounts?: Record<string, number>;
   totalAdServingAmount?: number;
+  /** Ad serving timing mode: manual after Prebill moved it with the media (Q340). */
+  adServingBillingMode?: "auto" | "manual";
+  /** Ad serving months before Prebill, so unchecking puts them back. */
+  preBillAdServingSnapshot?: Record<string, number>;
+  /** Fee months before a Media + fee Prebill, so unchecking puts them back. */
+  preBillFeeSnapshot?: Record<string, number>;
   /**
    * When true, validation treats this row as intentionally kept from an older save even if it no longer
    * maps to a current media line item (non-blocking on campaign save).

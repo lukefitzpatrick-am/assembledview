@@ -3,10 +3,12 @@ import { applyBillingLineMode } from "@/lib/billing/applyBillingLineMode"
 import type { PrebillScope } from "@/lib/billing/prebillScope"
 import type { BillingLineItem, BillingMonth } from "@/lib/billing/types"
 import {
+  applyLineAdServingPrebillToMonths,
   applyLineFeePrebillToMonths,
   applyLinePrebillToMonths,
   billingOverrideLineIdsMatch,
   clearLineOverrideMeta,
+  restoreLineAdServingPrebillSnapshot,
   restoreLinePrebillSnapshot,
   sumLineFeeAcrossMonths,
   sumLineMediaAcrossMonths,
@@ -14,6 +16,10 @@ import {
   type LineOverrideMeta,
 } from "@/lib/finance/manualBillingOverridesUi"
 import { syncBillingMonthHeadersFromLineItems } from "@/lib/finance/resolveMbaBillingModalState"
+import {
+  isoMonthToScheduleMonthYear,
+  scheduleMonthYearToIso,
+} from "@/lib/finance/computeCampaignFinancials"
 import { cloneBillingMonths } from "./billingMonths"
 
 /**
@@ -40,10 +46,119 @@ export function recalculateManualBillingTotals(months: BillingMonth[], formatter
   return months.reduce((acc, m) => acc + num(m.totalAmount), 0)
 }
 
+/** How many months before the campaign start Prebill may bill into (Q352). */
+export const PREBILL_MONTHS_BEFORE_START = 3
+
+function addMonths(iso: string, n: number): string {
+  const [y, m] = iso.split("-").map(Number)
+  const d = new Date(Date.UTC(y!, m! - 1 + n, 1))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`
+}
+
+/**
+ * Months Prebill can bill a line into: up to three months before the campaign's
+ * first month, then every campaign month. The campaign's first month is the
+ * earliest month of the auto reference (the draft may already hold earlier ones).
+ */
+export function prebillMonthOptions(
+  months: BillingMonth[],
+  autoReferenceMonths?: BillingMonth[] | null
+): { options: string[]; defaultMonth: string | undefined } {
+  const campaign = (autoReferenceMonths?.length ? autoReferenceMonths : months).map((m) =>
+    scheduleMonthYearToIso(m.monthYear)
+  )
+  if (!campaign.length) return { options: [], defaultMonth: undefined }
+  const sorted = [...new Set(campaign)].sort()
+  const before = Array.from({ length: PREBILL_MONTHS_BEFORE_START }, (_, i) =>
+    addMonths(sorted[0]!, i - PREBILL_MONTHS_BEFORE_START)
+  )
+  const options = [...before, ...sorted].map(isoMonthToScheduleMonthYear)
+  return { options, defaultMonth: isoMonthToScheduleMonthYear(sorted[0]!) }
+}
+
+/**
+ * The draft with every month from `monthYear` up to its first month present, in
+ * date order. New months bill nothing; each line's month maps gain a 0 for them.
+ */
+export function ensurePrebillMonth(months: BillingMonth[], monthYear: string): BillingMonth[] {
+  if (!months.length || months.some((m) => m.monthYear === monthYear)) return months
+  const first = months.map((m) => scheduleMonthYearToIso(m.monthYear)).sort()[0]!
+  const target = scheduleMonthYearToIso(monthYear)
+  if (target > first) return months
+  const added: string[] = []
+  for (let iso = target; iso < first; iso = addMonths(iso, 1)) added.push(isoMonthToScheduleMonthYear(iso))
+  const copy = cloneBillingMonths(months)
+  for (const month of copy) {
+    for (const items of Object.values(month.lineItems ?? {})) {
+      for (const li of (items ?? []) as BillingLineItem[]) {
+        for (const my of added) {
+          li.monthlyAmounts = { ...(li.monthlyAmounts ?? {}), [my]: li.monthlyAmounts?.[my] ?? 0 }
+          if (li.feeMonthlyAmounts) li.feeMonthlyAmounts[my] = li.feeMonthlyAmounts[my] ?? 0
+          if (li.adServingMonthlyAmounts) li.adServingMonthlyAmounts[my] = li.adServingMonthlyAmounts[my] ?? 0
+        }
+      }
+    }
+  }
+  const zero = money.format(0)
+  const template = copy[0]!
+  const fresh = added.map((monthYear) => ({
+    ...cloneBillingMonths([template])[0]!,
+    monthYear,
+    mediaTotal: zero,
+    feeTotal: zero,
+    totalAmount: zero,
+    adservingTechFees: zero,
+    production: zero,
+    mediaCosts: Object.fromEntries(Object.keys(template.mediaCosts ?? {}).map((k) => [k, zero])) as BillingMonth["mediaCosts"],
+  }))
+  return [...fresh, ...copy]
+}
+
+/** A Media + fee Prebill's fee months come back on uncheck, with fee headers. */
+function restoreLineFeeSnapshot(months: BillingMonth[], mediaKey: string, lineItemId: string): void {
+  let snapshot: Record<string, number> | undefined
+  const lines: BillingLineItem[] = []
+  for (const month of months) {
+    const list = month.lineItems?.[mediaKey as keyof typeof month.lineItems] as BillingLineItem[] | undefined
+    for (const li of list ?? []) {
+      if (!billingOverrideLineIdsMatch(String(li.id ?? ""), lineItemId)) continue
+      snapshot = snapshot ?? li.preBillFeeSnapshot
+      lines.push(li)
+    }
+  }
+  if (!snapshot) return
+  for (const li of lines) {
+    li.feeMonthlyAmounts = Object.fromEntries(months.map((m) => [m.monthYear, snapshot![m.monthYear] ?? 0]))
+    li.totalFeeAmount = Object.values(li.feeMonthlyAmounts).reduce((s, v) => s + v, 0)
+    li.feeBillingMode = "auto"
+    li.preBillFeeSnapshot = undefined
+  }
+  syncBillingMonthHeadersFromLineItems(months)
+}
+
+/** Leading draft months outside the campaign (auto reference) that bill nothing on any line or header. */
+function dropEmptyPrestartMonths(months: BillingMonth[], autoReferenceMonths?: BillingMonth[] | null): BillingMonth[] {
+  if (!autoReferenceMonths?.length) return months
+  const campaign = new Set(autoReferenceMonths.map((m) => m.monthYear))
+  const billsSomething = (m: BillingMonth) =>
+    Math.abs(num(m.totalAmount)) > 0.005 ||
+    Object.values(m.lineItems ?? {}).some((items) =>
+      ((items ?? []) as BillingLineItem[]).some((li) =>
+        [li.monthlyAmounts, li.feeMonthlyAmounts, li.adServingMonthlyAmounts].some(
+          (map) => Math.abs(Number(map?.[m.monthYear] ?? 0)) > 0.005
+        )
+      )
+    )
+  let start = 0
+  while (start < months.length - 1 && !campaign.has(months[start]!.monthYear) && !billsSomething(months[start]!)) start++
+  return start === 0 ? months : months.slice(start)
+}
+
 /**
  * Prebill one line: its whole media (and fee, for `media_and_fee` when it has
- * one) moves to its first billed month, from the auto reference when there is
- * one. Each month keeps a snapshot so unchecking can put it back.
+ * one) and its ad serving move to the chosen month (default: the first billed
+ * month), from the auto reference when there is one. Each month keeps a
+ * snapshot so unchecking can put it back.
  */
 export function prebillLineMonths(args: {
   months: BillingMonth[]
@@ -51,9 +166,14 @@ export function prebillLineMonths(args: {
   mediaKey: string
   lineItemId: string
   scope: PrebillScope
-}): { months: BillingMonth[]; total: number; feeMoved: boolean } {
+  /** Schedule month ("June 2026"); a month before the draft's first is added. */
+  targetMonthYear?: string
+}): { months: BillingMonth[]; total: number; feeMoved: boolean; adServingMoved: boolean } {
   const { mediaKey, lineItemId, scope } = args
-  const copy = cloneBillingMonths(args.months)
+  const copy = cloneBillingMonths(
+    args.targetMonthYear ? ensurePrebillMonth(args.months, args.targetMonthYear) : args.months
+  )
+  const target = args.targetMonthYear ?? copy[0]?.monthYear
   const autoMonths = args.autoReferenceMonths?.length ? args.autoReferenceMonths : copy
   const lineMediaTotal = sumLineMediaAcrossMonths(autoMonths, lineItemId)
   const lineFeeTotal = sumLineFeeAcrossMonths(autoMonths, lineItemId)
@@ -63,14 +183,23 @@ export function prebillLineMonths(args: {
     const li = list?.find((x) => billingOverrideLineIdsMatch(String(x.id ?? ""), lineItemId))
     if (li) li.preBillSnapshot = li.preBillSnapshot ?? { ...(li.monthlyAmounts ?? {}) }
   }
-
-  applyLinePrebillToMonths(copy, mediaKey, lineItemId, lineMediaTotal)
   const feeMoved = scope === "media_and_fee" && lineFeeTotal > 0.005
-  if (feeMoved) applyLineFeePrebillToMonths(copy, mediaKey, lineItemId, lineFeeTotal)
+  if (feeMoved) {
+    for (const month of copy) {
+      const list = month.lineItems?.[mediaKey as keyof typeof month.lineItems] as BillingLineItem[] | undefined
+      const li = list?.find((x) => billingOverrideLineIdsMatch(String(x.id ?? ""), lineItemId))
+      if (li) li.preBillFeeSnapshot = li.preBillFeeSnapshot ?? { ...(li.feeMonthlyAmounts ?? {}) }
+    }
+  }
+
+  applyLinePrebillToMonths(copy, mediaKey, lineItemId, lineMediaTotal, target)
+  if (feeMoved) applyLineFeePrebillToMonths(copy, mediaKey, lineItemId, lineFeeTotal, target)
+  // Q340: the line's ad serving always moves with its media.
+  const adServingMoved = target ? applyLineAdServingPrebillToMonths(copy, mediaKey, lineItemId, target) : false
 
   syncBillingMonthHeadersFromLineItems(copy)
   const next = applyBillingLineMode(copy, lineItemId, "manual")
-  return { months: next, total: recalculateManualBillingTotals(next), feeMoved }
+  return { months: next, total: recalculateManualBillingTotals(next), feeMoved, adServingMoved }
 }
 
 /** Uncheck Prebill on a line: its snapshot comes back. Null when the line has no snapshot. */
@@ -78,10 +207,15 @@ export function unprebillLineMonths(args: {
   months: BillingMonth[]
   mediaKey: string
   lineItemId: string
+  /** When given, months before the campaign that now bill nothing are dropped. */
+  autoReferenceMonths?: BillingMonth[] | null
 }): { months: BillingMonth[]; total: number } | null {
   const { mediaKey, lineItemId } = args
-  const copy = cloneBillingMonths(args.months)
+  let copy = cloneBillingMonths(args.months)
   if (copy.length === 0 || !restoreLinePrebillSnapshot(copy, mediaKey, lineItemId)) return null
+  restoreLineAdServingPrebillSnapshot(copy, mediaKey, lineItemId)
+  restoreLineFeeSnapshot(copy, mediaKey, lineItemId)
+  copy = dropEmptyPrestartMonths(copy, args.autoReferenceMonths)
   for (const month of copy) {
     const list = month.lineItems?.[mediaKey as keyof typeof month.lineItems] as BillingLineItem[] | undefined
     if (!list) continue
@@ -130,13 +264,23 @@ export function costPrebillMonths(args: {
 
 type OverrideMeta = Map<string, LineOverrideMeta[]>
 
-/** Meta after Prebill: media is a prepayment; fee too when it moved, else the fee meta goes. */
-export function applyPrebillMeta(meta: OverrideMeta, lineItemId: string, feeMoved: boolean): void {
+/** Meta after Prebill: media is a prepayment; fee and ad serving too when they moved, else their meta goes. */
+export function applyPrebillMeta(
+  meta: OverrideMeta,
+  lineItemId: string,
+  feeMoved: boolean,
+  adServingMoved = false
+): void {
   upsertLineOverrideMeta(meta, lineItemId, { mode: "manual", reason: "prepayment", dateBasis: "", component: "media" })
   if (feeMoved) {
     upsertLineOverrideMeta(meta, lineItemId, { mode: "manual", reason: "prepayment", dateBasis: "", component: "fee" })
   } else {
     clearLineOverrideMeta(meta, lineItemId, "fee")
+  }
+  if (adServingMoved) {
+    upsertLineOverrideMeta(meta, lineItemId, { mode: "manual", reason: "prepayment", dateBasis: "", component: "adserving" })
+  } else {
+    clearLineOverrideMeta(meta, lineItemId, "adserving")
   }
 }
 
@@ -144,5 +288,41 @@ export function applyPrebillMeta(meta: OverrideMeta, lineItemId: string, feeMove
 export function clearPrebillMeta(meta: OverrideMeta, lineItemId: string): void {
   clearLineOverrideMeta(meta, lineItemId, "media")
   clearLineOverrideMeta(meta, lineItemId, "fee")
+  clearLineOverrideMeta(meta, lineItemId, "adserving")
   upsertLineOverrideMeta(meta, lineItemId, { mode: "manual", reason: "manual", dateBasis: "", component: "media" })
+}
+
+/** What the Prebill dialog shows for one line (both plan pages). */
+export type PrebillPrompt = {
+  mediaKey: string
+  lineItemId: string
+  defaultScope: PrebillScope
+  showScope: boolean
+  monthOptions: string[]
+  defaultMonth: string | undefined
+}
+
+/**
+ * The Prebill dialog always asks for the month (Q352); it offers the media or
+ * media + fee choice only when the line has a fee, preselecting the line's
+ * remembered choice, else the session's last one.
+ */
+export function buildPrebillPrompt(args: {
+  mediaKey: string
+  lineItemId: string
+  months: BillingMonth[]
+  autoReferenceMonths: BillingMonth[] | null | undefined
+  lineFeeTotal: number
+  rememberedScope: PrebillScope | null | undefined
+  lastScope: PrebillScope
+}): PrebillPrompt {
+  const { options, defaultMonth } = prebillMonthOptions(args.months, args.autoReferenceMonths)
+  return {
+    mediaKey: args.mediaKey,
+    lineItemId: args.lineItemId,
+    defaultScope: args.rememberedScope ?? args.lastScope,
+    showScope: args.lineFeeTotal > 0.005,
+    monthOptions: options,
+    defaultMonth,
+  }
 }

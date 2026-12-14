@@ -111,7 +111,7 @@ export function emptyCampaignFinancials(): CampaignFinancials {
 function findLineMeta(
   metaByLine: Map<string, LineOverrideMeta[]> | undefined,
   lineItemId: string,
-  component: "media" | "fee"
+  component: "media" | "fee" | "adserving"
 ): LineOverrideMeta | undefined {
   if (!metaByLine) return undefined
   for (const [key, list] of metaByLine) {
@@ -125,7 +125,7 @@ function findLineMeta(
 function upsertOverrideRow(
   rows: BillingOverrideRow[],
   lineItemId: string,
-  component: "media" | "fee",
+  component: "media" | "fee" | "adserving",
   months: { month: string; amount: number }[],
   meta?: LineOverrideMeta
 ): BillingOverrideRow[] {
@@ -193,7 +193,7 @@ export function layerDraftMonthsOntoOverrideRows(
   metaByLine?: Map<string, LineOverrideMeta[]>
 ): BillingOverrideRow[] {
   if (!draftMonths.length) return baseRows
-  const { media, fee } = listManualOverrideLineIds(draftMonths)
+  const { media, fee, adserving } = listManualOverrideLineIds(draftMonths)
   let rows = [...baseRows]
   for (const id of media) {
     const months = extractOverrideMonthsFromSchedule(draftMonths, id, "media")
@@ -204,6 +204,11 @@ export function layerDraftMonthsOntoOverrideRows(
     const months = extractOverrideMonthsFromSchedule(draftMonths, id, "fee")
     if (!months.length) continue
     rows = upsertOverrideRow(rows, id, "fee", months, findLineMeta(metaByLine, id, "fee"))
+  }
+  for (const id of adserving) {
+    const months = extractOverrideMonthsFromSchedule(draftMonths, id, "adserving")
+    if (!months.length) continue
+    rows = upsertOverrideRow(rows, id, "adserving", months, findLineMeta(metaByLine, id, "adserving"))
   }
   return rows
 }

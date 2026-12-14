@@ -29,7 +29,7 @@ export type LineOverrideMeta = {
   mode: "auto" | "manual"
   reason?: BillingOverrideReason
   dateBasis: string
-  component: "media" | "fee"
+  component: "media" | "fee" | "adserving"
 }
 
 function rowLineId(row: BillingOverrideRow): string {
@@ -142,12 +142,13 @@ export function sumLineFeeAcrossMonths(months: BillingMonth[], lineItemId: strin
 
 /**
  * Extract ISO month amounts for replace_line from the modal schedule.
- * `component: 'media'` → monthlyAmounts; `component: 'fee'` → feeMonthlyAmounts.
+ * `component: 'media'` → monthlyAmounts; `'fee'` → feeMonthlyAmounts;
+ * `'adserving'` → adServingMonthlyAmounts.
  */
 export function extractOverrideMonthsFromSchedule(
   months: BillingMonth[],
   lineItemId: string,
-  component: "media" | "fee"
+  component: "media" | "fee" | "adserving"
 ): MonthAmount[] {
   const id = String(lineItemId).trim()
   const byIso = new Map<string, number>()
@@ -159,10 +160,13 @@ export function extractOverrideMonthsFromSchedule(
       if (!Array.isArray(items)) continue
       for (const line of items) {
         if (!billingOverrideLineIdsMatch(String(line.id ?? ""), id)) continue
-        const amt =
+        const map =
           component === "fee"
-            ? Number(line.feeMonthlyAmounts?.[month.monthYear] ?? 0) || 0
-            : Number(line.monthlyAmounts?.[month.monthYear] ?? 0) || 0
+            ? line.feeMonthlyAmounts
+            : component === "adserving"
+              ? line.adServingMonthlyAmounts
+              : line.monthlyAmounts
+        const amt = Number(map?.[month.monthYear] ?? 0) || 0
         const iso = scheduleMonthYearToIso(month.monthYear)
         byIso.set(iso, roundMoney2((byIso.get(iso) ?? 0) + amt))
       }
@@ -449,9 +453,11 @@ export function applyBillingOverrideRowsToMonths(
 export function listManualOverrideLineIds(months: BillingMonth[]): {
   media: string[]
   fee: string[]
+  adserving: string[]
 } {
   const media = new Set<string>()
   const fee = new Set<string>()
+  const adserving = new Set<string>()
   for (const month of months) {
     if (!month.lineItems) continue
     for (const items of Object.values(month.lineItems)) {
@@ -461,10 +467,11 @@ export function listManualOverrideLineIds(months: BillingMonth[]): {
         if (!id) continue
         if (line.billingMode === "manual") media.add(id)
         if (line.feeBillingMode === "manual") fee.add(id)
+        if (line.adServingBillingMode === "manual") adserving.add(id)
       }
     }
   }
-  return { media: [...media], fee: [...fee] }
+  return { media: [...media], fee: [...fee], adserving: [...adserving] }
 }
 
 /**
@@ -494,7 +501,7 @@ export function upsertLineOverrideMeta(
 export function clearLineOverrideMeta(
   metaByLine: Map<string, LineOverrideMeta[]>,
   lineItemId: string,
-  component?: "media" | "fee"
+  component?: "media" | "fee" | "adserving"
 ): void {
   const canon = toBillingOverrideLineItemId(lineItemId)
   for (const key of [...metaByLine.keys()]) {
@@ -517,10 +524,11 @@ export function applyLinePrebillToMonths(
   months: BillingMonth[],
   mediaKey: string,
   lineItemId: string,
-  lineMediaTotal: number
+  lineMediaTotal: number,
+  targetMonthYear?: string
 ): BillingMonth[] {
   if (!months.length) return months
-  const earliest = months[0]!.monthYear
+  const earliest = targetMonthYear ?? months[0]!.monthYear
   const total = roundMoney2(lineMediaTotal)
   for (const month of months) {
     const amount = month.monthYear === earliest ? total : 0
@@ -555,10 +563,11 @@ export function applyLineFeePrebillToMonths(
   months: BillingMonth[],
   mediaKey: string,
   lineItemId: string,
-  lineFeeTotal: number
+  lineFeeTotal: number,
+  targetMonthYear?: string
 ): BillingMonth[] {
   if (!months.length) return months
-  const earliest = months[0]!.monthYear
+  const earliest = targetMonthYear ?? months[0]!.monthYear
   const total = roundMoney2(lineFeeTotal)
   for (const month of months) {
     const amount = month.monthYear === earliest ? total : 0
@@ -571,6 +580,97 @@ export function applyLineFeePrebillToMonths(
     )
   }
   return months
+}
+
+/** A line's ad serving per month, each read from that month's own row. */
+export function lineAdServingByMonth(months: BillingMonth[], lineItemId: string): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const month of months) {
+    let sum = 0
+    for (const items of Object.values(month.lineItems ?? {})) {
+      if (!Array.isArray(items)) continue
+      for (const line of items) {
+        if (!billingOverrideLineIdsMatch(String(line.id ?? ""), lineItemId)) continue
+        sum += Number(line.adServingMonthlyAmounts?.[month.monthYear] ?? 0) || 0
+      }
+    }
+    out[month.monthYear] = roundMoney2(sum)
+  }
+  return out
+}
+
+const fmtAud = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" })
+const moneyOf = (v: unknown) => Number(String(v ?? 0).replace(/[^0-9.-]/g, "")) || 0
+
+/** Move each month's ad serving header by the line's change (after minus before). */
+export function shiftAdServingHeaders(
+  months: BillingMonth[],
+  before: Record<string, number>,
+  after: Record<string, number>
+): void {
+  for (const month of months) {
+    const delta = roundMoney2((after[month.monthYear] ?? 0) - (before[month.monthYear] ?? 0))
+    if (Math.abs(delta) < 0.005) continue
+    const next = roundMoney2(moneyOf(month.adservingTechFees) + delta)
+    month.adservingTechFees = fmtAud.format(next)
+    month.totalAmount = fmtAud.format(roundMoney2(moneyOf(month.totalAmount) + delta))
+  }
+}
+
+function eachLineCopy(months: BillingMonth[], mediaKey: string, lineItemId: string, fn: (li: BillingLineItem) => void) {
+  for (const month of months) {
+    const list = month.lineItems?.[mediaKey as keyof typeof month.lineItems] as BillingLineItem[] | undefined
+    for (const li of list ?? []) {
+      if (billingOverrideLineIdsMatch(String(li.id ?? ""), lineItemId)) fn(li)
+    }
+  }
+}
+
+/**
+ * Prebill (Q340): the line's whole ad serving moves to the target month with its
+ * media, keeping a snapshot so unchecking puts it back. Headers follow. Returns
+ * false when the line has no ad serving.
+ */
+export function applyLineAdServingPrebillToMonths(
+  months: BillingMonth[],
+  mediaKey: string,
+  lineItemId: string,
+  targetMonthYear: string
+): boolean {
+  const before = lineAdServingByMonth(months, lineItemId)
+  const total = roundMoney2(Object.values(before).reduce((s, v) => s + v, 0))
+  if (total <= 0.005) return false
+  const monthYears = months.map((m) => m.monthYear)
+  eachLineCopy(months, mediaKey, lineItemId, (li) => {
+    li.preBillAdServingSnapshot = li.preBillAdServingSnapshot ?? { ...before }
+    li.adServingMonthlyAmounts = Object.fromEntries(monthYears.map((m) => [m, m === targetMonthYear ? total : 0]))
+    li.totalAdServingAmount = total
+    li.adServingBillingMode = "manual"
+  })
+  shiftAdServingHeaders(months, before, lineAdServingByMonth(months, lineItemId))
+  return true
+}
+
+/** Uncheck Prebill: the line's ad serving snapshot comes back and timing returns to auto. */
+export function restoreLineAdServingPrebillSnapshot(
+  months: BillingMonth[],
+  mediaKey: string,
+  lineItemId: string
+): boolean {
+  let snapshot: Record<string, number> | undefined
+  eachLineCopy(months, mediaKey, lineItemId, (li) => {
+    snapshot = snapshot ?? li.preBillAdServingSnapshot
+  })
+  if (!snapshot) return false
+  const before = lineAdServingByMonth(months, lineItemId)
+  const monthYears = months.map((m) => m.monthYear)
+  eachLineCopy(months, mediaKey, lineItemId, (li) => {
+    li.adServingMonthlyAmounts = Object.fromEntries(monthYears.map((m) => [m, snapshot![m] ?? 0]))
+    li.adServingBillingMode = "auto"
+    li.preBillAdServingSnapshot = undefined
+  })
+  shiftAdServingHeaders(months, before, lineAdServingByMonth(months, lineItemId))
+  return true
 }
 
 /**
@@ -668,6 +768,18 @@ export function removeOptimisticMediaOverrideRow(
   const canon = toBillingOverrideLineItemId(lineItemId)
   return rows.filter((r) => {
     if (rowComponent(r) !== "media") return true
+    return toBillingOverrideLineItemId(rowLineId(r)) !== canon
+  })
+}
+
+/** Drop ad serving override rows for a line (optimistic clear). */
+export function removeOptimisticAdServingOverrideRow(
+  rows: BillingOverrideRow[],
+  lineItemId: string
+): BillingOverrideRow[] {
+  const canon = toBillingOverrideLineItemId(lineItemId)
+  return rows.filter((r) => {
+    if (rowComponent(r) !== "adserving") return true
     return toBillingOverrideLineItemId(rowLineId(r)) !== canon
   })
 }

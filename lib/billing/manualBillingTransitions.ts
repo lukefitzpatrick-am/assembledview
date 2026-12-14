@@ -19,6 +19,8 @@ import { copySingleLineItemFromAutoTemplate } from "@/lib/billing/resetFromAutoR
 import type { BillingOverrideRow } from "@/lib/finance/billingOverrides"
 import {
   billingOverrideLineIdsMatch,
+  lineAdServingByMonth,
+  shiftAdServingHeaders,
   type LineOverrideMeta,
 } from "@/lib/finance/manualBillingOverridesUi"
 import {
@@ -92,6 +94,7 @@ export function resetLineToAutoTemplate(
   lineItemId: string,
   formatter: Intl.NumberFormat
 ): BillingMonth[] | null {
+  const adServingBefore = lineAdServingByMonth(targetMonths, lineItemId)
   const ok = copySingleLineItemFromAutoTemplate(
     targetMonths,
     autoTemplateWithLineItems,
@@ -99,6 +102,8 @@ export function resetLineToAutoTemplate(
     lineItemId
   )
   if (!ok) return null
+  // Ad serving headers follow the line (a Prebill move comes back to auto timing).
+  shiftAdServingHeaders(targetMonths, adServingBefore, lineAdServingByMonth(targetMonths, lineItemId))
 
   const withAutoMode = applyBillingLineMode(targetMonths, lineItemId, "auto")
   for (const month of withAutoMode) {
