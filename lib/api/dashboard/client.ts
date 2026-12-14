@@ -504,7 +504,9 @@ export function buildClientDashboardDataFromVersions(
       const end = new Date(campaign.endDate)
       if (!Number.isNaN(end.getTime()) && end < currentDate) return false
       const status = normalizeStatus(campaign.status)
-      return status === 'planning' || status === 'draft' || new Date(campaign.startDate) > currentDate
+      // 'planned' is the app's not-yet-booked status (resolveCampaignPhase). Without it a planned
+      // campaign past its start date fell into no list and vanished from the dashboard.
+      return status === 'planning' || status === 'planned' || status === 'draft' || new Date(campaign.startDate) > currentDate
     })
 
     const completedCampaignsList = overlappingCampaigns.filter((campaign) => new Date(campaign.endDate) < currentDate)

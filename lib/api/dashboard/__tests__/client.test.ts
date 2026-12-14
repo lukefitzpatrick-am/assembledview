@@ -156,6 +156,27 @@ describe("buildClientDashboardDataFromVersions — deliveryScheduleByMBA campaig
     expect(names).not.toContain("Outside FY")
   })
 
+  it("keeps a planned (not booked) campaign that has started in the planned list, never dropping it", () => {
+    const today = new Date()
+    const ymd = (d: Date) => d.toISOString().slice(0, 10)
+    const started = version({
+      mba_number: "MBA-PLANNED",
+      campaign_status: "planned",
+      campaign_name: "Planned, started",
+      campaign_start_date: ymd(new Date(today.getTime() - 10 * 86_400_000)),
+      campaign_end_date: ymd(new Date(today.getTime() + 30 * 86_400_000)),
+    })
+    const dashboard = buildClientDashboardDataFromVersions(new Set([slugifyClientName(CLIENT_NAME)]), [started], {
+      fallbackClient: null,
+      totalCampaignsYTDFromMaster: null,
+      urlSlug: "acme-co",
+      rangeStartISO: CLIENT_ALL_TIME_START,
+      rangeEndISO: CLIENT_ALL_TIME_END,
+    })
+    expect(dashboard!.planningCampaignsList.map((c) => c.campaignName)).toEqual(["Planned, started"])
+    expect(dashboard!.liveCampaignsList).toEqual([])
+  })
+
   it("omitted range pins totalSpend to current AU FY, not all-time", () => {
     const year = australianFyStartYearForDate(new Date())
     const targetSlugs = new Set([slugifyClientName(CLIENT_NAME)])
