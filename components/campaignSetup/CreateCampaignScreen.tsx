@@ -102,13 +102,23 @@ export function CreateCampaignScreen(props: {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  // Everyone on the Codex roster, for the people pickers (type-ahead, like tagging in Tasks).
+  const [staff, setStaff] = useState<{ email: string; name: string }[]>([])
   useEffect(() => {
     void fetchClientsList<ClientRow>().then((r) => setClients(r.ok ? r.data : []))
+    fetch("/api/campaigns/setup?staff=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { staff?: { email: string; name: string }[] } | null) => setStaff(b?.staff ?? []))
+      .catch(() => {})
   }, [])
+  // Seed once: removing the last team chip must leave the team empty.
+  const seeded = useRef(false)
   useEffect(() => {
-    if (me && !lead) setLead(me)
-    if (me && !team) setTeam(me)
-  }, [me, lead, team])
+    if (!me || seeded.current) return
+    seeded.current = true
+    setLead((l) => l || me)
+    setTeam((t) => t || me)
+  }, [me])
 
   useEffect(() => {
     setFacts(null)
@@ -141,7 +151,9 @@ export function CreateCampaignScreen(props: {
         .filter((o) => o.label),
     [clients],
   )
-  const staffOptions = useMemo(() => (facts?.staff ?? []).map((s) => ({ value: s.email, label: `${s.name} (${s.email})` })), [facts])
+  const staffList = useMemo(() => (staff.length ? staff : (facts?.staff ?? [])), [staff, facts])
+  const staffOptions = useMemo(() => staffList.map((s) => ({ value: s.email, label: `${s.name} (${s.email})` })), [staffList])
+  const staffName = (email: string) => staffList.find((s) => s.email === email)?.name ?? email
 
   // Why the Teams tick can't be used for this client, or null.
   const teamsBlocked = !clientFeatureOn("m365_campaign_create") || (facts && !facts.m365On)
@@ -393,17 +405,35 @@ export function CreateCampaignScreen(props: {
               </div>
               <div className="space-y-1">
                 <Label htmlFor="team">Campaign team</Label>
-                <Input id="team" value={team} list="staff-emails" onChange={(e) => setTeam(e.target.value)} aria-describedby="team-hint" />
+                {staffOptions.length ? (
+                  <Combobox
+                    id="team"
+                    options={staffOptions.filter((o) => !leadAndTeam.includes(o.value))}
+                    value=""
+                    disabled={leadAndTeam.length >= MAX_TEAM}
+                    aria-describedby="team-hint"
+                    onValueChange={(v) => v && setTeam([...people, v].join(", "))}
+                    placeholder="Add a person"
+                    searchPlaceholder="Type a name"
+                  />
+                ) : (
+                  <Input id="team" value={team} onChange={(e) => setTeam(e.target.value)} aria-describedby="team-hint" />
+                )}
                 <p id="team-hint" className="text-[13px] text-muted-foreground">
-                  Assembled Media addresses, separated by commas. Up to {MAX_TEAM} with the account lead.
+                  {staffOptions.length ? "" : "Assembled Media addresses, separated by commas. "}Up to {MAX_TEAM} with the account lead.
                 </p>
-                <datalist id="staff-emails">
-                  {(facts?.staff ?? []).map((s) => (
-                    <option key={s.email} value={s.email}>
-                      {s.name}
-                    </option>
-                  ))}
-                </datalist>
+                {staffOptions.length && people.length ? (
+                  <ul className="flex flex-wrap gap-2 pt-1" aria-label="Campaign team">
+                    {people.map((p) => (
+                      <li key={p} className="flex items-center gap-1 rounded-full border border-border bg-muted py-0.5 pl-3 pr-1 text-[13px]">
+                        {staffName(p)}
+                        <Button type="button" variant="ghost" size="sm" className="h-6 px-2" aria-label={`Remove ${staffName(p)}`} onClick={() => setTeam(people.filter((x) => x !== p).join(", "))}>
+                          ×
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
             </div>
             {facts?.suggested.filter((s) => !people.includes(s)).length ? (
@@ -413,7 +443,7 @@ export function CreateCampaignScreen(props: {
                   .filter((s) => !people.includes(s))
                   .map((s) => (
                     <Button key={s} type="button" variant="outline" size="sm" onClick={() => setTeam([...people, s].join(", "))}>
-                      {s}
+                      {staffName(s)}
                     </Button>
                   ))}
               </div>

@@ -30,12 +30,20 @@ export const dynamic = "force-dynamic"
  *   GET                 the shells (campaigns with no plan yet), for the list and home
  *   GET ?mba=           one campaign made by Create campaign (the campaign page)
  *   GET ?clientId=      the Create screen's client facts: Teams link, suggested team, open campaigns
+ *   GET ?staff=1        active staff on the Codex roster, for the people pickers
  *   POST                make the shell (quick; no Microsoft 365)
  *   POST {..., fromChannel} phase B: make the shell for a channel made in Teams first, and link it
  *   PATCH {mba,start,end} change a shell's dates before its plan exists
  */
 const notFound = () => NextResponse.json({ error: "Not found" }, { status: 404 })
 const YMD = /^\d{4}-\d{2}-\d{2}$/
+
+/** The Codex roster (active Assembled Media staff), for the account lead and team pickers. Typing an address still works without it. */
+function rosterStaff(): Promise<{ email: string; name: string }[]> {
+  return loadRosterPeople()
+    .then((rows) => rows.filter((m) => m.active !== false && isStaffEmail(m.email)).map((m) => ({ email: m.email.toLowerCase(), name: m.name || m.email })))
+    .catch(() => [])
+}
 
 export async function GET(request: NextRequest) {
   const gate = await requireAdmin(request)
@@ -48,6 +56,8 @@ export async function GET(request: NextRequest) {
       const shell = await getShell(mba)
       return shell ? NextResponse.json({ shell }) : notFound()
     }
+    // Staff for the people pickers, before a client is picked.
+    if (params.get("staff") === "1") return NextResponse.json({ staff: await rosterStaff() })
     const clientId = Number(params.get("clientId"))
     if (params.has("clientId")) {
       if (!Number.isInteger(clientId) || clientId <= 0) return NextResponse.json({ error: "clientId is required." }, { status: 400 })
@@ -56,10 +66,7 @@ export async function GET(request: NextRequest) {
         clientTeamsState(clientId),
         suggestedTeam(clientId),
         clientOpenCampaigns(clientId, today),
-        // The Codex roster, for the account lead and team pickers. Typing an address still works without it.
-        loadRosterPeople()
-          .then((rows) => rows.filter((m) => m.active !== false && isStaffEmail(m.email)).map((m) => ({ email: m.email.toLowerCase(), name: m.name || m.email })))
-          .catch(() => [] as { email: string; name: string }[]),
+        rosterStaff(),
       ])
       return NextResponse.json({ teams, suggested, open, staff, m365On: await isFeatureOn("m365_campaign_create") })
     }
