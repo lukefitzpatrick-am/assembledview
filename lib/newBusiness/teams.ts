@@ -68,7 +68,7 @@ export async function provisionProspect(input: ProspectInput, deps: ProspectDeps
   if (!state.channelId) {
     const clash = (await deps.listChannels(input.teamId)).find((c) => norm(c.displayName) === norm(input.channelName))
     if (clash && !input.existing) {
-      throw new ProspectChannelClashError(`A channel called "${clash.displayName}" is already in the New Business Team. Use "Channels not in AV" on New business home to link it instead.`)
+      throw new ProspectChannelClashError(`A channel called "${clash.displayName}" is already in the New Business Team. Press "Link the existing channel" on this page to use it.`)
     }
     await deps.saveProgress(state)
     if (clash) {

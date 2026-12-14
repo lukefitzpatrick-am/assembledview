@@ -7,13 +7,13 @@ import { PageShell } from "@/components/layout/PageShell"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { StatusPill } from "@/components/ui/status-pill"
 import { formatDateShort } from "@/lib/format/date"
-import { STAGE_LABEL, STAGES, type Stage } from "@/lib/newBusiness/opportunity"
+import { money, STAGE_LABEL, STAGE_TONE, STAGES, type Stage } from "@/lib/newBusiness/opportunity"
 import { codexPitchOn } from "@/lib/newBusiness/codex.server"
 import { getOpportunity, listClientOptions } from "@/lib/newBusiness/store.server"
 import { pageMetadata } from "@/lib/nav/routeManifest"
 
 import { newBusinessPageGate } from "../../_components/gate"
-import { EditOpportunity, RetryButton, STAGE_TONE, money } from "../../_components/opportunity-ui"
+import { EditOpportunity, RetryButton } from "../../_components/opportunity-ui"
 
 export const metadata = pageMetadata("/new-business/opportunities/[id]")
 export const dynamic = "force-dynamic"
@@ -67,7 +67,10 @@ export default async function OpportunityPage({ params, searchParams }: { params
               {o.channelWebUrl ? <p><a className="underline" href={o.channelWebUrl} target="_blank" rel="noreferrer">Open the channel</a></p> : null}
               {o.folderWebUrl ? <p><a className="underline" href={o.folderWebUrl} target="_blank" rel="noreferrer">Open the folders</a></p> : null}
               {o.teamsStatus === "none" || o.teamsStatus === "pending" || o.teamsStatus === "failed" ? (
-                <RetryButton id={o.id} what="teams" label={o.teamsStatus === "none" ? "Make the channel" : "Retry"} />
+                <div className="flex flex-wrap gap-2">
+                  <RetryButton id={o.id} what="teams" label={o.teamsStatus === "none" ? "Make the channel" : "Retry"} />
+                  {o.teamsStatus !== "pending" ? <RetryButton id={o.id} what="link" label="Link the existing channel" /> : null}
+                </div>
               ) : null}
             </CardContent>
           </Card>

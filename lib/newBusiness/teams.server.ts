@@ -93,6 +93,50 @@ export async function setUpProspectInTeams(id: number, people: string[]): Promis
   }
 }
 
+/**
+ * After a name clash: link the New Business channel that already has this opportunity's
+ * name, and its folder if there is one. Reads Microsoft 365 only.
+ */
+export async function linkSameNamedChannel(id: number): Promise<{ ok: true; name: string } | Fail> {
+  const db = getDb()
+  const found = await getOpportunity(db, id)
+  if (!found) return { ok: false, status: 404, error: "Opportunity not found." }
+  const o = found.row
+  if (o.teamsStatus === "ready" || o.teamsStatus === "linked") return { ok: false, status: 409, error: "This opportunity already has its channel." }
+  const list = await listUnlinkedChannels()
+  if (!list.ok) return list
+  const want = (prospectChannelName(o.name) || o.name).trim().replace(/\s+/g, " ").toLowerCase()
+  const ch = list.channels.find((c) => c.displayName.trim().replace(/\s+/g, " ").toLowerCase() === want)
+  if (!ch) return { ok: false, status: 404, error: `No channel called "${o.name}" in the New Business Team is free to link.` }
+  if (!(await claimTeamsRun(db, id))) return { ok: false, status: 409, error: "The channel is being set up already. Refresh in a minute." }
+  try {
+    const { reader } = provisioningClients()
+    const team = await nbTeam(reader)
+    if ("ok" in team) {
+      await finishTeamsRun(db, id, { teamsStatus: o.teamsStatus, teamsError: team.error })
+      return team
+    }
+    const { folders } = await reader.listRootFolders(NB_SITE_PATH)
+    const folder = folders.find((f) => f.name.trim().toLowerCase() === ch.displayName.trim().toLowerCase())
+    await finishTeamsRun(db, id, {
+      teamsStatus: "linked",
+      teamsError: null,
+      teamId: team.id,
+      channelId: ch.id,
+      channelWebUrl: ch.webUrl,
+      folderItemId: folder?.id ?? null,
+      folderWebUrl: folder?.webUrl ?? null,
+    })
+    return { ok: true, name: ch.displayName }
+  } catch (err) {
+    const fail = isUniqueViolation(err, "opportunities_channel_uq")
+      ? { ok: false as const, status: 409, error: "That channel is already linked to another opportunity." }
+      : graphFail(err, "Could not link the channel.")
+    await finishTeamsRun(db, id, { teamsStatus: o.teamsStatus, teamsError: fail.error.slice(0, 1000) })
+    return fail
+  }
+}
+
 const SKIP = /^(general|zz)/i
 
 /** New Business channels with no opportunity in AV (not General, not the Team's own renamed General, not zz archive channels). */

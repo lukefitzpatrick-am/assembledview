@@ -3,6 +3,8 @@
  * 2026: stages are Lead, RFP and Pitch, then Won or Lost (Q364, no chance of
  * winning); value is expected total billing, ex GST (Q363), stored in cents.
  */
+import type { Tone } from "@/lib/design/status"
+import { formatCurrencyAUD } from "@/lib/format/currency"
 import { toCents } from "@/lib/money/cents"
 import { parseMoney } from "@/lib/money/parse"
 
@@ -171,4 +173,11 @@ export type OpportunityView = {
 /** Dollars from stored cents, for a form field ("" when not set). */
 export function centsToDollarsText(cents: number | null): string {
   return cents === null ? "" : (cents / 100).toFixed(2).replace(/\.00$/, "")
+}
+
+export const STAGE_TONE: Record<string, Tone> = { lead: "neutral", rfp: "insight", pitch: "action", won: "outcome", lost: "cancelled" }
+
+/** Stored cents as dollars for display. Lives here, not in the "use client" file, because server pages call it too. */
+export function money(cents: number | null): string {
+  return cents === null ? "Not set" : formatCurrencyAUD(cents / 100)
 }

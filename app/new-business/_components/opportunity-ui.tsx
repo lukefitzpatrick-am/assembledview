@@ -17,8 +17,6 @@ import { EmptyState } from "@/components/ui/states"
 import { StatusPill } from "@/components/ui/status-pill"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import type { Tone } from "@/lib/design/status"
-import { formatCurrencyAUD } from "@/lib/format/currency"
 import {
   OPEN_STAGES,
   SOURCE_LABEL,
@@ -27,18 +25,15 @@ import {
   STAGES,
   centsToDollarsText,
   isOpen,
+  money,
+  STAGE_TONE,
   type OpportunityView,
   type Stage,
 } from "@/lib/newBusiness/opportunity"
 
 export type ClientOption = { id: number; name: string }
 
-export const STAGE_TONE: Record<string, Tone> = { lead: "neutral", rfp: "insight", pitch: "action", won: "outcome", lost: "cancelled" }
 const NONE = "__none"
-
-export function money(cents: number | null): string {
-  return cents === null ? "Not set" : formatCurrencyAUD(cents / 100)
-}
 
 async function send(url: string, method: string, body: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -341,7 +336,7 @@ export function LinkChannelButton({ channelId, name }: { channelId: string; name
 }
 
 /** Retry buttons on the opportunity page: the Teams channel, or the Codex project. */
-export function RetryButton({ id, what, label }: { id: number; what: "teams" | "codex"; label: string }) {
+export function RetryButton({ id, what, label }: { id: number; what: "teams" | "codex" | "link"; label: string }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -354,7 +349,7 @@ export function RetryButton({ id, what, label }: { id: number; what: "teams" | "
         onClick={async () => {
           setBusy(true)
           setError(null)
-          const r = await send(`/api/new-business/opportunities/${id}/teams`, "POST", what === "codex" ? { what } : {})
+          const r = await send(`/api/new-business/opportunities/${id}/teams`, "POST", what === "teams" ? {} : { what })
           setBusy(false)
           if (!r.ok) setError(String(r.data.error ?? "It failed again."))
           router.refresh()

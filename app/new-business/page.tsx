@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
 import { MetricCard } from "@/components/ui/MetricCard"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { STAGE_LABEL, OPEN_STAGES, financialYearStart, isOpen } from "@/lib/newBusiness/opportunity"
+import { STAGE_LABEL, OPEN_STAGES, financialYearStart, isOpen, money } from "@/lib/newBusiness/opportunity"
 import { listClientOptions, listOpportunities } from "@/lib/newBusiness/store.server"
 import { listUnlinkedChannels } from "@/lib/newBusiness/teams.server"
 import { addDaysISO } from "@/lib/dates/civil"
@@ -13,7 +13,7 @@ import { getMelbourneTodayISO, toMelbourneDateString } from "@/lib/dates/melbour
 import { pageMetadata } from "@/lib/nav/routeManifest"
 
 import { newBusinessPageGate } from "./_components/gate"
-import { LinkChannelButton, NewOpportunityButton, money } from "./_components/opportunity-ui"
+import { LinkChannelButton, NewOpportunityButton } from "./_components/opportunity-ui"
 
 export const metadata = pageMetadata("/new-business")
 export const dynamic = "force-dynamic"

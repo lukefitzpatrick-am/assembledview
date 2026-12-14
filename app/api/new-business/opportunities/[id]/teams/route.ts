@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/requireRole"
 import { getDb } from "@/db"
 import { startPitchProject } from "@/lib/newBusiness/codex.server"
 import { getOpportunity } from "@/lib/newBusiness/store.server"
-import { setUpProspectInTeams } from "@/lib/newBusiness/teams.server"
+import { linkSameNamedChannel, setUpProspectInTeams } from "@/lib/newBusiness/teams.server"
 
 import { channelPeople, newBusinessGate, readId } from "../../../_gate"
 
@@ -15,7 +15,8 @@ export const maxDuration = 60
 
 /**
  * NB1 retry. POST {} makes (or finishes) the opportunity's channel and
- * folders; POST { what: "codex" } makes its Codex pitch project when it has none.
+ * folders; POST { what: "link" } links the channel that already has its name (after a
+ * clash, read only in Microsoft 365); POST { what: "codex" } makes its Codex pitch project.
  */
 async function handlePOST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const gate = await newBusinessGate(await requireAdmin(request))
@@ -29,6 +30,10 @@ async function handlePOST(request: NextRequest, context: { params: Promise<{ id:
     if (o.codexProjectId) return NextResponse.json({ error: "This opportunity already has a Codex project." }, { status: 409 })
     const error = await startPitchProject({ id, name: o.name, clientId: o.clientId, ownerEmail: o.ownerEmail, nda: o.nda }, gate.actor)
     return error ? NextResponse.json({ error }, { status: 502 }) : NextResponse.json({ ok: true })
+  }
+  if (body?.what === "link") {
+    const linked = await linkSameNamedChannel(id)
+    return linked.ok ? NextResponse.json(linked) : NextResponse.json({ error: linked.error }, { status: linked.status })
   }
   const out = await setUpProspectInTeams(id, channelPeople(o.ownerEmail, gate.actor))
   return out.ok ? NextResponse.json(out) : NextResponse.json({ error: out.error }, { status: out.status })
