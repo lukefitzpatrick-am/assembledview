@@ -1294,9 +1294,9 @@ export const FEATURE_DEFINITIONS = [
     key: "meta_settings_check",
     label: "Meta settings check",
     description:
-      "Meta ad builder phase 0 (Luke, Q300, 14 Dec 2026). On: the plan's trafficking page shows a Meta settings check card. Pressing Check Meta now reads, live from the Meta Marketing API, the campaigns, ad sets and ads in the client's Meta ad accounts (Client > Platform accounts, Meta ads) whose names carry the plan's MBA, and everything under those campaigns. It lists what differs from Assembled defaults: creative enhancements switched on, placements beyond Facebook and Instagram, Advantage audience on, travelling-in locations, mixed attribution settings, ad sets with no line id, ad links with no UTMs, and an account currency that is not AUD. Read only: nothing is saved and nothing is written to Meta. Admins only, never clients. Needs the server secret META_SYSTEM_USER_TOKEN (a system user of the Assembled Media business with ads_read); without it the card says so. Off: no card, and the route is 404.",
+      "Meta ad builder phase 0 (Luke, Q300, 14 Dec 2026). On: the plan's trafficking page shows a Meta settings check card. Pressing Check Meta now reads, live from the Meta Marketing API, the campaigns, ad sets and ads in the client's Meta ad accounts (Client > Platform accounts, Meta ads) whose names carry the plan's MBA, and everything under those campaigns. It lists what differs from Assembled defaults: creative enhancements switched on, placements beyond Facebook and Instagram, Advantage audience on, travelling-in locations, mixed attribution settings, ad sets with no line id, ad links with no UTMs, and an account currency that is not AUD. Read only: nothing is saved and nothing is written to Meta. Admins only, never clients. Needs the server secret META_SYSTEM_USER_TOKEN (a system user of the Assembled Media business with ads_read); the card shows only once it is set, so the switch is on by default. Off: no card, and the route is 404.",
     area: "planning",
-    defaultOn: false,
+    defaultOn: true,
     clientVisible: true,
     toggleRole: "admin",
     source: "switch",

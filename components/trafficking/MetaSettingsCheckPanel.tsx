@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -30,8 +30,19 @@ export function MetaSettingsCheckPanel({ mbaNumber }: { mbaNumber: string }) {
   const [data, setData] = useState<MetaSettingsCheckResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [configured, setConfigured] = useState(false)
+  const switchOn = clientFeatureOn("meta_settings_check")
 
-  if (!clientFeatureOn("meta_settings_check")) return null
+  // Shown only once the server has the Meta token; the probe makes no Meta call.
+  useEffect(() => {
+    if (!switchOn) return
+    fetch(`/api/mediaplans/mba/${encodeURIComponent(mbaNumber)}/meta-settings-check?probe=1`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { configured?: boolean } | null) => setConfigured(b?.configured === true))
+      .catch(() => setConfigured(false))
+  }, [mbaNumber, switchOn])
+
+  if (!switchOn || !configured) return null
 
   async function run() {
     setLoading(true)

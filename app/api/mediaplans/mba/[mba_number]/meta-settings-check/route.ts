@@ -27,6 +27,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "not_found" }, { status: 404 })
   }
   const token = metaGraphToken()
+  // The card asks first, so it shows only once the Meta token is set (no Meta call).
+  if (request.nextUrl.searchParams.get("probe") === "1") return NextResponse.json({ configured: token != null })
   if (!token) return NextResponse.json({ error: "not_configured", missing: ["META_SYSTEM_USER_TOKEN"] }, { status: 503 })
 
   try {

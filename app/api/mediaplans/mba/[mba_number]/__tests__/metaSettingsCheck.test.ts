@@ -59,6 +59,22 @@ test("switch off is 404; no token is 503 naming the secret", { skip }, async () 
   token = "tok"
 })
 
+test("the probe says whether the token is set and never reads Meta", { skip }, async () => {
+  sessionUser = { email: "a@x.example", [ROLES]: ["admin"] }
+  runMock.mock.resetCalls()
+  const probe = (mba: string) =>
+    route!.GET(new NextRequest(`http://localhost/api/mediaplans/mba/${mba}/meta-settings-check?probe=1`), {
+      params: Promise.resolve({ mba_number: mba }),
+    })
+  assert.deepEqual(await (await probe("krusty012")).json(), { configured: true })
+  token = null
+  assert.deepEqual(await (await probe("krusty012")).json(), { configured: false })
+  token = "tok"
+  sessionUser = { email: "c@x.example", [ROLES]: ["client"] }
+  assert.equal((await probe("krusty012")).status, 403)
+  assert.equal(runMock.mock.callCount(), 0)
+})
+
 test("admin runs the check for the normalised MBA", { skip }, async () => {
   sessionUser = { email: "a@x.example", [ROLES]: ["admin"] }
   const res = await get("KRUSTY012")
