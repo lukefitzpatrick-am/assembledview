@@ -73,22 +73,35 @@ async function fetchVersionsForList() {
   return getCachedMediaPlanVersions()
 }
 
-async function fetchPublishedVersionRow(
-  mbaNumber: string,
-  published: number,
-): Promise<any | null> {
+/**
+ * Published rows for every staged MBA (latest vn above the published vn), in one
+ * read. It was one read per MBA with schedules (an N+1, like PACE1's plan reads).
+ * A failed read returns an empty map, so those rows are left out (as before).
+ */
+async function fetchPublishedVersionRows(
+  wanted: ReadonlyMap<string, number>,
+): Promise<Map<string, any>> {
+  const out = new Map<string, any>()
+  if (wanted.size === 0) return out
   try {
-    const { readPlanVersionsByMba } = await import("@/lib/data/readMediaPlans")
-    const rows = await readPlanVersionsByMba(mbaNumber)
-    const match = pickPublishedVersionRow(rows, published)
-    return match ? stripScheduleFields(match) : null
+    const { readPlanVersionsForMbas } = await import("@/lib/data/readMediaPlans")
+    const rows = await readPlanVersionsForMbas([...wanted.keys()])
+    const byMba = new Map<string, any[]>()
+    for (const row of rows) {
+      const key = mbaJoinKey(row?.mba_number)
+      if (key) byMba.set(key, [...(byMba.get(key) ?? []), row])
+    }
+    for (const [key, published] of wanted) {
+      const match = pickPublishedVersionRow(byMba.get(key) ?? [], published)
+      if (match) out.set(key, stripScheduleFields(match))
+    }
   } catch (err) {
     console.warn(
-      `[mediaPlansListCache] failed to fetch published vn=${published} for mba=${mbaNumber}`,
+      `[mediaPlansListCache] failed to fetch published rows for ${wanted.size} staged MBAs`,
       err instanceof Error ? err.message : err,
     )
-    return null
   }
+  return out
 }
 
 async function mergeLatestVersionsWithMasters(
@@ -121,42 +134,42 @@ async function mergeLatestVersionsWithMasters(
   // Master overlay: published version_number watermark + master-owned scalars
   // (mp_client_name). If `_latest` is an unpublished staged row (vn > master),
   // resolve the published row instead of rewriting the number on staged content.
-  const merged = await Promise.all(
-    Array.from(latestByMba.values()).map(async (versionPlan) => {
-      const masterData = masterMap.get(mbaJoinKey(versionPlan.mba_number) ?? "")
-      if (!masterData || masterData.version_number === undefined) {
-        return overlayMasterOwnedListFields(versionPlan, masterData)
-      }
-      const published = publishedVersionFromMaster(masterData)
-      const planVn = parseVersionNumber(versionPlan.version_number)
-      if (published > 0 && planVn > published) {
-        const publishedRow = await fetchPublishedVersionRow(
-          String(versionPlan.mba_number),
-          published,
+  const staged = new Map<string, number>()
+  for (const [key, versionPlan] of latestByMba) {
+    const published = publishedVersionFromMaster(masterMap.get(key))
+    if (published > 0 && parseVersionNumber(versionPlan.version_number) > published) staged.set(key, published)
+  }
+  const publishedRows = await fetchPublishedVersionRows(staged)
+
+  const merged = Array.from(latestByMba.entries()).map(([key, versionPlan]) => {
+    const masterData = masterMap.get(key)
+    if (!masterData || masterData.version_number === undefined) {
+      return overlayMasterOwnedListFields(versionPlan, masterData)
+    }
+    if (staged.has(key)) {
+      const publishedRow = publishedRows.get(key)
+      if (publishedRow) {
+        return overlayMasterOwnedListFields(
+          {
+            ...publishedRow,
+            version_number: masterData.version_number,
+          },
+          masterData,
         )
-        if (publishedRow) {
-          return overlayMasterOwnedListFields(
-            {
-              ...publishedRow,
-              version_number: masterData.version_number,
-            },
-            masterData,
-          )
-        }
-        console.warn(
-          `[mediaPlansListCache] omitting unpublished staged list row mba=${versionPlan.mba_number} vn=${planVn} published=${published}`,
-        )
-        return null
       }
-      return overlayMasterOwnedListFields(
-        {
-          ...versionPlan,
-          version_number: masterData.version_number,
-        },
-        masterData,
+      console.warn(
+        `[mediaPlansListCache] omitting unpublished staged list row mba=${versionPlan.mba_number} vn=${parseVersionNumber(versionPlan.version_number)} published=${staged.get(key)}`,
       )
-    }),
-  )
+      return null
+    }
+    return overlayMasterOwnedListFields(
+      {
+        ...versionPlan,
+        version_number: masterData.version_number,
+      },
+      masterData,
+    )
+  })
   return merged.filter((row): row is any => row != null)
 }
 

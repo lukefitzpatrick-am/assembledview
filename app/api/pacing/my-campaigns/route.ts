@@ -10,7 +10,12 @@ export async function GET(request: NextRequest) {
   const staff = await requirePacingStaff(request)
   if ("response" in staff) return staff.response
   try {
-    return NextResponse.json(await listMyCampaigns(staff.email), { headers: { "Cache-Control": "no-store" } })
+    const t0 = Date.now()
+    const mine = await listMyCampaigns(staff.email)
+    // The Campaigns list waits for this, so say when it is slow.
+    const ms = Date.now() - t0
+    if (ms > 1000) console.warn(`[api/pacing/my-campaigns] slow: ${ms} ms`)
+    return NextResponse.json(mine, { headers: { "Cache-Control": "no-store" } })
   } catch (err) {
     console.error("[api/pacing/my-campaigns] failed", err)
     return NextResponse.json({ error: "internal_error" }, { status: 500 })

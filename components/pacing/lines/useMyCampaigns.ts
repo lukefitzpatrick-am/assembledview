@@ -19,7 +19,8 @@ let load: { at: number; p: Promise<MyCampaignsResponse | null> } | null = null
 
 function loadMine(): Promise<MyCampaignsResponse | null> {
   if (load && Date.now() - load.at < LOAD_TTL_MS) return load.p
-  const p = fetch("/api/pacing/my-campaigns", { credentials: "include" })
+  // A slow read must not hold the Campaigns list or Pacing: after 8s it settles to All.
+  const p = fetch("/api/pacing/my-campaigns", { credentials: "include", signal: AbortSignal.timeout(8000) })
     .then(async (r) => (r.ok ? ((await r.json()) as MyCampaignsResponse) : null))
     .catch(() => null)
   const entry = { at: Date.now(), p }

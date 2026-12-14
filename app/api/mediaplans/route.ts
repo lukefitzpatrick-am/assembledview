@@ -138,6 +138,9 @@ export async function GET(request: NextRequest) {
       if (stale) {
         headers["x-warning"] = "served-stale-after-upstream-failure"
       }
+      // One line when the list is slow, so a local run's console shows which read to chase.
+      const ms = Date.now() - t0
+      if (ms > 1000) console.warn(`[api/mediaplans] slow: ${plans.length} rows in ${ms} ms`)
       return NextResponse.json(plans, {
         status: 200,
         headers: Object.keys(headers).length > 0 ? headers : undefined,
