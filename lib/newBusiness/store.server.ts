@@ -49,9 +49,9 @@ const closes = (stage: Stage) => (isOpen(stage) ? null : sql`now()`)
 
 export type SaveResult = { ok: true; id: number } | { ok: false; status: number; error: string }
 
-/** A lost opportunity needs a reason (plan section 4). */
-function lostNeedsReason(stage: Stage | undefined, reason: string | null | undefined, existing: string | null): string | null {
-  return stage === "lost" && !(reason ?? existing) ? "Say why it was lost." : null
+/** A lost opportunity needs a reason (plan section 4). `reason` undefined = not sent, so the saved one stands; null = cleared. */
+function lostNeedsReason(stage: string, reason: string | null | undefined, existing: string | null): string | null {
+  return stage === "lost" && !(reason !== undefined ? reason : existing) ? "Say why it was lost." : null
 }
 
 export async function createOpportunity(db: Db, input: OpportunityInput, actor: string, extra: Partial<typeof opportunities.$inferInsert> = {}): Promise<SaveResult> {
@@ -72,7 +72,7 @@ export async function updateOpportunity(db: Db, id: number, input: OpportunityIn
   return db.transaction(async (tx) => {
     const [cur] = await tx.select().from(opportunities).where(and(eq(opportunities.id, id), isNull(opportunities.archivedAt))).for("update").limit(1)
     if (!cur) return { ok: false as const, status: 404, error: "Opportunity not found." }
-    const bad = lostNeedsReason(input.stage, input.lostReason, cur.lostReason)
+    const bad = lostNeedsReason(input.stage ?? cur.stage, input.lostReason, cur.lostReason)
     if (bad) return { ok: false as const, status: 400, error: bad }
     const moved = input.stage !== undefined && input.stage !== cur.stage
     await tx
@@ -86,6 +86,29 @@ export async function updateOpportunity(db: Db, id: number, input: OpportunityIn
 
 export async function setOpportunityTeams(db: Db, id: number, values: Partial<typeof opportunities.$inferInsert>): Promise<void> {
   await db.update(opportunities).set({ ...values, updatedAt: sql`now()` }).where(eq(opportunities.id, id))
+}
+
+/**
+ * Claims the Teams set-up for one run: none or failed, or pending left by a run
+ * that stopped over 2 minutes ago. False = another run has it, or it is done.
+ */
+export async function claimTeamsRun(db: Db, id: number): Promise<boolean> {
+  const rows = await db
+    .update(opportunities)
+    .set({ teamsStatus: "pending", updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(opportunities.id, id),
+        sql`(${opportunities.teamsStatus} IN ('none', 'failed') OR (${opportunities.teamsStatus} = 'pending' AND ${opportunities.updatedAt} < now() - interval '2 minutes'))`,
+      ),
+    )
+    .returning({ id: opportunities.id })
+  return rows.length === 1
+}
+
+/** Ends a claimed run: only while it is still pending, so a late failure never overwrites a finished run. */
+export async function finishTeamsRun(db: Db, id: number, values: Partial<typeof opportunities.$inferInsert>): Promise<void> {
+  await db.update(opportunities).set({ ...values, updatedAt: sql`now()` }).where(and(eq(opportunities.id, id), eq(opportunities.teamsStatus, "pending")))
 }
 
 /** Channel ids already on an opportunity (archived ones too, so an archived prospect's channel is not offered again). */

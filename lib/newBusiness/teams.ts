@@ -24,7 +24,6 @@ export type ProspectTeamsState = {
 
 export type ProspectInput = {
   channelName: string
-  description: string
   teamId: string
   sitePath: string
   nda: boolean

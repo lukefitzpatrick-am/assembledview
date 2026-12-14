@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { requireAdmin } from "@/lib/requireRole"
 import { getDb } from "@/db"
 import { startPitchProject } from "@/lib/newBusiness/codex.server"
 import { getOpportunity } from "@/lib/newBusiness/store.server"
@@ -17,7 +18,7 @@ export const maxDuration = 60
  * folders; POST { what: "codex" } makes its Codex pitch project when it has none.
  */
 async function handlePOST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const gate = await newBusinessGate(request)
+  const gate = await newBusinessGate(await requireAdmin(request))
   if ("response" in gate) return gate.response
   const id = await readId(context)
   const found = id ? await getOpportunity(getDb(), id) : null

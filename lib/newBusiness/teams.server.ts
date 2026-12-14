@@ -13,7 +13,7 @@ import { missingWriteEnv, provisioningClients } from "@/lib/m365/links/create.se
 import { GraphReadError } from "@/lib/m365/links/graph"
 import type { GraphChannel } from "@/lib/m365/links/match"
 import { prospectChannelName } from "@/lib/newBusiness/opportunity"
-import { createOpportunity, getOpportunity, linkedChannelIds, setOpportunityTeams } from "@/lib/newBusiness/store.server"
+import { claimTeamsRun, createOpportunity, finishTeamsRun, getOpportunity, linkedChannelIds, setOpportunityTeams } from "@/lib/newBusiness/store.server"
 import { ProspectChannelClashError, provisionProspect, type ProspectTeamsState } from "@/lib/newBusiness/teams"
 
 /** The New Business Team (M365 check, 9 Dec). */
@@ -51,31 +51,44 @@ export async function setUpProspectInTeams(id: number, people: string[]): Promis
   if (o.teamsStatus === "ready" || o.teamsStatus === "linked") return { ok: false, status: 409, error: "This opportunity already has its channel." }
   const bad = envFail()
   if (bad) return bad
+  if (!(await claimTeamsRun(db, id))) return { ok: false, status: 409, error: "The channel is being set up already. Refresh in a minute." }
 
-  const { reader, writer } = provisioningClients()
-  let teamId = o.teamId
+  // team_id is written only by saveProgress, just before the channel is made: with it set, an earlier
+  // run reached that point, so a same-named channel is ours to adopt. Without it, a clash stops.
+  const existing: ProspectTeamsState | null = o.teamId
+    ? { channelId: o.channelId, channelWebUrl: o.channelWebUrl, folderItemId: o.folderItemId, folderWebUrl: o.folderWebUrl }
+    : null
+  let saved = existing !== null
   try {
+    const { reader, writer } = provisioningClients()
+    let teamId = o.teamId
     if (!teamId) {
       const team = await nbTeam(reader)
-      if ("ok" in team) return team
+      if ("ok" in team) {
+        await finishTeamsRun(db, id, { teamsStatus: "none", teamsError: team.error })
+        return team
+      }
       teamId = team.id
     }
-    const existing: ProspectTeamsState | null =
-      o.teamsStatus === "none" ? null : { channelId: o.channelId, channelWebUrl: o.channelWebUrl, folderItemId: o.folderItemId, folderWebUrl: o.folderWebUrl }
     const result = await provisionProspect(
-      { channelName: prospectChannelName(o.name) || `Prospect ${id}`, description: "", teamId, sitePath: NB_SITE_PATH, nda: o.nda, people, existing },
+      { channelName: prospectChannelName(o.name) || `Prospect ${id}`, teamId, sitePath: NB_SITE_PATH, nda: o.nda, people, existing },
       {
         writer,
         listChannels: (t) => reader.listChannels(t),
-        saveProgress: (s) => setOpportunityTeams(db, id, { ...s, teamId, teamsStatus: "pending", teamsError: null }),
+        saveProgress: async (st) => {
+          await setOpportunityTeams(db, id, { ...st, teamId, teamsStatus: "pending", teamsError: null })
+          saved = true
+        },
       },
     )
-    await setOpportunityTeams(db, id, { teamsStatus: "ready", teamsError: null })
+    await finishTeamsRun(db, id, { teamsStatus: "ready", teamsError: null })
     return { ok: true, madeFolders: result.madeFolders, reusedFolders: result.reusedFolders, peopleFailed: result.peopleFailed }
   } catch (err) {
-    const fail = graphFail(err, "The set-up failed.")
-    // A clash on a first run saved nothing, so the opportunity stays "none" and can be linked instead.
-    if (!(err instanceof ProspectChannelClashError)) await setOpportunityTeams(db, id, { teamsStatus: "failed", teamsError: fail.error.slice(0, 1000) })
+    const fail = isUniqueViolation(err, "opportunities_channel_uq")
+      ? { ok: false as const, status: 409, error: "That channel is already linked to another opportunity." }
+      : graphFail(err, "The set-up failed.")
+    // Nothing saved yet (a clash, or Microsoft failed before the channel step): back to none, so a retry starts fresh.
+    await finishTeamsRun(db, id, { teamsStatus: saved ? "failed" : "none", teamsError: fail.error.slice(0, 1000) })
     return fail
   }
 }

@@ -10,6 +10,7 @@ test("create needs a name; value is dollars in, cents out; bad input is refused"
   assert.equal(parseOpportunityInput({ name: "x", stage: "qualified" }, "create").ok, false)
   assert.equal(parseOpportunityInput({ name: "x", value: "-5" }, "create").ok, false)
   assert.equal(parseOpportunityInput({ name: "x", nextStepDue: "22/12/2026" }, "create").ok, false)
+  assert.equal(parseOpportunityInput({ nda: true }, "update").ok, false, "NDA is set once, at create")
   assert.equal(parseOpportunityInput({ name: "x", clientId: "abc" }, "create").ok, false)
 })
 

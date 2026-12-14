@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { requireAdmin } from "@/lib/requireRole"
 import { getDb } from "@/db"
 import { startPitchProject } from "@/lib/newBusiness/codex.server"
 import { parseOpportunityInput } from "@/lib/newBusiness/opportunity"
 import { createOpportunity } from "@/lib/newBusiness/store.server"
 import { setUpProspectInTeams } from "@/lib/newBusiness/teams.server"
 
-import { channelPeople, newBusinessGate } from "../_gate"
+import { channelPeople, newBusinessGate, ownerRefusal } from "../_gate"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -20,10 +21,12 @@ export const maxDuration = 60
  * the opportunity page.
  */
 async function handlePOST(request: NextRequest) {
-  const gate = await newBusinessGate(request)
+  const gate = await newBusinessGate(await requireAdmin(request))
   if ("response" in gate) return gate.response
   const parsed = parseOpportunityInput(await request.json().catch(() => null), "create")
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
+  const refused = ownerRefusal(parsed.value.ownerEmail)
+  if (refused) return refused
   const input = { ...parsed.value, ownerEmail: parsed.value.ownerEmail ?? gate.actor }
 
   const saved = await createOpportunity(getDb(), input, gate.actor)

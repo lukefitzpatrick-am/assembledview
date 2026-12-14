@@ -112,6 +112,8 @@ export function parseOpportunityInput(body: unknown, mode: "create" | "update"):
     else return { ok: false, error: "The next step date must be a date." }
   }
   if (b.nda !== undefined) {
+    // It decides the kind of Teams channel, so it is set once, at create.
+    if (mode === "update") return { ok: false, error: "NDA can't be changed after the opportunity is made." }
     if (typeof b.nda !== "boolean") return { ok: false, error: "NDA must be ticked or not." }
     out.nda = b.nda
   }

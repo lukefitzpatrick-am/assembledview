@@ -29,7 +29,7 @@ function deps(channels: { id: string; displayName: string; webUrl: string | null
   return { d: { writer, listChannels: async () => channels, saveProgress: async (s: ProspectTeamsState) => void saved.push({ ...s }) }, made, saved }
 }
 
-const input: ProspectInput = { channelName: "Chum Bucket", description: "", teamId: "t-nb", sitePath: "/sites/NewBusiness", nda: false, people: ["sandy@assembledmedia.com.au"], existing: null }
+const input: ProspectInput = { channelName: "Chum Bucket", teamId: "t-nb", sitePath: "/sites/NewBusiness", nda: false, people: ["sandy@assembledmedia.com.au"], existing: null }
 
 test("standard: people, channel saved pending first, then its folder and the six pitch folders", async () => {
   const { d, made, saved } = deps()
