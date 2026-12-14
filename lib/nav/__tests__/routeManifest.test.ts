@@ -102,11 +102,11 @@ test("Home / Clients / Users labels and Create Campaign is palette-only", () => 
   const creativeAt = (ADMIN_SIDEBAR_PATHS as readonly string[]).indexOf("/creative")
   assert.equal(
     (ADMIN_SIDEBAR_PATHS as readonly string[])[creativeAt + 1],
-    "/admin/web-reports",
+    "/client",
   )
   const webReports = getRouteByExactPath("/admin/web-reports")!
-  assert.equal(webReports.label, "Analytics")
-  assert.equal(webReports.title, "Analytics")
+  assert.equal(webReports.label, "Web reports")
+  assert.equal(webReports.title, "Web reports")
   assert.equal(webReports.group, "core")
   assert.match(webReports.searchTerms ?? "", /web search/)
   assert.equal(webReports.roles?.[0], "admin")
@@ -137,7 +137,7 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
         label: "Plan",
         paths: ["/tools/behavioural-planner", "/mediaplans", "/scopes-of-work"],
       },
-      { id: "deliver", label: "Deliver", paths: ["/pacing", "/creative", "/admin/web-reports"] },
+      { id: "deliver", label: "Deliver", paths: ["/pacing", "/creative", "/client"] },
       {
         id: "finance",
         label: "Finance",
@@ -151,7 +151,7 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
           "/finance/reports/plan-reconciliation",
         ],
       },
-      { id: "work", label: "Work", paths: ["/tasks", "/client", "/publishers", "/data-quality", "/site-watch", "/pacing/admin/relabels"] },
+      { id: "work", label: "Work", paths: ["/tasks", "/publishers", "/data-quality", "/site-watch", "/pacing/admin/relabels"] },
       {
         id: "admin",
         label: "Admin",
@@ -162,6 +162,7 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
           "/admin/myhours-mapping",
           "/admin/fireflies-unattributed",
           "/admin/reports",
+          "/admin/web-reports",
           "/admin/features",
         ],
       },

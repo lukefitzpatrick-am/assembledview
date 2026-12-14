@@ -132,8 +132,8 @@ export const ROUTE_MANIFEST_EXCLUSIONS: ReadonlyArray<{
 /**
  * Admin sidebar structure (AV-UI-1). Paths must exist in ROUTE_MANIFEST.
  * Top cluster: Home + Knowledge Hub. Groups: Plan / Deliver / Finance / Admin (muted).
- * "Client Dashboards" is a collapsible, not a route — rendered under Creative in Deliver by
- * AppSidebar. Finance has four sidebar items (FIN-1). Create Campaign is palette-only (verb).
+ * "Clients" (Deliver) is the one way into a client (Q371, 14 Dec 2026): AppSidebar lists the
+ * clients of your followed or owned campaigns under it (Q372). Finance has four sidebar items (FIN-1). Create Campaign is palette-only (verb).
  * Footer: UserMenu only (Users list in Admin; invite via /admin/users/new).
  */
 export type AdminSidebarGroupTone = "default" | "muted"
@@ -157,7 +157,7 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
   {
     id: "deliver",
     label: "Deliver",
-    paths: ["/pacing", "/creative", "/admin/web-reports"],
+    paths: ["/pacing", "/creative", "/client"],
   },
   {
     id: "finance",
@@ -178,7 +178,7 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
     label: "Work",
     // UX1 D4 A: Data quality is the one inbox for delivery that matches no line; Relabels stays last (H5).
     // Roz (Site Watch) sits after Data quality: both are daily checks staff work through.
-    paths: ["/tasks", "/client", "/publishers", "/data-quality", "/site-watch", "/pacing/admin/relabels"],
+    paths: ["/tasks", "/publishers", "/data-quality", "/site-watch", "/pacing/admin/relabels"],
   },
   {
     id: "admin",
@@ -191,6 +191,7 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
       "/admin/myhours-mapping",
       "/admin/fireflies-unattributed",
       "/admin/reports",
+      "/admin/web-reports",
       "/admin/features",
     ],
   },
@@ -512,10 +513,10 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     group: "admin",
   },
   {
-    // Core nav (Deliver). Path kept; the page lists every client's Web & search report.
+    // Admin (Q373, 14 Dec 2026): a setup list of every client's Web & search report. Path kept.
     path: "/admin/web-reports",
-    label: "Analytics",
-    title: "Analytics",
+    label: "Web reports",
+    title: "Web reports",
     icon: "Globe",
     inPalette: true,
     inSidebar: true,

@@ -122,14 +122,14 @@ function WebReportsPageInner() {
       const body = (await response.json().catch(() => null)) as ListResponse | null
       if (!response.ok) {
         setRows([])
-        setError(body?.error || "Could not load Analytics.")
+        setError(body?.error || "Could not load Web reports.")
         return
       }
       setReady(body?.ready !== false)
       setRows(body?.rows ?? [])
     } catch {
       setRows([])
-      setError("Could not load Analytics.")
+      setError("Could not load Web reports.")
     } finally {
       setLoading(false)
     }
@@ -142,7 +142,7 @@ function WebReportsPageInner() {
   return (
     <PageShell>
       <PageHeader
-        title="Analytics"
+        title="Web reports"
         lede="Every client's Web & search report (GA4 and Search Console). View opens the report as staff see it. Edit report picks the GA4 property and Search Console site and builds the report. A client sees their Web & search tab only once the report is saved and published."
         actions={
           <div className="relative w-full min-w-[12rem] max-w-xs sm:w-64">
@@ -159,7 +159,7 @@ function WebReportsPageInner() {
       />
       {loading ? <LoadingState /> : null}
       {!loading && error ? (
-        <ErrorState title="Analytics unavailable" message={error} onRetry={() => void load()} />
+        <ErrorState title="Web reports unavailable" message={error} onRetry={() => void load()} />
       ) : null}
       {!loading && !error && !ready ? (
         <EmptyState

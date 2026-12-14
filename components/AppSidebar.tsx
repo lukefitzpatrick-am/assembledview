@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useMemo, useCallback } from "react"
-import { ChevronDown, ChevronRight, BarChart3, BookOpen, Globe, Images, LayoutDashboard } from "lucide-react"
+import { BookOpen, Globe, Images, LayoutDashboard } from "lucide-react"
 import { UserMenu } from "@/components/UserMenu"
 import {
   Sidebar,
@@ -124,7 +124,7 @@ export function AppSidebar({
   const pathname = usePathname() ?? ""
   const applied = useFinanceScopeApplied()
   const { clientSlugs, userRoles, isAdmin, isLoading } = useAuthContext()
-  const [isClientsExpanded, setIsClientsExpanded] = useState(false)
+  const [myClientIds, setMyClientIds] = useState<number[]>([])
   const [clients, setClients] = useState<Client[]>([])
   const [clientLabels, setClientLabels] = useState<Record<string, string>>({})
 
@@ -136,8 +136,13 @@ export function AppSidebar({
   useEffect(() => {
     if (isAdmin) {
       void fetchClients()
+      // Q372: the clients of your followed or owned campaigns sit under Clients. A failed read lists none.
+      coalescedGetJson<{ clientIds?: number[] }>("/api/pacing/my-clients")
+        .then((data) => setMyClientIds(Array.isArray(data?.clientIds) ? data.clientIds : []))
+        .catch(() => setMyClientIds([]))
     } else {
       setClients([])
+      setMyClientIds([])
     }
   }, [isAdmin])
 
@@ -218,21 +223,24 @@ export function AppSidebar({
     [clientMenuItems],
   )
 
-  const clientDashboardsSectionActive = /^\/client\/[^/]+/.test(pathname)
-
-  const clientsSortedForNav = useMemo(() => {
-    return [...clients]
+  // Up to five, by name; the rest are one click away under All clients.
+  const followedClients = useMemo(() => {
+    if (myClientIds.length === 0) return []
+    const mine = new Set(myClientIds)
+    return clients
+      .filter((c) => mine.has(Number(c.id)))
       .map((c) => ({ client: c, label: getClientDisplayName(c) }))
       .filter(({ label }) => label !== "")
-      .sort((a, b) =>
-        a.label.localeCompare(b.label, undefined, { sensitivity: "base", numeric: true })
-      )
-      .map(({ client, label }) => ({ client, label }))
-  }, [clients])
+      .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base", numeric: true }))
+      .slice(0, 5)
+      .map(({ client, label }) => ({ client, label, href: `/client/${client.slug || slugifyClientNameForUrl(label)}` }))
+  }, [clients, myClientIds])
 
   const activeForItem = useCallback(
     (item: NavLink): boolean => {
       if (item.path === "/mediaplans") return isCampaignsNavActive()
+      // Clients stays lit on a client's own page too.
+      if (item.path === "/client") return pathMatchesHref(pathname, "/client")
       // Clients billing owns Periods + Xero tabs (FIN-1).
       if (item.path === "/finance/invoicing") return isClientsBillingPath(pathname)
       return pathMatchesHref(pathname, item.path, item.exact)
@@ -326,54 +334,32 @@ export function AppSidebar({
                               muted={muted}
                               applied={applied}
                             />
-                            {group.id === "deliver" && item.path === "/creative" ? (
+                            {group.id === "deliver" && item.path === "/client" && followedClients.length > 0 ? (
                               <SidebarMenuItem>
-                                <SidebarMenuButton
-                                  type="button"
-                                  onClick={() => setIsClientsExpanded(!isClientsExpanded)}
-                                  isActive={clientDashboardsSectionActive}
-                                  className="flex w-full items-center justify-between gap-2 whitespace-nowrap"
-                                >
-                                  <div className="flex min-w-0 flex-1 items-center">
-                                    <BarChart3
-                                      className="mr-2 h-[17px] w-[17px] shrink-0 stroke-[1.8]"
-                                      aria-hidden
-                                    />
-                                    <span className="min-w-0 truncate">Client Dashboards</span>
-                                  </div>
-                                  {isClientsExpanded ? (
-                                    <ChevronDown
-                                      className="h-[17px] w-[17px] shrink-0 stroke-[1.8]"
-                                      aria-hidden
-                                    />
-                                  ) : (
-                                    <ChevronRight
-                                      className="h-[17px] w-[17px] shrink-0 stroke-[1.8]"
-                                      aria-hidden
-                                    />
-                                  )}
-                                </SidebarMenuButton>
-                                {isClientsExpanded ? (
-                                  <SidebarMenuSub>
-                                    {clientsSortedForNav.map(({ client, label }) => {
-                                      const slug = client.slug || slugifyClientNameForUrl(label)
-                                      const href = `/client/${slug}`
-                                      return (
-                                        <SidebarMenuSubItem key={client.id}>
-                                          <SidebarMenuSubButton
-                                            asChild
-                                            isActive={pathMatchesHref(pathname, href, true)}
-                                            className="w-full truncate whitespace-nowrap"
-                                          >
-                                            <Link href={href} title={label}>
-                                              {label}
-                                            </Link>
-                                          </SidebarMenuSubButton>
-                                        </SidebarMenuSubItem>
-                                      )
-                                    })}
-                                  </SidebarMenuSub>
-                                ) : null}
+                                <SidebarMenuSub aria-label="Clients of your campaigns">
+                                  {followedClients.map(({ client, label, href }) => (
+                                    <SidebarMenuSubItem key={client.id}>
+                                      <SidebarMenuSubButton
+                                        asChild
+                                        isActive={pathMatchesHref(pathname, href)}
+                                        className="w-full truncate whitespace-nowrap"
+                                      >
+                                        <Link href={href} title={label}>
+                                          {label}
+                                        </Link>
+                                      </SidebarMenuSubButton>
+                                    </SidebarMenuSubItem>
+                                  ))}
+                                  <SidebarMenuSubItem>
+                                    <SidebarMenuSubButton
+                                      asChild
+                                      isActive={pathMatchesHref(pathname, "/client", true)}
+                                      className="w-full truncate whitespace-nowrap"
+                                    >
+                                      <Link href="/client">All clients</Link>
+                                    </SidebarMenuSubButton>
+                                  </SidebarMenuSubItem>
+                                </SidebarMenuSub>
                               </SidebarMenuItem>
                             ) : null}
                           </React.Fragment>

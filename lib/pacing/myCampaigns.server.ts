@@ -40,3 +40,22 @@ export async function listMyCampaigns(login: string): Promise<MyCampaigns> {
   const mbas = new Set([...(followed ?? []).map((m) => m.toLowerCase()), ...owned])
   return { mbas: [...mbas].sort(), followed: followed?.length ?? 0, owned: owned.length, followsReady: followed !== null }
 }
+
+/**
+ * Client ids of the person's campaigns (Q372, 14 Dec 2026): the sidebar lists
+ * these clients under Clients. Same followed-plus-owned rule as My campaigns.
+ */
+export async function listMyClientIds(login: string): Promise<number[]> {
+  const { mbas } = await listMyCampaigns(login)
+  if (mbas.length === 0) return []
+  const rows = await getDb().execute(sql`
+    SELECT DISTINCT m.client_id AS id
+    FROM media_plan_masters m
+    WHERE m.client_id IS NOT NULL
+      AND lower(m.mba_number) IN (SELECT jsonb_array_elements_text(${JSON.stringify(mbas)}::jsonb))
+  `)
+  return rowsOf<{ id: number | string }>(rows)
+    .map((r) => Number(r.id))
+    .filter((id) => Number.isSafeInteger(id) && id > 0)
+    .sort((a, b) => a - b)
+}
