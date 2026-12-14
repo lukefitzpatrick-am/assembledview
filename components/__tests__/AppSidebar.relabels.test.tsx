@@ -122,10 +122,13 @@ describe("AppSidebar relabels entry", () => {
 
     const hrefs = [...container.querySelectorAll("a")].map((el) => el.getAttribute("href"))
     const publishers = hrefs.indexOf("/publishers")
+    const roz = hrefs.indexOf("/site-watch")
     const relabels = hrefs.indexOf("/pacing/admin/relabels")
     const insights = hrefs.indexOf("/insights")
     expect(publishers).toBeGreaterThan(-1)
-    expect(relabels).toBe(publishers + 1)
+    // Data quality is switched off here; Roz (Site Watch) shows whatever its switch says.
+    expect(roz).toBe(publishers + 1)
+    expect(relabels).toBe(roz + 1)
     expect(insights).toBe(relabels + 1)
 
     nav.pathname = "/pacing/admin/relabels/extra"

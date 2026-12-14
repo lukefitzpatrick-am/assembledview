@@ -292,3 +292,83 @@ export async function markEmailed(db: Db, runId: number): Promise<void> {
   await db.update(runs).set({ emailedAt: sql`now()` }).where(eq(runs.id, runId))
 }
 
+
+export type RozSiteRow = {
+  id: number
+  label: string
+  baseUrl: string
+  enabled: boolean
+  clientName: string | null
+  scanDate: string | null
+  status: string | null
+  pagesChecked: number | null
+  pagesChanged: number | null
+  pagesFailed: number | null
+  flags: string[] | null
+  error: string | null
+}
+
+export type RozChangeRow = {
+  id: number
+  site: string
+  url: string | null
+  pages: number
+  category: string
+  field: string
+  severity: string
+  detectedAt: string
+  before: string | null
+  after: string | null
+}
+
+/** Days of changes the Roz page lists. */
+export const ROZ_CHANGE_DAYS = 14
+const ROZ_CHANGE_LIMIT = 300
+
+/**
+ * The Roz page (/site-watch): every site with its latest run, and the last
+ * fortnight of changes, newest first within severity. A grouped change (one
+ * change over many pages) is one row with its page count. Before and after
+ * are cut to 200 characters here so page text never travels whole.
+ */
+export async function readRozOverview(
+  db: Db,
+  includeLow: boolean,
+): Promise<{ sites: RozSiteRow[]; changes: RozChangeRow[]; counts: Record<string, number> }> {
+  const [siteRows, changeRows, countRows] = await Promise.all([
+    db.execute(sql`
+      SELECT s.id, s.label, s.base_url AS "baseUrl", s.enabled, c.mp_client_name AS "clientName",
+             r.scan_date::text AS "scanDate", r.status, r.pages_checked AS "pagesChecked",
+             r.pages_changed AS "pagesChanged", r.pages_failed AS "pagesFailed", r.flags, r.error
+      FROM site_watch_sites s
+      LEFT JOIN clients c ON c.id = s.client_id
+      LEFT JOIN LATERAL (
+        SELECT * FROM site_watch_runs x WHERE x.site_id = s.id ORDER BY x.scan_date DESC LIMIT 1
+      ) r ON true
+      ORDER BY c.mp_client_name NULLS LAST, s.label
+    `),
+    db.execute(sql`
+      SELECT min(ch.id)::int AS id, s.label AS site, min(ch.url) AS url, count(*)::int AS pages,
+             ch.category, ch.field, ch.severity, to_json(max(ch.detected_at)) #>> '{}' AS "detectedAt",
+             left((array_agg(ch.before ORDER BY ch.id))[1]::text, 200) AS before,
+             left((array_agg(ch.after ORDER BY ch.id))[1]::text, 200) AS after
+      FROM site_watch_changes ch
+      JOIN site_watch_sites s ON s.id = ch.site_id
+      WHERE ch.detected_at > now() - make_interval(days => ${ROZ_CHANGE_DAYS})
+        AND (${includeLow} OR ch.severity <> 'low')
+      GROUP BY s.label, ch.run_id, coalesce(ch.group_key, ch.id::text), ch.category, ch.field, ch.severity
+      ORDER BY array_position(ARRAY['critical','high','medium','low'], ch.severity), max(ch.detected_at) DESC
+      LIMIT ${ROZ_CHANGE_LIMIT}
+    `),
+    db.execute(sql`
+      SELECT severity, count(*)::int AS n FROM site_watch_changes
+      WHERE detected_at > now() - make_interval(days => ${ROZ_CHANGE_DAYS})
+      GROUP BY severity
+    `),
+  ])
+  return {
+    sites: rowsOf<RozSiteRow>(siteRows),
+    changes: rowsOf<RozChangeRow>(changeRows),
+    counts: Object.fromEntries(rowsOf<{ severity: string; n: number }>(countRows).map((r) => [r.severity, r.n])),
+  }
+}

@@ -252,7 +252,7 @@ Status ladder order deliberately mirrors Snowflake `V_LINE_ITEM_PACING` (`// Ord
 |---|---|
 | `lib/siteWatch/extract.ts` / `compare.ts` / `patterns.ts` | Every stored snapshot: a new or renamed field changes on every page on the next scan (a site-wide wave of changes). A field missing from the stored snapshot is skipped (`key in a`), so adding one is quiet; renaming or reshaping one is a wave. `node scripts/run-tests.mjs lib/siteWatch` (`engine.test.ts`, `scan.test.ts`) |
 | `lib/siteWatch/severity.ts` | The Critical email (sent once per run) and any filter on `severity`. `engine.test.ts` holds the brief 5.4 rules |
-| `lib/siteWatch/store.ts` / `db/schema/siteWatch.ts` | Both crons; `store.db.test.ts` on a local Postgres (`SITE_WATCH_TEST_DATABASE_URL`) |
+| `lib/siteWatch/store.ts` / `db/schema/siteWatch.ts` | Both crons and the `/site-watch` page (`readRozOverview`); `store.db.test.ts` on a local Postgres (`SITE_WATCH_TEST_DATABASE_URL`) |
 | `lib/cron/melbourneCrons.ts` (`/api/cron/site-watch-enqueue`) | Both UTC slots in `vercel.json`; `melbourneCrons.b49.test.ts` |
 
 ### Data quality queue (S17)
