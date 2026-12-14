@@ -39,6 +39,7 @@ export const CODEX_READ_MODULES = [
   "readFetch.ts",
   "recurringRule.ts",
   "rosterRead.ts",
+  "seedProfile.ts",
   "rosterResolve.ts",
   "shadowRoles.ts",
   "systemActors.ts",
@@ -108,7 +109,7 @@ export const CODEX_SERVER_WRITERS = [
   },
   {
     file: "lib/campaignSetup/seedShellTasks.ts",
-    may: { "lib/codex/seedTasks.ts": ["CAMPAIGN_PROFILE", "seedTasksForCampaign"] },
+    may: { "lib/codex/seedTasks.ts": ["seedTasksForCampaign"] },
     callers: { "lib/campaignSetup/store.server.ts": ["seedShellTasks"] },
     why: "Create campaign makes the campaign tasks from the Campaign profile when the person ticks it (Luke, 10 Dec: Q302)",
   },
