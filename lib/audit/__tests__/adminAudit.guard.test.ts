@@ -34,6 +34,7 @@ const EXEMPT_ROUTES: Record<string, string> = {
   "app/api/mediaplans/mba/[mba_number]/material-instructions/route.ts": "renders a file, writes nothing",
   "app/api/planning/export-deck/route.ts": "renders a file, writes nothing",
   "app/api/scopes-of-work/generate-pdf/route.ts": "renders a file, writes nothing",
+  "app/api/scopes-of-work/draft/route.ts": "AVA drafts text for an unsaved card, writes nothing (Luke: saved changes only)",
   "app/api/finance/billing-revisions/preview/route.ts": "preview, writes nothing",
   "app/api/finance/true-up/preview/route.ts": "preview, writes nothing",
   "app/api/pacing/relabels/preview/route.ts": "preview, writes nothing",

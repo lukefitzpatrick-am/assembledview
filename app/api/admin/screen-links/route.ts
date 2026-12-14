@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 import { isFeatureOn } from "@/lib/features/server"
 import { requireAdmin } from "@/lib/requireRole"
 import {
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
  * POST { label, expiresInDays? }: makes a device link (wall screen D6).
  * Admins only. 409 when the signing key is missing (APP_SIGNING_SECRET).
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireAdmin(request)
   if ("response" in gate) return gate.response
   if (!(await isFeatureOn("wall_screen"))) return featureOff()
@@ -66,3 +67,5 @@ export async function POST(request: NextRequest) {
   const link = await createScreenLink({ label, createdBy: email, expiresAt })
   return NextResponse.json({ link: { ...link, state: screenLinkState(link), path: screenLinkPath(link.id) } }, { status: 201 })
 }
+
+export const POST = withAdminAudit(handlePOST)

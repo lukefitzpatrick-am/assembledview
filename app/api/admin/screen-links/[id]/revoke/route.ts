@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 import { isFeatureOn } from "@/lib/features/server"
 import { requireAdmin } from "@/lib/requireRole"
 import { revokeScreenLink } from "@/lib/screen/store.server"
@@ -8,7 +9,7 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 /** POST: revokes a wall screen link at once (wall screen D6). Admins only. */
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireAdmin(request)
   if ("response" in gate) return gate.response
   if (!(await isFeatureOn("wall_screen"))) return NextResponse.json({ error: "feature_off" }, { status: 409 })
@@ -20,3 +21,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!ok) return NextResponse.json({ error: "not_found", message: "No active link with that id." }, { status: 404 })
   return NextResponse.json({ revoked: id })
 }
+
+export const POST = withAdminAudit(handlePOST)

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 
+import { withAdminAudit } from "@/lib/audit/adminAudit"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { isFeatureOn } from "@/lib/features/server"
 import { requireAdmin } from "@/lib/requireRole"
@@ -19,7 +20,7 @@ const MAX_BODY_BYTES = 2_000_000
  * Meta connectors. Admins only. Replaces the same day, platform and account.
  * 409 with the switch off or before migration 0156.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const gate = await requireAdmin(request)
   if ("response" in gate) return gate.response
   if (!(await isFeatureOn("wall_screen"))) {
@@ -55,3 +56,5 @@ export async function POST(request: NextRequest) {
     throw err
   }
 }
+
+export const POST = withAdminAudit(handlePOST)
