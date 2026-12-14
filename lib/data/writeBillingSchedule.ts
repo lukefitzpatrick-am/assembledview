@@ -27,7 +27,7 @@ export function reconcileBillingOverrideSources(
   rows: ScheduleMonthInsert[],
   overrides: Array<{
     lineItemId: string
-    component: "media" | "fee"
+    component: string | null
     months: unknown
   }>
 ): ScheduleMonthInsert[] {
@@ -47,6 +47,8 @@ export function reconcileBillingOverrideSources(
   for (const ov of overrides) {
     const lineItemId = String(ov.lineItemId ?? "").trim()
     if (!lineItemId) continue
+    // Ad serving rows: the compute already placed Prebill ad serving months.
+    if (ov.component === "adserving") continue
     const component = ov.component === "fee" ? "fee" : "media"
     let monthsRaw = ov.months
     if (typeof monthsRaw === "string") {
@@ -229,7 +231,7 @@ export async function patchBillingScheduleOnPostgres(
       billingExplode.rows,
       overrideRows.map((r) => ({
         lineItemId: r.lineItemId,
-        component: r.component === "fee" ? "fee" : "media",
+        component: r.component,
         months: r.months,
       }))
     )

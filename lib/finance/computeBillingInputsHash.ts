@@ -68,6 +68,20 @@ function normalizeLineForHash(line: LineItemInput) {
           })),
         }
       : null,
+    // Only present when set, so hashes of plans without Prebill ad serving do not move.
+    ...(line.adServingOverride
+      ? {
+          adServingOverride: {
+            mode: line.adServingOverride.mode,
+            reason: line.adServingOverride.reason ?? null,
+            dateBasis: line.adServingOverride.dateBasis,
+            months: line.adServingOverride.months.map((m) => ({
+              month: m.month,
+              amount: roundMoney2(m.amount),
+            })),
+          },
+        }
+      : {}),
   }
 }
 

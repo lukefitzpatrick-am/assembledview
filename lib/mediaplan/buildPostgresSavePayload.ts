@@ -90,13 +90,14 @@ function stripBillingPrefix(id: string): string {
 
 function approvalByRealId(
   billingLines: LineItemInput[]
-): Map<string, { approval: LineItemApproval; billingOverride?: LineItemInput["billingOverride"]; feeOverride?: LineItemInput["feeOverride"]; feePct?: number; label?: string }> {
+): Map<string, { approval: LineItemApproval; billingOverride?: LineItemInput["billingOverride"]; feeOverride?: LineItemInput["feeOverride"]; adServingOverride?: LineItemInput["adServingOverride"]; feePct?: number; label?: string }> {
   const map = new Map<
     string,
     {
       approval: LineItemApproval
       billingOverride?: LineItemInput["billingOverride"]
       feeOverride?: LineItemInput["feeOverride"]
+      adServingOverride?: LineItemInput["adServingOverride"]
       feePct?: number
       label?: string
     }
@@ -108,6 +109,7 @@ function approvalByRealId(
       approval: line.approval,
       billingOverride: line.billingOverride,
       feeOverride: line.feeOverride,
+      adServingOverride: line.adServingOverride,
       feePct: line.feePct,
       label: line.label,
     })
@@ -234,6 +236,7 @@ export function buildSavePlanLineItemsFromSnapshots(
         label: meta?.label,
         billingOverride: meta?.billingOverride,
         feeOverride: meta?.feeOverride,
+        adServingOverride: meta?.adServingOverride,
       })
     })
   }

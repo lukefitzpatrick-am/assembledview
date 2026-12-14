@@ -59,6 +59,7 @@ import {
 import type {
   BillingOverride,
   FeeLoading,
+  AdServingOverride,
   FeeOverride,
   LineItemInput,
 } from "@/lib/finance/campaignFinancials.types"
@@ -159,6 +160,8 @@ export type SavePlanLineItem = {
   label?: string
   billingOverride?: BillingOverride
   feeOverride?: FeeOverride
+  /** Prebill ad serving months (billing_overrides component 'adserving'). */
+  adServingOverride?: AdServingOverride
 }
 
 export type SavePlanVersionInput = {
@@ -400,6 +403,7 @@ function toLineItemInputs(lines: SavePlanLineItem[]): LineItemInput[] {
       approval: l.approval ?? "approved",
       billingOverride: l.billingOverride,
       feeOverride: l.feeOverride,
+      adServingOverride: l.adServingOverride,
       label: l.label,
       scheduleHeader1: headers.header1,
       scheduleHeader2: headers.header2,
@@ -412,12 +416,14 @@ type ScheduleRow = ScheduleMonthInsert
 /**
  * Mark billing schedule months covered by `billing_overrides` as source='override',
  * using override amounts (schema: months jsonb → schedule_months.source='override').
+ * Ad serving rows keep the computed amount (the compute rescales Prebill months to
+ * the line's ad serving) and are only stamped; a month the compute left out stays out.
  */
 export function reconcileOverrideSources(
   rows: ScheduleMonthInsert[],
   overrides: Array<{
     lineItemId: string
-    component: "media" | "fee"
+    component: string | null
     months: unknown
   }>
 ): ScheduleRow[] {
@@ -434,7 +440,8 @@ export function reconcileOverrideSources(
   for (const ov of overrides) {
     const lineItemId = String(ov.lineItemId ?? "").trim()
     if (!lineItemId) continue
-    const component = ov.component === "fee" ? "fee" : "media"
+    const component =
+      ov.component === "fee" ? "fee" : ov.component === "adserving" ? "adserving" : "media"
     let monthsRaw = ov.months
     if (typeof monthsRaw === "string") {
       try {
@@ -465,10 +472,10 @@ export function reconcileOverrideSources(
       if (existingIdx != null) {
         out[existingIdx] = {
           ...out[existingIdx]!,
-          amountCents,
+          ...(component === "adserving" ? {} : { amountCents }),
           source: "override",
         }
-      } else {
+      } else if (component !== "adserving") {
         const row: ScheduleRow = {
           versionId,
           lineItemId,
@@ -701,7 +708,7 @@ async function replaceBillingOverridesFromPayload(
   const inserts: Array<{
     versionId: number
     lineItemId: string
-    component: "media" | "fee"
+    component: "media" | "fee" | "adserving"
     mode: string
     reason: string | null
     months: unknown
@@ -749,6 +756,19 @@ async function replaceBillingOverridesFromPayload(
         reason: fee.reason ?? "manual",
         months: fee.months,
         dateBasis: String(fee.dateBasis ?? ""),
+      })
+    }
+
+    const ad = line.adServingOverride
+    if (ad?.mode === "manual" && Array.isArray(ad.months) && ad.months.length > 0) {
+      inserts.push({
+        versionId,
+        lineItemId,
+        component: "adserving",
+        mode: "manual",
+        reason: ad.reason ?? "manual",
+        months: ad.months,
+        dateBasis: String(ad.dateBasis ?? ""),
       })
     }
   }
@@ -1049,7 +1069,8 @@ export async function savePlanVersion(
 
       const overrideRowsForAttach: BillingOverrideRow[] = overrideRows.map((r) => ({
         line_item_id: r.lineItemId,
-        component: r.component === "fee" ? "fee" : "media",
+        // Raw component: attach maps fee / adserving / media itself.
+        component: r.component,
         mode: r.mode ?? "manual",
         reason: r.reason,
         months: r.months as BillingOverrideRow["months"],
@@ -1067,6 +1088,7 @@ export async function savePlanVersion(
           ...l,
           billingOverride: undefined,
           feeOverride: undefined,
+          adServingOverride: undefined,
         })),
         { feeLoading },
         {
@@ -1242,7 +1264,7 @@ export async function savePlanVersion(
         [...billingExplode.rows, ...deliveryExplode.rows],
         overrideRows.map((r) => ({
           lineItemId: r.lineItemId,
-          component: r.component === "fee" ? "fee" : "media",
+          component: r.component,
           months: r.months,
         }))
       )
@@ -1304,7 +1326,7 @@ export async function savePlanVersion(
 
         const canon = (id: string | null) => toBillingOverrideLineItemId(String(id ?? "").trim())
         const carried = (r: { lineItemId: string | null; component: string | null }) =>
-          carry.overrides.some((o) => o.lineItemId === canon(r.lineItemId) && o.component === (r.component === "fee" ? "fee" : "media"))
+          carry.overrides.some((o) => o.lineItemId === canon(r.lineItemId) && o.component === (r.component ?? "media"))
         // C-157: a carry may not move a month an applied true-up fix set.
         const trueUpLocks = await loadTrueUpLocks(input.mbaNumber, { exec: tx as unknown as LockExecutor })
         const lockConflicts = replaceSetLockConflicts({
@@ -1323,7 +1345,7 @@ export async function savePlanVersion(
         for (const o of carry.overrides) {
           const line = input.lineItems.find((l) => toBillingOverrideLineItemId(String(l.lineItemId ?? "")) === o.lineItemId)
           // An existing override keeps its reason (prepayment and client terms mean something to finance).
-          const existingReason = overrideRows.find((r) => carried(r) && canon(r.lineItemId) === o.lineItemId && (r.component === "fee" ? "fee" : "media") === o.component)?.reason
+          const existingReason = overrideRows.find((r) => carried(r) && canon(r.lineItemId) === o.lineItemId && (r.component ?? "media") === o.component)?.reason
           await tx
             .delete(schema.billingOverrides)
             .where(
@@ -1362,7 +1384,7 @@ export async function savePlanVersion(
           lineInputs,
           keptRows.map((r) => ({
             line_item_id: r.lineItemId,
-            component: r.component === "fee" ? "fee" : "media",
+            component: r.component,
             mode: r.mode ?? "manual",
             reason: r.reason,
             months: r.months as BillingOverrideRow["months"],
@@ -1437,7 +1459,7 @@ export async function savePlanVersion(
         billingSchedule = financials.billingSchedule
         scheduleRows = reconcileOverrideSources(
           [...keptBilling.rows, ...scheduleRows.filter((r) => r.basis !== "billing")],
-          keptRows.map((r) => ({ lineItemId: r.lineItemId, component: r.component === "fee" ? "fee" : "media", months: r.months })),
+          keptRows.map((r) => ({ lineItemId: r.lineItemId, component: r.component, months: r.months })),
         )
       }
 

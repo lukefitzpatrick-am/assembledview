@@ -36,8 +36,9 @@ function rowLineId(row: BillingOverrideRow): string {
   return String(row.line_item_id ?? row.lineItemId ?? "").trim()
 }
 
-function rowComponent(row: BillingOverrideRow): "media" | "fee" {
-  return String(row.component ?? "media").trim().toLowerCase() === "fee" ? "fee" : "media"
+function rowComponent(row: BillingOverrideRow): "media" | "fee" | "adserving" {
+  const c = String(row.component ?? "media").trim().toLowerCase()
+  return c === "fee" ? "fee" : c === "adserving" ? "adserving" : "media"
 }
 
 /**
@@ -331,6 +332,8 @@ export function applyBillingOverrideRowsToMonths(
     const id = rowLineId(row)
     if (!id) continue
     const component = rowComponent(row)
+    // Prebill ad serving months are already in the computed schedule's line detail.
+    if (component === "adserving") continue
     const mediaKey = mediaKeyForOverrideLine(scheduleLines, id)
 
     if (component === "fee") {

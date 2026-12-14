@@ -8,6 +8,7 @@
  */
 
 import type {
+  AdServingOverride,
   BillingOverride,
   BillingOverrideReason,
   FeeOverride,
@@ -109,9 +110,22 @@ export function feeOverrideFromRow(row: BillingOverrideRow): FeeOverride | null 
   }
 }
 
+export function adServingOverrideFromRow(row: BillingOverrideRow): AdServingOverride | null {
+  const months = parseMonths(row.months)
+  if (!months.length) return null
+  return {
+    mode: "manual",
+    reason: asOverrideReason(row.reason),
+    months,
+    dateBasis: rowDateBasis(row),
+    component: "adserving",
+  }
+}
+
 /**
  * Attach table overrides onto line inputs (table wins over any client-stamped override).
- * Rows with `component: 'fee'` → `feeOverride`; otherwise → `billingOverride`.
+ * Rows with `component: 'fee'` → `feeOverride`, `'adserving'` → `adServingOverride`;
+ * otherwise → `billingOverride`.
  */
 export function attachOverridesToLineInputs(
   lineItems: LineItemInput[],
@@ -121,13 +135,17 @@ export function attachOverridesToLineInputs(
 
   const mediaByLine = new Map<string, BillingOverride>()
   const feeByLine = new Map<string, FeeOverride>()
+  const adByLine = new Map<string, AdServingOverride>()
 
   for (const row of rows) {
     const id = rowLineItemId(row)
     if (!id) continue
     const component = rowComponent(row)
-    // Ad serving rows are not a media override (schedule_months and the blob carry ad serving).
-    if (component === "adserving") continue
+    if (component === "adserving") {
+      const ad = adServingOverrideFromRow(row)
+      if (ad) adByLine.set(id, ad)
+      continue
+    }
     if (component === "fee") {
       const fee = feeOverrideFromRow(row)
       if (fee) feeByLine.set(id, fee)
@@ -137,18 +155,20 @@ export function attachOverridesToLineInputs(
     }
   }
 
-  if (mediaByLine.size === 0 && feeByLine.size === 0) return lineItems
+  if (mediaByLine.size === 0 && feeByLine.size === 0 && adByLine.size === 0) return lineItems
 
   return lineItems.map((line) => {
     const canon = canonicalLineItemId(line.lineItemId)
     // MB-11: both Map keys and lookup go through the same canonical id.
     const media = canon ? mediaByLine.get(canon) : undefined
     const fee = canon ? feeByLine.get(canon) : undefined
-    if (!media && !fee) return line
+    const ad = canon ? adByLine.get(canon) : undefined
+    if (!media && !fee && !ad) return line
     return {
       ...line,
       ...(media ? { billingOverride: media } : {}),
       ...(fee ? { feeOverride: fee } : {}),
+      ...(ad ? { adServingOverride: ad } : {}),
     }
   })
 }

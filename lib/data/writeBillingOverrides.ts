@@ -576,7 +576,8 @@ async function reaffirmLegacySchedulesAfterOverrideChange(
 
   const forAttach: BillingOverrideRow[] = overrideRows.map((r) => ({
     line_item_id: r.lineItemId,
-    component: r.component === "fee" ? "fee" : "media",
+    // Raw component: attach maps fee / adserving / media itself.
+    component: r.component,
     mode: r.mode ?? "manual",
     reason: r.reason,
     months: r.months as BillingOverrideRow["months"],
@@ -617,7 +618,7 @@ async function rewriteBillingRowsFromCompute(
   if (exploded.failureReason) throw new BillingOverrideWriteError("BAD_REQUEST", exploded.failureReason)
   const rows = reconcileOverrideSources(
     exploded.rows,
-    overrideRows.map((r) => ({ lineItemId: r.lineItemId, component: r.component === "fee" ? "fee" : "media", months: r.months })),
+    overrideRows.map((r) => ({ lineItemId: r.lineItemId, component: r.component, months: r.months })),
   )
   await db
     .delete(schema.scheduleMonths)

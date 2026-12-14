@@ -5,6 +5,7 @@
  * `prorateAcrossMonths(burst.feeAmount)` allocation that
  * `computeBillingAndDeliveryMonths` rolls into month `feeTotal`.
  * Manual fee overrides use the line's `feeBillingMonths` (billing basis only).
+ * Manual ad serving overrides use `adServingBillingMonths` (billing basis only).
  */
 
 import { computeAdServingCost } from "@/lib/billing/computeAdServingCost"
@@ -47,6 +48,8 @@ export type ScheduleLineDetailSource = {
   deliveryMonths: MonthAmount[]
   /** Populated when feeOverride is manual; schedule monthYear keys. */
   feeBillingMonths: MonthAmount[]
+  /** Populated when adServingOverride is manual (Prebill); schedule monthYear keys. */
+  adServingBillingMonths?: MonthAmount[]
   bursts: BillingBurst[]
   billingOverride?: BillingOverride
   feeOverride?: FeeOverride
@@ -99,7 +102,8 @@ function autoFeeMonthlyAmounts(
   return out
 }
 
-function adServingMonthlyAmountsForLine(
+/** Auto (burst-timed) ad serving per month for one line; undefined when the channel has none. */
+export function adServingMonthlyAmountsForLine(
   line: ScheduleLineDetailSource,
   monthKeys: string[],
   opts: AttachScheduleLineDetailOpts
@@ -169,11 +173,15 @@ function buildBillingLineItem(
     Object.values(feeMonthlyAmounts).reduce((s, v) => s + v, 0)
   )
 
-  const adServingMonthlyAmounts = adServingMonthlyAmountsForLine(
-    line,
-    monthKeys,
-    opts
-  )
+  const autoAdServing = adServingMonthlyAmountsForLine(line, monthKeys, opts)
+  // Prebill moves ad serving with the media (billing basis only).
+  const adServingMonthlyAmounts =
+    autoAdServing &&
+    basis === "billing" &&
+    line.adServingBillingMonths &&
+    line.adServingBillingMonths.length > 0
+      ? monthAmountsToRecord(line.adServingBillingMonths, monthKeys)
+      : autoAdServing
   const totalAdServingAmount = adServingMonthlyAmounts
     ? roundMoney2(
         Object.values(adServingMonthlyAmounts).reduce((s, v) => s + v, 0)

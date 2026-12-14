@@ -165,7 +165,8 @@ function mediaMonthsForLine(
   lineItemId: string
 ): { month: string; amount: number }[] {
   const row = rows.find((r) => {
-    const c = String(r.component ?? "media").trim().toLowerCase() === "fee" ? "fee" : "media"
+    const raw = String(r.component ?? "media").trim().toLowerCase()
+    const c = raw === "fee" || raw === "adserving" ? raw : "media"
     if (c !== "media") return false
     return billingOverrideLineIdsMatch(rowLineId(r), lineItemId)
   })

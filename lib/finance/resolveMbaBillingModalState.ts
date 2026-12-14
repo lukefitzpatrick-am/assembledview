@@ -131,7 +131,8 @@ function upsertOverrideRow(
 ): BillingOverrideRow[] {
   const canon = toBillingOverrideLineItemId(lineItemId)
   const next = rows.filter((r) => {
-    const c = String(r.component ?? "media").trim().toLowerCase() === "fee" ? "fee" : "media"
+    const raw = String(r.component ?? "media").trim().toLowerCase()
+    const c = raw === "fee" || raw === "adserving" ? raw : "media"
     if (c !== component) return true
     return toBillingOverrideLineItemId(String(r.line_item_id ?? r.lineItemId ?? "")) !== canon
   })

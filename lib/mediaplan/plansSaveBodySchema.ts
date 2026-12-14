@@ -28,6 +28,14 @@ const feeOverrideSchema = z.object({
   component: z.literal("fee").optional(),
 })
 
+const adServingOverrideSchema = z.object({
+  mode: z.literal("manual"),
+  reason: z.enum(["prepayment", "client_terms", "manual"]).optional(),
+  months: z.array(monthAmountSchema),
+  dateBasis: z.string(),
+  component: z.literal("adserving").optional(),
+})
+
 const lineItemSchema = z.object({
   lineItemId: z.string().min(1),
   channel: z.enum(LINE_CHANNELS as unknown as [string, ...string[]]),
@@ -69,6 +77,7 @@ const lineItemSchema = z.object({
   label: z.string().optional(),
   billingOverride: overrideSchema.optional(),
   feeOverride: feeOverrideSchema.optional(),
+  adServingOverride: adServingOverrideSchema.optional(),
 })
 
 const ensureMasterSchema = z.object({

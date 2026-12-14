@@ -352,6 +352,7 @@ export function recomputeAndValidateBillingScheduleOnSave(args: {
     ...l,
     billingOverride: undefined,
     feeOverride: undefined,
+    adServingOverride: undefined,
   }))
   const autoFinancials = computeCampaignFinancials(
     autoLineItems,

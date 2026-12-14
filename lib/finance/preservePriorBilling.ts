@@ -36,8 +36,9 @@ function rowLineId(row: BillingOverrideRow): string {
   return toBillingOverrideLineItemId(String(row.line_item_id ?? row.lineItemId ?? "").trim())
 }
 
-function rowComponent(row: BillingOverrideRow): "media" | "fee" {
-  return String(row.component ?? "media").trim().toLowerCase() === "fee" ? "fee" : "media"
+function rowComponent(row: BillingOverrideRow): "media" | "fee" | "adserving" {
+  const c = String(row.component ?? "media").trim().toLowerCase()
+  return c === "fee" ? "fee" : c === "adserving" ? "adserving" : "media"
 }
 
 function rowDateBasis(row: BillingOverrideRow): string {
@@ -63,6 +64,9 @@ export async function findStaleDateBasisOverrides(args: {
   for (const row of args.overrideRows) {
     const lineItemId = rowLineId(row)
     if (!lineItemId) continue
+    // Ad serving rows follow their line's media row, which is flagged on its own.
+    const component = rowComponent(row)
+    if (component === "adserving") continue
     const stored = rowDateBasis(row)
     if (!stored) continue
 
@@ -76,7 +80,7 @@ export async function findStaleDateBasisOverrides(args: {
 
     out.push({
       lineItemId,
-      component: rowComponent(row),
+      component,
       reason: String(row.reason ?? "").trim() || undefined,
       storedDateBasis: stored,
       currentDateBasis: current,

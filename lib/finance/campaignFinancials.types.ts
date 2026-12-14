@@ -70,6 +70,19 @@ export type FeeOverride = {
   component?: "fee"
 }
 
+/**
+ * Per-line ad serving timing override (Q340-352): Prebill moves a line's ad
+ * serving with its media. Stored in `billing_overrides` as component `'adserving'`.
+ * The amount is the line's computed ad serving; only its months move.
+ */
+export type AdServingOverride = {
+  mode: "manual"
+  reason?: BillingOverrideReason
+  months: MonthAmount[]
+  dateBasis: string
+  component?: "adserving"
+}
+
 export type LineItemApproval = "approved" | "excluded"
 
 export type LineItemInput = {
@@ -94,6 +107,8 @@ export type LineItemInput = {
   billingOverride?: BillingOverride
   /** Fee billing timing/amount override (does not affect media). */
   feeOverride?: FeeOverride
+  /** Ad serving billing months override (Prebill moves it with the media). */
+  adServingOverride?: AdServingOverride
   /**
    * Human display name (MBA scope title). Display/validation copy only —
    * excluded from {@link computeBillingInputsHash}.

@@ -5,6 +5,7 @@
 import { scheduleHeadersForSaveLine } from "@/lib/billing/scheduleHeaders"
 import type {
   BillingOverride,
+  AdServingOverride,
   FeeOverride,
   LineItemInput,
 } from "@/lib/finance/campaignFinancials.types"
@@ -24,6 +25,7 @@ export type SaveBodyLine = {
   approval?: "approved" | "excluded"
   billingOverride?: BillingOverride
   feeOverride?: FeeOverride
+  adServingOverride?: AdServingOverride
   label?: string
   publisher?: string | null
   platform?: string | null
@@ -49,6 +51,7 @@ export function saveBodyToLineItemInputs(lines: SaveBodyLine[]): LineItemInput[]
       approval: l.approval ?? "approved",
       billingOverride: l.billingOverride,
       feeOverride: l.feeOverride,
+      adServingOverride: l.adServingOverride,
       label: l.label,
       scheduleHeader1: headers.header1,
       scheduleHeader2: headers.header2,
@@ -79,6 +82,16 @@ export function overrideRowsFromSaveLines(lines: SaveBodyLine[]): BillingOverrid
         reason: l.feeOverride.reason,
         months: l.feeOverride.months,
         dateBasis: l.feeOverride.dateBasis,
+      })
+    }
+    if (l.adServingOverride?.months?.length) {
+      rows.push({
+        lineItemId: id,
+        component: "adserving",
+        mode: l.adServingOverride.mode,
+        reason: l.adServingOverride.reason,
+        months: l.adServingOverride.months,
+        dateBasis: l.adServingOverride.dateBasis,
       })
     }
   }

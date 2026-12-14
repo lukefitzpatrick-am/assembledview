@@ -24,7 +24,9 @@ import {
 import { formatAUD, parseMoneyInput, roundMoney2 } from "@/lib/format/money"
 import { fromCents, parseMoney, sumCents, toCents } from "@/lib/money"
 import {
+  adServingMonthlyAmountsForLine,
   attachScheduleLineDetail,
+  type AttachScheduleLineDetailOpts,
   type ScheduleLineDetailSource,
 } from "@/lib/finance/attachScheduleLineDetail"
 import { addGst } from "@/lib/finance/gst"
@@ -168,6 +170,8 @@ type ResolvedLine = {
   billingMonths: MonthAmount[]
   /** Billing fee months after fee override (schedule monthYear keys); empty when auto. */
   feeBillingMonths: MonthAmount[]
+  /** Billing ad serving months after a Prebill move (schedule monthYear keys); empty when auto. */
+  adServingBillingMonths: MonthAmount[]
   bursts: BillingBurst[]
   billingOverride?: BillingOverride
   feeOverride?: FeeOverride
@@ -301,6 +305,26 @@ function adjustBillingMonthFee(month: BillingMonth, delta: number): BillingMonth
     feeTotal: reformatMoney(feeTotal),
     totalAmount: reformatMoney(mediaTotal + feeTotal + adServing + production),
   }
+}
+
+function adjustBillingMonthAdServing(month: BillingMonth, delta: number): BillingMonth {
+  if (Math.abs(delta) < 1e-9) return month
+  const mediaTotal = parseMonthMoney(month.mediaTotal)
+  const feeTotal = parseMonthMoney(month.feeTotal)
+  const adServing = parseMonthMoney(month.adservingTechFees) + delta
+  const production = parseMonthMoney(month.production)
+  return {
+    ...month,
+    adservingTechFees: reformatMoney(adServing),
+    totalAmount: reformatMoney(mediaTotal + feeTotal + adServing + production),
+  }
+}
+
+/** Override months outside the campaign span are appended; put every month back in date order. */
+function sortBillingMonths(months: BillingMonth[]): BillingMonth[] {
+  return [...months].sort((a, b) =>
+    scheduleMonthYearToIso(a.monthYear).localeCompare(scheduleMonthYearToIso(b.monthYear))
+  )
 }
 
 function emptyBillingMonth(monthYear: string): BillingMonth {
@@ -620,6 +644,14 @@ function buildResolvedLine(
     nett = roundMoney2(nett + (overrideFeeSum - calculatedFee))
   }
 
+  const adServingBillingMonths: MonthAmount[] =
+    line.adServingOverride?.mode === "manual"
+      ? (line.adServingOverride.months ?? []).map((m) => ({
+          month: isoMonthToScheduleMonthYear(m.month),
+          amount: roundMoney2(m.amount),
+        }))
+      : []
+
   return {
     input: line,
     feePct,
@@ -635,6 +667,7 @@ function buildResolvedLine(
     deliveryMonths: moneyMapToMonthAmounts(deliveryShares),
     billingMonths,
     feeBillingMonths,
+    adServingBillingMonths,
     bursts: billingBursts,
     billingOverride: line.billingOverride,
     feeOverride: line.feeOverride,
@@ -748,6 +781,77 @@ function applyManualFeeOverrides(
         idx = next.length - 1
       }
       next[idx] = adjustBillingMonthFee(next[idx]!, roundMoney2(amount))
+    }
+  }
+
+  return next
+}
+
+/**
+ * Prebill moves only the timing of a line's ad serving; the amount stays the
+ * line's computed ad serving. Stored months are rescaled to today's total so a
+ * later deliverables change can never bill a stale ad serving amount.
+ */
+function rebaseAdServingOverrides(
+  lines: ResolvedLine[],
+  monthKeys: string[],
+  opts: AttachScheduleLineDetailOpts
+): ResolvedLine[] {
+  return lines.map((line) => {
+    if (!line.adServingBillingMonths.length) return line
+    const auto = adServingMonthlyAmountsForLine(toScheduleLineDetailSource(line), monthKeys, opts)
+    if (!auto) return { ...line, adServingBillingMonths: [] }
+    const autoCents = sumCents(Object.values(auto).map(toCents))
+    const storedCents = sumCents(line.adServingBillingMonths.map((m) => toCents(m.amount)))
+    if (autoCents === storedCents) return line
+    if (storedCents === 0) return { ...line, adServingBillingMonths: [] }
+    let allocated = 0
+    const months = line.adServingBillingMonths.map((m, i, arr) => {
+      const cents =
+        i === arr.length - 1
+          ? autoCents - allocated
+          : Math.round((toCents(m.amount) * autoCents) / storedCents)
+      allocated += cents
+      return { month: m.month, amount: fromCents(cents) }
+    })
+    return { ...line, adServingBillingMonths: months }
+  })
+}
+
+/**
+ * Replace a line's burst-timed billing ad serving with its Prebill months
+ * (component `adserving` in billing_overrides). Only the timing moves.
+ */
+function applyManualAdServingOverrides(
+  billingSchedule: BillingMonth[],
+  lines: ResolvedLine[],
+  opts: AttachScheduleLineDetailOpts
+): BillingMonth[] {
+  let next = billingSchedule.map((m) => ({ ...m, mediaCosts: { ...m.mediaCosts } }))
+
+  for (const line of lines) {
+    if (line.excluded) continue
+    if (!line.adServingBillingMonths.length) continue
+    const auto = adServingMonthlyAmountsForLine(
+      toScheduleLineDetailSource(line),
+      next.map((m) => m.monthYear),
+      opts
+    )
+    if (!auto) continue
+
+    for (const [month, amount] of Object.entries(auto)) {
+      const idx = next.findIndex((m) => m.monthYear === month)
+      if (idx < 0) continue
+      next[idx] = adjustBillingMonthAdServing(next[idx]!, -amount)
+    }
+
+    for (const { month, amount } of line.adServingBillingMonths) {
+      let idx = next.findIndex((m) => m.monthYear === month)
+      if (idx < 0) {
+        next = [...next, emptyBillingMonth(month)]
+        idx = next.length - 1
+      }
+      next[idx] = adjustBillingMonthAdServing(next[idx]!, amount)
     }
   }
 
@@ -881,6 +985,7 @@ function toScheduleLineDetailSource(line: ResolvedLine): ScheduleLineDetailSourc
     billingMonths: line.billingMonths,
     deliveryMonths: line.deliveryMonths,
     feeBillingMonths: line.feeBillingMonths,
+    adServingBillingMonths: line.adServingBillingMonths,
     bursts: line.bursts,
     billingOverride: line.billingOverride,
     feeOverride: line.feeOverride,
@@ -926,15 +1031,20 @@ export function computeCampaignFinancials(
     }
   }
 
-  const resolved = lineItems.map((line) =>
-    buildResolvedLine(line, client.feeLoading, campaignStart, campaignEnd, monthKeys, opts?.oneNetMedia)
+  const getRateForMediaType = opts?.getRateForMediaType ?? (() => 0)
+  const adservaudio = opts?.adservaudio ?? 0
+
+  const resolved = rebaseAdServingOverrides(
+    lineItems.map((line) =>
+      buildResolvedLine(line, client.feeLoading, campaignStart, campaignEnd, monthKeys, opts?.oneNetMedia)
+    ),
+    monthKeys,
+    { getRateForMediaType, adservaudio }
   )
 
   const allLinesForDelivery = resolved
   const approvedForBilling = resolved.filter((l) => !l.excluded)
 
-  const getRateForMediaType = opts?.getRateForMediaType ?? (() => 0)
-  const adservaudio = opts?.adservaudio ?? 0
   const isManualBilling = opts?.isManualBilling ?? false
 
   const { deliveryMonths: deliverySchedule } = computeBillingAndDeliveryMonths({
@@ -956,16 +1066,22 @@ export function computeCampaignFinancials(
       isManualBilling,
     })
 
-  const billingScheduleHeaders = applyManualFeeOverrides(
-    applyManualBillingOverrides(autoBillingSchedule, approvedForBilling),
-    approvedForBilling
-  )
-
-  const lineDetailSources = resolved.map(toScheduleLineDetailSource)
   const lineDetailOpts = {
     getRateForMediaType,
     adservaudio,
   }
+  const billingScheduleHeaders = sortBillingMonths(
+    applyManualAdServingOverrides(
+      applyManualFeeOverrides(
+        applyManualBillingOverrides(autoBillingSchedule, approvedForBilling),
+        approvedForBilling
+      ),
+      approvedForBilling,
+      lineDetailOpts
+    )
+  )
+
+  const lineDetailSources = resolved.map(toScheduleLineDetailSource)
   // Plan-C S1-P1b: populate month.lineItems (media + fee monthly maps) so
   // server-generated blobs are byte-compatible with the editor shape and
   // explode into real line_item_id schedule_months rows.
