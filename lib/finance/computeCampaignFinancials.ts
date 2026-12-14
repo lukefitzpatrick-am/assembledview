@@ -825,19 +825,15 @@ function rebaseAdServingOverrides(
 function applyManualAdServingOverrides(
   billingSchedule: BillingMonth[],
   lines: ResolvedLine[],
-  opts: AttachScheduleLineDetailOpts
+  /** The line's own share of the header ad serving, from the same schedule compute as the header. */
+  lineHeaderAdServing: (line: ResolvedLine) => Record<string, number>
 ): BillingMonth[] {
   let next = billingSchedule.map((m) => ({ ...m, mediaCosts: { ...m.mediaCosts } }))
 
   for (const line of lines) {
     if (line.excluded) continue
     if (!line.adServingBillingMonths.length) continue
-    const auto = adServingMonthlyAmountsForLine(
-      toScheduleLineDetailSource(line),
-      next.map((m) => m.monthYear),
-      opts
-    )
-    if (!auto) continue
+    const auto = lineHeaderAdServing(line)
 
     for (const [month, amount] of Object.entries(auto)) {
       const idx = next.findIndex((m) => m.monthYear === month)
@@ -1077,7 +1073,17 @@ export function computeCampaignFinancials(
         approvedForBilling
       ),
       approvedForBilling,
-      lineDetailOpts
+      (line) =>
+        Object.fromEntries(
+          computeBillingAndDeliveryMonths({
+            campaignStart,
+            campaignEnd,
+            burstsByMediaType: groupBurstsByMediaType([line]),
+            getRateForMediaType,
+            adservaudio,
+            isManualBilling,
+          }).billingMonths.map((m) => [m.monthYear, parseMonthMoney(m.adservingTechFees)])
+        )
     )
   )
 

@@ -241,7 +241,7 @@ export type SavePlanVersionInput = {
 /** Override rows dropped on publish/new_version because the line no longer exists. */
 export type DroppedBillingOverride = {
   lineItemId: string
-  component: "media" | "fee"
+  component: "media" | "fee" | "adserving"
   reason?: string | null
 }
 
@@ -625,8 +625,8 @@ async function carryBillingOverridesToNewVersion(
   const dropped: DroppedBillingOverride[] = []
   for (const row of baseRows) {
     const lineItemId = String(row.lineItemId ?? "").trim()
-    const component: "media" | "fee" =
-      row.component === "fee" ? "fee" : "media"
+    const component: "media" | "fee" | "adserving" =
+      row.component === "fee" || row.component === "adserving" ? row.component : "media"
     // MB-11: membership is canonical (bare ↔ billing-{media}::bare).
     if (!lineItemId || !canonicalBillingLineIdSetHas(args.livingLineItemIds, lineItemId)) {
       dropped.push({
@@ -644,7 +644,8 @@ async function carryBillingOverridesToNewVersion(
       toCopy.map((r) => ({
         versionId: args.newVersionId,
         lineItemId: String(r.lineItemId).trim(),
-        component: r.component === "fee" ? ("fee" as const) : ("media" as const),
+        // Raw component: a Prebill adserving row must not become a second media row.
+        component: r.component === "fee" || r.component === "adserving" ? r.component : ("media" as const),
         mode: r.mode ?? "manual",
         reason: r.reason,
         months: r.months,

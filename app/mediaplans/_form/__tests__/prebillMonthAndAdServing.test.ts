@@ -3,7 +3,7 @@ import test from "node:test"
 
 import type { BillingMonth } from "@/lib/billing/types"
 import { resetLineToAutoTemplate } from "@/lib/billing/manualBillingTransitions"
-import type { LineOverrideMeta } from "@/lib/finance/manualBillingOverridesUi"
+import { applyBillingOverrideRowsToMonths, type LineOverrideMeta } from "@/lib/finance/manualBillingOverridesUi"
 import { layerDraftMonthsOntoOverrideRows } from "@/lib/finance/resolveMbaBillingModalState"
 import {
   applyPrebillMeta,
@@ -113,4 +113,17 @@ test("reset to auto brings ad serving and its headers back, including a month be
   assert.equal(money(reset[1]!.adservingTechFees), 30)
   assert.equal(money(reset[2]!.adservingTechFees), 30)
   assert.equal(lineIn(reset[1]!).adServingBillingMode, "auto")
+})
+
+test("a reloaded plan keeps its saved adserving row on the next Apply", () => {
+  const saved = [
+    { line_item_id: "D1", component: "media", mode: "manual", reason: "prepayment", months: [{ month: "2026-08", amount: 2_000 }], date_basis: "x" },
+    { line_item_id: "D1", component: "adserving", mode: "manual", reason: "prepayment", months: [{ month: "2026-08", amount: 60 }], date_basis: "x" },
+  ]
+  const { months, metaByLine } = applyBillingOverrideRowsToMonths(twoMonths(), saved)
+  assert.equal(lineIn(months[1]!).adServingBillingMode, "manual")
+  const rows = layerDraftMonthsOntoOverrideRows([], months, metaByLine)
+  const ad = rows.find((r) => r.component === "adserving")
+  assert.ok(ad)
+  assert.equal(ad!.reason, "prepayment")
 })

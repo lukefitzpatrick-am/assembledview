@@ -36,6 +36,11 @@ function rowLineId(row: BillingOverrideRow): string {
   return String(row.line_item_id ?? row.lineItemId ?? "").trim()
 }
 
+function asOverrideReasonForMeta(raw: unknown): BillingOverrideReason | undefined {
+  const r = String(raw ?? "").trim()
+  return r === "prepayment" || r === "client_terms" || r === "manual" ? r : undefined
+}
+
 function rowComponent(row: BillingOverrideRow): "media" | "fee" | "adserving" {
   const c = String(row.component ?? "media").trim().toLowerCase()
   return c === "fee" ? "fee" : c === "adserving" ? "adserving" : "media"
@@ -336,9 +341,22 @@ export function applyBillingOverrideRowsToMonths(
     const id = rowLineId(row)
     if (!id) continue
     const component = rowComponent(row)
-    // Prebill ad serving months are already in the computed schedule's line detail.
-    if (component === "adserving") continue
     const mediaKey = mediaKeyForOverrideLine(scheduleLines, id)
+
+    if (component === "adserving") {
+      // Prebill ad serving months are already in the computed schedule's line
+      // detail; mark the line so the next Apply keeps its adserving row.
+      const list = metaByLine.get(id) ?? []
+      list.push({
+        mode: "manual",
+        reason: asOverrideReasonForMeta(row.reason),
+        dateBasis: String(row.date_basis ?? row.dateBasis ?? ""),
+        component: "adserving",
+      })
+      metaByLine.set(id, list)
+      if (mediaKey) eachLineCopy(next, mediaKey, id, (li) => { li.adServingBillingMode = "manual" })
+      continue
+    }
 
     if (component === "fee") {
       const fee = feeOverrideFromRow(row)
