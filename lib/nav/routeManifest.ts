@@ -151,7 +151,8 @@ export type AdminSidebarGroup = {
 export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
   { id: "top", label: null, paths: ["/dashboard", "/knowledge"] },
   // Luke 14 Dec 2026 (Q360): new business sits above Plan, where a campaign starts.
-  { id: "newBusiness", label: "New business", paths: ["/new-business", "/new-business/opportunities"] },
+  // Q383 (Luke 14 Dec 2026): one page holds the totals, the board and what needs you.
+  { id: "newBusiness", label: "New business", paths: ["/new-business"] },
   {
     id: "plan",
     label: "Plan",
@@ -474,23 +475,23 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   },
   {
     path: "/new-business",
-    label: "New business home",
+    label: "New business",
     title: "New business",
     icon: "Briefcase",
     inPalette: true,
     inSidebar: true,
-    sidebarExact: true,
     roles: ["admin"],
     searchTerms: "new business pipeline pitch prospect rfp lead won lost",
     group: "core",
   },
   {
+    // Q383: merged into /new-business; the old address sends you there.
     path: "/new-business/opportunities",
     label: "Opportunities",
     title: "Opportunities",
     icon: "Target",
-    inPalette: true,
-    inSidebar: true,
+    inPalette: false,
+    inSidebar: false,
     roles: ["admin"],
     searchTerms: "new business opportunities pitch prospect rfp lead board",
     group: "core",

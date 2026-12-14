@@ -40,7 +40,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
 
   return (
     <PageShell>
-      <p className="mb-2 text-sm"><Link href="/new-business/opportunities" className="hover:underline">Opportunities</Link></p>
+      <p className="mb-2 text-sm"><Link href="/new-business" className="hover:underline">New business</Link></p>
       <PageHeader title={o.name} lede={`${o.clientName ? `${o.clientName}, ` : ""}${money(o.valueCents)} total billing (ex GST). Owner ${o.ownerEmail}.`} />
       {sp.note ? <p role="status" className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">{sp.note}</p> : null}
       {sp.lost ? <p role="status" className="mb-4 rounded-md border p-3 text-sm">To mark it Lost, pick Lost as the stage below and say why.</p> : null}
@@ -53,27 +53,29 @@ export default async function OpportunityPage({ params, searchParams }: { params
         ))}
       </ol>
 
+      {/* Q388: Teams first, its links are what people open most. */}
+      <Card className="mb-6">
+        <CardHeader><CardTitle>Teams</CardTitle></CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p>{TEAMS_TEXT[o.teamsStatus] ?? o.teamsStatus}{o.nda ? " Private channel (NDA): AV makes no folders in it." : ""}</p>
+          {o.teamsError ? <p className="text-destructive">{o.teamsError}</p> : null}
+          {o.channelWebUrl ? <p><a className="underline" href={o.channelWebUrl} target="_blank" rel="noreferrer">Open the channel</a></p> : null}
+          {o.folderWebUrl ? <p><a className="underline" href={o.folderWebUrl} target="_blank" rel="noreferrer">Open the folders</a></p> : null}
+          {o.teamsStatus === "none" || o.teamsStatus === "pending" || o.teamsStatus === "failed" ? (
+            <div className="flex flex-wrap gap-2">
+              <RetryButton id={o.id} what="teams" label={o.teamsStatus === "none" ? "Make the channel" : "Retry"} />
+              {o.teamsStatus !== "pending" ? <RetryButton id={o.id} what="link" label="Link the existing channel" /> : null}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>Details</CardTitle></CardHeader>
           <CardContent><EditOpportunity o={o} clients={clients} me={gate.me} /></CardContent>
         </Card>
         <div className="space-y-6">
-          <Card>
-            <CardHeader><CardTitle>Teams</CardTitle></CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <p>{TEAMS_TEXT[o.teamsStatus] ?? o.teamsStatus}{o.nda ? " Private channel (NDA): AV makes no folders in it." : ""}</p>
-              {o.teamsError ? <p className="text-destructive">{o.teamsError}</p> : null}
-              {o.channelWebUrl ? <p><a className="underline" href={o.channelWebUrl} target="_blank" rel="noreferrer">Open the channel</a></p> : null}
-              {o.folderWebUrl ? <p><a className="underline" href={o.folderWebUrl} target="_blank" rel="noreferrer">Open the folders</a></p> : null}
-              {o.teamsStatus === "none" || o.teamsStatus === "pending" || o.teamsStatus === "failed" ? (
-                <div className="flex flex-wrap gap-2">
-                  <RetryButton id={o.id} what="teams" label={o.teamsStatus === "none" ? "Make the channel" : "Retry"} />
-                  {o.teamsStatus !== "pending" ? <RetryButton id={o.id} what="link" label="Link the existing channel" /> : null}
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
           {codexOn ? (
             <Card>
               <CardHeader><CardTitle>Codex</CardTitle></CardHeader>

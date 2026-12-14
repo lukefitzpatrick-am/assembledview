@@ -132,7 +132,7 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
     ADMIN_SIDEBAR_GROUPS.map((g) => ({ id: g.id, label: g.label, paths: [...g.paths] })),
     [
       { id: "top", label: null, paths: ["/dashboard", "/knowledge"] },
-      { id: "newBusiness", label: "New business", paths: ["/new-business", "/new-business/opportunities"] },
+      { id: "newBusiness", label: "New business", paths: ["/new-business"] },
       {
         id: "plan",
         label: "Plan",

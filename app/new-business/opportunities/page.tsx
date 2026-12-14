@@ -1,24 +1,11 @@
-import { getDb } from "@/db"
-import { PageHeader } from "@/components/layout/PageHeader"
-import { PageShell } from "@/components/layout/PageShell"
-import { listClientOptions, listOpportunities } from "@/lib/newBusiness/store.server"
-import { pageMetadata } from "@/lib/nav/routeManifest"
+import { redirect } from "next/navigation"
 
-import { newBusinessPageGate } from "../_components/gate"
-import { NewOpportunityButton, OpportunitiesView } from "../_components/opportunity-ui"
+import { pageMetadata } from "@/lib/nav/routeManifest"
 
 export const metadata = pageMetadata("/new-business/opportunities")
 export const dynamic = "force-dynamic"
 
-export default async function OpportunitiesPage() {
-  const gate = await newBusinessPageGate("/new-business/opportunities")
-  if ("page" in gate) return gate.page
-  const db = getDb()
-  const [rows, clients] = await Promise.all([listOpportunities(db), listClientOptions(db)])
-  return (
-    <PageShell>
-      <PageHeader title="Opportunities" lede="Lead, RFP and Pitch, then Won or Lost. Move a card with its stage list." actions={<NewOpportunityButton clients={clients} me={gate.me} />} />
-      <OpportunitiesView rows={rows} me={gate.me} />
-    </PageShell>
-  )
+/** Q383 (Luke 14 Dec 2026): Opportunities is part of the one New business page now. */
+export default function OpportunitiesPage() {
+  redirect("/new-business")
 }

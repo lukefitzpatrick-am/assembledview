@@ -17,6 +17,7 @@ import { EmptyState } from "@/components/ui/states"
 import { StatusPill } from "@/components/ui/status-pill"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { TONE_DOT, type Tone } from "@/lib/design/status"
 import {
   OPEN_STAGES,
   SOURCE_LABEL,
@@ -26,6 +27,7 @@ import {
   centsToDollarsText,
   isOpen,
   money,
+  prospectChannelName,
   STAGE_TONE,
   type OpportunityView,
   type Stage,
@@ -42,7 +44,10 @@ async function send(url: string, method: string, body: unknown): Promise<{ ok: b
 }
 
 /** Create and edit form. NDA is chosen once, at create: it decides the kind of channel. */
-export function OpportunityForm({ initial, clients, me, onDone }: { initial?: OpportunityView; clients: ClientOption[]; me: string; onDone: (id: number, note: string | null) => void }) {
+const sameName = (a: string, b: string) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase()
+
+/** channels: names of New Business channels not yet in AV (create only, Q385). */
+export function OpportunityForm({ initial, clients, me, channels = [], onDone }: { initial?: OpportunityView; clients: ClientOption[]; me: string; channels?: string[]; onDone: (id: number, note: string | null) => void }) {
   const [f, setF] = useState({
     name: initial?.name ?? "",
     clientId: initial?.clientId ? String(initial.clientId) : NONE,
@@ -58,6 +63,7 @@ export function OpportunityForm({ initial, clients, me, onDone }: { initial?: Op
   })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const existingChannel = initial ? undefined : channels.find((c) => sameName(c, prospectChannelName(f.name) || f.name))
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }))
 
   async function save(e: React.FormEvent) {
@@ -75,7 +81,7 @@ export function OpportunityForm({ initial, clients, me, onDone }: { initial?: Op
       nextStepDue: f.nextStepDue,
       notes: f.notes,
       lostReason: f.stage === "lost" ? f.lostReason : initial?.lostReason ?? "",
-      ...(initial ? {} : { nda: f.nda }),
+      ...(initial ? {} : existingChannel ? { linkExisting: true } : { nda: f.nda }),
     }
     const r = initial ? await send(`/api/new-business/opportunities/${initial.id}`, "PATCH", body) : await send("/api/new-business/opportunities", "POST", body)
     setBusy(false)
@@ -90,6 +96,11 @@ export function OpportunityForm({ initial, clients, me, onDone }: { initial?: Op
       <Field label="Name" required className="sm:col-span-2" description="The prospect or pitch. It names the Teams channel.">
         <Input value={f.name} maxLength={120} onChange={(e) => set("name", e.target.value)} />
       </Field>
+      {existingChannel ? (
+        <p role="status" className="rounded-md border p-3 text-sm sm:col-span-2">
+          &ldquo;{existingChannel}&rdquo; is already a channel in the New Business Team. Saving links that channel. Nothing new is made in Teams.
+        </p>
+      ) : null}
       <Field label="Existing client" description="Only when this is new work for a client we have.">
         {(p) => (
           <Select value={f.clientId} onValueChange={(v) => set("clientId", v)}>
@@ -142,7 +153,7 @@ export function OpportunityForm({ initial, clients, me, onDone }: { initial?: Op
       <Field label="Notes" className="sm:col-span-2">
         <Textarea rows={4} value={f.notes} maxLength={4000} onChange={(e) => set("notes", e.target.value)} />
       </Field>
-      {initial ? null : (
+      {initial || existingChannel ? null : (
         <label className="flex items-start gap-2 text-sm sm:col-span-2">
           <Checkbox checked={f.nda} onCheckedChange={(v) => set("nda", v === true)} />
           <span>Under NDA. The Teams channel is private to the owner and you, and AV makes no folders in it.</span>
@@ -156,7 +167,7 @@ export function OpportunityForm({ initial, clients, me, onDone }: { initial?: Op
   )
 }
 
-export function NewOpportunityButton({ clients, me }: { clients: ClientOption[]; me: string }) {
+export function NewOpportunityButton({ clients, me, channels }: { clients: ClientOption[]; me: string; channels?: string[] }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   return (
@@ -167,11 +178,12 @@ export function NewOpportunityButton({ clients, me }: { clients: ClientOption[];
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>New opportunity</DialogTitle>
-          <DialogDescription>Saving also makes its channel and pitch folders in the New Business Team.</DialogDescription>
+          <DialogDescription>Saving also makes its channel and pitch folders in the New Business Team, or links the channel if it is already there.</DialogDescription>
         </DialogHeader>
         <OpportunityForm
           clients={clients}
           me={me}
+          channels={channels}
           onDone={(id, note) => {
             setOpen(false)
             router.push(`/new-business/opportunities/${id}${note ? `?note=${encodeURIComponent(note)}` : ""}`)
@@ -203,6 +215,33 @@ function StageSelect({ o }: { o: OpportunityView }) {
       </Select>
       {error ? <p role="alert" className="mt-1 text-xs text-destructive">{error}</p> : null}
     </div>
+  )
+}
+
+const TEAMS_MARK: Record<string, { label: string; tone: Tone }> = {
+  ready: { label: "Channel and folders", tone: "outcome" },
+  linked: { label: "Channel linked", tone: "outcome" },
+  pending: { label: "Channel being set up", tone: "action" },
+  failed: { label: "Channel set-up failed", tone: "critical" },
+  none: { label: "No channel yet", tone: "attention" },
+}
+
+/** Q384: where the pitch's Teams channel stands. Opens the channel when there is one. */
+export function TeamsMark({ o }: { o: OpportunityView }) {
+  const m = TEAMS_MARK[o.teamsStatus] ?? TEAMS_MARK.none
+  const body = (
+    <>
+      <span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full ${TONE_DOT[m.tone]}`} />
+      {m.label}
+    </>
+  )
+  return o.channelWebUrl ? (
+    <a href={o.channelWebUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs hover:underline">
+      {body}
+      <span className="sr-only">(opens Teams)</span>
+    </a>
+  ) : (
+    <span className="inline-flex items-center gap-1.5 text-xs">{body}</span>
   )
 }
 
@@ -272,6 +311,7 @@ export function OpportunitiesView({ rows, me }: { rows: OpportunityView[]; me: s
                       <Link href={`/new-business/opportunities/${o.id}`} className="font-medium hover:underline">{o.name}</Link>
                       <p className="text-xs text-muted-foreground">{money(o.valueCents)} · {o.ownerEmail}</p>
                       {o.nextStep ? <p className="text-xs">Next: {o.nextStep}{o.nextStepDue ? ` (${o.nextStepDue})` : ""}</p> : null}
+                      <TeamsMark o={o} />
                       <StageSelect o={o} />
                     </CardContent>
                   </Card>
@@ -289,6 +329,7 @@ export function OpportunitiesView({ rows, me }: { rows: OpportunityView[]; me: s
               <TableHead className="text-right">Total billing</TableHead>
               <TableHead>Owner</TableHead>
               <TableHead>Next step</TableHead>
+              <TableHead>Teams</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -299,6 +340,7 @@ export function OpportunitiesView({ rows, me }: { rows: OpportunityView[]; me: s
                 <TableCell className="text-right tabular-nums">{money(o.valueCents)}</TableCell>
                 <TableCell>{o.ownerEmail}</TableCell>
                 <TableCell>{o.nextStep ?? ""}{o.nextStepDue ? <span className="block text-xs text-muted-foreground">{o.nextStepDue}</span> : null}</TableCell>
+                <TableCell><TeamsMark o={o} /></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -319,7 +361,7 @@ export function LinkChannelButton({ channelId, name }: { channelId: string; name
         size="sm"
         variant="outline"
         disabled={busy}
-        aria-label={`Create opportunity from ${name}`}
+        aria-label={`Link ${name} as an opportunity`}
         onClick={async () => {
           setBusy(true)
           const r = await send("/api/new-business/channels", "POST", { channelId })
@@ -328,7 +370,7 @@ export function LinkChannelButton({ channelId, name }: { channelId: string; name
           router.push(`/new-business/opportunities/${r.data.id}`)
         }}
       >
-        Create opportunity
+        Link
       </Button>
       {error ? <span role="alert" className="text-xs text-destructive">{error}</span> : null}
     </span>
