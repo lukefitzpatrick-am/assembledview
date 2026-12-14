@@ -135,7 +135,7 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
       {
         id: "plan",
         label: "Plan",
-        paths: ["/tools/behavioural-planner", "/mediaplans", "/admin/schedule-ingest", "/scopes-of-work"],
+        paths: ["/tools/behavioural-planner", "/mediaplans", "/scopes-of-work"],
       },
       { id: "deliver", label: "Deliver", paths: ["/pacing", "/creative", "/admin/web-reports"] },
       {
@@ -151,7 +151,7 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
           "/finance/reports/plan-reconciliation",
         ],
       },
-      { id: "work", label: "Work", paths: ["/tasks", "/client", "/publishers", "/data-quality", "/pacing/admin/relabels"] },
+      { id: "work", label: "Work", paths: ["/tasks", "/client", "/publishers", "/data-quality", "/site-watch", "/pacing/admin/relabels"] },
       {
         id: "admin",
         label: "Admin",
