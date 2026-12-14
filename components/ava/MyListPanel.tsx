@@ -71,7 +71,8 @@ export function useMyList() {
 }
 
 /** Q88/Q107 "My list" (switch ava_inbox_scan): the person's tasks, line starts and suggestions in three buckets. */
-export function MyListPanel({ className }: { className?: string }) {
+/** `startClosed` (Classic home): the list sits behind a "Show my list" toggle, closed until opened. */
+export function MyListPanel({ className, startClosed = false }: { className?: string; startClosed?: boolean }) {
   const { list, scan, busy, load, refresh } = useMyList()
 
   if (list === "hidden") return null
@@ -92,6 +93,7 @@ export function MyListPanel({ className }: { className?: string }) {
         ) : list === "error" ? (
           <p className="text-sm text-muted-foreground">My list could not be loaded.</p>
         ) : (
+          <Fold closed={startClosed} count={list.buckets.today.length + list.buckets.thisWeek.length + list.buckets.later.length}>
           <div className="flex flex-col gap-5">
             <Status list={list} scan={scan} />
             <Bucket title="Today" items={list.buckets.today} clients={list.clients} onChanged={load} empty="Nothing for today." />
@@ -110,9 +112,20 @@ export function MyListPanel({ className }: { className?: string }) {
               </details>
             ) : null}
           </div>
+          </Fold>
         )}
       </Section>
     </div>
+  )
+}
+
+function Fold({ closed, count, children }: { closed: boolean; count: number; children: React.ReactNode }) {
+  if (!closed) return children
+  return (
+    <details>
+      <summary className="min-h-11 cursor-pointer py-2 text-sm text-foreground">Show my list ({count})</summary>
+      <div className="mt-2">{children}</div>
+    </details>
   )
 }
 

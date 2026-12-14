@@ -2130,7 +2130,7 @@ export default function DashboardOverview({
         </div>
       ) : null}
 
-      {clientFeatureOn("ava_inbox_scan") ? <MyListPanel className="rounded-card bg-card p-5" /> : null}
+      {clientFeatureOn("ava_inbox_scan") ? <MyListPanel className="rounded-card bg-card p-5" startClosed /> : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <HomeAttentionList attention={attention} />
