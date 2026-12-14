@@ -118,6 +118,7 @@ Existing `/api/admin/*` handlers in this recount: **40** methods across **34** f
 | GET | `/api/admin/m365-links` | admin-only | requireRole | `app/api/admin/m365-links/route.ts` |
 | POST | `/api/admin/m365-links` | admin-only | requireRole | `app/api/admin/m365-links/route.ts` |
 | POST | `/api/admin/m365-links/scan` | admin-only | requireRole | `app/api/admin/m365-links/scan/route.ts` |
+| GET | `/api/admin/m365-links/campaign` | admin-only | requireRole | `app/api/admin/m365-links/campaign/route.ts` |
 | POST | `/api/admin/m365-links/campaign` | admin-only | requireRole | `app/api/admin/m365-links/campaign/route.ts` |
 | GET | `/api/admin/m365-links/campaign-folders` | admin-only | requireRole | `app/api/admin/m365-links/campaign-folders/route.ts` |
 | POST | `/api/admin/m365-links/campaign-folders` | admin-only | requireRole | `app/api/admin/m365-links/campaign-folders/route.ts` |

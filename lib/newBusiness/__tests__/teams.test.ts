@@ -25,6 +25,13 @@ function deps(channels: { id: string; displayName: string; webUrl: string | null
     listChildren: async () => [],
     downloadFile: async () => ({ name: "f", bytes: new Uint8Array() }),
     uploadNewFile: async (_s, _p, name) => ({ name, webUrl: "" }),
+    renameChannel: async () => {
+      throw new Error("never renames")
+    },
+    renameItem: async () => {
+      throw new Error("never renames")
+    },
+    getItem: async () => ({ name: "", webUrl: "" }),
   }
   return { d: { writer, listChannels: async () => channels, saveProgress: async (s: ProspectTeamsState) => void saved.push({ ...s }) }, made, saved }
 }

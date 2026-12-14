@@ -32,7 +32,7 @@ function fake(handler: (req: GraphTransportRequest) => { status: number; body?: 
   return { calls, writer: createGraphWriter({ transport, token: async () => "tok", sharepointHost: "x.sharepoint.com", baseUrl: "https://g/v1.0" }) }
 }
 
-test("the writer only ever sends GET or POST", async () => {
+test("making things only ever sends GET or POST", async () => {
   const { calls, writer } = fake((req) => {
     if (req.url.endsWith("/channels")) return { status: 201, body: { id: "c1", webUrl: "https://teams.microsoft.com/l/channel/c1" } }
     if (req.url.includes("/children")) return { status: 201, body: { id: "f1", name: "x", webUrl: "https://x/f1", parentReference: { driveId: "d" } } }
@@ -179,4 +179,24 @@ test("downloadFile refuses a download address that isn't SharePoint", async () =
   const transport: GraphTransport = async () => ({ status: 200, headers: {}, bodyText: JSON.stringify({ name: "a.xlsx", size: 1, file: {}, "@microsoft.graph.downloadUrl": "https://evil.example/dl" }) })
   const writer = createGraphWriter({ transport, token: async () => "tok", sharepointHost: "x.sharepoint.com", baseUrl: "https://g/v1.0", downloadTransport: async () => ({ status: 200, bytes: new Uint8Array() }) })
   await assert.rejects(writer.downloadFile("s", "i", 100), /no download address/)
+})
+
+test("renames are a PATCH of the name only, and a taken name fails rather than replacing", async () => {
+  const { calls, writer } = fake((req) => {
+    if (req.url.includes("/channels/")) return { status: 204 }
+    if (req.method === "PATCH") return { status: 200, body: { name: "04. Media Responses", webUrl: "https://x/04" } }
+    return { status: 200, body: { name: "Patty Launch - krusty012", webUrl: "https://x/root" } }
+  })
+  await writer.renameChannel("t1", "c1", "Patty Launch - krusty012")
+  assert.equal(calls[0].method, "PATCH")
+  assert.match(calls[0].url, /\/teams\/t1\/channels\/c1$/)
+  assert.deepEqual(JSON.parse(calls[0].body ?? "{}"), { displayName: "Patty Launch - krusty012" })
+  const r = await writer.renameItem("site-1", "i1", "04. Media Responses")
+  assert.deepEqual(r, { name: "04. Media Responses", webUrl: "https://x/04" })
+  assert.match(calls[1].url, /\/drive\/items\/i1\?@microsoft\.graph\.conflictBehavior=fail$/)
+  assert.deepEqual(JSON.parse(calls[1].body ?? "{}"), { name: "04. Media Responses" })
+  assert.equal((await writer.getItem("site-1", "i1")).name, "Patty Launch - krusty012")
+
+  const taken = fake(() => ({ status: 409, body: { error: { code: "nameAlreadyExists" } } }))
+  await assert.rejects(taken.writer.renameItem("site-1", "i1", "01. Brief"))
 })

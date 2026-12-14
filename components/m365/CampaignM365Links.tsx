@@ -6,13 +6,16 @@
  * which makes the channel and folders and adds the people picked. A set-up
  * that failed part way shows the reason and Retry, which finishes it.
  * Phase B: a linked campaign shows "11 of 13 folders" (CampaignFolderCheck);
- * a name clash offers Link this channel instead. The Campaigns list passes
+ * a name clash offers Link this channel instead. With m365_campaign_audit,
+ * the dialog also offers Link an existing channel or folder, and a linked
+ * campaign shows the Teams audit in place of the folder count. The Campaigns list passes
  * `known` (the link from its one list read) so no row reads on its own.
  */
 import { useCallback, useEffect, useState } from "react"
 import { fileHeldBriefs } from "@/components/campaignSetup/fileHeldBriefs"
 import { CampaignFolderCheck } from "@/components/m365/CampaignFolderCheck"
 import { LinkExistingChannelButton } from "@/components/m365/LinkExistingChannelButton"
+import { LinkExistingFolderPicker } from "@/components/m365/LinkExistingFolderPicker"
 import { M365OpenLinks } from "@/components/m365/M365OpenLinks"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -143,6 +146,16 @@ export function CampaignM365Links({
             <Input value={people} onChange={(e) => setPeople(e.target.value)} placeholder="name@assembledmedia.com.au" />
           </label>
           {message ? <p className="text-sm text-muted-foreground">{message}</p> : null}
+          {!failed && !done ? (
+            <LinkExistingFolderPicker
+              mba={mbaNumber}
+              onLinked={(name) => {
+                // No brief filing here: the audit's Fix files held briefs once 01. Brief is in place.
+                setMessage(`Linked to "${name}". Nothing in Teams was changed. Close this to see the Teams audit.`)
+                setDone(true)
+              }}
+            />
+          ) : null}
           {clash && !done ? (
             <LinkExistingChannelButton
               mba={mbaNumber}

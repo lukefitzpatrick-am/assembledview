@@ -856,6 +856,19 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "m365_campaign_audit",
+    requiresMarker: "0149_m365_links_status",
+    label: "Microsoft 365: link an existing channel or folder, and the Teams audit",
+    description:
+      "Luke asked 14 Dec 2026; Q420 decided: show first, change only on Fix. On (with m365_campaign_create): Set up in Teams also offers Link an existing channel or folder, a list of the client's unlinked top folders (MBA matches first) with any channel of the same name. A linked campaign shows the Teams audit: the channel name against \"Campaign Name - MBA Number\" and each template folder as OK, Rename (one near miss: same number or same words) or Add. Nothing changes until a person ticks changes and presses Fix. Fix renames the channel (Teams then renames its folder), renames the near-miss folders and adds the missing ones. Never moves or deletes; other folders are left alone. Channel rename needs ChannelSettings.ReadWrite.All on the provisioning app. Off: the Add missing folders check shows as before and the new GET/POST paths are 404.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "ava_helpers",
     label: "Ava: decision helpers",
     description:

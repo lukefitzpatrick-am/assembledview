@@ -4,8 +4,12 @@
  *   POST /teams/{id}/channels                      Channel.Create (standard, or private for NDA prospects)
  *   POST /sites/{site id}/drive/items/{id}/children Sites.Selected, write, per site
  *   POST /teams/{id}/members                       TeamMember.ReadWrite.All
- * Only ever POST to make something new. Nothing here renames, moves or deletes
- * (no PATCH, no DELETE). A folder that already exists is reused, never replaced.
+ *   PATCH /teams/{id}/channels/{id}                ChannelSettings.ReadWrite.All (rename only)
+ *   PATCH /sites/{site id}/drive/items/{id}        Sites.Selected, write (rename only)
+ * POST makes something new; a folder that already exists is reused, never
+ * replaced. The two PATCH calls only rename, and only run from the Teams
+ * audit's Fix after a person ticks the change (campaignAudit.server.ts).
+ * Nothing here moves or deletes (no DELETE).
  */
 import { MS_GRAPH_BASE_URL } from "@/lib/config/endpoints"
 import type { GraphTransport, GraphTransportResponse } from "@/lib/m365/graphTransport"
@@ -22,6 +26,12 @@ export type GraphWriter = {
   ensureFolder(siteId: string, parentId: string, name: string): Promise<MadeFolder & { made: boolean }>
   /** Adds a staff member to the Team (member role). True when added or already there. */
   addMember(teamId: string, email: string): Promise<void>
+  /** Renames a channel. Teams renames its SharePoint folder by itself a little later. */
+  renameChannel(teamId: string, channelId: string, displayName: string): Promise<void>
+  /** Renames a folder or file. Fails (409) if the name is taken: never replaces. */
+  renameItem(siteId: string, itemId: string, name: string): Promise<{ name: string; webUrl: string }>
+  /** One item's current name and address, read by id. */
+  getItem(siteId: string, itemId: string): Promise<{ name: string; webUrl: string }>
   /** Names of the folders directly inside a folder (phase B: missing folders). */
   listChildFolderNames(siteId: string, parentId: string): Promise<string[]>
   /** Files and folders directly inside a folder (phase D: the response files in 04). */
@@ -91,7 +101,7 @@ export function createGraphWriter(input: {
   const base = input.baseUrl ?? MS_GRAPH_BASE_URL
 
   async function call(
-    method: "GET" | "POST" | "PUT",
+    method: "GET" | "POST" | "PUT" | "PATCH",
     path: string,
     what: string,
     body?: unknown,
@@ -171,6 +181,29 @@ export function createGraphWriter(input: {
         },
         [409],
       )
+    },
+    async renameChannel(teamId, channelId, displayName) {
+      await call(
+        "PATCH",
+        `/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}`,
+        `renaming the channel to "${displayName}"`,
+        { displayName },
+      )
+    },
+    async renameItem(siteId, itemId, name) {
+      const { json } = await call(
+        "PATCH",
+        `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(itemId)}?@microsoft.graph.conflictBehavior=fail`,
+        `renaming to "${name}"`,
+        { name },
+      )
+      const d = json as { name?: string; webUrl?: string } | null
+      return { name: d?.name ?? name, webUrl: d?.webUrl ?? "" }
+    },
+    async getItem(siteId, itemId) {
+      const { json } = await call("GET", `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(itemId)}?$select=name,webUrl`, "the folder")
+      const d = json as { name?: string; webUrl?: string } | null
+      return { name: d?.name ?? "", webUrl: d?.webUrl ?? "" }
     },
     async listChildFolderNames(siteId, parentId) {
       const names: string[] = []

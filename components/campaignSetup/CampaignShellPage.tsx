@@ -23,6 +23,7 @@ import { fileHeldBriefs } from "@/components/campaignSetup/fileHeldBriefs"
 import { CampaignFolderCheck } from "@/components/m365/CampaignFolderCheck"
 import { CampaignM365Links } from "@/components/m365/CampaignM365Links"
 import { LinkExistingChannelButton } from "@/components/m365/LinkExistingChannelButton"
+import { LinkExistingFolderPicker } from "@/components/m365/LinkExistingFolderPicker"
 import { M365OpenLinks } from "@/components/m365/M365OpenLinks"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
@@ -280,9 +281,23 @@ export function CampaignShellPage({ mba }: { mba: string }) {
               ) : null}
               {clientFeatureOn("m365_campaign_create") ? (
                 running ? null : link?.status || !shell.teamsSkippedReason ? (
-                  <Button size="sm" variant="outline" onClick={() => void runTeams(shell)}>
-                    {link?.status ? "Finish Teams set-up" : "Set up in Teams"}
-                  </Button>
+                  <>
+                    <Button size="sm" variant="outline" onClick={() => void runTeams(shell)}>
+                      {link?.status ? "Finish Teams set-up" : "Set up in Teams"}
+                    </Button>
+                    {link?.status ? null : (
+                      <LinkExistingFolderPicker
+                        mba={shell.mba}
+                        onLinked={(name) => {
+                          setClash(false)
+                          // Briefs are not filed straight away: a near-miss "01 Briefs" would get a second
+                          // "01. Brief" beside it. Fix in the audit first, then File the brief now.
+                          setTeamsMsg(`Linked to "${name}". Nothing in Teams was changed. Check the Teams audit below, then file the brief.`)
+                          void loadLink()
+                        }}
+                      />
+                    )}
+                  </>
                 ) : (
                   <CampaignM365Links mbaNumber={shell.mba} />
                 )

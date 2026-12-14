@@ -5,15 +5,22 @@
  * missing folders, which first lists the exact names it will make. AV never
  * renames a near-miss folder; the person can rename it by hand instead.
  * Switch m365_campaign_create. `auto` reads on load; otherwise on a press.
+ * With m365_campaign_audit on as well, the Teams audit (rename and add, on
+ * Fix) shows here instead.
  */
 import { useCallback, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { CampaignTeamsAudit } from "@/components/m365/CampaignTeamsAudit"
 import { clientFeatureOn } from "@/lib/features/client"
 
 type Check = { total: number; have: number; missing: string[] }
 
 export function CampaignFolderCheck({ mba, auto = true }: { mba: string; auto?: boolean }) {
-  const on = clientFeatureOn("m365_campaign_create")
+  if (!clientFeatureOn("m365_campaign_create")) return null
+  return clientFeatureOn("m365_campaign_audit") ? <CampaignTeamsAudit mba={mba} auto={auto} /> : <FolderCount mba={mba} auto={auto} />
+}
+
+function FolderCount({ mba, auto }: { mba: string; auto: boolean }) {
   const [check, setCheck] = useState<Check | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -29,8 +36,8 @@ export function CampaignFolderCheck({ mba, auto = true }: { mba: string; auto?: 
   }, [mba])
 
   useEffect(() => {
-    if (on && auto) void load()
-  }, [on, auto, load])
+    if (auto) void load()
+  }, [auto, load])
 
   async function add() {
     if (!check) return
@@ -48,7 +55,6 @@ export function CampaignFolderCheck({ mba, auto = true }: { mba: string; auto?: 
     void load()
   }
 
-  if (!on) return null
   if (!check) {
     return (
       <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

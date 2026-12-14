@@ -1,9 +1,10 @@
 /**
  * Campaign path phase B (switch m365_campaign_create, provisioning
  * certificate): count a linked campaign's template folders, add the missing
- * ones, and link a channel that already has the campaign's name. Never
- * renames, moves or deletes anything in Microsoft 365; every write is logged
- * to m365_provisioning_log.
+ * ones, and link a channel that already has the campaign's name. Nothing
+ * here renames, moves or deletes in Microsoft 365 (renames live only in the
+ * Teams audit's Fix, campaignAudit.server.ts); every write is logged to
+ * m365_provisioning_log.
  */
 import "server-only"
 
@@ -20,12 +21,12 @@ import { latestCampaignTemplate } from "@/lib/m365/links/templates.server"
 import { campaignChannelName } from "@/lib/m365/links/write"
 import { isMarkerApplied } from "@/lib/db/markers"
 
-type Fail = { ok: false; status: number; error: string }
-const fail = (status: number, error: string): Fail => ({ ok: false, status, error })
+export type Fail = { ok: false; status: number; error: string }
+export const fail = (status: number, error: string): Fail => ({ ok: false, status, error })
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase()
 const active = isNull(m365Links.archivedAt)
 
-async function log(mba: string, actor: string, action: string, outcome: "success" | "failure" | "skipped", error?: string) {
+export async function log(mba: string, actor: string, action: string, outcome: "success" | "failure" | "skipped", error?: string) {
   try {
     await getDb().insert(m365ProvisioningLog).values({ entityType: "campaign", entityId: mba, action, actor, outcome, error: error ?? null })
   } catch (err) {
@@ -100,15 +101,11 @@ export async function addMissingCampaignFolders(mba: string, names: string[], ac
   }
 }
 
-export type ChannelChoice = { id: string; name: string }
-export type LinkExistingOutcome = { ok: true; name: string } | (Fail & { choices?: ChannelChoice[] })
-
-/**
- * "Link this channel instead": after Set up in Teams found a channel with the
- * campaign's name already in the client's Team, link that channel and its
- * folder to the campaign (linked by a person, ready). Nothing is made.
- */
-export async function linkExistingChannel(mbaInput: string, actor: string, channelId?: string): Promise<LinkExistingOutcome> {
+/** The campaign, its client's Team link and site, and a refusal when it already has a link. */
+export async function campaignAndClient(mbaInput: string): Promise<
+  | { ok: true; mba: string; campaignName: string; code: string; teamId: string; sitePath: string }
+  | Fail
+> {
   const pre = await preflight()
   if (pre) return pre
   const db = getDb()
@@ -121,7 +118,9 @@ export async function linkExistingChannel(mbaInput: string, actor: string, chann
   if (!master) return fail(404, "Campaign not found.")
   const mba = master.mba
   const code = (master.code ?? "").trim().toLowerCase()
-  const [clientLink] = await db.select().from(m365Links).where(and(active, eq(m365Links.recordType, "client"), eq(m365Links.recordKey, code))).limit(1)
+  const [clientLink] = code
+    ? await db.select().from(m365Links).where(and(active, eq(m365Links.recordType, "client"), eq(m365Links.recordKey, code))).limit(1)
+    : []
   const sitePath = sitePathOf(clientLink?.webUrl)
   if (!code || !clientLink?.teamId || !sitePath) return fail(409, "This client isn't linked to its Team yet. Link it on Admin > M365 reconciliation first.")
   const [existing] = await db
@@ -130,14 +129,30 @@ export async function linkExistingChannel(mbaInput: string, actor: string, chann
     .where(and(active, eq(m365Links.recordType, "campaign"), sql`lower(${m365Links.recordKey}) = lower(${mba})`))
     .limit(1)
   if (existing) return fail(409, "This campaign already has a link. Unlink it on Admin > M365 reconciliation first.")
+  return { ok: true, mba, campaignName: master.campaignName?.trim() || mba, code, teamId: clientLink.teamId, sitePath }
+}
 
-  const name = campaignChannelName(master.campaignName?.trim() || mba, mba)
+export type ChannelChoice = { id: string; name: string }
+export type LinkExistingOutcome = { ok: true; name: string } | (Fail & { choices?: ChannelChoice[] })
+
+/**
+ * "Link this channel instead": after Set up in Teams found a channel with the
+ * campaign's name already in the client's Team, link that channel and its
+ * folder to the campaign (linked by a person, ready). Nothing is made.
+ */
+export async function linkExistingChannel(mbaInput: string, actor: string, channelId?: string): Promise<LinkExistingOutcome> {
+  const c = await campaignAndClient(mbaInput)
+  if (!c.ok) return c
+  const { mba, code, sitePath } = c
+  const db = getDb()
+
+  const name = campaignChannelName(c.campaignName, mba)
   try {
     const { reader } = provisioningClients()
-    const matches = (await reader.listChannels(clientLink.teamId)).filter((c) => norm(c.displayName) === norm(name))
+    const matches = (await reader.listChannels(c.teamId)).filter((ch) => norm(ch.displayName) === norm(name))
     if (matches.length === 0) return fail(404, `No channel called "${name}" in this client's Team.`)
-    const channel = channelId ? matches.find((c) => c.id === channelId) : matches.length === 1 ? matches[0] : null
-    if (!channel) return { ...fail(409, "More than one channel has this name. Pick one."), choices: matches.map((c) => ({ id: c.id, name: c.displayName })) }
+    const channel = channelId ? matches.find((ch) => ch.id === channelId) : matches.length === 1 ? matches[0] : null
+    if (!channel) return { ...fail(409, "More than one channel has this name. Pick one."), choices: matches.map((ch) => ({ id: ch.id, name: ch.displayName })) }
     const root = await reader.listRootFolders(sitePath)
     const folder = root.folders.find((f) => norm(f.name) === norm(channel.displayName))
     if (!folder) return fail(409, "The channel's folder isn't in the library yet. Open the channel's Files tab in Teams once, then try again.")
@@ -149,7 +164,7 @@ export async function linkExistingChannel(mbaInput: string, actor: string, chann
           recordType: "campaign",
           recordKey: mba,
           clientCode: code,
-          teamId: clientLink.teamId,
+          teamId: c.teamId,
           channelId: channel.id,
           driveId: folder.driveId || null,
           itemId: folder.id,
