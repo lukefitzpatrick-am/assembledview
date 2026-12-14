@@ -17,11 +17,20 @@
  */
 import { NextResponse, type NextRequest } from "next/server"
 
-import { VERCEL_BLOB_API_URL } from "@/lib/config/endpoints"
+import {
+  CLARITY_CONNECT_SOURCES,
+  GTM_ORIGIN,
+  GTM_PREVIEW_FONT_SOURCE,
+  GTM_PREVIEW_STYLE_SOURCES,
+  VERCEL_BLOB_API_URL,
+} from "@/lib/config/endpoints"
 import { featureEnvValue } from "@/lib/features/registry"
 import { CSP_REPORT_PATH } from "@/lib/security/cspReport"
 
 const CSP_REPORT_GROUP = "csp"
+
+// Google Tag Manager and Microsoft Clarity (lib/analytics/gtm.ts). Their scripts need no host:
+// gtm.js carries the nonce and 'strict-dynamic' trusts what it adds. Images are covered by https:.
 
 const CSP_HEADER = "Content-Security-Policy"
 const CSP_REPORT_ONLY_HEADER = "Content-Security-Policy-Report-Only"
@@ -45,14 +54,14 @@ export function buildContentSecurityPolicy({ nonce, reportUrl, dev }: { nonce: s
     ["default-src", ["'self'"]],
     // React dev tooling evals; production never gets 'unsafe-eval'.
     ["script-src", ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])]],
-    // React style props, Recharts and next/font write inline styles.
-    ["style-src", ["'self'", "'unsafe-inline'"]],
+    // React style props, Recharts and next/font write inline styles. Google hosts: GTM preview (Tag Assistant).
+    ["style-src", ["'self'", "'unsafe-inline'", ...GTM_PREVIEW_STYLE_SOURCES]],
     // Platform thumbnails (Meta, TikTok, CM360), client logos and Blob images come from many hosts.
     ["img-src", ["'self'", "data:", "blob:", "https:"]],
     ["media-src", ["'self'", "data:", "blob:", "https:"]],
-    ["font-src", ["'self'", "data:"]],
-    // data: chart and Gantt PNG export fetches a canvas data URL. Blob API: creative uploads.
-    ["connect-src", ["'self'", "data:", new URL(VERCEL_BLOB_API_URL).origin]],
+    ["font-src", ["'self'", "data:", GTM_PREVIEW_FONT_SOURCE]],
+    // data: chart and Gantt PNG export fetches a canvas data URL. Blob API: creative uploads. Then GTM and Clarity.
+    ["connect-src", ["'self'", "data:", new URL(VERCEL_BLOB_API_URL).origin, GTM_ORIGIN, ...CLARITY_CONNECT_SOURCES]],
     ["frame-src", ["'self'"]],
     ["worker-src", ["'self'", "blob:"]],
     ["object-src", ["'none'"]],

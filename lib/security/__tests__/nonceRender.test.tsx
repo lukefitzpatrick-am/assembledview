@@ -7,9 +7,10 @@ import { renderToString } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 let requestHeaders = new Headers()
+let session: { user: Record<string, unknown> } | null = null
 
 vi.mock("next/headers", () => ({ headers: async () => requestHeaders }))
-vi.mock("@/lib/auth0", () => ({ auth0: { getSession: vi.fn(async () => null) } }))
+vi.mock("@/lib/auth0", () => ({ auth0: { getSession: vi.fn(async () => session) } }))
 vi.mock("@/lib/webReport/visibility", () => ({ publishedWebSearchSlugs: vi.fn(async () => []) }))
 vi.mock("@/lib/features/server", () => ({
   isFeatureOn: vi.fn(async () => false),
@@ -28,6 +29,8 @@ const themeScripts = (html: string) => html.match(/<script[^>]*>/g) ?? []
 
 afterEach(() => {
   requestHeaders = new Headers()
+  session = null
+  vi.unstubAllEnvs()
 })
 
 describe("the theme script's nonce", () => {
@@ -45,5 +48,26 @@ describe("the theme script's nonce", () => {
 
   it("has none when the request has no policy (security_headers off)", async () => {
     expect(themeScripts(await renderLayout())).toEqual(["<script>"])
+  })
+})
+
+describe("Google Tag Manager", () => {
+  const policy = { "content-security-policy": "script-src 'self' 'nonce-ZW5m' 'strict-dynamic'" }
+
+  it("an admin on production gets the container, carrying the page nonce", async () => {
+    vi.stubEnv("VERCEL_ENV", "production")
+    session = { user: { sub: "auth0|a", "https://assembledview.com/roles": ["admin"] } }
+    requestHeaders = new Headers(policy)
+    const html = await renderLayout()
+    expect(html).toContain("gtm.js?id=GTM-MXWKBM78")
+    expect(html).toContain("'gtm.start'")
+    expect(themeScripts(html).every((tag: string) => tag.includes('nonce="ZW5m"'))).toBe(true)
+  })
+
+  it("a client on production does not", async () => {
+    vi.stubEnv("VERCEL_ENV", "production")
+    session = { user: { sub: "auth0|c", "https://assembledview.com/roles": ["client"] } }
+    requestHeaders = new Headers(policy)
+    expect(await renderLayout()).not.toContain("googletagmanager")
   })
 })

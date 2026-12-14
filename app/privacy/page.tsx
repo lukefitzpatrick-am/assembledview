@@ -103,8 +103,11 @@ export default function PrivacyPolicyPage() {
 
       <h2 className="mt-8 text-lg font-semibold">Cookies</h2>
       <p className="mt-3 text-sm leading-relaxed">
-        AssembledView uses essential cookies to keep you signed in and secure. We do not use
-        advertising or analytics tracking cookies in AssembledView.
+        AssembledView uses essential cookies to keep you signed in and secure. On pages for Assembled
+        Media staff only, Microsoft Clarity (loaded through Google Tag Manager) records clicks,
+        scrolling and page addresses so we can improve the app, with every word on screen masked.
+        Microsoft sets its own cookies for Clarity, which can include a Microsoft (bing.com) cookie.
+        Client logins never load it.
       </p>
 
       <h2 className="mt-8 text-lg font-semibold">Who we share it with</h2>

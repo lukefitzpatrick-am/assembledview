@@ -2,7 +2,7 @@ export const LEGAL_ENTITY_NAME = "Assembled Media Pty Ltd"
 export const ABN = "92 641 510 885"
 export const PRIVACY_EMAIL = "hello@assembledmedia.com.au"
 export const POSTAL_ADDRESS = "1/71 Palmerston Crescent South Melbourne VIC 3205"
-export const LAST_UPDATED = "6 October 2026"
+export const LAST_UPDATED = "14 December 2026"
 export const RETENTION_TEXT =
   "We will retain your personal information for as long as is necessary to fulfil the purposes outlined in this Privacy Policy, or as required by law. We may also retain your personal information for the period necessary to comply with our legal obligations, resolve disputes, and enforce our agreements."
 
@@ -67,6 +67,11 @@ export const SERVICE_PROVIDERS: readonly ServiceProvider[] = [
     name: "Google (Analytics 4, Search Console, BigQuery)",
     purpose: "client website reporting",
     location: "Australia (australia-southeast1) and the United States",
+  },
+  {
+    name: "Microsoft Clarity, through Google Tag Manager",
+    purpose: "how Assembled Media staff use the app (staff pages only, text masked)",
+    location: "United States",
   },
   {
     name: "My Hours",

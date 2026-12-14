@@ -8,6 +8,8 @@ import ClientRoot from "@/components/ClientRoot"
 import { isFeatureOn, readClientFeatureSnapshot, type ClientFeatureSnapshot } from "@/lib/features/server"
 import type { ViewAsClientInfo } from "@/contexts/AuthContext"
 import { readNonce } from "@/lib/security/headers"
+import { gtmContainerFor } from "@/lib/analytics/gtm"
+import { GoogleTagManager } from "@/components/analytics/GoogleTagManager"
 
 /**
  * Resolves tenant slugs and effective roles on the server (`auth0.getSession`,
@@ -47,18 +49,22 @@ export default async function ServerAuthScope({ children }: { children: React.Re
   }
   // The CSP nonce middleware set for this page (S27); undefined while security_headers is off.
   const nonce = readNonce(await headers())
+  const gtmId = gtmContainerFor({ roles: serverRoles, inClientView: viewAs !== null })
   return (
-    <ClientRoot
-      clientSlugs={clientSlugs}
-      webSearchSlugs={webSearchSlugs}
-      codexEnabled={codexEnabled}
-      serverRoles={serverRoles}
-      viewAs={viewAs}
-      viewAsEnabled={isViewAsEnabled()}
-      features={features}
-      nonce={nonce}
-    >
-      {children}
-    </ClientRoot>
+    <>
+      {gtmId ? <GoogleTagManager containerId={gtmId} nonce={nonce} /> : null}
+      <ClientRoot
+        clientSlugs={clientSlugs}
+        webSearchSlugs={webSearchSlugs}
+        codexEnabled={codexEnabled}
+        serverRoles={serverRoles}
+        viewAs={viewAs}
+        viewAsEnabled={isViewAsEnabled()}
+        features={features}
+        nonce={nonce}
+      >
+        {children}
+      </ClientRoot>
+    </>
   )
 }
