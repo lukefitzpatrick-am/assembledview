@@ -177,7 +177,8 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
     id: "work",
     label: "Work",
     // UX1 D4 A: Data quality is the one inbox for delivery that matches no line; Relabels stays last (H5).
-    paths: ["/tasks", "/client", "/publishers", "/data-quality", "/pacing/admin/relabels"],
+    // Roz (Site Watch) sits after Data quality: both are daily checks staff work through.
+    paths: ["/tasks", "/client", "/publishers", "/data-quality", "/site-watch", "/pacing/admin/relabels"],
   },
   {
     id: "admin",
@@ -465,6 +466,17 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     searchTerms:
       "schedule ingest upload qms sca jcdecaux publisher review accept panels",
     group: "campaigns",
+  },
+  {
+    path: "/site-watch",
+    label: "Roz",
+    title: "Roz (Site Watch)",
+    icon: "Globe",
+    inPalette: true,
+    inSidebar: true,
+    roles: ["admin"],
+    searchTerms: "roz site watch client website scan seo canonical tracking gtm robots sitemap",
+    group: "core",
   },
   {
     path: "/admin/reports",

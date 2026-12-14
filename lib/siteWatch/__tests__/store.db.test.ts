@@ -25,6 +25,7 @@ import {
   expireOldQueuedRuns,
   failRun,
   finishRun,
+  readRozOverview,
   requeueRun,
   scanStore,
   syncSitesFromClients,
@@ -98,6 +99,17 @@ describe("site watch store (0122)", { skip }, () => {
     assert.deepEqual([groups[0]!.g, groups[0]!.n], [1, 12])
     const [s] = await sqlc`SELECT robots_txt, sitemap_urls FROM site_watch_sites WHERE id = ${site.id}`
     assert.equal(s!.robots_txt, "User-agent: *")
+  })
+
+  it("the Roz page read hides low changes by default and shows a grouped change as one row", async () => {
+    const hidden = await readRozOverview(db, false)
+    assert.equal(hidden.changes.length, 0)
+    assert.equal(hidden.counts.low, 12)
+    const all = await readRozOverview(db, true)
+    assert.equal(all.changes.length, 1)
+    assert.equal(all.changes[0]!.pages, 12)
+    assert.equal(all.changes[0]!.before, '"a"')
+    assert.deepEqual(all.sites.map((x) => [x.clientName, x.status]), [["Golf Australia", "done"], ["Jayco", null]])
   })
 
   it("an error requeues under three attempts and fails at three; a requeued run resumes", async () => {
