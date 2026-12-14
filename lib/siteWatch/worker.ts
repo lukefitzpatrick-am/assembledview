@@ -15,7 +15,6 @@ import { advanceRun } from "./scan"
 import {
   claimNextRun,
   criticalForEmail,
-  deleteOldRuns,
   enqueueRuns,
   expireOldQueuedRuns,
   failRun,
@@ -36,8 +35,7 @@ export async function runEnqueue(db: Db, now = new Date()) {
   const expired = await expireOldQueuedRuns(db, scanDate)
   if (expired) console.warn(`[site-watch] ${expired} queued run(s) from earlier days were never reached`)
   const queued = await enqueueRuns(db, scanDate)
-  const deleted = await deleteOldRuns(db, scanDate)
-  return { scanDate, sitesAdded, expired, queued, runsDeleted: deleted }
+  return { scanDate, sitesAdded, expired, queued }
 }
 
 export async function runWorker(db: Db, started = Date.now()) {

@@ -12,7 +12,7 @@ Roz is the tool name for Site Watch: a daily scan of each client website that re
 
 | Route | Schedule (UTC) | Does |
 |---|---|---|
-| `/api/cron/site-watch-enqueue` | `0 19,20 * * *`, acts in the Melbourne 06:00 hour (`MELBOURNE_CRONS`) | `syncSitesFromClients` (one site per `clients.website`, non-test clients, owned by the lowest client id that has the URL, label `mp_client_name`, `url_prefix` from the path, `sites.ts`); `enqueueRuns` (one run per enabled site per Melbourne date, idempotent); `expireOldQueuedRuns` (a queued run from an earlier day is failed and logged, so the backlog never grows); `deleteOldRuns` (scan_date older than 90 days, changes cascade) |
+| `/api/cron/site-watch-enqueue` | `0 19,20 * * *`, acts in the Melbourne 06:00 hour (`MELBOURNE_CRONS`) | `syncSitesFromClients` (one site per `clients.website`, non-test clients, owned by the lowest client id that has the URL, label `mp_client_name`, `url_prefix` from the path, `sites.ts`); `enqueueRuns` (one run per enabled site per Melbourne date, idempotent); `expireOldQueuedRuns` (a queued run from an earlier day is failed and logged, so the backlog never grows) (nothing is deleted: runs and changes are kept, Q413) |
 | `/api/cron/site-watch-worker` | `*/5 19-22 * * *` | `resetStuckRuns` (running over 10 minutes: back to queued, failed at 3 attempts), then claims runs one at a time (SKIP LOCKED) and calls `advanceRun` until 240 s are used. Unfinished: `requeueRun`. Finished: `finishRun` (groups changes) then the Critical email. An error: `failRun` (queued under 3 attempts; on the final failure it groups the saved changes and the Critical email still goes) |
 
 ## The scan (`lib/siteWatch/scan.ts`)
@@ -31,9 +31,21 @@ Critical: noindex added (meta `robots` or `googlebot` in any case, or header), r
 
 One email per run with Critical changes, to `getOpsEmailRecipients()` (`OPS_EMAIL_TO`, Luke by default), `emailed_at` stamped. Written in Roz's voice (a dry, by-the-book desk clerk on her monster-hunting morning rounds; subject "Roz found N critical changes lurking on …"): our own wording, no film quotes, character art or logos. Grouped changes are one line with a page count. Every scanned value is escaped. A send failure is logged and not retried; the changes stay in the database.
 
+## The Roz page (`/site-watch`)
+
+Admin only. Q412 (Luke 14 Dec): summary tiles, a heat map, site cards, then the Sites section.
+
+- **Grouping** (`readRozOverview(db, { includeLow, includeSeen, days, siteId?, day? })`): one group per site, category, field and severity, plus for technical and tracking fields the before/after pair taken either way round (`VALUE_KEY`, `least`/`greatest`), so a value flipping back and forth is one group; copy (`page_text`) and visual fields group per site and field whatever the value. Each group has `key` (md5 of the value key), page count, up to 20 pages, scan count, first and last seen, the newest before, after and diff (cut), and seen state. Period 14, 30 or 90 days or all (`?days=`); low hidden unless `?low=1`; seen hidden unless `?seen=1`. Counts are unseen groups. At most 500 groups.
+- **Heat map** (`readRozHeat`, `components/siteWatch/RozHeatMap.tsx`): site by Melbourne scan date, worst severity per square (colour plus a mark), at most 31 days. A square links to `?site=&day=`, which shows that site's changes from that day's run, low and seen included.
+- **Plain words** (`lib/siteWatch/describe.ts`, `describeChange`): one sentence per group for non-technical readers (Luke 14 Dec); field, before, after and line diff sit behind "Technical detail". Pure; a new field falls back to "<field> changed."
+- **Mark seen** (Q416, `POST /api/site-watch/changes/seen`, `markGroupSeen`): stamps `acknowledged_by`, `acknowledged_by_name`, `acknowledged_at` on every unseen change in the group up to the last seen time the page showed. A later change joins the group unseen, so it shows again.
+- **Sites** (`components/siteWatch/RozSites.tsx`): a Tracked switch per site (`PATCH /api/site-watch/sites/[id]` `{ enabled }`, `setSiteEnabled`) and Add a site (`POST /api/site-watch/sites` `{ clientId, url }`, `addSite`: non-test client, http(s), cut like a client website, 409 if the address is tracked). New client websites are still added by the daily sync (Q415).
+
+All three routes need admin and the switch, and are audited.
+
 ## Not built yet
 
-GTM container fetch and tag diff (phase 2), technology profile (hand-kept list of about 30, gate D7), `/site-watch` UI, acknowledge, settings, client hub panel and Ava tool (phase 3), the `site_watch_unreported_changes` view and the Teams reporter (phase 4, paused; `teams_reported_at` has no writer). Rendered scan: after two weeks of data (D5).
+GTM container fetch and tag diff (phase 2), technology profile (hand-kept list of about 30, gate D7), notes on a change, key-page settings, client hub panel and Ava tool (phase 3), the `site_watch_unreported_changes` view and the Teams reporter (phase 4, paused; `teams_reported_at` has no writer). Rendered scan: after two weeks of data (D5).
 
 ## Known limits
 

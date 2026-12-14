@@ -14,7 +14,7 @@ export const preferredRegion = ["syd1"]
 /**
  * Roz (Site Watch): 06:00 Melbourne (19:00 UTC in AEDT, 20:00 in AEST; only
  * the run in the Melbourne 06:00 hour acts). Adds sites for new client
- * websites, queues one run per enabled site, deletes runs older than 90 days.
+ * websites and queues one run per enabled site. Nothing is deleted (Q413).
  * Needs the site_watch switch (Admin > Features), which needs migration 0122.
  */
 export async function GET(request: Request) {

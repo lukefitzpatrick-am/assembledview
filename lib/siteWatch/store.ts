@@ -15,8 +15,6 @@ import { sitesFromClients } from "./sites"
 
 const { siteWatchSites: sites, siteWatchRuns: runs, siteWatchPages: pages, siteWatchChanges: changes } = schema
 
-/** Runs (and their changes) older than this many days are deleted (Luke, Q9). */
-const RETENTION_DAYS = 90
 /** A run left `running` this long is taken back (the worker died mid-group). */
 const STUCK_MINUTES = 10
 const MAX_ATTEMPTS = 3
@@ -56,16 +54,6 @@ export async function enqueueRuns(db: Db, scanDate: string): Promise<number> {
     INSERT INTO site_watch_runs (site_id, scan_date)
     SELECT id, ${scanDate}::date FROM site_watch_sites WHERE enabled
     ON CONFLICT (site_id, scan_date) DO NOTHING
-    RETURNING id
-  `)
-  return rowsOf(result).length
-}
-
-/** Deletes runs from before the retention window; their changes go with them (cascade). */
-export async function deleteOldRuns(db: Db, todayISO: string): Promise<number> {
-  const result = await db.execute(sql`
-    DELETE FROM site_watch_runs
-    WHERE scan_date < ${todayISO}::date - ${RETENTION_DAYS}::int
     RETURNING id
   `)
   return rowsOf(result).length
@@ -309,33 +297,78 @@ export type RozSiteRow = {
 }
 
 export type RozChangeRow = {
-  id: number
+  /** Identifies the group for Mark seen: md5 of its value key. */
+  key: string
+  siteId: number
   site: string
+  /** The newest page it was seen on; null = the whole site (robots.txt, sitemap). */
   url: string | null
   pages: number
+  /** Up to 20 of the pages it was seen on. */
+  pageList: string[]
+  /** How many daily scans saw it. */
+  scans: number
   category: string
   field: string
   severity: string
-  detectedAt: string
-  before: string | null
-  after: string | null
+  firstSeen: string
+  lastSeen: string
+  /** Newest before, after and line diff (scanned values: render escaped). */
+  before: unknown
+  after: unknown
+  diff: { lines?: string[]; total?: number } | null
+  /** Every change in the group is marked seen. */
+  seen: boolean
+  seenBy: string | null
+  seenAt: string | null
 }
 
-/** Days of changes the Roz page lists. */
-export const ROZ_CHANGE_DAYS = 14
-const ROZ_CHANGE_LIMIT = 300
+/** Periods the Roz page offers, in days; null = everything (Q413: kept forever). */
+export const ROZ_PERIODS = [14, 30, 90, null] as const
+export type RozPeriod = (typeof ROZ_PERIODS)[number]
+const ROZ_CHANGE_LIMIT = 500
+/** The heat map never shows more days than this. */
+export const ROZ_HEAT_DAYS_MAX = 31
 
 /**
- * The Roz page (/site-watch): every site with its latest run, and the last
- * fortnight of changes, newest first within severity. A grouped change (one
- * change over many pages) is one row with its page count. Before and after
- * are cut to 200 characters here so page text never travels whole.
+ * One group per site, category, field and severity, plus for a technical or
+ * tracking field the value pair taken either way round, so a value that
+ * flips back and forth is one group (Q414). Copy and visual fields group per
+ * site and field whatever the value. Alias `ch` = site_watch_changes.
+ */
+const VALUE_KEY = sql`CASE WHEN ch.field = 'page_text' OR ch.category = 'visual' THEN ''
+  ELSE least(coalesce(ch.before::text, ''), coalesce(ch.after::text, ''))
+       || '|' || greatest(coalesce(ch.before::text, ''), coalesce(ch.after::text, '')) END`
+
+function cut(v: unknown): unknown {
+  if (typeof v === "string") return v.length > 300 ? `${v.slice(0, 300)}…` : v
+  if (Array.isArray(v)) return v.slice(0, 20).map(cut)
+  return v
+}
+
+export type RozFilter = {
+  includeLow: boolean
+  includeSeen: boolean
+  days: RozPeriod
+  /** A heat map square: one site's changes from one scan date. */
+  siteId?: number | null
+  day?: string | null
+}
+
+/**
+ * The Roz page (/site-watch): every site with its latest run, and the
+ * grouped changes in the period. Each group carries its page count, scan
+ * count, first and last seen, the newest before, after and diff (cut so
+ * page text never travels whole) and whether it is all marked seen (Q416:
+ * a group comes back when a new change joins it). Counts are unseen groups
+ * per severity, low included.
  */
 export async function readRozOverview(
   db: Db,
-  includeLow: boolean,
+  f: RozFilter,
 ): Promise<{ sites: RozSiteRow[]; changes: RozChangeRow[]; counts: Record<string, number> }> {
-  const [siteRows, changeRows, countRows] = await Promise.all([
+  const square = f.siteId && f.day ? sql`AND ch.run_id IN (SELECT id FROM site_watch_runs WHERE site_id = ${f.siteId} AND scan_date = ${f.day}::date)` : sql``
+  const [siteRows, changeRows] = await Promise.all([
     db.execute(sql`
       SELECT s.id, s.label, s.base_url AS "baseUrl", s.enabled, c.mp_client_name AS "clientName",
              r.scan_date::text AS "scanDate", r.status, r.pages_checked AS "pagesChecked",
@@ -348,27 +381,122 @@ export async function readRozOverview(
       ORDER BY c.mp_client_name NULLS LAST, s.label
     `),
     db.execute(sql`
-      SELECT min(ch.id)::int AS id, s.label AS site, min(ch.url) AS url, count(*)::int AS pages,
-             ch.category, ch.field, ch.severity, to_json(max(ch.detected_at)) #>> '{}' AS "detectedAt",
-             left((array_agg(ch.before ORDER BY ch.id))[1]::text, 200) AS before,
-             left((array_agg(ch.after ORDER BY ch.id))[1]::text, 200) AS after
-      FROM site_watch_changes ch
-      JOIN site_watch_sites s ON s.id = ch.site_id
-      WHERE ch.detected_at > now() - make_interval(days => ${ROZ_CHANGE_DAYS})
-        AND (${includeLow} OR ch.severity <> 'low')
-      GROUP BY s.label, ch.run_id, coalesce(ch.group_key, ch.id::text), ch.category, ch.field, ch.severity
-      ORDER BY array_position(ARRAY['critical','high','medium','low'], ch.severity), max(ch.detected_at) DESC
+      WITH g AS (
+        SELECT ch.*, s.label AS site, ${VALUE_KEY} AS value_key
+        FROM site_watch_changes ch
+        JOIN site_watch_sites s ON s.id = ch.site_id
+        WHERE (${f.days}::int IS NULL OR ch.detected_at > now() - make_interval(days => ${f.days}::int))
+        ${square}
+      )
+      SELECT md5(value_key) AS key, site_id::int AS "siteId", site, category, field, severity,
+             (array_agg(url ORDER BY detected_at DESC, id DESC))[1] AS url,
+             count(DISTINCT url)::int AS pages,
+             coalesce((array_agg(DISTINCT url) FILTER (WHERE url IS NOT NULL))[1:20], '{}') AS "pageList",
+             count(DISTINCT run_id)::int AS scans,
+             to_json(min(detected_at)) #>> '{}' AS "firstSeen",
+             to_json(max(detected_at)) #>> '{}' AS "lastSeen",
+             (array_agg(before ORDER BY detected_at DESC, id DESC))[1] AS before,
+             (array_agg(after ORDER BY detected_at DESC, id DESC))[1] AS after,
+             (array_agg(diff ORDER BY detected_at DESC, id DESC))[1] AS diff,
+             bool_and(acknowledged_at IS NOT NULL) AS seen,
+             max(acknowledged_by_name) AS "seenBy",
+             to_json(max(acknowledged_at)) #>> '{}' AS "seenAt"
+      FROM g
+      GROUP BY site_id, site, category, field, severity, value_key
+      ORDER BY array_position(ARRAY['critical','high','medium','low'], severity), max(detected_at) DESC
       LIMIT ${ROZ_CHANGE_LIMIT}
     `),
-    db.execute(sql`
-      SELECT severity, count(*)::int AS n FROM site_watch_changes
-      WHERE detected_at > now() - make_interval(days => ${ROZ_CHANGE_DAYS})
-      GROUP BY severity
-    `),
   ])
+  const all = rowsOf<RozChangeRow>(changeRows).map((c) => ({
+    ...c,
+    before: cut(c.before),
+    after: cut(c.after),
+    diff: c.diff ? { lines: (c.diff.lines ?? []).slice(0, 8).map((l) => String(cut(l))), total: c.diff.total } : null,
+  }))
+  const counts: Record<string, number> = {}
+  for (const c of all) if (!c.seen) counts[c.severity] = (counts[c.severity] ?? 0) + 1
   return {
     sites: rowsOf<RozSiteRow>(siteRows),
-    changes: rowsOf<RozChangeRow>(changeRows),
-    counts: Object.fromEntries(rowsOf<{ severity: string; n: number }>(countRows).map((r) => [r.severity, r.n])),
+    changes: all.filter((c) => (f.includeLow || c.severity !== "low") && (f.includeSeen || !c.seen)),
+    counts,
   }
+}
+
+export type RozHeatCell = { siteId: number; day: string; worst: string; changes: number }
+
+/** Worst severity and change count per site per scan date, from `fromISO` (Melbourne date) on. */
+export async function readRozHeat(db: Db, fromISO: string): Promise<RozHeatCell[]> {
+  const rows = await db.execute(sql`
+    SELECT r.site_id::int AS "siteId", r.scan_date::text AS day,
+           (ARRAY['critical','high','medium','low'])[min(array_position(ARRAY['critical','high','medium','low'], ch.severity))] AS worst,
+           count(*)::int AS changes
+    FROM site_watch_changes ch
+    JOIN site_watch_runs r ON r.id = ch.run_id
+    WHERE r.scan_date >= ${fromISO}::date
+    GROUP BY r.site_id, r.scan_date
+  `)
+  return rowsOf<RozHeatCell>(rows)
+}
+
+/**
+ * Mark seen (Q416): every change in the group up to `upTo` (its last seen
+ * when the page showed it) is stamped with who and when. A change detected
+ * later joins the group unseen, so the group shows again. Returns how many.
+ */
+export async function markGroupSeen(
+  db: Db,
+  g: { siteId: number; category: string; field: string; severity: string; key: string; upTo: string },
+  who: { email: string; name: string },
+): Promise<number> {
+  const result = await db.execute(sql`
+    UPDATE site_watch_changes ch
+    SET acknowledged_by = ${who.email}, acknowledged_by_name = ${who.name}, acknowledged_at = now()
+    WHERE ch.site_id = ${g.siteId} AND ch.category = ${g.category} AND ch.field = ${g.field}
+      AND ch.severity = ${g.severity} AND md5(${VALUE_KEY}) = ${g.key}
+      AND ch.detected_at <= ${g.upTo}::timestamptz AND ch.acknowledged_at IS NULL
+    RETURNING ch.id
+  `)
+  return rowsOf(result).length
+}
+
+/** Tracked switch (Q415: a site switched off keeps its history and is not queued). False when no such site. */
+export async function setSiteEnabled(db: Db, id: number, enabled: boolean): Promise<boolean> {
+  const rows = await db
+    .update(sites)
+    .set({ enabled, updatedAt: sql`now()` })
+    .where(eq(sites.id, id))
+    .returning({ id: sites.id })
+  return rows.length > 0
+}
+
+/**
+ * Adds a site by hand for a client: any page address on the web, cut to its
+ * origin and path like a client website (sites.ts). Labelled with the
+ * client's name. Refuses a test client, a missing client and an address
+ * already tracked (by any client).
+ */
+export async function addSite(
+  db: Db,
+  clientId: number,
+  url: string,
+): Promise<{ id: number } | { error: "bad_url" | "no_client" | "duplicate" }> {
+  const [client] = await db
+    .select({ id: schema.clients.id, name: schema.clients.mpClientName })
+    .from(schema.clients)
+    .where(and(eq(schema.clients.id, clientId), eq(schema.clients.isTestClient, false)))
+  if (!client) return { error: "no_client" }
+  const [site] = sitesFromClients([{ id: client.id, name: client.name, website: url }])
+  if (!site) return { error: "bad_url" }
+  const inserted = await db.insert(sites).values(site).onConflictDoNothing().returning({ id: sites.id })
+  return inserted[0] ? { id: inserted[0].id } : { error: "duplicate" }
+}
+
+/** Clients a site can be added for: every non-test client, by name. */
+export async function readRozClients(db: Db): Promise<{ id: number; name: string }[]> {
+  const rows = await db
+    .select({ id: schema.clients.id, name: schema.clients.mpClientName })
+    .from(schema.clients)
+    .where(eq(schema.clients.isTestClient, false))
+    .orderBy(schema.clients.mpClientName)
+  return rows.filter((r): r is { id: number; name: string } => !!r.name?.trim())
 }

@@ -1,8 +1,8 @@
 /**
  * Site Watch (migration 0122). SQL is source of truth. A daily scan of each
  * client website: sites, one run per site per Melbourne date, the latest
- * snapshot per page, and the change log (runs and their changes are deleted
- * after 90 days). Read and written only through lib/siteWatch/store.ts,
+ * snapshot per page, and the change log (runs and their changes are kept
+ * forever, Q413). Read and written only through lib/siteWatch/store.ts,
  * behind the switch site_watch, which needs the marker 0122_site_watch.
  * RLS on; no ava_readonly grant.
  */
