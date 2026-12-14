@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
+import { clientFeatureOn } from "@/lib/features/client"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -45,6 +46,10 @@ function rememberDraftId(draftId: string): void {
 export function CreateDraftLanding() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const shellMba = (searchParams.get("mba") ?? "").trim()
+  // One way to start a campaign (switch campaign_shell_create): a plain Start new opens Create campaign.
+  // Links that carry plan details (schedule ingest, compare) still open the plan form.
+  const startOnShell = clientFeatureOn("campaign_shell_create") && searchParams.toString() === ""
   const fileRef = useRef<HTMLInputElement>(null)
   const [userId, setUserId] = useState("")
   const [drafts, setDrafts] = useState<LocalDraftRecord[]>([])
@@ -53,11 +58,14 @@ export function CreateDraftLanding() {
   const [pendingDelete, setPendingDelete] = useState<LocalDraftRecord | null>(null)
 
   const openDraft = useCallback(
-    (draftId: string) => {
+    (draftId: string, replace = false) => {
       rememberDraftId(draftId)
       const params = new URLSearchParams(searchParams.toString())
       params.set("draft", draftId)
-      router.push(`/mediaplans/create?${params.toString()}`)
+      const href = `/mediaplans/create?${params.toString()}`
+      // replace when opened for the person, so Back doesn't land here and open it again
+      if (replace) router.replace(href)
+      else router.push(href)
     },
     [router, searchParams],
   )
@@ -86,6 +94,7 @@ export function CreateDraftLanding() {
     visible.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0))
     setDrafts(visible)
     setReady(true)
+    return visible
   }, [])
 
   useEffect(() => {
@@ -98,7 +107,12 @@ export function CreateDraftLanding() {
         const email = String(json.user?.email ?? "").trim()
         if (!email || cancelled) return
         setUserId(email)
-        await reload(email)
+        const visible = await reload(email)
+        // Add media on a campaign (?mba=): straight into its newest unsaved draft, or a new one.
+        if (shellMba && !cancelled && clientFeatureOn("campaign_shell_create")) {
+          const mine = visible.find((r) => (r.previewMba || r.state.mbaNumber || "").toLowerCase() === shellMba.toLowerCase())
+          openDraft(mine?.draftId ?? crypto.randomUUID(), true)
+        }
       } catch {
         if (!cancelled) setReady(true)
       }
@@ -106,7 +120,7 @@ export function CreateDraftLanding() {
     return () => {
       cancelled = true
     }
-  }, [reload])
+  }, [reload, shellMba, openDraft])
 
   async function onImport(file: File) {
     setError(null)
@@ -149,12 +163,13 @@ export function CreateDraftLanding() {
         <Button
           type="button"
           onClick={() => {
+            if (startOnShell) return router.push("/mediaplans/new")
             const id = crypto.randomUUID()
             if (!isCreateDraftId(id)) return
             openDraft(id)
           }}
         >
-          Start new
+          {startOnShell ? "Create campaign" : "Start new"}
         </Button>
         <Button type="button" variant="outline" onClick={() => fileRef.current?.click()}>
           Import draft

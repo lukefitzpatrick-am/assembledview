@@ -19,6 +19,7 @@ import { RecentInsightsPanel } from "@/components/insights/RecentInsightsPanel"
 import { ClientMeetingsSection } from "@/components/dashboard/ClientMeetingsSection"
 import dynamic from "next/dynamic"
 import { clientFeatureOn } from "@/lib/features/client"
+import { createCampaignHref } from "@/lib/campaignSetup/listRows"
 import { ClientIdentitySection } from "@/components/client-hub/ClientIdentitySection"
 import type { ClientIdentityRow } from "@/lib/clients/identity"
 import { ClientBrainSlideOver } from "@/components/dashboard/modals/ClientBrainSlideOver"
@@ -639,12 +640,12 @@ export function ClientDashboardPageContent({
         <ViewStateBoundary
           state={campaignsViewState}
           emptyTitle="No campaigns yet"
-          emptyMessage="Create a media plan for this client to get started."
+          emptyMessage="Create a campaign for this client to get started."
           emptyAction={
             <Button type="button" asChild>
-              <Link href="/mediaplans/create">
+              <Link href={createCampaignHref(clientFeatureOn("campaign_shell_create"))}>
                 <PlusCircle className="mr-2 h-4 w-4" />
-                Create Media Plan
+                Create campaign
               </Link>
             </Button>
           }

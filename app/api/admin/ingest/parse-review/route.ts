@@ -207,7 +207,8 @@ async function handlePOST(request: NextRequest) {
           mba !== "create" && (await isFeatureOn("campaign_shell_create")) && (await isShellWithoutVersion(mba))
         const redirectTo =
           mba === "create"
-            ? "/mediaplans/create"
+            ? // The query keeps the create landing on the plan form (a bare Start new opens Create campaign).
+              "/mediaplans/create?from=schedule"
             : shellStart
               ? `/mediaplans/create?mba=${encodeURIComponent(mba)}`
               : `/mediaplans/mba/${encodeURIComponent(mba)}/edit`

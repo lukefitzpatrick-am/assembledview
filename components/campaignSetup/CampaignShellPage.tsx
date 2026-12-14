@@ -10,6 +10,8 @@
  * once (phase 1, unchanged) for the account lead and team. Otherwise, or if it
  * stopped part way, it offers Set up in Teams / Finish Teams set-up. Once the
  * campaign's folder is linked, any brief files still held are filed in 01. Brief.
+ * With &next=plan (Create and add media now) the page then opens the plan form
+ * for this campaign, unless Teams stopped or a brief file or warning needs reading.
  */
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -70,6 +72,7 @@ export function CampaignShellPage({ mba }: { mba: string }) {
   const [cancelling, setCancelling] = useState(false)
   const autoRan = useRef(false)
   const filing = useRef(false)
+  const alive = useRef(true)
 
   const loadShell = useCallback(async () => {
     const res = await fetch(`/api/campaigns/setup?mba=${encodeURIComponent(mba)}`).catch(() => null)
@@ -96,16 +99,17 @@ export function CampaignShellPage({ mba }: { mba: string }) {
     return l
   }, [mba])
 
-  /** One file per call (each call stays inside the time limit); fileHeldBriefs calls again while there is more. */
+  /** One file per call (each call stays inside the time limit); fileHeldBriefs calls again while there is more. True when all filed. */
   const fileBriefs = useCallback(
     async (retryFailed = false) => {
-      if (filing.current) return
+      if (filing.current) return false
       filing.current = true
       setFileMsg("Filing the brief in 01. Brief…")
       const r = await fileHeldBriefs(mba, retryFailed)
       filing.current = false
       setFileMsg(r.error ?? (r.failed ? `${r.failed} brief file(s) could not be filed; see below.` : null))
       await loadShell()
+      return !r.error && !r.failed
     },
     [mba, loadShell],
   )
@@ -119,40 +123,60 @@ export function CampaignShellPage({ mba }: { mba: string }) {
       const res = await fetch("/api/admin/m365-links/campaign", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mba, people }) }).catch(() => null)
       const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; madeFolders?: number; reusedFolders?: number; peopleFailed?: { email: string }[] }
       setRunning(false)
+      let ok = Boolean(res?.ok)
       if (!res?.ok) {
         setClash(res?.status === 409 && /already in this client's Team/.test(b.error ?? ""))
         setTeamsMsg(b.error ?? "Teams set-up stopped. Use Finish Teams set-up to carry on.")
       } else {
         const failed = b.peopleFailed ?? []
+        if (failed.length) ok = false
         setTeamsMsg(
           `Teams is ready: channel and ${(b.madeFolders ?? 0) + (b.reusedFolders ?? 0)} folders.` +
             (failed.length ? ` Not added to the Team: ${failed.map((f) => f.email).join(", ")}. Add them in Teams.` : ""),
         )
       }
       const l = await loadLink()
-      if (l?.status === "ready" && s.briefFiles.some((f) => !f.filedAt)) await fileBriefs()
+      ok = ok && (l?.status ?? "ready") === "ready"
+      if (l?.status === "ready" && s.briefFiles.some((f) => !f.filedAt)) ok = (await fileBriefs()) && ok
+      return ok
     },
     [mba, loadLink, fileBriefs],
   )
 
   useEffect(() => {
     void (async () => {
+      // Read before the URL is tidied: go on to the plan only when nothing on this page needs reading.
+      const toPlan = params.get("next") === "plan" && !params.get("briefFailed") && !params.get("warn")
+      const page = `/mediaplans/mba/${encodeURIComponent(mba)}`
+      // Tidy the URL first so Back from the plan form lands on this page, not on Create again; skip if they have left.
+      const toPlanNow = () => {
+        if (!alive.current) return
+        window.history.replaceState(null, "", page)
+        router.push(`/mediaplans/create?mba=${encodeURIComponent(mba)}`)
+      }
       const s = await loadShell()
       if (!s) return
       const l = await loadLink()
       if (l && (l.status ?? "ready") === "ready") {
-        if (s.briefFiles.some((f) => !f.filedAt && !f.filedError)) await fileBriefs()
+        const filed = s.briefFiles.some((f) => !f.filedAt && !f.filedError) ? await fileBriefs() : true
+        if (toPlan && filed) toPlanNow()
       } else if (params.get("setup") === "1" && !s.teamsSkippedReason && !autoRan.current && clientFeatureOn("m365_campaign_create")) {
         autoRan.current = true
         // Drop ?setup=1 so a reload doesn't press it again.
-        router.replace(`/mediaplans/mba/${encodeURIComponent(mba)}`)
-        await runTeams(s)
+        router.replace(page)
+        if ((await runTeams(s)) && toPlan) toPlanNow()
+      } else if (toPlan) {
+        toPlanNow()
       }
     })()
     codexGet(`tasks?mba_number=${encodeURIComponent(mba)}&per_page=8&sort=due_asc`)
       .then((r) => (r.ok ? r.json() : null))
       .then((b: { items?: Task[] } | null) => setTasks(b?.items ?? null))
       .catch(() => setTasks(null))
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
     // Run once per page load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mba])
@@ -213,7 +237,7 @@ export function CampaignShellPage({ mba }: { mba: string }) {
               ) : null}
               <CampaignResponsesButton mbaNumber={shell.mba} />
               <Button asChild variant="action">
-                <Link href={`/mediaplans/create?mba=${encodeURIComponent(shell.mba)}`}>Start the plan</Link>
+                <Link href={`/mediaplans/create?mba=${encodeURIComponent(shell.mba)}`}>Add media</Link>
               </Button>
             </div>
           )

@@ -5,7 +5,10 @@
  * drop zone, the campaign facts, the team, Set up in Teams and the tasks, with
  * a box that says what pressing Create will do. Create saves the campaign with
  * no plan (call 1), uploads the brief files, then opens the campaign page,
- * which sets it up in Teams and files the brief.
+ * which sets it up in Teams and files the brief. "Create and add media now"
+ * does the same, then the campaign page opens the plan form for it; otherwise
+ * media is added later with Add media on the campaign page. This is the one
+ * way to start a campaign while the switch is on.
  */
 import { upload } from "@vercel/blob/client"
 import Link from "next/link"
@@ -194,7 +197,7 @@ export function CreateCampaignScreen(props: {
     }
   }
 
-  async function create() {
+  async function create(addMedia = false) {
     if (!check.ok) return setError(check.error)
     setError(null)
     setBusy("Saving the campaign…")
@@ -227,6 +230,7 @@ export function CreateCampaignScreen(props: {
       }
     }
     const q = new URLSearchParams({ setup: "1" })
+    if (addMedia) q.set("next", "plan")
     if (failed.length) q.set("briefFailed", failed.join(", "))
     if (out.warnings?.length) q.set("warn", out.warnings.join(" "))
     router.push(`${out.campaignPageUrl}?${q.toString()}`)
@@ -238,12 +242,7 @@ export function CreateCampaignScreen(props: {
     <PageShell>
       <PageHeader
         title="Create campaign"
-        lede="Make the campaign the day the brief arrives. AV saves it with no plan yet, sets it up in Teams with its folders, files the brief and makes the tasks. Start the plan when you're ready."
-        actions={
-          <Button asChild variant="ghost">
-            <Link href="/mediaplans/create">Open the plan form instead</Link>
-          </Button>
-        }
+        lede="Make the campaign the day the brief arrives. AV saves it, sets it up in Teams with its folders, files the brief and makes the tasks. Add the media now, or later from the campaign page."
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">
@@ -407,7 +406,7 @@ export function CreateCampaignScreen(props: {
         <aside className="h-fit space-y-3 rounded-card border border-border bg-card p-4 text-sm lg:sticky lg:top-4" aria-label="What Create will do">
           <h2 className="text-base font-medium text-foreground">Pressing Create will</h2>
           <ul className="list-disc space-y-1 pl-5">
-            <li>Save the campaign{nextMba ? ` as ${nextMba}` : ""}, status Planned, with no plan yet.</li>
+            <li>Save the campaign{nextMba ? ` as ${nextMba}` : ""}, status Planned. Media goes in now with the second button, or later with Add media.</li>
             {teamsOn ? (
               <li>
                 Make the channel {channel ? <strong>&ldquo;{channel}&rdquo;</strong> : "“Campaign Name - MBA Number”"} in the client&apos;s Team, with the campaign folders inside.
@@ -425,8 +424,11 @@ export function CreateCampaignScreen(props: {
           </ul>
           <p className="text-muted-foreground">Nothing that already exists in Teams is renamed, moved or deleted.</p>
           {error ? <p className="text-destructive">{error}</p> : !check.ok && (name || start || clientId) ? <p className="text-muted-foreground">{check.error}</p> : null}
-          <Button className="w-full" variant="action" disabled={Boolean(busy) || !check.ok} onClick={create}>
+          <Button className="w-full" variant="action" disabled={Boolean(busy) || !check.ok} onClick={() => void create(false)}>
             {busy ?? "Create campaign"}
+          </Button>
+          <Button className="w-full" variant="outline" disabled={Boolean(busy) || !check.ok} onClick={() => void create(true)}>
+            Create and add media now
           </Button>
         </aside>
       </div>

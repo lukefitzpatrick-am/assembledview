@@ -1,6 +1,6 @@
 "use client"
 
-/** + Create in the top bar (phase A, switch campaign_shell_create, admins only). Campaign is the first item. */
+/** + Create in the top bar (phase A, switch campaign_shell_create, admins only). Media goes in from the campaign, so there is no plan-only item. */
 import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
@@ -24,9 +24,6 @@ export function CreateMenu() {
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/scopes-of-work/create">Scope of work</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/mediaplans/create">Media plan only</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

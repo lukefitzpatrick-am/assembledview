@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { HomeAttentionList, HomeSpendRow, HomeStartingSoon, type HomeAttentionState } from "@/components/dashboard/HomeBrief"
 import { clientFeatureOn } from "@/lib/features/client"
+import { createCampaignHref } from "@/lib/campaignSetup/listRows"
 import { HomeMyDay } from "@/components/dashboard/HomeMyDay"
 import { MyListPanel } from "@/components/ava/MyListPanel"
 import { HomeStatTile } from "@/components/dashboard/HomeStatTile"
@@ -2030,9 +2031,9 @@ export default function DashboardOverview({
           <Button
             type="button"
             className="h-9 whitespace-nowrap"
-            onClick={() => router.push("/mediaplans/create")}
+            onClick={() => router.push(createCampaignHref(clientFeatureOn("campaign_shell_create")))}
           >
-            Create Media Plan
+            Create campaign
           </Button>
         }
       />
