@@ -71,7 +71,7 @@ const writer = {
 const reader = { listChannels: async () => graph.channels }
 vi.mock("@/lib/m365/links/create.server", () => ({ missingWriteEnv: () => [], provisioningClients: () => ({ reader, writer }) }))
 
-const { runPreviousCampaigns, moveBack } = await import("../previousCampaigns.server")
+const { runPreviousCampaigns, moveBack, plainMoveError } = await import("../previousCampaigns.server")
 
 const campaign = (over: Record<string, unknown> = {}) => ({
   mba: "BOSS009",
@@ -296,5 +296,13 @@ describe("Move back", () => {
     db.selects.push([moved])
     expect(await moveBack("boss009", "luke@x")).toMatchObject({ ok: false, status: 409 })
     expect(graph.calls).toEqual([])
+  })
+})
+
+describe("plain move errors", () => {
+  it("says a held folder is on hold and that nothing changed (BOSS008)", () => {
+    const raw = "Microsoft said 403 reading moving the folder: accessDenied, Request was cancelled by event received. If attempting to delete a non-empty folder, it's possible that it's on hold"
+    expect(plainMoveError(raw)).toMatch(/on hold.*Nothing was changed/)
+    expect(plainMoveError("Microsoft said 409: nameAlreadyExists")).toBe("Microsoft said 409: nameAlreadyExists")
   })
 })

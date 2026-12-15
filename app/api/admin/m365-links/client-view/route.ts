@@ -20,12 +20,19 @@ export async function GET(request: NextRequest) {
   const gate = await requireAdmin(request)
   if ("response" in gate) return gate.response
   const params = request.nextUrl.searchParams
+  const started = Date.now()
+  // Same "slow:" line as the Campaigns list, so a slow read shows in the npm start window.
+  const timed = (what: string, value: unknown) => {
+    const ms = Date.now() - started
+    if (ms > 1000) console.warn(`[api/admin/m365-links/client-view] slow: ${what} ${ms} ms`)
+    return NextResponse.json(value)
+  }
   try {
     const m = mba(params.get("mba"))
-    if (m) return NextResponse.json(await campaignLiveState(m))
+    if (m) return timed(`mba=${m}`, await campaignLiveState(m))
     const c = code(params.get("code"))
     if (!c) return NextResponse.json({ error: "code or mba is required." }, { status: 400 })
-    return NextResponse.json(await clientView(c))
+    return timed(`code=${c}`, await clientView(c))
   } catch (err) {
     console.error("[api/admin/m365-links/client-view GET]", err)
     return NextResponse.json({ error: "Could not read this client." }, { status: 500 })

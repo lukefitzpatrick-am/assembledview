@@ -32,11 +32,17 @@ type ClientItem = {
   toMove: number
 }
 
+/** A read never sits on "Reading…": after 25 seconds it stops and says so (Luke, 15 Dec: the page looked stuck). */
+const READ_LIMIT_MS = 25_000
+
 async function getJson<T>(url: string): Promise<{ ok: boolean; data: T & { error?: string } }> {
-  const res = await fetch(url).catch(() => null)
-  const data = ((await res?.json().catch(() => null)) ?? {}) as T & {
-    error?: string
-  }
+  let timedOut = false
+  const res = await fetch(url, { signal: AbortSignal.timeout(READ_LIMIT_MS) }).catch((err: unknown) => {
+    timedOut = err instanceof DOMException && err.name === "TimeoutError"
+    return null
+  })
+  const data = ((await res?.json().catch(() => null)) ?? {}) as T & { error?: string }
+  if (!res) data.error = timedOut ? "This took more than 25 seconds, so AV stopped waiting. Press Refresh or press Try again." : "Could not reach AV."
   return { ok: Boolean(res?.ok), data }
 }
 
@@ -140,6 +146,7 @@ export function M365AdminClients() {
         </ul>
         <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a client" aria-label="Find a client" />
         {error ? <p className="text-sm text-muted-foreground">{error}</p> : null}
+        {!clients && !error ? <p className="px-2.5 text-sm text-muted-foreground">Reading clients…</p> : null}
         <ul className="max-h-[60vh] space-y-0.5 overflow-y-auto">
           {shown.map((c) =>
             item(
@@ -228,7 +235,15 @@ function ClientDetail({ code, onChange }: { code: string; onChange: () => void }
     onChange()
   }
 
-  if (error) return <p className="text-sm text-muted-foreground">{error}</p>
+  if (error)
+    return (
+      <div className="space-y-2 text-sm text-muted-foreground">
+        <p>{error}</p>
+        <Button size="sm" variant="outline" onClick={() => void load()}>
+          Try again
+        </Button>
+      </div>
+    )
   if (!data) return <p className="text-sm text-muted-foreground">Reading {code}…</p>
   const count = (r: Filter) => data.campaigns.filter((c) => c.rule === r).length
   const rows = filter === "all" ? data.campaigns : data.campaigns.filter((c) => c.rule === filter)

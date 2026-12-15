@@ -340,10 +340,20 @@ async function moveOne(
       .where(eq(m365CampaignMoves.id, row.id))
     return { ok: true, to, archived: archived.ok, error: archived.ok ? undefined : archived.error }
   } catch (err) {
-    const why = message(err, "Microsoft 365 refused the move.")
+    const why = plainMoveError(message(err, "Microsoft 365 refused the move."))
     await log(c.mba, actor, "moved_to_previous_campaigns", "failure", why)
     return { ok: false, why }
   }
+}
+
+/**
+ * SharePoint's own words for a folder it won't move because something in it is
+ * held (a retention label that makes a file a record, or a hold), put plainly.
+ * Seen on BOSS008 (15 Dec).
+ */
+export function plainMoveError(raw: string): string {
+  if (!/accessDenied/i.test(raw) || !/on hold|cancelled by event/i.test(raw)) return raw
+  return "SharePoint refused to move this folder (it says something in it is on hold or protected, for example a retention label on a file). Nothing was changed: the folder and channel are as they were. Try moving the folder by hand in SharePoint into zz Previous Campaigns / the FY folder: SharePoint shows the reason, and if it moves, press Move now here to record it and archive the channel."
 }
 
 /** Teams archives and unarchives in the background: wait (about 10 seconds at most) until the channel shows the wanted state. */
