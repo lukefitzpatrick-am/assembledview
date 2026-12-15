@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useToast } from "@/components/ui/use-toast"
 import { prefillFileProblem } from "@/lib/campaignSetup/avaPrefill"
-import { ABN_REGISTER, cleanDetail, DETAIL_FIELDS, DETAIL_LABEL, type DetailKey, type Suggestion } from "@/lib/clientOnboarding/details"
+import { ABN_REGISTER, cleanDetail, DETAIL_FIELDS, DETAIL_LABEL, type DetailKey, type PitchFile, type Suggestion } from "@/lib/clientOnboarding/details"
 
 type Row = Suggestion & { use: boolean; touched?: boolean }
 const BY_HAND = "Edited by hand"
@@ -18,13 +18,14 @@ const BY_HAND = "Edited by hand"
  * ABN register. Each row shows where it came from; nothing is saved until a person
  * presses Save these details, which goes through the client PATCH like the edit form.
  */
-export function OnboardingDetailsCard({ clientId, onSaved }: { clientId: number; onSaved: () => void }) {
+export function OnboardingDetailsCard({ clientId, fromOpportunity = false, onSaved }: { clientId: number; fromOpportunity?: boolean; onSaved: () => void }) {
   const { toast } = useToast()
   const [url, setUrl] = useState("")
   const [abn, setAbn] = useState("")
   const [rows, setRows] = useState<Row[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [pitch, setPitch] = useState<PitchFile[] | null>(null)
 
   const ask = async (what: string, init: RequestInit) => {
     setBusy(what)
@@ -47,6 +48,22 @@ export function OnboardingDetailsCard({ clientId, onSaved }: { clientId: number;
       })
     } catch {
       setError("Not read. Check your connection and try again.")
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  // CC4c: the won opportunity's pitch files in New Business, read in place (nothing copied).
+  const showPitch = async () => {
+    setBusy("pitch_files")
+    setError(null)
+    try {
+      const res = await fetch(`/api/clients/${clientId}/details`, { method: "POST", credentials: "include", ...json({ action: "pitch_files" }) })
+      const out = (await res.json().catch(() => ({}))) as { error?: string; files?: PitchFile[] }
+      if (!res.ok) return setError(out.error ?? "Could not list the pitch files.")
+      setPitch(out.files ?? [])
+    } catch {
+      setError("Not listed. Check your connection and try again.")
     } finally {
       setBusy(null)
     }
@@ -125,7 +142,33 @@ export function OnboardingDetailsCard({ clientId, onSaved }: { clientId: number;
           />
         </div>
       </div>
-      {busy && busy !== "save" ? <p role="status" className="text-sm text-muted-foreground">AVA is reading. This can take up to a minute.</p> : null}
+      {fromOpportunity ? (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <Label>Pitch files from New business</Label>
+            <Button variant="outline" size="sm" disabled={!!busy} onClick={() => void showPitch()}>
+              {busy === "pitch_files" ? "Looking" : pitch ? "Look again" : "Show pitch files"}
+            </Button>
+          </div>
+          {pitch && pitch.length === 0 ? <p className="text-sm text-muted-foreground">No files AVA can read in the opportunity&apos;s folder.</p> : null}
+          {pitch && pitch.length > 0 ? (
+            <ul className="divide-y divide-border">
+              {pitch.map((f) => (
+                <li key={f.id} className="flex items-center justify-between gap-2 py-1.5">
+                  <span className="truncate text-sm">
+                    {f.folder ? <span className="text-muted-foreground">{f.folder} / </span> : null}
+                    {f.name}
+                  </span>
+                  <Button variant="outline" size="sm" disabled={!!busy} onClick={() => void ask(`pitch:${f.id}`, json({ action: "pitch_file", itemId: f.id }))}>
+                    {busy === `pitch:${f.id}` ? "Reading" : "Read"}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+      {busy && busy !== "save" && busy !== "pitch_files" ? <p role="status" className="text-sm text-muted-foreground">AVA is reading. This can take up to a minute.</p> : null}
       {error ? <p role="alert" className="text-sm text-status-critical-fg">{error}</p> : null}
 
       {rows.length > 0 ? (

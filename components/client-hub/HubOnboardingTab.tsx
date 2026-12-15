@@ -226,7 +226,7 @@ export function HubOnboardingTab({ clientId }: { clientId: number | null }) {
       </div>
 
       {open && clientId ? (
-        <OnboardingDetailsCard clientId={clientId} onSaved={() => void refresh()} />
+        <OnboardingDetailsCard clientId={clientId} fromOpportunity={Boolean(load.opportunity)} onSaved={() => void refresh()} />
       ) : null}
 
       {clientId ? (

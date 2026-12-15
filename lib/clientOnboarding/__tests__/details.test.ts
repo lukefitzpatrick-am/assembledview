@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { abnSuggestions, cleanDetail, isValidAbn, pageText, parseAbnRecord, parseDetailSuggestions, pickScanPages } from "../details"
+import { abnSuggestions, cleanDetail, isValidAbn, pageText, parseAbnRecord, parseDetailSuggestions, pickScanPages, pitchFileChoices } from "../details"
 
 test("ABN checksum: the ATO example passes, one digit off fails", () => {
   assert.equal(isValidAbn("51 824 753 556"), true)
@@ -76,4 +76,16 @@ test("ABN register answer: JSONP record, and its own message", () => {
     error: "ABN register: Search text is not a valid ABN or ACN",
   })
   assert.ok("error" in parseAbnRecord("<html>down</html>"))
+})
+
+test("pitch files: readable files at the top and one level in, folders and other types left out", () => {
+  const files = pitchFileChoices([
+    { id: "f1", name: "01 Briefs", isFolder: true, children: [{ id: "a", name: "Brief.pdf", isFolder: false, size: 1000 }, { id: "b", name: "clip.mp4", isFolder: false, size: 1000 }, { id: "c", name: "Big.pptx", isFolder: false, size: 9_000_000 }] },
+    { id: "f2", name: "Empty", isFolder: true, children: null },
+    { id: "t", name: "Credentials.docx", isFolder: false, children: null },
+  ])
+  assert.deepEqual(files, [
+    { id: "a", name: "Brief.pdf", folder: "01 Briefs" },
+    { id: "t", name: "Credentials.docx", folder: null },
+  ])
 })

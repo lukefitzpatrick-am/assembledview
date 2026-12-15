@@ -6,6 +6,7 @@ import { clients } from "@/db/schema"
 import { prefillFileProblem } from "@/lib/campaignSetup/avaPrefill"
 import { checkAbn, readDocument, scanWebsite, type DetailsResult } from "@/lib/clientOnboarding/details.server"
 import { checkAdCopyRateLimit } from "@/lib/creative/adCopy/rateLimit"
+import { listPitchFiles, readPitchFile } from "@/lib/clientOnboarding/pitchFiles.server"
 import { requireAdmin } from "@/lib/requireRole"
 
 export const runtime = "nodejs"
@@ -18,6 +19,8 @@ export const maxDuration = 60
  *   POST { action: "scan", url }   the client's own website, up to 10 pages
  *   POST { action: "abn", abn }    the government ABN register
  *   POST multipart file            one document (pdf, docx, pptx, xlsx, eml, png, jpg)
+ *   POST { action: "pitch_files" }         CC4c: readable files in the won opportunity's folder (reads only)
+ *   POST { action: "pitch_file", itemId }  CC4c: AVA reads one of those files
  */
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -44,6 +47,15 @@ export async function POST(request: NextRequest, { params }: Ctx) {
       return answer(await readDocument(clientName, file.name, Buffer.from(await file.arrayBuffer())))
     }
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
+    if (body?.action === "pitch_files") {
+      const r = await listPitchFiles(clientId)
+      return r.ok ? NextResponse.json(r) : bad(r.error, r.status)
+    }
+    if (body?.action === "pitch_file") {
+      const itemId = typeof body.itemId === "string" ? body.itemId.trim() : ""
+      if (!itemId || itemId.length > 200) return bad("Pick a file.")
+      return answer(await readPitchFile(clientId, clientName, itemId))
+    }
     if (body?.action === "abn") return answer(await checkAbn(typeof body.abn === "string" ? body.abn : ""))
     if (body?.action === "scan") {
       const url = typeof body.url === "string" ? body.url.trim() : ""

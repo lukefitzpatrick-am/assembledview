@@ -6,6 +6,8 @@
  */
 import type Anthropic from "@anthropic-ai/sdk"
 
+import { prefillFileProblem } from "@/lib/campaignSetup/avaPrefill"
+
 /** The client columns AVA may suggest, as the client PATCH route names them. Phones stay manual (stored as numbers). */
 export const DETAIL_FIELDS = [
   ["legalbusinessname", "Legal name"],
@@ -250,4 +252,15 @@ export function abnSuggestions(r: AbnRecord): Suggestion[] {
     const value = cleanDetail(field, raw)
     return value ? [{ field, value, source: ABN_REGISTER }] : []
   })
+}
+
+export type PitchFile = { id: string; name: string; folder: string | null }
+type FolderItem = { id: string; name: string; isFolder: boolean; size?: number; children: { id: string; name: string; isFolder: boolean; size: number }[] | null }
+
+/** CC4c: the won opportunity's files AVA can read: its folder and one level into each subfolder. */
+export function pitchFileChoices(items: FolderItem[]): PitchFile[] {
+  const ok = (f: { name: string; isFolder: boolean; size?: number }) => !f.isFolder && !prefillFileProblem(f.name, f.size ?? 0)
+  return items.flatMap((i) =>
+    i.isFolder ? (i.children ?? []).filter(ok).map((c): PitchFile => ({ id: c.id, name: c.name, folder: i.name })) : ok(i) ? [{ id: i.id, name: i.name, folder: null }] : [],
+  )
 }
