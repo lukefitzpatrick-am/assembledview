@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { isProjectSavedViewScreen, parseSavedViewInput, parseSavedViewScreen } from "@/lib/codex/savedViews"
+import { parseSavedViewInput, parseSavedViewScreen } from "@/lib/codex/savedViews"
 import {
   createSavedView,
   listSavedViews,
@@ -22,8 +22,7 @@ export async function GET(request: Request) {
   const email = sessionEmail(auth.session)
   if (!email) return jsonError(401, "unauthorised")
   const screen = parseSavedViewScreen(new URL(request.url).searchParams.get("screen")?.trim() || "tasks")
-  // A project's views (B40) need codex_projects too.
-  if (!screen || (isProjectSavedViewScreen(screen) && false)) {
+  if (!screen) {
     return jsonError(400, "invalid_screen", "Unknown screen")
   }
   // B42 (C-234): a private project's views only for people who can see it.
@@ -47,9 +46,6 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
   const parsed = parseSavedViewInput(body)
   if (!parsed.ok) return jsonError(400, parsed.error, parsed.message)
-  if (isProjectSavedViewScreen(parsed.value.screen) && false) {
-    return jsonError(400, "invalid_screen", "Unknown screen")
-  }
   if (!(await canUseSavedViewScreen(parsed.value.screen, email))) return jsonError(404, "not_found")
   try {
     const view = await createSavedView(email, parsed.value)

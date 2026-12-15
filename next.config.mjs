@@ -114,7 +114,6 @@ const nextConfig = {
     // deleted export-report entry listed).
     "/api/reports/on-demand": ["./lib/reports/assets/v5/**", "./lib/ava/skills/content/**"],
     "/api/cron/on-demand-decks": ["./lib/reports/assets/v5/**", "./lib/ava/skills/content/**"],
-    "/api/cron/reports-worker": ["./lib/reports/assets/v5/**", "./lib/ava/skills/content/**"],
     "/api/admin/reports/runs/[id]/generate": ["./lib/reports/assets/v5/**", "./lib/ava/skills/content/**"],
     "/api/mba/generate": ["./public/brand/**"],
     "/api/scopes-of-work/generate-pdf": ["./public/brand/**"],

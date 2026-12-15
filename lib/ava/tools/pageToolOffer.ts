@@ -31,7 +31,7 @@ function envToolFlags(): AvaToolFlags {
     trueUp: true,
     dataQuery: featureEnvValue("ava_data_query"),
     sharepoint: featureEnvValue("ava_sharepoint"),
-    codexMemory: false,
+    codexMemory: true,
     helpers: true,
     taskProposals: true,
     mailDrafts: true,

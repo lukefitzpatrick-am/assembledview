@@ -32,7 +32,7 @@ type AuthContextValue = {
   isClient: boolean;
   /** Set while an admin is viewing as a client. */
   viewAs: ViewAsClientInfo | null;
-  /** VIEW_AS_ENABLED (server-read). Gates the entry points only. */
+  /** Server-read: a view-as signing key exists. Gates the entry points only. */
   viewAsEnabled: boolean;
   login: () => void;
   logout: () => void;

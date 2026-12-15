@@ -432,9 +432,7 @@ test("FC3: only the margin report's own files read the date, the FC9 and C-185 s
     "lib/finance/sections/fixedCostMargin/excel.ts",
     "lib/finance/sections/fixedCostMargin/query.ts",
     "lib/finance/sections/fixedCostMargin/fromDate.ts",
-    "lib/finance/sections/fixedCostMargin/fromDate.server.ts",
     "lib/finance/sections/fixedCostMargin/noSpend.ts",
-    "lib/finance/sections/fixedCostMargin/noSpend.server.ts",
     "components/finance/sections/costs/CostsFixedCostMarginClient.tsx",
   ])
   // B31fix: the C-185 switch and its rule (noSpendYet) are held to the same scan.
