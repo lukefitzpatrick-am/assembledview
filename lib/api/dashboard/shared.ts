@@ -464,3 +464,39 @@ export function normalizeSchedule(schedule: any): any[] {
   }
   return []
 }
+
+/** One schedule line in one month: its media type label, the raw line and the month's media amount. */
+export type ScheduleMonthLine = { label: string; li: any; amount: number }
+
+/**
+ * The lines of one schedule month, in BOTH shapes:
+ * - 'types' (older): `mediaTypes[].lineItems[]`, the month's amount in `amount`.
+ * - 'costs' (newer): `lineItems{channelKey: line[]}`, each line repeated in every month with
+ *   `monthlyAmounts{"Month Year": media}` (fees sit in `feeMonthlyAmounts`, not read).
+ * `production` is left out, as in {@link normalizeDeliveryEntryMediaBreakdown}.
+ * Lines with no media this month are dropped.
+ */
+export function scheduleMonthLines(entry: any): ScheduleMonthLine[] {
+  const out: ScheduleMonthLine[] = []
+  const mediaTypes = Array.isArray(entry?.mediaTypes) ? entry.mediaTypes : []
+  for (const mt of mediaTypes) {
+    const label = mt?.mediaType || mt?.media_type || mt?.type || mt?.name || mt?.channel || 'Unspecified'
+    for (const li of Array.isArray(mt?.lineItems) ? mt.lineItems : []) {
+      const amount = parseMoney(li?.amount)
+      if (amount > 0) out.push({ label, li, amount })
+    }
+  }
+  if (mediaTypes.length > 0) return out
+  const byKey = entry?.lineItems
+  if (!byKey || typeof byKey !== 'object' || Array.isArray(byKey)) return out
+  const month = String(getMonthYearValue(entry) ?? '').trim()
+  for (const [channelKey, lines] of Object.entries(byKey as Record<string, unknown>)) {
+    if (channelKey === 'production' || !Array.isArray(lines)) continue
+    const label = MEDIA_TYPE_LABELS[channelKey] || channelKey
+    for (const li of lines) {
+      const amount = parseMoney((li as any)?.monthlyAmounts?.[month])
+      if (amount > 0) out.push({ label, li, amount })
+    }
+  }
+  return out
+}

@@ -44,3 +44,14 @@ test("a line carrying the catalogue id matches by id, whatever its name", () => 
   )
   assert.equal(totals.get(1)?.bookedFy, 10)
 })
+
+test("newer plans: lines under lineItems{channel} count their month from monthlyAmounts, never fees or production", () => {
+  const line = { header1: "Nine", monthlyAmounts: { "November 2026": 300, "December 2026": 700 }, feeMonthlyAmounts: { "December 2026": 99 } }
+  const months = ["November 2026", "December 2026"].map((monthYear) => ({
+    monthYear,
+    mediaCosts: { television: "1000" },
+    lineItems: { television: [line], production: [{ header1: "Nine", monthlyAmounts: { [monthYear]: 5000 } }] },
+  }))
+  const totals = publisherTotalsFromVersions([pub({})], { kk014: version({ delivery_schedule: months }) }, new Date(2026, 11, 15), "2026-12-15")
+  assert.equal(totals.get(1)?.bookedFy, 1000)
+})

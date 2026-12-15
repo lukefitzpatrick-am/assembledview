@@ -9,7 +9,7 @@ import {
   normalizeSchedule,
   parseMonthYear,
   getMonthYearValue,
-  parseMoney,
+  scheduleMonthLines,
   resolveDashboardCommercialLiveVersionRow,
 } from './shared'
 import { mbaJoinKey } from "@/lib/mediaplan/mbaNumber"
@@ -103,35 +103,19 @@ export async function getPublisherDashboardData(publisher: Publisher): Promise<P
       if (!monthDate || monthDate < fyStart || monthDate > fyEnd) continue
 
       const monthLabel = monthLabelFromDate(monthDate)
-      const mediaTypes = Array.isArray(entry?.mediaTypes) ? entry.mediaTypes : []
 
-      if (mediaTypes.length === 0) continue
-
-      for (const mt of mediaTypes) {
-        const mediaTypeLabel =
-          mt?.mediaType ||
-          mt?.media_type ||
-          mt?.type ||
-          mt?.name ||
-          mt?.channel ||
-          "Unspecified"
-
+      // Both schedule shapes: newer plans keep their lines in `lineItems{channel: [...]}`.
+      for (const { label: mediaTypeLabel, li, amount } of scheduleMonthLines(entry)) {
         if (allowedLabels.size > 0 && !allowedLabels.has(mediaTypeLabel)) continue
-
-        const lineItems = Array.isArray(mt?.lineItems) ? mt.lineItems : []
-        for (const li of lineItems) {
-          if (!lineItemMatchesPublisher(li, { id: publisher.id, publisher_name: name, publisherid: pid })) continue
-          const amount = parseMoney(li?.amount)
-          if (amount <= 0) continue
-          campaignPublisherSpend += amount
-          mediaTypesHit.add(mediaTypeLabel)
-          if (lineItemIsFixedCostMedia(li)) anyFixedCostMedia = true
-          for (const frag of lineItemTargetingFragments(li)) {
-            targetingFragments.add(frag)
-          }
-          deliveryMonthlyMap[monthLabel][mediaTypeLabel] =
-            (deliveryMonthlyMap[monthLabel][mediaTypeLabel] || 0) + amount
+        if (!lineItemMatchesPublisher(li, { id: publisher.id, publisher_name: name, publisherid: pid })) continue
+        campaignPublisherSpend += amount
+        mediaTypesHit.add(mediaTypeLabel)
+        if (lineItemIsFixedCostMedia(li)) anyFixedCostMedia = true
+        for (const frag of lineItemTargetingFragments(li)) {
+          targetingFragments.add(frag)
         }
+        deliveryMonthlyMap[monthLabel][mediaTypeLabel] =
+          (deliveryMonthlyMap[monthLabel][mediaTypeLabel] || 0) + amount
       }
     }
 

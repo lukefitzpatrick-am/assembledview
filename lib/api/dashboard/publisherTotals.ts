@@ -12,7 +12,7 @@ import type { Publisher } from "@/lib/types/publisher"
 import { buildAllowedScheduleLabels } from "@/lib/publisher/scheduleLabels"
 import { resolveCatalogueIdForProfileName } from "@/lib/mediaplans/ingest/publisherCatalogueJoin"
 import { lineItemMatchesPublisher } from "./lineItemMatchesPublisher"
-import { getAustralianFinancialYear, getMonthYearValue, normalizeSchedule, parseMoney, parseMonthYear } from "./shared"
+import { getAustralianFinancialYear, getMonthYearValue, normalizeSchedule, parseMonthYear, scheduleMonthLines } from "./shared"
 
 export type PublisherListTotals = {
   bookedFy: number
@@ -80,15 +80,10 @@ export function publisherTotalsFromVersions(
     for (const entry of schedule) {
       const monthDate = parseMonthYear(getMonthYearValue(entry))
       if (!monthDate || monthDate < fyStart || monthDate > fyEnd) continue
-      for (const mt of Array.isArray(entry?.mediaTypes) ? entry.mediaTypes : []) {
-        const label = mt?.mediaType || mt?.media_type || mt?.type || mt?.name || mt?.channel || "Unspecified"
-        for (const li of Array.isArray(mt?.lineItems) ? mt.lineItems : []) {
-          const amount = parseMoney(li?.amount)
-          if (amount <= 0) continue
-          for (const t of targetsForLine(li, byId, byKey)) {
-            if (t.allowed.size > 0 && !t.allowed.has(label)) continue
-            campaignSpend.set(t.publisher.id, (campaignSpend.get(t.publisher.id) ?? 0) + amount)
-          }
+      for (const { label, li, amount } of scheduleMonthLines(entry)) {
+        for (const t of targetsForLine(li, byId, byKey)) {
+          if (t.allowed.size > 0 && !t.allowed.has(label)) continue
+          campaignSpend.set(t.publisher.id, (campaignSpend.get(t.publisher.id) ?? 0) + amount)
         }
       }
     }

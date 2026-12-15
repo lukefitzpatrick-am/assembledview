@@ -233,7 +233,7 @@ export function PublishersPageClient({ totals }: { totals: Record<number, Publis
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input className="h-9 pl-8" placeholder="Search publishers" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search publishers by name or ID" />
           </div>
-          <Combobox options={mediaTypeOptions} value={mediaType} onValueChange={(v) => setMediaType(v || ANY)} placeholder="Media type" preserveOrder className="w-48" />
+          <Combobox options={mediaTypeOptions} value={mediaType} onValueChange={(v) => setMediaType(v || ANY)} placeholder="Media type" preserveOrder buttonClassName="h-9 w-full sm:w-48" />
           <Combobox
             options={[
               { value: ANY, label: "Any type" },
@@ -244,7 +244,7 @@ export function PublishersPageClient({ totals }: { totals: Record<number, Publis
             onValueChange={(v) => setType(v || ANY)}
             placeholder="Type"
             preserveOrder
-            className="w-44"
+            buttonClassName="h-9 w-full sm:w-44"
           />
           <Combobox
             options={[
@@ -256,7 +256,7 @@ export function PublishersPageClient({ totals }: { totals: Record<number, Publis
             onValueChange={(v) => setBilledBy(v || ANY)}
             placeholder="Billed by"
             preserveOrder
-            className="w-52"
+            buttonClassName="h-9 w-full sm:w-56"
           />
           {publisherFilter ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 py-1 pl-3 pr-1 text-sm" role="status">
