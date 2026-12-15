@@ -3,9 +3,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { AdminGuard } from "@/components/guards/AdminGuard"
+import { M365AdminClients } from "@/components/m365/M365AdminClients"
 import { M365FolderTemplateSection } from "@/components/m365/M365FolderTemplateSection"
-import { PreviousCampaignsSection } from "@/components/m365/PreviousCampaignsSection"
-import { M365LinksAdminSection } from "@/components/m365/M365LinksAdminSection"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -16,6 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { LoadingState } from "@/components/ui/states"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ViewStateBoundary } from "@/components/ui/ViewStateBoundary"
 import { getRouteByExactPath } from "@/lib/nav/routeManifest"
 import type { M365ReconciliationReport } from "@/lib/m365/reconciliation"
@@ -30,7 +30,7 @@ function dash(v: string | null | undefined): string {
 function M365ReconciliationPageInner() {
   const pageLabel =
     getRouteByExactPath("/admin/m365-reconciliation")?.label ??
-    "M365 reconciliation"
+    "Microsoft 365"
   const [report, setReport] = useState<M365ReconciliationReport | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -83,24 +83,29 @@ function M365ReconciliationPageInner() {
   }, [error, loading, report, retry])
 
   return (
-    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 bg-background p-6">
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 bg-background p-6">
       <header className="space-y-1">
         <PageHeader title={pageLabel} />
         <p className="text-sm text-muted-foreground">
-          Clients and their identifiers as AV stores them, and plan MBA numbers with no
-          client. Whether each client is linked to its Team and site is shown in the
-          Microsoft 365 links section.
+          Teams, channels and folders linked to AV. Pick a client to see every campaign, its link
+          and what the zz Previous Campaigns rule does with it.
         </p>
       </header>
 
-      <M365LinksAdminSection />
+      <Tabs defaultValue="clients">
+        <TabsList>
+          <TabsTrigger value="clients">Clients</TabsTrigger>
+          <TabsTrigger value="settings">Settings</TabsTrigger>
+        </TabsList>
+        <TabsContent value="clients" className="pt-4">
+          <M365AdminClients />
+        </TabsContent>
+        <TabsContent value="settings" className="space-y-8 pt-4">
+          <M365FolderTemplateSection />
 
-      <M365FolderTemplateSection />
+          <M365FolderTemplateSection kind="client_general" />
 
-      <M365FolderTemplateSection kind="client_general" />
-
-      <PreviousCampaignsSection />
-
+          <h2 className="text-lg font-medium text-foreground">Client records check</h2>
       <ViewStateBoundary
         state={viewState}
         errorTitle="Could not load reconciliation"
@@ -256,6 +261,8 @@ function M365ReconciliationPageInner() {
           )
         }}
       </ViewStateBoundary>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

@@ -434,8 +434,8 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   },
   {
     path: "/admin/m365-reconciliation",
-    label: "M365 reconciliation",
-    title: "M365 reconciliation",
+    label: "Microsoft 365",
+    title: "Microsoft 365",
     icon: "Cloud",
     inPalette: true,
     inSidebar: true,

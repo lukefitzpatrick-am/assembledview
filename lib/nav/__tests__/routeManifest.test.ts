@@ -118,7 +118,7 @@ test("Home / Clients / Users labels and Create Campaign is palette-only", () => 
   assert.ok(!(ADMIN_SIDEBAR_PATHS as readonly string[]).includes("/admin/users/new"))
   assert.equal(
     getRouteByExactPath("/admin/m365-reconciliation")!.label,
-    "M365 reconciliation"
+    "Microsoft 365"
   )
   assert.equal(getRouteByExactPath("/publishers")!.label, "Publishers")
   assert.equal(getRouteByExactPath("/publishers")!.path, "/publishers")
