@@ -13,6 +13,8 @@ import type { UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
 import type { RelabelPreview } from "@/lib/pacing/relabel/shared/types"
 import { relabelsHref } from "@/lib/pacing/relabel/shared/relabelPageUrl"
 
+const SERVER_FAILED = "The server could not read this name's delivery. Try again; if it fails again, copy the red error line from the npm window and send it to Claude."
+
 /**
  * Link an unmatched name to its plan line where it is shown (Luke 15 Dec:
  * fix naming and matching in the page). Pick the client, then the plan, then
@@ -86,7 +88,7 @@ export function LinkNameDialog({
     try {
       const r = await fetch("/api/pacing/relabels/preview", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(body()) })
       const j = (await r.json()) as { preview?: RelabelPreview; message?: string; error?: string }
-      if (!r.ok || !j.preview) throw new Error(j.message || j.error || `HTTP ${r.status}`)
+      if (!r.ok || !j.preview) throw new Error(j.message || (j.error === "internal_error" ? SERVER_FAILED : j.error) || `HTTP ${r.status}`)
       setPreview(j.preview)
     } catch (e) {
       setPreview(null)
@@ -109,7 +111,7 @@ export function LinkNameDialog({
         body: JSON.stringify({ ...body(), reason: "Linked on Data quality > Sources", acknowledgeWarnings: true, saveAsRequest: false }),
       })
       const j = (await r.json()) as { message?: string; error?: string }
-      if (!r.ok) throw new Error(j.message || j.error || `HTTP ${r.status}`)
+      if (!r.ok) throw new Error(j.message || (j.error === "internal_error" ? SERVER_FAILED : j.error) || `HTTP ${r.status}`)
       onLinked(name, lineId.trim().toLowerCase())
     } catch (e) {
       setError(e instanceof Error ? e.message : "The link failed. Try again.")
@@ -125,7 +127,7 @@ export function LinkNameDialog({
 
   return (
     <Dialog open={name != null} onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent>
+      <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>Link to a plan line</DialogTitle>
           <DialogDescription>
@@ -134,7 +136,7 @@ export function LinkNameDialog({
         </DialogHeader>
         <form
           noValidate
-          className="space-y-3"
+          className="min-w-0 space-y-3"
           onSubmit={(e) => {
             e.preventDefault()
             void (shown && !blocked && !same ? link() : check())
@@ -145,6 +147,8 @@ export function LinkNameDialog({
               <Label htmlFor={ids.client}>Client</Label>
               <Combobox
                 id={ids.client}
+                className="min-w-0"
+                buttonClassName="min-w-0"
                 options={clientOptions}
                 value={client}
                 onValueChange={(v) => { setClient(v); setMba(""); setLineId(""); setPreview(null) }}
@@ -158,6 +162,8 @@ export function LinkNameDialog({
               <Label htmlFor={ids.plan}>Plan</Label>
               <Combobox
                 id={ids.plan}
+                className="min-w-0"
+                buttonClassName="min-w-0"
                 options={planOptions}
                 value={mba}
                 onValueChange={(v) => { setMba(v); setLineId(""); setPreview(null) }}
@@ -172,6 +178,8 @@ export function LinkNameDialog({
               <Label htmlFor={ids.line}>Plan line</Label>
               <Combobox
                 id={ids.line}
+                className="min-w-0"
+                buttonClassName="min-w-0"
                 options={lineOptions}
                 value={lineId}
                 onValueChange={(v) => { setLineId(v); setPreview(null); setError(null) }}

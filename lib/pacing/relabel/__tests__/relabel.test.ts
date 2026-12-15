@@ -3,7 +3,7 @@ import test from "node:test"
 
 import { RelabelApplyError, assertApplyAllowed, buildApplyLogPayload } from "../applyGuard.js"
 import { cardChannelFromPlanLine, cardChannelFromWarehouse, factRouteForChannel } from "../shared/channels.js"
-import { buildResolveEntitySql, resolveEntity } from "../entity.js"
+import { buildMoveRowsSql, buildResolveEntitySql, resolveEntity } from "../entity.js"
 import { detectCm360DoubleCount, previewRelabel } from "../preview.js"
 import { isMissingRelabelTable } from "../repoErrors.js"
 import { revertPlanFromPayload } from "../revertPlan.js"
@@ -89,7 +89,15 @@ test("entity routing picks SEARCH_PACING_FACT for search channels", () => {
     assert.equal(route.table, SEARCH_PACING_FACT)
     assert.equal(route.primaryKey, "platform_line_item_id")
     assert.match(buildResolveEntitySql(route), /SEARCH_PACING_FACT/)
+    // C-692: the search fact has no ENTITY_NAME or RESULTS column (Snowflake refused the preview).
+    assert.doesNotMatch(buildResolveEntitySql(route), /ENTITY_NAME AS VARCHAR/)
+    const move = buildMoveRowsSql(route, {})
+    assert.match(move, /CONVERSIONS AS RESULTS/)
+    assert.doesNotMatch(move, /^\s*RESULTS$/m)
   }
+  // Social and the pacing fact keep both.
+  assert.match(buildResolveEntitySql(factRouteForChannel("Social - Meta")), /ENTITY_NAME AS VARCHAR/)
+  assert.match(buildMoveRowsSql(factRouteForChannel("Social - Meta"), {}), /^\s*RESULTS$/m)
 })
 
 test("entity routing picks PACING_FACT on LINE_ITEM_NAME with platform-id fallback for CM360 / DV360 / partner", () => {

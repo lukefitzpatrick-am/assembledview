@@ -13,6 +13,11 @@ import type {
   RelabelFactRoute,
   RelabelQueryFn,
 } from "./shared/types"
+import { SEARCH_PACING_FACT } from "./shared/types"
+
+// SEARCH_PACING_FACT has no ENTITY_NAME or RESULTS: its name is the ad group
+// (LINE_ITEM_NAME) and its results are CONVERSIONS (C-692).
+const isSearchFact = (route: RelabelFactRoute) => route.table === SEARCH_PACING_FACT
 
 function factKeySql(key: RelabelFactRoute["primaryKey"]): string {
   return key === "line_item_name" ? "LINE_ITEM_NAME" : "PLATFORM_LINE_ITEM_ID"
@@ -33,7 +38,7 @@ export function buildResolveEntitySql(route: RelabelFactRoute): string {
   return `
     SELECT
       ANY_VALUE(COALESCE(
-        NULLIF(TRIM(CAST(ENTITY_NAME AS VARCHAR)), ''),
+        ${isSearchFact(route) ? "" : "NULLIF(TRIM(CAST(ENTITY_NAME AS VARCHAR)), ''),"}
         NULLIF(TRIM(CAST(LINE_ITEM_NAME AS VARCHAR)), ''),
         TRIM(CAST(PLATFORM_LINE_ITEM_ID AS VARCHAR))
       )) AS ENTITY_NAME,
@@ -67,7 +72,7 @@ export function buildMoveRowsSql(
       AMOUNT_SPENT,
       IMPRESSIONS,
       CLICKS,
-      RESULTS
+      ${isSearchFact(route) ? "CONVERSIONS AS RESULTS" : "RESULTS"}
     FROM ${route.table}
     WHERE LOWER(TRIM(CHANNEL)) = LOWER(TRIM(?))
       AND ${match}
