@@ -14,7 +14,8 @@
  * - Unmatched delivery (S5b, C-387; UX2 D4 A: no longer needs `unmatched_delivery_queue`):
  *   the Relabels > Unmapped queue read (30 days of the three pacing facts),
  *   one item per plan and line where the suggestion names them, else per
- *   campaign. The plan's owner owns it; with no plan, the ops list (Luke).
+ *   campaign. The plan's owner owns it; with no plan, no one (Q468: Unassigned,
+ *   shared by every admin).
  *   Test-client plans are skipped. The read stops at 60 s (a failed read).
  *   A failed read leaves the open items as they are: no data is not "fixed".
  *
@@ -35,7 +36,6 @@ import "server-only"
 import { sql } from "drizzle-orm"
 
 import { getDb, type Db } from "@/db"
-import { getOpsEmailRecipients } from "@/lib/email/sendHtmlEmail"
 import { isFeatureOn } from "@/lib/features/server"
 import { publishPlanFromRows, type VersionLineRow } from "@/lib/mediaplan/publishValidation.server"
 import { validatePlanForPublish } from "@/lib/mediaplan/publishValidation"
@@ -241,7 +241,8 @@ export async function runDataQualitySweep(
     const delivery = unmatched
       ? await recordFindings(
           ["delivery.unmatched"],
-          unmatchedDeliveryFindings(unmatched, getOpsEmailRecipients()[0]?.trim().toLowerCase() || null, await testClientMbas(tx)),
+          // Q468: no plan means no owner; Unassigned is the admins' shared list.
+          unmatchedDeliveryFindings(unmatched, null, await testClientMbas(tx)),
           tx,
         )
       : null

@@ -405,7 +405,7 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
       .map((i) => `${i.mbaNumber}|${i.lineItemId}|${i.ownerEmail}|${i.fixHref}`)
       .sort()
 
-  it("unmatched delivery: one item per plan and line, else per campaign; plan owner, else the ops list", async () => {
+  it("unmatched delivery: one item per plan and line, else per campaign; plan owner, else unassigned (Q468)", async () => {
     const ops = process.env.OPS_EMAIL_TO
     process.env.OPS_EMAIL_TO = " Ops@AM.test , other@am.test"
     try {
@@ -416,7 +416,7 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
       assert.deepEqual(w.calls, ["unmapped_delivery", "unmapped_delivery_lookup"])
       assert.equal(result!.unmatchedDelivery!.written, 3)
       assert.deepEqual(await openDelivery(), [
-        "No plan|Campaign: bic-generic-prospecting|ops@am.test|/data-quality/relabel?tab=unmapped",
+        "No plan|Campaign: bic-generic-prospecting|null|/data-quality/relabel?tab=unmapped",
         "pgaa001|Campaign: Brand AU|fin@am.test|/data-quality/relabel?tab=unmapped&mba=pgaa001",
         "pgaa001|pgaa001sm1|fin@am.test|/data-quality/relabel?mba=pgaa001&line=pgaa001sm1&channel=Social+-+Meta&entity=1",
       ])

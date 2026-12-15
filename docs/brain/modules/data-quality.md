@@ -26,7 +26,7 @@ There is no owner field. The owner is resolved when an item is written:
 2. the published version's last publisher (`media_plan_versions.published_by` matched, case-insensitively on both sides, to an active team member's primary email), else
 3. unassigned (null). Luke's overdue view shows unassigned items.
 
-A finding with no plan carries its own owner (`DataQualityFinding.ownerEmail`), used instead. Only `delivery.unmatched` sets it: the first ops list address (`getOpsEmailRecipients`, Luke by default).
+A finding with no plan carries its own owner (`DataQualityFinding.ownerEmail`), used instead. Only `delivery.unmatched` sets it, to null: no plan means Unassigned, the admins' shared list (Q468).
 
 Live (24 Nov 2026): 217 published plans; 177 have a finance owner, 55 a publisher stamp, 28 neither.
 
