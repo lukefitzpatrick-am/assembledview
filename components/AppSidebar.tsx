@@ -194,7 +194,7 @@ export function AppSidebar({
       items: group.items.filter(
         (item) =>
           // The page is not found with the switch off, so no link to it then.
-          (item.path !== "/data-quality" || clientFeatureOn("data_quality_queue")) &&
+          (!item.path.startsWith("/data-quality") || item.path.startsWith("/data-quality/relabel") || clientFeatureOn("data_quality_queue")) &&
           (!item.path.startsWith("/new-business") || clientFeatureOn("new_business")),
       ),
     }))

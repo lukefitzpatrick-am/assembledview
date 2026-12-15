@@ -286,7 +286,7 @@ export function SourcesClient() {
                 <tr>
                   <th scope="col" rowSpan={2} className="border-b border-border px-3 py-2 text-left align-bottom font-medium">Source</th>
                   {monthSpans(days).map((m, i) => (
-                    <th key={m.key} scope="colgroup" colSpan={m.span} className={cn("px-1 pt-2 text-left font-semibold normal-case text-foreground", i > 0 && "border-l border-border")}>
+                    <th key={m.key} scope="col" colSpan={m.span} className={cn("px-1 pt-2 text-left font-semibold normal-case text-foreground", i > 0 && "border-l border-border")}>
                       {m.label}
                     </th>
                   ))}
@@ -343,7 +343,7 @@ export function SourcesClient() {
                         }
                         const c = DAY_CELL[dayCell(cells.get(d)?.rows ?? 0, avg)]
                         return (
-                          <td key={d} className="px-0.5 py-2 text-center">
+                          <td key={d} className={cn("px-0.5 py-2 text-center", d.endsWith("-01") && "border-l border-border")}>
                             <span className={cn("inline-flex h-6 w-6 items-center justify-center rounded text-[11px] font-bold", c.cls)} title={`${dayLabel(d)}: ${c.label}`}>
                               {c.letter}
                               <span className="sr-only">{`${dayLabel(d)}: ${c.label}`}</span>

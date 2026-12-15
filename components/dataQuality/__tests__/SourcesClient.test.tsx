@@ -88,7 +88,7 @@ describe("SourcesClient", () => {
 
   it("puts the month over the day numbers and links past relabels", async () => {
     await render()
-    const months = [...container.querySelectorAll("thead th[scope='colgroup']")].map((th) => th.textContent)
+    const months = [...container.querySelectorAll("thead tr:first-child th[colspan]")].map((th) => th.textContent)
     expect(months).toEqual(["December 2026"])
     expect(container.querySelector("a[href='/data-quality/relabel?tab=log']")?.textContent).toBe("Past relabels and undo")
   })

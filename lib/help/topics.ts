@@ -45,6 +45,19 @@ const PLAN_STEPS: readonly HelpStep[] = [
 ]
 
 export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
+  "/data-quality/sources": {
+    title: "Data quality sources",
+    summary:
+      "Every delivery source (Google Ads, Meta, Channel Factory and the rest): whether it synced today, 14 days of rows, how much matches a plan line, and the names that match none.",
+    steps: [
+      { text: "Read the grid by row. Yesterday's square says missing, late, partial, synced with nothing running, or not due yet." },
+      { text: "Choose a source to see its unmatched names, grouped by client. Open a group, then Relabel a name to its plan line, or mark it Not ours." },
+    ],
+    tips: [
+      "A source with no new rows is not missing if it synced and nothing is running. Missing means a live plan line expected data and the source did not sync.",
+      "Past relabels and undo opens the relabel log.",
+    ],
+  },
   "/data-quality/queue": {
     title: "Data quality queue",
     summary:

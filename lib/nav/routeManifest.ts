@@ -821,7 +821,8 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     label: "Data sources",
     title: "Data quality · Sources",
     icon: "Shield",
-    inPalette: true,
+    // The sidebar's Data quality entry opens this page, so Ctrl K lists that one.
+    inPalette: false,
     roles: ["admin"],
     searchTerms: "data sources arrival fivetran snowflake missing late unmatched google meta channel factory",
   },
@@ -842,7 +843,7 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     inPalette: true,
     inSidebar: true,
     roles: ["admin"],
-    searchTerms: "data quality sources arrival unmatched",
+    searchTerms: "data quality sources arrival fivetran snowflake missing late unmatched google meta channel factory",
   },
   {
     path: "/pacing/admin/unmapped-placements",

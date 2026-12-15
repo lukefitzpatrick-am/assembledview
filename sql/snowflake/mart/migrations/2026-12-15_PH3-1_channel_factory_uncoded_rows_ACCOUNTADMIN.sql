@@ -7,7 +7,7 @@
 -- live now (Squealing Pig CF12, CF13, CF14, from 9 Dec).
 --
 -- After this change those rows come through with no plan line. They show on
--- Data quality > Sources and in the Relabel tab, where a relabel attaches them to a line.
+-- Data quality > Sources, where Relabel on the name attaches them to a line.
 -- Coded rows are untouched: same keys, same numbers.
 --
 -- Why the key changes for uncoded rows only: Channel Factory reuses short line names

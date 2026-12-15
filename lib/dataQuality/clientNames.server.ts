@@ -21,17 +21,19 @@ export async function clientNamesFor(keys: readonly string[], db: Pick<Db, "exec
   const rows = rowsOf<{ k: string; name: string }>(
     await db.execute(sql`
       WITH w AS (SELECT jsonb_array_elements_text(${JSON.stringify(wanted)}::jsonb) AS k)
-      SELECT w.k, c.mp_client_name AS name FROM w
+      SELECT w.k, c.mp_client_name AS name, 0 AS pri FROM w
       JOIN media_plan_masters m ON lower(m.mba_number) = w.k
       JOIN clients c ON c.id = m.client_id
       WHERE c.mp_client_name IS NOT NULL
       UNION
-      SELECT w.k, c.mp_client_name FROM w
+      SELECT w.k, c.mp_client_name, 1 FROM w
       JOIN clients c ON lower(trim(c.mbaidentifier)) = w.k
       WHERE c.mp_client_name IS NOT NULL
+      ORDER BY 3, 2
     `),
   )
   const out: Record<string, string> = {}
+  // A plan match wins over an identifier match; ties go A-Z so the label is stable.
   for (const r of rows) out[r.k] ??= r.name
   return out
 }
