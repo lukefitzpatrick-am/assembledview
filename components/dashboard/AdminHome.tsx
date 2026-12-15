@@ -53,7 +53,9 @@ const LABEL = "text-[11px] font-bold uppercase tracking-wide text-muted-foregrou
 type Load<T> = T | "loading" | "error"
 type PacingState = Load<{ data: PacingLinesResponse } | "building">
 
-/** Fetch JSON once; `null` for 204 and 404 (not built yet, or switched off). */
+const LOAD_TIMEOUT_MS = 20_000
+
+/** Fetch JSON once; `null` for 204 and 404 (not built yet, or switched off); "error" after 20s with no answer. */
 function useJson<T>(url: string): Load<T | null> {
   const [state, setState] = useState<Load<T | null>>("loading")
   useEffect(() => {
@@ -62,12 +64,22 @@ function useJson<T>(url: string): Load<T | null> {
       return
     }
     const stop = new AbortController()
+    // A card whose read never answers shows its error after 20s instead of loading for ever.
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      stop.abort()
+    }, LOAD_TIMEOUT_MS)
     fetch(url, { credentials: "include", signal: stop.signal })
       .then(async (r) => setState(r.status === 204 || r.status === 404 ? null : r.ok ? ((await r.json()) as T) : "error"))
       .catch(() => {
-        if (!stop.signal.aborted) setState("error")
+        if (timedOut || !stop.signal.aborted) setState("error")
       })
-    return () => stop.abort()
+      .finally(() => clearTimeout(timer))
+    return () => {
+      clearTimeout(timer)
+      stop.abort()
+    }
   }, [url])
   return state
 }
@@ -88,9 +100,8 @@ export function AdminHome() {
   const today = getMelbourneTodayISO()
   const my = useMyList()
   const mine = useMyCampaigns(true)
-  // Mine/All is known once the person's campaigns load: until then the filtered cards wait, so they never show everyone's first.
-  const mineRaw = useJson<{ mbas?: string[] }>("/api/pacing/my-campaigns")
-  const mineReady = mineRaw !== "loading" && (mineRaw === "error" || !mineRaw?.mbas?.length || mine.count > 0)
+  // Mine/All is known once the person's campaigns load (or fail, or pass 8s, then All): until then the filtered cards wait, so they never show everyone's first.
+  const mineReady = mine.ready
   const meetingsRaw = useJson<MeetingsResponse>("/api/ava/my-list/meetings")
   const plansRaw = useJson<HomePlanRow[]>("/api/media_plans")
   const months = useJson<{ data?: unknown }>("/api/dashboard/global-monthly-client-spend")

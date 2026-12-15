@@ -35,7 +35,8 @@ export function useMyList() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/ava/my-list", { cache: "no-store" })
+      // After 20s with no answer the list says it could not be loaded, so the home screen never waits on it for ever.
+      const res = await fetch("/api/ava/my-list", { cache: "no-store", signal: AbortSignal.timeout(20_000) })
       // 404: the switch is off or the person isn't in the Q105 pilot yet; show nothing.
       setList(res.ok ? ((await res.json()) as MyList) : res.status === 404 ? "hidden" : "error")
     } catch {
