@@ -211,6 +211,23 @@ export function plannedThisMonth(bars: readonly HomeMonthBar[]): { now: HomeMont
   return { now: bars[i]!, before, changePct }
 }
 
+/** Up to six months of this financial year, ending with the month in progress (the Planned this month trend), each with its height as a share of the tallest. */
+export function trendBars(bars: readonly HomeMonthBar[]): Array<HomeMonthBar & { height: number }> {
+  const i = bars.findIndex((b) => b.inProgress)
+  const shown = i < 0 ? [] : bars.slice(Math.max(0, i - 5), i + 1)
+  const max = Math.max(...shown.map((b) => b.planned), 1)
+  return shown.map((b) => ({ ...b, height: Math.max(0, b.planned) / max }))
+}
+
+/** How far through its dates a campaign is on `today` (0 to 1, both ends counted as whole days); null without valid dates. */
+export function campaignElapsed(start: string, end: string, today: string): number | null {
+  const s = Date.parse(`${start}T00:00:00Z`)
+  const e = Date.parse(`${end}T00:00:00Z`)
+  const t = Date.parse(`${today}T00:00:00Z`)
+  if (!Number.isFinite(s) || !Number.isFinite(e) || !Number.isFinite(t) || e < s) return null
+  return Math.min(1, Math.max(0, (t - s + 86_400_000) / (e - s + 86_400_000)))
+}
+
 /** One row of `GET /api/media_plans` (latest version per plan), the fields the home lists use. */
 export type HomePlanRow = {
   mba_number?: string | null

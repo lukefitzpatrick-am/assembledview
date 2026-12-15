@@ -8,6 +8,7 @@ import type { MyMeeting } from "../../ava/inbox/graphRead.js"
 import { bucketMyList } from "../../ava/inbox/myList.js"
 import {
   bucketMeetings,
+  campaignElapsed,
   clientSpendChart,
   clientSpendCsvRows,
   groupStarts,
@@ -18,6 +19,7 @@ import {
   plannedThisMonth,
   splitLanes,
   summarisePacing,
+  trendBars,
 } from "../homeLanes.js"
 
 const item = (over: Partial<MyListItem>): MyListItem => ({ key: "k", source: "task", title: "T", note: null, date: null, client: null, href: null, ...over })
@@ -182,4 +184,22 @@ test("plannedThisMonth compares with last month, and has no comparison in July",
   assert.deepEqual([dec.now.planned, dec.before?.month, dec.changePct], [108000, "Nov", 8])
   const jul = plannedThisMonth(plannedBarsFromClientMonths(rows, "2026-07-02"))!
   assert.deepEqual([jul.before, jul.changePct], [null, null])
+})
+
+test("trendBars: up to six months ending with the month in progress", () => {
+  const months = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb"]
+  const bars = months.map((month, i) => ({ month, planned: i, inProgress: month === "Feb" }))
+  assert.deepEqual(trendBars(bars).map((b) => b.month), ["Sep", "Oct", "Nov", "Dec", "Jan", "Feb"])
+  assert.deepEqual(trendBars(bars.slice(0, 2).map((b, i) => ({ ...b, inProgress: i === 1 }))).map((b) => b.month), ["Jul", "Aug"])
+  assert.deepEqual(trendBars(bars.map((b) => ({ ...b, inProgress: false }))), [])
+  assert.deepEqual(trendBars(bars).map((b) => b.height), [2 / 7, 3 / 7, 4 / 7, 5 / 7, 6 / 7, 1])
+})
+
+test("campaignElapsed: share of the campaign's days gone, capped 0 to 1, null on bad dates", () => {
+  assert.equal(campaignElapsed("2026-12-01", "2026-12-10", "2026-12-05"), 0.5)
+  assert.equal(campaignElapsed("2026-12-01", "2026-12-10", "2026-11-20"), 0)
+  assert.equal(campaignElapsed("2026-12-01", "2026-12-10", "2027-01-20"), 1)
+  assert.equal(campaignElapsed("2026-12-01", "2026-12-01", "2026-12-01"), 1)
+  assert.equal(campaignElapsed("", "2026-12-10", "2026-12-05"), null)
+  assert.equal(campaignElapsed("2026-12-10", "2026-12-01", "2026-12-05"), null)
 })

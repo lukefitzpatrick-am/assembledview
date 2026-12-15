@@ -24,6 +24,7 @@ import { clearAssistantContext, openAvaChat, setAssistantContext } from "@/lib/a
 import { formatHomeStartDay, plannedBarsFromClientMonths, type HomeMonthBar } from "@/lib/dashboard/homeBrief"
 import {
   bucketMeetings,
+  campaignElapsed,
   clientSpendChart,
   clientSpendCsvRows,
   groupStarts,
@@ -33,6 +34,7 @@ import {
   plannedThisMonth,
   splitLanes,
   summarisePacing,
+  trendBars,
   type BriefPart,
   type HomeCampaign,
   type HomePacing,
@@ -189,7 +191,7 @@ export function AdminHome() {
         generatedAt: new Date().toISOString(),
         pageText: {
           title: `${title} ${firstName}.`,
-          headings: [`${title} ${firstName}.`, "Tasks", "Meetings", "Activity starting", "Spend by month by client", "Live campaigns", "Due to start"],
+          headings: [`${title} ${firstName}.`, "Tasks", "Meetings", "Activity starting", "Live campaigns", "Due to start", "Spend by month by client"],
           breadcrumbs: ["Home"],
         },
         state: { loading: my.list === "loading", error: null, brief: briefText },
@@ -203,7 +205,7 @@ export function AdminHome() {
       <PageHeader
         title={title}
         accent={firstName}
-        lede={`${homeDayLabel(today)}. The short story and the numbers up top, your day in three lanes, then spend and campaigns.`}
+        lede={homeDayLabel(today)}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" className="h-9" onClick={() => openAvaChat({ message: "What should I do today?" })}>
@@ -244,18 +246,18 @@ export function AdminHome() {
 
       {/* Top row: every card stretches to the row's height. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <section aria-labelledby="home-brief" className={`${CARD} flex flex-col gap-3 lg:col-span-7`}>
+        <section aria-labelledby="home-brief" className={`${CARD} flex flex-col gap-3 border-l-4 border-l-accent lg:col-span-7`}>
           <h2 id="home-brief" className={LABEL}>Today in brief</h2>
           {pacingState === "loading" || my.list === "loading" || !mineReady ? (
             <p className="text-sm text-muted-foreground">Reading your day.</p>
           ) : brief.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nothing to flag yet. Your tasks and line starts appear below as they come in.</p>
           ) : (
-            <div className="flex flex-col gap-2 text-[15px] leading-relaxed text-foreground">
+            <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-foreground marker:text-muted-foreground">
               {brief.map((sentence, i) => (
-                <p key={i}>{sentence.map((part, j) => <BriefBit key={j} part={part} />)}</p>
+                <li key={i}>{sentence.map((part, j) => <BriefBit key={j} part={part} />)}</li>
               ))}
-            </div>
+            </ul>
           )}
           <p className="mt-auto text-[12px] text-muted-foreground">Written from your tasks, line starts and pacing, by rule. Ex GST.</p>
         </section>
@@ -293,7 +295,7 @@ export function AdminHome() {
         </div>
       ) : null}
 
-      {/* Lanes: the same height on wide screens; a long lane scrolls inside. */}
+      {/* Lanes: as tall as their content up to 36rem (then they scroll inside); the row takes the tallest. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Lane title="Tasks" count={lanes ? countOf(lanes.tasks) : null} link={{ href: "/tasks", label: "Open Tasks" }}>
           <LaneBody my={my.list} list={list} buckets={lanes?.tasks} empty="No open tasks or suggestions for you." onChanged={my.load} />
@@ -304,6 +306,24 @@ export function AdminHome() {
         <Lane title="Activity starting" count={lanes && mineReady ? countOf(lanes.starts) : null} link={{ href: "/mediaplans", label: "Campaigns" }}>
           {list && !mineReady ? <Muted>Loading.</Muted> : list ? <StartsBody days={startDays} /> : <LaneBody my={my.list} list={null} empty="" onChanged={my.load} />}
         </Lane>
+      </div>
+
+      {shellsOn && shellItems && shellItems.length > 0 ? (
+        <CampaignCard
+          title="New campaigns, no plan yet"
+          state={mineReady ? (shellsRaw === "error" ? "error" : []) : "loading"}
+          items={shellItems}
+          when={(c) => {
+            const due = shellItems.find((x) => x.mba === c.mba)?.responseDue
+            return due ? `response due ${formatHomeStartDay(due)}` : ""
+          }}
+          empty="No new campaigns waiting for a plan."
+        />
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <CampaignCard title="Live campaigns" state={mineReady ? plansRaw : "loading"} items={campaigns?.live ?? null} when={(c) => `ends ${formatHomeStartDay(c.end)}`} empty="No live campaigns." elapsedOn={today} />
+        <CampaignCard title="Due to start" state={mineReady ? plansRaw : "loading"} items={campaigns?.dueToStart ?? null} when={(c) => `starts ${formatHomeStartDay(c.start)}`} empty="Nothing starts in the next 10 days." />
       </div>
 
       <section aria-labelledby="home-spend" className={`${CARD} flex flex-col gap-3`}>
@@ -349,24 +369,6 @@ export function AdminHome() {
         </p>
       </section>
 
-      {shellsOn && shellItems && shellItems.length > 0 ? (
-        <CampaignCard
-          title="New campaigns, no plan yet"
-          state={mineReady ? (shellsRaw === "error" ? "error" : []) : "loading"}
-          items={shellItems}
-          when={(c) => {
-            const due = shellItems.find((x) => x.mba === c.mba)?.responseDue
-            return due ? `response due ${formatHomeStartDay(due)}` : ""
-          }}
-          empty="No new campaigns waiting for a plan."
-        />
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <CampaignCard title="Live campaigns" state={mineReady ? plansRaw : "loading"} items={campaigns?.live ?? null} when={(c) => `ends ${formatHomeStartDay(c.end)}`} empty="No live campaigns." />
-        <CampaignCard title="Due to start" state={mineReady ? plansRaw : "loading"} items={campaigns?.dueToStart ?? null} when={(c) => `starts ${formatHomeStartDay(c.start)}`} empty="Nothing starts in the next 10 days." />
-      </div>
-
       <nav aria-label="More" className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
         <span>Also:</span>
         <Link href="/mediaplans" className={LINK}>All campaigns</Link>
@@ -404,12 +406,37 @@ function PlannedFigure({ bars }: { bars: HomeMonthBar[] }) {
   if (!month) return <Muted>No planned spend this month.</Muted>
   const { now, before, changePct } = month
   return (
-    <>
-      <p className="num text-2xl font-bold text-foreground">{formatMoneyCompact(now.planned, { millionScale: "home-spend" })}</p>
-      <Muted>
-        {changePct === null || !before ? "From published plans" : `${changePct >= 0 ? "Up" : "Down"} ${Math.abs(changePct)}% on ${before.month}`}
-      </Muted>
-    </>
+    <div className="flex items-end justify-between gap-3">
+      <div className="min-w-0">
+        <p className="num text-2xl font-bold text-foreground">{formatMoneyCompact(now.planned, { millionScale: "home-spend" })}</p>
+        <Muted>
+          {changePct === null || !before ? "From published plans" : `${changePct >= 0 ? "Up" : "Down"} ${Math.abs(changePct)}% on ${before.month}`}
+        </Muted>
+      </div>
+      <Trend bars={trendBars(bars)} />
+    </div>
+  )
+}
+
+/** Six months of planned spend up to this one, this month darker. Decorative: the figure beside it carries the number. */
+function Trend({ bars }: { bars: ReturnType<typeof trendBars> }) {
+  if (bars.length < 2) return null
+  return (
+    <div aria-hidden="true" className="flex h-9 shrink-0 items-end gap-1">
+      {bars.map((b) => (
+        <span key={b.month} title={b.month} className={`w-2.5 rounded-sm ${b.inProgress ? "bg-primary" : "bg-muted"}`} style={{ height: `${Math.max(8, b.height * 100)}%` }} />
+      ))}
+    </div>
+  )
+}
+
+function ElapsedBar({ share }: { share: number | null }) {
+  if (share === null) return null
+  const pct = Math.round(share * 100)
+  return (
+    <div role="img" aria-label={`${pct}% of its dates gone`} className="mx-1 mb-2 h-1.5 overflow-hidden rounded-pill bg-muted">
+      <div className="h-full rounded-pill bg-primary" style={{ width: `${pct}%` }} />
+    </div>
   )
 }
 
@@ -464,7 +491,7 @@ function Lane({
   title,
   count,
   link,
-  height = "lg:h-[36rem]",
+  height = "max-h-[36rem]",
   children,
 }: {
   title: string
@@ -474,7 +501,7 @@ function Lane({
   children: ReactNode
 }) {
   return (
-    <section aria-label={title} className={`${CARD} flex max-h-[32rem] flex-col gap-3 ${height} lg:max-h-none`}>
+    <section aria-label={title} className={`${CARD} flex flex-col gap-3 ${height}`}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="flex items-baseline gap-2 text-base font-bold text-foreground">
           {title}
@@ -641,9 +668,11 @@ function CampaignCard(props: {
   items: HomeCampaign[] | null
   when: (c: HomeCampaign) => string
   empty: string
+  /** Live campaigns: a bar for how far through its dates the campaign is (time only, not spend). */
+  elapsedOn?: string
 }) {
   return (
-    <Lane title={props.title} count={props.items ? props.items.length : null} link={{ href: "/mediaplans", label: "Campaigns" }} height="lg:h-[28rem]">
+    <Lane title={props.title} count={props.items ? props.items.length : null} link={{ href: "/mediaplans", label: "Campaigns" }} height="max-h-[28rem]">
       {props.state === "loading" ? (
         <Muted>Loading campaigns.</Muted>
       ) : props.state === "error" || !props.items ? (
@@ -661,6 +690,7 @@ function CampaignCard(props: {
                 </span>
                 <span className="num shrink-0 text-[13px] text-muted-foreground">{props.when(c)}</span>
               </Link>
+              {props.elapsedOn ? <ElapsedBar share={campaignElapsed(c.start, c.end, props.elapsedOn)} /> : null}
             </li>
           ))}
         </ul>
