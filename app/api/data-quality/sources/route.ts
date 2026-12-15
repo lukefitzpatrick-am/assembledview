@@ -5,6 +5,7 @@ import { readAccountNames } from "@/lib/dataQuality/accountNames.server"
 import { clientNamesFor } from "@/lib/dataQuality/clientNames.server"
 import { ignoredKey, listIgnoredNames } from "@/lib/dataQuality/ignoredNames.server"
 import { readSourceArrival } from "@/lib/dataQuality/sourceArrival.server"
+import { readStartedStillPlanned } from "@/lib/dataQuality/sources.server"
 import { melbourneParts } from "@/lib/dates/melbourne"
 import { isFeatureOn } from "@/lib/features/server"
 import { getUnmappedDelivery } from "@/lib/pacing/admin/unmappedDelivery"
@@ -21,7 +22,8 @@ export const maxDuration = 60
  * (Q464) leave `unmatched` and come back as `ignored`, with restored ones as
  * history. Admins
  * only, any admin (Q465). Switch `data_quality_queue` off: 404. A failed
- * unmatched read still returns the grid, with `unmatchedError`.
+ * unmatched read still returns the grid, with `unmatchedError`. Also lists
+ * published plans started but still Planned (Q563); a failed read lists none.
  */
 export async function GET(request: NextRequest) {
   const admin = await requireRole(request, ["admin"])
@@ -30,12 +32,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not_found" }, { status: 404 })
   }
   const now = melbourneParts()
-  const [arrival, unmatched, first, ignoredRead, accounts] = await Promise.allSettled([
+  const [arrival, unmatched, first, ignoredRead, accounts, startedRead] = await Promise.allSettled([
     readSourceArrival(),
     getUnmappedDelivery(querySnowflake),
     readFirstSyncs(now.ymd),
     listIgnoredNames(),
     readAccountNames(querySnowflake),
+    readStartedStillPlanned(),
   ])
   if (arrival.status === "rejected") {
     console.error("[api/data-quality/sources] arrival read failed", arrival.reason)
@@ -44,6 +47,7 @@ export async function GET(request: NextRequest) {
   if (unmatched.status === "rejected") console.error("[api/data-quality/sources] unmatched read failed", unmatched.reason)
   // The daily record's first sync today decides "late" (Q458); without one, a file's first file does.
   const firstSyncs = first.status === "fulfilled" ? first.value : new Map()
+  if (startedRead.status === "rejected") console.error("[api/data-quality/sources] started but still Planned read failed", startedRead.reason)
   if (ignoredRead.status === "rejected") console.error("[api/data-quality/sources] ignored names read failed", ignoredRead.reason)
   const ignored = ignoredRead.status === "fulfilled" ? ignoredRead.value : []
   const hidden = new Set(ignored.filter((i) => !i.restoredAt).map((i) => ignoredKey(i.channel, i.platformEntityId)))
@@ -62,5 +66,6 @@ export async function GET(request: NextRequest) {
     accountNames: accounts.status === "fulfilled" ? accounts.value.google_ads : {},
     ignored,
     unmatchedError: unmatched.status === "rejected",
+    startedPlanned: startedRead.status === "fulfilled" ? startedRead.value : [],
   })
 }

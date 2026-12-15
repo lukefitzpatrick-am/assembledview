@@ -32,9 +32,11 @@ import {
 import { addDaysISO } from "@/lib/dates/civil"
 import { toMelbourneDateString, type MelbourneParts } from "@/lib/dates/melbourne"
 import { formatMoney } from "@/lib/format/money"
+import { formatDateShort } from "@/lib/format/date"
 import { groupNames } from "@/lib/dataQuality/nameGroups"
 import { isRenameSource } from "@/lib/dataQuality/renameSheets"
 import type { UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
+import type { StartedStillPlanned } from "@/lib/dataQuality/sources.server"
 import { cn } from "@/lib/utils"
 
 type Payload = {
@@ -47,6 +49,8 @@ type Payload = {
   /** Suggested plan or stem (lower case) → client name, for grouping the names. */
   clientNames?: Record<string, string>
   accountNames?: Record<string, string>
+  /** Q563: published plans started but still Planned, so not paced. */
+  startedPlanned?: StartedStillPlanned[]
 }
 
 type Filter = "all" | "missing" | "look" | "unmatched" | "fine"
@@ -394,6 +398,8 @@ export function SourcesClient() {
 
           {picked ? <SourcePanel row={picked} clientNames={data.clientNames ?? {}} accountNames={data.accountNames ?? {}} unmatchedError={data.unmatchedError} panelRef={panelRef} onIgnore={openIgnore} onLink={setLinking} renameKey={renameKey} /> : null}
 
+          {data.startedPlanned?.length ? <StartedPlannedList items={data.startedPlanned} /> : null}
+
           {data.ignored?.length ? <IgnoredList items={data.ignored} busy={busy} onRestore={(i) => void restore(i)} /> : null}
         </>
       )}
@@ -517,6 +523,33 @@ function SourcePanel({
         </div>
       )}
       {isRenameSource(row.def.key) ? <RenameSheetSection source={row.def.key} reloadKey={renameKey} /> : null}
+    </section>
+  )
+}
+
+/** Q563: started but still Planned, so no pacing, spend or delivery. Read only: the fix is on the plan. */
+function StartedPlannedList({ items }: { items: StartedStillPlanned[] }) {
+  return (
+    <section aria-labelledby="dq-started-planned" className="space-y-2 rounded-card border border-border bg-card p-4">
+      <h2 id="dq-started-planned" className="text-base font-semibold">Started but still Planned</h2>
+      <p className="text-sm text-muted-foreground">
+        These published plans have started but are still marked Planned, so they get no pacing, spend or delivery. If one is running, set it to Booked or Approved and publish.
+      </p>
+      <ul className="divide-y divide-border">
+        {items.map((p) => (
+          <li key={p.mbaNumber} className="flex flex-wrap items-center justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{[p.clientName, p.campaignName].filter(Boolean).join(" · ") || p.mbaNumber}</p>
+              <p className="text-xs text-muted-foreground">
+                {p.mbaNumber} · started {formatDateShort(`${p.startDate}T00:00:00`)}
+              </p>
+            </div>
+            <Link href={`/mediaplans/mba/${encodeURIComponent(p.mbaNumber)}/edit`} className="text-sm font-medium underline underline-offset-2">
+              Open the plan<span className="sr-only">{` ${p.mbaNumber}`}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

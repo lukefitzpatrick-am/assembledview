@@ -47,6 +47,7 @@ const PAYLOAD = {
   unmatchedError: false,
   clientNames: { they001: "The Y" },
   accountNames: { "2503623959": "Boss Engineering AU" },
+  startedPlanned: [{ mbaNumber: "jayco023", clientName: "Jayco", campaignName: "Camper Tent", startDate: "2026-11-30" }],
   ignored: [
     {
       id: 7, channel: "Search", platformEntityId: "999", name: "old brand test", reason: "Client's own account",
@@ -111,6 +112,13 @@ describe("SourcesClient", () => {
     const summary = container.querySelector("section[aria-labelledby='dq-source-panel'] details summary")!
     expect(summary.textContent).toContain("Boss Engineering AU")
     expect(summary.textContent).not.toContain("2503623959")
+  })
+
+  it("Q563: lists plans started but still Planned, each linking to its plan", async () => {
+    await render()
+    const section = container.querySelector("section[aria-labelledby='dq-started-planned']")!
+    expect(section.textContent).toContain("Jayco · Camper Tent")
+    expect(section.querySelector("a")?.getAttribute("href")).toBe("/mediaplans/mba/jayco023/edit")
   })
 
   it("counters filter the rows", async () => {

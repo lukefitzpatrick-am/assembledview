@@ -110,15 +110,18 @@ async function publishValidationFindings(db: Exec): Promise<DataQualityFinding[]
 
 const STARTED_PLANNED_RULE_KEYS = ["status.started_still_planned"] as const
 
+export type StartedStillPlanned = { mbaNumber: string; clientName: string | null; campaignName: string | null; startDate: string }
+
 /**
  * Q411: published plans that have started (Sydney today) and not ended, still
  * planned or draft on the master (`campaign_status` is commercial status and
- * lives there). Test and internal clients are skipped.
+ * lives there). Test and internal clients are skipped. Also listed on Sources (Q563).
  */
-async function startedStillPlannedFindings(db: Exec): Promise<DataQualityFinding[]> {
-  const rows = rowsOf<{ mba_number: string; campaign_start_date: string }>(
+export async function readStartedStillPlanned(db: Exec = getDb()): Promise<StartedStillPlanned[]> {
+  const rows = rowsOf<{ mba_number: string; client_name: string | null; campaign_name: string | null; campaign_start_date: string }>(
     await db.execute(sql`
-      SELECT m.mba_number, m.campaign_start_date::text AS campaign_start_date
+      SELECT m.mba_number, coalesce(nullif(trim(m.mp_client_name), ''), c.mp_client_name) AS client_name,
+        m.campaign_name, m.campaign_start_date::text AS campaign_start_date
       FROM media_plan_masters m
       LEFT JOIN clients c ON c.id = m.client_id
       WHERE m.published_version_id IS NOT NULL
@@ -129,15 +132,19 @@ async function startedStillPlannedFindings(db: Exec): Promise<DataQualityFinding
       ORDER BY m.mba_number
     `),
   )
-  return rows.map((row) => ({
+  return rows.map((r) => ({ mbaNumber: r.mba_number, clientName: r.client_name, campaignName: r.campaign_name, startDate: r.campaign_start_date }))
+}
+
+async function startedStillPlannedFindings(db: Exec): Promise<DataQualityFinding[]> {
+  return (await readStartedStillPlanned(db)).map((row) => ({
     ruleKey: "status.started_still_planned",
-    mbaNumber: row.mba_number,
+    mbaNumber: row.mbaNumber,
     lineItemId: null,
     message:
-      `Started on ${formatDateShort(`${row.campaign_start_date}T00:00:00`)} but still marked Planned, so it has no pacing, ` +
+      `Started on ${formatDateShort(`${row.startDate}T00:00:00`)} but still marked Planned, so it has no pacing, ` +
       "spend or delivery. If it is running, set it to Booked or Approved and publish.",
     fixLabel: "Open the plan",
-    fixHref: planEditHref(row.mba_number),
+    fixHref: planEditHref(row.mbaNumber),
   }))
 }
 
