@@ -84,7 +84,8 @@ export function MultiSelectCombobox({
       return placeholder
     }
     if (isAllSelected) return allSelectedText
-    if (selectedLabels.length <= 2) return selectedLabels.join(", ")
+    // One pick shows its name; more show a count, so the button never truncates mid-list.
+    if (selectedLabels.length === 1) return selectedLabels[0]
     return `${values.length} selected`
   }, [allSelectedText, implicitAll, isAllSelected, placeholder, selectedLabels, values.length])
 
@@ -136,10 +137,14 @@ export function MultiSelectCombobox({
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className={cn("w-[--radix-popover-trigger-width] p-0", contentClassName)} align={align}>
+      {/* At least 14rem wide, so the Select all / Unselect all row fits under a short button. */}
+      <PopoverContent
+        className={cn("w-[--radix-popover-trigger-width] min-w-56 p-0", contentClassName)}
+        align={align}
+      >
         <Command>
           <CommandInput placeholder={searchPlaceholder} />
-          <div className="flex items-center justify-between gap-2 px-2 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-1 border-b border-border px-1 py-1">
             <Button
               type="button"
               variant="ghost"
@@ -159,7 +164,7 @@ export function MultiSelectCombobox({
               {clearAllText}
             </Button>
           </div>
-          <CommandList>
+          <CommandList aria-multiselectable="true">
             <CommandEmpty>{emptyText}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => {
@@ -172,8 +177,20 @@ export function MultiSelectCombobox({
                     value={searchValue}
                     disabled={option.disabled}
                     onSelect={() => toggle(option.value)}
+                    aria-checked={isSelected}
+                    // Keyboard and hover highlight is the soft muted fill, so it never reads as the pick;
+                    // the box shows what is picked (the brand accent fill looked like a selection).
+                    className="data-[selected=true]:bg-muted data-[selected=true]:text-foreground"
                   >
-                    <Check className={cn("mr-2 h-4 w-4", isSelected ? "opacity-100" : "opacity-0")} />
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-primary",
+                        isSelected ? "bg-primary text-primary-foreground" : "bg-background",
+                      )}
+                    >
+                      {isSelected ? <Check className="!h-3 !w-3" /> : null}
+                    </span>
                     <span className="truncate">{option.label}</span>
                   </CommandItem>
                 )
