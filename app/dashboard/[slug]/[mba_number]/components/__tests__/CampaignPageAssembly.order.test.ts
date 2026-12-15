@@ -24,8 +24,6 @@ describe("CampaignPageAssembly section order", () => {
       "Planned audience",
       "Where we are",
       "Channels at a glance",
-      "Team hours",
-      "KPI review",
       "Recent insights",
       "Delivery",
       "Media plan",
@@ -41,12 +39,9 @@ describe("CampaignPageAssembly section order", () => {
     }
   })
 
-  it("renders KPI review only for admins", () => {
-    expect(source).toContain("isAdmin && shouldShowKpiReview(kpiReviewCards, true)")
-    expect(source).toContain("if (!isAdmin) return []")
-    expect(source).toContain("if (!props.isAdmin) return")
-    expect(source).toContain("onKpiReviewGroups: isAdmin ? handleKpiReviewGroups : undefined")
-    expect(source).toContain("planEditHref")
-    expect(source).toContain("#builder-section-kpis")
+  it("has no Team hours or KPI review section (Q482); KPIs stay in each channel", () => {
+    expect(source).not.toContain("CampaignHoursWidget")
+    expect(source).not.toContain("KpiReview")
+    expect(source).not.toContain("onKpiReviewGroups")
   })
 })

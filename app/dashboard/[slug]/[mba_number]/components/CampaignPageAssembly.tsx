@@ -26,7 +26,6 @@ import { CampaignReadSection } from "@/components/dashboard/campaign/CampaignRea
 import { CampaignInsightCards } from "@/components/dashboard/campaign/CampaignInsightCards"
 import { CampaignStatusStrip } from "@/components/dashboard/campaign/CampaignStatusStrip"
 import { ChannelsAtAGlance } from "@/components/dashboard/campaign/ChannelsAtAGlance"
-import { KpiReview } from "@/components/dashboard/campaign/KpiReview"
 import SpendChartsRow from "@/components/dashboard/campaign/SpendChartsRow"
 import MediaPlanVizSection from "@/components/dashboard/campaign/MediaPlanVizSection"
 import CampaignDetailsModal from "@/components/dashboard/campaign/CampaignDetailsModal"
@@ -38,18 +37,11 @@ import {
   type CampaignConversionSummary,
 } from "@/components/dashboard/delivery/channels/conversionTiles"
 import type { FeePctsByVersionId } from "@/lib/delivery/directDigitalFeeLookup"
-import {
-  buildKpiReview,
-  kpiReviewGroupsIdentity,
-  shouldShowKpiReview,
-  type KpiReviewGroup,
-} from "@/lib/kpi/kpiReview"
 import CampaignActions from "./CampaignActions"
 import type { MediaPlanVersionListEntry } from "@/lib/api/dashboard"
 import { ErrorState, LoadingState } from "@/components/ui/states"
 import { RecentInsightsPanel } from "@/components/insights/RecentInsightsPanel"
 import { QuickAddInsightForm } from "@/components/insights/QuickAddInsightForm"
-import { CampaignHoursWidget } from "@/components/dashboard/campaign/CampaignHoursWidget"
 import { CreativePerformanceProvider } from "@/components/dashboard/campaign/CreativePerformanceProvider"
 import { TopCreativeStrip } from "@/components/dashboard/campaign/TopCreativeStrip"
 import {
@@ -194,7 +186,7 @@ type CampaignPageAssemblyProps = {
   deliveryLineItemIds: string[]
   availableVersions: MediaPlanVersionListEntry[]
   currentVersion: number
-  /** Admin-only surfaces (Team hours, Recent insights). Clients never see them. */
+  /** Admin-only surfaces (Recent insights). Clients never see them. */
   isAdmin?: boolean
   /** Top 3 creative and the per-line creative panel. Off leaves both unmounted. */
   creativePerformanceEnabled?: boolean
@@ -224,12 +216,10 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
   const [readRegenToken, setReadRegenToken] = useState(0)
   const [staleDraftRead, setStaleDraftRead] = useState(false)
   const [coverage, setCoverage] = useState<ChannelCoverageEntry[]>([])
-  const [kpiReviewGroups, setKpiReviewGroups] = useState<KpiReviewGroup[]>([])
   const [deliveredByLineId, setDeliveredByLineId] = useState<Map<string, number>>(() => new Map())
   // Campaign conversions (CF5): set by the delivery section only when the client's switch is on.
   const [conversionSummary, setConversionSummary] = useState<CampaignConversionSummary | null>(null)
   const prevCoverageEntriesRef = useRef<ChannelCoverageEntry[]>([])
-  const prevKpiReviewIdentityRef = useRef("")
   const prevDeliveredIdentityRef = useRef("")
   const handleCoverage = useCallback((entries: ChannelCoverageEntry[]) => {
     const decision = applyCoverageIfChanged(prevCoverageEntriesRef.current, entries)
@@ -237,13 +227,6 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
     prevCoverageEntriesRef.current = decision.nextPrev
     setCoverage(entries)
   }, [])
-  const handleKpiReviewGroups = useCallback((groups: KpiReviewGroup[]) => {
-    if (!props.isAdmin) return
-    const nextKey = kpiReviewGroupsIdentity(groups)
-    if (prevKpiReviewIdentityRef.current === nextKey) return
-    prevKpiReviewIdentityRef.current = nextKey
-    setKpiReviewGroups(groups)
-  }, [props.isAdmin])
   const handleDeliveredByLineId = useCallback((next: Map<string, number>) => {
     const nextKey = deliveredByLineIdIdentity(next)
     if (prevDeliveredIdentityRef.current === nextKey) return
@@ -492,14 +475,6 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
     [savedCampaignKPIs],
   )
 
-  const kpiReviewCards = useMemo(() => {
-    if (!isAdmin) return []
-    return buildKpiReview({
-      groups: kpiReviewGroups,
-      lineItemTargets,
-      isAdmin: true,
-    })
-  }, [isAdmin, kpiReviewGroups, lineItemTargets])
 
   const heroCampaign = useMemo(
     () => ({
@@ -648,7 +623,6 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
     campaignEndISO,
     asOfISO: deliveredAsOf,
     onCoverage: handleCoverage,
-    onKpiReviewGroups: isAdmin ? handleKpiReviewGroups : undefined,
     onDeliveredByLineId: handleDeliveredByLineId,
     onConversionSummary: setConversionSummary,
     isAdmin: Boolean(isAdmin),
@@ -765,30 +739,6 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
         </section>
       ) : null}
 
-      {isAdmin ? (
-        <section className="mt-6">
-          <SectionBoundary title="Team hours">
-            <div className="campaign-section-enter" style={{ animationDelay: "140ms" }}>
-              <CampaignHoursWidget mbaNumber={mbaNumber} />
-            </div>
-          </SectionBoundary>
-        </section>
-      ) : null}
-
-      {isAdmin && shouldShowKpiReview(kpiReviewCards, true) ? (
-        <section className="mt-6">
-          <SectionBoundary title="KPI review">
-            <div className="campaign-section-enter" style={{ animationDelay: "150ms" }}>
-              <KpiReview
-                cards={kpiReviewCards}
-                isAdmin={Boolean(isAdmin)}
-                mbaNumber={mbaNumber}
-                planEditHref={`/mediaplans/mba/${mbaNumber}/edit#builder-section-kpis`}
-              />
-            </div>
-          </SectionBoundary>
-        </section>
-      ) : null}
 
       {isAdmin ? (
         <section className="mt-6">

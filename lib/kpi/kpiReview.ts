@@ -721,24 +721,3 @@ export function shouldShowKpiReview(
   if (!isAdmin) return false
   return cards.length > 0
 }
-
-export function kpiReviewGroupsIdentity(groups: readonly KpiReviewGroup[]): string {
-  return groups
-    .map((g) =>
-      [
-        g.key,
-        g.impressions,
-        g.clicks,
-        g.results,
-        g.views,
-        g.completes,
-        g.spend,
-        g.spendModelled,
-        g.vtrTracked,
-        g.vtrThreeSecondViews === true,
-        g.lineItemIds.join(","),
-        JSON.stringify(g.planByLineId ?? {}),
-      ].join("\u001f"),
-    )
-    .join("\u001e")
-}

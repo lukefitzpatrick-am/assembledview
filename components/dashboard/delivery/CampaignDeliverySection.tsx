@@ -19,11 +19,6 @@ import { channelExpectedForWindow } from "@/lib/spend/channelExpectedToDate"
 import { assumedExpectedLinesForDelivery } from "@/lib/spend/assumedExpectedLines"
 import { addLoadedDeliveryLineIds } from "@/lib/spend/deliveryLineIds"
 import { deliveredByLineIdFromChannelSections } from "@/lib/delivery/ganttDeliveredByLineId"
-import {
-  buildKpiReviewGroups,
-  indexLineDeliveryActuals,
-  type KpiReviewGroup,
-} from "@/lib/kpi/kpiReview"
 import DeliveryDataProvider from "./DeliveryDataProvider"
 import { DeliveryContainer } from "./DeliveryContainer"
 import { buildProgrammaticDisplaySection } from "./channels/programmaticDisplayAdapter"
@@ -100,7 +95,6 @@ export type CampaignDeliverySectionProps = {
   campaignEndISO?: string | null
   asOfISO?: string | null
   onCoverage?: (entries: ChannelCoverageEntry[]) => void
-  onKpiReviewGroups?: (groups: KpiReviewGroup[]) => void
   onDeliveredByLineId?: (map: Map<string, number>) => void
   /** Campaign conversions for the status strip; null when the client's switch is off. */
   onConversionSummary?: (summary: CampaignConversionSummary | null) => void
@@ -149,7 +143,6 @@ type DeliveryBodyProps = {
   deliveryLineIds?: ReadonlySet<string>
   socialLineItems: SocialLineItem[]
   onCoverage?: (entries: ChannelCoverageEntry[]) => void
-  onKpiReviewGroups?: (groups: KpiReviewGroup[]) => void
   onDeliveredByLineId?: (map: Map<string, number>) => void
   /** Campaign conversions for the status strip; null when the client's switch is off. */
   onConversionSummary?: (summary: CampaignConversionSummary | null) => void
@@ -200,7 +193,6 @@ function CampaignDeliveryBody({
   deliveryLineIds: loadedDeliveryLineIds,
   socialLineItems,
   onCoverage,
-  onKpiReviewGroups,
   onDeliveredByLineId,
   onConversionSummary,
   showAccordion = true,
@@ -653,7 +645,7 @@ function CampaignDeliveryBody({
     estimateVersionId,
   ])
 
-  const { entries: coverage, kpiDrafts } = useMemo(
+  const { entries: coverage } = useMemo(
     () => {
       const asOf = asOfISO || getMelbourneTodayISO()
       const startISO = campaignStartISO || campaignStart
@@ -739,28 +731,10 @@ function CampaignDeliveryBody({
     ],
   )
 
-  const kpiReviewGroups = useMemo(
-    () =>
-      buildKpiReviewGroups({
-        drafts: kpiDrafts,
-        coverage,
-        actualsByLineId: indexLineDeliveryActuals({
-          pacingRows: rows,
-          searchLineItems: search?.lineItems ?? [],
-        }),
-      }),
-    [coverage, kpiDrafts, rows, search],
-  )
-
   useEffect(() => {
     if (loading) return
     onCoverage?.(coverage)
   }, [coverage, loading, onCoverage])
-
-  useEffect(() => {
-    if (loading) return
-    onKpiReviewGroups?.(kpiReviewGroups)
-  }, [kpiReviewGroups, loading, onKpiReviewGroups])
 
   const deliveredByLineId = useMemo(
     () => deliveredByLineIdFromChannelSections(channels),
@@ -838,7 +812,6 @@ export function CampaignDeliverySection({
   campaignEndISO,
   asOfISO,
   onCoverage,
-  onKpiReviewGroups,
   onDeliveredByLineId,
   onConversionSummary,
   showAccordion = true,
@@ -1033,7 +1006,6 @@ export function CampaignDeliverySection({
           deliveryLineIds={deliveryLineIds}
           socialLineItems={socialLineItems}
           onCoverage={onCoverage}
-          onKpiReviewGroups={onKpiReviewGroups}
           onDeliveredByLineId={onDeliveredByLineId}
           onConversionSummary={onConversionSummary}
           showAccordion={showAccordion}
