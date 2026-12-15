@@ -273,7 +273,7 @@
     "recharts": "^2.15.0",
     "server-only": "0.0.1",
     "sharp": "0.35.5",
-    "snowflake-sdk": "^2.3.3",
+    "snowflake-sdk": "^3.5.0",
     "tailwind-merge": "^2.5.5",
     "tailwindcss-animate": "^1.0.7",
     "ts-node": "^10.9.2",
