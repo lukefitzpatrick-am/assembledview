@@ -1,7 +1,7 @@
 /**
  * Client hub tabs (Q370/Q375, Luke 14 Dec 2026): one staff page per client at
  * /client/[slug] with Overview, Campaigns, Web & search, Creative, Invoices,
- * Work, Brain and Setup. Staff only for now (Q374): clients keep /dashboard/[slug].
+ * Work, Brain, Onboarding (CC1, Q570) and Setup. Staff only for now (Q374): clients keep /dashboard/[slug].
  */
 import { campaignOverviewSummary } from "@/lib/pacing/lines/campaignOverview"
 import type { PacingLine } from "@/lib/pacing/lines/types"
@@ -15,6 +15,7 @@ export const HUB_TABS = [
   { id: "invoices", label: "Invoices" },
   { id: "work", label: "Work" },
   { id: "brain", label: "Brain" },
+  { id: "onboarding", label: "Onboarding" },
   { id: "setup", label: "Setup" },
 ] as const
 

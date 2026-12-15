@@ -542,6 +542,18 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     group: "admin",
   },
   {
+    // CC1 (Q570, Q571): the client onboarding checklists. Reached from a client's Onboarding tab and Ctrl K.
+    path: "/admin/onboarding-checklist",
+    label: "Onboarding checklist",
+    title: "Onboarding checklist",
+    icon: "ClipboardList",
+    inPalette: true,
+    inSidebar: false,
+    roles: ["admin"],
+    searchTerms: "onboarding checklist new client set-up template phases day 30 access",
+    group: "admin",
+  },
+  {
     path: "/admin/features",
     label: "Features",
     title: "Features",

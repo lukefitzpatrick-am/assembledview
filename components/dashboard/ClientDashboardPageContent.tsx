@@ -61,6 +61,7 @@ import { HubMediaResults } from "@/components/client-hub/HubMediaResults"
 import { ClientBrainPanel } from "@/components/dashboard/ClientBrainPanel"
 import { ClientCreativePicker, type ClientCampaignOption } from "@/components/creative/ClientCreativePicker"
 import { hubTabHref, parseHubTab, type HubTab } from "@/lib/clients/hubTabs"
+import { HubOnboardingTab } from "@/components/client-hub/HubOnboardingTab"
 
 /** Codex work view (P1-7), read only; loaded only when shown. */
 const CodexWorkPanel = dynamic(() => import("@/components/codex-read/CodexWorkPanel"), { ssr: false })
@@ -560,6 +561,12 @@ export function ClientDashboardPageContent({
         {tabbed && tab === "brain" ? (
           <section className="mt-6 w-full rounded-card border border-border bg-card lg:mt-8">
             <ClientBrainPanel clientName={clientData.clientName} record={clientData.clientRecord ?? null} />
+          </section>
+        ) : null}
+
+        {tabbed && tab === "onboarding" ? (
+          <section className="mt-6 w-full lg:mt-8" aria-label="Client onboarding">
+            <HubOnboardingTab clientId={clientIdForInsights} />
           </section>
         ) : null}
 

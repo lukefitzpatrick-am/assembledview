@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { StatusPill } from '@/components/ui/status-pill'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import type { ClientHubSummary } from '@/lib/types/dashboard'
@@ -20,9 +21,12 @@ function clientInitials(name: string): string {
 export function ClientHubCard({
   row,
   webStatus = null,
+  settingUp = false,
 }: {
   row: ClientHubSummary
   webStatus?: WebReportAdminStatus | null
+  /** CC1: the client is still being onboarded. */
+  settingUp?: boolean
 }) {
   const hasActiveCampaigns = row.liveCampaigns > 0
 
@@ -47,6 +51,7 @@ export function ClientHubCard({
                 </CardTitle>
               </div>
               <CardDescription className="text-xs">View dashboard &amp; details</CardDescription>
+              {settingUp ? <StatusPill tone="attention" size="sm" label="Setting up" /> : null}
             </div>
           </div>
         </CardHeader>

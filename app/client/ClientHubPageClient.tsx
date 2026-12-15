@@ -11,6 +11,8 @@ import { useListGridLayoutPreference } from "@/lib/hooks/useListGridLayoutPrefer
 import { ListGridToggle } from "@/components/ui/list-grid-toggle"
 import type { ClientHubSummary } from "@/lib/types/dashboard"
 import { ClientHubAddClientButton } from "./ClientHubAddClientButton"
+import { ClientHubStartSetupButton } from "./ClientHubStartSetupButton"
+import { StatusPill } from "@/components/ui/status-pill"
 import { ClientHubCard } from "./ClientHubCard"
 import { Button } from "@/components/ui/button"
 import { Edit, Search, Users } from "lucide-react"
@@ -24,22 +26,28 @@ type ClientSortKey = "clientName" | "liveCampaigns" | "totalSpend"
 export function ClientHubPageClient({
   summaries,
   webStatuses = null,
+  settingUpIds = [],
 }: {
   summaries: ClientHubSummary[]
+  /** CC1: ids of clients still being onboarded (empty before SQL 0168). */
+  settingUpIds?: number[]
   /** Web & search status by lower-case slug. Null when the batch read failed (badges hidden). */
   webStatuses?: Record<string, WebReportAdminStatus> | null
 }) {
   const webStatusFor = (slug: string) => webStatuses?.[slug.trim().toLowerCase()] ?? null
   const { mode, setMode } = useListGridLayoutPreference()
   const [search, setSearch] = useState("")
+  const settingUp = useMemo(() => new Set(settingUpIds), [settingUpIds])
+  const [settingUpOnly, setSettingUpOnly] = useState(false)
   const [sortKey, setSortKey] = useState<ClientSortKey>("clientName")
   const [sortDir, setSortDir] = useState<Exclude<SortDirection, null>>("asc")
 
   const filtered = useMemo(() => {
     const q = search.trim()
-    if (!q) return summaries
-    return summaries.filter((r) => matchTextAny([r.clientName, r.slug], q))
-  }, [summaries, search])
+    const base = settingUpOnly ? summaries.filter((r) => settingUp.has(r.id)) : summaries
+    if (!q) return base
+    return base.filter((r) => matchTextAny([r.clientName, r.slug], q))
+  }, [summaries, search, settingUpOnly, settingUp])
 
   const rows = useMemo(() => {
     const out = [...filtered]
@@ -94,6 +102,12 @@ export function ClientHubPageClient({
                 aria-label="Search clients by name or slug"
               />
             </div>
+            {settingUp.size > 0 ? (
+              <Button variant={settingUpOnly ? "default" : "outline"} aria-pressed={settingUpOnly} onClick={() => setSettingUpOnly((v) => !v)}>
+                Setting up ({settingUp.size})
+              </Button>
+            ) : null}
+            <ClientHubStartSetupButton />
             <ClientHubAddClientButton />
           </div>
         }
@@ -155,7 +169,10 @@ export function ClientHubPageClient({
                     rows.map((row) => (
                       <TableRow key={`${row.id}-${row.slug}`}>
                         <TableCell>
-                          <div className="font-semibold">{row.clientName}</div>
+                          <div className="flex flex-wrap items-center gap-2 font-semibold">
+                            {row.clientName}
+                            {settingUp.has(row.id) ? <StatusPill tone="attention" size="sm" label="Setting up" /> : null}
+                          </div>
                           <p className="text-xs text-muted-foreground">View dashboard &amp; details</p>
                           <WebSearchListBadge slug={row.slug} status={webStatusFor(row.slug)} />
                         </TableCell>
@@ -186,7 +203,7 @@ export function ClientHubPageClient({
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {rows.map((row) => (
-            <ClientHubCard key={`${row.id}-${row.slug}`} row={row} webStatus={webStatusFor(row.slug)} />
+            <ClientHubCard key={`${row.id}-${row.slug}`} row={row} webStatus={webStatusFor(row.slug)} settingUp={settingUp.has(row.id)} />
           ))}
         </div>
       )}
