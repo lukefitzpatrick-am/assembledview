@@ -46,6 +46,7 @@ import {
 import { MyWorkTabs, type WhoChoice } from "@/components/tasks/MyWorkTabs"
 import { FocusTiles } from "@/components/tasks/FocusTiles"
 import { activeTile, focusDefaults, hasTaskFilterParams, isOpenStatusSet, OPEN_STATUSES, tileFilters, type FocusTile } from "@/lib/codex/focusTiles"
+import { taskSourceHint, taskSourceLabel } from "@/lib/codex/sourceLabel"
 import { DUE_GROUP_LABELS, dueGroupFor, withDueHeadings } from "@/lib/codex/dueGroups"
 import { foldsStaleMeetings } from "@/lib/codex/queryHelpers"
 
@@ -280,7 +281,7 @@ function SortHeaderButton({
   return (
     <button
       type="button"
-      className="inline-flex cursor-pointer items-center gap-1 font-medium text-muted-foreground hover:text-foreground"
+      className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap font-medium text-muted-foreground hover:text-foreground"
       onClick={onClick}
     >
       {label}
@@ -2591,13 +2592,8 @@ export function TasksPageClient({
               {row.original.title}
             </span>
             {row.original.source && row.original.source !== "manual" ? (
-              <Badge variant="outline" size="sm">
-                {row.original.source}
-              </Badge>
-            ) : null}
-            {row.original.auto_created ? (
-              <Badge variant="secondary" size="sm">
-                Auto
+              <Badge variant="outline" size="sm" title={taskSourceHint(row.original.source, row.original.auto_created)}>
+                {taskSourceLabel(row.original.source, row.original.auto_created)}
               </Badge>
             ) : null}
             {row.original.parent_task_id != null && row.original.parent_title ? (
@@ -2774,6 +2770,7 @@ export function TasksPageClient({
                 size="sm"
                 disabled={autoBusyId === row.original.id}
                 onClick={() => void dismissAutoTask(row.original)}
+                title="AVA added this from a meeting. Dismiss removes it if it is not needed."
               >
                 Dismiss
               </Button>
@@ -3091,7 +3088,7 @@ export function TasksPageClient({
           if (v === "tasks" || v === "inbox" || v === "projects" || v === "team") setMainTab(v)
         }}
       >
-        <TabsList id="codex-tabs" className={cn("h-auto bg-transparent p-0", phoneLayout && "max-w-full justify-start overflow-x-auto px-1 py-1")}>
+        <TabsList id="codex-tabs" className={cn("flex h-auto w-full justify-start bg-transparent p-0", phoneLayout && "max-w-full justify-start overflow-x-auto px-1 py-1")}>
           <TabsTrigger value="tasks">My work</TabsTrigger>
           <TabsTrigger value="inbox">
             <span className="inline-flex items-center gap-1.5">
@@ -3108,7 +3105,7 @@ export function TasksPageClient({
         </TabsList>
 
         <TabsContent value="tasks" className="mt-6 space-y-6">
-          <div className="mx-auto max-w-6xl space-y-6">
+          <div className="space-y-6">
           <FocusTiles
             todayYmd={todayYmd}
             reloadKey={tilesReload}
@@ -3363,7 +3360,7 @@ export function TasksPageClient({
                   byClient
                 />
               ) : (
-              <div className="mx-auto max-w-6xl space-y-2">
+              <div className="space-y-2">
               {phoneLayout ? null : (
                 <div className="flex justify-end">
                   <DropdownMenu>
@@ -3491,7 +3488,7 @@ export function TasksPageClient({
             }
           </ViewStateBoundary>
           {staleMeetingCount > 0 && (tasksLayout === "board" || !nextPage) ? (
-            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 rounded-card border bg-muted/20 px-4 py-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border bg-muted/20 px-4 py-3 text-sm">
               <span>
                 <span className="font-semibold">Older meeting actions</span>
                 <span className="num ml-2 text-muted-foreground">{staleMeetingCount.toLocaleString("en-AU")}</span>
@@ -3738,7 +3735,7 @@ export function TasksPageClient({
               </div>
             )}
           </ViewStateBoundary>
-          <div id="codex-triage" ref={triageRef} className="mx-auto max-w-6xl">
+          <div id="codex-triage" ref={triageRef}>
             <TriagePanel
               active={mainTab === "inbox"}
               people={teamMembers.filter((m) => m.active).map((m) => ({ email: m.email, name: m.name }))}

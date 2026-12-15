@@ -33,6 +33,7 @@ function Tile({
   value,
   pressed,
   alert,
+  action,
   onClick,
 }: {
   label: string
@@ -40,6 +41,8 @@ function Tile({
   value: number | null
   pressed: boolean
   alert?: boolean
+  /** What pressing the tile does, in words. */
+  action: string
   onClick: () => void
 }) {
   return (
@@ -48,12 +51,12 @@ function Tile({
       aria-pressed={pressed}
       onClick={onClick}
       className={cn(
-        "interactive rounded-card border border-border bg-card px-4 py-3 text-left shadow-e1",
+        "interactive flex flex-col rounded-card border border-border bg-card px-4 py-3 text-left shadow-e1",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         pressed && "border-primary ring-2 ring-primary/20"
       )}
     >
-      <span className="block text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="block text-sm font-semibold text-foreground">{label}</span>
       <span
         className={cn(
           "num block text-2xl font-extrabold leading-tight text-foreground",
@@ -62,7 +65,10 @@ function Tile({
       >
         {value == null ? "–" : value.toLocaleString("en-AU")}
       </span>
-      <span className="block truncate text-xs text-muted-foreground">{hint}</span>
+      <span className="block text-xs text-muted-foreground">{hint}</span>
+      <span className="mt-auto block pt-2 text-xs font-medium text-foreground underline underline-offset-2">
+        {pressed ? "Showing these below" : action}
+      </span>
     </button>
   )
 }
@@ -117,12 +123,14 @@ export function FocusTiles({
           value={counts[tile.key] ?? null}
           pressed={active === tile.key}
           alert={tile.key === "overdue"}
+          action="Show these"
           onClick={() => onPick(tile.key)}
         />
       ))}
       <Tile
         label="Inbox to sort"
-        hint="Meeting actions and suggestions"
+        hint="Action items from meetings, waiting for you to accept or dismiss"
+        action="Open the Inbox"
         value={inboxCount}
         pressed={false}
         onClick={onOpenInbox}

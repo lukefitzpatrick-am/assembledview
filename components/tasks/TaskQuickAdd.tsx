@@ -123,7 +123,7 @@ export function TaskQuickAdd({
               void submit()
             }
           }}
-          placeholder='Quick add — e.g. "Chase deck @luke #woolworths !high due friday"'
+          placeholder='Add a task and press Enter, for example: Chase deck @luke #woolworths !high due friday'
           disabled={submitting || clientsUnavailable}
           aria-label="Quick add task"
           className="h-10"
@@ -172,8 +172,8 @@ export function TaskQuickAdd({
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Enter creates a todo assigned to you. Use @assignee #client !high/!low
-          due tomorrow or ~2h — unmatched tokens stay in the title.
+          Press Enter to add it to your list. Optional: @name gives it to someone, #client links a client,
+          !high or !low sets priority, &ldquo;due friday&rdquo; sets the due date, ~2h sets how long it will take.
         </p>
       )}
     </div>

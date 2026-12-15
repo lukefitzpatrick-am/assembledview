@@ -48,10 +48,10 @@ export function focusDefaults(): TasksFilterState {
 export type FocusTile = "overdue" | "week" | "waiting" | "assigned_by"
 
 export const FOCUS_TILES: ReadonlyArray<{ key: FocusTile; label: string; hint: string }> = [
-  { key: "overdue", label: "Overdue", hint: "Assigned to me, past due" },
-  { key: "week", label: "Due this week", hint: "Today and the next 7 days" },
-  { key: "waiting", label: "Waiting on others", hint: "Assigned to me, status Waiting" },
-  { key: "assigned_by", label: "I assigned, still open", hint: "Tasks I gave to someone else" },
+  { key: "overdue", label: "Overdue", hint: "My open tasks past their due date" },
+  { key: "week", label: "Due this week", hint: "My open tasks due today or in the next 7 days" },
+  { key: "waiting", label: "Waiting on others", hint: "My tasks set to Waiting, held up by someone else" },
+  { key: "assigned_by", label: "I assigned, still open", hint: "Tasks I gave to someone else that are not done" },
 ]
 
 /** The filters a tile shows: a clean slate plus its own rule. */

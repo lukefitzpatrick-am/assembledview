@@ -109,9 +109,11 @@ function TaskBoardCardFace({
         <p className="min-w-0 flex-1 text-sm font-semibold leading-snug text-foreground">
           {task.title}
         </p>
-        <Badge variant={priorityTone(priority)} size="sm">
-          {priorityLabel(priority)}
-        </Badge>
+        {priority !== "normal" ? (
+          <Badge variant={priorityTone(priority)} size="sm">
+            {priorityLabel(priority)}
+          </Badge>
+        ) : null}
       </div>
       {clientName != null ? (
         <p className="mt-1 truncate text-xs text-muted-foreground">{clientName}</p>

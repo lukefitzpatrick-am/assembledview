@@ -49,7 +49,7 @@ const INACTIVE_HEADING = "__inactive__"
 
 const SOURCE_OPTIONS = [
   { value: "manual", label: "Manual" },
-  { value: "ava", label: "AVA" },
+  { value: "ava", label: "From a meeting" },
   { value: "template", label: "Template" },
   { value: "recurring", label: "Recurring" },
   { value: "profile", label: "Profile" },
@@ -271,9 +271,8 @@ export function TasksFilterBar({
       onClear: () => onCategory(""),
     })
   }
-  if (isOpenStatusSet(statusFilter)) {
-    chips.push({ key: "status-open", label: "Open tasks", onClear: () => onStatus([]) })
-  } else {
+  // The open set is the opening view; the lit status buttons already say so.
+  if (!isOpenStatusSet(statusFilter)) {
     for (const status of statusFilter) {
       chips.push({
         key: `status-${status}`,
@@ -338,6 +337,9 @@ export function TasksFilterBar({
           disabled={noClient}
           buttonClassName="h-8 w-[11rem]"
         />
+        <span className="ml-1 text-xs font-medium text-muted-foreground" aria-hidden>
+          Show
+        </span>
         <ToggleGroup
           type="multiple"
           variant="outline"
