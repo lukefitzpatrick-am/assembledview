@@ -74,7 +74,7 @@ const BriefCard = dynamic(() => import("@/components/tasks/BriefCard"), { ssr: f
 /** Phase 5: tab panels not on screen when Tasks opens load only when their tab is shown. */
 const TAB_LOADING = () => <p className="text-sm text-muted-foreground">Loading…</p>
 const ProjectsPanel = dynamic(() => import("@/components/tasks/ProjectsPanel").then((m) => m.ProjectsPanel), { ssr: false, loading: TAB_LOADING })
-const WorkloadPanel = dynamic(() => import("@/components/tasks/WorkloadPanel").then((m) => m.WorkloadPanel), { ssr: false, loading: TAB_LOADING })
+const AgencySummary = dynamic(() => import("@/components/tasks/AgencySummary").then((m) => m.AgencySummary), { ssr: false, loading: TAB_LOADING })
 const TimesheetDraftsPanel = dynamic(() => import("@/components/tasks/TimesheetDraftsPanel").then((m) => m.TimesheetDraftsPanel), { ssr: false, loading: TAB_LOADING })
 /** Triage tab (roadmap phase 1, codex_triage): loaded only when shown. */
 const TriagePanel = dynamic(() => import("@/components/tasks/TriagePanel"), {
@@ -557,13 +557,14 @@ export function TasksPageClient({
   /** The email a new task is being made from (title from its subject; linked once the task is saved). */
   const [emailTask, setEmailTask] = useState<{ id: string; subject: string } | null>(null)
   /**
-   * Four tabs (Q617): My work, Inbox (with Triage), Projects (with Workload),
-   * Team (with Templates). Older `?tab=` values open the tab that holds them.
+   * Four tabs (Q617): Tasks, Inbox (with Triage), Projects, Team (with
+   * Templates). Older `?tab=` values open the tab that holds them; Workload
+   * became the agency summary on Tasks (Q679).
    */
   const [mainTab, setMainTab] = useState<"tasks" | "inbox" | "projects" | "team">(() => {
     const tab = seededSearchParams.get("tab")
     if (tab === "inbox" || tab === "triage") return "inbox"
-    if (tab === "projects" || tab === "workload") return "projects"
+    if (tab === "projects") return "projects"
     if (tab === "team" || tab === "templates") return "team"
     return "tasks"
   })
@@ -1901,14 +1902,25 @@ export function TasksPageClient({
         .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" })),
     [clients]
   )
-  /** Q670: me, or one client's tasks whoever has them. */
-  const lookingAt: LookingAtValue = clientId && !noClient && !mine && !myWork ? "client" : "me"
+  /** Q670: me, one client's tasks whoever has them, or the agency summary (`?look=agency`). */
+  const [agencyView, setAgencyView] = useState(
+    () => seededSearchParams.get("look") === "agency" || seededSearchParams.get("tab") === "workload"
+  )
+  const lookingAt: LookingAtValue = agencyView ? "agency" : clientId && !noClient && !mine && !myWork ? "client" : "me"
   const pickMe = () => {
+    setAgencyView(false)
     commitFilters(focusDefaults())
     setPage(1)
   }
   const pickLookClient = (id: string) => {
+    setAgencyView(false)
     commitFilters({ ...focusDefaults(), mine: false, myWork: null, clientId: id })
+    setPage(1)
+  }
+  /** From the agency summary: everyone's open tasks for one person. */
+  const pickLookPerson = (email: string) => {
+    setAgencyView(false)
+    commitFilters({ ...focusDefaults(), mine: false, myWork: null, assigneeEmail: email })
     setPage(1)
   }
 
@@ -3174,6 +3186,8 @@ export function TasksPageClient({
 
         <TabsContent value="tasks" className="mt-6 space-y-6">
           <div className="space-y-6">
+          {agencyView ? null : (
+          <>
           {lookingAt === "client" ? (
             <ClientStrip
               clientId={clientId}
@@ -3240,6 +3254,8 @@ export function TasksPageClient({
             onCreate={quickCreateTask}
           />
           </div>
+          </>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-4">
@@ -3247,12 +3263,14 @@ export function TasksPageClient({
                 value={lookingAt}
                 clientId={clientId}
                 clients={clientChoices}
+                agency
                 onMe={pickMe}
                 onClient={pickLookClient}
+                onAgency={() => setAgencyView(true)}
               />
               {lookingAt === "me" ? <MyWorkTabs value={whoChoice} onChange={pickWho} /> : null}
             </div>
-            {savedViewsOn && savedViewsAvailable ? (
+            {savedViewsOn && savedViewsAvailable && !agencyView ? (
               <SavedViewsMenu
                 views={savedViews}
                 activeViewId={activeView ? activeView.id : null}
@@ -3266,6 +3284,17 @@ export function TasksPageClient({
             ) : null}
           </div>
 
+          {agencyView ? (
+            <AgencySummary
+              reloadKey={tilesReload}
+              clientName={(id) => clientNameById.get(id) ?? `Client ${id}`}
+              inboxCount={inboxPendingCount}
+              onClient={pickLookClient}
+              onPerson={pickLookPerson}
+              onInbox={() => setMainTab("inbox")}
+            />
+          ) : (
+          <>
           <div id="codex-filters">
           <TasksFilterBar
             search={search}
@@ -3402,8 +3431,12 @@ export function TasksPageClient({
               }}
             />
           ) : null}
+          </>
+          )}
           </div>
 
+          {agencyView ? null : (
+          <>
           <ViewStateBoundary
             state={tasksViewState}
             errorTitle={
@@ -3596,6 +3629,8 @@ export function TasksPageClient({
               </Button>
             </div>
           ) : null}
+          </>
+          )}
         </TabsContent>
 
         <TabsContent value="inbox" className="mt-6 space-y-6">
@@ -3840,7 +3875,6 @@ export function TasksPageClient({
             meEmail={meEmail}
             clients={clients.map((c) => ({ id: c.id, name: getClientDisplayName(c) || `Client ${c.id}` }))}
           />
-          <WorkloadPanel active={mainTab === "projects"} />
         </TabsContent>
 
         <TabsContent value="team" className="mt-6 space-y-6">

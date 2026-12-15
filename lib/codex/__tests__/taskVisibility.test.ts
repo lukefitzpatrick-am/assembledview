@@ -66,7 +66,7 @@ const READERS: Record<string, ReaderEntry> = {
   "lib/fireflies/proposalRepo.ts#listOpenTasksForMba": { rule: "shared", reason: "the accept answer's duplicate flag, as the person accepting (F2)" },
   "lib/clients/listClientMeetings.ts#listClientMeetings": { rule: "shared", reason: "Client Hub meetings flag (no viewer: public only)" },
   "lib/pacing/detail/notes.ts#listMbaTaskComments": { rule: "shared", reason: "pacing campaign notes (no viewer: public only)" },
-  "lib/codex/workloadRepo.ts#loadWorkload": { rule: "shared", reason: "the workload" },
+  "lib/codex/repo.ts#agencyRows": { rule: "shared", via: ["taskListWhereVisible"], reason: "the agency summary on Tasks (Q670)" },
   "lib/codex/taskVisibility.ts#hiddenTaskIds": { rule: "shared", reason: "the rule's own id check" },
   "lib/codex/taskVisibility.ts#openTasksHiddenFromAssignee": { rule: "shared", reason: "C-258: the rule with each task's assignee as the viewer; ids only" },
 
@@ -292,7 +292,7 @@ test("Ava never reads tasks, task comments or Codex stores", () => {
   const ava = [...walk(path.join(ROOT, "lib/ava")), ...walk(path.join(ROOT, "app/api/ava")), ...walk(path.join(ROOT, "src/ava"))]
   assert.ok(ava.length > 10, "the Ava sources were found")
   assert.deepEqual(ava.flatMap((f) => findTaskReads(rel(f), fs.readFileSync(f, "utf8"))).map((r) => r.key), [])
-  const stores = /@\/lib\/codex\/(repo|searchRepo|projectsRepo|taskDetailRepo|collabRepo|notificationsRepo|workloadRepo|taskVisibility)\b/
+  const stores = /@\/lib\/codex\/(repo|searchRepo|projectsRepo|taskDetailRepo|collabRepo|notificationsRepo|agencySummaryRepo|taskVisibility)\b/
   // The one exception is AVA's named C-200 writer (Luke, 30 Nov: R4): it creates a confirmed task, reads nothing.
   assert.deepEqual(ava.filter((f) => stores.test(fs.readFileSync(f, "utf8"))).map(rel), ["lib/ava/actions/codexTask.ts"])
 })

@@ -1,7 +1,7 @@
 /**
- * B42: GET /api/codex/workload. codex_v2 and codex_projects 404 before auth,
- * session 401, staff 403, no email 401; the viewer's email and the weeks
- * reach the store; 500 without detail.
+ * Q676: GET /api/codex/agency-summary. Session 401,
+ * non-admin 403, no email 401; the viewer's email reaches the store; 500
+ * without detail.
  * Requires --experimental-test-module-mocks.
  */
 import assert from "node:assert/strict"
@@ -20,12 +20,12 @@ let mode = "ok"
 if (supportsMockModule()) {
   await mock.module!("@/lib/auth0", { namedExports: { auth0: { getSession: async () => session } } })
   await mock.module!("@/lib/rbac", { namedExports: { getUserRoles: (u: { roles?: string[] }) => u.roles ?? [] } })
-  await mock.module!("@/lib/codex/workloadRepo", {
+  await mock.module!("@/lib/codex/agencySummaryRepo", {
     namedExports: {
-      loadWorkload: async (...args: unknown[]) => {
+      loadAgencySummary: async (...args: unknown[]) => {
         calls.push(args)
         if (mode === "boom") throw new Error("secret detail")
-        return { today: "2026-11-13", weeks: [], people: [] }
+        return { today: "2026-12-16", week_end: "2026-12-20", totals: {}, clients: [], people: [] }
       },
     },
   })
@@ -42,11 +42,12 @@ async function withSwitches<T>(on: Record<string, boolean>, run: () => Promise<T
     setFeatureRowReaderForTests(null)
   }
 }
-const get = async (qs = "") => (await import("../../../app/api/codex/workload/route.js")).GET(new Request(`http://l/api/codex/workload${qs}`))
+const get = async () =>
+  (await import("../../../app/api/codex/agency-summary/route.js")).GET(new Request("http://l/api/codex/agency-summary"))
 
-test("switches, auth chain, the viewer and weeks, and 500", { skip }, async () => {
+test("auth chain, admins only, the viewer, and 500", { skip }, async () => {
   session = null
-  await withSwitches({ codex_v2: true, codex_projects: true }, async () => {
+  await withSwitches({ codex_v2: true }, async () => {
     assert.equal((await get()).status, 401)
     session = { user: { email: "x@x.au", roles: ["client"] } }
     assert.equal((await get()).status, 403)
@@ -54,10 +55,9 @@ test("switches, auth chain, the viewer and weeks, and 500", { skip }, async () =
     assert.equal((await get()).status, 401)
     assert.equal(calls.length, 0)
     session = { user: { email: "Luke@X.au", roles: ["admin"] } }
-    assert.equal((await get("?weeks=3")).status, 200)
-    assert.deepEqual(calls[0].slice(0, 2), ["luke@x.au", 3])
-    await get("?weeks=99")
-    assert.equal(calls[1][1], 6, "out of range: the default")
+    const ok = await get()
+    assert.equal(ok.status, 200)
+    assert.equal(calls[0][0], "luke@x.au")
     mode = "boom"
     const boom = await get()
     assert.equal(boom.status, 500)

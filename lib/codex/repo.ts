@@ -29,6 +29,8 @@ import {
   tasksHasEstimatedMinutesColumn,
 } from "@/lib/codex/estimatedMinutesColumn"
 import { DEFAULT_ESTIMATE_MINUTES, UNTYPED_ESTIMATE_MINUTES } from "@/lib/codex/estimateDefaults"
+import type { AgencyRow, DueBucket } from "@/lib/codex/agencySummary"
+import { OPEN_STATUSES } from "@/lib/codex/focusTiles"
 import {
   clampPage,
   clampPerPage,
@@ -972,6 +974,59 @@ export async function estimatedMinutesByStatus(
     out[isTaskStatus(raw) ? raw : "todo"] += Number(row.m ?? 0)
   }
   return out
+}
+
+/**
+ * Agency summary rows (Q670, Q676): open tasks the viewer may see, grouped by
+ * client, assignee, status and due bucket, with estimated minutes (Q673).
+ * Old meeting actions stay folded away as on the list. Dates are Sydney civil days.
+ */
+export async function agencyRows(
+  viewerEmail: string,
+  week: { today: string; weekEnd: string; nextEnd: string },
+  database: Db = db
+): Promise<AgencyRow[]> {
+  const where = await taskListWhereVisible(database, {
+    status: [...OPEN_STATUSES],
+    staleMeeting: "hide",
+    viewerEmail,
+  })
+  const minutes = await effectiveMinutesSql(database)
+  const noEstimate = (await tasksHasEstimatedMinutesColumn(database))
+    ? sql<number>`(count(*) filter (where coalesce("tasks"."estimated_minutes", 0) = 0))::int`
+    : sql<number>`count(*)::int`
+  // Compared as Sydney civil days.
+  const due = sql`(${tasks.dueDate} at time zone 'Australia/Sydney')::date`
+  const bucket = sql<string>`case
+    when ${tasks.dueDate} is null then 'none'
+    when ${due} < ${week.today}::date then 'overdue'
+    when ${due} <= ${week.weekEnd}::date then 'week'
+    when ${due} <= ${week.nextEnd}::date then 'next'
+    else 'later' end`
+  const email = sql<string | null>`lower(${tasks.assigneeEmail})`
+  const rows = await database
+    .select({
+      client_id: tasks.clientId,
+      email,
+      status: tasks.status,
+      bucket,
+      n: sql<number>`count(*)::int`,
+      minutes: sql<number>`coalesce(sum(${minutes}), 0)::int`,
+      no_estimate: noEstimate,
+    })
+    .from(tasks)
+    .where(where)
+    // By position: the bucket's date parameters would differ between SELECT and GROUP BY.
+    .groupBy(sql`1, 2, 3, 4`)
+  return rows.map((r) => ({
+    client_id: r.client_id == null ? null : Number(r.client_id),
+    email: r.email ? String(r.email) : null,
+    status: String(r.status ?? ""),
+    bucket: String(r.bucket) as DueBucket,
+    n: Number(r.n) || 0,
+    minutes: Number(r.minutes) || 0,
+    no_estimate: Number(r.no_estimate) || 0,
+  }))
 }
 
 export type MbaTaskCounts = {

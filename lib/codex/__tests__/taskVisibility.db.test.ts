@@ -215,9 +215,9 @@ describe("private projects stay private on every read surface (Postgres, 0118 ap
     assert.equal(owner.members.find((m) => m.email === ELLIE)?.estimated_open_minutes, 180)
   })
 
-  it("workload: a private project's task counts only for people who can see it", async () => {
-    const { loadWorkload } = await import("../workloadRepo.js")
-    const ellie = async (viewer: string) => (await loadWorkload(viewer, 3, NOW, database)).people.find((p) => p.email === ELLIE)
+  it("agency summary: a private project's task counts only for people who can see it", async () => {
+    const { loadAgencySummary } = await import("../agencySummaryRepo.js")
+    const ellie = async (viewer: string) => (await loadAgencySummary(viewer, NOW, database)).people.find((p) => p.email === ELLIE)
     assert.deepEqual(
       { open: (await ellie(OUT))?.open, overdue: (await ellie(OUT))?.overdue },
       { open: 2, overdue: 2 }

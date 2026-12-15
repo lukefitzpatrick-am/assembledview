@@ -1,5 +1,7 @@
 "use client"
 
+import Link from "next/link"
+import { codexOpenHref } from "@/lib/codex/composeLink"
 import {
   Component,
   type ErrorInfo,
@@ -672,6 +674,13 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
           </div>
         </Suspense>
       </SectionBoundary>
+      {isAdmin ? (
+        <div className="flex justify-end">
+          <Link className="text-sm underline underline-offset-4" href={codexOpenHref({ mba: mbaNumber.trim().toLowerCase() })}>
+            Open in Codex
+          </Link>
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-6">
       <section>

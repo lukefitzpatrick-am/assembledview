@@ -51,7 +51,7 @@ const PLANTED = [
   'export * from "@/lib/codex/collabRepo"',
   'export const later = () => import("@/lib/codex/repo")',
   'export const req = require("@/lib/codex/collabRepo")',
-  'import { listTeamWorkload } from "@/lib/codex/workloadRepo"',
+  'import { loadAgencySummary } from "@/lib/codex/agencySummaryRepo"',
   'import { TaskFormDialog } from "@/components/tasks/TaskFormDialog"',
   'import { POST } from "@/app/api/codex/tasks/route"',
   'import type { RouteContext } from "@/app/api/codex/tasks/[id]/route"',

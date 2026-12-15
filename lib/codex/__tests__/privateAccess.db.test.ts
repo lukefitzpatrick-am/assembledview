@@ -61,7 +61,7 @@ import { hiddenTaskIds, loadAccessIdentity, taskVisibleSql } from "../taskVisibi
 import { loadRosterPeople } from "../rosterRead.js"
 import { searchCodex } from "../searchRepo.js"
 import { listBell, loadDigestBatch } from "../notificationsRepo.js"
-import { loadWorkload } from "../workloadRepo.js"
+import { loadAgencySummary } from "../agencySummaryRepo.js"
 import { loadVisibleTask } from "../notify.js"
 import { getTeamWeekTimeSummary } from "../../myhours/timeSummary.js"
 import { acceptProposal } from "../../fireflies/proposalRepo.js"
@@ -333,7 +333,7 @@ describe("private project access (Postgres, 0118 applied)", { skip }, () => {
 
   it("F1: the help task lives in the private project: hidden from outsiders on every surface, seen by the helper", async () => {
     const parent = await task("Quokka merger", priv, { section: sec["priv:To do"] })
-    const ellieLoad = async (viewer: string) => (await loadWorkload(viewer, 3, NOW, database)).people.find((p) => p.email === ELLIE)?.open ?? 0
+    const ellieLoad = async (viewer: string) => (await loadAgencySummary(viewer, NOW, database)).people.find((p) => p.email === ELLIE)?.open ?? 0
     const ellieTeam = async (viewer: string) => (await getTeamWeekTimeSummary(database, NOW, viewer)).members.find((m) => m.email === ELLIE)?.open ?? 0
     const loadGap = (await ellieLoad(ELLIE)) - (await ellieLoad(OUT))
     const teamGap = (await ellieTeam(ELLIE)) - (await ellieTeam(OUT))
@@ -359,7 +359,7 @@ describe("private project access (Postgres, 0118 applied)", { skip }, () => {
       const [mbaOut] = await countTasksByMba([MBA], database, NOW, OUT)
       const [mbaEllie] = await countTasksByMba([MBA], database, NOW, ELLIE)
       assert.equal(mbaEllie.open - mbaOut.open, visibleToEllieOnly)
-      // workload and Team tab: Ellie's help task counts only for people who can see it
+      // agency summary and Team tab: Ellie's help task counts only for people who can see it
       assert.equal((await ellieLoad(ELLIE)) - (await ellieLoad(OUT)), loadGap + 1)
       assert.equal((await ellieTeam(ELLIE)) - (await ellieTeam(OUT)), teamGap + 1)
       // bell

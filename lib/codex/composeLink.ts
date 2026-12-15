@@ -10,7 +10,7 @@
  * Params: `compose` (task | help), `pf_title`, `pf_desc`, `pf_client`
  * (client id), `pf_mba`, `pf_category`.
  */
-import { TASK_CATEGORIES, TASK_TITLE_MAX, isTaskCategory, type TaskCategory } from "@/lib/codex/types"
+import { TASK_CATEGORIES, TASK_STATUSES, TASK_TITLE_MAX, isTaskCategory, type TaskCategory } from "@/lib/codex/types"
 
 export type TasksComposeKind = "task" | "help"
 
@@ -173,6 +173,14 @@ export function tasksForMbaHref(mbaNumber: string): string {
   const mba = mbaNumber.trim()
   if (!mba) return "/tasks"
   return `/tasks?${new URLSearchParams({ mba }).toString()}`
+}
+
+/** "Open in Codex" (Q678): everyone's open tasks (not Done) for one client (the client view) or one campaign. */
+export function codexOpenHref(scope: { client: number | string } | { mba: string }): string {
+  const qs = new URLSearchParams("client" in scope ? { client: String(scope.client) } : { mba: scope.mba })
+  qs.set("all", "1")
+  qs.set("status", TASK_STATUSES.filter((s) => s !== "done").join(","))
+  return `/tasks?${qs.toString()}`
 }
 
 type ParamSource = { get(name: string): string | null; getAll(name: string): string[] }

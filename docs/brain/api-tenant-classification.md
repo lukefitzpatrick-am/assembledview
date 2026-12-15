@@ -268,7 +268,7 @@ Existing `/api/admin/*` handlers in this recount: **40** methods across **34** f
 | POST | `/api/codex/time/proposals/[id]/skip` | admin-only | requireRole | `app/api/codex/time/proposals/[id]/skip/route.ts` |
 | GET | `/api/codex/time/summary` | admin-only | requireRole | `app/api/codex/time/summary/route.ts` |
 | GET | `/api/codex/time/team-week` | admin-only | requireRole | `app/api/codex/time/team-week/route.ts` |
-| GET | `/api/codex/workload` | admin-only | requireRole | `app/api/codex/workload/route.ts` |
+| GET | `/api/codex/agency-summary` | admin-only | requireRole | `app/api/codex/agency-summary/route.ts` |
 | GET | `/api/creative-assets` | tenant-scoped | checkClientMbaAccess | `app/api/creative-assets/route.ts` |
 | POST | `/api/creative-assets` | tenant-scoped | checkClientMbaAccess | `app/api/creative-assets/route.ts` |
 | DELETE | `/api/creative-assets/[id]` | admin-only | requireRole | `app/api/creative-assets/[id]/route.ts` |

@@ -285,8 +285,6 @@
   "exports:lib/codex/taskVisibility.ts canonicalEmailSql",
   "exports:lib/codex/types.ts TASK_ESTIMATE_MINUTES_MAX",
   "exports:lib/codex/types.ts TASK_PRIORITY_ASAP",
-  "exports:lib/codex/workload.ts WORKLOAD_WEEKS_DEFAULT",
-  "exports:lib/codex/workload.ts WORKLOAD_WEEKS_MAX",
   "exports:lib/creative/homography.ts bilinearQuad",
   "exports:lib/creative/lineItemOptions.ts LINE_ITEM_SOURCE_TABLES",
   "exports:lib/creative/liveMockup/screenshotone.ts ScreenshotOneProvider",

@@ -215,11 +215,11 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
         anchor: "codex-quick-add",
       },
       {
-        text: "Tasks opens on your open tasks, grouped by when they are due. Looking at switches between Me and one client. The tiles on top are filters: press one to see those tasks. Narrow by client, status or priority; More filters holds the rest. Filtered to one client or MBA, you also see its notes, decisions and thread. Board shows every status, with Done for the last 14 days; Rows by client splits it by client.",
+        text: "Tasks opens on your open tasks, grouped by when they are due. Looking at switches between Me, one client and Agency. Agency shows open tasks by client and by person, with estimated hours against each person's week. The tiles on top are filters: press one to see those tasks. Narrow by client, status or priority; More filters holds the rest. Filtered to one client or MBA, you also see its notes, decisions and thread. Board shows every status, with Done for the last 14 days; Rows by client splits it by client.",
         anchor: "codex-filters",
       },
       {
-        text: "Tabs: Inbox holds meeting follow-ups, AVA's proposals and Triage, and nothing becomes a task until you accept it. Projects holds project boards and Workload. Team holds the roster and templates.",
+        text: "Tabs: Inbox holds meeting follow-ups, AVA's proposals and Triage, and nothing becomes a task until you accept it. Projects holds project boards. Team holds the roster and templates.",
         anchor: "codex-tabs",
       },
       {
