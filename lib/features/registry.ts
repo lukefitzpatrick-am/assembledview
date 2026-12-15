@@ -869,6 +869,19 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "m365_link_picker",
+    requiresMarker: "0149_m365_links_status",
+    label: "Microsoft 365: one picker to link clients and campaigns to Teams",
+    description:
+      "Luke asked 14 Dec 2026 for one consistent, easy way to find and link a Team or channel. On: the client hub offers Link to Teams (every Team, the one ending in the client code first, no typing); Admin > M365 reconciliation links a Team to an AV client from a searchable list instead of typing a code and pasting a site; campaigns use the same picker (with m365_campaign_audit), offering the client's Team first when the client isn't linked. The site is /sites/cli-<code> unless a person pastes another. Nothing is made or changed in Microsoft 365. Off: the old typed fields and buttons, and GET/POST /api/admin/m365-links/client-team is 404.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "ava_helpers",
     label: "Ava: decision helpers",
     description:

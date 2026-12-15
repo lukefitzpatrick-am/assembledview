@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
   const mba = (request.nextUrl.searchParams.get("mba") ?? "").trim()
   if (!mba || mba.length > 40) return NextResponse.json({ error: "mba is required." }, { status: 400 })
   const out = await linkCandidates(mba)
-  if (!out.ok) return NextResponse.json({ error: out.error }, { status: out.status })
+  if (!out.ok) return NextResponse.json({ error: out.error, clientCode: out.clientCode }, { status: out.status })
   return NextResponse.json(out)
 }
 

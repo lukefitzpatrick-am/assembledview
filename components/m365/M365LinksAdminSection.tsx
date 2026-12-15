@@ -8,6 +8,8 @@
 import { useCallback, useEffect, useState } from "react"
 import { fileHeldBriefs } from "@/components/campaignSetup/fileHeldBriefs"
 import { CampaignFolderCheck } from "@/components/m365/CampaignFolderCheck"
+import { TeamClientPicker } from "@/components/m365/ClientTeamPicker"
+import { LinkPicker, type PickItem } from "@/components/m365/LinkPicker"
 import { CreateCampaignFromChannel } from "@/components/m365/CreateCampaignFromChannel"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -126,8 +128,8 @@ export function M365LinksAdminSection() {
               ))}
             </ul>
           ) : null}
-          <UnmatchedTeams key={`t${scans}`} teams={report.unmatchedTeams} onLink={save} />
-          <UnmatchedFolders key={`f${scans}`} folders={report.unmatchedFolders} onLink={save} />
+          <UnmatchedTeams key={`t${scans}`} teams={report.unmatchedTeams} onLink={save} reload={load} />
+          <UnmatchedFolders key={`f${scans}`} folders={report.unmatchedFolders} onLink={save} reload={load} />
           {report.avClientsWithoutTeam.length ? (
             <p className="text-sm text-muted-foreground">
               AV clients with no Team found: <span className="font-mono">{report.avClientsWithoutTeam.join(", ")}</span>
@@ -153,7 +155,7 @@ function groupErrors(errors: ScanReport["errors"]): { message: string; teams: st
 
 type OnLink = (body: Record<string, unknown>, onDone?: () => void) => Promise<void>
 
-function UnmatchedTeams({ teams, onLink }: { teams: GraphTeam[]; onLink: OnLink }) {
+function UnmatchedTeams({ teams, onLink, reload }: { teams: GraphTeam[]; onLink: OnLink; reload: () => Promise<void> }) {
   const [done, setDone] = useState<Set<string>>(new Set())
   const left = teams.filter((t) => !done.has(t.id))
   if (!left.length) return null
@@ -161,9 +163,10 @@ function UnmatchedTeams({ teams, onLink }: { teams: GraphTeam[]; onLink: OnLink 
     <div className="space-y-2">
       <h3 className="text-base font-medium text-foreground">Teams with no client code ({left.length})</h3>
       <p className="text-sm text-muted-foreground">
-        Type the AV client code and paste the Team&apos;s SharePoint site address (for example
-        https://…/sites/cli-krusty), then Link. For a Team that is not a client (Assembled Media, New Business),
-        press Not a client and the scan stops listing it.
+        {clientFeatureOn("m365_link_picker")
+          ? "Press Link to a client and pick the AV client the Team belongs to. "
+          : "Type the AV client code and paste the Team's SharePoint site address (for example https://…/sites/cli-krusty), then Link. "}
+        For a Team that is not a client (Assembled Media, New Business), press Not a client and the scan stops listing it.
       </p>
       <div className="overflow-x-auto rounded-card border border-border bg-card shadow-e1">
         <Table>
@@ -177,7 +180,7 @@ function UnmatchedTeams({ teams, onLink }: { teams: GraphTeam[]; onLink: OnLink 
           </TableHeader>
           <TableBody>
             {left.map((t) => (
-              <TeamRow key={t.id} team={t} onLink={onLink} onDone={() => setDone((s) => new Set(s).add(t.id))} />
+              <TeamRow key={t.id} team={t} onLink={onLink} reload={reload} onDone={() => setDone((s) => new Set(s).add(t.id))} />
             ))}
           </TableBody>
         </Table>
@@ -186,7 +189,35 @@ function UnmatchedTeams({ teams, onLink }: { teams: GraphTeam[]; onLink: OnLink 
   )
 }
 
-function TeamRow({ team, onLink, onDone }: { team: GraphTeam; onLink: OnLink; onDone: () => void }) {
+function TeamRow({ team, onLink, onDone, reload }: { team: GraphTeam; onLink: OnLink; onDone: () => void; reload: () => Promise<void> }) {
+  if (clientFeatureOn("m365_link_picker")) {
+    return (
+      <TableRow>
+        <TableCell>{team.displayName}</TableCell>
+        <TableCell colSpan={2}>
+          <TeamClientPicker
+            teamId={team.id}
+            teamName={team.displayName}
+            onLinked={() => {
+              unlinkedCache.clear()
+              onDone()
+              void reload()
+            }}
+          />
+        </TableCell>
+        <TableCell>
+          <Button size="sm" variant="ghost" onClick={() => onLink({ action: "hide_team", teamId: team.id, name: team.displayName }, onDone)}>
+            Not a client
+          </Button>
+        </TableCell>
+      </TableRow>
+    )
+  }
+  return <TypedTeamRow team={team} onLink={onLink} onDone={onDone} />
+}
+
+/** Before m365_link_picker: type the code and paste the site address. */
+function TypedTeamRow({ team, onLink, onDone }: { team: GraphTeam; onLink: OnLink; onDone: () => void }) {
   const [code, setCode] = useState("")
   const [site, setSite] = useState("")
   return (
@@ -220,7 +251,7 @@ function TeamRow({ team, onLink, onDone }: { team: GraphTeam; onLink: OnLink; on
   )
 }
 
-function UnmatchedFolders({ folders, onLink }: { folders: UnmatchedFolder[]; onLink: OnLink }) {
+function UnmatchedFolders({ folders, onLink, reload }: { folders: UnmatchedFolder[]; onLink: OnLink; reload: () => Promise<void> }) {
   const [done, setDone] = useState<Set<string>>(new Set())
   const left = folders.filter((f) => !done.has(f.folder.id))
   if (!left.length) return null
@@ -244,7 +275,7 @@ function UnmatchedFolders({ folders, onLink }: { folders: UnmatchedFolder[]; onL
           </TableHeader>
           <TableBody>
             {left.map((f) => (
-              <FolderRow key={f.folder.id} f={f} onLink={onLink} onDone={() => setDone((s) => new Set(s).add(f.folder.id))} />
+              <FolderRow key={f.folder.id} f={f} onLink={onLink} reload={reload} onDone={() => setDone((s) => new Set(s).add(f.folder.id))} />
             ))}
           </TableBody>
         </Table>
@@ -268,7 +299,7 @@ function unlinkedCampaigns(code: string) {
   return p
 }
 
-function FolderRow({ f, onLink, onDone }: { f: UnmatchedFolder; onLink: OnLink; onDone: () => void }) {
+function FolderRow({ f, onLink, onDone, reload }: { f: UnmatchedFolder; onLink: OnLink; onDone: () => void; reload: () => Promise<void> }) {
   const [mba, setMba] = useState(f.mbaInName ?? "")
   const [options, setOptions] = useState<{ mba: string; name: string }[]>([])
   const listId = `unlinked-${f.folder.id}`
@@ -300,6 +331,68 @@ function FolderRow({ f, onLink, onDone }: { f: UnmatchedFolder; onLink: OnLink; 
       <TableCell>
         <Badge variant="neutral" size="sm">{REASON[f.reason]}</Badge>
       </TableCell>
+      {clientFeatureOn("m365_link_picker") ? (
+        <TableCell colSpan={2}>
+          <div className="flex flex-wrap items-start gap-2">
+            <LinkPicker
+              title={`Link "${f.folder.name}" to a campaign`}
+              openLabel="Link to a campaign"
+              searchLabel="Search campaigns by name or MBA"
+              emptyText={`No ${f.code} campaigns without a link.`}
+              load={async () =>
+                (await unlinkedCampaigns(f.code)).map(
+                  (o): PickItem => ({ id: o.mba, name: o.name || o.mba, detail: o.mba, best: Boolean(f.mbaInName && o.mba.toLowerCase() === f.mbaInName.toLowerCase()) }),
+                )
+              }
+              onPick={async (o) => {
+                const { ok, data } = await call("/api/admin/m365-links", { ...base, recordType: "campaign", recordKey: o.id })
+                if (!ok) return String(data.error ?? "Could not link.")
+                linked(o.id)()
+                void reload()
+                return null
+              }}
+            />
+            {clientFeatureOn("campaign_shell_create") ? <CreateCampaignFromChannel f={f} onDone={onDone} /> : null}
+            <Button size="sm" variant="ghost" onClick={() => onLink({ ...base, recordType: "not_a_campaign" }, onDone)}>
+              Not a campaign
+            </Button>
+          </div>
+        </TableCell>
+      ) : (
+        <TypedFolderCells f={f} mba={mba} setMba={setMba} options={options} setOptions={setOptions} listId={listId} base={base} onLink={onLink} onDone={onDone} linked={linked} />
+      )}
+    </TableRow>
+  )
+}
+
+type FolderBase = Record<string, unknown>
+
+/** Before m365_link_picker: type or pick the MBA in a plain field. */
+function TypedFolderCells({
+  f,
+  mba,
+  setMba,
+  options,
+  setOptions,
+  listId,
+  base,
+  onLink,
+  onDone,
+  linked,
+}: {
+  f: UnmatchedFolder
+  mba: string
+  setMba: (v: string) => void
+  options: { mba: string; name: string }[]
+  setOptions: (o: { mba: string; name: string }[]) => void
+  listId: string
+  base: FolderBase
+  onLink: OnLink
+  onDone: () => void
+  linked: (key: string) => () => void
+}) {
+  return (
+    <>
       <TableCell>
         <Input
           aria-label={`MBA number for ${f.folder.name}`}
@@ -326,7 +419,7 @@ function FolderRow({ f, onLink, onDone }: { f: UnmatchedFolder; onLink: OnLink; 
           Not a campaign
         </Button>
       </TableCell>
-    </TableRow>
+    </>
   )
 }
 

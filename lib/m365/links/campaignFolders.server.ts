@@ -21,7 +21,8 @@ import { latestCampaignTemplate } from "@/lib/m365/links/templates.server"
 import { campaignChannelName } from "@/lib/m365/links/write"
 import { isMarkerApplied } from "@/lib/db/markers"
 
-export type Fail = { ok: false; status: number; error: string }
+/** clientCode: the client still needs its Team linked (the picker offers that first). */
+export type Fail = { ok: false; status: number; error: string; clientCode?: string }
 export const fail = (status: number, error: string): Fail => ({ ok: false, status, error })
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase()
 const active = isNull(m365Links.archivedAt)
@@ -122,7 +123,13 @@ export async function campaignAndClient(mbaInput: string): Promise<
     ? await db.select().from(m365Links).where(and(active, eq(m365Links.recordType, "client"), eq(m365Links.recordKey, code))).limit(1)
     : []
   const sitePath = sitePathOf(clientLink?.webUrl)
-  if (!code || !clientLink?.teamId || !sitePath) return fail(409, "This client isn't linked to its Team yet. Link it on Admin > M365 reconciliation first.")
+  if (!code || !clientLink?.teamId || !sitePath) {
+    // clientCode only when there is no client link at all: a link with a bad address needs fixing on Admin > M365 reconciliation.
+    return {
+      ...fail(409, "This client isn't linked to its Team yet. Link it on the client page or on Admin > M365 reconciliation first."),
+      clientCode: code && !clientLink ? code : undefined,
+    }
+  }
   const [existing] = await db
     .select({ id: m365Links.id })
     .from(m365Links)

@@ -133,7 +133,7 @@ export async function fixCampaignTeams(mba: string, picked: AuditFix, actor: str
   }
 }
 
-export type LinkCandidate = { itemId: string; name: string; webUrl: string; channelId: string | null; mbaMatch: boolean }
+export type LinkCandidate = { itemId: string; name: string; webUrl: string; channelId: string | null; mbaMatch: boolean; linkedTo: string | null }
 
 async function readCandidates(mbaInput: string) {
   const c = await campaignAndClient(mbaInput)
@@ -141,26 +141,37 @@ async function readCandidates(mbaInput: string) {
   const { reader } = provisioningClients()
   const [channels, root] = await Promise.all([reader.listChannels(c.teamId), reader.listRootFolders(c.sitePath)])
   // Any active link on any record, so a folder two client codes share is never offered twice.
-  const linked = new Set((await getDb().select({ itemId: m365Links.itemId }).from(m365Links).where(and(active, isNotNull(m365Links.itemId)))).map((r) => r.itemId))
+  const rows = await getDb()
+    .select({ itemId: m365Links.itemId, recordType: m365Links.recordType, recordKey: m365Links.recordKey })
+    .from(m365Links)
+    .where(and(active, isNotNull(m365Links.itemId)))
+  const linked = new Map(rows.map((r) => [r.itemId, r.recordType === "campaign" ? r.recordKey : r.recordType === "client" ? "the client" : "Not a campaign"]))
   const mba = c.mba.toLowerCase()
-  // A folder named for another campaign's MBA belongs to that campaign: never offered.
-  const free = root.folders.filter((f) => !linked.has(f.id) && !isSkippedFolder(f.name) && (mbaFromFolderName(f.name) ?? mba) === mba)
-  const pairs = free.map((folder) => ({ folder, channel: channels.find((ch) => norm(ch.displayName) === norm(folder.name)) }))
+  const pairs = root.folders
+    .filter((f) => !isSkippedFolder(f.name))
+    .map((folder) => {
+      const named = mbaFromFolderName(folder.name)
+      // Already linked, or named for another campaign's MBA (that campaign's folder): shown, never offered.
+      const blocked = linked.get(folder.id) ?? (named && named !== mba ? `${named} (by its name)` : null)
+      return { folder, channel: channels.find((ch) => norm(ch.displayName) === norm(folder.name)), blocked }
+    })
   return { ...c, pairs }
 }
 
-/** The client's top folders not linked to anything, each with the channel of the same name if there is one. MBA matches first. */
+/** The client's top folders, each with the channel of the same name if there is one. Linked ones say what they link to; MBA matches first. */
 export async function linkCandidates(mbaInput: string): Promise<{ ok: true; mba: string; candidates: LinkCandidate[] } | Fail> {
   try {
     const r = await readCandidates(mbaInput)
     if (!r.ok) return r
+    const standard = norm(campaignChannelName(r.campaignName, r.mba))
     const candidates = r.pairs
-      .map(({ folder, channel }) => ({
+      .map(({ folder, channel, blocked }) => ({
         itemId: folder.id,
         name: folder.name,
         webUrl: folder.webUrl,
         channelId: channel?.id ?? null,
-        mbaMatch: mbaFromFolderName(folder.name) === r.mba.toLowerCase(),
+        mbaMatch: mbaFromFolderName(folder.name) === r.mba.toLowerCase() || norm(folder.name) === standard,
+        linkedTo: blocked,
       }))
       .sort((a, b) => Number(b.mbaMatch) - Number(a.mbaMatch) || a.name.localeCompare(b.name))
     return { ok: true, mba: r.mba, candidates }
@@ -181,7 +192,7 @@ export async function linkPickedFolder(mbaInput: string, itemId: string, actor: 
     const r = await readCandidates(mbaInput)
     if (!r.ok) return r
     mba = r.mba
-    const pick = r.pairs.find((p) => p.folder.id === itemId)
+    const pick = r.pairs.find((p) => p.folder.id === itemId && !p.blocked)
     if (!pick) return fail(409, "That folder is no longer free to link. Refresh the list.")
     const { folder, channel } = pick
     const stored = await insertLinks(
