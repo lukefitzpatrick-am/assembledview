@@ -7,7 +7,6 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { readMyPriorities } from "@/lib/ava/tools/getMyPriorities"
 import type { AvaToolContext } from "@/lib/ava/tools/types"
-import { isFeatureOn } from "@/lib/features/server"
 import { getUserClientSlugs, getUserMbaNumbers } from "@/lib/rbac"
 import { requireRole } from "@/lib/requireRole"
 
@@ -17,7 +16,6 @@ export const dynamic = "force-dynamic"
 export async function GET(request: NextRequest) {
   const gate = await requireRole(request, "admin")
   if ("response" in gate) return gate.response
-  if (!(await isFeatureOn("ava_home_brief"))) return NextResponse.json({ error: "off" }, { status: 404 })
   const user = gate.session?.user
   const context: AvaToolContext = {
     pageContext: { route: { pathname: "/dashboard" } },

@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { getAssistantContext, subscribeAvaChatOpen, subscribeAvaPanelToggle } from "@/lib/assistantBridge"
-import { clientFeatureOn } from "@/lib/features/client"
 import { pageStarterChips } from "@/lib/ava/pageStarterChips"
 import { coerceChatFileAttachments } from "@/lib/ava/chatFileAttachment"
 import { newConversationId, shouldResetConversationOnRouteChange } from "@/lib/ava/conversationScope"
@@ -403,8 +402,9 @@ export function ChatWidget({
 
   const toggle = useCallback(() => setIsOpen((v) => !v), [])
 
-  // ava_panel: docked to the right edge, opened from the header or the palette; open state remembered.
-  const docked = clientFeatureOn("ava_panel")
+  // Docked to the right edge, opened from the header or the palette; open state remembered.
+  // shortcut: the ava_panel switch is retired, so the floating layout below is dead code (C-722).
+  const docked = true
   useEffect(() => {
     if (!docked) return
     try {
@@ -602,7 +602,7 @@ export function ChatWidget({
       const response = await fetch("/api/chat-v2", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // stream: tool steps arrive as they run when ava_streaming is on; otherwise plain JSON.
+        // stream: tool steps arrive as they run.
         body: JSON.stringify({ ...payload, stream: true }),
         signal: stop.signal,
       })
@@ -904,7 +904,7 @@ export function ChatWidget({
   }
 
   const starterChips =
-    (clientFeatureOn("ava_helpers") ? pageStarterChips(routePath) : null) ?? STARTER_CHIPS[mode] ?? STARTER_CHIPS.general
+    pageStarterChips(routePath) ?? STARTER_CHIPS[mode] ?? STARTER_CHIPS.general
 
   return (
     <div
@@ -1208,11 +1208,9 @@ export function ChatWidget({
               {isSending && (
                 <div className="flex items-center justify-between gap-2">
                   <ChatThinkingIndicator label={toolStep ?? undefined} />
-                  {clientFeatureOn("ava_streaming") && (
-                    <Button type="button" size="sm" variant="ghost" onClick={() => stopRef.current?.abort()}>
-                      Stop
-                    </Button>
-                  )}
+                  <Button type="button" size="sm" variant="ghost" onClick={() => stopRef.current?.abort()}>
+                    Stop
+                  </Button>
                 </div>
               )}
               {ingestUploadProposal ? (

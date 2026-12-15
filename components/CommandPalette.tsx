@@ -162,9 +162,9 @@ export function CommandPalette() {
   const [taskContext, setTaskContext] = React.useState<PageTaskContext | null>(null)
   const [open, setOpen] = React.useState(false)
   const [cheatOpen, setCheatOpen] = React.useState(false)
-  // ava_panel: the typed text can go to Ava as a question (admins, like Ava).
+  // The typed text can go to Ava as a question (admins, like Ava).
   const [query, setQuery] = React.useState("")
-  const askAva = isAdmin && clientFeatureOn("ava_panel") && query.trim().length > 0
+  const askAva = isAdmin && query.trim().length > 0
   const [recents, setRecents] = React.useState<RecentEntry[]>([])
   const [webEntries, setWebEntries] = React.useState<ReturnType<typeof webSearchPaletteEntries>>([])
   const webLoadedRef = React.useRef(false)

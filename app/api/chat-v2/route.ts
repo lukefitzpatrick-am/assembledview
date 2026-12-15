@@ -27,7 +27,6 @@ import { normaliseConversationId, normaliseRoutePath } from "@/lib/ava/conversat
 import { recordTaint, serverTaint } from "@/lib/ava/taintRecord"
 import { finaliseTaintedReply, resolveConversationTaint } from "@/lib/ava/taintRules"
 import { signTaintMarker, verifyTaintMarker } from "@/lib/ava/taintMarker"
-import { isFeatureOn } from "@/lib/features/server"
 import { streamTurn } from "@/lib/ava/streamTurn"
 import { pageContextRoutePathname } from "@/lib/ava/tools/pageToolOffer"
 import { coercePlanEditLines } from "@/lib/ava/lineItems/planEditOps"
@@ -204,10 +203,8 @@ export async function POST(req: NextRequest) {
     const { clientSlug, mbaNumber, versionNumber, enabledMediaTypes } =
       deriveAvaIdentifiers(pageContext)
 
-    const [helpersOn, planDraftsOn] = await Promise.all([isFeatureOn("ava_helpers"), isFeatureOn("ava_plan_drafts")])
     const onCreatePage = /^\/mediaplans\/create\/?$/.test(pageContextRoutePathname(pageContext) ?? "")
-    const appendix =
-      AVA_V2_APPENDIX + (helpersOn ? AVA_HELPERS_APPENDIX : "") + (planDraftsOn && onCreatePage ? AVA_PLAN_DRAFTS_APPENDIX : "")
+    const appendix = AVA_V2_APPENDIX + AVA_HELPERS_APPENDIX + (onCreatePage ? AVA_PLAN_DRAFTS_APPENDIX : "")
     const systemPrompt = buildAvaSystemPrompt(resolvedMode, pageContext, appendix)
 
     const user = session.user as { sub?: string; email?: string }
@@ -220,10 +217,9 @@ export async function POST(req: NextRequest) {
       messages: safeMessages,
       checkMarker: (marker) => verifyTaintMarker(marker),
     })
-    // 4.1 (C-195): with ava_taint_record on, the server's own record taints too, whatever the browser sent.
-    const taintRecordOn = await isFeatureOn("ava_taint_record")
+    // 4.1 (C-195): the server's own record taints too, whatever the browser sent.
     const serverTainted =
-      taintRecordOn && !clientTaint.tainted
+      !clientTaint.tainted
         ? await serverTaint({ sub: taintSubject, conversationId, messages: safeMessages })
         : false
     const incomingTaint = serverTainted ? { tainted: true, reason: "server_record" } : clientTaint
@@ -266,14 +262,13 @@ export async function POST(req: NextRequest) {
     const finish = async (result: Awaited<ReturnType<typeof runAvaAgent>>) => {
       const out = turnBody(result, incomingTaint.reason, taintSubject, conversationId)
       // Every reply of a tainted chat is recorded, so its history taints any later turn.
-      // A capture tool is offered only with the record on; read it again so a switch flip mid-turn still records (C-195).
-      if (result.tainted && (taintRecordOn || (result.taintedThisTurn && (await isFeatureOn("ava_taint_record"))))) {
+      if (result.tainted) {
         await recordTaint({ sub: taintSubject, conversationId, replyText: out.replyText })
       }
       return out
     }
 
-    if (body.stream === true && (await isFeatureOn("ava_streaming"))) {
+    if (body.stream === true) {
       return streamTurn(req.signal, (signal, onToolStart, onText) =>
         runAvaAgent({ ...agentInput, signal, onToolStart, onText }).then(finish),
       )

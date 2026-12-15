@@ -39,7 +39,6 @@ const REQ = new Request("http://localhost/api/ava/actions/confirm", { method: "P
 function deps(over: Partial<ConfirmDeps> = {}) {
   const log: Array<[string, unknown]> = []
   const d: ConfirmDeps = {
-    switchOn: async () => true,
     verify: (t, who) => verifyProposal<CodexTaskProposal>(t, who, ENV, now),
     claim: async (input) => {
       log.push(["claim", input.confirmedByEmail])
@@ -73,11 +72,7 @@ test("confirm: creates once through the app writer as the confirmer, and logs it
   assert.deepEqual(log, [["claim", "sam@x.au"], ["create", "sam@x.au"], ["finish", "applied"]])
 })
 
-test("confirm: switch off, someone else's token, a replay and a refusal write nothing extra", async () => {
-  const off = deps({ switchOn: async () => false })
-  assert.equal((await confirmAvaAction(sign(), { sub: "auth0|sam", email: "s" }, REQ, off.d)).status, 404)
-  assert.deepEqual(off.log, [])
-
+test("confirm: someone else's token, a replay and a refusal write nothing extra", async () => {
   const other = deps()
   assert.equal((await confirmAvaAction(sign(), { sub: "auth0|kim", email: "k" }, REQ, other.d)).status, 403)
   assert.deepEqual(other.log, [])
@@ -146,10 +141,10 @@ test("proposal token: a long ask is cut so the token still verifies", () => {
   assert.equal(v.ok && v.payload.ask?.length, 1000)
 })
 
-test("Q82: a brain save confirms with no switch, writes once and is logged", async () => {
+test("Q82: a brain save confirms, writes once and is logged", async () => {
   const data = { clientId: 7, clientName: "Acme", brain: "# Tone\nPlain.", links: {}, overwriteLinks: false }
   const token = signProposal({ action: "client_brain_save", sub: "auth0|sam", email: "sam@x.au", ask: "save it", data }, ENV, now)!
-  const { d, log } = deps({ switchOn: async (a) => a === "client_brain_save" })
+  const { d, log } = deps()
   const out = await confirmAvaAction(token, { sub: "auth0|sam", email: "sam@x.au" }, REQ, d)
   assert.deepEqual(out, { status: 200, body: { ok: true, action: "client_brain_save", href: null } })
   assert.deepEqual(log, [["claim", "sam@x.au"], ["brain", 7], ["finish", "applied"]])

@@ -45,11 +45,6 @@ const BEFORE: Record<string, (on: On) => boolean> = {
   data_quality_owner_emails: (r) => r.data_quality_queue && r.data_quality_owner_emails,
   // Q521 (Luke 15 Dec): the plan problems list, hidden by default, sits on the queue switch.
   data_quality_plan_list: (r) => r.data_quality_queue && r.data_quality_plan_list,
-  // AVA 2.3: new switch, born with its requires; no old rule to keep.
-  ava_task_proposals: (r) => r.codex_v2 && r.ava_task_proposals,
-  ava_home_brief: (r) => r.ava_helpers && r.ava_home_brief,
-  ava_mail_drafts: (r) => r.codex_v2 && r.codex_links && r.codex_m365 && r.ava_mail_drafts,
-  ava_inbox_scan: (r) => r.codex_v2 && r.codex_links && r.codex_m365 && r.ava_inbox_scan,
 }
 
 function closure(key: string, out = new Set<string>()): Set<string> {

@@ -3428,7 +3428,7 @@ export function TasksPageClient({
         </TabsContent>
 
         <TabsContent value="inbox" className="mt-6 space-y-6">
-          {clientFeatureOn("ava_inbox_scan") ? <MyListPanel className="rounded-card border border-border bg-card p-5 shadow-e0" /> : null}
+          <MyListPanel className="rounded-card border border-border bg-card p-5 shadow-e0" />
           {inboxV2On ? (
             <InboxV2Panel
               active={mainTab === "inbox"}

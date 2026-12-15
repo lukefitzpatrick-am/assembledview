@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ChatWidget } from "@/components/ChatWidget"
+import { toggleAvaPanel } from "@/lib/assistantBridge"
 
 const PACING = "How is pacing looking for this client?"
 
@@ -49,13 +50,10 @@ describe("AVA starter chips", () => {
     })
   }
 
+  // The panel is docked (ava_panel retired): the header's Ask Ava opens it.
   function open() {
-    const launcher = Array.from(container.querySelectorAll("button")).find(
-      (el) => el.textContent?.trim() === "Ask Ava",
-    )
-    expect(launcher).toBeTruthy()
     act(() => {
-      launcher!.click()
+      toggleAvaPanel()
     })
   }
 

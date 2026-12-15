@@ -10,7 +10,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ChatWidget } from "@/components/ChatWidget"
-import { clearAssistantContext, setAssistantContext } from "@/lib/assistantBridge"
+import { clearAssistantContext, setAssistantContext, toggleAvaPanel } from "@/lib/assistantBridge"
 import { AVA_TAINT_NOTICE } from "@/lib/ava/taintRules"
 
 const CHIP = "How is pacing looking for this client?"
@@ -59,10 +59,10 @@ describe("AVA taint marker round trip", () => {
     })
   }
 
+  // The panel is docked (ava_panel retired): the header's Ask Ava opens it.
   function open() {
-    const launcher = Array.from(container.querySelectorAll("button")).find((el) => el.textContent?.trim() === "Ask Ava")
     act(() => {
-      launcher!.click()
+      toggleAvaPanel()
     })
   }
 

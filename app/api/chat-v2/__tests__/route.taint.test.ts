@@ -48,6 +48,10 @@ if (supportsMockModule()) {
       getUserMbaNumbers: () => [],
     },
   })
+  // The server taint record is always on: this file tests the browser's marker, so the record is clean.
+  await mock.module!("@/lib/ava/taintRecord", {
+    namedExports: { serverTaint: async () => false, recordTaint: async () => {} },
+  })
   await mock.module!("@/lib/ava/agentLoop", {
     namedExports: {
       runAvaAgent: async (input: AgentCall) => {

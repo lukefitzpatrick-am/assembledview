@@ -24,9 +24,6 @@ if (supportsMockModule()) {
   await mock.module!("@/lib/rbac", {
     namedExports: { getUserRoles: () => ["admin"], getUserClientSlugs: () => [], getUserMbaNumbers: () => [] },
   })
-  await mock.module!("@/lib/features/server", {
-    namedExports: { isFeatureOn: async (key: string) => key === "ava_taint_record" },
-  })
   await mock.module!("@/lib/ava/taintRecord", {
     namedExports: {
       serverTaint: async () => serverSays,

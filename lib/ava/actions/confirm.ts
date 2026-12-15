@@ -6,7 +6,6 @@
  */
 import "server-only"
 
-import { isFeatureOn } from "@/lib/features/server"
 
 import { claimedStatus, claimProposal, finishAction } from "./actionLog"
 import type { ClientBrainResult } from "./clientBrain"
@@ -20,7 +19,6 @@ export type ConfirmOutcome =
   | { status: 400 | 403 | 404 | 409 | 410 | 422; body: { ok: false; error: string; message: string } }
 
 export type ConfirmDeps = {
-  switchOn: (action: AvaActionName) => Promise<boolean>
   verify: (token: unknown, who: { sub: string }) => VerifiedProposal<CodexTaskProposal | MailDraftProposal | ClientBrainProposal>
   claim: typeof claimProposal
   claimedStatus: typeof claimedStatus
@@ -30,20 +28,9 @@ export type ConfirmDeps = {
   saveBrain: (p: ClientBrainProposal) => Promise<ClientBrainResult>
 }
 
-/** Each action has its own switch (R4, R8). A brain save has none (Q82): it replaced the direct save. */
-const ACTION_SWITCH: Record<AvaActionName, Parameters<typeof isFeatureOn>[0] | null> = {
-  codex_task_create: "ava_task_proposals",
-  m365_mail_draft: "ava_mail_drafts",
-  client_brain_save: null,
-}
-
 type Applied = { ok: true; resultRef: string; href: string | null } | { ok: false; error: string }
 
 const LIVE: ConfirmDeps = {
-  switchOn: async (action) => {
-    const key = ACTION_SWITCH[action]
-    return key == null || isFeatureOn(key)
-  },
   verify: (token, who) => verifyProposal<CodexTaskProposal | MailDraftProposal | ClientBrainProposal>(token, who),
   claim: claimProposal,
   claimedStatus,
@@ -60,6 +47,8 @@ const LIVE: ConfirmDeps = {
   },
 }
 
+const ACTIONS = new Set<AvaActionName>(["codex_task_create", "m365_mail_draft", "client_brain_save"])
+
 const fail = (status: 400 | 403 | 404 | 409 | 410 | 422, error: string, message: string): ConfirmOutcome => ({
   status,
   body: { ok: false, error, message },
@@ -72,16 +61,13 @@ export async function confirmAvaAction(
   deps: ConfirmDeps = LIVE,
 ): Promise<ConfirmOutcome> {
   const verified = deps.verify(token, { sub: who.sub })
-  // The switch is checked before anything about the token is said.
   if (!verified.ok) {
-    // A brain save has no switch, so the token's own reason is always said.
     if (verified.reason === "expired") return fail(410, "expired", "This proposal is more than 30 minutes old. Ask Ava again.")
     if (verified.reason === "not_yours") return fail(403, "not_yours", "This proposal was made for someone else.")
     return fail(400, "invalid", "This proposal can't be read. Ask Ava again.")
   }
   const { payload, hash } = verified
-  if (!(payload.action in ACTION_SWITCH)) return fail(400, "invalid", "Ava can't do that action.")
-  if (!(await deps.switchOn(payload.action))) return fail(404, "off", "This Ava action is turned off.")
+  if (!ACTIONS.has(payload.action)) return fail(400, "invalid", "Ava can't do that action.")
   const me = who.email.trim().toLowerCase()
   const logId = await deps.claim({
     action: payload.action,

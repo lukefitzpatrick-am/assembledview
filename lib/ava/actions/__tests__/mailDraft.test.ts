@@ -74,11 +74,10 @@ test("saveOutlookDraft: the person's token with Mail.ReadWrite, POST /me/message
   assert.equal(refused.ok, false)
 })
 
-test("confirm: a mail draft needs its own switch and saves once, logged with the Outlook id", async () => {
+test("confirm: a mail draft saves once, logged with the Outlook id", async () => {
   const token = signProposal({ action: "m365_mail_draft", sub: "auth0|sam", email: "sam@x.au", ask: "email Kim", data: DRAFT }, ENV, now)!
   const log: string[] = []
-  const deps = (mailOn: boolean): ConfirmDeps => ({
-    switchOn: async (action) => (action === "m365_mail_draft" ? mailOn : true),
+  const deps = (): ConfirmDeps => ({
     verify: (t, who) => verifyProposal(t, who, ENV, now),
     claim: async () => 5,
     claimedStatus: async () => null,
@@ -96,9 +95,7 @@ test("confirm: a mail draft needs its own switch and saves once, logged with the
       return { ok: true, id: "AAMk1", webLink: "https://outlook.office.com/x" }
     },
   })
-  assert.equal((await confirmAvaAction(token, { sub: "auth0|sam", email: "s" }, REQ, deps(false))).status, 404)
-  assert.deepEqual(log, [])
-  const out = await confirmAvaAction(token, { sub: "auth0|sam", email: "s" }, REQ, deps(true))
+  const out = await confirmAvaAction(token, { sub: "auth0|sam", email: "s" }, REQ, deps())
   assert.deepEqual(out, { status: 200, body: { ok: true, action: "m365_mail_draft", href: "https://outlook.office.com/x" } })
   assert.deepEqual(log, ["draft", "finish:applied:outlook:AAMk1"])
 })

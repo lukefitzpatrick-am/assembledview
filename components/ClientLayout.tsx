@@ -17,7 +17,6 @@ import { ViewAsBanner } from "@/components/view-as/ViewAsBanner"
 import type { UserRole } from "@/lib/rbac"
 import type React from "react"
 import { getAssistantContext, toggleAvaPanel } from "@/lib/assistantBridge"
-import { clientFeatureOn } from "@/lib/features/client"
 import { Button } from "@/components/ui/button"
 import { CommandPalette, CommandPaletteTrigger } from "@/components/CommandPalette"
 import { DocumentTitleFromManifest } from "@/components/DocumentTitleFromManifest"
@@ -175,10 +174,10 @@ function pageContextMatchesPath(pageContext: PageContext | undefined, pathname: 
   return routePath === pathname
 }
 
-/** ava_panel: opens or closes the docked Ava panel. Admins only, like Ava. */
+/** Opens or closes the docked Ava panel. Admins only, like Ava. */
 function AskAvaHeaderButton() {
   const { isAdmin } = useAuthContext()
-  if (!isAdmin || !clientFeatureOn("ava_panel")) return null
+  if (!isAdmin) return null
   return (
     <Button type="button" variant="outline" size="sm" onClick={toggleAvaPanel}>
       Ask Ava

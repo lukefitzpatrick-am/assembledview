@@ -10,17 +10,11 @@ import { hasSigningKey } from "@/lib/security/signingSecret"
 import type { AvaToolFlags } from "./pageToolOffer"
 
 export async function readAvaToolFlags(): Promise<AvaToolFlags> {
-  const [dataQuery, sharepoint, helpers, taskProposals, mailDrafts, planDrafts, planEdits, inboxScan, taintRecordOn, codexMemory] = await Promise.all([
+  const [dataQuery, sharepoint, codexMemory] = await Promise.all([
     isFeatureOn("ava_data_query"),
     isFeatureOn("ava_sharepoint"),
-    isFeatureOn("ava_helpers"),
-    isFeatureOn("ava_task_proposals"),
-    isFeatureOn("ava_mail_drafts"),
-    isFeatureOn("ava_plan_drafts"),
-    isFeatureOn("ava_plan_edits"),
-    isFeatureOn("ava_inbox_scan"),
-    isFeatureOn("ava_taint_record"),
     isFeatureOn("codex_ava_memory"),
   ])
-  return { billingRevisions: true, trueUp: true, dataQuery, sharepoint, helpers, taskProposals, mailDrafts, planDrafts, planEdits, inboxScan, taintRecord: taintRecordOn && hasSigningKey("ava-taint"), codexMemory }
+  // The AVA helper, proposal, draft, edit, inbox and taint switches are retired (always on).
+  return { billingRevisions: true, trueUp: true, dataQuery, sharepoint, helpers: true, taskProposals: true, mailDrafts: true, planDrafts: true, planEdits: true, inboxScan: true, taintRecord: hasSigningKey("ava-taint"), codexMemory }
 }

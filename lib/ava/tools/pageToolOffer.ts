@@ -32,13 +32,13 @@ function envToolFlags(): AvaToolFlags {
     dataQuery: featureEnvValue("ava_data_query"),
     sharepoint: featureEnvValue("ava_sharepoint"),
     codexMemory: false,
-    helpers: featureEnvValue("ava_helpers"),
-    taskProposals: featureEnvValue("ava_task_proposals"),
-    mailDrafts: featureEnvValue("ava_mail_drafts"),
-    planDrafts: featureEnvValue("ava_plan_drafts"),
-    planEdits: featureEnvValue("ava_plan_edits"),
-    inboxScan: featureEnvValue("ava_inbox_scan"),
-    taintRecord: featureEnvValue("ava_taint_record") && hasSigningKey("ava-taint"),
+    helpers: true,
+    taskProposals: true,
+    mailDrafts: true,
+    planDrafts: true,
+    planEdits: true,
+    inboxScan: true,
+    taintRecord: hasSigningKey("ava-taint"),
   }
 }
 

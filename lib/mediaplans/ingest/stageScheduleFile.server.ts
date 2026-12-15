@@ -2,11 +2,10 @@
  * One publisher schedule file to a staged review (no plan writes): the body of
  * the Hub upload (POST /api/admin/ingest/review), shared with Load into plan
  * from the campaign's 04 folder (phase D). A PDF is read by Claude into a
- * workbook first, only with ava_plan_drafts on.
+ * workbook first.
  */
 import "server-only"
 
-import { isFeatureOn } from "@/lib/features/server"
 import { createAnthropicLineAuditClient } from "@/lib/mediaplans/ingest/lineAudit.server"
 import { listPublisherProfiles } from "@/lib/mediaplans/ingest/loadPublisherProfiles.server"
 import { isPdfUpload, PDF_SCHEDULE_MAX_BYTES, pdfWorkbookFileName } from "@/lib/mediaplans/ingest/pdfSchedule"
@@ -23,7 +22,6 @@ export async function stageScheduleFile(
   let name = fileName
   // R7/4.x: a PDF (text or scanned) is read by Claude into a workbook, then staged like any .xlsx.
   if (isPdfUpload(fileName, buf.subarray(0, 1024))) {
-    if (!(await isFeatureOn("ava_plan_drafts"))) return { ok: false, status: 415, error: "PDF schedules aren't turned on yet. Upload the .xlsx." }
     if (buf.length > PDF_SCHEDULE_MAX_BYTES) return { ok: false, status: 413, error: "That PDF is over 4 MB. Split it into smaller files." }
     const { pdfScheduleToXlsx } = await import("@/lib/mediaplans/ingest/pdfSchedule.server")
     try {

@@ -1,5 +1,7 @@
 # Module: AVA (AI Assistant)
 
+- **Retired switches:** the AVA switches (FS3) named at the top of `INVARIANTS.md` are gone and always on. A mention below of one of those switches being on, off or a default is history. (`ava_task_proposals` is also a table; the table stays.)
+
 In-product Claude agent mounted as a floating chat widget on every page. Reads a `PageContext` snapshot published through a window-global bridge, calls ~34 server-side tools, can write back into the page (form patches, line-item loads) and generate downloadable artefacts. Claude-only; admin-only.
 
 ## Key files
