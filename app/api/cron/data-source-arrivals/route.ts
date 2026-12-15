@@ -12,8 +12,9 @@ export const preferredRegion = ["syd1"]
 
 /**
  * Daily arrival record for Data quality > Sources (Q458) and the 10:00 email
- * when a source is missing or late (Q466). Auth: CRON_SECRET. Cron every 30
- * minutes, 18:00 to 03:30 UTC; acts only from 05:00 to 14:59 Melbourne.
+ * when a source is missing or late (Q466; email files at 11:00). Auth:
+ * CRON_SECRET. Cron every 30 minutes, 18:00 to 04:30 UTC, so both AEDT and
+ * AEST cover the window; acts only from 05:00 to 14:59 Melbourne.
  * Switch `data_quality_queue` off: does nothing.
  */
 export async function GET(request: Request) {

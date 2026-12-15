@@ -138,11 +138,11 @@ describe("Daily arrival record on Postgres (0165)", { skip }, () => {
       read("google_ads", "2026-12-14 01:08", 1), // no sync today, a live line: missing
       read("reddit", "2026-12-14 04:00", 0), // no sync today, nothing live: quiet
     ]
-    assert.deepEqual(await recordArrivals(at("07:30"), io(morning)), { recorded: 11, emailed: "not yet" })
+    assert.deepEqual(await recordArrivals(at("07:30"), io(morning)), { recorded: 11, emailed: { fivetran: "not yet", files: "not yet" } })
 
     // Meta syncs again at 09:00: still late on its first sync.
     morning[0] = read("meta", "2026-12-15 09:00", 2)
-    assert.deepEqual(await recordArrivals(at("10:15"), io(morning)), { recorded: 11, emailed: "sent" })
+    assert.deepEqual(await recordArrivals(at("10:15"), io(morning)), { recorded: 11, emailed: { fivetran: "sent", files: "not yet" } })
     const states = await client`SELECT source_key, state, synced_at, first_synced_at FROM public.data_source_arrivals
       WHERE source_key IN ('meta', 'google_ads', 'reddit') ORDER BY source_key`
     assert.deepEqual(
@@ -159,15 +159,28 @@ describe("Daily arrival record on Postgres (0165)", { skip }, () => {
     const [claim] = await client`SELECT recipients, run_count FROM public.report_digest_sends WHERE kind = 'data_source_late'`
     assert.deepEqual(claim!.recipients, ["ops@am.test"])
 
-    assert.deepEqual(await recordArrivals(at("10:45"), io(morning)), { recorded: 11, emailed: "already decided" })
+    assert.deepEqual(await recordArrivals(at("11:15"), io(morning)), { recorded: 11, emailed: { fivetran: "already decided", files: "nothing late" } })
     assert.equal(send.mock.callCount(), 1)
 
     assert.deepEqual(await listMissingToday(at("11:00"), db), [{ sourceKey: "google_ads", label: "Google Ads", syncedAt: "2026-12-14 01:08" }])
   })
 
+  it("email files are judged at 11:00 in their own email; a failed send frees the day", async () => {
+    const files = [read("meta", "2026-12-15 06:40", 2), read("channel_factory", "2026-12-14 10:05", 3)]
+    assert.deepEqual(((await recordArrivals(at("10:30"), io(files))) as { emailed: unknown }).emailed, { fivetran: "nothing late", files: "not yet" })
+    send.mock.mockImplementationOnce(async () => {
+      throw new Error("mail down")
+    })
+    await assert.rejects(recordArrivals(at("11:05"), io(files)), /mail down/) // 11:00 itself is still inside the hour of grace
+    const claims = await client`SELECT kind FROM public.report_digest_sends ORDER BY kind`
+    assert.deepEqual(claims.map((c) => c.kind), ["data_source_late"])
+    assert.deepEqual(((await recordArrivals(at("11:30"), io(files))) as { emailed: unknown }).emailed, { fivetran: "already decided", files: "sent" })
+    assert.match(send.mock.calls.at(-1)!.arguments[0].subject, /^Data check: Channel Factory is missing or late$/)
+  })
+
   it("all fine at 10:00: no email, and the day is decided", async () => {
     const fine = [read("meta", "2026-12-15 06:40", 2)]
-    assert.deepEqual(await recordArrivals(at("10:00"), io(fine)), { recorded: 11, emailed: "nothing late" })
+    assert.deepEqual(await recordArrivals(at("10:00"), io(fine)), { recorded: 11, emailed: { fivetran: "nothing late", files: "not yet" } })
     assert.equal(send.mock.callCount(), 0)
     const [claim] = await client`SELECT recipients FROM public.report_digest_sends WHERE kind = 'data_source_late'`
     assert.deepEqual(claim!.recipients, [])

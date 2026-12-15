@@ -4,7 +4,7 @@
  * shows when data is missing (Q452: missing only).
  *
  * `/api/cron/data-source-arrivals` calls `recordArrivals` every 30 minutes
- * from 05:00 to 14:00 Melbourne. Each run reads Snowflake once, judges every
+ * from 05:00 to 14:59 Melbourne. Each run reads Snowflake once, judges every
  * source (`judgeSource`) and upserts today's row. `first_synced_at` is the
  * sync time the first run that saw a sync today recorded, and never moves,
  * so a second sync later in the day does not make a source late.
@@ -115,26 +115,33 @@ export function buildLateEmail(rows: readonly ArrivalRow[], baseUrl: string): { 
 export type RecordIo = {
   read?: () => Promise<SourceArrivalRead[]>
   db?: Exec
-  /** Claims today's email once (report_digest_sends); false when already claimed. */
-  claimDay?: (day: string, recipients: string[]) => Promise<boolean>
   send?: (email: { to: string[]; subject: string; html: string; text: string }) => Promise<void>
   recipients?: string[]
   baseUrl?: string
 }
 
+type EmailStatus = "sent" | "nothing late" | "already decided" | "not yet" | "no recipients"
+
 export type RecordResult =
   | { skipped: "outside hours" | "no table" }
-  | { recorded: number; emailed: "sent" | "nothing late" | "already decided" | "not yet" | "no recipients" }
+  | { recorded: number; emailed: { fivetran: EmailStatus; files: EmailStatus } }
 
-/** Email at the first run from 10:00 (Q466). */
-export const LATE_EMAIL_HOUR = 10
+/**
+ * Q466: the email at 10:00. Email files are due at 10:00 and only late or
+ * missing from 11:00 (Q457), so they get their own decision at 11:00: at most
+ * one email a day for each, and none when all is fine.
+ */
+const EMAIL_PASSES = [
+  { name: "fivetran", kind: "data_source_late", hour: 10, files: false },
+  { name: "files", kind: "data_source_late_files", hour: 11, files: true },
+] as const
 
 // drizzle spreads a JS array into a value list, so the recipients go in as one JSON value.
-async function claimDay(day: string, recipients: string[], db: Exec): Promise<boolean> {
+async function claimDay(kind: string, day: string, recipients: string[], db: Exec): Promise<boolean> {
   const rows = rowsOf(
     await db.execute(sql`
       INSERT INTO report_digest_sends (kind, period_start, recipients, run_count)
-      VALUES ('data_source_late', ${day}::date, ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(recipients)}::jsonb)), ${recipients.length})
+      VALUES (${kind}, ${day}::date, ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(recipients)}::jsonb)), ${recipients.length})
       ON CONFLICT DO NOTHING RETURNING kind
     `),
   )
@@ -158,16 +165,28 @@ export async function recordArrivals(nowDate: Date = new Date(), io: RecordIo = 
   const rows = arrivalRows(reads, now)
   await upsertRows(now.ymd, rows, db)
 
-  if (now.hour < LATE_EMAIL_HOUR) return { recorded: rows.length, emailed: "not yet" }
-  const problems = lateOrMissing(rows)
   const to = (io.recipients ?? getOpsEmailRecipients()).map((e) => e.trim()).filter(Boolean)
-  // The first run from 10:00 decides for the day, even when all is fine: one email at most, never a late one at 14:00.
-  if (!(await (io.claimDay ?? ((d, r) => claimDay(d, r, db)))(now.ymd, problems.length ? to : []))) return { recorded: rows.length, emailed: "already decided" }
-  if (!problems.length) return { recorded: rows.length, emailed: "nothing late" }
-  if (!to.length) return { recorded: rows.length, emailed: "no recipients" }
-  const email = buildLateEmail(problems, io.baseUrl ?? process.env.APP_BASE_URL ?? "")
-  await (io.send ?? ((e) => sendHtmlEmail(e)))({ to, ...email })
-  return { recorded: rows.length, emailed: "sent" }
+  const isFile = (r: ArrivalRow) => SOURCES.find((s) => s.key === r.sourceKey)?.weekdaysOnly ?? false
+  const emailed = { fivetran: "not yet", files: "not yet" } as Record<"fivetran" | "files", EmailStatus>
+  for (const pass of EMAIL_PASSES) {
+    if (now.hour < pass.hour) continue
+    const problems = lateOrMissing(rows).filter((r) => isFile(r) === pass.files)
+    // The first run from the pass hour decides for the day, even when all is fine: never a late email at 14:00.
+    if (!(await claimDay(pass.kind, now.ymd, problems.length ? to : [], db))) emailed[pass.name] = "already decided"
+    else if (!problems.length) emailed[pass.name] = "nothing late"
+    else if (!to.length) emailed[pass.name] = "no recipients"
+    else {
+      try {
+        await (io.send ?? ((e) => sendHtmlEmail(e)))({ to, ...buildLateEmail(problems, io.baseUrl ?? process.env.APP_BASE_URL ?? "") })
+      } catch (err) {
+        // Free the day so the next run tries again.
+        await db.execute(sql`DELETE FROM report_digest_sends WHERE kind = ${pass.kind} AND period_start = ${now.ymd}::date`)
+        throw err
+      }
+      emailed[pass.name] = "sent"
+    }
+  }
+  return { recorded: rows.length, emailed }
 }
 
 /** Today's missing sources, for the home page notice (Q452: missing data only). Empty before 0165. */

@@ -208,7 +208,7 @@ export function AdminHome() {
 
       {missing.length ? (
         // Q452: missing data only (a source that did not sync while a live plan line expects it).
-        <p role="status" className="rounded-card border border-border bg-tone-critical-bg px-4 py-3 text-sm text-foreground">
+        <p role="note" className="rounded-card border border-border bg-tone-critical-bg px-4 py-3 text-sm text-foreground">
           Missing data today: {missing.map((m) => m.label).join(", ")}.{" "}
           <Link href="/data-quality/sources" className={LINK}>
             Check data sources

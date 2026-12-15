@@ -103,7 +103,7 @@
     },
     {
       "path": "/api/cron/data-source-arrivals",
-      "schedule": "*/30 18-23,0-3 * * *"
+      "schedule": "*/30 18-23,0-4 * * *"
     },
     {
       "path": "/api/cron/reports-enqueue",

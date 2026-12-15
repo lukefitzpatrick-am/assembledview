@@ -28,7 +28,7 @@ import {
   type SourceKey,
 } from "@/lib/dataQuality/sourceArrival"
 import { addDaysISO } from "@/lib/dates/civil"
-import type { MelbourneParts } from "@/lib/dates/melbourne"
+import { toMelbourneDateString, type MelbourneParts } from "@/lib/dates/melbourne"
 import { formatMoney } from "@/lib/format/money"
 import type { UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
 import { relabelsHref } from "@/lib/pacing/relabel/shared/relabelPageUrl"
@@ -459,7 +459,11 @@ function SourcePanel({
 
 /** Q464: ignored names with Restore, then restored ones as history. */
 function IgnoredList({ items, busy, onRestore }: { items: IgnoredName[]; busy: boolean; onRestore: (i: IgnoredName) => void }) {
-  const day = (iso: string) => iso.slice(0, 10)
+  // Stamps come back in the database zone (UTC); show the Melbourne day.
+  const day = (stamp: string) => {
+    const at = new Date(stamp.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00"))
+    return Number.isNaN(at.getTime()) ? stamp.slice(0, 10) : toMelbourneDateString(at)
+  }
   return (
     <section aria-labelledby="dq-ignored" className="space-y-2 rounded-card border border-border bg-card p-4">
       <h2 id="dq-ignored" className="text-base font-semibold">Ignored names</h2>
