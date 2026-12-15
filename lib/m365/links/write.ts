@@ -5,11 +5,13 @@
  *   POST /sites/{site id}/drive/items/{id}/children Sites.Selected, write, per site
  *   POST /teams/{id}/members                       TeamMember.ReadWrite.All
  *   PATCH /teams/{id}/channels/{id}                ChannelSettings.ReadWrite.All (rename only)
- *   PATCH /sites/{site id}/drive/items/{id}        Sites.Selected, write (rename only)
+ *   PATCH /sites/{site id}/drive/items/{id}        Sites.Selected, write (rename, or move within the library)
+ *   POST /teams/{id}/channels/{id}/archive|unarchive  ChannelSettings.ReadWrite.All
  * POST makes something new; a folder that already exists is reused, never
- * replaced. The two PATCH calls only rename, and only run from the Teams
- * audit's Fix after a person ticks the change (campaignAudit.server.ts).
- * Nothing here moves or deletes (no DELETE).
+ * replaced. Renames only run from the Teams audit's Fix after a person ticks
+ * the change (campaignAudit.server.ts). Moves and archives only run from the
+ * zz Previous Campaigns rule and its Move back (previousCampaigns.server.ts).
+ * Nothing here deletes (no DELETE).
  */
 import { MS_GRAPH_BASE_URL } from "@/lib/config/endpoints"
 import type { GraphTransport, GraphTransportResponse } from "@/lib/m365/graphTransport"
@@ -32,6 +34,17 @@ export type GraphWriter = {
   renameItem(siteId: string, itemId: string, name: string): Promise<{ name: string; webUrl: string }>
   /** One item's current name and address, read by id. */
   getItem(siteId: string, itemId: string): Promise<{ name: string; webUrl: string }>
+  /** One channel's type and whether it is archived. */
+  getChannel(teamId: string, channelId: string): Promise<{ displayName: string; membershipType: string; isArchived: boolean }>
+  /** Archives a channel: read only, posts kept, can be unarchived. The library's permissions are left alone. */
+  archiveChannel(teamId: string, channelId: string): Promise<void>
+  unarchiveChannel(teamId: string, channelId: string): Promise<void>
+  /** The id of the library's top folder (root). */
+  rootId(siteId: string): Promise<string>
+  /** An item's name, address and the id of the folder it sits in. */
+  getItemPlace(siteId: string, itemId: string): Promise<{ name: string; webUrl: string; parentId: string; parentPath: string }>
+  /** Moves a folder or file into another folder of the same library, keeping its name and id. Fails (409) if the name is taken there. */
+  moveItem(siteId: string, itemId: string, newParentId: string): Promise<{ webUrl: string }>
   /** Names of the folders directly inside a folder (phase B: missing folders). */
   listChildFolderNames(siteId: string, parentId: string): Promise<string[]>
   /** Files and folders directly inside a folder (phase D: the response files in 04). */
@@ -204,6 +217,47 @@ export function createGraphWriter(input: {
       const { json } = await call("GET", `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(itemId)}?$select=name,webUrl`, "the folder")
       const d = json as { name?: string; webUrl?: string } | null
       return { name: d?.name ?? "", webUrl: d?.webUrl ?? "" }
+    },
+    async getChannel(teamId, channelId) {
+      const { json } = await call(
+        "GET",
+        `/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}?$select=id,displayName,membershipType,isArchived`,
+        "the channel",
+      )
+      const c = json as { displayName?: string; membershipType?: string; isArchived?: boolean } | null
+      return { displayName: c?.displayName ?? "", membershipType: c?.membershipType ?? "", isArchived: c?.isArchived === true }
+    },
+    async archiveChannel(teamId, channelId) {
+      await call("POST", `/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}/archive`, "archiving the channel", {
+        shouldSetSpoSiteReadOnlyForMembers: false,
+      })
+    },
+    async unarchiveChannel(teamId, channelId) {
+      await call("POST", `/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}/unarchive`, "unarchiving the channel")
+    },
+    async rootId(siteId) {
+      const { json } = await call("GET", `/sites/${encodeURIComponent(siteId)}/drive/root?$select=id`, "the library")
+      const id = (json as { id?: string } | null)?.id
+      if (!id) throw new GraphReadError(502, "Microsoft gave no id for the library.")
+      return id
+    },
+    async getItemPlace(siteId, itemId) {
+      const { json } = await call(
+        "GET",
+        `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(itemId)}?$select=name,webUrl,parentReference`,
+        "the folder",
+      )
+      const d = json as { name?: string; webUrl?: string; parentReference?: { id?: string; path?: string } } | null
+      return { name: d?.name ?? "", webUrl: d?.webUrl ?? "", parentId: d?.parentReference?.id ?? "", parentPath: d?.parentReference?.path ?? "" }
+    },
+    async moveItem(siteId, itemId, newParentId) {
+      const { json } = await call(
+        "PATCH",
+        `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(itemId)}?@microsoft.graph.conflictBehavior=fail`,
+        "moving the folder",
+        { parentReference: { id: newParentId } },
+      )
+      return { webUrl: (json as { webUrl?: string } | null)?.webUrl ?? "" }
     },
     async listChildFolderNames(siteId, parentId) {
       const names: string[] = []

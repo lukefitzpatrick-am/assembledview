@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { AdminGuard } from "@/components/guards/AdminGuard"
 import { M365FolderTemplateSection } from "@/components/m365/M365FolderTemplateSection"
+import { PreviousCampaignsSection } from "@/components/m365/PreviousCampaignsSection"
 import { M365LinksAdminSection } from "@/components/m365/M365LinksAdminSection"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -95,6 +96,10 @@ function M365ReconciliationPageInner() {
       <M365LinksAdminSection />
 
       <M365FolderTemplateSection />
+
+      <M365FolderTemplateSection kind="client_general" />
+
+      <PreviousCampaignsSection />
 
       <ViewStateBoundary
         state={viewState}

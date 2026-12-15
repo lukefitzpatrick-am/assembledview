@@ -27,9 +27,16 @@ export const fail = (status: number, error: string): Fail => ({ ok: false, statu
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase()
 const active = isNull(m365Links.archivedAt)
 
-export async function log(mba: string, actor: string, action: string, outcome: "success" | "failure" | "skipped", error?: string) {
+export async function log(
+  mba: string,
+  actor: string,
+  action: string,
+  outcome: "success" | "failure" | "skipped",
+  error?: string,
+  entityType: "campaign" | "client" = "campaign",
+) {
   try {
-    await getDb().insert(m365ProvisioningLog).values({ entityType: "campaign", entityId: mba, action, actor, outcome, error: error ?? null })
+    await getDb().insert(m365ProvisioningLog).values({ entityType, entityId: mba, action, actor, outcome, error: error ?? null })
   } catch (err) {
     console.error("[m365 phase B] log write failed", err)
   }

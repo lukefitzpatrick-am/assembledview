@@ -9,6 +9,7 @@ import { ClientDashboardPageContent } from '@/components/dashboard/ClientDashboa
 import { loadWebReportStatusForClientId } from '@/lib/webReport/admin/statusLoad'
 import { ViewAsStartButton } from '@/components/view-as/ViewAsDialog'
 import { loadClientIdentity } from '@/lib/clients/identity.server'
+import { ClientGeneralCheck } from '@/components/m365/ClientGeneralCheck'
 import { ClientTeamPicker } from '@/components/m365/ClientTeamPicker'
 import { M365OpenLinks } from '@/components/m365/M365OpenLinks'
 import { linksForClient } from '@/lib/m365/links/store.server'
@@ -116,6 +117,8 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
           <M365OpenLinks link={m365Client} />
           {/* Shared picker (switch m365_link_picker): only when the client has no Team link and the links read worked. */}
           {m365 && !m365Client && clientCode ? <ClientTeamPicker code={clientCode} /> : null}
+          {/* Q499 (switch m365_client_general_check): the General channel's folders against the template. */}
+          {m365Client && clientCode ? <ClientGeneralCheck code={clientCode} /> : null}
           {wipOn ? (
             <Link className="text-sm underline underline-offset-4" href={`/client/${encodeURIComponent(slug)}/wip`}>
               WIP view

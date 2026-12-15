@@ -11,7 +11,7 @@ export const m365FolderTemplates = pgTable(
   "m365_folder_templates",
   {
     id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
-    /** campaign (client and prospect templates come in later phases) */
+    /** campaign | client_general (the General channel's folders, 0167) */
     kind: text("kind").notNull(),
     folders: text("folders").array().notNull(),
     createdByEmail: text("created_by_email").notNull(),
@@ -19,7 +19,7 @@ export const m365FolderTemplates = pgTable(
   },
   (table) => [
     index("m365_folder_templates_kind_idx").on(table.kind, table.id.desc()),
-    check("m365_folder_templates_kind_check", sql`${table.kind} IN ('campaign')`),
+    check("m365_folder_templates_kind_check", sql`${table.kind} IN ('campaign', 'client_general')`),
     check("m365_folder_templates_folders_check", sql`cardinality(${table.folders}) BETWEEN 1 AND 40`),
   ],
 )

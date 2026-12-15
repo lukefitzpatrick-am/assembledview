@@ -6,7 +6,9 @@ import { SHAREPOINT_HOST } from "@/lib/config/endpoints"
 import { getDb } from "@/db"
 import { normaliseEmail } from "@/lib/email/address"
 import { m365ProvisioningLog } from "@/db/schema"
+import { isFeatureOn } from "@/lib/features/server"
 import { folderInClientSpace, parsePersonLink } from "@/lib/m365/links/personLink"
+import { activeMove } from "@/lib/m365/links/previousCampaigns.server"
 import {
   archiveLink,
   hideTeam,
@@ -44,7 +46,13 @@ export async function GET(request: NextRequest) {
     }
     if (mba) {
       const link = await linkForCampaign(mba)
-      return link === null ? NOT_READY() : NextResponse.json({ ready: true, link: link ?? null })
+      if (link === null) return NOT_READY()
+      // zz Previous Campaigns (Q495): a moved campaign says so, and offers Move back.
+      const moved = link && (await isFeatureOn("m365_previous_campaigns")) ? await activeMove(link.recordKey) : null
+      return NextResponse.json({
+        ready: true,
+        link: link ? { ...link, moved: moved ? { at: moved.movedAt, by: moved.movedBy, fy: moved.fy, reason: moved.reason, archived: moved.channelArchived, error: moved.lastError } : null } : null,
+      })
     }
     const links = client ? await linksForClient(client) : await listActiveLinks()
     return links === null ? NOT_READY() : NextResponse.json({ ready: true, links })

@@ -8,12 +8,14 @@
  * Phase B: a linked campaign shows "11 of 13 folders" (CampaignFolderCheck);
  * a name clash offers Link this channel instead. With m365_campaign_audit,
  * the dialog also offers Link an existing channel or folder, and a linked
- * campaign shows the Teams audit in place of the folder count. The Campaigns list passes
+ * campaign shows the Teams audit in place of the folder count. A campaign in zz Previous
+ * Campaigns (m365_previous_campaigns) shows where it went and Move back instead. The Campaigns list passes
  * `known` (the link from its one list read) so no row reads on its own.
  */
 import { useCallback, useEffect, useState } from "react"
 import { fileHeldBriefs } from "@/components/campaignSetup/fileHeldBriefs"
 import { CampaignFolderCheck } from "@/components/m365/CampaignFolderCheck"
+import { CampaignMovedNotice, type CampaignMoved } from "@/components/m365/CampaignMovedNotice"
 import { LinkExistingChannelButton } from "@/components/m365/LinkExistingChannelButton"
 import { LinkExistingFolderPicker } from "@/components/m365/LinkExistingFolderPicker"
 import { M365OpenLinks } from "@/components/m365/M365OpenLinks"
@@ -22,7 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { clientFeatureOn } from "@/lib/features/client"
 
-type Link = { webUrl: string; channelWebUrl: string | null; status?: string; lastError?: string | null; name?: string }
+type Link = { webUrl: string; channelWebUrl: string | null; status?: string; lastError?: string | null; name?: string; moved?: CampaignMoved | null }
 
 export function CampaignM365Links({
   mbaNumber,
@@ -119,7 +121,18 @@ export function CampaignM365Links({
     return (
       <>
         <M365OpenLinks link={link} folderLabel="Open folder" />
-        {folderCheck ? <CampaignFolderCheck mba={mbaNumber} /> : null}
+        {link.moved ? (
+          <CampaignMovedNotice
+            mba={mbaNumber}
+            moved={link.moved}
+            onChanged={() => {
+              void load()
+              onChanged?.()
+            }}
+          />
+        ) : folderCheck ? (
+          <CampaignFolderCheck mba={mbaNumber} />
+        ) : null}
       </>
     )
   }

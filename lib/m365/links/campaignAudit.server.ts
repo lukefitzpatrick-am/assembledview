@@ -18,6 +18,7 @@ import { campaignAndClient, fail, log, preflight, readyCampaignLink, type Fail }
 import { provisioningClients } from "@/lib/m365/links/create.server"
 import { GraphReadError } from "@/lib/m365/links/graph"
 import { isSkippedFolder, mbaFromFolderName } from "@/lib/m365/links/match"
+import { activeMove } from "@/lib/m365/links/previousCampaigns.server"
 import { insertLinks } from "@/lib/m365/links/store.server"
 import { latestCampaignTemplate } from "@/lib/m365/links/templates.server"
 import { campaignChannelName } from "@/lib/m365/links/write"
@@ -49,6 +50,8 @@ export async function campaignTeamsAudit(mba: string): Promise<AuditOutcome> {
   if (!template) return fail(503, "Run SQL 0148 first.")
   const target = await readyCampaignLink(mba)
   if (!target) return fail(409, "This campaign isn't linked to its Teams folder.")
+  // A campaign in zz Previous Campaigns has an archived channel: nothing to rename or add until Move back.
+  if (await activeMove(mba)) return fail(409, "This campaign is in zz Previous Campaigns. Move it back first to check it.")
   const { link } = target
   try {
     const { reader, writer } = provisioningClients()

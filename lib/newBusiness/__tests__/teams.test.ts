@@ -31,6 +31,24 @@ function deps(channels: { id: string; displayName: string; webUrl: string | null
     renameItem: async () => {
       throw new Error("never renames")
     },
+    getChannel: async () => {
+      throw new Error("never reads channels here")
+    },
+    archiveChannel: async () => {
+      throw new Error("never archives")
+    },
+    unarchiveChannel: async () => {
+      throw new Error("never archives")
+    },
+    rootId: async () => {
+      throw new Error("never moves")
+    },
+    getItemPlace: async () => {
+      throw new Error("never moves")
+    },
+    moveItem: async () => {
+      throw new Error("never moves")
+    },
     getItem: async () => ({ name: "", webUrl: "" }),
   }
   return { d: { writer, listChannels: async () => channels, saveProgress: async (s: ProspectTeamsState) => void saved.push({ ...s }) }, made, saved }

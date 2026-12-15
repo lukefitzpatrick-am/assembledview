@@ -897,6 +897,32 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "m365_previous_campaigns",
+    requiresMarker: "0167_m365_previous_campaigns",
+    label: "Microsoft 365: move old campaigns into zz Previous Campaigns",
+    description:
+      "Luke, Q490 to Q499, 15 Dec 2026. On: every morning (GET /api/cron/m365-previous-campaigns, 19:30 UTC) AV looks at the linked campaigns of the clients the rule is turned on for (Admin > M365 reconciliation; Boss first). A campaign that is cancelled, or whose published end date is more than 6 months ago, has its folder moved into zz Previous Campaigns / FY<yy> (FY of the start date, same folder name) and its channel archived (read only, posts kept). AV makes the zz Previous Campaigns channel and the FY folder when missing. The campaign's Open folder button follows the folder; the campaign page shows Moved and a Move back button. Private or shared channels, two channels for one campaign, a folder name already taken and campaigns with no channel are skipped and listed. Nothing is deleted. Needs the provisioning certificate (Sites.Selected write, Channel.Create, ChannelSettings.ReadWrite.All). Off: the cron does nothing and the admin and campaign controls are hidden (their routes are 404).",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
+    key: "m365_client_general_check",
+    requiresMarker: "0167_m365_previous_campaigns",
+    label: "Microsoft 365: check a client's General folders",
+    description:
+      "Luke, Q499, 15 Dec 2026. On: the client hub shows how many of the standard General folders the client's General channel folder has (01. Client Presentations to 07. Admin, and 99. Archive; editable on Admin > M365 reconciliation). Missing ones are listed; AV adds only the ones a person ticks and presses Add. The client's own extra folders are never renamed, moved or removed. Off: nothing shows and GET/POST /api/admin/m365-links/client-general is 404.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "ava_helpers",
     label: "Ava: decision helpers",
     description:

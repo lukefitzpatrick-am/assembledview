@@ -122,6 +122,10 @@ Existing `/api/admin/*` handlers in this recount: **40** methods across **34** f
 | POST | `/api/admin/m365-links/campaign` | admin-only | requireRole | `app/api/admin/m365-links/campaign/route.ts` |
 | GET | `/api/admin/m365-links/client-team` | admin-only | requireRole | `app/api/admin/m365-links/client-team/route.ts` |
 | POST | `/api/admin/m365-links/client-team` | admin-only | requireRole | `app/api/admin/m365-links/client-team/route.ts` |
+| GET | `/api/admin/m365-links/client-general` | admin-only | requireRole | `app/api/admin/m365-links/client-general/route.ts` |
+| POST | `/api/admin/m365-links/client-general` | admin-only | requireRole | `app/api/admin/m365-links/client-general/route.ts` |
+| GET | `/api/admin/m365-links/previous-campaigns` | admin-only | requireRole | `app/api/admin/m365-links/previous-campaigns/route.ts` |
+| POST | `/api/admin/m365-links/previous-campaigns` | admin-only | requireRole | `app/api/admin/m365-links/previous-campaigns/route.ts` |
 | GET | `/api/admin/m365-links/campaign-folders` | admin-only | requireRole | `app/api/admin/m365-links/campaign-folders/route.ts` |
 | POST | `/api/admin/m365-links/campaign-folders` | admin-only | requireRole | `app/api/admin/m365-links/campaign-folders/route.ts` |
 | GET | `/api/admin/m365-links/template` | admin-only | requireRole | `app/api/admin/m365-links/template/route.ts` |
@@ -311,6 +315,7 @@ Existing `/api/admin/*` handlers in this recount: **40** methods across **34** f
 | GET | `/api/cron/reports-enqueue` | internal-cron | CRON_SECRET | `app/api/cron/reports-enqueue/route.ts` |
 | GET | `/api/cron/reports-worker` | internal-cron | CRON_SECRET | `app/api/cron/reports-worker/route.ts` |
 | GET | `/api/cron/screen-snapshot` | internal-cron | CRON_SECRET | `app/api/cron/screen-snapshot/route.ts` |
+| GET | `/api/cron/m365-previous-campaigns` | internal-cron | CRON_SECRET | `app/api/cron/m365-previous-campaigns/route.ts` |
 | GET | `/api/cron/site-watch-enqueue` | internal-cron | CRON_SECRET | `app/api/cron/site-watch-enqueue/route.ts` |
 | GET | `/api/cron/site-watch-worker` | internal-cron | CRON_SECRET | `app/api/cron/site-watch-worker/route.ts` |
 | GET | `/api/cron/snapshot-checksum` | internal-cron | CRON_SECRET | `app/api/cron/snapshot-checksum/route.ts` |

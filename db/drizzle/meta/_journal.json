@@ -470,6 +470,13 @@
       "when": 1797302796597,
       "tag": "0069_data_source_ignored_names",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797307352645,
+      "tag": "0070_m365_previous_campaigns",
+      "breakpoints": true
     }
   ]
 }

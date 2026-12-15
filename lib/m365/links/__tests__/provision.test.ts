@@ -32,6 +32,24 @@ function deps(over: Partial<GraphWriter> = {}, channels: { id: string; displayNa
     renameItem: async () => {
       throw new Error("never renames")
     },
+    getChannel: async () => {
+      throw new Error("never reads channels here")
+    },
+    archiveChannel: async () => {
+      throw new Error("never archives")
+    },
+    unarchiveChannel: async () => {
+      throw new Error("never archives")
+    },
+    rootId: async () => {
+      throw new Error("never moves")
+    },
+    getItemPlace: async () => {
+      throw new Error("never moves")
+    },
+    moveItem: async () => {
+      throw new Error("never moves")
+    },
     getItem: async () => ({ name: "", webUrl: "" }),
     ...over,
   }

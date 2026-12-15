@@ -200,3 +200,28 @@ test("renames are a PATCH of the name only, and a taken name fails rather than r
   const taken = fake(() => ({ status: 409, body: { error: { code: "nameAlreadyExists" } } }))
   await assert.rejects(taken.writer.renameItem("site-1", "i1", "01. Brief"))
 })
+
+test("a move is a PATCH of the parent only, never a rename or replace; archive keeps the library's permissions", async () => {
+  const { calls, writer } = fake((req) => {
+    if (req.url.endsWith("/archive") || req.url.endsWith("/unarchive")) return { status: 202 }
+    if (req.method === "PATCH") return { status: 200, body: { webUrl: "https://x/zz/FY27/c" } }
+    if (req.url.includes("/channels/")) return { status: 200, body: { displayName: "C - boss009", membershipType: "standard", isArchived: false } }
+    return { status: 200, body: { name: "C - boss009", webUrl: "https://x/c", parentReference: { id: "root-id", path: "/drive/root:" } } }
+  })
+  assert.deepEqual(await writer.moveItem("site-1", "i1", "fy27"), { webUrl: "https://x/zz/FY27/c" })
+  assert.equal(calls[0].method, "PATCH")
+  assert.match(calls[0].url, /\/drive\/items\/i1\?@microsoft\.graph\.conflictBehavior=fail$/)
+  assert.deepEqual(JSON.parse(calls[0].body ?? "{}"), { parentReference: { id: "fy27" } })
+  await writer.archiveChannel("t1", "c1")
+  assert.equal(calls[1].method, "POST")
+  assert.match(calls[1].url, /\/teams\/t1\/channels\/c1\/archive$/)
+  assert.deepEqual(JSON.parse(calls[1].body ?? "{}"), { shouldSetSpoSiteReadOnlyForMembers: false })
+  await writer.unarchiveChannel("t1", "c1")
+  assert.match(calls[2].url, /\/channels\/c1\/unarchive$/)
+  assert.deepEqual(await writer.getChannel("t1", "c1"), { displayName: "C - boss009", membershipType: "standard", isArchived: false })
+  assert.deepEqual(await writer.getItemPlace("site-1", "i1"), { name: "C - boss009", webUrl: "https://x/c", parentId: "root-id", parentPath: "/drive/root:" })
+  assert.ok(calls.every((c) => c.method !== "DELETE"))
+
+  const taken = fake(() => ({ status: 409, body: { error: { code: "nameAlreadyExists" } } }))
+  await assert.rejects(taken.writer.moveItem("site-1", "i1", "fy27"))
+})
