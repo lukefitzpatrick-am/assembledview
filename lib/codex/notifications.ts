@@ -53,6 +53,7 @@ export const NOTIFICATION_KINDS = [
   "campaign_task_added",
   "plan_saved",
   "plan_published",
+  "work_live",
 ] as const
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
@@ -250,6 +251,7 @@ const VERB: Record<NotificationKind, string> = {
   campaign_task_added: "",
   plan_saved: "saved",
   plan_published: "published",
+  work_live: "",
 }
 
 /**
@@ -266,6 +268,7 @@ export function notificationText(kind: NotificationKind, actorName: string | nul
   if (kind === "due_tomorrow") return `${quoted} is due tomorrow`
   if (kind === "overdue") return `${quoted} is overdue`
   if (kind === "brief") return `Monday brief for ${title || "a client"} is ready`
+  if (kind === "work_live") return `"${title || "A fix you raised"}" is now live`
   if (kind === "campaign_task_added") return `${who} added ${quoted} to a campaign you follow`
   if (kind === "assigned") return `${who} assigned you ${quoted}`
   if (kind === "reassigned") return `${who} reassigned ${quoted} to someone else`
@@ -349,6 +352,7 @@ export type DigestRow = {
  * a target that can't be placed.
  */
 export function targetPath(targetKind: string, targetRef: string, scopeKind: string | null, scopeRef: string | null): string | null {
+  if (targetKind === "work_status") return `/admin/fixes-and-features?item=${encodeURIComponent(targetRef)}`
   if (targetKind === "brief") {
     // Phase 4 (0133): target_ref is client:<client id>:<brief id>.
     const m = /^client:([1-9]\d{0,18}):([1-9]\d{0,18})$/.exec(targetRef)

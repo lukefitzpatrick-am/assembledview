@@ -172,6 +172,8 @@ function bellItem(r: Record<string, unknown>): BellItem | null {
 
 /** Phase 3 (0129): notifications about a note or thread exist only after this marker. */
 const NOTES_MARKER = "0129_codex_notes"
+/** Fixes and features (0171): "... is now live" bell notices. Bell only, never the digest email (Q607). */
+const WORK_STATUS_MARKER = "0171_work_status"
 
 /**
  * SQL: phase 3 notification rows (a note or a thread, no task) matching
@@ -179,11 +181,12 @@ const NOTES_MARKER = "0129_codex_notes"
  * thread's client or MBA as `task_title`, plus target and scope columns. A
  * note that was deleted drops out.
  */
-function targetRowsSql(columns: SQL, where: SQL): SQL {
+function targetRowsSql(columns: SQL, where: SQL, workStatus = false): SQL {
   return sql`
     SELECT ${columns}, 0::bigint AS task_id,
            CASE WHEN n.target_kind = 'note' THEN cn.title
                 WHEN n.target_kind = 'brief' THEN (SELECT c.mp_client_name FROM public.clients c WHERE c.id::text = split_part(n.target_ref, ':', 2))
+                ${workStatus ? sql`WHEN n.target_kind = 'work_status' THEN (SELECT coalesce(w.title_override, w.title) FROM public.work_status_items w WHERE w.key = n.target_ref)` : sql``}
                 ELSE coalesce(
                   (SELECT m.mba_number FROM public.media_plan_masters m
                     WHERE split_part(n.target_ref, ':', 1) = 'mba' AND lower(m.mba_number) = split_part(n.target_ref, ':', 2) LIMIT 1),
@@ -195,7 +198,7 @@ function targetRowsSql(columns: SQL, where: SQL): SQL {
       FROM public.codex_notifications n
       LEFT JOIN public.codex_notes cn ON n.target_kind = 'note' AND cn.id::text = n.target_ref AND cn.deleted_at IS NULL
       LEFT JOIN public.team_members tm ON lower(tm.email) = n.actor_email
-     WHERE n.task_id IS NULL AND n.target_kind IS NOT NULL AND (n.target_kind IN ('thread', 'brief') OR cn.id IS NOT NULL) AND ${where}`
+     WHERE n.task_id IS NULL AND n.target_kind IS NOT NULL AND (n.target_kind IN ('thread', 'brief') OR cn.id IS NOT NULL ${workStatus ? sql`OR n.target_kind = 'work_status'` : sql``}) AND ${where}`
 }
 
 /** The viewer's bell: newest first, the unread count and their digest switch. */
@@ -204,6 +207,7 @@ export async function listBell(viewerEmail: string, limit = BELL_LIMIT_DEFAULT, 
   const viewer = await bellPerson(database, viewerEmail)
   const identity = await loadAccessIdentity(database)
   const targets = await isMarkerApplied(NOTES_MARKER, database)
+  const workStatus = targets && (await isMarkerApplied(WORK_STATUS_MARKER, database))
   const src = await noticeSource(sql`${viewer}`, identity, database)
   const mine = addressedTo(sql`n.recipient_email`, viewer, identity)
   const bellColumns = sql`n.id, n.kind, n.actor_email, tm.name AS actor_roster_name, n.created_at, n.created_at::text AS created_at_text, n.read_at::text AS read_at`
@@ -216,7 +220,7 @@ export async function listBell(viewerEmail: string, limit = BELL_LIMIT_DEFAULT, 
                  NULL::text AS target_kind, NULL::text AS target_ref, NULL::text AS scope_kind, NULL::text AS scope_ref
             FROM ${src.fromWhere}
              AND ${mine}
-          ${targets ? sql`UNION ALL ${targetRowsSql(bellColumns, mine)}` : sql``}
+          ${targets ? sql`UNION ALL ${targetRowsSql(bellColumns, mine, workStatus)}` : sql``}
         ) b
        ORDER BY b.created_at DESC, b.id DESC
        LIMIT ${take}
@@ -227,7 +231,7 @@ export async function listBell(viewerEmail: string, limit = BELL_LIMIT_DEFAULT, 
       SELECT (SELECT count(*)::int
                 FROM ${src.fromWhere}
                  AND ${mine} AND n.read_at IS NULL)
-           + ${targets ? sql`(SELECT count(*)::int FROM (${targetRowsSql(sql`n.id`, sql`${mine} AND n.read_at IS NULL`)}) x)` : sql`0`} AS n
+           + ${targets ? sql`(SELECT count(*)::int FROM (${targetRowsSql(sql`n.id`, sql`${mine} AND n.read_at IS NULL`, workStatus)}) x)` : sql`0`} AS n
     `)
   )
   const prefs = await database
