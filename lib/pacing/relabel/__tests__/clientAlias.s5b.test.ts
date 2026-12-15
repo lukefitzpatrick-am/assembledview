@@ -187,9 +187,9 @@ test("S5c: the live tick needs client_alias_on_relabel on top of the unmatched d
     return defaultRelabelHandlerDeps().clientAlias!.isOn()
   }
   try {
-    assert.equal(await on(["unmapped_delivery", "unmatched_delivery_queue"]), false)
-    assert.equal(await on(["unmapped_delivery", "client_alias_on_relabel"]), false)
-    assert.equal(await on(["unmapped_delivery", "unmatched_delivery_queue", "client_alias_on_relabel"]), true)
+    assert.equal(await on(["unmatched_delivery_queue"]), false)
+    assert.equal(await on(["client_alias_on_relabel"]), false)
+    assert.equal(await on(["unmatched_delivery_queue", "client_alias_on_relabel"]), true)
   } finally {
     setFeatureRowReaderForTests(null)
   }

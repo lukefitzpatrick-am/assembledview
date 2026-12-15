@@ -1,6 +1,6 @@
 /**
  * B48 (S28 A prep): a switch that names a migration marker reads off until
- * the marker exists, and can't be turned on before it. Its dependants follow.
+ * the marker exists, and can't be turned on before it.
  * lib/db/markers is the one marker reader, cached per instance.
  */
 import assert from "node:assert/strict"
@@ -12,28 +12,25 @@ import { effectiveFeatureOn, FEATURE_MARKERS, featureDefinition, featureToggleRe
 import { isFeatureOn, readClientFeatureSnapshot, setFeatureRowReaderForTests } from "@/lib/features/server"
 
 const row = (key: string): FeatureRow => ({ key, enabled: true, updatedAt: null, updatedBy: null, updatedByName: null, note: null })
-const ALL_ON = ["data_quality_queue", "data_quality_plan_list", "data_quality_owner_emails", "codex_notifications", "codex_routines"]
+const ALL_ON = ["codex_notifications", "codex_routines", "roster_rules"]
 
-test("the data quality and Codex routines switches name their markers; every marker key is a migration key", () => {
-  assert.equal(featureDefinition("data_quality_queue")?.requiresMarker, "0123_data_quality_items")
+test("the Codex routines and team list switches name their markers; every marker key is a migration key", () => {
   assert.equal(featureDefinition("codex_routines")?.requiresMarker, "0133_codex_phase4")
+  assert.equal(featureDefinition("roster_rules")?.requiresMarker, "0119_team_members_roster_rules")
   for (const m of FEATURE_MARKERS) assert.match(m, /^\d{4}_[a-z0-9_]+$/)
 })
 
-test("a missing marker: the switch and its dependants read off on the server and in the snapshot", async () => {
+test("a missing marker: the switch reads off on the server and in the snapshot", async () => {
   try {
-    setFeatureRowReaderForTests(async () => new Map(ALL_ON.map((k) => [k, row(k)])), ["0133_codex_phase4"])
-    for (const key of ["data_quality_queue", "data_quality_plan_list", "data_quality_owner_emails"] as const) {
-      assert.equal(await isFeatureOn(key, {}), false, key)
-    }
-    assert.equal(await isFeatureOn("codex_routines", {}), true)
+    setFeatureRowReaderForTests(async () => new Map(ALL_ON.map((k) => [k, row(k)])), ["0119_team_members_roster_rules"])
+    assert.equal(await isFeatureOn("codex_routines", {}), false)
     assert.equal(await isFeatureOn("codex_notifications", {}), true)
+    assert.equal(await isFeatureOn("roster_rules", {}), true)
     const snapshot = await readClientFeatureSnapshot({})
-    assert.equal(snapshot.data_quality_queue, false)
-    assert.equal(snapshot.data_quality_plan_list, false)
-    assert.equal(snapshot.codex_routines, true)
+    assert.equal(snapshot.codex_routines, false)
+    assert.equal(snapshot.codex_notifications, true)
     setFeatureRowReaderForTests(async () => new Map(ALL_ON.map((k) => [k, row(k)])))
-    assert.equal(await isFeatureOn("data_quality_plan_list", {}), true, "with every marker in place")
+    assert.equal(await isFeatureOn("codex_routines", {}), true, "with every marker in place")
   } finally {
     setFeatureRowReaderForTests(null)
   }
@@ -43,10 +40,9 @@ test("turning on is refused until the marker exists; the page says so", () => {
   const raw = () => false
   const none = () => false
   assert.equal(
-    featureToggleRefusal("data_quality_queue", true, raw, (k) => effectiveFeatureOn(k, raw, none), none),
-    "Run migration 0123_data_quality_items first: this switch needs it.",
+    featureToggleRefusal("codex_routines", true, raw, (k) => effectiveFeatureOn(k, raw, none), none),
+    "Run migration 0133_codex_phase4 first: this switch needs it.",
   )
-  assert.equal(featureToggleRefusal("data_quality_queue", true, raw, (k) => effectiveFeatureOn(k, raw, () => true), () => true), null)
   const page = (markers: string[]) =>
     buildFeaturePageModel({
       ready: true,
@@ -55,42 +51,29 @@ test("turning on is refused until the marker exists; the page says so", () => {
       markers,
     })
       .flatMap((g) => g.rows)
-      .find((r) => r.key === "data_quality_queue")!
+      .find((r) => r.key === "roster_rules")!
   assert.equal(page([]).canToggle, false)
-  assert.equal(page([]).hint, "Run migration 0123_data_quality_items first: this switch needs it.")
-  assert.equal(page(["0123_data_quality_items"]).canToggle, true)
+  assert.equal(page([]).hint, "Run migration 0119_team_members_roster_rules first: this switch needs it.")
+  assert.equal(page(["0119_team_members_roster_rules"]).canToggle, true)
 })
 
-test("a switch saved on before its migration: the page says it reads off, and its dependants name the migration, not Turn on (V14)", () => {
-  const states = ["data_quality_queue", "data_quality_plan_list"].map((key) => ({ key, enabled: true, source: "switch" as const, row: null }))
-  const rows = (markers: string[], extra: typeof states = []) =>
+test("a switch saved on before its migration: the page says it reads off (V14)", () => {
+  const states = ["codex_notifications", "codex_routines"].map((key) => ({ key, enabled: true, source: "switch" as const, row: null }))
+  const rows = (markers: string[]) =>
     new Map(
-      buildFeaturePageModel({ ready: true, states: [...states, ...extra], roles: { admin: true, financeAdmin: true }, markers })
+      buildFeaturePageModel({ ready: true, states, roles: { admin: true, financeAdmin: true }, markers })
         .flatMap((g) => g.rows)
         .map((r) => [r.key, r]),
     )
   const before = rows([])
-  assert.equal(before.get("data_quality_queue")!.enabled, true)
-  assert.equal(
-    before.get("data_quality_queue")!.hint,
-    "Reads off until migration 0123_data_quality_items runs. Turn off Data quality: plan problems list first: it needs this switch.",
-  )
-  const why = "Data quality queue reads off until migration 0123_data_quality_items runs: this switch needs it."
-  assert.equal(before.get("data_quality_plan_list")!.hint, why, "an on dependant")
-  assert.equal(before.get("data_quality_owner_emails")!.hint, why, "an off dependant: turning it on is refused with the reason")
-  assert.equal(before.get("data_quality_owner_emails")!.canToggle, false)
-  const raw = (k: string) => states.some((s) => s.key === k)
-  assert.equal(featureToggleRefusal("data_quality_owner_emails", true, raw, (k) => effectiveFeatureOn(k, raw, () => false), () => false), why, "the API says the same")
-  const after = rows(["0123_data_quality_items"])
-  assert.equal(after.get("data_quality_queue")!.hint, "Turn off Data quality: plan problems list first: it needs this switch.", "no migration note once it ran")
-  assert.equal(after.get("data_quality_plan_list")!.hint, null)
-  assert.equal(after.get("data_quality_owner_emails")!.canToggle, true)
-  // Two levels down: on, its requirement on, that one's marker missing.
-  const nested = rows([], [{ key: "data_quality_owner_emails", enabled: true, source: "switch", row: null }])
-  assert.equal(nested.get("data_quality_owner_emails")!.hint, why)
+  assert.equal(before.get("codex_routines")!.enabled, true)
+  assert.equal(before.get("codex_routines")!.hint, "Reads off until migration 0133_codex_phase4 runs.")
+  assert.equal(before.get("codex_notifications")!.hint, "Turn off Tasks: Monday client brief first: it needs this switch.")
+  const after = rows(["0133_codex_phase4"])
+  assert.equal(after.get("codex_routines")!.hint, null, "no migration note once it ran")
   // A requirement saved off keeps the old wording.
-  const queueOff = (k: string) => k !== "data_quality_queue" && raw(k)
-  assert.equal(featureToggleRefusal("data_quality_plan_list", true, queueOff, () => false, () => true), "Turn on Data quality queue first: this switch needs it.")
+  const raw = (k: string) => k === "codex_routines"
+  assert.equal(featureToggleRefusal("codex_routines", true, raw, () => false, () => true), "Turn on Tasks: notifications first: this switch needs it.")
 })
 
 test("lib/db/markers: an applied marker is kept; a missing one is read again after the recheck; a failed read is not cached", async () => {

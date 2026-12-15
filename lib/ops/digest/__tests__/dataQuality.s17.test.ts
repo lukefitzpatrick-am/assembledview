@@ -1,4 +1,4 @@
-/** S17: open Data quality items by owner in the pacing digest (switch data_quality_queue). */
+/** S17: open Data quality items by owner in the pacing digest (switch data_quality_plan_list). */
 import assert from "node:assert/strict"
 import test, { mock } from "node:test"
 
@@ -155,9 +155,9 @@ test("email: nothing overdue, no link without APP_BASE_URL, and not available", 
 })
 
 test("live loader: an absolute link from APP_BASE_URL, trailing slash trimmed; unset: no link", { skip: mockModuleSkip() }, async () => {
-  const row = { key: "data_quality_queue", enabled: true, updatedAt: null, updatedBy: null, updatedByName: null, note: null }
-  // Q521: the section needs the plan problems list on too.
-  setFeatureRowReaderForTests(async () => new Map([["data_quality_queue", row], ["data_quality_plan_list", { ...row, key: "data_quality_plan_list" }]]))
+  const row = { key: "data_quality_plan_list", enabled: true, updatedAt: null, updatedBy: null, updatedByName: null, note: null }
+  // Q521: the section needs the plan problems list on.
+  setFeatureRowReaderForTests(async () => new Map([["data_quality_plan_list", row]]))
   const before = process.env.APP_BASE_URL
   try {
     const { loadDigestDataQuality } = await import("../loadDataChecks.js")

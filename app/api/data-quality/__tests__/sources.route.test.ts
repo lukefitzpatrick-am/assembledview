@@ -1,4 +1,4 @@
-/** Data quality > Sources route: admin only, switch off 404, a failed unmatched read still returns the grid. */
+/** Data quality > Sources route: admin only, a failed unmatched read still returns the grid. */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
 import { NextRequest, NextResponse } from "next/server"
@@ -9,14 +9,12 @@ const skip = mockModuleSkip()
 
 type Gate = { session: { user: { email?: string } }; roles: string[] } | { response: NextResponse }
 const requireRoleMock = mock.fn(async (_req: unknown, _roles: unknown): Promise<Gate> => ({ session: { user: {} }, roles: ["admin"] }))
-let switchOn = true
 const arrivalMock = mock.fn(async () => [{ key: "reddit", days: [], syncedAt: null, liveLines: 0, lastFile: null }])
 const startedMock = mock.fn(async (): Promise<unknown[]> => [{ mbaNumber: "jayco023", clientName: "Jayco", campaignName: "Tent", startDate: "2026-11-30" }])
 const unmatchedMock = mock.fn(async (): Promise<{ rows: unknown[] }> => ({ rows: [{ channel: "Social - Meta", suggestion: { mba: null } }] }))
 
 if (typeof mock.module === "function") {
   await mock.module("@/lib/requireRole", { namedExports: { requireRole: requireRoleMock } })
-  await mock.module("@/lib/features/server", { namedExports: { isFeatureOn: async () => switchOn } })
   await mock.module("@/lib/dataQuality/sourceArrival.server", { namedExports: { readSourceArrival: arrivalMock } })
   await mock.module("@/lib/pacing/admin/unmappedDelivery", { namedExports: { getUnmappedDelivery: unmatchedMock } })
   await mock.module("@/lib/dataQuality/arrivalRecord.server", { namedExports: { readFirstSyncs: async () => new Map([["reddit", "2026-12-15 04:00"]]) } })
@@ -34,16 +32,6 @@ test("a client gets 403 and nothing is read", { skip }, async () => {
   assert.equal((await GET(get())).status, 403)
   assert.equal(arrivalMock.mock.callCount(), 0)
   assert.deepEqual(requireRoleMock.mock.calls[0]!.arguments[1], ["admin"])
-})
-
-test("switch off: 404", { skip }, async () => {
-  switchOn = false
-  try {
-    assert.equal((await GET(get())).status, 404)
-    assert.equal(arrivalMock.mock.callCount(), 0)
-  } finally {
-    switchOn = true
-  }
 })
 
 test("a failed unmatched read still returns the grid", { skip }, async () => {

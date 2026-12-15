@@ -95,9 +95,8 @@ const finding = (mba: string, line: string | null, ruleKey: DataQualityFinding["
 })
 
 function switchRow(on: boolean): FeatureRow {
-  return { key: "data_quality_queue", enabled: on, updatedAt: null, updatedBy: null, updatedByName: null, note: null }
+  return { key: "unmatched_delivery_queue", enabled: on, updatedAt: null, updatedBy: null, updatedByName: null, note: null }
 }
-const queueSwitch = (on: boolean) => setFeatureRowReaderForTests(async () => new Map([["data_quality_queue", switchRow(on)]]))
 
 describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
   let client: ReturnType<typeof postgres>
@@ -113,7 +112,6 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
   beforeEach(async () => {
     await client.unsafe(BASE_SQL)
     await client.unsafe(MIGRATION)
-    queueSwitch(true)
   })
   after(async () => {
     setFeatureRowReaderForTests(null)
@@ -362,23 +360,9 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
     }
   })
 
-  it("switch off: the writer and the sweep read and write nothing", async () => {
-    queueSwitch(false)
-    await plan(client, "PUB001", 3, "pub@am.test", [{ id: "pub001-1", publisher: null }])
-    assert.equal(await recordFindings(["publish.no_publisher"], [finding("PUB001", "pub001-1")], db), null)
-    assert.equal(await runDataQualitySweep([], db), null)
-    assert.equal((await items()).length, 0)
-  })
-
   // S5b (C-387): unmatched delivery from the queue read, through the same writer.
   const both = (unmatched: boolean) =>
-    setFeatureRowReaderForTests(
-      async () =>
-        new Map([
-          ["data_quality_queue", switchRow(true)],
-          ["unmatched_delivery_queue", { ...switchRow(unmatched), key: "unmatched_delivery_queue" }],
-        ]),
-    )
+    setFeatureRowReaderForTests(async () => new Map([["unmatched_delivery_queue", switchRow(unmatched)]]))
   const deliveryRow = (id: string, name: string, campaign: string) => ({
     CHANNEL: "Social - Meta", PLATFORM_LINE_ITEM_ID: id, NAME: name, CAMPAIGN_NAME: campaign, ACCOUNT: null,
     RESOLVED_LINE_ITEM_ID: null, FIRST_DATE: "2026-11-01", LAST_DATE: "2026-11-20", SPEND: 100, IMPRESSIONS: 1000,

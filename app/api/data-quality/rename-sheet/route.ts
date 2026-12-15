@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { isRenameSource, renameSheet, renameSheetCsv } from "@/lib/dataQuality/renameSheets"
 import { readRenameItems } from "@/lib/dataQuality/renameSheets.server"
-import { isFeatureOn } from "@/lib/features/server"
 import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { requireRole } from "@/lib/requireRole"
 import { querySnowflake } from "@/lib/snowflake/query"
@@ -15,16 +14,13 @@ export const maxDuration = 60
  * Data quality > Sources rename sheets (phase 4, Q471-479). Read only: the
  * warehouse read, then JSON for the panel (`format=json`) or the file to
  * import into the platform. Nothing is sent to a platform. Admins only, any
- * admin (Q465). Switch `data_quality_queue` off: 404.
+ * admin (Q465).
  * `?source=google_ads|meta|cm360|dv360&group=<account id>`: one file per
  * account (Google customer, Meta ad account, CM360 campaign, DV360 advertiser).
  */
 export async function GET(request: NextRequest) {
   const admin = await requireRole(request, ["admin"])
   if ("response" in admin) return admin.response
-  if (!(await isFeatureOn("data_quality_queue"))) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 })
-  }
   const params = request.nextUrl.searchParams
   const source = params.get("source")
   if (!isRenameSource(source)) return NextResponse.json({ error: "unknown_source" }, { status: 400 })

@@ -9,16 +9,12 @@
  * - A dismissed item stays dismissed: the same problem found again writes nothing.
  * - A problem the check no longer finds is resolved by `check`.
  * - The owner is resolved when the item is written (`resolvePlanOwners`).
- *
- * Switch `data_quality_queue` (requires marker 0123): off, `recordFindings`
- * writes nothing and reads nothing. The routes check the switch themselves.
  */
 import "server-only"
 
 import { sql } from "drizzle-orm"
 
 import { getDb, type Db } from "@/db"
-import { isFeatureOn } from "@/lib/features/server"
 import { rowsOf } from "@/lib/xero/dbRows"
 
 import type { DataQualityItem, DataQualityRuleKey } from "./rules"
@@ -130,14 +126,12 @@ export type RecordResult = { written: number; dismissed: number; resolved: numbe
  * resolves the open items of `ruleKeys` it no longer finds. `ruleKeys` names
  * every rule the check covers, so a rule with no finding resolves all its items.
  * Only call it with a complete result: a partial one would resolve live problems.
- * Null when the switch is off (nothing read or written).
  */
 export async function recordFindings(
   ruleKeys: readonly DataQualityRuleKey[],
   findings: readonly DataQualityFinding[],
   db: Exec = getDb(),
-): Promise<RecordResult | null> {
-  if (!(await isFeatureOn("data_quality_queue"))) return null
+): Promise<RecordResult> {
   const owners = await resolvePlanOwners(db, findings.filter((f) => f.ownerEmail === undefined).map((f) => f.mbaNumber))
   const result: RecordResult = { written: 0, dismissed: 0, resolved: 0 }
   for (const finding of findings) {

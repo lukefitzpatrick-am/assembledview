@@ -43,7 +43,7 @@ function formatDateRange(firstDate: string, lastDate: string): string {
 }
 
 /**
- * Relabels > Unmapped when the "unmapped_delivery" switch is on: every
+ * Relabels > Unmapped and Pacing > Data issues: every
  * warehouse channel, last 30 days, with what to do about each entity.
  * Relabel pre-fills New relabel with the channel, entity and suggested line.
  */

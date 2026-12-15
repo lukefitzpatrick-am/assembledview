@@ -28,11 +28,8 @@ import type { RelabelDriftFinding } from "@/lib/pacing/relabel/drift"
 import { CM360_PACING_CHANNEL, RELABEL_WAREHOUSE_CHANNELS } from "@/lib/pacing/relabel/shared/types"
 import { RelabelMatchTab } from "./RelabelMatchTab"
 import { UnmappedDeliveryTab } from "./UnmappedDeliveryTab"
-import { clientFeatureOn } from "@/lib/features/client"
 import { HelpTip } from "@/components/help/Help"
 import type { UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
-
-const numberFmt = new Intl.NumberFormat("en-AU")
 
 export type RelabelsQuery = {
   tab?: string
@@ -56,16 +53,6 @@ function formatDateRange(firstDate: string, lastDate: string): string {
   const last = lastDate ? format(parseISO(lastDate), "d MMM") : "—"
   if (first === last) return first
   return `${first} – ${last}`
-}
-
-function matchesMbaStem(row: UnmappedPlacement, stem: string): boolean {
-  if (!stem) return true
-  const s = stem.toUpperCase()
-  return (
-    (row.suggestedMba ?? "").toUpperCase().startsWith(s) ||
-    (row.campaignName ?? "").toUpperCase().includes(s) ||
-    (row.placementName ?? "").toUpperCase().includes(s)
-  )
 }
 
 function statusVariant(status: string): "success" | "warning" | "secondary" {
@@ -116,7 +103,6 @@ export function RelabelsClient({ initial }: { initial: RelabelsQuery }) {
   const aliasTickRef = useRef<HTMLInputElement>(null)
 
   const [placements, setPlacements] = useState<UnmappedPlacement[] | null>(null)
-  const [unmappedError, setUnmappedError] = useState<string | null>(null)
   const [relabels, setRelabels] = useState<DeliveryRelabelRow[] | null>(null)
   const [drift, setDrift] = useState<RelabelDriftFinding[]>([])
   const [logError, setLogError] = useState<string | null>(null)
@@ -124,14 +110,12 @@ export function RelabelsClient({ initial }: { initial: RelabelsQuery }) {
   const [viewRow, setViewRow] = useState<DeliveryRelabelRow | null>(null)
 
   const loadUnmapped = useCallback(async () => {
-    setUnmappedError(null)
     try {
       const r = await fetch("/api/admin/unmapped-placements", { credentials: "include" })
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       const json = (await r.json()) as { placements: UnmappedPlacement[] }
       setPlacements(json.placements)
-    } catch (e) {
-      setUnmappedError(e instanceof Error ? e.message : String(e))
+    } catch {
       setPlacements([])
     }
   }, [])
@@ -212,10 +196,6 @@ export function RelabelsClient({ initial }: { initial: RelabelsQuery }) {
   }, [mba])
 
   const unmappedFilter = mbaStem(initial.tab === "unmapped" ? initial.mba ?? mba : mba)
-  const filteredUnmapped = useMemo(() => {
-    const rows = placements ?? []
-    return rows.filter((row) => matchesMbaStem(row, unmappedFilter))
-  }, [placements, unmappedFilter])
 
   const entityHits = useMemo(() => {
     const q = entitySearch.trim()
@@ -734,63 +714,7 @@ export function RelabelsClient({ initial }: { initial: RelabelsQuery }) {
         </TabsContent>
 
         <TabsContent value="unmapped" className="pt-4">
-          {clientFeatureOn("unmapped_delivery") ? (
-            <UnmappedDeliveryTab mbaFilter={unmappedFilter} onRelabel={prefillFromDelivery} />
-          ) : unmappedError ? (
-            <ErrorState
-              title="Unmapped placements failed to load"
-              message={unmappedError}
-              onRetry={() => void loadUnmapped()}
-            />
-          ) : placements == null ? (
-            <LoadingState rows={5} />
-          ) : filteredUnmapped.length === 0 ? (
-            <EmptyState
-              title="No unmapped CM360 placements"
-              message="Every Ad Serving - CM360 placement in the last 60 days already attaches to a published line or a LABEL_MAP override."
-            />
-          ) : (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">
-                {filteredUnmapped.length} placements in the last 60 days with no published line suffix
-                and no LINE_ITEM_LABEL_MAP override.
-                {unmappedFilter ? ` Filtered to ${unmappedFilter}.` : ""} Relabel pre-fills New relabel.
-              </p>
-              <div className="overflow-auto rounded-card border border-border">
-                <table className="w-full text-xs">
-                  <thead className="bg-muted/40">
-                    <tr className="text-left">
-                      <th className="p-2">Placement</th>
-                      <th className="p-2">Campaign</th>
-                      <th className="p-2">Date range</th>
-                      <th className="p-2 text-right">Impressions</th>
-                      <th className="p-2">Suggested MBA</th>
-                      <th className="p-2">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredUnmapped.map((row) => (
-                      <tr
-                        key={`${row.placementName}|${row.campaignName}`}
-                        className="border-t border-border"
-                      >
-                        <td className="p-2 font-mono">{row.placementName}</td>
-                        <td className="p-2">{row.campaignName}</td>
-                        <td className="p-2">{formatDateRange(row.firstDate, row.lastDate)}</td>
-                        <td className="num p-2 text-right">{numberFmt.format(row.impressions)}</td>
-                        <td className="p-2">{row.suggestedMba ?? "—"}</td>
-                        <td className="p-2">
-                          <Button type="button" size="sm" variant="outline" onClick={() => prefillFromUnmapped(row)}>
-                            Relabel
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+          <UnmappedDeliveryTab mbaFilter={unmappedFilter} onRelabel={prefillFromDelivery} />
         </TabsContent>
 
         <TabsContent value="log" className="pt-4">

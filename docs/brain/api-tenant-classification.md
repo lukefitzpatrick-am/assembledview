@@ -64,7 +64,7 @@ Daytime decision — **do not move tonight**. Candidates for a single `/api/admi
 | `/api/dashboard/global-monthly-client-spend` | requireRole(admin) | `components/dashboard/*`, admin spend charts, any fetch to this path |
 | `/api/pacing/admin/orphans*` | requireAdmin | pacing orphans admin UI; optional rename to `/api/admin/pacing/orphans*` |
 | `/api/admin/unmapped-placements` | requireRole(["admin"]) | pacing admin unmapped CM360 placements list |
-| `/api/admin/unmapped-delivery` | requireRole(["admin"]); 404 when the unmapped_delivery switch is off | relabels Unmapped tab, every warehouse channel |
+| `/api/admin/unmapped-delivery` | requireRole(["admin"]) | relabels Unmapped tab, every warehouse channel |
 | `/api/finance/forecast (gated root)` | requireRole(admin) on `/api/finance/forecast` | `ForecastingPageClient`, finance forecast section |
 | `/api/finance/forecast/snapshots*` | none (session only) — consolidate under `/api/admin/finance/forecast/*` | `ForecastingPageClient`, `FinanceForecastVariancePageClient` |
 | `/api/finance/forecast/targets` | none (session only) | `TargetGrid.tsx` GET/POST/PATCH |

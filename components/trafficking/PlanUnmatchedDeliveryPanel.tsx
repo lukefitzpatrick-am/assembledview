@@ -46,11 +46,10 @@ function fixFor(row: UnmappedDeliveryRow, mbaNumber: string) {
 
 /**
  * D5 step 1: on the plan's trafficking page, delivery that carries this plan's
- * number but landed on no line. Hidden while the unmapped_delivery switch is off.
+ * number but landed on no line.
  */
 export function PlanUnmatchedDeliveryPanel({ mbaNumber }: { mbaNumber: string }) {
   const [rows, setRows] = useState<UnmappedDeliveryRow[] | null>(null)
-  const [hidden, setHidden] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -60,7 +59,6 @@ export function PlanUnmatchedDeliveryPanel({ mbaNumber }: { mbaNumber: string })
       const r = await fetch(`/api/mediaplans/mba/${encodeURIComponent(mbaNumber)}/unmatched-delivery`, {
         credentials: "include",
       })
-      if (r.status === 404) return setHidden(true)
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       setRows(((await r.json()) as { rows: UnmappedDeliveryRow[] }).rows)
     } catch (e) {
@@ -72,8 +70,6 @@ export function PlanUnmatchedDeliveryPanel({ mbaNumber }: { mbaNumber: string })
   useEffect(() => {
     void load()
   }, [load])
-
-  if (hidden) return null
 
   return (
     <Card data-plan-unmatched-delivery="">

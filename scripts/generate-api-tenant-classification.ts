@@ -94,7 +94,7 @@ function adminConsolidationCandidates(rows: HandlerRow[]): string {
     },
     {
       path: "/api/admin/unmapped-delivery",
-      gate: "requireRole([\"admin\"]); 404 when the unmapped_delivery switch is off",
+      gate: "requireRole([\"admin\"])",
       links: "relabels Unmapped tab, every warehouse channel",
     },
     {

@@ -200,7 +200,7 @@ test("readFeatureStates reports ready and each source", async () => {
 
 test("who can toggle: finance switches need finance admin, Vercel switches nobody", () => {
   const trueUp = featureDefinition("finance_month_end")!
-  const web = featureDefinition("unmapped_delivery")!
+  const web = featureDefinition("roster_rules")!
   const viewAs = featureDefinition("csp_enforce")!
   assert.equal(canToggleFeature(trueUp, { admin: true, financeAdmin: false }), false)
   assert.equal(canToggleFeature(trueUp, { admin: true, financeAdmin: true }), true)
@@ -243,7 +243,6 @@ test("G9: every page switch with no row is listed with the value it has now; Ver
   const none = unsavedFeatureSwitches(null, {})
   assert.deepEqual(none.map((u) => u.key), pageSwitches)
   assert.ok(!none.some((u) => u.key === "csp_enforce"))
-  assert.equal(none.find((u) => u.key === "unmapped_delivery")?.enabled, true, "default on")
   assert.equal(none.find((u) => u.key === "billing_credits")?.source, "default")
   assert.deepEqual(
     unsavedFeatureSwitches(new Map(), { FINANCE_MONTH_END: "on" }).find((u) => u.key === "finance_month_end"),
@@ -302,18 +301,18 @@ test("every on/off switch is read through the registry: no file reads its env va
   assert.deepEqual(offenders, [])
 })
 
-test("B34: relabel_map_one_active_guard and pacing_digest_data_checks default: the guard on (UX1 D1), the digest checks off, admin page switches, no env", async () => {
-  for (const key of ["relabel_map_one_active_guard", "pacing_digest_data_checks"] as const) {
+test("B34: pacing_digest_data_checks defaults off, an admin page switch, no env", async () => {
+  for (const key of ["pacing_digest_data_checks"] as const) {
     const def = featureDefinition(key)!
     assert.ok(def, key)
-    assert.equal(def.defaultOn, key === "relabel_map_one_active_guard", key)
+    assert.equal(def.defaultOn, false, key)
     assert.equal(def.envName, undefined, key)
     assert.equal(def.source, "switch", key)
     assert.equal(def.toggleRole, "admin", key)
     assert.equal(def.clientVisible, false, key)
     try {
       setFeatureRowReaderForTests(async () => new Map())
-      assert.equal(await isFeatureOn(key, {}), key === "relabel_map_one_active_guard", `${key} with no row`)
+      assert.equal(await isFeatureOn(key, {}), false, `${key} with no row`)
       setFeatureRowReaderForTests(async () => new Map([[key, row(key, true)]]))
       assert.equal(await isFeatureOn(key, {}), true, `${key} with a row on`)
     } finally {

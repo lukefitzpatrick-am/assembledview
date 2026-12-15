@@ -25,7 +25,6 @@ import { useAuthContext } from "@/contexts/AuthContext"
 import { getClientDisplayName, slugifyClientNameForUrl } from "@/lib/clients/slug"
 import { coalescedGetJson } from "@/lib/api/coalescedGetJson"
 import { cn } from "@/lib/utils"
-import { clientFeatureOn } from "@/lib/features/client"
 import {
   buildClientMenuItems,
   clientBottomNavItems,
@@ -189,14 +188,7 @@ export function AppSidebar({
   }
 
   const adminGroups = useMemo(() => {
-    const groups = getAdminSidebarGroups().map((group) => ({
-      ...group,
-      items: group.items.filter(
-        (item) =>
-          // The page is not found with the switch off, so no link to it then.
-          (!item.path.startsWith("/data-quality") || item.path.startsWith("/data-quality/relabel") || clientFeatureOn("data_quality_queue")),
-      ),
-    }))
+    const groups = getAdminSidebarGroups()
     // Codex: only for a role in CODEX_SHADOW_ROLES.
     return withCodexNav(groups, { codexEnabled, roles: userRoles })
   }, [userRoles, codexEnabled])

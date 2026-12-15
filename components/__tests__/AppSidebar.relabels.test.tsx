@@ -121,8 +121,9 @@ describe("AppSidebar relabels entry", () => {
     const roz = hrefs.indexOf("/site-watch")
     const insights = hrefs.indexOf("/insights")
     expect(publishers).toBeGreaterThan(-1)
-    // Data quality is switched off here; Roz (Site Watch) shows whatever its switch says.
-    expect(roz).toBe(publishers + 1)
+    // Data quality is always on; Roz (Site Watch) shows whatever its switch says.
+    expect(hrefs.indexOf("/data-quality")).toBe(publishers + 1)
+    expect(roz).toBe(publishers + 2)
     expect(insights).toBe(roz + 1)
 
     const card = [...container.querySelectorAll("button")].find((el) =>

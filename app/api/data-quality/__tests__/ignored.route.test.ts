@@ -1,4 +1,4 @@
-/** Q464 "Not ours, ignore" route: admin only, switch off 404, a reason is needed, restore by id. */
+/** Q464 "Not ours, ignore" route: admin only, a reason is needed, restore by id. */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
 import { NextRequest, NextResponse } from "next/server"
@@ -9,13 +9,11 @@ const skip = mockModuleSkip()
 
 type Gate = { session: { user: { email?: string } }; roles: string[] } | { response: NextResponse }
 const requireRoleMock = mock.fn(async (_req: unknown, _roles: unknown): Promise<Gate> => ({ session: { user: { email: "a@am.test" } }, roles: ["admin"] }))
-let switchOn = true
 const ignoreMock = mock.fn(async (_input: unknown, _by: string): Promise<unknown> => ({ id: 1 }))
 const restoreMock = mock.fn(async (_id: number, _by: string) => true)
 
 if (typeof mock.module === "function") {
   await mock.module("@/lib/requireRole", { namedExports: { requireRole: requireRoleMock } })
-  await mock.module("@/lib/features/server", { namedExports: { isFeatureOn: async () => switchOn } })
   await mock.module("@/lib/dataQuality/ignoredNames.server", { namedExports: { ignoreName: ignoreMock, restoreIgnoredName: restoreMock } })
   await mock.module("@/lib/audit/adminAudit", { namedExports: { withAdminAudit: <T>(h: T) => h } })
 }
@@ -31,16 +29,6 @@ test("a client gets 403 and nothing is written", { skip }, async () => {
   assert.equal((await POST(post(GOOD))).status, 403)
   assert.equal(ignoreMock.mock.callCount(), 0)
   assert.deepEqual(requireRoleMock.mock.calls[0]!.arguments[1], ["admin"])
-})
-
-test("switch off: 404", { skip }, async () => {
-  switchOn = false
-  try {
-    assert.equal((await POST(post(GOOD))).status, 404)
-    assert.equal((await DELETE(del("1"))).status, 404)
-  } finally {
-    switchOn = true
-  }
 })
 
 test("a blank reason is refused; a good one is saved under the admin's email", { skip }, async () => {

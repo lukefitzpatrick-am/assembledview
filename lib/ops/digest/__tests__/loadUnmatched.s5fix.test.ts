@@ -21,7 +21,7 @@ const skip = mockModuleSkip()
 const row = (key: string) => ({ key, enabled: true, updatedAt: null, updatedBy: null, updatedByName: null, note: null })
 
 test("APP_BASE_URL set: the link is absolute, trailing slash trimmed; unset: no link", { skip }, async () => {
-  setFeatureRowReaderForTests(async () => new Map([["unmapped_delivery", row("unmapped_delivery")], ["unmatched_delivery_queue", row("unmatched_delivery_queue")]]))
+  setFeatureRowReaderForTests(async () => new Map([["unmatched_delivery_queue", row("unmatched_delivery_queue")]]))
   const before = process.env.APP_BASE_URL
   try {
     const { loadDigestUnmatched } = await import("../loadDataChecks.js")

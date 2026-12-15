@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 
-import { clientFeatureOn } from "@/lib/features/client"
 import type { StartedStillPlanned } from "@/lib/dataQuality/sources.server"
 
 type Notices = { missing?: { label: string }[]; startedPlanned?: StartedStillPlanned[] }
@@ -21,9 +20,7 @@ const LOAD_TIMEOUT_MS = 20_000
  */
 export function HomeDataNotices() {
   const [data, setData] = useState<Notices | null>(null)
-  const on = clientFeatureOn("data_quality_queue")
   useEffect(() => {
-    if (!on) return
     const stop = new AbortController()
     const timer = setTimeout(() => stop.abort(), LOAD_TIMEOUT_MS)
     fetch("/api/data-quality/missing", { credentials: "include", signal: stop.signal })
@@ -34,7 +31,7 @@ export function HomeDataNotices() {
       clearTimeout(timer)
       stop.abort()
     }
-  }, [on])
+  }, [])
 
   const missing = data?.missing ?? []
   const started = data?.startedPlanned ?? []

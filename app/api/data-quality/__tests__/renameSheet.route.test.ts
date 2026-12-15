@@ -1,4 +1,4 @@
-/** Phase 4 rename sheet route: admin only, switch off 404, bad source or account 400, one account's file, ids as text cells. */
+/** Phase 4 rename sheet route: admin only, bad source or account 400, one account's file, ids as text cells. */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
 import ExcelJS from "exceljs"
@@ -11,7 +11,6 @@ const skip = mockModuleSkip()
 
 type Gate = { session: { user: { email?: string } }; roles: string[] } | { response: NextResponse }
 const requireRoleMock = mock.fn(async (_req: unknown, _roles: unknown): Promise<Gate> => ({ session: { user: { email: "a@am.test" } }, roles: ["admin"] }))
-let switchOn = true
 const target = (id: string, group: string) => ({ id, name: "Socia", newName: "Socia-they001sm1", campaignId: "120210000000000001", campaignName: "The Y", siteId: null, siteName: null, group, groupName: `Ad account ${group}` })
 const ITEMS: RenameItem[] = [
   { platformEntityId: "1", name: "socia", lineItemId: "they001sm1", account: null, lastDate: "2026-12-14", spend: 5, byHand: false, targets: [target("120210000000000099", "55")] },
@@ -21,7 +20,6 @@ const readMock = mock.fn(async (_source: string, _query: unknown) => ITEMS)
 
 if (typeof mock.module === "function") {
   await mock.module("@/lib/requireRole", { namedExports: { requireRole: requireRoleMock } })
-  await mock.module("@/lib/features/server", { namedExports: { isFeatureOn: async () => switchOn } })
   await mock.module("@/lib/dataQuality/renameSheets.server", { namedExports: { readRenameItems: readMock } })
   await mock.module("@/lib/snowflake/query", { namedExports: { querySnowflake: async () => [] } })
 }
@@ -36,13 +34,7 @@ test("a client gets 403 and nothing is read", { skip }, async () => {
   assert.deepEqual(requireRoleMock.mock.calls[0]!.arguments[1], ["admin"])
 })
 
-test("switch off: 404; an unknown source or a bad account: 400", { skip }, async () => {
-  switchOn = false
-  try {
-    assert.equal((await GET(get("source=meta"))).status, 404)
-  } finally {
-    switchOn = true
-  }
+test("an unknown source or a bad account: 400", { skip }, async () => {
   assert.equal((await GET(get("source=tiktok"))).status, 400)
   assert.equal((await GET(get("source=meta&group=1;drop"))).status, 400)
   assert.equal(readMock.mock.callCount(), 0)

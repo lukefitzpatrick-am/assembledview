@@ -1,7 +1,6 @@
 /**
  * S17 routes: staff only (admin; a client gets 403 before anything is read),
- * 404 with the switch off, a dismissal needs a reason, and the actor is the
- * signed-in user.
+ * a dismissal needs a reason, and the actor is the signed-in user.
  */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
@@ -14,15 +13,11 @@ const skip = mockModuleSkip()
 type Gate = { session: { user: { email?: string } }; roles: string[] } | { response: NextResponse }
 const admin: Gate = { session: { user: { email: "Luke@AM.test" } }, roles: ["admin"] }
 const requireRoleMock = mock.fn(async (_req: unknown, _roles: unknown): Promise<Gate> => admin)
-let switchOn = true
 const listMock = mock.fn(async () => [{ id: 1 }])
 const closeMock = mock.fn(async (_id: number, _close: unknown, _actor: string) => true)
 
 if (typeof mock.module === "function") {
   await mock.module("@/lib/requireRole", { namedExports: { requireRole: requireRoleMock } })
-  await mock.module("@/lib/features/server", {
-    namedExports: { isFeatureOn: async (key: string) => key === "data_quality_queue" && switchOn },
-  })
   await mock.module("@/lib/dataQuality/items.server", {
     namedExports: { listOpenDataQualityItems: listMock, closeDataQualityItem: closeMock },
   })
@@ -48,20 +43,6 @@ test("a client (or an admin viewing as one) gets 403 and nothing is read or writ
   assert.equal(listMock.mock.callCount(), reads)
   assert.equal(closeMock.mock.callCount(), writes)
   for (const call of requireRoleMock.mock.calls) assert.deepEqual(call.arguments[1], ["admin"])
-})
-
-test("switch off: 404 and nothing is read or written", { skip }, async () => {
-  switchOn = false
-  try {
-    const reads = listMock.mock.callCount()
-    const writes = closeMock.mock.callCount()
-    assert.equal((await GET(get())).status, 404)
-    assert.equal((await patch("1", { action: "resolve" })).status, 404)
-    assert.equal(listMock.mock.callCount(), reads)
-    assert.equal(closeMock.mock.callCount(), writes)
-  } finally {
-    switchOn = true
-  }
 })
 
 test("an admin reads the open items", { skip }, async () => {

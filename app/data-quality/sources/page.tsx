@@ -1,8 +1,7 @@
-import { notFound, redirect } from "next/navigation"
+import { redirect } from "next/navigation"
 
 import { SourcesClient } from "@/components/dataQuality/SourcesClient"
 import { auth0 } from "@/lib/auth0"
-import { isFeatureOn } from "@/lib/features/server"
 import { pageMetadata } from "@/lib/nav/routeManifest"
 import { getUserRoles } from "@/lib/rbac"
 
@@ -14,6 +13,5 @@ export default async function DataQualitySourcesPage() {
   if (!session?.user) redirect("/auth/login?returnTo=/data-quality/sources")
   const roles = getUserRoles(session.user)
   if (!roles.includes("admin") || roles.includes("client")) redirect("/unauthorized")
-  if (!(await isFeatureOn("data_quality_queue"))) notFound()
   return <SourcesClient />
 }

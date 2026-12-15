@@ -97,7 +97,7 @@ export type PacingDigestPayload = {
   dataChecks?: PacingDigestDataChecks
   /** S5: the unmatched delivery queue count. Present only with `unmatched_delivery_queue` on. */
   unmatched?: DigestUnmatchedDelivery
-  /** S17: open Data quality items by owner. Present only with `data_quality_queue` on. */
+  /** S17: open Data quality items by owner. Present only with `data_quality_plan_list` on. */
   dataQuality?: DigestDataQuality
 }
 

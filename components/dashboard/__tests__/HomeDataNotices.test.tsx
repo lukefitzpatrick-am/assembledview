@@ -12,7 +12,6 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }))
-vi.mock("@/lib/features/client", () => ({ clientFeatureOn: () => true }))
 
 const plan = (mbaNumber: string, clientName: string, campaignName: string) => ({ mbaNumber, clientName, campaignName, startDate: "2026-12-01" })
 

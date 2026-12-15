@@ -119,12 +119,8 @@ function getPrimaryNavItems(isAdmin: boolean, userClient: string | null): NavLin
     const rest = getPaletteNav(true)
       .filter((item) => !item.path.includes("[") && !sidebarPaths.has(item.path))
       .sort((a, b) => a.label.localeCompare(b.label))
-    // The Data quality pages are not found with their switch off (relabel is not behind it), so the palette leaves them out then too.
-    return [...sidebar, ...rest].filter(
-      (item) =>
-        (!item.path.startsWith("/data-quality") || item.path.startsWith("/data-quality/relabel") || clientFeatureOn("data_quality_queue")) &&
-        (item.path !== "/data-quality/queue" || clientFeatureOn("data_quality_plan_list")),
-    )
+    // The plan problems list opens Sources with its switch off, so the palette leaves it out then.
+    return [...sidebar, ...rest].filter((item) => item.path !== "/data-quality/queue" || clientFeatureOn("data_quality_plan_list"))
   }
   return getClientPaletteNav(userClient)
 }

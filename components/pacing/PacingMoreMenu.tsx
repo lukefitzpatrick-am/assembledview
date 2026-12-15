@@ -41,7 +41,7 @@ const ITEM = "flex min-h-9 items-center justify-between rounded-md px-2 text-sm 
 export function PacingMoreMenu({ canRelabel }: { canRelabel: boolean }) {
   const [opened, setOpened] = useState(false)
   const filters = usePacingFilterStore((s) => s.filters)
-  const unmatched = useUnmatchedCount(opened && canRelabel && clientFeatureOn("unmapped_delivery"))
+  const unmatched = useUnmatchedCount(opened && canRelabel)
   return (
     <Popover onOpenChange={(open) => open && setOpened(true)}>
       <PopoverTrigger asChild>

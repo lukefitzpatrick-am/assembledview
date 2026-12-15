@@ -1,7 +1,7 @@
 /**
  * B34: applyRelabel and revertRelabel run their label map writes through
  * labelMapActive, in the Snowflake transaction, and turn a second active row
- * into a 409-style "conflict" (rolled back) when the switch is on.
+ * into a 409-style "conflict" (rolled back).
  */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
@@ -20,9 +20,6 @@ let tx: SimTx | null = null
 let txLog: string[] = []
 /** Runs right after the map INSERT, inside the open transaction. */
 let afterInsert: (() => void) | null = null
-let switchOn = false
-/** The switch read throws (feature_switches unreadable). */
-let switchThrows = false
 let relabelRow: DeliveryRelabelRow | null = null
 const reverted: number[] = []
 
@@ -73,15 +70,6 @@ if (supportsMockModule()) {
       },
     },
   })
-  await mock.module!("@/lib/features/server", {
-    namedExports: {
-      isFeatureOn: async (key: string) => {
-        assert.equal(key, "relabel_map_one_active_guard")
-        if (switchThrows) throw new Error("feature_switches unreadable")
-        return switchOn
-      },
-    },
-  })
 }
 
 function reset() {
@@ -89,8 +77,6 @@ function reset() {
   tx = null
   txLog = []
   afterInsert = null
-  switchOn = false
-  switchThrows = false
   relabelRow = null
   reverted.length = 0
 }
@@ -135,10 +121,9 @@ test("apply: one active row afterwards, committed", { skip }, async () => {
   assert.deepEqual(sim.activeFor(CH, PID).map((r) => r.lineItemId), ["jayco017sm6"])
 })
 
-test("apply: a row committed by another write mid-transaction is refused with the switch on", { skip }, async () => {
+test("apply: a row committed by another write mid-transaction is refused", { skip }, async () => {
   reset()
   seed("jayco017sm4", true)
-  switchOn = true
   afterInsert = () => {
     seed("jayco017sm7", true)
   }
@@ -152,25 +137,6 @@ test("apply: a row committed by another write mid-transaction is refused with th
   })
   assert.deepEqual(txLog, ["BEGIN", "ROLLBACK"])
   assert.deepEqual(sim.activeFor(CH, PID).map((r) => r.lineItemId).sort(), ["jayco017sm4", "jayco017sm7"])
-})
-
-test("apply: same race with the switch off commits and logs (unchanged behaviour)", { skip }, async () => {
-  reset()
-  seed("jayco017sm4", true)
-  afterInsert = () => {
-    seed("jayco017sm7", true)
-  }
-  const warn = console.warn
-  const seen: string[] = []
-  console.warn = (...a: unknown[]) => void seen.push(a.map(String).join(" "))
-  try {
-    const { applyRelabel } = await import("../apply.js")
-    await applyRelabel(preview(), OPTS)
-  } finally {
-    console.warn = warn
-  }
-  assert.deepEqual(txLog, ["BEGIN", "COMMIT"])
-  assert.ok(seen.some((s) => s.includes("relabel_label_map_second_active_row")))
 })
 
 function appliedRow(priorLine: string | null): DeliveryRelabelRow {
@@ -244,12 +210,11 @@ test("revert: a later relabel's active row is kept and nothing is restored", { s
   assert.deepEqual(sim.activeFor(CH, PID).map((r) => r.lineItemId), ["jayco017sm7"])
 })
 
-test("revert: a racing write is refused as conflict with the switch on", { skip }, async () => {
+test("revert: a racing write is refused as conflict", { skip }, async () => {
   reset()
   seed("jayco017sm4", false)
   seed("jayco017sm6", true)
   relabelRow = appliedRow("jayco017sm4")
-  switchOn = true
   afterInsert = () => {
     seed("jayco017sm9", true)
   }
@@ -261,66 +226,4 @@ test("revert: a racing write is refused as conflict with the switch on", { skip 
   })
   assert.deepEqual(txLog, ["BEGIN", "ROLLBACK"])
   assert.deepEqual(reverted, [], "the log row is not marked reverted")
-})
-
-// --- B34fix: the review's surviving mutants R7 and R8 -----------------------
-
-async function captureWarnings<T>(fn: () => Promise<T>): Promise<{ out: T; seen: string[] }> {
-  const warn = console.warn
-  const seen: string[] = []
-  console.warn = (...a: unknown[]) => void seen.push(a.map(String).join(" "))
-  try {
-    return { out: await fn(), seen }
-  } finally {
-    console.warn = warn
-  }
-}
-
-test("switch reader: a failed read is off, logged; a row on is on", { skip }, async () => {
-  reset()
-  const { readRelabelMapOneActiveGuard } = await import("../labelMapSession.js")
-  switchThrows = true
-  const { out, seen } = await captureWarnings(() => readRelabelMapOneActiveGuard())
-  assert.equal(out, false)
-  assert.ok(seen.some((s) => s.includes("relabel_map_one_active_guard read failed; treating as off")))
-  switchThrows = false
-  switchOn = true
-  assert.equal(await readRelabelMapOneActiveGuard(), true)
-  switchOn = false
-  assert.equal(await readRelabelMapOneActiveGuard(), false)
-})
-
-test("apply: a race with a failed switch read commits and logs (off), not refused", { skip }, async () => {
-  reset()
-  seed("jayco017sm4", true)
-  switchThrows = true
-  afterInsert = () => {
-    seed("jayco017sm7", true)
-  }
-  const { applyRelabel } = await import("../apply.js")
-  const { out, seen } = await captureWarnings(() => applyRelabel(preview(), OPTS))
-  assert.equal(out.relabelId, 41)
-  assert.deepEqual(txLog, ["BEGIN", "COMMIT"])
-  assert.ok(seen.some((s) => s.includes("relabel_label_map_second_active_row")))
-})
-
-test("revert: a racing write with the switch off commits, logs and marks the relabel reverted", { skip }, async () => {
-  reset()
-  seed("jayco017sm4", false)
-  seed("jayco017sm6", true)
-  relabelRow = appliedRow("jayco017sm4")
-  afterInsert = () => {
-    seed("jayco017sm9", true)
-  }
-  const { revertRelabel } = await import("../revert.js")
-  const { out, seen } = await captureWarnings(() =>
-    revertRelabel(7, "staff@example.com", new Date("2026-11-13T00:00:00Z")),
-  )
-  assert.equal(out.mapRestored, true)
-  assert.deepEqual(txLog, ["BEGIN", "COMMIT"])
-  assert.deepEqual(reverted, [7])
-  const second = seen.find((s) => s.includes("relabel_label_map_second_active_row"))
-  assert.ok(second, "the second active row is logged")
-  assert.equal(JSON.parse(second!).activeRows, 2)
-  assert.deepEqual(sim.activeFor(CH, PID).map((r) => r.lineItemId).sort(), ["jayco017sm4", "jayco017sm9"])
 })

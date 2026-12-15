@@ -49,7 +49,7 @@ test("finance switches go through the finance admin check; others the admin chec
   const adm = requireAdminMock.mock.callCount()
   assert.equal((await POST(post({ key: "finance_month_end", enabled: true }))).status, 200)
   assert.equal(requireFinanceAdminMock.mock.callCount(), fin + 1)
-  assert.equal((await POST(post({ key: "unmapped_delivery", enabled: false }))).status, 200)
+  assert.equal((await POST(post({ key: "roster_rules", enabled: false }))).status, 200)
   assert.equal(requireAdminMock.mock.callCount(), adm + 1)
   requireFinanceAdminMock.mock.mockImplementationOnce(async () => forbidden())
   assert.equal((await POST(post({ key: "finance_month_end", enabled: true }))).status, 403)
@@ -67,9 +67,9 @@ test("service refusals pass through (Vercel switch 400, a switch dependency 409)
   setMock.mock.mockImplementationOnce(async () => ({ ok: false, status: 400, code: "SET_IN_VERCEL", message: "Set in Vercel." }) as never)
   assert.equal((await POST(post({ key: "view_as", enabled: true }))).status, 400)
   // B48 (S16): a dependency refusal reaches the page with its message.
-  const message = "Turn on Unmatched delivery queue first: this switch needs it."
+  const message = "Turn on Tasks: notifications first: this switch needs it."
   setMock.mock.mockImplementationOnce(async () => ({ ok: false, status: 409, code: "SWITCH_DEPENDENCY", message }) as never)
-  const res = await POST(post({ key: "client_alias_on_relabel", enabled: true }))
+  const res = await POST(post({ key: "codex_routines", enabled: true }))
   assert.equal(res.status, 409)
   assert.deepEqual(await res.json(), { error: "SWITCH_DEPENDENCY", message })
 })

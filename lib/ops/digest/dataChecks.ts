@@ -327,14 +327,14 @@ export type LoadDigestDataQualityDeps = {
 }
 
 /**
- * S17 (switch `data_quality_queue`). Null when the switch is off, its read
+ * S17 (switch `data_quality_plan_list`). Null when the switch is off, its read
  * fails or is still running at the deadline: no section, so the email is as
  * before. A failed read is "not available"; the digest always sends.
  */
 export async function loadDigestDataQualitySection(deps: LoadDigestDataQualityDeps): Promise<DigestDataQuality | null> {
   const deadline = startDeadline(deps.deadlineMs ?? DATA_CHECKS_DEADLINE_MS)
   try {
-    if (!(await switchOnWithin(deps.isOn, deadline, "data_quality_queue"))) return null
+    if (!(await switchOnWithin(deps.isOn, deadline, "data_quality_plan_list"))) return null
     const counted = deps.load().then(
       (items): DigestDataQuality => ({
         status: "ok",

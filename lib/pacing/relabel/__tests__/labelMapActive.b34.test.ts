@@ -41,18 +41,6 @@ function seedActive(sim: LabelMapSim, lineItemId: string, active = true) {
   })
 }
 
-const QUIET = { warn: console.warn }
-function silenceWarn(): string[] {
-  const seen: string[] = []
-  console.warn = (...args: unknown[]) => {
-    seen.push(args.map(String).join(" "))
-  }
-  return seen
-}
-function restoreWarn() {
-  console.warn = QUIET.warn
-}
-
 test("the key SQL matches the LM1 key: LOWER(TRIM) on channel and platform id", () => {
   for (const sqlText of [LABEL_MAP_DEACTIVATE_KEY_SQL, LABEL_MAP_COUNT_ACTIVE_SQL]) {
     assert.match(sqlText, /LOWER\(TRIM\(CHANNEL\)\) = LOWER\(TRIM\(\?\)\)/)
@@ -69,7 +57,7 @@ test("apply: deactivates every active row for the key (case and spaces too), ins
   // A hand-loaded copy with a different case and padding is the same key.
   sim.seed({ channel: " ad serving - cm360 ", platformId: ` ${PID.toUpperCase()} `, lineItemId: "bicau002bv1", lineItemName: null, mbaNumber: null, notes: null, active: true })
   const tx = sim.begin()
-  const out = await replaceActiveLabelMapRow(tx.sql, values("bicau002bv2"), { refuseSecondActive: true })
+  const out = await replaceActiveLabelMapRow(tx.sql, values("bicau002bv2"))
   tx.commit()
   assert.equal(out.activeRows, 1)
   const active = sim.activeFor(CH, PID)
@@ -77,7 +65,7 @@ test("apply: deactivates every active row for the key (case and spaces too), ins
   assert.deepEqual(tx.statements, ["deactivate_key", "insert", "count"])
 })
 
-test("two applies at once: the second sees two active rows and is refused when the switch is on", async () => {
+test("two applies at once: the second sees two active rows and is refused", async () => {
   const sim = new LabelMapSim()
   seedActive(sim, "bicau002bv1")
   const tx1 = sim.begin()
@@ -93,9 +81,9 @@ test("two applies at once: the second sees two active rows and is refused when t
     },
     exec: tx2.sql.exec,
   }
-  const second = replaceActiveLabelMapRow(stalled, values("bicau002bv3"), { refuseSecondActive: true })
+  const second = replaceActiveLabelMapRow(stalled, values("bicau002bv3"))
 
-  const first = await replaceActiveLabelMapRow(tx1.sql, values("bicau002bv2"), { refuseSecondActive: true })
+  const first = await replaceActiveLabelMapRow(tx1.sql, values("bicau002bv2"))
   assert.equal(first.activeRows, 1, "tx1 cannot see tx2's uncommitted row")
   tx1.commit()
   release()
@@ -110,37 +98,6 @@ test("two applies at once: the second sees two active rows and is refused when t
   assert.deepEqual(sim.activeFor(CH, PID).map((r) => r.lineItemId), ["bicau002bv2"])
 })
 
-test("two applies at once with the switch off: logged, committed (today's behaviour)", async () => {
-  const sim = new LabelMapSim()
-  seedActive(sim, "bicau002bv1")
-  const tx1 = sim.begin()
-  const tx2 = sim.begin()
-  let release!: () => void
-  const gate = new Promise<void>((r) => (release = r))
-  const stalled = {
-    rows: async <T,>(sqlText: string, binds: unknown[]) => {
-      await gate
-      return tx2.sql.rows<T>(sqlText, binds)
-    },
-    exec: tx2.sql.exec,
-  }
-  const second = replaceActiveLabelMapRow(stalled, values("bicau002bv3"), { refuseSecondActive: false })
-  await replaceActiveLabelMapRow(tx1.sql, values("bicau002bv2"), { refuseSecondActive: false })
-  tx1.commit()
-  const seen = silenceWarn()
-  try {
-    release()
-    const out = await second
-    assert.equal(out.activeRows, 2)
-  } finally {
-    restoreWarn()
-  }
-  tx2.commit()
-  assert.equal(seen.length, 1)
-  assert.match(seen[0]!, /relabel_label_map_second_active_row/)
-  assert.equal(sim.activeFor(CH, PID).length, 2)
-})
-
 test("revert: restores the prior line as ONE row even when history holds two copies of it", async () => {
   const sim = new LabelMapSim()
   const h1 = seedActive(sim, "bicau002bv1", false)
@@ -153,7 +110,6 @@ test("revert: restores the prior line as ONE row even when history holds two cop
       deactivate: { channel: CH, platformEntityId: PID, lineItemId: "bicau002bv2" },
       prior: values("bicau002bv1", { notes: "restored by revert of relabel 7" }),
     },
-    { refuseSecondActive: true },
   )
   tx.commit()
   assert.deepEqual(out, { restored: true, skipped: null, activeRows: 1 })
@@ -177,7 +133,6 @@ test("revert after a later relabel on the same key keeps the later row and adds 
       deactivate: { channel: CH, platformEntityId: PID, lineItemId: "bicau002bv2" },
       prior: values("bicau002bv1"),
     },
-    { refuseSecondActive: true },
   )
   tx.commit()
   assert.deepEqual(out, { restored: false, skipped: "another_active_row", activeRows: 1 })
@@ -192,7 +147,6 @@ test("revert with no prior row (or a prior with no line id) only deactivates", a
     const out = await restorePriorLabelMapRow(
       tx.sql,
       { deactivate: { channel: CH, platformEntityId: PID, lineItemId: "bicau002bv2" }, prior },
-      { refuseSecondActive: true },
     )
     tx.commit()
     assert.deepEqual(out, { restored: false, skipped: "no_prior", activeRows: 0 })
@@ -225,11 +179,10 @@ test("revert racing an apply on the same key: the revert's count sees two rows a
       deactivate: { channel: CH, platformEntityId: PID, lineItemId: "bicau002bv2" },
       prior: values("bicau002bv1"),
     },
-    { refuseSecondActive: true },
   )
   // ...while an apply to bv3 commits before the revert counts again.
   await new Promise((r) => setImmediate(r))
-  await replaceActiveLabelMapRow(applyTx.sql, values("bicau002bv3"), { refuseSecondActive: true })
+  await replaceActiveLabelMapRow(applyTx.sql, values("bicau002bv3"))
   applyTx.commit()
   release()
   await assert.rejects(revert, LabelMapSecondActiveRowError)

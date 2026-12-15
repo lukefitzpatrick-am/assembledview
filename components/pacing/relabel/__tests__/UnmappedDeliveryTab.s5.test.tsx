@@ -70,7 +70,7 @@ describe("UnmappedDeliveryTab (S5)", () => {
   const buttons = () => [...container.querySelectorAll("button")]
 
   it("switch on: days unmatched per row, and a supplier note only from 3 days", async () => {
-    setClientFeatureSnapshot({ unmapped_delivery: true, unmatched_delivery_queue: true })
+    setClientFeatureSnapshot({ unmatched_delivery_queue: true })
     act(() => {
       root.render(<UnmappedDeliveryTab mbaFilter="" onRelabel={() => {}} />)
     })
@@ -95,7 +95,7 @@ describe("UnmappedDeliveryTab (S5)", () => {
 
   // The browser snapshot arrives with `requires` already resolved (requires.b48.test.ts).
   it("switch off: no age column, no note", async () => {
-    setClientFeatureSnapshot({ unmapped_delivery: true, unmatched_delivery_queue: false })
+    setClientFeatureSnapshot({ unmatched_delivery_queue: false })
     act(() => {
       root.render(<UnmappedDeliveryTab mbaFilter="" onRelabel={() => {}} />)
     })
@@ -107,7 +107,7 @@ describe("UnmappedDeliveryTab (S5)", () => {
   })
 
   it("S5fix (H1): a match row links to Match for its MBA and has no Relabel button to pre-fill", async () => {
-    setClientFeatureSnapshot({ unmapped_delivery: true, unmatched_delivery_queue: false })
+    setClientFeatureSnapshot({ unmatched_delivery_queue: false })
     const onRelabel = vi.fn()
     vi.stubGlobal(
       "fetch",
@@ -133,7 +133,7 @@ describe("UnmappedDeliveryTab (S5)", () => {
   })
 
   it("S5fix (L1): switch off, the action cell is the bare Relabel button, as before", async () => {
-    setClientFeatureSnapshot({ unmapped_delivery: true, unmatched_delivery_queue: false })
+    setClientFeatureSnapshot({ unmatched_delivery_queue: false })
     act(() => {
       root.render(<UnmappedDeliveryTab mbaFilter="" onRelabel={() => {}} />)
     })
@@ -146,7 +146,7 @@ describe("UnmappedDeliveryTab (S5)", () => {
   })
 
   it("S5fix (L6): a refused copy shows the note to select; a repeat copy is announced again", async () => {
-    setClientFeatureSnapshot({ unmapped_delivery: true, unmatched_delivery_queue: true })
+    setClientFeatureSnapshot({ unmatched_delivery_queue: true })
     let release: () => void = () => {}
     writeText.mockImplementation(() => new Promise<void>((r) => (release = r)))
     act(() => {

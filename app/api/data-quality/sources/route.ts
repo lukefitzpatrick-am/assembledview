@@ -7,7 +7,6 @@ import { ignoredKey, listIgnoredNames } from "@/lib/dataQuality/ignoredNames.ser
 import { readSourceArrival } from "@/lib/dataQuality/sourceArrival.server"
 import { readStartedStillPlanned } from "@/lib/dataQuality/sources.server"
 import { melbourneParts } from "@/lib/dates/melbourne"
-import { isFeatureOn } from "@/lib/features/server"
 import { getUnmappedDelivery } from "@/lib/pacing/admin/unmappedDelivery"
 import { requireRole } from "@/lib/requireRole"
 import { querySnowflake } from "@/lib/snowflake/query"
@@ -21,16 +20,13 @@ export const maxDuration = 60
  * first sync today from the daily arrival record. Names marked "Not ours"
  * (Q464) leave `unmatched` and come back as `ignored`, with restored ones as
  * history. Admins
- * only, any admin (Q465). Switch `data_quality_queue` off: 404. A failed
+ * only, any admin (Q465). A failed
  * unmatched read still returns the grid, with `unmatchedError`. Also lists
  * published plans started but still Planned (Q563); a failed read lists none.
  */
 export async function GET(request: NextRequest) {
   const admin = await requireRole(request, ["admin"])
   if ("response" in admin) return admin.response
-  if (!(await isFeatureOn("data_quality_queue"))) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 })
-  }
   const now = melbourneParts()
   const [arrival, unmatched, first, ignoredRead, accounts, startedRead] = await Promise.allSettled([
     readSourceArrival(),

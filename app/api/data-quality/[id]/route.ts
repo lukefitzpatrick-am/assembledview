@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 
 import { closeDataQualityItem } from "@/lib/dataQuality/items.server"
-import { isFeatureOn } from "@/lib/features/server"
 import { requireRole } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
 
@@ -15,15 +14,11 @@ const Body = z.discriminatedUnion("action", [
 
 /**
  * S17: resolve or dismiss (with a reason) one open Data quality item. Staff
- * only (`admin`, unscoped); a client gets 403. Switch off: 404. An id with no
- * open item: 404.
+ * only (`admin`, unscoped); a client gets 403. An id with no open item: 404.
  */
 async function handlePATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const admin = await requireRole(request, ["admin"])
   if ("response" in admin) return admin.response
-  if (!(await isFeatureOn("data_quality_queue"))) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 })
-  }
   const actorEmail = typeof admin.session?.user?.email === "string" ? admin.session.user.email.trim() : ""
   if (!actorEmail) return NextResponse.json({ error: "unauthorised" }, { status: 401 })
 

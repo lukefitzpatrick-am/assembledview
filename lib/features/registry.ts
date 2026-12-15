@@ -461,29 +461,16 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
-    key: "unmapped_delivery",
-    label: "Unmapped delivery",
-    description:
-      "Pacing > Relabels > Unmapped lists the last 30 days of platform delivery (Meta, TikTok, Reddit, Google, Microsoft, programmatic, CM360) that attaches to no published line, with what to do about each. Admins only. Off: the tab shows CM360 placements only.",
-    area: "planning",
-    defaultOn: true,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-  },
-  {
     key: "unmatched_delivery_queue",
     label: "Unmatched delivery queue",
     description:
-      "S5. Pacing > Relabels > Unmapped shows how many days each entity has had delivery with no plan line, and after 3 days a Copy supplier note button: a draft asking the supplier or trader to put the plan line id in the platform name. Nothing is sent from the app. The pacing digest (Tue and Fri 09:30 AEDT, 08:30 AEST) gets an Unmatched delivery section: entities, spend, how many are 3 days or older, and a link to the queue. It adds one 30-day read of the three pacing facts to the digest cron, fails soft to \"not available\" and stops after 45 seconds. The client alias tick on relabel apply has its own switch (Client alias on relabel). The daily Data quality sweep turns the queue's rows into Data quality items whether this is on or off (D4 A, Luke 30 Nov 2026: Data quality is the one inbox). Needs Unmapped delivery on. Off: no age column, no note, no digest section, no alias tick.",
+      "S5. Pacing > Relabels > Unmapped shows how many days each entity has had delivery with no plan line, and after 3 days a Copy supplier note button: a draft asking the supplier or trader to put the plan line id in the platform name. Nothing is sent from the app. The pacing digest (Tue and Fri 09:30 AEDT, 08:30 AEST) gets an Unmatched delivery section: entities, spend, how many are 3 days or older, and a link to the queue. It adds one 30-day read of the three pacing facts to the digest cron, fails soft to \"not available\" and stops after 45 seconds. The client alias tick on relabel apply has its own switch (Client alias on relabel). The daily Data quality sweep turns the queue's rows into Data quality items whether this is on or off (D4 A, Luke 30 Nov 2026: Data quality is the one inbox). Off: no age column, no note, no digest section, no alias tick.",
     area: "planning",
     defaultOn: false,
     clientVisible: true,
     toggleRole: "admin",
     source: "switch",
     owner: "Luke",
-    requires: ["unmapped_delivery"],
   },
   {
     key: "client_alias_on_relabel",
@@ -499,21 +486,7 @@ export const FEATURE_DEFINITIONS = [
     requires: ["unmatched_delivery_queue"],
   },
   {
-    key: "data_quality_queue",
-    requiresMarker: "0123_data_quality_items",
-    label: "Data quality queue",
-    description:
-      "S17. One queue of data problems, each with the plan, the line, the rule broken and a link to the fix, assigned to the plan owner: the client's finance owner, else whoever last published the plan, else unassigned. The daily relabel-drift cron (07:15 Melbourne) writes items for publish validation problems on published versions (no publisher, burst dates, overlaps, package with no quantity, reversed plan dates) and for relabel drift. The same run reads the Relabels > Unmapped queue (S5b; D4 A, whatever Unmatched delivery queue says) and writes one item per plan and line where the suggestion names them, else per campaign, owned by the plan owner, or by the ops list (Luke) when no plan is named; an item for one entity with a relabel suggestion opens Relabels > New filled in. If that warehouse read fails, its open items are left as they are. A problem the next run no longer finds is resolved by itself. Staff see the queue at /data-quality (admins only; clients never), filter it, and resolve or dismiss items with a reason. The pacing digest (Tue and Fri 09:30 AEDT) gets a Data quality section: open items by owner, overdue (open more than 3 days) first, with a link. Needs migration 0123 (data_quality_items): until it runs this switch reads off and can't be turned on. Off: nothing is written, no screen, no digest section. Stored items stay.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-  },
-  {
     key: "data_quality_owner_emails",
-    requires: ["data_quality_queue"],
     label: "Data quality: owner emails",
     description:
       "S17 Q1. On Monday mornings (the 07:15 Melbourne relabel-drift run) each plan owner with overdue Data quality items gets one email listing them, oldest first, with a link to each fix when APP_BASE_URL is set. Unassigned items are not emailed; they stay on the queue and the digest. One send per week (recorded in report_digest_sends). Off: no owner emails, the queue and digest as before.",
@@ -526,7 +499,6 @@ export const FEATURE_DEFINITIONS = [
   },
   {
     key: "data_quality_plan_list",
-    requires: ["data_quality_queue"],
     label: "Data quality: plan problems list",
     description:
       "The plan problems list (the old Data quality queue) at /data-quality/queue: publish problems, started but still Planned, relabel drift and unmatched delivery as items with Resolve and Dismiss, plus its home card (My data quality items), the pacing digest's Data quality section, owner emails and Ava's get_my_data_quality_items. Luke, 15 Dec (Q521): not wanted at the moment, so off by default and Data quality is Sources only. Off: /data-quality/queue opens Sources, and none of those show or send. The 07:15 sweep still records items, so the list is current when it is turned back on.",
@@ -544,18 +516,6 @@ export const FEATURE_DEFINITIONS = [
       "The pacing digest email (Tue and Fri 09:30 AEDT, 08:30 AEST; vercel.json 30 22 * * 1,4 UTC) gets a Data checks section (C-180). Two counts: rows in MART.VW_PACING_FACT_CM360_DRIFT, where PACING_FACT differs from CM360 (split into rows inside the 14-day refresh window, which the morning refresh rewrites, and rows outside it, which never fix themselves; up to 10 of those are listed), and channel and platform id keys with more than one active LINE_ITEM_LABEL_MAP row. Each check fails soft: until the CD1 migration creates the drift view, or if a query fails, or the switch read and checks are still running 45 seconds after they start (one deadline for all of them), the line says \"check not available\" and the digest still sends. Adds two or three Snowflake reads to the digest cron (the third lists the out-of-window drift rows, only when there are any). Off: no section, no reads.",
     area: "reporting",
     defaultOn: false,
-    clientVisible: false,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-  },
-  {
-    key: "relabel_map_one_active_guard",
-    label: "Relabels refuse a second active label map row",
-    description:
-      "Pacing > Relabels apply and revert (C-180). Every apply and revert already keeps one active LINE_ITEM_LABEL_MAP row per channel and platform id: apply deactivates the key's rows before it inserts, and revert restores the prior row as one new row only when nothing else is active for the key. Both then count the key's active rows in the same transaction. More than one means another change landed at the same moment. On: the apply or revert rolls back and says so (409, \"Reload and try again\"); nothing is written. Off: the count is logged (relabel_label_map_second_active_row) and the write commits, as before. Nothing needs to be true first.",
-    area: "planning",
-    defaultOn: true,
     clientVisible: false,
     toggleRole: "admin",
     source: "switch",

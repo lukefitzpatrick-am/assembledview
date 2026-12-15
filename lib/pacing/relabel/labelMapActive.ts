@@ -18,9 +18,8 @@ import { LINE_ITEM_LABEL_MAP } from "./shared/types"
  *   several rows with the same line id, and they would all come back), and it
  *   never restores over a later relabel's row.
  * - Both count active rows for the key after the write, inside the same
- *   transaction. More than one means another write landed at the same time.
- *   With `refuseSecondActive` (switch `relabel_map_one_active_guard`) the
- *   caller rolls back; without it the count is logged and the write commits.
+ *   transaction. More than one means another write landed at the same time:
+ *   they throw `LabelMapSecondActiveRowError` and the caller rolls back.
  */
 
 /** Runs SQL inside the caller's Snowflake session and transaction. */
@@ -103,11 +102,6 @@ export class LabelMapSecondActiveRowError extends Error {
   }
 }
 
-export type LabelMapWriteOpts = {
-  /** Switch `relabel_map_one_active_guard`: roll back instead of logging. */
-  refuseSecondActive: boolean
-}
-
 export type LabelMapRowValues = {
   channel: string
   platformEntityId: string
@@ -133,22 +127,9 @@ async function checkOneActive(
   sql: LabelMapSql,
   channel: string,
   platformEntityId: string,
-  opts: LabelMapWriteOpts,
 ): Promise<number> {
   const activeRows = await countActiveLabelMapRows(sql, channel, platformEntityId)
-  if (activeRows > 1) {
-    if (opts.refuseSecondActive) {
-      throw new LabelMapSecondActiveRowError(channel, platformEntityId, activeRows)
-    }
-    console.warn(
-      JSON.stringify({
-        event: "relabel_label_map_second_active_row",
-        channel,
-        platformEntityId,
-        activeRows,
-      }),
-    )
-  }
+  if (activeRows > 1) throw new LabelMapSecondActiveRowError(channel, platformEntityId, activeRows)
   return activeRows
 }
 
@@ -156,7 +137,6 @@ async function checkOneActive(
 export async function replaceActiveLabelMapRow(
   sql: LabelMapSql,
   row: LabelMapRowValues,
-  opts: LabelMapWriteOpts,
 ): Promise<{ activeRows: number }> {
   await sql.exec(LABEL_MAP_DEACTIVATE_KEY_SQL, [row.channel, row.platformEntityId])
   await sql.exec(LABEL_MAP_INSERT_ACTIVE_SQL, [
@@ -167,7 +147,7 @@ export async function replaceActiveLabelMapRow(
     row.mbaNumber,
     row.notes,
   ])
-  const activeRows = await checkOneActive(sql, row.channel, row.platformEntityId, opts)
+  const activeRows = await checkOneActive(sql, row.channel, row.platformEntityId)
   return { activeRows }
 }
 
@@ -190,7 +170,6 @@ export async function restorePriorLabelMapRow(
     deactivate: { channel: string; platformEntityId: string; lineItemId: string }
     prior: LabelMapRowValues | null
   },
-  opts: LabelMapWriteOpts,
 ): Promise<RestorePriorLabelMapResult> {
   const { deactivate, prior } = args
   await sql.exec(LABEL_MAP_DEACTIVATE_LINE_SQL, [
@@ -220,6 +199,6 @@ export async function restorePriorLabelMapRow(
     prior.mbaNumber,
     prior.notes,
   ])
-  const activeRows = await checkOneActive(sql, prior.channel, prior.platformEntityId, opts)
+  const activeRows = await checkOneActive(sql, prior.channel, prior.platformEntityId)
   return { restored: true, skipped: null, activeRows }
 }

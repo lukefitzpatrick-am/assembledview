@@ -9,7 +9,7 @@ import {
 import { RelabelApplyError, assertApplyAllowed, buildApplyLogPayload } from "./applyGuard"
 import { asIsoDate, factRouteForChannel, isCm360Channel, normalizeLineItemId } from "./shared/channels"
 import { LabelMapSecondActiveRowError, replaceActiveLabelMapRow } from "./labelMapActive"
-import { labelMapSqlForSession, readRelabelMapOneActiveGuard } from "./labelMapSession"
+import { labelMapSqlForSession } from "./labelMapSession"
 import { assertRelabelTablesAvailable, insertRelabelApply } from "./repo"
 import type { RelabelActiveMap, RelabelApplyResult, RelabelDeletedRow, RelabelPreview } from "./shared/types"
 import { LINE_ITEM_LABEL_MAP } from "./shared/types"
@@ -39,8 +39,6 @@ export type ApplyRelabelOpts = {
   actorEmail: string
   acknowledgeWarnings?: boolean
   now?: Date
-  /** Tests: skip the switch read (`relabel_map_one_active_guard`). */
-  refuseSecondActive?: boolean
 }
 
 export async function applyRelabel(
@@ -65,9 +63,6 @@ export async function applyRelabel(
     preview.mbaNumber ??
     parseMbaNumberFromLineItemId(lineItemId)?.toLowerCase() ??
     ""
-
-  const refuseSecondActive =
-    opts.refuseSecondActive ?? (await readRelabelMapOneActiveGuard())
 
   const snowflake = await withSnowflakeSession(async (session) => {
     await sessionExecuteVoid(session, "BEGIN")
@@ -110,7 +105,6 @@ export async function applyRelabel(
           mbaNumber,
           notes,
         },
-        { refuseSecondActive },
       )
 
       const dateBinds: unknown[] = []

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
-import { isFeatureOn } from "@/lib/features/server"
 import { invalidMbaNumberResponse, parseMbaNumber } from "@/lib/mediaplan/mbaNumber"
 import { unmatchedDeliveryForPlan } from "@/lib/pacing/admin/planUnmatchedDelivery"
 import { getUnmappedDelivery } from "@/lib/pacing/admin/unmappedDelivery"
@@ -39,10 +38,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const gate = await requireRole(request, ["admin"])
   if ("response" in gate) return gate.response
   if (gate.roles.includes("client")) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
-
-  if (!(await isFeatureOn("unmapped_delivery"))) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 })
-  }
 
   try {
     const { windowDays, rows } = await unmappedDeliveryCached()

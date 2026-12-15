@@ -36,7 +36,6 @@ import "server-only"
 import { sql } from "drizzle-orm"
 
 import { getDb, type Db } from "@/db"
-import { isFeatureOn } from "@/lib/features/server"
 import { publishPlanFromRows, type VersionLineRow } from "@/lib/mediaplan/publishValidation.server"
 import { validatePlanForPublish } from "@/lib/mediaplan/publishValidation"
 import { getUnmappedDelivery, type UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
@@ -199,12 +198,10 @@ const liveQuery: UnmappedPlacementQueryFn = (sqlText, binds, options) =>
 /**
  * S5b: the queue's rows, or null when the read fails or passes the deadline.
  * UX2 (D4 A, Luke 30 Nov 2026): Data quality is the one inbox, so the sweep
- * reads the queue whenever `data_quality_queue` is on; `unmatched_delivery_queue`
- * keeps only the Relabels age column, the supplier note and the digest section.
- * `unmapped_delivery` (on by default) still gates it: its fix links open that tab.
+ * always reads the queue; `unmatched_delivery_queue` keeps only the Relabels
+ * age column, the supplier note and the digest section.
  */
 async function readUnmatchedDelivery(query: UnmappedPlacementQueryFn, deadlineMs: number): Promise<UnmappedDeliveryRow[] | null> {
-  if (!(await isFeatureOn("unmapped_delivery"))) return null
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const deadline = new Promise<never>((_, reject) => {
@@ -229,8 +226,7 @@ export type SweepResult = {
 }
 
 /**
- * The daily sweep. Null when `data_quality_queue` is off (nothing read or
- * written). `relabelDrift` is the full drift report's findings, or null when
+ * The daily sweep. `relabelDrift` is the full drift report's findings, or null when
  * the drift check failed: then relabel items are left as they are. The
  * unmatched delivery queue is read (Snowflake) before the transaction opens.
  *
@@ -243,8 +239,7 @@ export async function runDataQualitySweep(
   db: Pick<Db, "transaction"> = getDb(),
   query: UnmappedPlacementQueryFn = liveQuery,
   unmatchedDeadlineMs: number = UNMATCHED_READ_DEADLINE_MS,
-): Promise<SweepResult | null> {
-  if (!(await isFeatureOn("data_quality_queue"))) return null
+): Promise<SweepResult> {
   const unmatched = await readUnmatchedDelivery(query, unmatchedDeadlineMs)
   return db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('data_quality_sweep'))`)

@@ -356,29 +356,7 @@ describe("RelabelsClient", () => {
     expect(save?.hasAttribute("disabled")).toBe(false)
   })
 
-  it("pre-fills New relabel from an Unmapped row action (CM360 table, switch off)", async () => {
-    setClientFeatureSnapshot({ unmapped_delivery: false })
-    act(() => {
-      root.render(<RelabelsClient initial={{ tab: "unmapped" }} />)
-    })
-    await settle()
-    const relabel = [...container.querySelectorAll("button")].find((el) => el.textContent === "Relabel")
-    expect(relabel).toBeTruthy()
-    act(() => {
-      relabel!.click()
-    })
-    await settle()
-    const entity = container.querySelector("#relabel-entity") as HTMLInputElement
-    const channel = container.querySelector("#relabel-channel") as HTMLSelectElement
-    const mba = container.querySelector("#relabel-mba") as HTMLInputElement
-    expect(entity?.value).toBe("BICAU002_Twitch_ROS")
-    expect(channel?.value).toBe("Ad Serving - CM360")
-    expect(mba?.value).toBe("BICAU")
-    expect(container.querySelector('[role="tab"][data-state="active"]')?.textContent).toBe("New relabel")
-  })
-
-  it("Unmapped shows every channel with what to do, and Relabel pre-fills the suggested line (switch on)", async () => {
-    setClientFeatureSnapshot({ unmapped_delivery: true })
+  it("Unmapped shows every channel with what to do, and Relabel pre-fills the suggested line", async () => {
     act(() => {
       root.render(<RelabelsClient initial={{ tab: "unmapped" }} />)
     })

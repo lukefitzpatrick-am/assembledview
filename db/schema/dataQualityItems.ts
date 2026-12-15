@@ -2,8 +2,7 @@
  * data_quality_items (migration 0123, S17). SQL is source of truth.
  * The Data quality queue: one open row per rule, plan and line
  * (`data_quality_items_open_key`). Read and written only through
- * lib/dataQuality/items.server.ts, behind the switch data_quality_queue,
- * which needs the marker 0123_data_quality_items. RLS on; no ava_readonly grant.
+ * lib/dataQuality/items.server.ts. RLS on; no ava_readonly grant.
  */
 import { sql } from "drizzle-orm"
 import { bigint, check, foreignKey, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core"

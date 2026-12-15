@@ -9,7 +9,7 @@ import { canRevertRelabel } from "./shared/relabelPageUrl"
 import { getRelabel, markRelabelReverted } from "./repo"
 import { revertPlanFromPayload } from "./revertPlan"
 import { LabelMapSecondActiveRowError, restorePriorLabelMapRow } from "./labelMapActive"
-import { labelMapSqlForSession, readRelabelMapOneActiveGuard } from "./labelMapSession"
+import { labelMapSqlForSession } from "./labelMapSession"
 
 export { revertPlanFromPayload }
 
@@ -55,7 +55,6 @@ export async function revertRelabel(
   relabelId: number,
   actorEmail: string,
   now: Date = new Date(),
-  opts: { refuseSecondActive?: boolean } = {},
 ): Promise<RevertRelabelResult> {
   const email = String(actorEmail ?? "").trim()
   if (!email) throw new RelabelRevertError("invalid", "actorEmail is required.")
@@ -78,8 +77,6 @@ export async function revertRelabel(
   const entityBinds = hasFallback
     ? [row.platformEntityId, row.platformEntityId]
     : [row.platformEntityId]
-
-  const refuseSecondActive = opts.refuseSecondActive ?? (await readRelabelMapOneActiveGuard())
 
   const map = await withSnowflakeSession(async (session) => {
     await sessionExecuteVoid(session, "BEGIN")
@@ -145,7 +142,6 @@ export async function revertRelabel(
               }
             : null,
         },
-        { refuseSecondActive },
       )
       if (mapResult.skipped === "another_active_row") {
         console.warn(

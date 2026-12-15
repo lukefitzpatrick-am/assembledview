@@ -3,7 +3,6 @@ import { z } from "zod"
 
 import { withAdminAudit } from "@/lib/audit/adminAudit"
 import { ignoreName, restoreIgnoredName } from "@/lib/dataQuality/ignoredNames.server"
-import { isFeatureOn } from "@/lib/features/server"
 import { requireRole } from "@/lib/requireRole"
 
 export const dynamic = "force-dynamic"
@@ -15,19 +14,17 @@ const Body = z.object({
   reason: z.string().trim().min(1).max(1000),
 })
 
-/** Admin and switch gate shared by both methods; the actor's email, or a response. */
+/** Admin gate shared by both methods; the actor's email, or a response. */
 async function gate(request: NextRequest): Promise<{ email: string } | { response: NextResponse }> {
   const admin = await requireRole(request, ["admin"])
   if ("response" in admin) return admin
-  if (!(await isFeatureOn("data_quality_queue"))) return { response: NextResponse.json({ error: "not_found" }, { status: 404 }) }
   const email = typeof admin.session?.user?.email === "string" ? admin.session.user.email.trim() : ""
   return email ? { email } : { response: NextResponse.json({ error: "unauthorised" }, { status: 401 }) }
 }
 
 /**
  * Q464 "Not ours, ignore": hides one platform name from Data quality > Sources
- * and the sweep, with a reason. Any admin (Q465). Switch off: 404. Before
- * migration 0166: 503.
+ * and the sweep, with a reason. Any admin (Q465). Before migration 0166: 503.
  */
 async function handlePOST(request: NextRequest) {
   const g = await gate(request)

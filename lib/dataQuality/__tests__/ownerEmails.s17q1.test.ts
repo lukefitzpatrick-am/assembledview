@@ -64,7 +64,7 @@ describe("S17 Q1 owner overdue emails", () => {
       },
       baseUrl: "",
     }
-    assert.deepEqual(await runOwnerOverdueEmails({ ...io, isOn: async (k) => k === "data_quality_queue" }), { skipped: "switch off" })
+    assert.deepEqual(await runOwnerOverdueEmails({ ...io, isOn: async (k) => k === "data_quality_plan_list" }), { skipped: "switch off" })
     assert.deepEqual(await runOwnerOverdueEmails({ ...io, isOn: async () => true, now: new Date("2026-11-30T20:15:00Z") }), { skipped: "not Monday" })
     assert.deepEqual(await runOwnerOverdueEmails({ ...io, isOn: async () => true }), { sent: 1, failed: 0 })
     assert.deepEqual(await runOwnerOverdueEmails({ ...io, isOn: async () => true }), { skipped: "already sent" })
