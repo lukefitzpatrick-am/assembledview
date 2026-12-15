@@ -97,7 +97,7 @@ export function LinkNameDialog({
   }
 
   async function link() {
-    if (!name || !preview) return
+    if (!name || !preview || preview.lineItemId.toLowerCase() !== lineId.trim().toLowerCase()) return
     setBusy(true)
     setError(null)
     try {
@@ -118,8 +118,10 @@ export function LinkNameDialog({
     }
   }
 
-  const blocked = (preview?.blocks.length ?? 0) > 0
-  const same = preview?.state === "no_change"
+  // A preview counts only for the line still picked.
+  const shown = preview && preview.lineItemId.toLowerCase() === lineId.trim().toLowerCase() ? preview : null
+  const blocked = (shown?.blocks.length ?? 0) > 0
+  const same = shown?.state === "no_change"
 
   return (
     <Dialog open={name != null} onOpenChange={(open) => (open ? null : onClose())}>
@@ -135,7 +137,7 @@ export function LinkNameDialog({
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault()
-            void (preview && !blocked && !same ? link() : check())
+            void (shown && !blocked && !same ? link() : check())
           }}
         >
           <ComboboxModalProvider>
@@ -149,7 +151,7 @@ export function LinkNameDialog({
                 placeholder={lines ? "Pick the client" : "Loading clients"}
                 searchPlaceholder="Search clients"
                 emptyText="No client has a published line for this media type."
-                disabled={!lines}
+                disabled={!lines || busy}
               />
             </div>
             <div className="space-y-1">
@@ -162,7 +164,7 @@ export function LinkNameDialog({
                 placeholder="Pick the plan"
                 searchPlaceholder="Search MBA or campaign"
                 emptyText="No published plan for this client."
-                disabled={!client}
+                disabled={!client || busy}
                 preserveOrder
               />
             </div>
@@ -176,40 +178,40 @@ export function LinkNameDialog({
                 placeholder="Pick the line"
                 searchPlaceholder="Search line id, platform or market"
                 emptyText="No line on this plan for this media type."
-                disabled={!mba}
+                disabled={!mba || busy}
                 preserveOrder
                 aria-describedby={error ? ids.error : undefined}
                 aria-invalid={error ? true : undefined}
               />
             </div>
           </ComboboxModalProvider>
-          {preview ? (
+          {shown ? (
             <div role="status" className="space-y-1 rounded-input bg-surface-muted px-3 py-2 text-sm">
               {same ? (
-                <p>Its delivery is already on {preview.lineItemId}.</p>
+                <p>Its delivery is already on {shown.lineItemId}.</p>
               ) : (
                 <p>
-                  {preview.daysMoving} day{preview.daysMoving === 1 ? "" : "s"} and {formatMoney(preview.spendMoving)} move to {preview.lineItemId}
-                  {preview.mbaNumber ? ` on ${preview.mbaNumber}` : ""}.
+                  {shown.daysMoving} day{shown.daysMoving === 1 ? "" : "s"} and {formatMoney(shown.spendMoving)} move to {shown.lineItemId}
+                  {shown.mbaNumber ? ` on ${shown.mbaNumber}` : ""}.
                 </p>
               )}
-              {preview.blocks.map((b) => <p key={b.code} className="text-tone-critical-fg">Can&apos;t link: {b.message}</p>)}
-              {preview.warnings.map((w) => <p key={w.code} className="text-tone-attention-fg">Check: {w.message}</p>)}
+              {shown.blocks.map((b) => <p key={b.code} className="text-tone-critical-fg">Can&apos;t link: {b.message}</p>)}
+              {shown.warnings.map((w) => <p key={w.code} className="text-tone-attention-fg">Check: {w.message}</p>)}
             </div>
           ) : null}
           {error ? <p id={ids.error} role="alert" className="text-sm text-tone-critical-fg">{error}</p> : null}
           <DialogFooter className="flex-wrap gap-2">
             {name ? (
               <Link
-                href={relabelsHref({ mba: name.suggestion.mba, line: lineId.trim() || null, channel: name.channel, entity: name.platformEntityId })}
+                href={relabelsHref({ mba: mba || name.suggestion.mba, line: lineId.trim() || null, channel: name.channel, entity: name.platformEntityId })}
                 className="mr-auto self-center text-sm underline underline-offset-2"
               >
                 More options (date range)
               </Link>
             ) : null}
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            {preview && !blocked && !same ? (
-              <Button type="submit" variant="action" disabled={busy}>{preview.warnings.length ? "Link anyway" : "Link"}</Button>
+            {shown && !blocked && !same ? (
+              <Button type="submit" variant="action" disabled={busy}>{shown.warnings.length ? "Link anyway" : "Link"}</Button>
             ) : (
               <Button type="submit" variant="action" disabled={busy}>Check</Button>
             )}

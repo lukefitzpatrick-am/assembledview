@@ -169,6 +169,16 @@ describe("SourcesClient", () => {
     expect(container.querySelector("section[aria-labelledby='dq-source-panel']")!.textContent).not.toContain("socia")
   })
 
+  it("Link to plan line: says so when the plan lines don't load", async () => {
+    await render()
+    await act(async () => rowOf("Meta")!.querySelector("button")!.click())
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })))
+    const linkButton = [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Link to plan line"))!
+    await act(async () => linkButton.click())
+    await act(async () => { await Promise.resolve() })
+    expect(document.body.querySelector("[role='dialog'] [role='alert']")?.textContent).toContain("The plan lines didn't load")
+  })
+
   it("Not ours, ignore: needs a reason, hides the name and lists it with Restore (Q464)", async () => {
     await render()
     await act(async () => rowOf("Meta")!.querySelector("button")!.click())

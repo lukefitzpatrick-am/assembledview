@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { googleCustomerId, nameWithLineId, renameSheet, renameSheetCsv, unsafeNewName, type RenameItem } from "../renameSheets"
+import { readAccountNames } from "../accountNames.server"
 import { planChannelsFor } from "../planLines.server"
 import { buildRenameSql, readRenameItems, renameItemsFromRows } from "../renameSheets.server"
 
@@ -95,4 +96,12 @@ test("plan lines offered for a warehouse channel follow the relabel card channel
   assert.deepEqual(planChannelsFor("Social - Meta"), ["social"])
   assert.deepEqual(planChannelsFor("Ad Serving - CM360"), ["digi_display", "digi_video", "digi_audio", "digi_bvod"])
   assert.deepEqual(planChannelsFor("Programmatic - Display"), ["prog_display", "prog_video", "prog_audio", "prog_bvod", "prog_ooh"])
+})
+
+test("account names: one platform's failed read keeps the other's names; blank names drop", async () => {
+  const names = await readAccountNames(async (sql) => {
+    if (sql.includes("FACEBOOK_ADS")) throw new Error("not granted")
+    return [{ SRC: "google_ads", ID: "1234567890", NAME: "Abc Search" }, { SRC: "google_ads", ID: "2", NAME: " " }]
+  })
+  assert.deepEqual(names, { google_ads: { "1234567890": "Abc Search" }, meta: {} })
 })

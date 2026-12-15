@@ -10,13 +10,13 @@ import type { UnmappedPlacementQueryFn } from "@/lib/pacing/admin/unmappedPlacem
 
 export type AccountNames = { google_ads: Record<string, string>; meta: Record<string, string> }
 
-export const ACCOUNT_NAMES_SQL = `
-  SELECT 'google_ads' AS SRC, CAST(ID AS VARCHAR) AS ID, MAX_BY(DESCRIPTIVE_NAME, UPDATED_AT) AS NAME
-  FROM ASSEMBLEDVIEW.GOOGLE_ADS.ACCOUNT_HISTORY GROUP BY ID
-  UNION ALL
-  SELECT 'meta', CAST(ID AS VARCHAR), MAX_BY(NAME, _FIVETRAN_SYNCED)
-  FROM ASSEMBLEDVIEW.FACEBOOK_ADS.ACCOUNT_HISTORY GROUP BY ID
-`
+// Two reads: a missing or ungranted table on one platform keeps the other's names.
+export const ACCOUNT_NAMES_SQL = [
+  `SELECT 'google_ads' AS SRC, CAST(ID AS VARCHAR) AS ID, MAX_BY(DESCRIPTIVE_NAME, UPDATED_AT) AS NAME
+  FROM ASSEMBLEDVIEW.GOOGLE_ADS.ACCOUNT_HISTORY GROUP BY ID`,
+  `SELECT 'meta' AS SRC, CAST(ID AS VARCHAR) AS ID, MAX_BY(NAME, _FIVETRAN_SYNCED) AS NAME
+  FROM ASSEMBLEDVIEW.FACEBOOK_ADS.ACCOUNT_HISTORY GROUP BY ID`,
+] as const
 
 export function accountNamesFromRows(rows: readonly Record<string, unknown>[]): AccountNames {
   const out: AccountNames = { google_ads: {}, meta: {} }
@@ -29,12 +29,9 @@ export function accountNamesFromRows(rows: readonly Record<string, unknown>[]): 
   return out
 }
 
-/** A failed read only loses the names: the page falls back to the ids. */
+/** A failed read only loses that platform's names: the page falls back to the ids. */
 export async function readAccountNames(query: UnmappedPlacementQueryFn): Promise<AccountNames> {
-  try {
-    return accountNamesFromRows(await query(ACCOUNT_NAMES_SQL, [], { label: "dq-account-names" }))
-  } catch (err) {
-    console.error("[dataQuality] account names read failed", err)
-    return { google_ads: {}, meta: {} }
-  }
+  const reads = await Promise.allSettled(ACCOUNT_NAMES_SQL.map((sql) => query(sql, [], { label: "dq-account-names" })))
+  for (const r of reads) if (r.status === "rejected") console.error("[dataQuality] account names read failed", r.reason)
+  return accountNamesFromRows(reads.flatMap((r) => (r.status === "fulfilled" ? r.value : [])))
 }
