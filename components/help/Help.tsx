@@ -11,7 +11,7 @@ import { useIsAdmin } from "@/contexts/AuthContext"
 import { clientFeatureOn } from "@/lib/features/client"
 import { HELP_TIPS, helpTopicFor, type HelpTipId } from "@/lib/help/topics"
 import { formatDateShort } from "@/lib/format/date"
-import { hasUnseen, recentNotes, WHATS_NEW } from "@/lib/help/whatsNew"
+import { hasUnseen, recentNotes, WHATS_NEW, type WhatsNewNote } from "@/lib/help/whatsNew"
 
 const SEEN_KEY = "av.help.whatsNewSeen"
 
@@ -53,7 +53,22 @@ export function HelpPanel() {
   const pending = useRef<string | null>(null)
   // UX2: What's new, staff only (an admin viewing as a client sees none).
   const isStaff = useIsAdmin()
-  const notes = isStaff ? recentNotes(WHATS_NEW, todayIso()) : []
+  // Q605: fixes and features that went live join What's new; the next update's count links to the page.
+  const [live, setLive] = useState<{ notes: WhatsNewNote[]; nextUpdate: number }>({ notes: [], nextUpdate: 0 })
+  useEffect(() => {
+    if (!isStaff) return
+    let cancelled = false
+    fetch("/api/admin/work-status?view=help", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body: { notes?: WhatsNewNote[]; nextUpdate?: number } | null) => {
+        if (!cancelled && body) setLive({ notes: body.notes ?? [], nextUpdate: body.nextUpdate ?? 0 })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [isStaff])
+  const notes = isStaff ? recentNotes([...WHATS_NEW, ...live.notes], todayIso()) : []
   const [unseen, setUnseen] = useState(false)
   const newestNote = notes[0]?.date ?? null
   useEffect(() => {
@@ -123,6 +138,14 @@ export function HelpPanel() {
               ))}
             </ul>
           </section>
+        ) : null}
+        {isStaff && live.nextUpdate > 0 ? (
+          <p className="mt-3 text-sm">
+            Coming soon: {live.nextUpdate === 1 ? "1 fix or feature is" : `${live.nextUpdate} fixes and features are`} in the next update.{" "}
+            <Link href="/admin/fixes-and-features" className="font-medium underline underline-offset-2" onClick={() => setOpen(false)}>
+              See Fixes and features
+            </Link>
+          </p>
         ) : null}
         {topic.steps?.length ? (
           <section className="mt-6" aria-labelledby="help-steps">
