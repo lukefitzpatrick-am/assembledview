@@ -32,7 +32,7 @@ export const RELEASE_NOTICE: ReleaseNotice = {
     items: [
       { text: "AV and Teams now work as one. Create campaign makes the campaign, its Teams channel and the 13 standard folders, and files the brief into 01. Brief.", href: "/mediaplans" },
       { text: "Link a client or campaign to its Team, channel or folder from one picker. Review and fix adds missing folders and tidies the names you tick. A new client's Onboarding tab has a Teams card that files the contract.", href: "/client" },
-      { text: "Publishing files the plan into 06 and the MBA into 07. Client approvals uploaded in the Review step go into 07." },
+      { text: "Publishing puts the latest plan at the top of the campaign's Teams files and moves the older one into 06. The MBA goes into 07, and client approvals uploaded in the Review step too." },
       { text: "A new home page with your tasks, meetings, campaigns and pacing in one place. Classic home is one tab away.", href: "/dashboard" },
       { text: "Campaigns opens on Mine, with Open and Download on every row. Follow a campaign with its star to put it first.", href: "/mediaplans" },
       { text: "Pacing opens on Today: what needs you, grouped by channel, with an On target count.", href: "/pacing" },
