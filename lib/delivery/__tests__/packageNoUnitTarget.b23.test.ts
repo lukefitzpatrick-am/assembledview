@@ -146,14 +146,9 @@ describe("extractKpiReviewPlanLine (KPI plan deliverables)", () => {
 })
 
 describe("delivery flags", () => {
-  it("the switch is retired: the server read (failed or not) and the browser are on", async () => {
-    assert.equal((await readDeliveryFlags(async () => false)).packageNoUnitTarget, true)
-    assert.deepEqual(
-      await readDeliveryFlags(async () => {
-        throw new Error("db down")
-      }),
-      { ...DELIVERY_FLAGS_DEFAULT },
-    )
+  it("the switch is retired: the server read and the browser are on", async () => {
+    assert.deepEqual(await readDeliveryFlags(), { ...DELIVERY_FLAGS_DEFAULT })
+    assert.equal(DELIVERY_FLAGS_DEFAULT.packageNoUnitTarget, true)
     assert.equal(deliveryFlagsFromClient().packageNoUnitTarget, true)
   })
 })

@@ -11,7 +11,6 @@ import {
   withoutFactSkippedLines,
   withoutNotTrackedLines,
 } from "@/lib/delivery/trackingType"
-import { FEATURE_DEFINITIONS } from "@/lib/features/registry"
 import { mapPgLineItemToSnapshot, type PgLineRowMapped } from "@/lib/snowflake/pgLineItemSnapshotMap"
 import { assumeSpendForSnapshotLine, isAssumedSpendLine, type AssumeSpendLine } from "@/lib/spend/assumeSpendRule"
 import { assumedExpectedLineFromItem } from "@/lib/spend/assumedExpectedLines"
@@ -58,12 +57,6 @@ describe("pacingTrackingOverride", () => {
     assert.equal(withoutNotTrackedLines(map, true).socialMedia.length, 3)
   })
 
-  it("registers the switch off", () => {
-    const def = FEATURE_DEFINITIONS.find((d) => d.key === "pacing_reads_tracking_type")
-    assert.ok(def)
-    assert.equal(def.defaultOn, false)
-    assert.equal(FEATURE_DEFINITIONS.find((d) => d.key === "pacing_paced_lines_basis")?.defaultOn, false)
-  })
 })
 
 describe("the assume spend rule with an override", () => {

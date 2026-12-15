@@ -68,19 +68,6 @@ async function getCreative(slug: string, mba: string) {
   )
 }
 
-test("GET creative — flag off is 404 for an admin", { skip }, async () => {
-  disableFlag()
-  getSessionMock.mock.resetCalls()
-  getSessionMock.mock.mockImplementation(async () => ({ user: adminUser() }))
-  loadMock.mock.resetCalls()
-
-  const res = await getCreative("golf-australia", "GOLF025")
-  assert.equal(res.status, 404)
-  const body = await res.json()
-  assert.equal(body.error, "not found")
-  assert.equal(loadMock.mock.calls.length, 0)
-})
-
 test("GET creative — a client of another client gets 404", { skip }, async () => {
   enableFlag()
   getSessionMock.mock.resetCalls()

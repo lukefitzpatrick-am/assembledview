@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation"
 
 import { WallScreen } from "@/components/screen/WallScreen"
-import { isFeatureOn } from "@/lib/features/server"
 import { latestSnapshot, resolveScreenLink } from "@/lib/screen/store.server"
 
 export const dynamic = "force-dynamic"
@@ -19,7 +18,6 @@ export const metadata = {
  */
 export default async function WallScreenPage({ params }: { params: Promise<{ link: string }> }) {
   const { link } = await params
-  if (!(await isFeatureOn("wall_screen"))) notFound()
   if (!(await resolveScreenLink(link))) notFound()
   const snapshot = await latestSnapshot().catch((err: unknown) => {
     console.error("[screen] snapshot read failed", err)

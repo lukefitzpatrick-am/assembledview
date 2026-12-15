@@ -1,17 +1,15 @@
 import { NextResponse } from "next/server"
 
 import { normaliseEmail } from "@/lib/email/address"
-import { isFeatureOn } from "@/lib/features/server"
 import { isStaffEmail } from "@/lib/m365/links/write"
 import { requireAdmin } from "@/lib/requireRole"
 
 /**
- * NB1 routes: admins only, switch new_business. Each route calls requireAdmin itself (the route
+ * NB1 routes: admins only. Each route calls requireAdmin itself (the route
  * guard test reads it there) and passes the result in. Returns the actor's email or a response.
  */
 export async function newBusinessGate(gate: Awaited<ReturnType<typeof requireAdmin>>): Promise<{ actor: string } | { response: NextResponse }> {
   if ("response" in gate) return { response: gate.response }
-  if (!(await isFeatureOn("new_business"))) return { response: NextResponse.json({ error: "Not found" }, { status: 404 }) }
   const actor = normaliseEmail(gate.session?.user?.email)
   if (!actor) return { response: NextResponse.json({ error: "Your login has no email." }, { status: 400 }) }
   return { actor }

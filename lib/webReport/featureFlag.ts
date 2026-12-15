@@ -1,21 +1,14 @@
 /**
- * The web_search switch (lib/features/registry.ts; env FEATURE_WEB_SEARCH
- * on/1/true until a switch row exists) is the global switch for the Web & search tab.
- * Off is 404 for clients (page and API). Admins never get a 404 because of the
- * switch: the page shows a notice (lib/webReport/admin/pageMode.ts) and the API
- * answers as it does with the switch on (Luke, 29 Oct 2026).
- *
- * There is no per-client allowlist (FEATURE_WEB_SEARCH_CLIENTS is not read
- * since 2026-10-20). With the switch on, a client sees the tab only once their
- * report has been saved and published (lib/webReport/visibility.ts).
+ * The Web & search tab is always on (the web_search switch is retired). A
+ * client sees the tab only once their report has been saved and published
+ * (lib/webReport/visibility.ts).
  */
 
 import "server-only"
 
-import { isFeatureOn } from "@/lib/features/server"
-
-export async function isWebSearchFlagOn(env: Record<string, string | undefined> = process.env): Promise<boolean> {
-  return isFeatureOn("web_search", env)
+/** The web_search switch is retired: always on (C-721 tidies the callers). */
+export async function isWebSearchFlagOn(_env: Record<string, string | undefined> = process.env): Promise<boolean> {
+  return true
 }
 
 /**

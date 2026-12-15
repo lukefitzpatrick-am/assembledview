@@ -9,7 +9,6 @@ import { RozSites } from "@/components/siteWatch/RozSites"
 import { EmptyState } from "@/components/ui/states"
 import { auth0 } from "@/lib/auth0"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
-import { isFeatureOn } from "@/lib/features/server"
 import { formatDateShort } from "@/lib/format/date"
 import { pageMetadata } from "@/lib/nav/routeManifest"
 import { getUserRoles } from "@/lib/rbac"
@@ -84,15 +83,6 @@ export default async function SiteWatchPage({ searchParams }: { searchParams: Pr
   const session = await auth0.getSession()
   if (!session?.user) redirect("/auth/login?returnTo=/site-watch")
   if (!getUserRoles(session.user).includes("admin")) redirect("/unauthorized")
-
-  if (!(await isFeatureOn("site_watch"))) {
-    return (
-      <PageShell>
-        <PageHeader title="Roz" accent="keeps an eye on client websites" />
-        <EmptyState title="Roz is switched off" message="Nothing is being scanned. Ask the AssembledView team to turn on Roz (Site Watch)." />
-      </PageShell>
-    )
-  }
 
   const params = await searchParams
   const tab: Tab = params.tab === "seen" || params.tab === "sites" ? params.tab : "review"

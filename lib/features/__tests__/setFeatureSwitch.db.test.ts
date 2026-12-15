@@ -125,15 +125,15 @@ describe("setFeatureSwitch", { skip }, () => {
   test("Save current values: inserts only missing page switches at the value they have, from = to; a row already there is left alone", async () => {
     await sql`DELETE FROM feature_switches`
     await sql`DELETE FROM feature_switch_events`
-    await sql`INSERT INTO feature_switches (key, enabled) VALUES ('web_search', true)`
-    const out = await server.saveCurrentFeatureValues({ actor: ACTOR, env: { FINANCE_MONTH_END: "on", VIEW_AS_ENABLED: "on" } })
+    await sql`INSERT INTO feature_switches (key, enabled) VALUES ('publish_validation', true)`
+    const out = await server.saveCurrentFeatureValues({ actor: ACTOR, env: { FINANCE_MONTH_END: "on", CSP_ENFORCE: "on" } })
     assert.equal(out.ok, true)
     const saved = new Map(out.saved.map((u) => [u.key, u]))
     assert.deepEqual(saved.get("finance_month_end"), { key: "finance_month_end", enabled: true, source: "env" })
-    assert.equal(saved.has("web_search"), false, "had a row")
-    assert.equal(saved.has("view_as"), false, "set in Vercel")
+    assert.equal(saved.has("publish_validation"), false, "had a row")
+    assert.equal(saved.has("csp_enforce"), false, "set in Vercel")
     const rows = new Map((await sql`SELECT key, enabled FROM feature_switches`).map((r) => [r.key as string, r.enabled as boolean]))
-    assert.equal(rows.get("web_search"), true)
+    assert.equal(rows.get("publish_validation"), true)
     assert.equal(rows.get("finance_month_end"), true)
     assert.equal(rows.size, out.saved.length + 1)
     const ev = await sql`SELECT from_enabled, to_enabled, note FROM feature_switch_events WHERE key = 'finance_month_end'`
@@ -144,20 +144,20 @@ describe("setFeatureSwitch", { skip }, () => {
   test("on since: the latest event that turned it on, not a later save at the same value; a row with no such event uses its updated time", async () => {
     await sql`DELETE FROM feature_switches`
     await sql`DELETE FROM feature_switch_events`
-    await sql`INSERT INTO feature_switches (key, enabled, updated_at) VALUES ('web_search', true, '2026-11-02T00:00:00Z'), ('creative_performance', true, '2026-11-03T00:00:00Z'), ('auto_reports', false, '2026-11-03T00:00:00Z')`
+    await sql`INSERT INTO feature_switches (key, enabled, updated_at) VALUES ('publish_validation', true, '2026-11-02T00:00:00Z'), ('billing_credits', true, '2026-11-03T00:00:00Z'), ('channel_client_fees', false, '2026-11-03T00:00:00Z')`
     await sql`INSERT INTO feature_switch_events (created_at, key, from_enabled, to_enabled) VALUES
-      ('2026-10-20T00:00:00Z', 'web_search', false, true),
-      ('2026-10-25T00:00:00Z', 'web_search', true, false),
-      ('2026-10-30T00:00:00Z', 'web_search', null, true),
-      ('2026-11-02T00:00:00Z', 'web_search', true, true),
-      ('2026-11-03T00:00:00Z', 'creative_performance', true, true),
-      ('2026-10-01T00:00:00Z', 'auto_reports', false, true)`
+      ('2026-10-20T00:00:00Z', 'publish_validation', false, true),
+      ('2026-10-25T00:00:00Z', 'publish_validation', true, false),
+      ('2026-10-30T00:00:00Z', 'publish_validation', null, true),
+      ('2026-11-02T00:00:00Z', 'publish_validation', true, true),
+      ('2026-11-03T00:00:00Z', 'billing_credits', true, true),
+      ('2026-10-01T00:00:00Z', 'channel_client_fees', false, true)`
     server.invalidateFeatureSwitches()
     const { states } = await server.readFeatureStates({})
     const on = (key: string) => states.find((s) => s.key === key)!.onSince
-    assert.equal(Date.parse(on("web_search")!), Date.parse("2026-10-30T00:00:00Z"))
-    assert.equal(Date.parse(on("creative_performance")!), Date.parse("2026-11-03T00:00:00Z"), "Save current values: the row's time")
-    assert.equal(on("auto_reports"), null, "off now")
+    assert.equal(Date.parse(on("publish_validation")!), Date.parse("2026-10-30T00:00:00Z"))
+    assert.equal(Date.parse(on("billing_credits")!), Date.parse("2026-11-03T00:00:00Z"), "Save current values: the row's time")
+    assert.equal(on("channel_client_fees"), null, "off now")
     assert.equal(on("finance_month_end"), null, "no row")
   })
 })

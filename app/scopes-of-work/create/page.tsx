@@ -37,7 +37,6 @@ import { scopeMonthYearOptions } from "@/lib/scopes/scopeListHelpers"
 import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 import { scopeTypeLabel, BILL_SHAPES, type TemplateTextKey } from "@/lib/scopes/scopeTemplates"
 import type { ScopeDraft } from "@/lib/scopes/scopeDraft"
-import { clientFeatureOn } from "@/lib/features/client"
 import { ScopeAvaBriefStep, ScopeAvaSectionTools } from "@/app/scopes-of-work/_components/ScopeAvaDraft"
 
 // Q201: create in steps. Step 2 is the brief and AVA draft (Q219/Q220).
@@ -68,7 +67,6 @@ export default function CreateScopePage() {
   const [scopeId, setScopeId] = useState<string>("")
   const [scopeIdError, setScopeIdError] = useState(false)
   const [step, setStep] = useState(0)
-  const avaOn = clientFeatureOn("scope_ava_drafting")
   // Sections AVA filled, and which of those a person has checked (Q219: save waits for every one).
   const [avaDrafted, setAvaDrafted] = useState<Set<TemplateTextKey>>(new Set())
   const [avaReviewed, setAvaReviewed] = useState<Set<TemplateTextKey>>(new Set())
@@ -608,7 +606,7 @@ export default function CreateScopePage() {
               </CardHeader>
               <CardContent>
                 <ScopeAvaBriefStep
-                  enabled={avaOn}
+                  enabled
                   clientName={form.watch("client_name")}
                   scopeType={form.watch("scope_type")}
                   onFill={fillFromAva}
@@ -637,7 +635,7 @@ export default function CreateScopePage() {
                       sectionKey={key}
                       drafted={avaDrafted.has(key)}
                       reviewed={avaReviewed.has(key)}
-                      enabled={avaOn}
+                      enabled
                       clientName={form.watch("client_name")}
                       scopeType={form.watch("scope_type")}
                       current={String(form.watch(key) ?? "")}

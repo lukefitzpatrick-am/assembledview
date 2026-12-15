@@ -40,73 +40,6 @@ function Probe(props: {
   return <span data-nonce={props.nonce} data-enabled={String(result.enabled)} />
 }
 
-describe("usePlanDraftSession disabled path (NEXT_PUBLIC_PLAN_DRAFTS off)", () => {
-  let container: HTMLDivElement
-  let root: Root
-  let latest: HookResult | null
-  let renderPasses: number
-
-  beforeEach(() => {
-    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
-      true
-    vi.stubEnv("NEXT_PUBLIC_PLAN_DRAFTS", "off")
-    container = document.createElement("div")
-    document.body.appendChild(container)
-    root = createRoot(container)
-    latest = null
-    renderPasses = 0
-  })
-
-  afterEach(() => {
-    act(() => {
-      root.unmount()
-    })
-    container.remove()
-    vi.unstubAllEnvs()
-  })
-
-  function mount(nonce: number) {
-    act(() => {
-      root.render(
-        <Probe
-          nonce={nonce}
-          onResult={(result) => {
-            latest = result
-            renderPasses += 1
-          }}
-        />
-      )
-    })
-  }
-
-  it("keeps modeResolved stable and pill from describePlanSavePill without runaway renders when drafts are off", () => {
-    mount(0)
-    expect(latest?.enabled).toBe(false)
-    // Pill always comes from describePlanSavePill (mode primary); autosave chrome stays off.
-    expect(latest?.pill?.primary).toMatch(
-      /Draft of v2|Working draft|Publishing will create|Publish will create|Save will create/i
-    )
-
-    const modeAfterMount = latest?.modeResolved
-    const pillAfterMount = latest?.pill
-    expect(modeAfterMount).toBeTruthy()
-
-    // Force many parent re-renders with identical hook inputs. Before the fix,
-    // modeResolved was a fresh object every render → pill effect re-fired every
-    // time and could cascade into max-update-depth.
-    for (let i = 1; i <= 25; i++) {
-      mount(i)
-    }
-
-    expect(latest?.enabled).toBe(false)
-    // One result callback per committed render — not an exploding cascade.
-    expect(renderPasses).toBeLessThanOrEqual(30)
-    // Identity of modeResolved must be stable when inputs are unchanged.
-    expect(latest?.modeResolved).toBe(modeAfterMount)
-    expect(latest?.pill?.primary).toBe(pillAfterMount?.primary)
-  })
-})
-
 const GLENDA_DRAFT: PlanDraftStateV1 = {
   v: 1,
   mbaNumber: "glenda006",
@@ -316,7 +249,7 @@ describe("usePlanDraftSession auto-load + stale guard", () => {
   })
 
   it("Keep the saved plan calls no delete and makes no PUT until an edit", async () => {
-    vi.stubEnv("NEXT_PUBLIC_PLAN_DRAFTS", "on")
+    vi.stubEnv("NEXT_PUBLIC_PLAN_DRAFTS", "on") // no longer read: the switch is retired
     const writeSpy = vi.spyOn(localStore, "writeLocalDraft").mockResolvedValue({
       key: "m1::luke",
       updatedAt: "2026-08-14T00:00:00.000Z",
@@ -690,7 +623,7 @@ describe("usePlanDraftSession autosave latch (NEXT_PUBLIC_PLAN_DRAFTS on)", () =
     vi.useFakeTimers({
       toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
     })
-    vi.stubEnv("NEXT_PUBLIC_PLAN_DRAFTS", "on")
+    vi.stubEnv("NEXT_PUBLIC_PLAN_DRAFTS", "on") // no longer read: the switch is retired
     container = document.createElement("div")
     document.body.appendChild(container)
     root = createRoot(container)

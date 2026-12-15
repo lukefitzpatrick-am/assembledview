@@ -27,19 +27,7 @@ describe("in-app help", () => {
     act(() => root!.render(node))
   }
 
-  it("off: no Help button and no tips", () => {
-    setClientFeatureSnapshot({ in_app_help: false })
-    render(
-      <>
-        <HelpPanel />
-        <HelpTip id="planUnallocated" label="Unallocated" />
-      </>,
-    )
-    expect(host!.querySelector("button")).toBeNull()
-  })
-
-  it("on: Help opens the page's walkthrough, and a tip has a name", () => {
-    setClientFeatureSnapshot({ in_app_help: true })
+  it("Help opens the page's walkthrough, and a tip has a name", () => {
     render(
       <>
         <HelpPanel />

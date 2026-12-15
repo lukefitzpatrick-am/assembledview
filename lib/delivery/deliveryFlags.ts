@@ -1,20 +1,12 @@
 /**
- * Delivery-reader switches, read once per request and passed down as plain
- * booleans, so pure readers stay synchronous and testable.
- *
- * - packageNoUnitTarget, fixedCostReportNet, fixedCostFromDate, oneNetMedia:
- *   their switches are retired (always on). The fields stay so pure readers
- *   keep their signatures (shortcut: true everywhere, remove the fields in a
- *   later tidy).
- * - pacingReadsTrackingType: `pacing_reads_tracking_type` (S7 part 2, C-390):
- *   a line's own tracking type decides what pacing reads for it.
- * - pacedLinesBasis: `pacing_paced_lines_basis` (S8): campaign pacing counts
- *   budget and expected over the lines it reads, the same scope as delivered.
- *
- * The registry's `requires` is resolved by `isFeatureOn` and the browser
- * snapshot, so each flag is one switch read.
+ * Delivery-reader flags, passed down as plain booleans so pure readers stay
+ * synchronous and testable. Every switch behind them is retired (always on):
+ * packageNoUnitTarget, fixedCostReportNet, fixedCostFromDate, oneNetMedia,
+ * pacingReadsTrackingType (S7 part 2, C-390: a line's own tracking type
+ * decides what pacing reads for it) and pacedLinesBasis (S8: campaign pacing
+ * counts budget and expected over the lines it reads).
+ * shortcut: the fields stay so readers keep their signatures; C-720 removes them.
  */
-import { clientFeatureOn } from "@/lib/features/client"
 
 export type DeliveryFlags = {
   packageNoUnitTarget: boolean
@@ -25,24 +17,16 @@ export type DeliveryFlags = {
   pacedLinesBasis: boolean
 }
 
-/** What a failed switch read gives: the retired switches stay on, the rest are off. */
 export const DELIVERY_FLAGS_DEFAULT: DeliveryFlags = Object.freeze({
   packageNoUnitTarget: true,
   fixedCostReportNet: true,
   fixedCostFromDate: true,
   oneNetMedia: true,
-  pacingReadsTrackingType: false,
-  pacedLinesBasis: false,
+  pacingReadsTrackingType: true,
+  pacedLinesBasis: true,
 })
 
-/** Browser read (the root layout's switch snapshot). On the server it is the default (off). */
+/** Browser read: the same fixed flags. */
 export function deliveryFlagsFromClient(): DeliveryFlags {
-  return {
-    packageNoUnitTarget: true,
-    fixedCostReportNet: true,
-    fixedCostFromDate: true,
-    oneNetMedia: true,
-    pacingReadsTrackingType: clientFeatureOn("pacing_reads_tracking_type"),
-    pacedLinesBasis: clientFeatureOn("pacing_paced_lines_basis"),
-  }
+  return { ...DELIVERY_FLAGS_DEFAULT }
 }

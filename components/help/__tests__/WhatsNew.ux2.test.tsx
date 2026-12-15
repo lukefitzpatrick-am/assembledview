@@ -19,7 +19,6 @@ describe("UX2 What's new in Help", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(new Date("2026-12-10T00:00:00Z"))
-    setClientFeatureSnapshot({ in_app_help: true })
     localStorage.clear()
   })
   afterEach(() => {

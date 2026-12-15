@@ -67,25 +67,20 @@ function cookieValue(res: Response, name: string): string | null {
   return null
 }
 
-test("start: 401 signed out, 403 for a client, 403 cross-origin, 404 when switched off", { skip }, async () => {
+test("start: 401 signed out, 403 for a client, 403 cross-origin", { skip }, async () => {
   const { POST } = await import("@/app/api/admin/view-as/route")
-  process.env.VIEW_AS_ENABLED = "on"
   rawSession = null
   assert.equal((await POST(post("/api/admin/view-as", { slug: "legal_super" }))).status, 401)
   rawSession = { user: CLIENT }
   assert.equal((await POST(post("/api/admin/view-as", { slug: "legal_super" }))).status, 403)
   rawSession = { user: ADMIN }
   assert.equal((await POST(post("/api/admin/view-as", { slug: "legal_super" }, undefined, "https://evil.example"))).status, 403)
-  process.env.VIEW_AS_ENABLED = "off"
-  assert.equal((await POST(post("/api/admin/view-as", { slug: "legal_super" }))).status, 404)
-  process.env.VIEW_AS_ENABLED = "on"
   assert.equal((await POST(post("/api/admin/view-as", { slug: "nope" }))).status, 404)
   assert.equal((await POST(post("/api/admin/view-as", { slug: "../x" }))).status, 400)
 })
 
 test("start: refuses with 503 and sets no cookie when the audit row cannot be written", { skip }, async () => {
   const { POST } = await import("@/app/api/admin/view-as/route")
-  process.env.VIEW_AS_ENABLED = "on"
   rawSession = { user: ADMIN }
   auditFails = true
   try {
@@ -99,7 +94,6 @@ test("start: refuses with 503 and sets no cookie when the audit row cannot be wr
 
 test("start: audits, signs a cookie bound to the admin, and redirects to the dashboard", { skip }, async () => {
   const { POST } = await import("@/app/api/admin/view-as/route")
-  process.env.VIEW_AS_ENABLED = "on"
   rawSession = { user: ADMIN }
   audits.length = 0
   const res = await POST(post("/api/admin/view-as", { slug: "Legal_Super", minutes: 120 }, undefined, "http://localhost:3000"))

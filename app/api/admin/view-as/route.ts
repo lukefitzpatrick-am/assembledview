@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
   }
   if (!isViewAsEnabled()) {
     return NextResponse.json(
-      { error: "view_as_disabled", message: "View as client is switched off (VIEW_AS_ENABLED, plus APP_SIGNING_SECRET or VIEW_AS_SECRET)." },
+      { error: "view_as_disabled", message: "View as client needs APP_SIGNING_SECRET or VIEW_AS_SECRET (32+ characters)." },
       { status: 404 },
     )
   }

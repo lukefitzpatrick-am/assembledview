@@ -51,10 +51,9 @@ test("order: the feature's own secret, then APP_SIGNING_SECRET, then none", asyn
   assert.equal(hasSigningKey("billing-revision-preview", {}), false)
 })
 
-test("View as client runs on APP_SIGNING_SECRET alone; VIEW_AS_ENABLED still decides", async () => {
-  assert.equal(isViewAsEnabled({ VIEW_AS_ENABLED: "on", APP_SIGNING_SECRET: MASTER }), true)
-  assert.equal(isViewAsEnabled({ VIEW_AS_ENABLED: "off", APP_SIGNING_SECRET: MASTER }), false)
-  assert.equal(isViewAsEnabled({ VIEW_AS_ENABLED: "on" }), false)
+test("View as client runs on APP_SIGNING_SECRET alone", async () => {
+  assert.equal(isViewAsEnabled({ APP_SIGNING_SECRET: MASTER }), true)
+  assert.equal(isViewAsEnabled({}), false)
   assert.equal(await getViewAsSecret({ APP_SIGNING_SECRET: MASTER }), await signingKeyFor("view-as", { APP_SIGNING_SECRET: MASTER }))
 })
 

@@ -313,8 +313,6 @@ Existing `/api/admin/*` handlers in this recount: **40** methods across **34** f
 | POST | `/api/cron/partner-ingest` | internal-cron | CRON_SECRET | `app/api/cron/partner-ingest/route.ts` |
 | GET | `/api/cron/relabel-drift` | internal-cron | CRON_SECRET | `app/api/cron/relabel-drift/route.ts` |
 | POST | `/api/cron/relabel-drift` | internal-cron | CRON_SECRET | `app/api/cron/relabel-drift/route.ts` |
-| GET | `/api/cron/reports-enqueue` | internal-cron | CRON_SECRET | `app/api/cron/reports-enqueue/route.ts` |
-| GET | `/api/cron/reports-worker` | internal-cron | CRON_SECRET | `app/api/cron/reports-worker/route.ts` |
 | GET | `/api/cron/screen-snapshot` | internal-cron | CRON_SECRET | `app/api/cron/screen-snapshot/route.ts` |
 | GET | `/api/cron/m365-previous-campaigns` | internal-cron | CRON_SECRET | `app/api/cron/m365-previous-campaigns/route.ts` |
 | GET | `/api/cron/site-watch-enqueue` | internal-cron | CRON_SECRET | `app/api/cron/site-watch-enqueue/route.ts` |

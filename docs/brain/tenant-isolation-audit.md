@@ -300,8 +300,6 @@ All finance handlers below are **admin-only** (`requireFinanceAdmin`, `requireRo
 | `cron/ops-health` | GET | public | `assertCronSecret` |
 | `cron/pacing-digest` | GET | public | `assertCronSecret` |
 | `cron/relabel-drift` | GET, POST | public | `assertCronSecret` |
-| `cron/reports-enqueue` | GET | public | `assertCronSecret` |
-| `cron/reports-worker` | GET | public | `assertCronSecret` |
 | `cron/on-demand-decks` | GET | public | `assertCronSecret` |
 | `cron/snapshot-checksum` | GET | public | `assertCronSecret` |
 | `cron/xano-line-item-sync` | GET | public | `assertCronSecret` |

@@ -154,8 +154,7 @@ describe("middleware and the report path", () => {
       }),
     )
 
-  it("security_headers on: lets a report through with no session or in a client view (browsers send reports without one)", async () => {
-    vi.stubEnv("SECURITY_HEADERS", "on")
+  it("lets a report through with no session or in a client view (browsers send reports without one)", async () => {
     for (const path of ["/api/csp-report", "/api/csp-report/"]) {
       const res = await send(path)
       expect(res.status, path).toBe(200)
@@ -166,8 +165,7 @@ describe("middleware and the report path", () => {
     expect(viewing.headers.get("x-middleware-next")).toBe("1")
   })
 
-  it("security_headers on: only the exact path is open", async () => {
-    vi.stubEnv("SECURITY_HEADERS", "on")
+  it("only the exact path is open", async () => {
     for (const path of ["/api/csp-reportx", "/api/csp-report/x", "/api/csp-report-x"]) {
       for (const method of ["GET", "POST"]) {
         const res = await send(path, { method })
@@ -175,21 +173,5 @@ describe("middleware and the report path", () => {
         expect(await res.json()).toEqual({ error: "unauthorised" })
       }
     }
-  })
-
-  it("security_headers off: the path is gated like any API route (401 with no session, 403 in a client view)", async () => {
-    for (const method of ["GET", "POST"]) {
-      const res = await send("/api/csp-report", { method })
-      expect(res.status, method).toBe(401)
-      expect(await res.json()).toEqual({ error: "unauthorised" })
-    }
-    session = { user: clientView() }
-    const viewing = await send("/api/csp-report", { cookie: VIEWING })
-    expect(viewing.status).toBe(403)
-    expect((await viewing.json()).error).toBe("read_only_view_as")
-    // csp_enforce alone does not open it either.
-    vi.stubEnv("CSP_ENFORCE", "on")
-    session = null
-    expect((await send("/api/csp-report")).status).toBe(401)
   })
 })

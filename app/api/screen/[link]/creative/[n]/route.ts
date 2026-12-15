@@ -3,7 +3,6 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import { getDb } from "@/db"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
-import { isFeatureOn } from "@/lib/features/server"
 import { readScreenCreativePreview } from "@/lib/screen/creative.server"
 import { latestSnapshot, resolveScreenLink } from "@/lib/screen/store.server"
 
@@ -24,7 +23,6 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const { link, n } = await params
   const index = Number(n)
   if (!Number.isInteger(index) || index < 0 || index > 3) return notFound()
-  if (!(await isFeatureOn("wall_screen"))) return notFound()
   if (!(await resolveScreenLink(link))) return notFound()
   try {
     const item = (await latestSnapshot())?.creative?.items[index]

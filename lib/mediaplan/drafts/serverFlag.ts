@@ -1,8 +1,6 @@
-/** Server read of the plan_drafts switch (lib/features/registry.ts). */
+/** The plan_drafts switch is retired: always on (C-721 tidies the callers). */
 import "server-only"
 
-import { isFeatureOn } from "@/lib/features/server"
-
 export async function isPlanDraftsEnabledServer(): Promise<boolean> {
-  return isFeatureOn("plan_drafts")
+  return true
 }

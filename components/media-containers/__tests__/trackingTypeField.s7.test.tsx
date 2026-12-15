@@ -118,16 +118,7 @@ describe("Tracking control (S7)", () => {
     setClientFeatureSnapshot(null)
   })
 
-  it("off: no control, and a saved choice still round-trips", async () => {
-    setClientFeatureSnapshot({ line_tracking_type: false })
-    await mount()
-    expect(select(1)).toBeNull()
-    expect(media?.[0].tracking_type).toBe("supplier_reported")
-    expect("tracking_type" in media![1]).toBe(false)
-  })
-
-  it("on: a labelled control per line, on the saved choice or the line's default", async () => {
-    setClientFeatureSnapshot({ line_tracking_type: true })
+  it("a labelled control per line, on the saved choice or the line's default", async () => {
     await mount()
     const first = select(1)!
     expect(first.value).toBe("supplier_reported")
@@ -140,15 +131,13 @@ describe("Tracking control (S7)", () => {
     expect([...first.options].map((o) => o.value)).toEqual(["tracked", "supplier_reported", "assumed", "not_tracked"])
   })
 
-  it("on with in-app help: each line's help button has its own name", async () => {
-    setClientFeatureSnapshot({ line_tracking_type: true, in_app_help: true })
-    await mount()
+  it("with in-app help: each line's help button has its own name", async () => {
+        await mount()
     const names = [...document.querySelectorAll('button[aria-label^="Help: Tracking type"]')].map((b) => b.getAttribute("aria-label"))
     expect(names).toEqual([1, 2, 3].map((n) => `Help: Tracking type for programmatic display line item ${n}`))
   })
 
-  it("on: a pick is saved; picking the default saves nothing", async () => {
-    setClientFeatureSnapshot({ line_tracking_type: true })
+  it("a pick is saved; picking the default saves nothing", async () => {
     await mount()
     choose(select(2)!, "not_tracked")
     await settle()

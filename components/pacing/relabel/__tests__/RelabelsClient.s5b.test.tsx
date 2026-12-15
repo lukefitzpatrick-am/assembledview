@@ -98,7 +98,6 @@ describe("RelabelsClient: Save as a client alias (S5b)", () => {
   const tick = () => container.querySelector<HTMLInputElement>("#relabel-save-alias")
 
   it("offers a labelled tick with a help tip and sends saveClientAlias only when ticked", async () => {
-    setClientFeatureSnapshot({ in_app_help: true })
     await openAndPreview()
     const box = tick()!
     expect(box).toBeTruthy()

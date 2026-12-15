@@ -101,7 +101,6 @@ describe("Auth0's response with security_headers on", () => {
   it("a page with a session: the rolled session cookie and Auth0's cache headers survive, and the policy is added", async () => {
     const cookie = await sessionCookie()
     const off = await run("/dashboard", cookie)
-    vi.stubEnv("SECURITY_HEADERS", "on")
     const { res, auth0 } = await run("/dashboard", cookie)
 
     expect(auth0.setCookie.map((c) => c.split("=")[0])).toEqual(["__session"])
@@ -115,7 +114,6 @@ describe("Auth0's response with security_headers on", () => {
   })
 
   it("an API call and a public page with a session keep the rolled cookie too", async () => {
-    vi.stubEnv("SECURITY_HEADERS", "on")
     const cookie = await sessionCookie()
     for (const path of ["/api/me", "/privacy"]) {
       const { res, auth0 } = await run(path, cookie)
@@ -125,7 +123,6 @@ describe("Auth0's response with security_headers on", () => {
   })
 
   it("login: the redirect location and the transaction cookie survive, and a redirect gets no policy", async () => {
-    vi.stubEnv("SECURITY_HEADERS", "on")
     const { res, auth0 } = await run("/auth/login?returnTo=%2Fdashboard")
     expect(auth0.status).toBe(307)
     expect(auth0.headers.get("location")).toMatch(/^https:\/\/tenant\.example\/authorize\?/)
@@ -138,7 +135,6 @@ describe("Auth0's response with security_headers on", () => {
   it("logout: the end-session redirect and Auth0's cookie deletes survive; the client view cookies are still cleared after them", async () => {
     const cookie = await sessionCookie()
     const off = await run("/auth/logout", cookie)
-    vi.stubEnv("SECURITY_HEADERS", "on")
     const { res, auth0 } = await run("/auth/logout", cookie)
     expect(auth0.status).toBe(307)
     expect(auth0.headers.get("location")).toMatch(new RegExp(`^${ISSUER}oidc/logout\\?`))

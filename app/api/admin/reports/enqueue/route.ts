@@ -10,7 +10,8 @@ export const runtime = "nodejs"
 
 /**
  * Inserts missing report_runs for the chosen month. It does not generate
- * decks. The worker does that on the Sydney 4th and 5th.
+ * decks: an admin presses Generate now on each run (the monthly worker is
+ * retired, Q556).
  */
 async function handlePOST(request: NextRequest) {
   const auth = await requireAdmin(request)

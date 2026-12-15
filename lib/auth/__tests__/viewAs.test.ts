@@ -36,7 +36,7 @@ import {
 import type { ClientGroup } from "@/lib/clients/clientGroup"
 
 const SECRET = "s".repeat(48)
-const ENV = { VIEW_AS_ENABLED: "on", VIEW_AS_SECRET: SECRET }
+const ENV = { VIEW_AS_SECRET: SECRET }
 const NOW = Date.UTC(2026, 9, 29, 1, 0, 0)
 const ADMIN_SUB = "auth0|admin-luke"
 const ADMIN_EMAIL = "luke.fitzpatrick@assembledmedia.com.au"
@@ -128,15 +128,11 @@ describe("view-as cookie sign and verify", () => {
   })
 })
 
-describe("view-as kill switch", () => {
-  it("is off unless VIEW_AS_ENABLED is on/1/true and the secret is 32+ characters", () => {
+describe("view-as needs a signing key", () => {
+  it("is off with no key or a short one, on with a 32+ character key (the switch is retired)", () => {
     assert.equal(isViewAsEnabled({}), false)
-    assert.equal(isViewAsEnabled({ VIEW_AS_ENABLED: "on" }), false)
-    assert.equal(isViewAsEnabled({ VIEW_AS_ENABLED: "on", VIEW_AS_SECRET: "short" }), false)
-    assert.equal(isViewAsEnabled({ VIEW_AS_ENABLED: "off", VIEW_AS_SECRET: SECRET }), false)
-    for (const on of ["on", "1", "true", " TRUE "]) {
-      assert.equal(isViewAsEnabled({ VIEW_AS_ENABLED: on, VIEW_AS_SECRET: SECRET }), true, on)
-    }
+    assert.equal(isViewAsEnabled({ VIEW_AS_SECRET: "short" }), false)
+    assert.equal(isViewAsEnabled({ VIEW_AS_SECRET: SECRET }), true)
   })
 })
 
@@ -198,9 +194,9 @@ describe("view-as overlay conditions", () => {
     assert.equal(resolved.session, raw)
   })
 
-  it("switched off: raw session", async () => {
+  it("no signing key: raw session", async () => {
     const raw = adminSession({ "https://assembledview.com/roles": ["admin"] })
-    const resolved = await resolveViewAs(raw, await token(), { env: { VIEW_AS_SECRET: SECRET }, nowMs: NOW })
+    const resolved = await resolveViewAs(raw, await token(), { env: {}, nowMs: NOW })
     assert.deepEqual([resolved.status, resolved.reason], ["ignored", "disabled"])
     assert.deepEqual(getUserRoles(resolved.session!.user as never), ["admin"])
   })

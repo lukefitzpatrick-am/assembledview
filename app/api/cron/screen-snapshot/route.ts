@@ -2,7 +2,6 @@ import { NextResponse } from "next/server"
 
 import { assertCronSecret } from "@/lib/auth/assertCronSecret"
 import { melbourneParts } from "@/lib/dates/melbourne"
-import { isFeatureOn } from "@/lib/features/server"
 import { DAILY_PASS_FIRST_HOUR } from "@/lib/screen/results"
 import { buildAndStoreSnapshot } from "@/lib/screen/store.server"
 
@@ -30,7 +29,6 @@ export async function GET(request: Request) {
   if (!assertCronSecret(request)) {
     return NextResponse.json({ error: "unauthorised", hint: "cron_secret_required" }, { status: 401 })
   }
-  if (!(await isFeatureOn("wall_screen"))) return NextResponse.json({ skipped: "disabled" })
   const force = new URL(request.url).searchParams.get("force") === "1"
   const hour = melbourneParts(new Date()).hour
   if (!force && (hour < SCREEN_FIRST_HOUR || hour > SCREEN_LAST_HOUR)) {

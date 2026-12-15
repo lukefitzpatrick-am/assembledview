@@ -16,7 +16,7 @@ export function contentDisposition(type: "attachment" | "inline", name: string):
 /**
  * Sent with every file a route returns (security L2): opened directly, the file
  * runs no script and loads nothing, and the browser never guesses its type.
- * Applies whether or not the `security_headers` switch is on.
+ * Applies to every download.
  */
 export const FILE_RESPONSE_HEADERS = {
   "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'",

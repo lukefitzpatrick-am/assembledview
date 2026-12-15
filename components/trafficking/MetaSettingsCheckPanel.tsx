@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorState, LoadingState } from "@/components/ui/states"
-import { clientFeatureOn } from "@/lib/features/client"
 import type { MetaFindingKind, MetaSettingsCheckResponse } from "@/lib/meta/settingsCheck"
 
 const KIND_LABEL: Record<MetaFindingKind, string> = {
@@ -31,18 +30,16 @@ export function MetaSettingsCheckPanel({ mbaNumber }: { mbaNumber: string }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [configured, setConfigured] = useState(false)
-  const switchOn = clientFeatureOn("meta_settings_check")
 
   // Shown only once the server has the Meta token; the probe makes no Meta call.
   useEffect(() => {
-    if (!switchOn) return
     fetch(`/api/mediaplans/mba/${encodeURIComponent(mbaNumber)}/meta-settings-check?probe=1`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((b: { configured?: boolean } | null) => setConfigured(b?.configured === true))
       .catch(() => setConfigured(false))
-  }, [mbaNumber, switchOn])
+  }, [mbaNumber])
 
-  if (!switchOn || !configured) return null
+  if (!configured) return null
 
   async function run() {
     setLoading(true)

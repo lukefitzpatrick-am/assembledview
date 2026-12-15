@@ -47,7 +47,7 @@ test("a switch that is off, env-only or has no on time shows no dates and is nev
 })
 
 test("FINALfix (X4): a Vercel switch says its dates are not tracked here, instead of a blank; a database switch says nothing", () => {
-  for (const key of ["security_headers", "csp_enforce", "view_as"]) {
+  for (const key of ["csp_enforce"]) {
     for (const enabled of [true, false]) {
       const row = pageRow({ key, enabled, source: "vercel", row: null }, "2027-06-30")
       assert.equal(row.retirementNote, "Set in Vercel; on-since and retirement date are not tracked here", key)

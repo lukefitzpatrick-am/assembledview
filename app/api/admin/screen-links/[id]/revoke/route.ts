@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 
 import { withAdminAudit } from "@/lib/audit/adminAudit"
-import { isFeatureOn } from "@/lib/features/server"
 import { requireAdmin } from "@/lib/requireRole"
 import { revokeScreenLink } from "@/lib/screen/store.server"
 
@@ -12,7 +11,6 @@ export const dynamic = "force-dynamic"
 async function handlePOST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireAdmin(request)
   if ("response" in gate) return gate.response
-  if (!(await isFeatureOn("wall_screen"))) return NextResponse.json({ error: "feature_off" }, { status: 409 })
   const { id: raw } = await params
   const id = Number(raw)
   if (!Number.isSafeInteger(id) || id <= 0) return NextResponse.json({ error: "bad_request" }, { status: 400 })

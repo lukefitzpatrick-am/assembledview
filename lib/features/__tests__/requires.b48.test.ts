@@ -37,8 +37,6 @@ const BEFORE: Record<string, (on: On) => boolean> = {
   codex_notifications: (r) => r.codex_v2 && r.codex_projects && r.codex_notifications,
   codex_progress_field: (r) => r.codex_v2 && r.codex_projects && r.codex_progress_field,
   codex_my_work: (r) => r.codex_v2 && r.codex_projects && r.codex_my_work,
-  // B55: enforcing the policy needs the policy sent (S27).
-  csp_enforce: (r) => r.security_headers && r.csp_enforce,
   // S5: the queue's age, note and digest count sit on the unmapped delivery list.
   unmatched_delivery_queue: (r) => r.unmapped_delivery && r.unmatched_delivery_queue,
   // S5c: the alias tick rides on the unmatched delivery queue.

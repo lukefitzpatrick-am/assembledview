@@ -6,7 +6,6 @@ import assert from "node:assert/strict"
 import { mock, test } from "node:test"
 
 import { mockModuleSkip } from "@/lib/test/mockModuleHarness"
-import { isWebSearchFlagOn } from "@/lib/webReport/featureFlag"
 
 const skip = mockModuleSkip()
 
@@ -62,12 +61,9 @@ if (typeof mock.module === "function") {
 }
 
 test(
-  "admin edit route renders the builder even when the client tab is switched off",
+  "admin edit route renders the builder",
   { skip },
   async () => {
-    process.env.FEATURE_WEB_SEARCH = "off"
-    assert.equal(await isWebSearchFlagOn(), false)
-
     const { WebReportBuilderScreen } = await import(
       "@/components/dashboard/web/WebReportBuilderScreen.js"
     )

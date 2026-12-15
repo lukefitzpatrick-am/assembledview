@@ -8,7 +8,7 @@
  * Next can inline them. New switches don't need one.
  */
 import type { ClientFeatureKey } from "./registry"
-import { featureDefinition, parseFeatureEnv } from "./registry"
+import { featureDefinition } from "./registry"
 
 let snapshot: Partial<Record<ClientFeatureKey, boolean>> | null = null
 
@@ -17,15 +17,8 @@ export function setClientFeatureSnapshot(next: Partial<Record<ClientFeatureKey, 
 }
 
 function buildTimeFallback(key: ClientFeatureKey): boolean {
-  switch (key) {
-    case "plan_drafts":
-      return parseFeatureEnv(process.env.NEXT_PUBLIC_PLAN_DRAFTS, "on_1_true")
-    case "platform_accounts_web":
-      return parseFeatureEnv(process.env.NEXT_PUBLIC_PLATFORM_ACCOUNTS_WEB, "exact_1")
-    default:
-      // Switches added after 30 Oct have no build-time env: their default.
-      return featureDefinition(key)?.defaultOn ?? false
-  }
+  // No switch left has a build-time env: its default.
+  return featureDefinition(key)?.defaultOn ?? false
 }
 
 export function clientFeatureOn(key: ClientFeatureKey): boolean {

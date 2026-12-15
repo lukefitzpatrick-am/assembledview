@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { requireRole } from "@/lib/requireRole"
-import { isFeatureOn } from "@/lib/features/server"
 import { getAnthropicClient } from "@/lib/ava/anthropic"
 import { completeClaudeMessage } from "@/lib/ava/modelConfig"
 import { fetchClientBrainForAdCopy } from "@/lib/creative/adCopy/fetchClientBrain"
@@ -45,9 +44,6 @@ const bodySchema = z.object({
 export async function POST(req: NextRequest) {
   const gate = await requireRole(req, ["admin"])
   if ("response" in gate) return gate.response
-  if (!(await isFeatureOn("scope_ava_drafting"))) {
-    return NextResponse.json({ error: "AVA drafting is off. Turn it on in Admin Features." }, { status: 403 })
-  }
   // Each call costs money: the ad-copy limiter (20 a minute), in its own bucket.
   const who = gate.session?.user?.sub || gate.session?.user?.email || "anonymous"
   if (!checkAdCopyRateLimit(`scope-draft:${who}`).ok) {

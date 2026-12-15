@@ -46,6 +46,7 @@ function plan(lineItemId: string, extra: Record<string, unknown> = {}) {
     deliverableActual: 0,
     deliverableTarget: 1000,
     deliverableKind: "impressions",
+    bursts: [],
     ...extra,
   }
 }

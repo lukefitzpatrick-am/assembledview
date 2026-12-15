@@ -73,17 +73,6 @@ test("GET web-report — another client is 404 and the loader is not called", { 
   disableFlag()
 })
 
-test("GET web-report — flag off is 404 for the client's own slug", { skip }, async () => {
-  disableFlag()
-  getSessionMock.mock.resetCalls()
-  getSessionMock.mock.mockImplementation(async () => ({ user: clientUser(["golf-australia"]) }))
-  loadMock.mock.resetCalls()
-
-  const res = await getReport("golf-australia")
-  assert.equal(res.status, 404)
-  assert.equal(loadMock.mock.calls.length, 0)
-})
-
 test("GET web-report — the client's own slug loads the report", { skip }, async () => {
   enableFlag()
   getSessionMock.mock.resetCalls()
@@ -111,22 +100,6 @@ test("GET web-report — a client's own unpublished report is 404", { skip }, as
   assert.equal(loadMock.mock.calls.length, 0)
   publishedMock.mock.mockImplementation(async () => true)
   disableFlag()
-})
-
-test("GET web-report — flag off, an admin still gets the report (no 404)", { skip }, async () => {
-  disableFlag()
-  getSessionMock.mock.resetCalls()
-  getSessionMock.mock.mockImplementation(async () => ({
-    user: { sub: "admin-web", email: "admin@example.com", [ROLE_CLAIM]: ["admin"] },
-  }))
-  loadMock.mock.resetCalls()
-  loadMock.mock.mockImplementation(async () => ({ clientName: "Golf Australia", connected: true }))
-
-  const res = await getReport("golf-australia")
-  assert.equal(res.status, 200)
-  const body = await res.json()
-  assert.equal(body.clientName, "Golf Australia")
-  assert.equal(loadMock.mock.calls.length, 1)
 })
 
 test("web search flag blocks clients only", async () => {

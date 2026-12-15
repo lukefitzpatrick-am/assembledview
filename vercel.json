@@ -106,14 +106,6 @@
       "schedule": "*/30 18-23,0-4 * * *"
     },
     {
-      "path": "/api/cron/reports-enqueue",
-      "schedule": "5 20 3,4 * *"
-    },
-    {
-      "path": "/api/cron/reports-worker",
-      "schedule": "20 * 3-5 * *"
-    },
-    {
       "path": "/api/cron/on-demand-decks",
       "schedule": "*/5 * * * *"
     },

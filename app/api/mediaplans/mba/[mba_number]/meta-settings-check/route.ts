@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
 
-import { isFeatureOn } from "@/lib/features/server"
 import { invalidMbaNumberResponse, parseMbaNumber } from "@/lib/mediaplan/mbaNumber"
 import { metaGraphToken } from "@/lib/meta/graph.server"
 import { runMetaSettingsCheck } from "@/lib/meta/settingsCheck.server"
@@ -23,9 +22,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if ("response" in gate) return gate.response
   if (gate.roles.includes("client")) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
-  if (!(await isFeatureOn("meta_settings_check"))) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 })
-  }
   const token = metaGraphToken()
   // The card asks first, so it shows only once the Meta token is set (no Meta call).
   if (request.nextUrl.searchParams.get("probe") === "1") return NextResponse.json({ configured: token != null })

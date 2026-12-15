@@ -137,7 +137,7 @@ describe("Newspaper on the shared shell: names, labels and catalogues (W5i)", ()
       (b) => !b.textContent?.trim() && !b.getAttribute("aria-label") && !labelled.has(b.id),
     )
     expect(nameless.map((b) => b.outerHTML.slice(0, 80)), "buttons with no name").toEqual([])
-    expect(labelsNameControls(host).length).toBe(20)
+    expect(labelsNameControls(host).length).toBe(22) // 20 plus a Tracking label per line
     const unnamedInputs = [...host.querySelectorAll<HTMLInputElement>("input:not([type=hidden]), textarea")].filter(
       (i) => !i.getAttribute("aria-label") && !labelled.has(i.id) && !i.closest("label"),
     )

@@ -15,7 +15,6 @@ import {
   resolveTrackingType,
   TRACKING_TYPES,
 } from "@/lib/delivery/trackingType"
-import { FEATURE_DEFINITIONS } from "@/lib/features/registry"
 import { buildSavePlanLineItemsFromSnapshots } from "@/lib/mediaplan/buildPostgresSavePayload"
 import { DIGITALDISPLAY_CONTAINER_CONFIG } from "@/lib/mediaplan/containerChannelConfig"
 import { mergeDigiVideoStandardFromExpertWithPrevious } from "@/lib/mediaplan/expertModeSwitch"
@@ -206,12 +205,4 @@ describe("write side", () => {
     assert.equal((dd as { trackingType?: string }).trackingType, "supplier_reported")
   })
 
-  it("line_tracking_type is a planning switch, default off, sent to the browser", () => {
-    const def = FEATURE_DEFINITIONS.find((d) => d.key === "line_tracking_type")
-    assert.ok(def)
-    assert.equal(def!.defaultOn, false)
-    assert.equal(def!.area, "planning")
-    assert.equal(def!.clientVisible, true)
-    assert.equal("requires" in def!, false)
-  })
 })

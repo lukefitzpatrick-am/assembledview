@@ -13,7 +13,6 @@ import {
 } from './lib/auth/viewAs';
 import { CSP_REPORT_PATH } from './lib/security/cspReport';
 import { applySecurityHeaders } from './lib/security/headers';
-import { featureEnvValue } from './lib/features/registry';
 import { isScreenLinkPath } from './lib/screen/paths';
 
 const STATIC_PATHS = ['/favicon.ico', '/robots.txt', '/sitemap.xml'];
@@ -127,8 +126,7 @@ async function authGate(request: NextRequest, event?: NextFetchEvent): Promise<N
     isAuthApi ||
     isUnder(pathname, '/api/cron') ||
     // Browsers send violation reports without a session; the route rate-limits and logs only.
-    // Open only while the policy is sent: switched off, it is gated like any API route.
-    (pathname === CSP_REPORT_PATH && featureEnvValue('security_headers')) ||
+    pathname === CSP_REPORT_PATH ||
     isSignedFrameRequest(request, pathname) ||
     STATIC_PATHS.includes(pathname)
   ) {

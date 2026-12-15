@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic"
 /**
  * CC2 won handover: POST { name, code, template, leadEmail } on a won opportunity
  * for a prospect saves the client (status Setting up) linked both ways to the
- * opportunity, and returns its slug for the Onboarding tab. Admins, switch new_business.
+ * opportunity, and returns its slug for the Onboarding tab. Admins only.
  */
 const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() && v.trim().length <= max ? v.trim() : null)
 

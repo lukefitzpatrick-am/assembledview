@@ -17,8 +17,7 @@
  * Set on /admin/features. Browser code reads the root layout snapshot here;
  * server routes use isPlanDraftsEnabledServer (./serverFlag).
  */
-import { clientFeatureOn } from "@/lib/features/client"
-
+/** The plan_drafts switch is retired: always on (C-721 tidies the callers). */
 export function isPlanDraftsEnabled(): boolean {
-  return clientFeatureOn("plan_drafts")
+  return true
 }

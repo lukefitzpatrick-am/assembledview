@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server"
 
-import { isFeatureOn } from "@/lib/features/server"
 import { latestSnapshot, resolveScreenLink } from "@/lib/screen/store.server"
 
 export const dynamic = "force-dynamic"
@@ -18,7 +17,6 @@ const NO_STORE = { "Cache-Control": "no-store" }
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ link: string }> }) {
   const { link } = await params
   // Switch off: 503, so the TV keeps its last loop instead of saying the link has ended.
-  if (!(await isFeatureOn("wall_screen"))) return NextResponse.json({ error: "paused" }, { status: 503, headers: NO_STORE })
   const active = await resolveScreenLink(link)
   if (!active) return NextResponse.json({ error: "not_found" }, { status: 404, headers: NO_STORE })
   try {

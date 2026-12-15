@@ -14,7 +14,6 @@ const skip = mockModuleSkip()
 const ROLES = "https://assembledview.com/roles"
 
 let sessionUser: Record<string, unknown> | null = null
-let switchOn = true
 let token: string | null = "tok"
 const runMock = mock.fn(async (_token: string, mba: string) => ({ mbaNumber: mba, checkedAt: "", missing: null, accounts: [] }))
 
@@ -22,7 +21,6 @@ if (typeof mock.module === "function") {
   await mock.module("@/lib/auth0", {
     namedExports: { auth0: { getSession: async () => (sessionUser ? { user: sessionUser } : null) } },
   })
-  await mock.module("@/lib/features/server", { namedExports: { isFeatureOn: async () => switchOn } })
   await mock.module("@/lib/meta/graph.server", { namedExports: { metaGraphToken: () => token } })
   await mock.module("@/lib/meta/settingsCheck.server", { namedExports: { runMetaSettingsCheck: runMock } })
 }
@@ -46,11 +44,8 @@ test("no session is 401, a client (even with admin) is 403, and Meta is not read
   assert.equal(runMock.mock.callCount(), 0)
 })
 
-test("switch off is 404; no token is 503 naming the secret", { skip }, async () => {
+test("no token is 503 naming the secret", { skip }, async () => {
   sessionUser = { email: "a@x.example", [ROLES]: ["admin"] }
-  switchOn = false
-  assert.equal((await get("krusty012")).status, 404)
-  switchOn = true
   token = null
   const res = await get("krusty012")
   assert.equal(res.status, 503)

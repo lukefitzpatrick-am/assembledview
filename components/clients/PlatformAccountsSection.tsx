@@ -21,7 +21,6 @@ import {
   platformAccountChoices,
   type PlatformAccountPlatform,
 } from "@/lib/clients/platformAccounts"
-import { clientFeatureOn } from "@/lib/features/client"
 
 type AccountRow = {
   id: number
@@ -183,7 +182,7 @@ export function PlatformAccountsSection({ clientId }: { clientId: number }) {
     }
   }
 
-  const choices = platformAccountChoices(clientFeatureOn("platform_accounts_web") ? "1" : undefined)
+  const choices = platformAccountChoices("1")
   const pickerReady = advertisers.status === "ready"
 
   return (

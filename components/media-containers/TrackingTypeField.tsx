@@ -16,7 +16,6 @@ import {
   TRACKING_TYPE_LABELS,
   TRACKING_TYPES,
 } from "@/lib/delivery/trackingType"
-import { clientFeatureOn } from "@/lib/features/client"
 
 type Props<T extends FieldValues> = {
   form: UseFormReturn<T>
@@ -34,7 +33,6 @@ export function TrackingTypeField<T extends FieldValues>({ form, itemsKey, lineI
     control: form.control,
     name: WATCHED.map((key) => `${prefix}.${key}`) as Path<T>[],
   }) as unknown[]
-  if (!clientFeatureOn("line_tracking_type")) return null
 
   const line = Object.fromEntries(WATCHED.map((key, i) => [key, values[i]]))
   const fallback = defaultTrackingType(channel, line)

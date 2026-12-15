@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 
 import { withAdminAudit } from "@/lib/audit/adminAudit"
-import { isFeatureOn } from "@/lib/features/server"
 import { requireAdmin } from "@/lib/requireRole"
 import {
   createScreenLink,
@@ -26,7 +25,6 @@ function featureOff() {
 export async function GET(request: NextRequest) {
   const gate = await requireAdmin(request)
   if ("response" in gate) return gate.response
-  if (!(await isFeatureOn("wall_screen"))) return featureOff()
   const now = new Date()
   const links = await listScreenLinks()
   return NextResponse.json({
@@ -41,7 +39,6 @@ export async function GET(request: NextRequest) {
 async function handlePOST(request: NextRequest) {
   const gate = await requireAdmin(request)
   if ("response" in gate) return gate.response
-  if (!(await isFeatureOn("wall_screen"))) return featureOff()
   let body: { label?: unknown; expiresInDays?: unknown } | null
   try {
     body = (await request.json()) as typeof body

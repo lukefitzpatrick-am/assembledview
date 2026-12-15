@@ -36,7 +36,7 @@ export function ViewAsDialog({
   )
 }
 
-/** Client hub admin rail button. Hidden unless VIEW_AS_ENABLED and the viewer is an admin (not already viewing). */
+/** Client hub admin rail button. Hidden unless a signing key is set and the viewer is an admin (not already viewing). */
 export function ViewAsStartButton({ slug, clientName }: { slug: string; clientName: string }) {
   const { isAdmin, viewAsEnabled } = useAuthContext()
   const [open, setOpen] = useState(false)

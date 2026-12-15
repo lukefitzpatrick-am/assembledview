@@ -4,17 +4,18 @@ Decision S27 A: check what Vercel sends, add a baseline of security headers, run
 
 - Builder: `lib/security/headers.ts` (the one place the headers and the policy string are built).
 - Applied by: `middleware.ts` (`applySecurityHeaders`, on every response middleware handles).
-- Reports: `POST /api/csp-report` (`app/api/csp-report/route.ts`, parser `lib/security/cspReport.ts`). Open with no session only while `security_headers` is on (middleware). Switched off, it is gated like any API route: 401 with no session, 403 in a client view.
+- Reports: `POST /api/csp-report` (`app/api/csp-report/route.ts`, parser `lib/security/cspReport.ts`). Open with no session (middleware).
 - Tests: `lib/security/__tests__/headers.test.ts` (pins the policy string), `headers.auth0.test.ts` (Auth0's cookies, cache headers and redirects survive, real Auth0 client), `zodJitless.test.ts`, `app/api/csp-report/__tests__/route.test.ts`.
 
-## Switches (both `source: "vercel"`, owner Luke, off)
+## Switches
+
+The baseline headers and the report-only policy are always on (the `security_headers` switch is retired, FS2): every response middleware handles gets the baseline headers, and every page gets the policy as `Content-Security-Policy-Report-Only`.
 
 | Switch | Env var | Turning it on |
 |---|---|---|
-| `security_headers` | `SECURITY_HEADERS` | Every response middleware handles gets the baseline headers. Every page gets the policy as `Content-Security-Policy-Report-Only`. Nothing is blocked by the policy. |
-| `csp_enforce` | `CSP_ENFORCE` | The same policy moves to `Content-Security-Policy`: the browser blocks what it reported. Needs `security_headers` on (`requires`). |
+| `csp_enforce` | `CSP_ENFORCE` | The same policy moves to `Content-Security-Policy`: the browser blocks what it reported. |
 
-Both are read in middleware, which can't query the database, so they are set in Vercel and need a redeploy. Retirement (S16): 14 days after each is confirmed on in production, the next batch deletes it and its off path. `/admin/features` can't show their on-since or retirement dates (a Vercel switch writes no switch events) and says so on the row, so note the day each goes on. Once `csp_enforce` retires the report-only path goes with it.
+It is read in middleware, which can't query the database, so it is set in Vercel and needs a redeploy. Retirement (S16): 14 days after each is confirmed on in production, the next batch deletes it and its off path. `/admin/features` can't show their on-since or retirement dates (a Vercel switch writes no switch events) and says so on the row, so note the day each goes on. Once `csp_enforce` retires the report-only path goes with it.
 
 ## Step 1: check what Vercel sends today
 

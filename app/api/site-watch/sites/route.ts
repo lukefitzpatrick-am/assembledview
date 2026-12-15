@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import { getDb } from "@/db"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
-import { isFeatureOn } from "@/lib/features/server"
 import { requireAdmin } from "@/lib/requireRole"
 import { addSite } from "@/lib/siteWatch/store"
 
@@ -19,7 +18,6 @@ const MESSAGES = {
 async function handlePOST(request: NextRequest) {
   const gate = await requireAdmin(request)
   if ("response" in gate) return gate.response
-  if (!(await isFeatureOn("site_watch"))) return NextResponse.json({ error: "feature_off" }, { status: 409 })
   const body = (await request.json().catch(() => null)) as { clientId?: unknown; url?: unknown } | null
   const clientId = Number(body?.clientId)
   const url = typeof body?.url === "string" ? body.url.trim().slice(0, 500) : ""

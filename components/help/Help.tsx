@@ -8,7 +8,6 @@ import { CircleHelp } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useIsAdmin } from "@/contexts/AuthContext"
-import { clientFeatureOn } from "@/lib/features/client"
 import { HELP_TIPS, helpTopicFor, type HelpTipId } from "@/lib/help/topics"
 import { formatDateShort } from "@/lib/format/date"
 import { hasUnseen, recentNotes, WHATS_NEW, type WhatsNewNote } from "@/lib/help/whatsNew"
@@ -75,7 +74,7 @@ export function HelpPanel() {
     setUnseen(newestNote !== null && hasUnseen(notes, readSeen()))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- notes follow newestNote
   }, [newestNote])
-  if (!clientFeatureOn("in_app_help") || !topic) return null
+  if (!topic) return null
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
@@ -200,7 +199,6 @@ export function HelpPanel() {
  * works on touch and with a keyboard, which a hover tooltip does not.
  */
 export function HelpTip({ id, label }: { id: HelpTipId; label: string }) {
-  if (!clientFeatureOn("in_app_help")) return null
   return (
     <Popover>
       <PopoverTrigger

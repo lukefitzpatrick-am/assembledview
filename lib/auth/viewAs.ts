@@ -8,7 +8,7 @@
  * `client_slugs = [slug]` and no `mba_numbers` (Mode 1, client level).
  *
  * The overlay applies only when ALL hold:
- * - VIEW_AS_ENABLED is on/1/true and VIEW_AS_SECRET is at least 32 characters
+ * - a signing key exists (VIEW_AS_SECRET, or derived from APP_SIGNING_SECRET)
  * - the cookie verifies and has not expired
  * - the raw session user is admin
  * - the raw `sub` equals the cookie's `adminSub`
@@ -47,7 +47,6 @@ export const VIEW_AS_WRITE_ALLOWLIST: readonly string[] = [
 ]
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
-const ON = new Set(["on", "1", "true"])
 
 export type ViewAsPayload = {
   v: 1
@@ -75,13 +74,11 @@ export type ViewAsMarker = {
 type Env = Record<string, string | undefined>
 
 /**
- * VIEW_AS_ENABLED stays an env var (the view_as switch is "set in Vercel" in
- * lib/features/registry.ts): middleware reads it on every request and can't
- * query the database. The key is VIEW_AS_SECRET when set, else derived from
- * APP_SIGNING_SECRET (lib/security/signingSecret.ts).
+ * View as is always on (the view_as switch is retired); it still needs a
+ * signing key: VIEW_AS_SECRET when set, else derived from APP_SIGNING_SECRET
+ * (lib/security/signingSecret.ts).
  */
 export function isViewAsEnabled(env: Env = process.env as Env): boolean {
-  if (!ON.has((env.VIEW_AS_ENABLED ?? "").trim().toLowerCase())) return false
   return hasSigningKey("view-as", env)
 }
 

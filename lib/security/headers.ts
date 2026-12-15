@@ -2,9 +2,9 @@
  * Security headers and the content security policy (S27). The one place that
  * builds them; `middleware.ts` applies them to every response it handles.
  *
- * - `security_headers` on: the baseline headers on every response, and the
- *   policy as `Content-Security-Policy-Report-Only` on every page.
- * - `csp_enforce` on as well: the same policy as `Content-Security-Policy`.
+ * - Always: the baseline headers on every response, and the policy as
+ *   `Content-Security-Policy-Report-Only` on every page.
+ * - `csp_enforce` on: the same policy as `Content-Security-Policy`.
  *
  * Scripts use a per-request nonce with `'strict-dynamic'`. Every page renders
  * per request (the root layout reads the session), so a nonce costs no static
@@ -30,7 +30,7 @@ const CSP_REPORT_GROUP = "csp"
 const CSP_HEADER = "Content-Security-Policy"
 const CSP_REPORT_ONLY_HEADER = "Content-Security-Policy-Report-Only"
 
-/** Sent on every response while `security_headers` is on. */
+/** Sent on every response. */
 export const BASELINE_SECURITY_HEADERS: Readonly<Record<string, string>> = {
   // Two years, this host only: no includeSubDomains or preload until Luke
   // confirms every subdomain is HTTPS-only (notes B55, question 2).
@@ -91,7 +91,6 @@ export function applySecurityHeaders(
   response: NextResponse,
   env: Record<string, string | undefined> = process.env,
 ): NextResponse {
-  if (!featureEnvValue("security_headers", env)) return response
   for (const [name, value] of Object.entries(BASELINE_SECURITY_HEADERS)) response.headers.set(name, value)
 
   // The policy goes on page renders only: redirects and JSON render nothing, and

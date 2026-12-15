@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import { getDb } from "@/db"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
-import { isFeatureOn } from "@/lib/features/server"
 import { requireAdmin } from "@/lib/requireRole"
 import { markGroupSeen } from "@/lib/siteWatch/store"
 
@@ -19,7 +18,6 @@ const CATEGORIES = new Set(["technical", "tracking", "content", "visual"])
 async function handlePOST(request: NextRequest) {
   const gate = await requireAdmin(request)
   if ("response" in gate) return gate.response
-  if (!(await isFeatureOn("site_watch"))) return NextResponse.json({ error: "feature_off" }, { status: 409 })
   const b = (await request.json().catch(() => null)) as Record<string, unknown> | null
   const siteId = Number(b?.siteId)
   const { category, field, severity, key, upTo } = (b ?? {}) as Record<string, unknown>

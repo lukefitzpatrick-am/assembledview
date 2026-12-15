@@ -1,7 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { isWebSearchFlagOn } from "@/lib/webReport/featureFlag"
 import { resolveAdminWebReportEdit } from "@/lib/webReport/admin/access"
 import type { BuilderDraft } from "@/lib/webReport/builder/repo"
 
@@ -28,10 +27,7 @@ const draft = {
   keyEventNames: [],
 } satisfies BuilderDraft
 
-test("admin edit route opens the builder even when the client tab is switched off", async () => {
-  const env = { ...process.env, FEATURE_WEB_SEARCH: "off" }
-  assert.equal(await isWebSearchFlagOn(env), false)
-
+test("admin edit route opens the builder", async () => {
   const opened = await resolveAdminWebReportEdit({
     slug: "paul-hartmann",
     user: user("admin"),

@@ -75,29 +75,8 @@ describe("the policy string", () => {
   })
 })
 
-describe("middleware with security_headers off (the default)", () => {
-  it("sends nothing new", async () => {
-    session = { user: ADMIN }
-    const res = await middleware(req("/dashboard"))
-    expect(res.headers.get("x-middleware-next")).toBe("1")
-    for (const name of [...Object.keys(BASELINE_SECURITY_HEADERS), RO, ENFORCED, "reporting-endpoints"]) {
-      expect(res.headers.get(name), name).toBeNull()
-    }
-    expect(res.headers.get("x-middleware-override-headers")).toBeNull()
-  })
-
-  it("csp_enforce alone does nothing: it needs security_headers", async () => {
-    vi.stubEnv("CSP_ENFORCE", "on")
-    session = { user: ADMIN }
-    const res = await middleware(req("/dashboard"))
-    expect(res.headers.get(ENFORCED)).toBeNull()
-    expect(res.headers.get("x-frame-options")).toBeNull()
-  })
-})
-
-describe("middleware with security_headers on", () => {
+describe("middleware security headers (always on)", () => {
   it("a page gets the baseline and the report-only policy, and the renderer gets the same policy", async () => {
-    vi.stubEnv("SECURITY_HEADERS", "on")
     session = { user: ADMIN }
     const res = await middleware(req("/dashboard", { cookie: "appSession=abc" }))
     expect(res.headers.get("x-middleware-next")).toBe("1")
@@ -114,7 +93,6 @@ describe("middleware with security_headers on", () => {
   })
 
   it("each page render gets its own nonce", async () => {
-    vi.stubEnv("SECURITY_HEADERS", "on")
     session = { user: ADMIN }
     const a = readNonce((await middleware(req("/dashboard"))).headers)
     const b = readNonce((await middleware(req("/dashboard"))).headers)
@@ -123,7 +101,6 @@ describe("middleware with security_headers on", () => {
   })
 
   it("redirects and API responses get the baseline but no policy", async () => {
-    vi.stubEnv("SECURITY_HEADERS", "on")
     const login = await middleware(req("/dashboard"))
     expect(login.status).toBe(307)
     hasBaseline(login)
@@ -145,7 +122,6 @@ describe("middleware with security_headers on", () => {
   it("a policy the client sent never reaches the renderer: ours replaces it, in either mode", async () => {
     session = { user: ADMIN }
     const sent = { [ENFORCED]: "script-src 'nonce-sent1'", [RO]: "script-src 'nonce-sent2'" }
-    vi.stubEnv("SECURITY_HEADERS", "on")
     for (const enforce of [false, true]) {
       if (enforce) vi.stubEnv("CSP_ENFORCE", "on")
       const res = await middleware(new NextRequest("https://av.example/dashboard", { headers: sent }))
@@ -161,7 +137,6 @@ describe("middleware with security_headers on", () => {
   })
 
   it("csp_enforce on moves the same policy to Content-Security-Policy", async () => {
-    vi.stubEnv("SECURITY_HEADERS", "on")
     vi.stubEnv("CSP_ENFORCE", "on")
     session = { user: ADMIN }
     const res = await middleware(req("/dashboard"))

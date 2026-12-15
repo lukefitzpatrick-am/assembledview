@@ -23,7 +23,6 @@ import { parseEmailAliases } from "@/lib/fireflies/rosterAliases"
 import { insertProposalsFromNote } from "@/lib/fireflies/proposalRepo"
 import { runFirefliesSync, type SyncInsertNote, actionItemsFromNoteBody } from "@/lib/fireflies/sync"
 import { buildTitleClientIndex } from "@/lib/fireflies/titleClients"
-import { isFeatureOn } from "@/lib/features/server"
 import type {
   AttributionContext,
   KnownMba,
@@ -92,7 +91,7 @@ export async function loadAttributionContext(
       aliases: parseClientNameAliases(row.clientNameAliases),
       isAnchor: Boolean(row.m365IsAnchor),
     })),
-    { anchorNameWords: await isFeatureOn("fireflies_anchor_name_words") }
+    { anchorNameWords: true }
   )
 
   const rosterRows = await database

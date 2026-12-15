@@ -30,17 +30,11 @@ test("monthly insert SQL names the on-demand exclusion", () => {
   )
 })
 
-test("both monthly inserts use the shared conflict predicate", () => {
-  const cron = readFileSync(
-    path.join(process.cwd(), "app/api/cron/reports-enqueue/route.ts"),
-    "utf8",
-  )
+test("the admin monthly insert uses the shared conflict predicate", () => {
   const admin = readFileSync(
     path.join(process.cwd(), "lib/reports/adminReportRunsStore.ts"),
     "utf8",
   )
-  assert.match(cron, /queueMonthlyReportRuns\(/)
   assert.match(admin, /queueMonthlyReportRuns\(/)
-  assert.doesNotMatch(cron, /onConflictDoNothing\(/)
   assert.doesNotMatch(admin, /onConflictDoNothing\(/)
 })

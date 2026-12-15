@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import { withAdminAudit } from "@/lib/audit/adminAudit"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
-import { isFeatureOn } from "@/lib/features/server"
 import { requireAdmin } from "@/lib/requireRole"
 import { parseOptimisationImport } from "@/lib/screen/optimisations"
 import { isMissingTable } from "@/lib/screen/sources.server"
@@ -23,12 +22,6 @@ const MAX_BODY_BYTES = 2_000_000
 async function handlePOST(request: NextRequest) {
   const gate = await requireAdmin(request)
   if ("response" in gate) return gate.response
-  if (!(await isFeatureOn("wall_screen"))) {
-    return NextResponse.json(
-      { error: "feature_off", message: "Turn on Wall screen on Admin > Features first (needs migration 0155)." },
-      { status: 409 },
-    )
-  }
   const text = await request.text()
   if (text.length > MAX_BODY_BYTES) {
     return NextResponse.json({ error: "too_large", message: "That file is too big for an optimisations import." }, { status: 413 })

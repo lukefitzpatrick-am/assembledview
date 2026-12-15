@@ -21,7 +21,6 @@ import {
   siteWatchSites,
 } from "@/db/schema"
 import { isMarkerApplied } from "@/lib/db/markers"
-import { isFeatureOn } from "@/lib/features/server"
 import { getOpportunity, linkOpportunityClient, opportunityLink } from "@/lib/newBusiness/store.server"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { createClientPostgresFirst } from "@/lib/data/writeClients"
@@ -159,7 +158,7 @@ export async function readOnboarding(clientId: number, today = getMelbourneToday
     templateItems(setup.template),
     getDb().select().from(clientOnboardingItems).where(eq(clientOnboardingItems.clientId, clientId)),
     evidenceFor(clientId, setup.startDate),
-    setup.opportunityId && (await isFeatureOn("new_business")) ? opportunityLink(getDb(), setup.opportunityId) : null,
+    setup.opportunityId ? opportunityLink(getDb(), setup.opportunityId) : null,
   ])
   const view = buildOnboardingView({
     template: setup.template,
