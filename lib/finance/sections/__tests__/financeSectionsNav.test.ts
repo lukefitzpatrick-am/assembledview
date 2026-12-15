@@ -115,6 +115,13 @@ test("Clients billing hides Periods tab when FINANCE_PERIODS is off (FIN-8)", ()
   )
 })
 
+test("Month-end leads the Clients billing tabs only when finance_month_end is on (FIN2)", () => {
+  assert.equal(financeSectionPillsForPath("/finance/invoicing").some((i) => i.label === "Month-end"), false)
+  const on = financeSectionPillsForPath("/finance/month-end", { monthEndEnabled: true })
+  assert.deepEqual(on.map((i) => i.label), ["Month-end", "To bill", "In Xero", "Owed", "Exceptions", "Periods", "Owners"])
+  assert.equal(financeSectionPillsForPath("/finance/owed", { monthEndEnabled: true, periodsEnabled: false }).length, 6)
+})
+
 test("old tab labels were never URLs and do not redirect", () => {
   for (const label of ["Invoicing", "Xero", "To bill", "Exceptions", "Owed", "In Xero"]) {
     assert.equal(sectionPathForFinanceTab(label), null, `${label} is a display label, not a ?tab=`)

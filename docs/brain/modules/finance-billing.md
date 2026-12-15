@@ -120,6 +120,12 @@ WHERE abs(published_cents - invoiced_cents) >= 100
 ORDER BY mba_number, month;
 ```
 
+## Month-end and reconciliation (FIN2, Q451, switch `finance_month_end`, 0164)
+
+- `/finance/month-end` (admin, first Clients billing tab when the switch is on; 404 when off). `GET /api/finance/month-end?month=YYYY-MM` (from 2026-07, default the Sydney month) builds `buildMonthEndView` (`lib/finance/monthEnd/model.ts`, pure) from `loadTrueUp` (financial year start, never before July 2026, to the month) plus per client: published plans billing in the month with `po_number`, open `data_quality_items`, `finance_billing_records` for `left(billing_month,7)` (approved, `exported_at` sent, matched in Xero), the Billing partner pack for the month, and `ap_bill_line_matches` per MBA (after marker 0107). Numbers are the true-up's, so the page and the True-up report agree.
+- Reconciled = no campaign whose true-up status `needsAction` (within $1 or explained, Q440). `POST /api/finance/month-end/signoff` (withAdminAudit) rebuilds the view on the server and inserts only when reconciled; the owner signs first, the finance lead second and must be a different email (`checkSignoff`). `finance_reconciliation_signoffs` is insert-only (trigger) with one line per client, month and role (unique; a duplicate is 409). A billing-only client with no published plan is never reconciled. Before marker 0164 the page works and sign-off returns 409.
+- The page warns when `ACCOUNTS_NOTIFY_EMAIL` is unset (Send to accounts would fail).
+
 ## Consumed by
 
 61 files import `lib/finance/*`: both mega-pages (edit page has ~25 finance/billing imports), `components/billing/*` (9), client hub billing + Excel export, dashboard chart reshapes, AVA client-brain tools, creative upload digest (via `lib/billing/scheduleHeaders`). All 19 media containers import `lib/billing/*`.

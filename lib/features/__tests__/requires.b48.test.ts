@@ -18,6 +18,7 @@ type On = Record<string, boolean>
 const BEFORE: Record<string, (on: On) => boolean> = {
   true_up_actions: (r) => r.true_up && r.true_up_actions,
   true_up_cron: (r) => r.true_up && r.true_up_cron,
+  finance_month_end: (r) => r.true_up && r.finance_month_end,
   expert_package_quantity: (r) => r.expert_package_quantity && r.fixed_cost_report_net,
   fixed_cost_from_date: (r) => r.fixed_cost_from_date && r.fixed_cost_report_net,
   fixed_cost_margin_from_date: (r) => r.fixed_cost_margin_from_date && r.fixed_cost_from_date && r.fixed_cost_report_net,

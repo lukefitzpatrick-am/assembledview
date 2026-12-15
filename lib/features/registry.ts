@@ -106,6 +106,21 @@ export const FEATURE_DEFINITIONS = [
     requires: ["true_up"],
   },
   {
+    key: "finance_month_end",
+    label: "Month-end and reconciliation",
+    description:
+      "Finance > Clients billing > Month-end: one row per client with the month's steps (PO, flags, approved, sent, in Xero), the reconciliation from July to date, and the owner and finance lead sign-offs. Sign-offs need migration 0164.",
+    area: "finance",
+    defaultOn: false,
+    envName: "FINANCE_MONTH_END",
+    envParse: "on_1_true",
+    clientVisible: true,
+    toggleRole: "finance_admin",
+    source: "switch",
+    owner: "Luke",
+    requires: ["true_up"],
+  },
+  {
     key: "true_up_cron",
     label: "Monthly true-up run",
     description: "Runs the true-up at 7 am Sydney on the 2nd, saves the run and emails the summary. Needs the true-up report on.",

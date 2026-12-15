@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { navChipClass } from "@/components/layout/navChip"
 import { useFinancePeriodsFlag } from "@/components/finance/sections/FinancePeriodsFlagContext"
+import { clientFeatureOn } from "@/lib/features/client"
 import { financeSectionPillsForPath } from "@/lib/finance/sections/nav"
 import { financeHref } from "@/lib/finance/sections/financeHref"
 import { useFinanceScopeApplied } from "@/lib/finance/sections/useFinanceScope"
@@ -44,7 +45,7 @@ export function FinanceSectionsShell({
   const pathname = usePathname() ?? ""
   const periodsEnabled = useFinancePeriodsFlag()
   const applied = useFinanceScopeApplied()
-  const pills = financeSectionPillsForPath(pathname, { periodsEnabled })
+  const pills = financeSectionPillsForPath(pathname, { periodsEnabled, monthEndEnabled: clientFeatureOn("finance_month_end") })
 
   return (
     <div className="w-full max-w-none px-4 pb-10 pt-4 md:px-6">

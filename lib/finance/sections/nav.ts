@@ -100,6 +100,14 @@ export const CLIENTS_BILLING_TAB_ITEMS: readonly FinanceSectionNavItem[] = [
   },
 ] as const
 
+/** Month-end tab (FIN2, switch finance_month_end): shown first in the Clients billing tabs when on. */
+export const MONTH_END_TAB_ITEM: FinanceSectionNavItem = {
+  path: "/finance/month-end",
+  label: "Month-end",
+  legacyTab: "month-end",
+  description: "Each client's month-end steps, reconciliation to date and sign-offs",
+}
+
 /** Every product page path introduced by the sections scaffold (for manifest + tests). */
 export const FINANCE_SECTION_PAGE_PATHS = [
   "/finance/home",
@@ -182,7 +190,8 @@ export function isClientsBillingPath(pathname: string): boolean {
     p === "/finance/xero" ||
     p.startsWith("/finance/xero/") ||
     p === "/finance/owners" ||
-    p.startsWith("/finance/owners/")
+    p.startsWith("/finance/owners/") ||
+    p === "/finance/month-end"
   )
 }
 
@@ -190,17 +199,18 @@ export function isClientsBillingPath(pathname: string): boolean {
  * In-shell tab pills for the current path.
  * Clients billing → To bill | In Xero | Owed | Exceptions | Periods | Owners.
  * Periods is omitted when `periodsEnabled` is false (`FINANCE_PERIODS` off — FIN-8).
+ * Month-end leads the tabs only when `monthEndEnabled` is true (finance_month_end on).
  * Publishers keeps CostsSubNav only (no shell pills).
  * Forecasting / Investment → none (dedicated sidebar items).
  */
 export function financeSectionPillsForPath(
   pathname: string,
-  opts?: { periodsEnabled?: boolean }
+  opts?: { periodsEnabled?: boolean; monthEndEnabled?: boolean }
 ): readonly FinanceSectionNavItem[] {
   if (!isClientsBillingPath(pathname)) return []
   const periodsEnabled = opts?.periodsEnabled !== false
-  if (periodsEnabled) return CLIENTS_BILLING_TAB_ITEMS
-  return CLIENTS_BILLING_TAB_ITEMS.filter((item) => item.path !== "/finance/periods")
+  const tabs = periodsEnabled ? CLIENTS_BILLING_TAB_ITEMS : CLIENTS_BILLING_TAB_ITEMS.filter((item) => item.path !== "/finance/periods")
+  return opts?.monthEndEnabled === true ? [MONTH_END_TAB_ITEM, ...tabs] : tabs
 }
 
 /**

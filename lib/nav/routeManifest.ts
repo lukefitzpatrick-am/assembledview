@@ -912,6 +912,15 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     searchTerms: "periods clients billing",
   },
   {
+    path: "/finance/month-end",
+    label: "Month-end",
+    title: "Finance · Month-end",
+    inPalette: true,
+    roles: ["admin"],
+    group: "finance",
+    searchTerms: "month end reconciliation sign off close billing steps po locked approved sent xero drafts",
+  },
+  {
     path: "/finance/owners",
     label: "Finance owners",
     title: "Finance · Owners",

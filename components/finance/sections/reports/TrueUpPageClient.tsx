@@ -1,6 +1,7 @@
 "use client"
 
 import { Fragment, useEffect, useMemo, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { ChevronDown, ChevronRight, Download, Link2, Mail, Wrench } from "lucide-react"
 
 import { FinanceSectionsShell } from "@/components/finance/sections/FinanceSectionsShell"
@@ -15,6 +16,7 @@ import {
   TRUE_UP_COMPONENT_LABELS,
   TRUE_UP_STATUS_LABELS,
   financialYearStart,
+  isTrueUpMonth,
   type TrueUpBillingTiming,
   type TrueUpComponent,
   type TrueUpMbaRow,
@@ -313,8 +315,13 @@ function UnattributedTable({
 
 export function TrueUpPageClient() {
   const today = useMemo(() => getMelbourneTodayISO(), [])
-  const monthOptions = useMemo(() => trueUpMonthOptions(today), [today])
-  const [asOf, setAsOf] = useState<string>(() => monthOptions[0]!)
+  // ?asOf=YYYY-MM (the Month-end page's "Fix in True-up" link) may be this month, newer than the usual list.
+  const asOfParam = useSearchParams()?.get("asOf") ?? ""
+  const monthOptions = useMemo(() => {
+    const base = trueUpMonthOptions(today)
+    return isTrueUpMonth(asOfParam) && asOfParam > base[0]! && asOfParam <= today.slice(0, 7) ? [asOfParam, ...base] : base
+  }, [today, asOfParam])
+  const [asOf, setAsOf] = useState<string>(() => (monthOptions.includes(asOfParam) ? asOfParam : monthOptions[0]!))
   const [view, setView] = useState<TrueUpView>("action")
   const [search, setSearch] = useState("")
   const [report, setReport] = useState<ReportResponse | null>(null)

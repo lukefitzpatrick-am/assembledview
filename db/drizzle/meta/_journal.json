@@ -449,6 +449,13 @@
       "when": 1797225956938,
       "tag": "0066_campaign_setups_response_due_optional",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797296937681,
+      "tag": "0067_finance_reconciliation_signoffs",
+      "breakpoints": true
     }
   ]
 }
