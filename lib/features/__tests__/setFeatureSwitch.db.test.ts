@@ -54,44 +54,44 @@ describe("setFeatureSwitch", { skip }, () => {
   const events = async () => (await sql`SELECT key, from_enabled, to_enabled FROM feature_switch_events ORDER BY id`).map((r) => ({ ...r }))
 
   test("on is refused while a requirement is off; nothing is written", async () => {
-    const out = await server.setFeatureSwitch({ key: "client_alias_on_relabel", enabled: true, note: null, actor: ACTOR, env: {} })
-    assert.deepEqual(out, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Turn on Unmatched delivery queue first: this switch needs it." })
+    await sql`INSERT INTO migration_markers (key) VALUES ('0133_codex_phase4')`
+    const out = await server.setFeatureSwitch({ key: "codex_routines", enabled: true, note: null, actor: ACTOR, env: {} })
+    assert.deepEqual(out, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Turn on Tasks: notifications first: this switch needs it." })
     assert.equal((await sql`SELECT count(*)::int AS n FROM feature_switches`)[0].n, 0)
     assert.deepEqual(await events(), [])
   })
 
   test("on, then off of the requirement is refused while the dependant is on, then allowed after it", async () => {
-    assert.equal((await server.setFeatureSwitch({ key: "unmatched_delivery_queue", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
-    assert.equal((await server.setFeatureSwitch({ key: "client_alias_on_relabel", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
-    const refused = await server.setFeatureSwitch({ key: "unmatched_delivery_queue", enabled: false, note: "try", actor: ACTOR, env: {} })
-    assert.deepEqual(refused, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Turn off Client alias on relabel first: it needs this switch." })
-    assert.equal((await sql`SELECT enabled FROM feature_switches WHERE key = 'unmatched_delivery_queue'`)[0].enabled, true)
-    assert.equal((await server.setFeatureSwitch({ key: "client_alias_on_relabel", enabled: false, note: null, actor: ACTOR, env: {} })).ok, true)
-    assert.equal((await server.setFeatureSwitch({ key: "unmatched_delivery_queue", enabled: false, note: null, actor: ACTOR, env: {} })).ok, true)
+    assert.equal((await server.setFeatureSwitch({ key: "codex_notifications", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
+    assert.equal((await server.setFeatureSwitch({ key: "codex_routines", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
+    const refused = await server.setFeatureSwitch({ key: "codex_notifications", enabled: false, note: "try", actor: ACTOR, env: {} })
+    assert.deepEqual(refused, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Turn off Tasks: Monday client brief first: it needs this switch." })
+    assert.equal((await sql`SELECT enabled FROM feature_switches WHERE key = 'codex_notifications'`)[0].enabled, true)
+    assert.equal((await server.setFeatureSwitch({ key: "codex_routines", enabled: false, note: null, actor: ACTOR, env: {} })).ok, true)
+    assert.equal((await server.setFeatureSwitch({ key: "codex_notifications", enabled: false, note: null, actor: ACTOR, env: {} })).ok, true)
     assert.deepEqual(await events(), [
-      { key: "unmatched_delivery_queue", from_enabled: false, to_enabled: true },
-      { key: "client_alias_on_relabel", from_enabled: false, to_enabled: true },
-      { key: "client_alias_on_relabel", from_enabled: true, to_enabled: false },
-      { key: "unmatched_delivery_queue", from_enabled: true, to_enabled: false },
+      { key: "codex_notifications", from_enabled: false, to_enabled: true },
+      { key: "codex_routines", from_enabled: false, to_enabled: true },
+      { key: "codex_routines", from_enabled: true, to_enabled: false },
+      { key: "codex_notifications", from_enabled: true, to_enabled: false },
     ])
   })
 
   test("a switch whose migration marker is missing can't be turned on; once the marker exists it can", async () => {
-    assert.equal((await server.setFeatureSwitch({ key: "codex_notifications", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
-    const refused = await server.setFeatureSwitch({ key: "codex_routines", enabled: true, note: null, actor: ACTOR, env: {} })
-    assert.deepEqual(refused, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Run migration 0133_codex_phase4 first: this switch needs it." })
-    assert.equal((await sql`SELECT count(*)::int AS n FROM feature_switches WHERE key = 'codex_routines'`)[0].n, 0)
-    await sql`INSERT INTO migration_markers (key) VALUES ('0133_codex_phase4')`
+    const refused = await server.setFeatureSwitch({ key: "roster_rules", enabled: true, note: null, actor: ACTOR, env: {} })
+    assert.deepEqual(refused, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Run migration 0119_team_members_roster_rules first: this switch needs it." })
+    assert.equal((await sql`SELECT count(*)::int AS n FROM feature_switches WHERE key = 'roster_rules'`)[0].n, 0)
+    await sql`INSERT INTO migration_markers (key) VALUES ('0119_team_members_roster_rules')`
     const { setMarkerReaderForTests } = await import("@/lib/db/markers")
     setMarkerReaderForTests(null) // forget the cached "missing" answer, as the recheck window would
-    assert.equal((await server.setFeatureSwitch({ key: "codex_routines", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
-    assert.equal(await server.isFeatureOn("codex_routines", {}), true)
+    assert.equal((await server.setFeatureSwitch({ key: "roster_rules", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
+    assert.equal(await server.isFeatureOn("roster_rules", {}), true)
   })
 
   test("two toggles at once: the second waits on the switch lock, then sees the first one's row (RELFIX1, B48 R3)", async () => {
     await sql`DELETE FROM feature_switches`
     await sql`DELETE FROM feature_switch_events`
-    assert.equal((await server.setFeatureSwitch({ key: "unmatched_delivery_queue", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
+    assert.equal((await server.setFeatureSwitch({ key: "codex_notifications", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
     const other = postgres(URL_!, { max: 1, onnotice: () => {} })
     let release!: () => void
     const held = new Promise<void>((r) => (release = r))
@@ -101,21 +101,21 @@ describe("setFeatureSwitch", { skip }, () => {
       // Another toggle in flight: it holds the lock and has turned the dependant on, not yet committed.
       const first = other.begin(async (tx) => {
         await tx`SELECT pg_advisory_xact_lock(hashtext('feature_switches'))`
-        await tx`INSERT INTO feature_switches (key, enabled) VALUES ('client_alias_on_relabel', true)`
+        await tx`INSERT INTO feature_switches (key, enabled) VALUES ('codex_routines', true)`
         locked()
         await held
       })
       await lockTaken
       let settled = false
-      const second = server.setFeatureSwitch({ key: "unmatched_delivery_queue", enabled: false, note: null, actor: ACTOR, env: {} }).finally(() => {
+      const second = server.setFeatureSwitch({ key: "codex_notifications", enabled: false, note: null, actor: ACTOR, env: {} }).finally(() => {
         settled = true
       })
       await new Promise((r) => setTimeout(r, 500))
       assert.equal(settled, false, "the second toggle waits for the lock")
       release()
       await first
-      assert.deepEqual(await second, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Turn off Client alias on relabel first: it needs this switch." })
-      assert.equal((await sql`SELECT enabled FROM feature_switches WHERE key = 'unmatched_delivery_queue'`)[0].enabled, true, "the requirement stays on")
+      assert.deepEqual(await second, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Turn off Tasks: Monday client brief first: it needs this switch." })
+      assert.equal((await sql`SELECT enabled FROM feature_switches WHERE key = 'codex_notifications'`)[0].enabled, true, "the requirement stays on")
     } finally {
       release()
       await other.end()

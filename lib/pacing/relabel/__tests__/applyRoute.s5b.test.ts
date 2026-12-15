@@ -1,6 +1,7 @@
 /**
- * S5b: the apply route passes the "Save as a client alias" tick through only
- * as a strict true, and keeps its access check. Node 22+ module mocks.
+ * S5b: the apply route keeps its access check. The "Save as a client alias"
+ * tick was retired (Q562): a saveClientAlias flag is not passed on. Node 22+
+ * module mocks.
  */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
@@ -45,13 +46,12 @@ async function post(extra: Record<string, unknown>) {
   )
 }
 
-test("saveClientAlias is true only for a literal true", { skip }, async () => {
+test("a saveClientAlias flag is ignored", { skip }, async () => {
   seen.length = 0
   client = false
   await post({ saveClientAlias: true })
-  await post({ saveClientAlias: "true" })
-  await post({})
-  assert.deepEqual(seen.map((a) => a.saveClientAlias), [true, false, false])
+  assert.equal(seen.length, 1)
+  assert.equal("saveClientAlias" in seen[0]!, false)
 })
 
 test("a client user gets 403 and the handler never runs", { skip }, async () => {

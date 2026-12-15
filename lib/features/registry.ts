@@ -461,31 +461,6 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
-    key: "unmatched_delivery_queue",
-    label: "Unmatched delivery queue",
-    description:
-      "S5. Pacing > Relabels > Unmapped shows how many days each entity has had delivery with no plan line, and after 3 days a Copy supplier note button: a draft asking the supplier or trader to put the plan line id in the platform name. Nothing is sent from the app. The pacing digest (Tue and Fri 09:30 AEDT, 08:30 AEST) gets an Unmatched delivery section: entities, spend, how many are 3 days or older, and a link to the queue. It adds one 30-day read of the three pacing facts to the digest cron, fails soft to \"not available\" and stops after 45 seconds. The client alias tick on relabel apply has its own switch (Client alias on relabel). The daily Data quality sweep turns the queue's rows into Data quality items whether this is on or off (D4 A, Luke 30 Nov 2026: Data quality is the one inbox). Off: no age column, no note, no digest section, no alias tick.",
-    area: "planning",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-  },
-  {
-    key: "client_alias_on_relabel",
-    label: "Client alias on relabel",
-    description:
-      "S5b and S5c. Relabels > New relabel preview offers a \"Save as a client alias\" tick. On apply it saves the entity's supplier campaign name as a naming alias of the target plan's client, read by Fireflies meeting title matching and the Match tab. Only a name of 8 or more characters with a digit or a separator is accepted, and never one that, ignoring case and punctuation, overlaps another client's name or alias, or that had delivery on another client's plan in the last 30 days (that check stops after 10 seconds; a failed or late read refuses the save). Delivery being moved away from another client's plan is refused the same way. A generic name that clashes with nothing (such as Always-On) can still be saved, so a planner ticks it knowingly. Needs Unmatched delivery queue on. Off: no tick, and a save flag sent to apply is ignored.",
-    area: "planning",
-    defaultOn: false,
-    clientVisible: false,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["unmatched_delivery_queue"],
-  },
-  {
     key: "data_quality_owner_emails",
     label: "Data quality: owner emails",
     description:
@@ -505,18 +480,6 @@ export const FEATURE_DEFINITIONS = [
     area: "platform",
     defaultOn: false,
     clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-  },
-  {
-    key: "pacing_digest_data_checks",
-    label: "Pacing digest data checks",
-    description:
-      "The pacing digest email (Tue and Fri 09:30 AEDT, 08:30 AEST; vercel.json 30 22 * * 1,4 UTC) gets a Data checks section (C-180). Two counts: rows in MART.VW_PACING_FACT_CM360_DRIFT, where PACING_FACT differs from CM360 (split into rows inside the 14-day refresh window, which the morning refresh rewrites, and rows outside it, which never fix themselves; up to 10 of those are listed), and channel and platform id keys with more than one active LINE_ITEM_LABEL_MAP row. Each check fails soft: until the CD1 migration creates the drift view, or if a query fails, or the switch read and checks are still running 45 seconds after they start (one deadline for all of them), the line says \"check not available\" and the digest still sends. Adds two or three Snowflake reads to the digest cron (the third lists the out-of-window drift rows, only when there are any). Off: no section, no reads.",
-    area: "reporting",
-    defaultOn: false,
-    clientVisible: false,
     toggleRole: "admin",
     source: "switch",
     owner: "Luke",

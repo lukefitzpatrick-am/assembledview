@@ -4,13 +4,10 @@ import { NextResponse } from "next/server"
 
 import { createTask } from "@/lib/codex/repo"
 import { sendHtmlEmail } from "@/lib/email/sendHtmlEmail"
-import { isMarkerApplied } from "@/lib/db/markers"
-import { isFeatureOn } from "@/lib/features/server"
 import { parseMbaNumberFromLineItemId } from "@/lib/mediaplan/lineItemIds"
 import { querySnowflake } from "@/lib/snowflake/query"
 import { RelabelApplyError } from "./applyGuard"
 import { applyRelabel } from "./apply"
-import { loadClientAliasOffer, saveClientAlias } from "./clientAlias"
 import { listRelabelDrift, type RelabelDriftFinding } from "./listRelabelDrift"
 import {
   notifyRelabel,
@@ -35,7 +32,7 @@ import { queryActiveLabelMap } from "./entity"
 import { RelabelRevertError, RELABEL_REVERT_EXPIRED_MESSAGE, revertRelabel } from "./revert"
 import { buildApplyLogPayload } from "./applyGuard"
 import { describeRelabelWrites } from "./shared/describeWrites"
-import type { ClientAliasOffer, RelabelPreview, RelabelQueryFn } from "./shared/types"
+import type { RelabelPreview, RelabelQueryFn } from "./shared/types"
 
 export type RelabelHandlerDeps = {
   previewRelabel: typeof previewRelabel
@@ -51,14 +48,6 @@ export type RelabelHandlerDeps = {
   notify: typeof notifyRelabel
   notifyIo: RelabelNotifyDeps
   listRelabelDrift?: typeof listRelabelDrift
-  /** S5b: the "Save as a client alias" tick. Absent reads as switch off. */
-  clientAlias?: {
-    isOn: () => Promise<boolean>
-    loadOffer: (preview: RelabelPreview) => Promise<ClientAliasOffer>
-    save: (clientId: number, alias: string) => Promise<boolean>
-    /** C-431: may the relabel log take `alias_save` (marker 0124)? Absent reads as no. */
-    canLog?: () => Promise<boolean>
-  }
 }
 
 const defaultQuery: RelabelQueryFn = async (sql, binds) => {
@@ -83,31 +72,6 @@ export function defaultRelabelHandlerDeps(): RelabelHandlerDeps {
       sendHtmlEmail,
     },
     listRelabelDrift,
-    clientAlias: {
-      isOn: () => isFeatureOn("client_alias_on_relabel"),
-      loadOffer: (preview) =>
-        loadClientAliasOffer(preview, (sql, binds) =>
-          querySnowflake<Record<string, unknown>>(sql, binds ?? [], { label: "pacing-relabel-alias", timeoutMs: 10_000 }),
-        ),
-      save: (clientId, alias) => saveClientAlias(clientId, alias),
-      canLog: () => isMarkerApplied("0124_relabel_log_alias_save"),
-    },
-  }
-}
-
-/** S5b: the alias offer when the switch is on, else null. A failed read is offered as refused, never thrown. */
-async function clientAliasOfferIfOn(preview: RelabelPreview, deps: RelabelHandlerDeps): Promise<ClientAliasOffer | null> {
-  if (!deps.clientAlias || !(await deps.clientAlias.isOn())) return null
-  try {
-    return await deps.clientAlias.loadOffer(preview)
-  } catch (err) {
-    console.error("[api/pacing/relabels] client alias offer failed", err)
-    return {
-      campaignName: "",
-      clientId: null,
-      clientName: null,
-      refusal: "Could not check this name against other clients and their delivery just now, so it cannot be saved. Preview again to retry.",
-    }
   }
 }
 
@@ -192,8 +156,7 @@ export async function runRelabelPreview(
       actorEmail,
       payload: previewPayload(preview),
     })
-    const clientAlias = await clientAliasOfferIfOn(preview, deps)
-    return NextResponse.json({ preview, ...(clientAlias ? { clientAlias } : {}) })
+    return NextResponse.json({ preview })
   } catch (err) {
     const soft = unavailable(err)
     if (soft) return soft
@@ -207,8 +170,6 @@ export async function runRelabelApply(
     reason: string
     acknowledgeWarnings?: boolean
     saveAsRequest?: boolean
-    /** S5b: save the entity's campaign name as the target client's alias after the apply. */
-    saveClientAlias?: boolean
   },
   actorEmail: string,
   deps: RelabelHandlerDeps = defaultRelabelHandlerDeps(),
@@ -271,15 +232,6 @@ export async function runRelabelApply(
       return NextResponse.json({ requested: true, relabel: blocked, preview })
     }
 
-    // S5b: a refused alias stops the apply before any write; the reason goes on the tick box.
-    const alias = args.saveClientAlias ? await clientAliasOfferIfOn(preview, deps) : null
-    if (alias && (alias.refusal || alias.clientId == null)) {
-      return NextResponse.json(
-        { error: "alias_refused", field: "saveClientAlias", message: alias.refusal ?? "The alias cannot be saved." },
-        { status: 400 },
-      )
-    }
-
     const result = await deps.applyRelabel(preview, {
       reason,
       actorEmail,
@@ -304,8 +256,7 @@ export async function runRelabelApply(
       }),
       deps.notifyIo,
     )
-    const clientAlias = alias ? await saveAliasAfterApply(alias, deps, { relabelId: result.relabelId, actorEmail }) : null
-    return NextResponse.json({ result, preview, ...(clientAlias ? { clientAlias } : {}) })
+    return NextResponse.json({ result, preview })
   } catch (err) {
     const soft = unavailable(err)
     if (soft) return soft
@@ -316,44 +267,6 @@ export async function runRelabelApply(
     }
     console.error("[api/pacing/relabels] POST apply failed", err)
     return NextResponse.json({ error: "internal_error" }, { status: 500 })
-  }
-}
-
-/** S5b: the relabel is applied whatever happens here; the answer says whether the alias was saved. */
-async function saveAliasAfterApply(
-  alias: ClientAliasOffer,
-  deps: RelabelHandlerDeps,
-  who: { relabelId: number; actorEmail: string },
-): Promise<{ saved: boolean; alias: string; clientName: string | null; message?: string }> {
-  const base = { alias: alias.campaignName, clientName: alias.clientName }
-  try {
-    if (await deps.clientAlias!.save(alias.clientId!, alias.campaignName)) {
-      await logAliasSave(alias, deps, who)
-      return { saved: true, ...base }
-    }
-    return { saved: false, ...base, message: "Not saved: a client already has this alias." }
-  } catch (err) {
-    console.error("[api/pacing/relabels] client alias save failed", err)
-    return { saved: false, ...base, message: "Not saved: the alias could not be written. The relabel is applied." }
-  }
-}
-
-/** C-431 (S5b Q2 A): who saved which alias, once 0124 allows the action. The alias stays saved if this fails. */
-async function logAliasSave(
-  alias: ClientAliasOffer,
-  deps: RelabelHandlerDeps,
-  who: { relabelId: number; actorEmail: string },
-): Promise<void> {
-  try {
-    if (!(await deps.clientAlias?.canLog?.())) return
-    await deps.insertLog({
-      relabelId: who.relabelId,
-      action: "alias_save",
-      actorEmail: who.actorEmail,
-      payload: { clientId: alias.clientId, clientName: alias.clientName, alias: alias.campaignName },
-    })
-  } catch (err) {
-    console.error("[api/pacing/relabels] alias_save log failed; the alias is saved", err)
   }
 }
 

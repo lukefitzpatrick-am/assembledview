@@ -120,29 +120,6 @@ export async function resolveEntity(
   }
 }
 
-/** S5b: the entity's latest campaign name (one row, CAMPAIGN_NAME). Binds as `resolveEntity`. */
-function buildEntityCampaignSql(route: RelabelFactRoute): string {
-  const match = entityMatchSql(route)
-  return `
-    SELECT MAX_BY(TRIM(CAST(CAMPAIGN_NAME AS VARCHAR)), CAST(DATE_DAY AS DATE)) AS CAMPAIGN_NAME
-    FROM ${route.table}
-    WHERE LOWER(TRIM(CHANNEL)) = LOWER(TRIM(?))
-      AND ${match}
-      AND NULLIF(TRIM(CAST(CAMPAIGN_NAME AS VARCHAR)), '') IS NOT NULL
-  `
-}
-
-/** S5b: the campaign name the platform gives this entity, latest day first; "" when none. */
-export async function resolveEntityCampaignName(
-  args: { channel: string; platformEntityId: string },
-  query: RelabelQueryFn,
-): Promise<string> {
-  const channel = String(args.channel ?? "").trim()
-  const route = factRouteForChannel(channel)
-  const rows = await query(buildEntityCampaignSql(route), entityBinds(channel, args.platformEntityId, route))
-  return String(rows[0]?.CAMPAIGN_NAME ?? "").trim()
-}
-
 export function mbaFromLineItemId(lineItemId: string): string | null {
   const parsed = parseMbaNumberFromLineItemId(lineItemId)
   return parsed ? parsed.toLowerCase() : null

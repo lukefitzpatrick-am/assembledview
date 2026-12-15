@@ -11,7 +11,7 @@
  *   way. The queue is the list to clear before it goes on.
  * - Relabel drift: an applied relabel whose label map row is missing or points
  *   elsewhere. Legacy map rows (no relabel) are not problems and write nothing.
- * - Unmatched delivery (S5b, C-387; UX2 D4 A: no longer needs `unmatched_delivery_queue`):
+ * - Unmatched delivery (S5b, C-387; UX2 D4 A):
  *   the Relabels > Unmapped queue read (30 days of the three pacing facts),
  *   one item per plan and line where the suggestion names them, else per
  *   campaign. The plan's owner owns it; with no plan, no one (Q468: Unassigned,
@@ -188,18 +188,17 @@ async function withoutIgnored(rows: UnmappedDeliveryRow[], db: Exec): Promise<Un
   return ignored.size ? rows.filter((r) => !ignored.has(ignoredKey(r.channel, r.platformEntityId))) : rows
 }
 
-/** S5b: the whole unmatched read stops here, as the digest's does, so the cron keeps its 300 s. */
+/** S5b: the whole unmatched read stops here, so the cron keeps its 300 s. */
 const UNMATCHED_READ_DEADLINE_MS = 60_000
 
-/** The live warehouse read, each query capped like the digest's (`loadDigestUnmatched`). */
+/** The live warehouse read, each query capped at the same deadline. */
 const liveQuery: UnmappedPlacementQueryFn = (sqlText, binds, options) =>
   querySnowflake<Record<string, unknown>>(sqlText, binds, { ...options, timeoutMs: UNMATCHED_READ_DEADLINE_MS })
 
 /**
  * S5b: the queue's rows, or null when the read fails or passes the deadline.
  * UX2 (D4 A, Luke 30 Nov 2026): Data quality is the one inbox, so the sweep
- * always reads the queue; `unmatched_delivery_queue` keeps only the Relabels
- * age column, the supplier note and the digest section.
+ * always reads the queue.
  */
 async function readUnmatchedDelivery(query: UnmappedPlacementQueryFn, deadlineMs: number): Promise<UnmappedDeliveryRow[] | null> {
   let timer: ReturnType<typeof setTimeout> | undefined

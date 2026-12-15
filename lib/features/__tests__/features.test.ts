@@ -214,18 +214,19 @@ test("page model: groups, source labels, hints and toggle state", () => {
     ready: true,
     states: [
       { key: "publish_validation", enabled: false, source: "default", row: null },
-      { key: "client_alias_on_relabel", enabled: true, source: "switch", row: row("client_alias_on_relabel", true, { note: "smoke done" }) },
+      { key: "codex_routines", enabled: true, source: "switch", row: row("codex_routines", true, { note: "smoke done" }) },
       { key: "finance_month_end", enabled: true, source: "env", row: null },
       { key: "csp_enforce", enabled: true, source: "vercel", row: null },
     ],
     roles: { admin: true, financeAdmin: true },
+    markers: ["0133_codex_phase4"],
   })
-  assert.deepEqual(groups.map((g) => g.area), ["finance", "planning", "reporting", "platform"])
+  assert.deepEqual(groups.map((g) => g.area), ["finance", "planning", "platform"])
   const all = groups.flatMap((g) => g.rows)
   assert.equal(all.length, FEATURE_DEFINITIONS.length)
-  const actions = all.find((r) => r.key === "client_alias_on_relabel")!
+  const actions = all.find((r) => r.key === "codex_routines")!
   assert.equal(actions.sourceLabel, "Switch")
-  assert.match(actions.hint ?? "", /Also needs Unmatched delivery queue on/)
+  assert.match(actions.hint ?? "", /Also needs Tasks: notifications on/)
   assert.match(actions.lastChanged ?? "", /by Luke/)
   assert.equal(actions.note, "smoke done")
   assert.equal(all.find((r) => r.key === "finance_month_end")!.sourceLabel, "Env var FINANCE_MONTH_END")
@@ -299,39 +300,6 @@ test("every on/off switch is read through the registry: no file reads its env va
     }
   }
   assert.deepEqual(offenders, [])
-})
-
-test("B34: pacing_digest_data_checks defaults off, an admin page switch, no env", async () => {
-  for (const key of ["pacing_digest_data_checks"] as const) {
-    const def = featureDefinition(key)!
-    assert.ok(def, key)
-    assert.equal(def.defaultOn, false, key)
-    assert.equal(def.envName, undefined, key)
-    assert.equal(def.source, "switch", key)
-    assert.equal(def.toggleRole, "admin", key)
-    assert.equal(def.clientVisible, false, key)
-    try {
-      setFeatureRowReaderForTests(async () => new Map())
-      assert.equal(await isFeatureOn(key, {}), false, `${key} with no row`)
-      setFeatureRowReaderForTests(async () => new Map([[key, row(key, true)]]))
-      assert.equal(await isFeatureOn(key, {}), true, `${key} with a row on`)
-    } finally {
-      setFeatureRowReaderForTests(null)
-    }
-  }
-})
-
-test("B34fix: the digest data checks switch names the cron's real schedule and read count", () => {
-  const vercel = JSON.parse(readFileSync(path.join(ROOT, "vercel.json"), "utf8")) as {
-    crons: Array<{ path: string; schedule: string }>
-  }
-  const cron = vercel.crons.find((c) => c.path === "/api/cron/pacing-digest")
-  assert.equal(cron?.schedule, "30 22 * * 1,4", "Mon and Thu 22:30 UTC: if this changes, fix the wording below")
-  const description = featureDefinition("pacing_digest_data_checks")!.description
-  assert.match(description, /Tue and Fri 09:30 AEDT, 08:30 AEST/)
-  assert.doesNotMatch(description, /07:00|7am/)
-  assert.match(description, /two or three Snowflake reads/)
-  assert.match(description, /45 seconds/)
 })
 
 test("B54: publish_validation is off by default, a planning switch sent to the browser, no env, owned by Luke", async () => {

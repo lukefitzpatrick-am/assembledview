@@ -34,7 +34,6 @@ async function handlePOST(request: NextRequest) {
       reason,
       acknowledgeWarnings: json?.acknowledgeWarnings === true,
       saveAsRequest: json?.saveAsRequest === true,
-      saveClientAlias: json?.saveClientAlias === true,
     },
     gate.actorEmail,
   )

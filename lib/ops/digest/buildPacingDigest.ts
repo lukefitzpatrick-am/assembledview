@@ -16,8 +16,8 @@ import {
 } from "@/lib/pacing/campaigns/pacingRowsCache"
 import { pacingScopeKey } from "@/lib/pacing/campaigns/pacingRowsCache"
 import { readPortfolioSnapshot } from "@/lib/pacing/portfolio/portfolioSnapshotStore"
-import type { DigestDataQuality, DigestUnmatchedDelivery, PacingDigestDataChecks } from "@/lib/ops/digest/dataChecks"
-import { loadDigestDataChecks, loadDigestDataQuality, loadDigestUnmatched } from "@/lib/ops/digest/loadDataChecks"
+import type { DigestDataQuality } from "@/lib/ops/digest/dataChecks"
+import { loadDigestDataQuality } from "@/lib/ops/digest/loadDataChecks"
 import {
   buildAdServingDigestCampaignRows,
   buildDigestCampaignRows,
@@ -90,13 +90,6 @@ export type PacingDigestPayload = {
     events: DeliveryRelabelLogRow[]
     drift: RelabelDriftFinding[]
   }
-  /**
-   * B34: CM360 drift and duplicate label map keys. Present only with
-   * `pacing_digest_data_checks` on; each check can be "unavailable".
-   */
-  dataChecks?: PacingDigestDataChecks
-  /** S5: the unmatched delivery queue count. Present only with `unmatched_delivery_queue` on. */
-  unmatched?: DigestUnmatchedDelivery
   /** S17: open Data quality items by owner. Present only with `data_quality_plan_list` on. */
   dataQuality?: DigestDataQuality
 }
@@ -212,26 +205,12 @@ async function finishDigest(
   })
 
   const checksStarted = Date.now()
-  // Both loaders fail soft; the catches are a last guard so the digest still sends.
-  const [dataChecks, unmatched, dataQuality] = await Promise.all([
-    loadDigestDataChecks().catch((err: unknown) => {
-      console.error("[pacing-digest] data checks failed", err)
-      return null
-    }),
-    loadDigestUnmatched(asOfDate).catch((err: unknown) => {
-      console.error("[pacing-digest] unmatched delivery failed", err)
-      return null
-    }),
-    loadDigestDataQuality(now).catch((err: unknown) => {
-      console.error("[pacing-digest] data quality failed", err)
-      return null
-    }),
-  ])
+  // The loader fails soft; the catch is a last guard so the digest still sends.
+  const dataQuality = await loadDigestDataQuality(now).catch((err: unknown) => {
+    console.error("[pacing-digest] data quality failed", err)
+    return null
+  })
   logDigestStage("data_checks", checksStarted, {
-    on: dataChecks != null,
-    cm360Drift: dataChecks?.cm360Drift.status ?? null,
-    labelMapDuplicates: dataChecks?.labelMapDuplicates.status ?? null,
-    unmatched: unmatched?.status ?? null,
     ...(dataQuality ? { dataQuality: dataQuality.status } : {}),
   })
 
@@ -256,8 +235,6 @@ async function finishDigest(
       events: relabelEvents,
       drift: relabelDrift,
     },
-    ...(dataChecks ? { dataChecks } : {}),
-    ...(unmatched ? { unmatched } : {}),
     ...(dataQuality ? { dataQuality } : {}),
   }
 }

@@ -17,8 +17,6 @@ type On = Record<string, boolean>
 /** The getters before B48 (lib/codex/flag.ts, trueUp/flag.ts, deliveryFlags combine*, fromDate combine, the folds). */
 const BEFORE: Record<string, (on: On) => boolean> = {
   codex_routines: (r) => r.codex_notifications && r.codex_routines,
-  // S5c: the alias tick rides on the unmatched delivery queue.
-  client_alias_on_relabel: (r) => r.unmatched_delivery_queue && r.client_alias_on_relabel,
 }
 
 function closure(key: string, out = new Set<string>()): Set<string> {

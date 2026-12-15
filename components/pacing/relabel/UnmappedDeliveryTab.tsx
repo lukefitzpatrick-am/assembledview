@@ -2,18 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { format, parseISO } from "date-fns"
-import { HelpTip } from "@/components/help/Help"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
-import { copyToClipboard } from "@/lib/copyToClipboard"
-import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
-import { clientFeatureOn } from "@/lib/features/client"
 import { formatMoney } from "@/lib/format/money"
 import {
-  daysUnmatched,
   filterUnmappedDeliveryByStem,
-  supplierNoteDraft,
   summariseUnmappedDelivery,
   type UnmappedChannelSummary,
   type UnmappedDeliveryRow,
@@ -58,19 +52,6 @@ export function UnmappedDeliveryTab({
   const [windowDays, setWindowDays] = useState(30)
   const [error, setError] = useState<string | null>(null)
   const [channel, setChannel] = useState<string>("")
-  const [copied, setCopied] = useState<string>("")
-  // The note to select by hand when the clipboard refuses.
-  const [uncopied, setUncopied] = useState<{ name: string; note: string } | null>(null)
-  const queue = clientFeatureOn("unmatched_delivery_queue")
-  const today = useMemo(() => getMelbourneTodayISO(), [])
-
-  const copyNote = async (row: UnmappedDeliveryRow, note: string) => {
-    setCopied("") // so a second copy of the same row is announced again
-    const ok = await copyToClipboard(note)
-    setUncopied(ok ? null : { name: row.name, note })
-    setCopied(ok ? `Supplier note for ${row.name} copied.` : `Could not copy. The note for ${row.name} is below the table; select it and copy.`)
-  }
-
 
   const load = useCallback(async () => {
     setError(null)
@@ -139,12 +120,6 @@ export function UnmappedDeliveryTab({
               <th className="p-2">Name</th>
               <th className="p-2">Campaign</th>
               <th className="p-2">Dates</th>
-              {queue ? (
-                <th className="p-2 whitespace-nowrap">
-                  Days unmatched
-                  <HelpTip id="unmatchedDays" label="Days unmatched" />
-                </th>
-              ) : null}
               <th className="p-2 text-right">Spend</th>
               <th className="p-2 text-right">Impressions</th>
               <th className="p-2">Line id now</th>
@@ -154,7 +129,6 @@ export function UnmappedDeliveryTab({
           </thead>
           <tbody>
             {visible.map((row) => {
-              const note = queue ? supplierNoteDraft(row, today) : null
               const action =
                 row.suggestion.kind === "match" ? (
                   <a
@@ -178,7 +152,6 @@ export function UnmappedDeliveryTab({
                     {row.account ? <div className="text-muted-foreground">Account {row.account}</div> : null}
                   </td>
                   <td className="p-2 whitespace-nowrap">{formatDateRange(row.firstDate, row.lastDate)}</td>
-                  {queue ? <td className="num p-2 text-right">{daysUnmatched(row, today)}</td> : null}
                   <td className="num p-2 text-right">{formatMoney(row.spend)}</td>
                   <td className="num p-2 text-right">{numberFmt.format(row.impressions)}</td>
                   <td className="p-2 font-mono">{row.currentLineItemId ?? "-"}</td>
@@ -186,42 +159,13 @@ export function UnmappedDeliveryTab({
                     <Badge variant={kindVariant(row.suggestion.kind)}>{KIND_LABEL[row.suggestion.kind]}</Badge>
                     <div className="mt-1 text-muted-foreground">{row.suggestion.action}</div>
                   </td>
-                  <td className="p-2">
-                    {note ? (
-                      <div className="flex flex-col gap-1">
-                        {action}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`Copy supplier note for ${row.name}`}
-                          title={note}
-                          onClick={() => void copyNote(row, note)}
-                        >
-                          Copy supplier note
-                        </Button>
-                      </div>
-                    ) : (
-                      action
-                    )}
-                  </td>
+                  <td className="p-2">{action}</td>
                 </tr>
               )
             })}
           </tbody>
         </table>
       </div>
-      {queue ? (
-        <p role="status" aria-live="polite" className="min-h-4 text-xs text-muted-foreground">
-          {copied}
-        </p>
-      ) : null}
-      {queue && uncopied ? (
-        <label className="block space-y-1 text-xs">
-          <span>Supplier note for {uncopied.name}</span>
-          <textarea readOnly rows={12} value={uncopied.note} className="w-full rounded-card border border-border bg-background p-2 font-mono" />
-        </label>
-      ) : null}
     </div>
   )
 }

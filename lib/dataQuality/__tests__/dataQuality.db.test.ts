@@ -18,8 +18,6 @@ import * as schema from "@/db/schema"
 import type { Db } from "@/db"
 import { classifyTestDatabaseUrl } from "@/lib/testing/testDatabaseGuard"
 
-import { setFeatureRowReaderForTests } from "../../features/server.js"
-import type { FeatureRow } from "../../features/registry.js"
 import { sqlStateOf } from "../../db/pgError.js"
 import { closeDataQualityItem, listOpenDataQualityItems, recordFindings, type DataQualityFinding } from "../items.server.js"
 import { runDataQualitySweep } from "../sources.server.js"
@@ -94,9 +92,6 @@ const finding = (mba: string, line: string | null, ruleKey: DataQualityFinding["
   fixHref: `/mediaplans/mba/${mba}/edit`,
 })
 
-function switchRow(on: boolean): FeatureRow {
-  return { key: "unmatched_delivery_queue", enabled: on, updatedAt: null, updatedBy: null, updatedByName: null, note: null }
-}
 
 describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
   let client: ReturnType<typeof postgres>
@@ -114,7 +109,6 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
     await client.unsafe(MIGRATION)
   })
   after(async () => {
-    setFeatureRowReaderForTests(null)
     await client?.unsafe("DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;")
     await client?.end()
   })
@@ -361,8 +355,6 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
   })
 
   // S5b (C-387): unmatched delivery from the queue read, through the same writer.
-  const both = (unmatched: boolean) =>
-    setFeatureRowReaderForTests(async () => new Map([["unmatched_delivery_queue", switchRow(unmatched)]]))
   const deliveryRow = (id: string, name: string, campaign: string) => ({
     CHANNEL: "Social - Meta", PLATFORM_LINE_ITEM_ID: id, NAME: name, CAMPAIGN_NAME: campaign, ACCOUNT: null,
     RESOLVED_LINE_ITEM_ID: null, FIRST_DATE: "2026-11-01", LAST_DATE: "2026-11-20", SPEND: 100, IMPRESSIONS: 1000,
@@ -393,7 +385,6 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
     const ops = process.env.OPS_EMAIL_TO
     process.env.OPS_EMAIL_TO = " Ops@AM.test , other@am.test"
     try {
-      both(true)
       await plan(client, "pgaa001", 1, null, [{ id: "pgaa001sm1", publisher: "Meta" }])
       const w = warehouse(ROWS)
       const result = await runDataQualitySweep(null, db, w.query)
@@ -413,7 +404,6 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
   })
 
   it("unmatched delivery: a failed warehouse read resolves nothing; a complete read resolves what is gone", async () => {
-    both(true)
     await plan(client, "pgaa001", 1, null, [{ id: "pgaa001sm1", publisher: "Meta" }])
     await runDataQualitySweep(null, db, warehouse(ROWS).query)
     const before = await openDelivery()
@@ -429,7 +419,6 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
   })
 
   it("unmatched delivery: a test client's plan gets no item, as the publish source skips it", async () => {
-    both(true)
     await plan(client, "pgaa001", 1, null, [{ id: "pgaa001sm1", publisher: "Meta" }])
     await plan(client, "krus001", 4, null, [{ id: "krus001sm1", publisher: "Meta" }])
     const rows = [ROWS[0]!, deliveryRow("5", "AU krus001sm1 test", "Krusty"), deliveryRow("6", "AU krus001 test", "Krusty AU")]
@@ -440,7 +429,6 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
   })
 
   it("unmatched delivery: a name marked Not ours (Q464) gets no item, and its open item resolves", async () => {
-    both(true)
     await plan(client, "pgaa001", 1, null, [{ id: "pgaa001sm1", publisher: "Meta" }])
     await runDataQualitySweep(null, db, warehouse(ROWS).query)
     assert.equal((await openDelivery()).length, 3)
@@ -452,7 +440,6 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
   })
 
   it("unmatched delivery: a read past its deadline counts as failed and resolves nothing", async () => {
-    both(true)
     await plan(client, "pgaa001", 1, null, [{ id: "pgaa001sm1", publisher: "Meta" }])
     await runDataQualitySweep(null, db, warehouse(ROWS).query)
     const before = await openDelivery()
@@ -461,14 +448,5 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
     const late = await runDataQualitySweep(null, db, hang, 50)
     assert.equal("unmatchedDelivery" in late!, false)
     assert.deepEqual(await openDelivery(), before)
-  })
-
-  it("unmatched delivery: UX2 D4 A, the queue feeds Data quality even with unmatched_delivery_queue off", async () => {
-    both(false)
-    await plan(client, "pgaa001", 1, null, [{ id: "pgaa001sm1", publisher: "Meta" }])
-    const w = warehouse(ROWS)
-    const result = await runDataQualitySweep(null, db, w.query)
-    assert.deepEqual(w.calls, ["unmapped_delivery", "unmapped_delivery_lookup"])
-    assert.equal(result!.unmatchedDelivery!.written, 3)
   })
 })

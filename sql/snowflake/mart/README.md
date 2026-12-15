@@ -76,8 +76,8 @@ two keys), and every JOIN onto that CTE matches on both channel and platform id.
   `migrations/2026-11-09_CD1_pacing_fact_cm360_drift_view_ACCOUNTADMIN.sql`;
   the current text is
   `migrations/2026-11-29_CD2_drift_view_manual_replaces_raw_ACCOUNTADMIN.sql`.
-  The pacing digest (Tue and Fri 09:30 AEDT, 08:30 AEST) counts it (`lib/ops/digest/dataChecks.ts`, switch
-  `pacing_digest_data_checks`, B34) and fails soft until it exists.
+  No app reads it: the pacing digest Data checks section (B34) was retired
+  15 Dec (Q562). Query it by hand.
 - `migrations/2026-11-09_BV7_bic_7plus_label_map_fanout_ACCOUNTADMIN.sql` records
   the BIC 7plus BVOD correction (applied by Luke on 9 Nov, 15 rows).
 - In a view file with a migration copy, the views file is the source and the

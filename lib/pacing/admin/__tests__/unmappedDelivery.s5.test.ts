@@ -7,8 +7,6 @@ import {
   getUnmappedDelivery,
   lookupCandidates,
   suggestUnmappedFix,
-  supplierNoteDraft,
-  supplierNoteDue,
 } from "../unmappedDelivery.js"
 
 function raw(over: Partial<Parameters<typeof suggestUnmappedFix>[0]> = {}) {
@@ -151,31 +149,6 @@ test("S5: days unmatched counts calendar days from the first unmatched day; bad 
   assert.equal(daysUnmatched({ firstDate: "2026-13-40" }, "2026-11-23"), 0)
 })
 
-test("S5: no supplier note before 3 days; from 3 days a draft that asks for the line id", () => {
-  assert.equal(supplierNoteDraft(queued({ firstDate: "2026-11-21" }), "2026-11-23"), null)
-  const note = supplierNoteDraft(queued({ firstDate: "2026-11-20", account: "123" }), "2026-11-23")!
-  assert.match(note, /^Hi,/)
-  assert.match(note, /Delivery on Social - Meta has had no Assembled Media plan line id for at least 3 days/)
-  assert.match(note, /Ad set: Ad set A \(555\)/)
-  assert.match(note, /Campaign: Brand AU \(account 123\)/)
-  assert.match(note, /2026-11-20 to 2026-11-20, \$1,234\.50 spend, 1,000 impressions/)
-  assert.match(note, /Please put the plan line id \(it starts PGAAUS010\) in the ad set name\./)
-})
-
-test("S5: the note names the suggested line for a relabel, and asks which booking when nothing is known", () => {
-  const relabel = supplierNoteDraft(
-    queued({ suggestion: { kind: "relabel", mba: "pgaaus010", lineItemId: "pgaaus010sm1", action: "x" } }),
-    "2026-11-30",
-  )!
-  assert.match(relabel, /Please put pgaaus010sm1 in the ad set name\./)
-  const unknown = supplierNoteDraft(
-    queued({ channel: "Ad Serving - CM360", suggestion: { kind: "rename", mba: null, lineItemId: null, action: "x" } }),
-    "2026-11-30",
-  )!
-  assert.match(unknown, /Please tell us which booking this is, and put the plan line id in the placement name\./)
-  assert.match(unknown, /Placement: Ad set A/)
-})
-
 test("S5fix (H1): any legacy row with spend goes to Match, whatever the channel; only no spend pre-fills", () => {
   const one = { ...published, linesByMba: new Map([["pgaaus010", [{ lineItemId: "pgaaus010dd1", lineChannel: "digi_display" }]]]) }
   for (const spend of [0.01, 5000]) {
@@ -201,22 +174,4 @@ test("S5fix (L4b): line ids, MBAs and legacy MBAs bind in that order", async () 
   const sql = buildPublishedLookupSql(1, 1, 1)!
   const order = ["'line'", "'mba'", "'mline'"].map((k) => sql.indexOf(k))
   assert.deepEqual([...order].sort((a, b) => a - b), order)
-})
-
-test("S5fix (M1): a note only when the supplier can fix the name", () => {
-  const today = "2026-11-30"
-  // The name already carries a current plan line id: ours to relabel or add, not the supplier's.
-  assert.equal(supplierNoteDraft(queued({ name: "Brand pgaaus010sm1 AU", suggestion: { kind: "relabel", mba: "pgaaus010", lineItemId: "pgaaus010sm1", action: "x" } }), today), null)
-  assert.equal(supplierNoteDraft(queued({ currentLineItemId: "pgaaus010sm9", suggestion: { kind: "add_line", mba: "pgaaus010", lineItemId: "pgaaus010sm9", action: "x" } }), today), null)
-  // No plan line id at all: the MBA token row and the rename row.
-  assert.ok(supplierNoteDraft(queued(), today))
-  assert.ok(supplierNoteDraft(queued({ suggestion: { kind: "rename", mba: null, lineItemId: null, action: "x" } }), today))
-  // An old id, sent to Match or pre-filled: the supplier must put the current id in.
-  const old = supplierNoteDraft(queued({ currentLineItemId: "pgaaus010ml1", suggestion: { kind: "match", mba: "pgaaus010", lineItemId: "pgaaus010ml1", action: "x" } }), today)!
-  assert.match(old, /has carried the old plan line id pgaaus010ml1 for at least \d+ days/)
-  assert.match(old, /Please put the current plan line id \(it starts PGAAUS010\) in the ad set name\./)
-  const noCode = supplierNoteDraft(queued({ currentLineItemId: "pgaaus0101", suggestion: { kind: "relabel", mba: "pgaaus010", lineItemId: "pgaaus010sm1", action: "x" } }), today)!
-  assert.match(noCode, /Please put pgaaus010sm1 in the ad set name\./)
-  assert.equal(supplierNoteDue(queued({ currentLineItemId: "pgaaus010sm9" }), today), false)
-  assert.equal(supplierNoteDue(queued({ currentLineItemId: "pgaaus010ml9" }), today), true)
 })

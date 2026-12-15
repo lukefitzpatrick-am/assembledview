@@ -3,7 +3,6 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { setClientFeatureSnapshot } from "@/lib/features/client"
 import { RelabelsClient } from "../RelabelsClient"
 
 const PREVIEW = {
@@ -32,7 +31,7 @@ const OFFER = { campaignName: "PGA_AU_2026_Tour", clientId: 7, clientName: "PGA"
 
 type Answer = { status?: number; body: unknown }
 
-describe("RelabelsClient: Save as a client alias (S5b)", () => {
+describe("RelabelsClient: the Save as a client alias tick is retired (Q562)", () => {
   let container: HTMLDivElement
   let root: Root
   let previewAnswer: unknown
@@ -66,7 +65,6 @@ describe("RelabelsClient: Save as a client alias (S5b)", () => {
     act(() => root.unmount())
     container.remove()
     vi.unstubAllGlobals()
-    setClientFeatureSnapshot(null)
   })
 
   async function settle() {
@@ -97,68 +95,7 @@ describe("RelabelsClient: Save as a client alias (S5b)", () => {
 
   const tick = () => container.querySelector<HTMLInputElement>("#relabel-save-alias")
 
-  it("offers a labelled tick with a help tip and sends saveClientAlias only when ticked", async () => {
-    await openAndPreview()
-    const box = tick()!
-    expect(box).toBeTruthy()
-    expect(box.disabled).toBe(false)
-    expect(container.querySelector('label[for="relabel-save-alias"]')?.textContent).toBe(
-      'Save as a client alias: "PGA_AU_2026_Tour" for PGA',
-    )
-    expect(container.querySelector('[aria-label="Help: Save as a client alias"]')).toBeTruthy()
-
-    await act(async () => button("Apply").click())
-    await settle()
-    expect(applyBodies[0]).not.toHaveProperty("saveClientAlias")
-
-    await openAndPreview()
-    act(() => tick()!.click())
-    await act(async () => button("Apply").click())
-    await settle()
-    expect(applyBodies[1]).toMatchObject({ saveClientAlias: true })
-  })
-
-  it("a refused name keeps the tick focusable but unusable, and says why on the field", async () => {
-    previewAnswer = { preview: PREVIEW, clientAlias: { ...OFFER, refusal: '"Prospecting" has no digit or separator.' } }
-    await openAndPreview()
-    const box = tick()!
-    expect(box.disabled).toBe(false)
-    expect(box.getAttribute("aria-disabled")).toBe("true")
-    act(() => box.click())
-    expect(tick()!.checked).toBe(false)
-    const reason = document.getElementById(box.getAttribute("aria-describedby")!)
-    expect(reason?.textContent).toBe('"Prospecting" has no digit or separator.')
-    await act(async () => button("Apply").click())
-    await settle()
-    expect(applyBodies[0]).not.toHaveProperty("saveClientAlias")
-  })
-
-  it("a second preview clears the tick, so an alias is never saved for the wrong entity", async () => {
-    await openAndPreview()
-    act(() => tick()!.click())
-    expect(tick()!.checked).toBe(true)
-    await act(async () => button("Preview").click())
-    await settle()
-    expect(tick()!.checked).toBe(false)
-    await act(async () => button("Apply").click())
-    await settle()
-    expect(applyBodies[0]).not.toHaveProperty("saveClientAlias")
-  })
-
-  it("an apply refused for the alias puts the reason on the tick box", async () => {
-    applyAnswer = { status: 400, body: { error: "alias_refused", field: "saveClientAlias", message: "Already another client's alias." } }
-    await openAndPreview()
-    act(() => tick()!.click())
-    await act(async () => button("Apply").click())
-    await settle()
-    const box = tick()!
-    expect(box.getAttribute("aria-invalid")).toBe("true")
-    expect(document.activeElement).toBe(box)
-    expect(document.getElementById(box.getAttribute("aria-describedby")!)?.textContent).toBe("Already another client's alias.")
-  })
-
-  it("no offer (switch off): no tick, and the apply body is as before", async () => {
-    previewAnswer = { preview: PREVIEW }
+  it("no tick even when a preview carries an offer, and the apply body has no saveClientAlias", async () => {
     await openAndPreview()
     expect(tick()).toBeNull()
     await act(async () => button("Apply").click())
