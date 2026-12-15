@@ -30,7 +30,10 @@ export async function readPlanLines(warehouseChannel: string, db: Pick<Db, "exec
         lower(m.mba_number) AS "mba", COALESCE(v.campaign_name, m.campaign_name) AS "campaignName",
         v.campaign_start_date::text AS "startDate", v.campaign_end_date::text AS "endDate",
         lower(li.line_item_id) AS "lineItemId", li.channel::text AS "lineChannel",
-        li.platform, li.publisher, li.market, li.buy_type AS "buyType"
+        NULLIF(trim(li.platform), '') AS "platform", NULLIF(trim(li.publisher), '') AS "publisher",
+        NULLIF(trim(li.attrs->>'site'), '') AS "site", NULLIF(trim(li.market), '') AS "market",
+        NULLIF(trim(li.buying_demo), '') AS "buyingDemo", NULLIF(trim(li.buy_type), '') AS "buyType",
+        NULLIF(concat_ws(' · ', NULLIF(trim(li.attrs->>'creative_targeting'), ''), NULLIF(trim(li.attrs->>'targeting_attribute'), '')), '') AS "targeting"
       FROM media_plan_masters m
       JOIN media_plan_versions v ON v.id = m.published_version_id AND v.published_at IS NOT NULL
       JOIN line_items li ON li.version_id = v.id

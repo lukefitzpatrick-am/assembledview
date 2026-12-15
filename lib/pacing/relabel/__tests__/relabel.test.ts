@@ -235,6 +235,27 @@ test("preview detects the CM360 double-count pattern from BICAU002 7plus fixture
   assert.deepEqual(preview.duplicateOldNameDays, ["2026-08-10"])
 })
 
+test("a placement name with delivery in two campaigns warns that both move; a search ad group id never does", async () => {
+  const rows = [
+    { date: "2026-12-01", lineItemName: "p1", lineItemId: null, spend: 1, impressions: 1, campaignName: "Client A Summer" },
+    { date: "2026-12-02", lineItemName: "p1", lineItemId: null, spend: 1, impressions: 1, campaignName: "Client A Winter" },
+  ]
+  const run = (channel: string) =>
+    previewRelabel(
+      { channel, platformEntityId: "p1", lineItemId: BICAU_LINE },
+      {
+        resolveEntity: async () => ({ channel, platformEntityId: "p1", entityName: "p1", cardChannel: cardChannelFromWarehouse(channel), route: factRouteForChannel(channel), attributions: [] }),
+        lookupPublishedLine: async () => null,
+        lookupActiveLabelMap: async () => null,
+        loadMoveRows: async () => rows,
+      },
+    )
+  const cm = await run(CM360_PACING_CHANNEL)
+  assert.match(cm.warnings.find((w) => w.code === "name_in_many_campaigns")?.message ?? "", /2 campaigns \(Client A Summer, Client A Winter\)/)
+  const search = await run(SEARCH_CHANNEL)
+  assert.ok(!search.warnings.some((w) => w.code === "name_in_many_campaigns"))
+})
+
 test("apply refuses when preview has blocks", () => {
   const preview = basePreview({
     blocks: [{ code: "channel_mismatch", message: "no" }],

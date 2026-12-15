@@ -25,6 +25,8 @@ export type ComboboxOption = {
   value: string
   label: string
   keywords?: string
+  /** A second, smaller line under the label in the list (searched too). */
+  description?: string
   disabled?: boolean
 }
 
@@ -140,7 +142,7 @@ export function Combobox({
             <CommandGroup>
               {sortedOptions.map((option) => {
                 const isSelected = option.value === value
-                const searchValue = `${option.label} ${option.keywords ?? ""}`.trim()
+                const searchValue = `${option.label} ${option.keywords ?? ""} ${option.description ?? ""}`.trim()
 
                 return (
                   <CommandItem
@@ -153,7 +155,14 @@ export function Combobox({
                     }}
                   >
                     <Check className={cn("mr-2 h-4 w-4", isSelected ? "opacity-100" : "opacity-0")} />
-                    <span className="truncate">{option.label}</span>
+                    {option.description ? (
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate">{option.label}</span>
+                        <span className="text-xs text-muted-foreground">{option.description}</span>
+                      </span>
+                    ) : (
+                      <span className="truncate">{option.label}</span>
+                    )}
                   </CommandItem>
                 )
               })}

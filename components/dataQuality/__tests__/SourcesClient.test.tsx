@@ -19,7 +19,7 @@ const days = (n: number) =>
 
 const line = (lineItemId: string, mba = "they001", client = "The Y") => ({
   client, mba, campaignName: "Summer", startDate: "2026-12-01", endDate: "2026-12-31", lineItemId,
-  lineChannel: "social", platform: "Meta", publisher: null, market: "VIC", buyType: "cpm",
+  lineChannel: "social", platform: "Meta", publisher: null, site: null, market: "VIC", buyingDemo: "P18+", buyType: "cpm", targeting: "Lookalike buyers",
 })
 const PLAN_LINES = [line("boss007sm1", "boss007", "Boss Engineering"), line("they001sm1"), line("they001sm2")]
 
@@ -142,8 +142,10 @@ describe("SourcesClient", () => {
     const dialog = document.body.querySelector("[role='dialog']")!
     expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u) === "/api/data-quality/plan-lines?channel=Social%20-%20Meta")).toBe(true)
     expect([...dialog.querySelectorAll("[role='combobox']")].map((b) => b.textContent)).toEqual([
-      "The Y", "THEY001 · Summer (2026-12-01 to 2026-12-31)", "they001sm1 · Meta · VIC · CPM",
+      "The Y", "THEY001 · Summer (2026-12-01 to 2026-12-31)", "they001sm1 · Meta · VIC · P18+ · CPM",
     ])
+    // The picked line's detail, targeting included, sits under the picker (Luke 15 Dec).
+    expect(dialog.textContent).toContain("Targeting: Lookalike buyers")
     const more = [...dialog.querySelectorAll("a")].find((a) => a.textContent?.startsWith("More options"))!
     expect(more.getAttribute("href")).toBe("/data-quality/relabel?mba=they001&line=they001sm1&channel=Social+-+Meta&entity=123")
   })

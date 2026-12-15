@@ -30,7 +30,7 @@ export function LinkNameDialog({
   onClose: () => void
   onLinked: (n: UnmappedDeliveryRow, lineItemId: string) => void
 }) {
-  const ids = { client: useId(), plan: useId(), line: useId(), error: useId() }
+  const ids = { client: useId(), plan: useId(), line: useId(), detail: useId(), error: useId() }
   const [lines, setLines] = useState<PlanLineOption[] | null>(null)
   const [client, setClient] = useState("")
   const [mba, setMba] = useState("")
@@ -76,8 +76,10 @@ export function LinkNameDialog({
   }))
   const lineOptions = all.filter((l) => l.mba === mba).map((l) => ({
     value: l.lineItemId,
-    label: [l.lineItemId, l.platform ?? l.publisher, l.market, l.buyType?.toUpperCase()].filter(Boolean).join(" · "),
+    label: [l.lineItemId, l.platform, l.publisher, l.site, l.market, l.buyingDemo, l.buyType?.toUpperCase()].filter(Boolean).join(" · "),
+    description: l.targeting ?? undefined,
   }))
+  const picked = lineOptions.find((o) => o.value === lineId)
 
   const body = () => ({ channel: name!.channel, platformEntityId: name!.platformEntityId, lineItemId: lineId.trim(), dateFrom: null, dateTo: null })
 
@@ -184,13 +186,19 @@ export function LinkNameDialog({
                 value={lineId}
                 onValueChange={(v) => { setLineId(v); setPreview(null); setError(null) }}
                 placeholder="Pick the line"
-                searchPlaceholder="Search line id, platform or market"
+                searchPlaceholder="Search line id, publisher, market or targeting"
                 emptyText="No line on this plan for this media type."
                 disabled={!mba || busy}
                 preserveOrder
-                aria-describedby={error ? ids.error : undefined}
+                aria-describedby={[picked ? ids.detail : null, error ? ids.error : null].filter(Boolean).join(" ") || undefined}
                 aria-invalid={error ? true : undefined}
               />
+              {picked ? (
+                <p id={ids.detail} className="text-xs text-muted-foreground">
+                  {picked.label}
+                  {picked.description ? <><br />Targeting: {picked.description}</> : null}
+                </p>
+              ) : null}
             </div>
           </ComboboxModalProvider>
           {shown ? (

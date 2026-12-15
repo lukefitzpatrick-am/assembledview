@@ -116,6 +116,8 @@ export type RelabelMoveRow = {
   platformLineItemId?: string | null
   clicks?: number
   results?: number
+  /** The fact's CAMPAIGN_NAME, to warn when one name spans campaigns. */
+  campaignName?: string | null
 }
 
 export type RelabelPreview = {

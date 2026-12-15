@@ -116,6 +116,7 @@ async function defaultLoadMoveRows(
     platformLineItemId: row.PLATFORM_LINE_ITEM_ID == null ? null : String(row.PLATFORM_LINE_ITEM_ID),
     clicks: Number(row.CLICKS) || 0,
     results: Number(row.RESULTS) || 0,
+    campaignName: row.CAMPAIGN_NAME == null ? null : String(row.CAMPAIGN_NAME).trim() || null,
   }))
 }
 
@@ -203,6 +204,16 @@ export async function previewRelabel(
     blocks.push({
       code: "double_count",
       message: `CM360 rows exist for both '${entity.entityName}' and '${entity.entityName}-${lineItemId}' on ${duplicateOldNameDays.length} day(s).`,
+    })
+  }
+
+  // Name-keyed facts (PACING_FACT: CM360 placements, DV360 and partners) move every row with the name, in every
+  // campaign; platform ids (search ad groups, Meta ad sets) never span campaigns.
+  const campaigns = [...new Set(moveRows.map((row) => row.campaignName).filter((c): c is string => Boolean(c)))].sort()
+  if (entity.route.primaryKey === "line_item_name" && campaigns.length > 1) {
+    warnings.push({
+      code: "name_in_many_campaigns",
+      message: `This name has delivery in ${campaigns.length} campaigns (${campaigns.slice(0, 3).join(", ")}${campaigns.length > 3 ? ", …" : ""}). All of them move to ${lineItemId}. Rename the placements in the platform if they belong to different lines.`,
     })
   }
 
