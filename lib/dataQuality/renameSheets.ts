@@ -17,7 +17,7 @@
  * CM360 campaign spreadsheet (placement columns), DV360 partial SDF (line items).
  * Pure and client-safe.
  */
-import { parseLineId } from "@/lib/mediaplan/lineIdInName"
+import { lineIdTokensInName, parseLineId } from "@/lib/mediaplan/lineIdInName"
 import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 
 export const RENAME_SOURCES = ["google_ads", "meta", "cm360", "dv360"] as const
@@ -37,6 +37,9 @@ export type RenameTarget = {
   campaignName: string | null
   siteId: string | null
   siteName: string | null
+  /** The account an import runs in: Google customer, Meta ad account, CM360 campaign, DV360 advertiser. One file each. */
+  group: string | null
+  groupName: string | null
 }
 
 export type RenameItem = {
@@ -49,8 +52,20 @@ export type RenameItem = {
   account: string | null
   lastDate: string
   spend: number
-  /** Empty when Fivetran's tables have no item for it: rename by hand. */
   targets: RenameTarget[]
+  /** Rename by hand: no Fivetran item, or a new name the sheet can't write safely. */
+  byHand: boolean
+}
+
+/**
+ * Why a new name can't go in the sheet, or null. Another line id left in the
+ * name makes DV360 (which reads an id anywhere) ambiguous, so its delivery
+ * would go unmatched; a name starting = + - @ is a formula to Excel.
+ */
+export function unsafeNewName(newName: string, lineId: string): string | null {
+  if (lineIdTokensInName(newName).some((t) => t !== lineId.trim().toLowerCase())) return "it holds another line id"
+  if (/^[=+\-@]/.test(newName)) return "it starts with = + - or @"
+  return null
 }
 
 /**
@@ -84,14 +99,15 @@ export type RenameSheet = {
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "")
 
-/** The file for one source. `campaignId` narrows CM360 to one campaign (its import is per campaign). */
-export function renameSheet(source: RenameSource, items: readonly RenameItem[], campaignId: string | null = null, now = new Date()): RenameSheet {
+/** The file for one source; `group` narrows it to one account, as each import runs in one. */
+export function renameSheet(source: RenameSource, items: readonly RenameItem[], group: string | null = null, now = new Date()): RenameSheet {
   const all = items.flatMap((i) => i.targets.map((t) => ({ item: i, t })))
-  const pairs = campaignId ? all.filter((p) => p.t.campaignId === campaignId) : all
+  const pairs = group ? all.filter((p) => p.t.group === group) : all
+  const tag = group ? `${group.replace(/[^0-9A-Za-z]+/g, "")}-` : ""
   switch (source) {
     case "google_ads":
       return {
-        filename: `rename-google-ads-ad-groups-${ymd(now)}.xlsx`,
+        filename: `rename-google-ads-ad-groups-${tag}${ymd(now)}.xlsx`,
         kind: "xlsx",
         sheetName: "Edit Ad Group(s) Name",
         headers: ["Action", "Customer ID", "Campaign ID", "Ad group ID", "Ad group"],
@@ -99,7 +115,7 @@ export function renameSheet(source: RenameSource, items: readonly RenameItem[], 
       }
     case "meta":
       return {
-        filename: `rename-meta-ad-sets-${ymd(now)}.xlsx`,
+        filename: `rename-meta-ad-sets-${tag}${ymd(now)}.xlsx`,
         kind: "xlsx",
         sheetName: "Ads Manager Template",
         headers: ["Campaign ID", "Campaign Name", "Ad Set ID", "Ad Set Name"],
@@ -107,7 +123,7 @@ export function renameSheet(source: RenameSource, items: readonly RenameItem[], 
       }
     case "cm360":
       return {
-        filename: `rename-cm360-placements-${campaignId ? `${campaignId}-` : ""}${ymd(now)}.xlsx`,
+        filename: `rename-cm360-placements-${tag}${ymd(now)}.xlsx`,
         kind: "xlsx",
         sheetName: "Campaign spreadsheet",
         headers: ["Site ID\n(Placement)", "Site name\n(Placement)", "Placement ID\n(Placement)", "Placement name\n(Placement)"],
@@ -115,7 +131,7 @@ export function renameSheet(source: RenameSource, items: readonly RenameItem[], 
       }
     case "dv360":
       return {
-        filename: `rename-dv360-line-items-sdf-${ymd(now)}.csv`,
+        filename: `rename-dv360-line-items-sdf-${tag}${ymd(now)}.csv`,
         kind: "csv",
         sheetName: "Line items",
         headers: ["Line Item Id", "Name"],
@@ -124,6 +140,7 @@ export function renameSheet(source: RenameSource, items: readonly RenameItem[], 
   }
 }
 
+// The guard never changes a name: unsafeNewName keeps formula-shaped names out of the sheet.
 function csvCell(value: string): string {
   const safe = csvFormulaSafe(value)
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
@@ -135,8 +152,8 @@ export function renameSheetCsv(sheet: RenameSheet): string {
 
 /** One line under each download button (Q479). */
 export const RENAME_HOW_TO: Record<RenameSource, string> = {
-  google_ads: "Google Ads: Tools, Bulk actions, Uploads, then upload this file and preview before applying.",
-  meta: "Meta Ads Manager: Import ads in bulk, choose this file, review the changes, then publish.",
-  cm360: "CM360: open the campaign, Import, Import spreadsheet, choose this file and review before saving.",
-  dv360: "DV360: Advertiser, Resources, Structured data files, Upload, choose this file and review before applying.",
+  google_ads: "Google Ads: in that account, Tools, Bulk actions, Uploads, then upload the file and preview before applying.",
+  meta: "Meta Ads Manager: in that ad account, Import ads in bulk, choose the file, review the changes, then publish.",
+  cm360: "CM360: open that campaign, Import, Import spreadsheet, choose the file and review before saving.",
+  dv360: "DV360: in that advertiser, Resources, Structured data files, Upload, choose the file and review before applying.",
 }

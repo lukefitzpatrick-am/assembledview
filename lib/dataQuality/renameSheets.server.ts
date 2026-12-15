@@ -16,7 +16,7 @@ import "server-only"
 import { roundMoney2 } from "@/lib/money/cents"
 import { labelMapJoinSql, labelMapOneCteSql, type UnmappedPlacementQueryFn } from "@/lib/pacing/admin/unmappedPlacements"
 
-import { nameWithLineId, type RenameItem, type RenameSource } from "./renameSheets"
+import { googleCustomerId, nameWithLineId, unsafeNewName, type RenameItem, type RenameSource } from "./renameSheets"
 
 export const RENAME_WINDOW_DAYS = 30
 
@@ -30,8 +30,9 @@ const SOURCE_SQL: Record<RenameSource, SourceSql> = {
     where: "f.CHANNEL IN ('Search - Google Ads', 'Shopping - Google Ads')",
     name: "TRIM(CAST(f.LINE_ITEM_NAME AS VARCHAR))",
     account: "NULLIF(TRIM(CAST(f.CUSTOMER_ID AS VARCHAR)), '')",
+    // The account is the fact's customer id (h.ACCT), set when the rows are folded.
     items: `SELECT CAST(ID AS VARCHAR) AS ID, NAME, CAST(CAMPAIGN_ID AS VARCHAR) AS CAMPAIGN_ID, CAMPAIGN_NAME,
-        CAST(NULL AS VARCHAR) AS SITE_ID, CAST(NULL AS VARCHAR) AS SITE_NAME
+        CAST(NULL AS VARCHAR) AS SITE_ID, CAST(NULL AS VARCHAR) AS SITE_NAME, CAST(NULL AS VARCHAR) AS GROUP_ID, CAST(NULL AS VARCHAR) AS GROUP_NAME
       FROM ASSEMBLEDVIEW.GOOGLE_ADS.AD_GROUP_HISTORY WHERE _FIVETRAN_ACTIVE`,
     on: "p.ID = h.PID",
   },
@@ -41,7 +42,8 @@ const SOURCE_SQL: Record<RenameSource, SourceSql> = {
     name: ENTITY_NAME,
     account: "CAST(NULL AS VARCHAR)",
     items: `SELECT CAST(ID AS VARCHAR) AS ID, NAME, CAST(CAMPAIGN_ID AS VARCHAR) AS CAMPAIGN_ID, CAST(NULL AS VARCHAR) AS CAMPAIGN_NAME,
-        CAST(NULL AS VARCHAR) AS SITE_ID, CAST(NULL AS VARCHAR) AS SITE_NAME
+        CAST(NULL AS VARCHAR) AS SITE_ID, CAST(NULL AS VARCHAR) AS SITE_NAME,
+        CAST(ACCOUNT_ID AS VARCHAR) AS GROUP_ID, 'Ad account ' || CAST(ACCOUNT_ID AS VARCHAR) AS GROUP_NAME
       FROM ASSEMBLEDVIEW.FACEBOOK_ADS.AD_SET_HISTORY
       QUALIFY ROW_NUMBER() OVER (PARTITION BY ID ORDER BY UPDATED_TIME DESC NULLS LAST) = 1`,
     on: "p.ID = h.PID",
@@ -52,12 +54,13 @@ const SOURCE_SQL: Record<RenameSource, SourceSql> = {
     name: ENTITY_NAME,
     account: "CAST(NULL AS VARCHAR)",
     items: `SELECT CAST(pl.ID AS VARCHAR) AS ID, pl.NAME, CAST(pl.CAMPAIGN_ID AS VARCHAR) AS CAMPAIGN_ID, c.NAME AS CAMPAIGN_NAME,
-        CAST(pl.SITE_ID AS VARCHAR) AS SITE_ID, s.NAME AS SITE_NAME
+        CAST(pl.SITE_ID AS VARCHAR) AS SITE_ID, s.NAME AS SITE_NAME, CAST(pl.CAMPAIGN_ID AS VARCHAR) AS GROUP_ID, c.NAME AS GROUP_NAME
       FROM ASSEMBLEDVIEW.DOUBLE_CLICK_CAMPAIGN_MANAGER.PLACEMENT pl
       LEFT JOIN ASSEMBLEDVIEW.DOUBLE_CLICK_CAMPAIGN_MANAGER.SITE s ON s.ID = pl.SITE_ID
       LEFT JOIN ASSEMBLEDVIEW.DOUBLE_CLICK_CAMPAIGN_MANAGER.CAMPAIGN c ON c.ID = pl.CAMPAIGN_ID
       QUALIFY ROW_NUMBER() OVER (PARTITION BY pl.ID ORDER BY pl._FIVETRAN_SYNCED DESC NULLS LAST) = 1`,
-    on: "LOWER(TRIM(p.NAME)) = LOWER(TRIM(h.NM))",
+    // Placement names repeat across clients: the fact's campaign name (the CM360 campaign) narrows it.
+    on: "LOWER(TRIM(p.NAME)) = h.PID AND (h.CN IS NULL OR LOWER(TRIM(p.CAMPAIGN_NAME)) = LOWER(TRIM(h.CN)))",
   },
   dv360: {
     fact: "ASSEMBLEDVIEW.MART.PACING_FACT",
@@ -66,7 +69,8 @@ const SOURCE_SQL: Record<RenameSource, SourceSql> = {
     name: ENTITY_NAME,
     account: "CAST(NULL AS VARCHAR)",
     items: `SELECT CAST(li.ID AS VARCHAR) AS ID, li.DISPLAY_NAME AS NAME, CAST(li.INSERTION_ORDER_ID AS VARCHAR) AS CAMPAIGN_ID,
-        a.DISPLAY_NAME AS CAMPAIGN_NAME, CAST(NULL AS VARCHAR) AS SITE_ID, CAST(NULL AS VARCHAR) AS SITE_NAME
+        a.DISPLAY_NAME AS CAMPAIGN_NAME, CAST(NULL AS VARCHAR) AS SITE_ID, CAST(NULL AS VARCHAR) AS SITE_NAME,
+        CAST(li.ADVERTISER_ID AS VARCHAR) AS GROUP_ID, a.DISPLAY_NAME AS GROUP_NAME
       FROM ASSEMBLEDVIEW.GOOGLE_DISPLAY_AND_VIDEO_360.LINE_ITEM li
       LEFT JOIN ASSEMBLEDVIEW.GOOGLE_DISPLAY_AND_VIDEO_360.ADVERTISER a ON a.ID = li.ADVERTISER_ID
       QUALIFY ROW_NUMBER() OVER (PARTITION BY li.ID ORDER BY li._FIVETRAN_SYNCED DESC NULLS LAST) = 1`,
@@ -98,7 +102,7 @@ export function buildRenameSql(source: RenameSource): string {
     ),
     p AS (${s.items})
     SELECT h.PID, h.NM, h.CN, h.ACCT, h.LID, h.LAST_DATE, h.SPEND,
-      p.ID AS TARGET_ID, p.NAME AS TARGET_NAME, p.CAMPAIGN_ID, COALESCE(p.CAMPAIGN_NAME, h.CN) AS CAMPAIGN_NAME, p.SITE_ID, p.SITE_NAME
+      p.ID AS TARGET_ID, p.NAME AS TARGET_NAME, p.CAMPAIGN_ID, COALESCE(p.CAMPAIGN_NAME, h.CN) AS CAMPAIGN_NAME, p.SITE_ID, p.SITE_NAME, p.GROUP_ID, p.GROUP_NAME
     FROM h
     LEFT JOIN p ON ${s.on}
     WHERE h.LID IN (
@@ -134,6 +138,7 @@ export function renameItemsFromRows(rows: readonly Record<string, unknown>[]): R
         lastDate: isoDate(r.LAST_DATE),
         spend: roundMoney2(Number(r.SPEND) || 0),
         targets: [],
+        byHand: false,
         done: false,
       }
       byPid.set(pid, item)
@@ -147,6 +152,11 @@ export function renameItemsFromRows(rows: readonly Record<string, unknown>[]): R
       item.done = true
       continue
     }
+    if (unsafeNewName(newName, lineItemId)) {
+      item.byHand = true
+      continue
+    }
+    const account = item.account
     item.targets.push({
       id,
       name,
@@ -155,9 +165,14 @@ export function renameItemsFromRows(rows: readonly Record<string, unknown>[]): R
       campaignName: text(r.CAMPAIGN_NAME),
       siteId: text(r.SITE_ID),
       siteName: text(r.SITE_NAME),
+      // Google has no group column: its account is the fact's customer id.
+      group: text(r.GROUP_ID) ?? account,
+      groupName: text(r.GROUP_NAME) ?? (account ? `Account ${googleCustomerId(account)}` : null),
     })
   }
-  return [...byPid.values()].filter((i) => !(i.done && i.targets.length === 0)).map(({ done: _done, ...i }) => i)
+  return [...byPid.values()]
+    .map(({ done, ...i }) => ({ ...i, byHand: i.byHand || (!done && i.targets.length === 0) }))
+    .filter((i) => i.targets.length || i.byHand)
 }
 
 export async function readRenameItems(source: RenameSource, query: UnmappedPlacementQueryFn): Promise<RenameItem[]> {

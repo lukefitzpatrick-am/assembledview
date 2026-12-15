@@ -10,6 +10,7 @@ import { listMyOpenTasksDue } from "@/lib/codex/myOpenTasks"
 import { userHasCodexShadowAccess } from "@/lib/codex/shadowRoles"
 import { addDaysISO } from "@/lib/dates/civil"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { isFeatureOn } from "@/lib/features/server"
 
 import type { AvaEvidence } from "./evidence"
 import { getMonthEndStatusTool } from "./getMonthEndStatus"
@@ -87,19 +88,21 @@ export async function readMyPriorities(context: AvaToolContext, opts: { pacing: 
   if (!context.roles.includes("admin")) return { content: "Priorities are for staff only.", isError: true }
   const safe = (p: Promise<PartResult>) =>
     p.catch((err): PartResult => ({ ok: false, unavailable: err instanceof Error ? err.message : String(err) }))
+  // Q521: with the plan problems list hidden, priorities leave data quality out rather than say "turned off".
+  const dataQualityOn = await isFeatureOn("data_quality_plan_list").catch(() => false)
   const [tasks, dataQuality, pacing, monthEnd] = await Promise.all([
     safe(myTasks(context)),
-    safe(runPart(getMyDataQualityItemsTool, { owner: "me" }, context)),
+    dataQualityOn ? safe(runPart(getMyDataQualityItemsTool, { owner: "me" }, context)) : Promise.resolve<PartResult | null>(null),
     opts.pacing
       ? safe(runPart(getPacingAttentionTool, { limit: TOP }, context))
       : Promise.resolve<PartResult>({ ok: false, unavailable: "Not read here." }),
     safe(runPart(getMonthEndStatusTool, {}, context)),
   ])
-  const evidence = [tasks, dataQuality, pacing, monthEnd].flatMap((p) => (p.ok ? (p.data.evidence ?? []) : []))
+  const evidence = [tasks, dataQuality, pacing, monthEnd].flatMap((p) => (p?.ok ? (p.data.evidence ?? []) : []))
   return {
     content: jsonContent({
       tasks: trim(tasks, ["tasks"]),
-      dataQuality: trim(dataQuality, ["items"]),
+      ...(dataQuality ? { dataQuality: trim(dataQuality, ["items"]) } : {}),
       // Not per person: pacing covers the clients this person can see (or the page's client), month end the whole agency.
       pacingForYourClients: trim(pacing, ["behind", "overPacing"]),
       monthEndThisMonthAllClients: trim(monthEnd, ["held", "alreadyInXero"]),

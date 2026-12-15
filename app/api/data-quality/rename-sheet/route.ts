@@ -16,7 +16,8 @@ export const maxDuration = 60
  * warehouse read, then JSON for the panel (`format=json`) or the file to
  * import into the platform. Nothing is sent to a platform. Admins only, any
  * admin (Q465). Switch `data_quality_queue` off: 404.
- * `?source=google_ads|meta|cm360|dv360`, CM360 also `&campaign=<id>`.
+ * `?source=google_ads|meta|cm360|dv360&group=<account id>`: one file per
+ * account (Google customer, Meta ad account, CM360 campaign, DV360 advertiser).
  */
 export async function GET(request: NextRequest) {
   const admin = await requireRole(request, ["admin"])
@@ -27,8 +28,8 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams
   const source = params.get("source")
   if (!isRenameSource(source)) return NextResponse.json({ error: "unknown_source" }, { status: 400 })
-  const campaign = params.get("campaign")?.trim() || null
-  if (campaign && !/^\d{1,20}$/.test(campaign)) return NextResponse.json({ error: "bad_campaign" }, { status: 400 })
+  const group = params.get("group")?.trim() || null
+  if (group && !/^\d{1,20}$/.test(group)) return NextResponse.json({ error: "bad_group" }, { status: 400 })
 
   let items
   try {
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
   }
   if (params.get("format") === "json") return NextResponse.json({ source, items })
 
-  const sheet = renameSheet(source, items, campaign)
+  const sheet = renameSheet(source, items, group)
   if (sheet.kind === "csv") {
     return new NextResponse(renameSheetCsv(sheet), {
       headers: {

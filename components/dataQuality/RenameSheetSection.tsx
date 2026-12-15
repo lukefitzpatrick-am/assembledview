@@ -3,11 +3,11 @@
 import { ChevronRight, Download } from "lucide-react"
 import { useEffect, useState } from "react"
 
+import { Button } from "@/components/ui/button"
 import { ErrorState, LoadingState } from "@/components/ui/states"
 import { RENAME_HOW_TO, type RenameItem, type RenameSource } from "@/lib/dataQuality/renameSheets"
 
 const LEVEL: Record<RenameSource, string> = { google_ads: "ad group", meta: "ad set", cm360: "placement", dv360: "line item" }
-const LINK = "inline-flex min-h-10 items-center gap-2 rounded-input border border-border px-3 text-sm font-medium hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 /**
  * Phase 4 (Q471-479): names linked to a plan line by a relabel whose platform
@@ -33,12 +33,10 @@ export function RenameSheetSection({ source, reloadKey }: { source: RenameSource
 
   const level = LEVEL[source]
   const ready = items?.filter((i) => i.targets.length) ?? []
-  const notFound = items?.filter((i) => !i.targets.length) ?? []
-  const href = (campaign?: string) => `/api/data-quality/rename-sheet?source=${source}${campaign ? `&campaign=${encodeURIComponent(campaign)}` : ""}`
-  // CM360 imports one campaign at a time.
-  const campaigns = source === "cm360"
-    ? [...new Map(ready.flatMap((i) => i.targets).map((t) => [t.campaignId ?? "", t.campaignName ?? t.campaignId ?? "No campaign"])).entries()]
-    : []
+  const notFound = items?.filter((i) => i.byHand) ?? []
+  // Each import runs in one account (CM360: one campaign), so one file each.
+  const groups = [...new Map(ready.flatMap((i) => i.targets).map((t) => [t.group ?? "", t.groupName ?? t.group ?? "Unknown account"])).entries()]
+  const href = (group: string) => `/api/data-quality/rename-sheet?source=${source}${group ? `&group=${encodeURIComponent(group)}` : ""}`
 
   return (
     <section aria-labelledby={`dq-rename-${source}`} className="space-y-2 rounded-input border border-border p-3">
@@ -54,19 +52,14 @@ export function RenameSheetSection({ source, reloadKey }: { source: RenameSource
             {ready.length} linked {level}{ready.length === 1 ? "" : "s"} don&apos;t end with their plan line id. Import the sheet so the name carries it and pacing matches it without a relabel.
           </p>
           <div className="flex flex-wrap gap-2">
-            {campaigns.length > 1 ? (
-              campaigns.map(([id, label]) => (
-                <a key={id} href={href(id)} download className={LINK}>
+            {groups.map(([id, label]) => (
+              <Button key={id} asChild variant="outline" className="min-h-10">
+                <a href={href(id)} download>
                   <Download aria-hidden className="h-4 w-4" />
-                  Download for {label}
+                  Rename sheet for {label}
                 </a>
-              ))
-            ) : (
-              <a href={href()} download className={LINK}>
-                <Download aria-hidden className="h-4 w-4" />
-                Download rename sheet
-              </a>
-            )}
+              </Button>
+            ))}
           </div>
           <p className="text-xs text-muted-foreground">{RENAME_HOW_TO[source]} Try one row first.</p>
           <details className="group">
@@ -87,7 +80,7 @@ export function RenameSheetSection({ source, reloadKey }: { source: RenameSource
       ) : null}
       {notFound.length ? (
         <p className="text-sm text-muted-foreground">
-          {notFound.length} linked name{notFound.length === 1 ? "" : "s"} couldn&apos;t be found in the platform tables Snowflake holds, so rename {notFound.length === 1 ? "it" : "them"} by hand: {notFound.slice(0, 5).map((i) => `${i.name} (add ${i.lineItemId})`).join(", ")}
+          Rename {notFound.length === 1 ? "this linked name" : `these ${notFound.length} linked names`} by hand (not found in the platform tables Snowflake holds, or the new name would carry two line ids): {notFound.slice(0, 5).map((i) => `${i.name} (add ${i.lineItemId})`).join(", ")}
           {notFound.length > 5 ? ` and ${notFound.length - 5} more` : ""}.
         </p>
       ) : null}

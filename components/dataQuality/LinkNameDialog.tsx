@@ -46,14 +46,19 @@ export function LinkNameDialog({
 
   useEffect(() => {
     const m = mba.trim()
-    if (!m) return setLines([])
+    setLines([])
+    // An MBA is letters or digits then three digits; the campaign read is heavy, so wait for typing to stop.
+    if (!/^[a-z][a-z0-9]*\d{3}$/i.test(m)) return
     let live = true
-    fetch(`/api/pacing/campaign/${encodeURIComponent(m)}`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : { lines: [] }))
-      .then((j: { lines?: PlanLine[] }) => live && setLines((j.lines ?? []).map((l) => ({ lineItemId: l.lineItemId, channel: l.channel, platform: l.platform }))))
-      .catch(() => live && setLines([]))
+    const timer = setTimeout(() => {
+      fetch(`/api/pacing/campaign/${encodeURIComponent(m)}`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : { lines: [] }))
+        .then((j: { lines?: PlanLine[] }) => live && setLines((j.lines ?? []).map((l) => ({ lineItemId: l.lineItemId, channel: l.channel, platform: l.platform }))))
+        .catch(() => live && setLines([]))
+    }, 400)
     return () => {
       live = false
+      clearTimeout(timer)
     }
   }, [mba])
 

@@ -18,6 +18,7 @@ import {
 } from "@/lib/finance/monthEnd/model"
 import { trueUpMonthLabel } from "@/lib/finance/trueUp/viewModel"
 import { formatMoney } from "@/lib/format/money"
+import { clientFeatureOn } from "@/lib/features/client"
 import { fromCents } from "@/lib/money"
 
 type Payload = MonthEndView & { signoffsReady: boolean }
@@ -168,7 +169,8 @@ export function MonthEndPageClient() {
               <TableHead>Client</TableHead>
               <TableHead>Finance owner</TableHead>
               <TableHead className="text-right" title="Plans billing this month with a client purchase order number">PO</TableHead>
-              <TableHead className="text-right" title="Open Data quality flags">Flags</TableHead>
+              {/* Q521: the flags are plan problems list items, hidden with that list. */}
+              {clientFeatureOn("data_quality_plan_list") ? <TableHead className="text-right" title="Open Data quality flags">Flags</TableHead> : null}
               <TableHead className="text-right">Approved</TableHead>
               <TableHead className="text-right">Sent</TableHead>
               <TableHead className="text-right">In Xero</TableHead>
@@ -181,7 +183,7 @@ export function MonthEndPageClient() {
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={12} className="text-sm text-muted-foreground">
+                <TableCell colSpan={clientFeatureOn("data_quality_plan_list") ? 12 : 11} className="text-sm text-muted-foreground">
                   No clients to show.
                 </TableCell>
               </TableRow>
@@ -202,7 +204,7 @@ export function MonthEndPageClient() {
                   <TableCell className="font-medium">{r.clientName}</TableCell>
                   <TableCell>{r.ownerName ?? <span className="text-status-critical-fg">No owner</span>}</TableCell>
                   <TableCell className="num text-right">{r.plansInMonth ? `${r.plansWithPo} of ${r.plansInMonth}` : "-"}</TableCell>
-                  <TableCell className="num text-right">{r.openFlags || "-"}</TableCell>
+                  {clientFeatureOn("data_quality_plan_list") ? <TableCell className="num text-right">{r.openFlags || "-"}</TableCell> : null}
                   <TableCell className="num text-right">{r.billing.total ? `${r.billing.approved} of ${r.billing.total}` : "-"}</TableCell>
                   <TableCell className="num text-right">{r.billing.total ? r.billing.sent : "-"}</TableCell>
                   <TableCell className="num text-right">{r.billing.total ? r.billing.inXero : "-"}</TableCell>

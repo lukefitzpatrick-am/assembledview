@@ -85,3 +85,8 @@ test("foldArrival takes the newest stamp from rows, schema and files", () => {
 test("the reads are SELECT only", () => {
   for (const q of [DAILY_SQL, SYNC_SQL]) assert.doesNotMatch(q, /\b(INSERT|UPDATE|DELETE|MERGE|CREATE|DROP|ALTER)\b/i)
 })
+
+test("Pinterest is due 07:00 (Q470: it syncs about 07:07), other Fivetran sources 06:00", () => {
+  assert.equal(SOURCES.find((s) => s.key === "pinterest")!.expectedMinutes, 7 * 60)
+  assert.equal(SOURCES.find((s) => s.key === "meta")!.expectedMinutes, 6 * 60)
+})
