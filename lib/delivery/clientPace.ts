@@ -286,3 +286,54 @@ export function plannedFromCards(cards: readonly (PaceCard & { plannedTotal?: nu
     deliverable: cards.find((card) => !isSpendCard(card))?.plannedTotal,
   }
 }
+
+export type MetricGroup = "spend" | "impressions" | "clicks" | "views" | "conversions" | "plays" | "other"
+
+const METRIC_GROUP_ORDER: readonly MetricGroup[] = ["spend", "impressions", "clicks", "views", "conversions", "plays", "other"]
+
+/**
+ * [group, place in its set, pattern]. Checked top to bottom, so the more
+ * specific names (cost per result, impression share) come before the
+ * volume words they contain. Place: volume 0, rate 1, cost 2, value 3, 4.
+ */
+const METRIC_PATTERNS: ReadonlyArray<readonly [MetricGroup, number, RegExp]> = [
+  ["plays", 2, /cost per play/i],
+  ["plays", 0, /^plays\b/i],
+  ["impressions", 3, /impression share/i],
+  ["conversions", 2, /\bcpa\b|cost per (result|conversion|lead|purchase)/i],
+  ["conversions", 1, /\bcvr\b|conversion rate/i],
+  ["conversions", 3, /\brevenue\b/i],
+  ["conversions", 4, /\broas\b/i],
+  ["conversions", 0, /\b(conversions?|purchases?|leads?|results?)\b/i],
+  ["views", 2, /\bcpv\b/i],
+  ["views", 1, /view rate|\bvtr\b|completion rate/i],
+  ["views", 0, /\b(views?|video completes?|completes?|thruplays?)\b/i],
+  ["clicks", 2, /\bcpc\b/i],
+  ["clicks", 1, /\bctr\b/i],
+  ["clicks", 0, /\bclicks?\b/i],
+  ["impressions", 2, /\bcpm\b/i],
+  ["impressions", 1, /frequency/i],
+  ["impressions", 0, /\bimpressions?\b|\breach\b/i],
+  ["spend", 0, /spend|budget|^cost$/i],
+]
+
+/** Which related set a figure belongs to (Clicks with CTR and CPC, Conversions with CVR and CPA, and so on). */
+function metricGroup(label: string): { group: MetricGroup; rank: number } {
+  const hit = METRIC_PATTERNS.find(([, , pattern]) => pattern.test(label))
+  return hit ? { group: hit[0], rank: hit[1] } : { group: "other", rank: 0 }
+}
+
+/**
+ * Luke 15 Dec: like figures sit together. Items keep their own order when
+ * they tie, so a channel's progress card stays ahead of its rate tiles.
+ */
+export function groupMetrics<T>(items: readonly T[], labelOf: (item: T) => string): Array<{ group: MetricGroup; items: T[] }> {
+  const ranked = items.map((item, order) => ({ item, order, ...metricGroup(labelOf(item)) }))
+  return METRIC_GROUP_ORDER.map((group) => ({
+    group,
+    items: ranked
+      .filter((entry) => entry.group === group)
+      .sort((a, b) => a.rank - b.rank || a.order - b.order)
+      .map((entry) => entry.item),
+  })).filter((set) => set.items.length > 0)
+}

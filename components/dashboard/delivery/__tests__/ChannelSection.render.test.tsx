@@ -160,6 +160,27 @@ describe("ChannelSection flat panel (Q481 to Q488)", () => {
     expect(html).toContain("fill:#49C7EB")
   })
 
+  it("sets like figures together: CPM sits with impressions, CTR and CPC with clicks", () => {
+    const data = socialChannel()
+    data.aggregate.kpiBand.tiles = [
+      { label: "CPM", value: "$4.77" },
+      { label: "CTR", value: "1.1%" },
+      { label: "CPC", value: "$0.40" },
+      { label: "Conversions", value: "851" },
+      { label: "CVR", value: "1.66%" },
+      { label: "CPA", value: "$19.84" },
+    ]
+    const html = renderToStaticMarkup(<ChannelSection data={data} defaultOpen />)
+    const at = (needle: string) => html.indexOf(needle)
+    expect(at('data-metric-group="spend"')).toBeGreaterThan(-1)
+    expect(at('data-metric-group="impressions"')).toBeGreaterThan(at('data-metric-group="spend"'))
+    expect(at('data-kpi-cell="CPM"')).toBeGreaterThan(at('data-metric-group="impressions"'))
+    expect(at('data-metric-group="clicks"')).toBeGreaterThan(at('data-kpi-cell="CPM"'))
+    expect(at('data-kpi-cell="CPC"')).toBeGreaterThan(at('data-kpi-cell="CTR"'))
+    expect(at('data-metric-group="conversions"')).toBeGreaterThan(at('data-kpi-cell="CPC"'))
+    expect(at('data-kpi-cell="CPA"')).toBeGreaterThan(at('data-kpi-cell="CVR"'))
+  })
+
   it("hides KPI tiles with nothing to show (Q488)", () => {
     const html = renderToStaticMarkup(<ChannelSection data={socialChannel()} defaultOpen />)
     expect(html).toContain('data-kpi-cell="CPM"')

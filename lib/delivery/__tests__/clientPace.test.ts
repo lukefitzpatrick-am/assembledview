@@ -8,6 +8,7 @@ import {
   glanceChildLabel,
   glanceFamily,
   groupGlanceFamilies,
+  groupMetrics,
   plannedFromCards,
   spendRollup,
   stripTotalsFromCoverage,
@@ -167,5 +168,36 @@ describe("review fixes", () => {
       "2026-12-15",
     )
     expect(totals).toMatchObject({ deliveredSpend: 100, expectedSpend: 100 })
+  })
+})
+
+describe("like figures sit together (Luke 15 Dec)", () => {
+  const order = (labels: string[]) => groupMetrics(labels, (l) => l).map((set) => `${set.group}: ${set.items.join(", ")}`)
+
+  it("groups Meta's row into spend, impressions, clicks and conversions", () => {
+    expect(order(["Spend", "Impressions", "CPM", "CTR", "CPC", "Conversions", "CVR", "CPA"])).toEqual([
+      "spend: Spend",
+      "impressions: Impressions, CPM",
+      "clicks: CTR, CPC",
+      "conversions: Conversions, CVR, CPA",
+    ])
+  })
+
+  it("puts Search's scattered figures back with their sets", () => {
+    expect(order(["Spend", "Clicks", "CPC", "CTR", "Conversions", "CVR", "CPA", "Top Impression Share", "Impressions"])).toEqual([
+      "spend: Spend",
+      "impressions: Impressions, Top Impression Share",
+      "clicks: Clicks, CTR, CPC",
+      "conversions: Conversions, CVR, CPA",
+    ])
+  })
+
+  it("keeps views, revenue and plays with their own sets", () => {
+    expect(order(["Views", "CPV", "View rate", "Revenue", "ROAS", "Results", "Cost per result", "Plays", "Cost per play", "Avg delivery"])).toEqual([
+      "views: Views, View rate, CPV",
+      "conversions: Results, Cost per result, Revenue, ROAS",
+      "plays: Plays, Cost per play",
+      "other: Avg delivery",
+    ])
   })
 })

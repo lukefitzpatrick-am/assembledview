@@ -1,10 +1,20 @@
 import { Check, X } from "lucide-react"
-import { cardPct, cardsPace, isSpendCard, type ExpectedPaceBand } from "@/lib/delivery/clientPace"
+import { cardPct, cardsPace, groupMetrics, isSpendCard, type ExpectedPaceBand, type MetricGroup } from "@/lib/delivery/clientPace"
 import { cn } from "@/lib/utils"
 import { BAND_TEXT, BulletBar, SpendSourceNote } from "./PaceBandBadge"
 import { visibleKpiTiles } from "./KpiBand"
 import type { KpiTileProps } from "./KpiTile"
 import type { ProgressCardProps } from "./ProgressCard"
+
+const GROUP_NAME: Record<MetricGroup, string> = {
+  spend: "Spend",
+  impressions: "Impressions",
+  clicks: "Clicks",
+  views: "Views",
+  conversions: "Conversions",
+  plays: "Plays",
+  other: "Other figures",
+}
 
 /** "Spend delivery" reads "Spend"; source words move to a note (Q485). Other cards keep their noun. */
 function shortTitle(card: ProgressCardProps): string {
@@ -30,7 +40,7 @@ function ProgressCell({
   const expected = card.expected ?? 0
   const notReported = note === "not-reported"
   return (
-    <div className="min-w-[200px] flex-1 space-y-2 border-border py-3 pr-4 [&:not(:first-child)]:border-l [&:not(:first-child)]:pl-4" data-numbers-cell={index}>
+    <div className="min-w-[200px] flex-[2_1_0%] space-y-2 py-3 pr-4" data-numbers-cell={index}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">{shortTitle(card)}</p>
@@ -69,7 +79,7 @@ const KPI_WORD: Record<"on-track" | "ahead" | "behind", { word: string; good: bo
 function KpiCell({ tile }: { tile: KpiTileProps }) {
   const verdict = tile.expected && tile.status && tile.status !== "no-data" ? KPI_WORD[tile.status] : null
   return (
-    <div className="min-w-[120px] flex-1 space-y-1 border-l border-border py-3 pl-4 pr-2" data-kpi-cell={tile.label}>
+    <div className="min-w-[96px] flex-1 space-y-1 py-3 pr-4" data-kpi-cell={tile.label}>
       <p className="text-xs text-muted-foreground">{tile.label}</p>
       <p className="text-xl font-semibold tabular-nums text-foreground">{tile.value}</p>
       {verdict ? (
@@ -101,21 +111,45 @@ export function NumbersRow({
   partnerFile?: boolean
 }) {
   const pace = cardsPace(cards, { partnerFile })
+  const weight = (list: readonly Item[]) => list.reduce((sum, item) => sum + (item.kind === "card" ? 2 : 1), 0)
+  type Item = { kind: "card"; card: ProgressCardProps; index: number } | { kind: "tile"; tile: KpiTileProps }
+  const items: Item[] = [
+    ...cards.map((card, index): Item => ({ kind: "card", card, index })),
+    ...visibleKpiTiles(tiles).map((tile): Item => ({ kind: "tile", tile })),
+  ]
+  // Like figures sit together (Clicks, CTR, CPC; Conversions, CVR, CPA; ...), split by a rule between sets.
+  const sets = groupMetrics(items, (item) => (item.kind === "card" ? shortTitle(item.card) : item.tile.label))
   return (
-    <div className="flex flex-wrap border-y border-border">
-      {cards.map((card, index) => (
-        <ProgressCell
-          key={`${card.title}-${index}`}
-          card={card}
-          index={index}
-          colour={colour}
-          band={index === pace.statusIndex ? pace.band : null}
-          note={index === pace.spendIndex ? pace.source : null}
-        />
-      ))}
-      {visibleKpiTiles(tiles).map((tile) => (
-        <KpiCell key={tile.label} tile={tile} />
-      ))}
+    <div className="overflow-hidden border-y border-border">
+      {/* Every set has a left rule; the negative margin (pixels, to match the pixel padding) hides the rule and gap of the first set on each line. */}
+      <div className="-ml-[17px] flex flex-wrap">
+        {sets.map((set) => (
+          <div
+            key={set.group}
+            role="group"
+            aria-label={GROUP_NAME[set.group]}
+            data-metric-group={set.group}
+            className="flex min-w-0 border-l border-border pl-[16px]"
+            // A set grows with what it holds (a progress card counts as two), so its figures stay on one line.
+            style={{ flex: `${weight(set.items)} 1 ${weight(set.items) * 120}px` }}
+          >
+            {set.items.map((item) =>
+              item.kind === "card" ? (
+                <ProgressCell
+                  key={`${item.card.title}-${item.index}`}
+                  card={item.card}
+                  index={item.index}
+                  colour={colour}
+                  band={item.index === pace.statusIndex ? pace.band : null}
+                  note={item.index === pace.spendIndex ? pace.source : null}
+                />
+              ) : (
+                <KpiCell key={item.tile.label} tile={item.tile} />
+              ),
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
