@@ -4,7 +4,7 @@ import { Fragment, useId, useState } from "react"
 import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getMediaBadgeStyle } from "@/lib/charts/registry"
-import { cardPct, cardsPace } from "@/lib/delivery/clientPace"
+import { cardPct, cardsPace, plannedFromCards } from "@/lib/delivery/clientPace"
 import { formatMoneyCompact } from "@/lib/format/money"
 import { cn } from "@/lib/utils"
 import { BAND_TEXT, BulletBar, PaceBandBadge, SpendSourceNote } from "./shared/PaceBandBadge"
@@ -89,8 +89,11 @@ function LineItemsTable({
           </thead>
           <tbody>
             {data.lineItems.map((li: LineRow) => {
-              const [spend, deliverable] = li.block.progressCards
-              const pace = cardsPace(li.block.progressCards, { partnerFile })
+              const cards = li.block.progressCards
+              const pace = cardsPace(cards, { partnerFile })
+              // Direct digital with no spend has delivery cards only: no spend figure, never impressions as dollars.
+              const spend = pace.spendIndex < 0 ? undefined : cards[pace.spendIndex]
+              const deliverable = cards.find((_, index) => index !== pace.spendIndex)
               const spendPct = cardPct(spend)
               const deliveryPct = cardPct(deliverable)
               const isOpen = open.has(li.id)
@@ -108,6 +111,8 @@ function LineItemsTable({
                     <td className="px-2 py-2.5 text-right tabular-nums">
                       {pace.source === "not-reported" ? (
                         <SpendSourceNote source="not-reported" />
+                      ) : !spend ? (
+                        <span className="text-muted-foreground">—</span>
                       ) : (
                         <span className="whitespace-nowrap">
                           <span className="font-semibold">{spend.value}</span>
@@ -118,7 +123,7 @@ function LineItemsTable({
                       )}
                     </td>
                     <td className="px-2 py-2.5">
-                      {pace.source === "not-reported" ? null : (
+                      {pace.source === "not-reported" || !spend ? null : (
                         <BulletBar
                           delivered={spendPct == null ? null : ((spend.expected ?? 0) * spendPct) / 100}
                           expected={spend.expected ?? 0}
@@ -130,8 +135,8 @@ function LineItemsTable({
                     </td>
                     <td className="px-2 py-2.5 text-right tabular-nums">
                       <span className="whitespace-nowrap">
-                        {deliverable.value}{" "}
-                        <span className={cn(pace.statusIndex === 1 ? BAND_TEXT[pace.band] : "text-muted-foreground")}>
+                        {deliverable?.value ?? ""}{" "}
+                        <span className={cn(deliverable && cards[pace.statusIndex] === deliverable ? BAND_TEXT[pace.band] : "text-muted-foreground")}>
                           {deliveryPct == null ? "" : `${Math.round(deliveryPct)}%`}
                         </span>
                       </span>
@@ -193,7 +198,7 @@ export function ChannelSection({ data, mbaNumber, defaultOpen = false, onRefresh
   const headerCards = flatSingleLine ? flatSingleLine.block.progressCards : data.aggregate.progressCards
   const pace = cardsPace(headerCards, { partnerFile })
   const sources = data.connections.map((c) => c.label).join(", ")
-  const [spendCard, deliverableCard] = data.aggregate.progressCards
+  const planned = plannedFromCards(data.aggregate.progressCards)
 
   return (
     <section
@@ -206,7 +211,7 @@ export function ChannelSection({ data, mbaNumber, defaultOpen = false, onRefresh
           type="button"
           className="flex min-w-0 flex-1 items-center gap-3 text-left"
           aria-expanded={open}
-          aria-controls={bodyId}
+          aria-controls={open ? bodyId : undefined}
           onClick={() => setOpen((value) => !value)}
         >
           <span
@@ -234,18 +239,10 @@ export function ChannelSection({ data, mbaNumber, defaultOpen = false, onRefresh
               <RefreshCw className="h-3.5 w-3.5" />
             </Button>
           ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            aria-expanded={open}
-            aria-controls={bodyId}
-            aria-label={open ? `Close ${data.title}` : `Open ${data.title}`}
-            onClick={() => setOpen((value) => !value)}
-          >
-            <ChevronDown aria-hidden className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
-          </Button>
+          {/* One keyboard toggle (the title button); the chevron is a mouse target only. */}
+          <span aria-hidden className="flex h-7 w-7 cursor-pointer items-center justify-center" onClick={() => setOpen((value) => !value)}>
+            <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+          </span>
         </div>
       </div>
 
@@ -269,7 +266,7 @@ export function ChannelSection({ data, mbaNumber, defaultOpen = false, onRefresh
               startISO={data.dateRange.startISO}
               endISO={data.dateRange.endISO}
               // Mixed units across programmatic lines have no one planned deliverable.
-              planned={{ spend: spendCard.plannedTotal, ...(showAggregate ? { deliverable: deliverableCard.plannedTotal } : {}) }}
+              planned={showAggregate ? planned : { spend: planned.spend }}
               asAtDate={data.aggregate.chart.asAtDate}
               startsOn={data.aggregate.chart.startsOn ?? data.dateRange.startISO}
               exportName={exportName}

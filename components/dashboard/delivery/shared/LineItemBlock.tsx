@@ -1,3 +1,4 @@
+import { plannedFromCards } from "@/lib/delivery/clientPace"
 import { DeliveryPacingChart } from "@/components/dashboard/delivery/common/DeliveryPacingChart"
 import type { TargetCurvePoint } from "@/lib/kpi/deliveryTargetCurve"
 import type { ProgressCardProps } from "./ProgressCard"
@@ -122,7 +123,7 @@ export function LineItemBlock({
             colour={colour}
             startISO={startISO}
             endISO={endISO}
-            planned={{ spend: progressCards[0].plannedTotal, deliverable: progressCards[1].plannedTotal }}
+            planned={plannedFromCards(progressCards)}
             asAtDate={chart.asAtDate}
             startsOn={chart.startsOn ?? startsOn}
             size="line"

@@ -1,15 +1,15 @@
 import { Check, X } from "lucide-react"
-import { cardPct, cardsPace, type ExpectedPaceBand } from "@/lib/delivery/clientPace"
+import { cardPct, cardsPace, isSpendCard, type ExpectedPaceBand } from "@/lib/delivery/clientPace"
 import { cn } from "@/lib/utils"
 import { BAND_TEXT, BulletBar, SpendSourceNote } from "./PaceBandBadge"
 import { visibleKpiTiles } from "./KpiBand"
 import type { KpiTileProps } from "./KpiTile"
 import type { ProgressCardProps } from "./ProgressCard"
 
-/** "Spend delivery" reads "Spend"; source words move to a note (Q485). */
-function shortTitle(title: string, index: number): string {
-  if (index === 0) return "Spend"
-  return title.replace(/\s+delivery$/i, "")
+/** "Spend delivery" reads "Spend"; source words move to a note (Q485). Other cards keep their noun. */
+function shortTitle(card: ProgressCardProps): string {
+  if (isSpendCard(card)) return "Spend"
+  return card.title.replace(/\s+delivery$/i, "")
 }
 
 function ProgressCell({
@@ -33,9 +33,9 @@ function ProgressCell({
     <div className="min-w-[200px] flex-1 space-y-2 border-border py-3 pr-4 [&:not(:first-child)]:border-l [&:not(:first-child)]:pl-4" data-numbers-cell={index}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">{shortTitle(card.title, index)}</p>
+          <p className="text-xs text-muted-foreground">{shortTitle(card)}</p>
           <p className="text-xl font-semibold tabular-nums text-foreground">{notReported ? "Not reported" : card.value}</p>
-          {note ? <SpendSourceNote source={note} /> : null}
+          {note ? <SpendSourceNote source={note} tip={card.titleTooltip} /> : null}
         </div>
         {notReported ? null : (
           <div className="text-right" data-pct-of-expected>
@@ -52,7 +52,7 @@ function ProgressCell({
           expected={expected}
           planned={card.plannedTotal ?? expected}
           colour={colour}
-          label={`${shortTitle(card.title, index)}: ${pct == null ? "no expected figure" : `${Math.round(pct)}% of expected`}.`}
+          label={`${shortTitle(card)}: ${pct == null ? "no expected figure" : `${Math.round(pct)}% of expected`}.`}
         />
       )}
       <p className="text-[11px] text-muted-foreground">{card.detail}</p>
@@ -110,7 +110,7 @@ export function NumbersRow({
           index={index}
           colour={colour}
           band={index === pace.statusIndex ? pace.band : null}
-          note={index === 0 ? pace.source : null}
+          note={index === pace.spendIndex ? pace.source : null}
         />
       ))}
       {visibleKpiTiles(tiles).map((tile) => (

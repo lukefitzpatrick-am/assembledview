@@ -7,6 +7,7 @@
  */
 
 import type { ChannelCoverageEntry } from "@/lib/delivery/channelCoverage"
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { statusFromExpectedPct, type ExpectedPaceBand } from "@/lib/pacing/status"
 
 export type { ExpectedPaceBand }
@@ -31,7 +32,8 @@ export function pctOfExpected(delivered: number | null | undefined, expected: nu
 }
 
 export function bandFromPct(pct: number | null): ExpectedPaceBand {
-  return statusFromExpectedPct(pct ?? undefined)
+  // The band reads the whole percent the screen prints, so "90%" is never Behind.
+  return statusFromExpectedPct(pct == null ? undefined : Math.round(pct))
 }
 
 /**
@@ -171,16 +173,38 @@ export function spendRollup(entries: readonly ChannelCoverageEntry[]): {
   return { delivered: seen ? delivered : null, expected, planned }
 }
 
+/** Why a glance row has no pace yet, or null when it is live. The glance and the strip share this. */
+export function waitingKind(
+  entry: ChannelCoverageEntry,
+  todayISO: string,
+): "not-started" | "connecting" | "no-source" | null {
+  const expected = entry.expectedToDate ?? 0
+  if (
+    entry.status === "not_started" ||
+    (expected === 0 && !(entry.deliveredSpend ?? 0) && entry.startsOn != null && entry.startsOn > todayISO)
+  ) {
+    return "not-started"
+  }
+  if (entry.status === "connecting") return "connecting"
+  if (entry.status === "no_source" && entry.spendAssumed !== true) return "no-source"
+  return null
+}
+
 /**
  * Headline strip from the glance rows (Q483): delivered spend is the sum of
  * the channels, against expected from the same channels. Impressions leave
  * out channels counted in views, in delivered and expected alike.
  */
-export function stripTotalsFromCoverage(entries: readonly ChannelCoverageEntry[]): {
+export function stripTotalsFromCoverage(
+  allEntries: readonly ChannelCoverageEntry[],
+  todayISO: string = getMelbourneTodayISO(),
+): {
   deliveredSpend: number | null
   expectedSpend: number | null
   deliveredImpressions: number | null
 } {
+  // Only the rows the glance paces: a connecting or no source channel has $0 delivered against its expected.
+  const entries = allEntries.filter((entry) => waitingKind(entry, todayISO) == null)
   const spend = spendRollup(entries)
   let impressions = 0
   let seenImpressions = false
@@ -197,16 +221,25 @@ export function stripTotalsFromCoverage(entries: readonly ChannelCoverageEntry[]
   }
 }
 
-/** Q485 wording from a spend card title: "Assumed spend" is as booked, estimated or modelled is estimated. */
-function spendSourceFromCardTitle(title: string | undefined): "as-booked" | "estimated" | null {
-  if (!title) return null
-  if (/assumed/i.test(title)) return "as-booked"
-  if (/estimated|modelled/i.test(title)) return "estimated"
-  return null
+/** The progress card fields a panel reads. */
+export type PaceCard = { title: string; titleTooltip?: string; pct?: number; progress: number; expected?: number }
+
+/** A spend card is titled with "spend" (same rule as channel coverage). */
+export function isSpendCard(card: PaceCard | undefined): boolean {
+  return Boolean(card && /spend/i.test(card.title))
 }
 
-/** The progress card fields a panel reads. */
-export type PaceCard = { title: string; pct?: number; progress: number; expected?: number }
+/**
+ * Q485 wording from a spend card: "Assumed spend" is as booked; an estimated
+ * or modelled title, or the plan-rate tip on a mixed "Spend" card, is
+ * estimated; a mixed card that only adds assumed lines is as booked.
+ */
+function spendSourceFromCard(card: PaceCard): "as-booked" | "estimated" | null {
+  if (/assumed/i.test(card.title)) return "as-booked"
+  if (/estimated|modelled/i.test(card.title) || /plan rate/i.test(card.titleTooltip ?? "")) return "estimated"
+  if (/assumed/i.test(card.titleTooltip ?? "")) return "as-booked"
+  return null
+}
 
 export function cardPct(card: PaceCard | undefined): number | null {
   if (!card) return null
@@ -222,12 +255,34 @@ export function cardPct(card: PaceCard | undefined): number | null {
 export function cardsPace(
   cards: readonly PaceCard[],
   opts: { partnerFile?: boolean } = {},
-): { statusIndex: number; pct: number | null; band: ExpectedPaceBand; source: "estimated" | "as-booked" | "not-reported" | null } {
-  const spendPct = cardPct(cards[0])
-  const deliveryPct = cardPct(cards[1])
+): {
+  statusIndex: number
+  /** Index of the spend card, or -1 when the cards hold delivery only. */
+  spendIndex: number
+  pct: number | null
+  band: ExpectedPaceBand
+  source: "estimated" | "as-booked" | "not-reported" | null
+} {
+  const spendIndex = cards.findIndex((card) => isSpendCard(card))
+  // No spend card (direct digital with no spend, plan only): judged on the first card.
+  if (spendIndex < 0) {
+    const pct = cardPct(cards[0])
+    return { statusIndex: 0, spendIndex, pct, band: bandFromPct(pct), source: null }
+  }
+  const deliveryIndex = cards.findIndex((_, index) => index !== spendIndex)
+  const spendPct = cardPct(cards[spendIndex])
+  const deliveryPct = deliveryIndex < 0 ? null : cardPct(cards[deliveryIndex])
   const notReported = opts.partnerFile === true && !(spendPct != null && spendPct > 0) && deliveryPct != null && deliveryPct > 0
-  const source = notReported ? "not-reported" : spendSourceFromCardTitle(cards[0]?.title)
+  const source = notReported ? "not-reported" : spendSourceFromCard(cards[spendIndex])
   const onDelivery = (source === "estimated" || source === "not-reported") && deliveryPct != null
   const pct = onDelivery ? deliveryPct : spendPct
-  return { statusIndex: onDelivery ? 1 : 0, pct, band: bandFromPct(pct), source }
+  return { statusIndex: onDelivery ? deliveryIndex : spendIndex, spendIndex, pct, band: bandFromPct(pct), source }
+}
+
+/** Planned totals for the chart: spend from the spend card, the deliverable from the first other card. */
+export function plannedFromCards(cards: readonly (PaceCard & { plannedTotal?: number })[]): { spend?: number; deliverable?: number } {
+  return {
+    spend: cards.find((card) => isSpendCard(card))?.plannedTotal,
+    deliverable: cards.find((card) => !isSpendCard(card))?.plannedTotal,
+  }
 }

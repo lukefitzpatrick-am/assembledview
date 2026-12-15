@@ -42,9 +42,12 @@ export function PaceBandBadge({ band, className }: { band: ExpectedPaceBand; cla
 /** Q485: "Estimated", "As booked" or "Spend not reported", with a short tip. */
 export function SpendSourceNote({
   source,
+  tip,
   className,
 }: {
   source: keyof typeof SPEND_SOURCE_WORD
+  /** The card's own explanation (e.g. how much assumed spend it holds), else the standard tip. */
+  tip?: string
   className?: string
 }) {
   return (
@@ -61,10 +64,10 @@ export function SpendSourceNote({
           >
             {SPEND_SOURCE_WORD[source]}
             <Info aria-hidden className="h-3 w-3" />
-            <span className="sr-only">. {SPEND_SOURCE_TIP[source]}</span>
+            <span className="sr-only">. {tip ?? SPEND_SOURCE_TIP[source]}</span>
           </button>
         </TooltipTrigger>
-        <TooltipContent className="max-w-xs">{SPEND_SOURCE_TIP[source]}</TooltipContent>
+        <TooltipContent className="max-w-xs">{tip ?? SPEND_SOURCE_TIP[source]}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   )

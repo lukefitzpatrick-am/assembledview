@@ -176,7 +176,7 @@ export function ChannelDailyChart({
       <div ref={bodyRef} className={`w-full bg-card ${DELIVERY_CHART_HEIGHT_CLASS[size]}`}>
         <ChartContainer config={config} className="aspect-auto h-full w-full">
           <ComposedChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+            <CartesianGrid vertical={false} stroke="var(--av-grid)" />
             <XAxis
               dataKey="date"
               ticks={[...ticks.keys()]}
@@ -195,7 +195,7 @@ export function ChannelDailyChart({
               tick={{ fontSize: 11 }}
             />
             <Tooltip
-              cursor={{ fill: "hsl(var(--muted))" }}
+              cursor={{ fill: "var(--av-cursor)" }}
               formatter={(value) => [formatDeliveryValue(measure.format, Number(value), 2), measure.label]}
               labelFormatter={(label) => {
                 const iso = String(label)
@@ -204,19 +204,19 @@ export function ChannelDailyChart({
             />
             <Bar dataKey="value" name={measure.label} maxBarSize={28} radius={[2, 2, 0, 0]} isAnimationActive={false}>
               {rows.map((row) => (
-                <Cell key={row.date} fill={row.date === todayISO ? "hsl(var(--muted-foreground))" : colour} fillOpacity={row.date === todayISO ? 0.35 : 1} />
+                <Cell key={row.date} fill={row.date === todayISO ? "var(--av-axis)" : colour} />
               ))}
             </Bar>
             {perDay != null ? (
               <ReferenceLine
                 y={perDay}
-                stroke="hsl(var(--foreground))"
+                stroke="var(--av-ink)"
                 strokeDasharray="4 4"
                 label={{
                   value: `Planned daily ${formatDeliveryValue(measure.format, perDay)}`,
                   position: "insideTopRight",
                   fontSize: 11,
-                  fill: "hsl(var(--foreground))",
+                  fill: "var(--av-ink)",
                 }}
               />
             ) : null}

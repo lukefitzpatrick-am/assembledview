@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest"
 
 import type { ChannelCoverageEntry } from "@/lib/delivery/channelCoverage"
 import {
+  bandFromPct,
   cardsPace,
   channelPace,
   glanceChildLabel,
   glanceFamily,
   groupGlanceFamilies,
+  plannedFromCards,
   spendRollup,
   stripTotalsFromCoverage,
   worstBand,
@@ -128,5 +130,42 @@ describe("daily chart measures (Q489)", () => {
     expect(plannedDaily(310, "2026-03-01", "2026-03-31")).toBe(10)
     expect(plannedDaily(undefined, "2026-03-01", "2026-03-31")).toBeNull()
     expect(plannedDaily(310, "2026-03-31", "2026-03-01")).toBeNull()
+  })
+})
+
+describe("review fixes", () => {
+  const card = (title: string, pct: number, extra: Record<string, unknown> = {}) => ({ title, pct, progress: pct / 100, expected: 100, ...extra })
+
+  it("judges delivery-only cards on the first card, with no spend", () => {
+    const pace = cardsPace([card("Impressions delivery", 80), card("Clicks delivery", 120)])
+    expect(pace).toMatchObject({ spendIndex: -1, statusIndex: 0, band: "behind", source: null })
+    expect(plannedFromCards([{ ...card("Impressions delivery", 80), plannedTotal: 5 }])).toEqual({ spend: undefined, deliverable: 5 })
+  })
+
+  it("reads a mixed Spend card with the plan rate tip as estimated (Q487)", () => {
+    const pace = cardsPace([
+      card("Spend", 60, { titleTooltip: "Estimated from the plan rate (planned media ÷ planned deliverables), capped at planned media." }),
+      card("Impressions delivery", 100),
+    ])
+    expect(pace).toMatchObject({ source: "estimated", statusIndex: 1, band: "on-track" })
+    expect(cardsPace([card("Spend", 100, { titleTooltip: "Includes assumed spend for lines with no delivery" })]).source).toBe("as-booked")
+  })
+
+  it("bands the whole percent it prints", () => {
+    expect(bandFromPct(89.6)).toBe("on-track")
+    expect(bandFromPct(114.6)).toBe("over-pacing")
+    expect(bandFromPct(89.4)).toBe("behind")
+  })
+
+  it("leaves connecting and no source channels out of the strip, as the glance does", () => {
+    const totals = stripTotalsFromCoverage(
+      [
+        entry({ key: "search", deliveredSpend: 100, expectedToDate: 100 }),
+        entry({ key: "social-meta", status: "connecting", deliveredSpend: 0, expectedToDate: 500, deliveredImpressions: 0 }),
+        entry({ key: "radio", status: "no_source", deliveredSpend: 0, expectedToDate: 300 }),
+      ],
+      "2026-12-15",
+    )
+    expect(totals).toMatchObject({ deliveredSpend: 100, expectedSpend: 100 })
   })
 })

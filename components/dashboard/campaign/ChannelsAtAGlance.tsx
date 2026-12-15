@@ -13,6 +13,7 @@ import {
   groupGlanceFamilies,
   pctOfExpected,
   spendRollup,
+  waitingKind,
   worstBand,
   type ChannelPace,
   type GlanceFamilyGroup,
@@ -30,13 +31,10 @@ export type ChannelsAtAGlanceProps = {
 
 /** A row that has not started, is connecting or has no source shows a plain word, not a pace. */
 function waitingWord(entry: ChannelCoverageEntry, todayISO: string): { pill: string; caption?: string } | null {
-  const expected = entry.expectedToDate ?? 0
-  const notStarted =
-    entry.status === "not_started" ||
-    (expected === 0 && !(entry.deliveredSpend ?? 0) && entry.startsOn != null && entry.startsOn > todayISO)
-  if (notStarted) return { pill: "Not started", ...(entry.startsOn ? { caption: `Starts ${formatDateShort(entry.startsOn)}` } : {}) }
-  if (entry.status === "connecting") return { pill: "Connecting", caption: "Awaiting first report" }
-  if (entry.status === "no_source" && entry.spendAssumed !== true) return { pill: "No source" }
+  const kind = waitingKind(entry, todayISO)
+  if (kind === "not-started") return { pill: "Not started", ...(entry.startsOn ? { caption: `Starts ${formatDateShort(entry.startsOn)}` } : {}) }
+  if (kind === "connecting") return { pill: "Connecting", caption: "Awaiting first report" }
+  if (kind === "no-source") return { pill: "No source" }
   return null
 }
 
