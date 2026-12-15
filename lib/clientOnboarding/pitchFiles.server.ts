@@ -35,6 +35,7 @@ export async function readPitchFile(clientId: number, clientName: string, itemId
   const listed = await listPitchFiles(clientId)
   if (!listed.ok) return listed
   if (!listed.files.some((f) => f.id === itemId)) return { ok: false, status: 404, error: "That file is not in the opportunity's folder." }
+  // The writer client: the New Business site grant is on the provisioning app, which listChannelFiles reads with too.
   const { writer } = provisioningClients()
   let file: { name: string; bytes: Uint8Array }
   try {

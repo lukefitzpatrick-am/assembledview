@@ -144,7 +144,7 @@ export async function linkChannel(id: number, channelId?: string): Promise<{ ok:
 }
 
 export type ChannelFiles =
-  | { ok: true; items: { id: string; name: string; isFolder: boolean; webUrl: string; modified: string | null; children: DriveChild[] | null }[] }
+  | { ok: true; items: { id: string; name: string; isFolder: boolean; size: number; webUrl: string; modified: string | null; children: DriveChild[] | null }[] }
   | Fail
 
 /** The opportunity's folder: what is in it, and one level into each subfolder (up to 12). Reads only. */
@@ -158,7 +158,7 @@ export async function listChannelFiles(folderItemId: string): Promise<ChannelFil
     const inside = await Promise.all(
       top.map((c, i) => (c.isFolder && i < 12 ? writer.listChildren(siteId, c.id).then((k) => k.sort((a, b) => a.name.localeCompare(b.name))) : Promise.resolve(null))),
     )
-    return { ok: true, items: top.map((c, i) => ({ id: c.id, name: c.name, isFolder: c.isFolder, webUrl: c.webUrl, modified: c.modified, children: inside[i] })) }
+    return { ok: true, items: top.map((c, i) => ({ id: c.id, name: c.name, isFolder: c.isFolder, size: c.size, webUrl: c.webUrl, modified: c.modified, children: inside[i] })) }
   } catch (err) {
     return graphFail(err, "Could not read the folder.")
   }

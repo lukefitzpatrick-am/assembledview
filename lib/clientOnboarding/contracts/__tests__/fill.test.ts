@@ -107,6 +107,9 @@ test("the form is checked at the route", async () => {
     assert.deepEqual(r.input.inScope, ["b", "p"])
     assert.equal(r.input.auditRights, false)
   }
+  assert.deepEqual(parseContractInput({ ...base, retainer: { monthlyFee: 100 }, feeRows: [{ channel: "Search" }] }), { error: "Give at least one fee or commission rate, or untick fees." })
+  const odd = parseContractInput({ ...base, rollover: false, rolloverDays: "abc", feeRows: [{ channel: "Search", feePct: "12.345" }] })
+  assert.ok("input" in odd && odd.input.feeRows[0].feePct === 12.35 && odd.input.rolloverDays === 90)
 })
 
 test("typed text with $ patterns and XML characters keeps every part well formed", async () => {

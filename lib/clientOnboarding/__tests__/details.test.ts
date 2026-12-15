@@ -83,6 +83,7 @@ test("pitch files: readable files at the top and one level in, folders and other
     { id: "f1", name: "01 Briefs", isFolder: true, children: [{ id: "a", name: "Brief.pdf", isFolder: false, size: 1000 }, { id: "b", name: "clip.mp4", isFolder: false, size: 1000 }, { id: "c", name: "Big.pptx", isFolder: false, size: 9_000_000 }] },
     { id: "f2", name: "Empty", isFolder: true, children: null },
     { id: "t", name: "Credentials.docx", isFolder: false, children: null },
+    { id: "u", name: "Huge.pdf", isFolder: false, size: 5_000_000, children: null },
   ])
   assert.deepEqual(files, [
     { id: "a", name: "Brief.pdf", folder: "01 Briefs" },

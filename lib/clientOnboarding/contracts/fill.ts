@@ -291,6 +291,7 @@ const YMD = /^\d{4}-\d{2}-\d{2}$/
 export const realDay = (s: string) => YMD.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s
 const str = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "")
 const pctOrNull = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v))
+const r2 = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100)
 
 /** The Contract card's form, checked at the route. Blank text is allowed (it stays a placeholder); numbers must make sense. */
 export function parseContractInput(raw: unknown): { input: Omit<ContractInput, "today"> } | { error: string } {
@@ -313,7 +314,7 @@ export function parseContractInput(raw: unknown): { input: Omit<ContractInput, "
     const commissionPct = pctOrNull(x.commissionPct)
     if (!channel) return { error: "Every fee row needs a channel name." }
     for (const v of [feePct, commissionPct]) if (v !== null && (!Number.isFinite(v) || v < 0 || v >= 100)) return { error: `${channel}: percentages are 0 to 99.99.` }
-    feeRows.push({ channel, feePct, commissionPct })
+    feeRows.push({ channel, feePct: r2(feePct), commissionPct: r2(commissionPct) })
   }
   const feesOn = r.feesOn !== false
   let retainer: RetainerTerms | null = null
@@ -328,11 +329,13 @@ export function parseContractInput(raw: unknown): { input: Omit<ContractInput, "
     if (!Number.isFinite(npsSharePct) || npsSharePct < 0 || npsSharePct > 100) return { error: "The client satisfaction share is 0 to 100%." }
     if (!Number.isFinite(npsMin) || npsMin < 0 || npsMin > 10) return { error: "The NPS score is 0 to 10." }
     const kpis = (Array.isArray(x.kpis) ? x.kpis : []).map((k) => str(k, 200)).filter(Boolean).slice(0, 12)
-    retainer = { monthlyFee: Math.round(monthlyFee * 100) / 100, atRiskPct, npsSharePct, npsMin, kpis }
+    retainer = { monthlyFee: Math.round(monthlyFee * 100) / 100, atRiskPct: r2(atRiskPct), npsSharePct: r2(npsSharePct)!, npsMin, kpis }
   }
   if (!feesOn && !retainer) return { error: "With no fees, add a retainer: the agreement needs one or the other." }
+  // With a retainer, fees on but no rate would leave the agreement silent on media fees.
+  if (feesOn && retainer && !feeRows.some((f) => f.feePct || f.commissionPct)) return { error: "Give at least one fee or commission rate, or untick fees." }
   const rolloverDays = r.rolloverDays === undefined || r.rolloverDays === "" ? 90 : Number(r.rolloverDays)
-  if (!Number.isInteger(rolloverDays) || rolloverDays < 1 || rolloverDays > 365) return { error: "Rollover notice is 1 to 365 days." }
+  if (r.rollover !== false && (!Number.isInteger(rolloverDays) || rolloverDays < 1 || rolloverDays > 365)) return { error: "Rollover notice is 1 to 365 days." }
   const inScope = Array.isArray(r.inScope) ? [...new Set(r.inScope.filter(isServiceKey))] : DEFAULT_IN_SCOPE
   if (inScope.length === 0) return { error: "Tick at least one service in scope." }
   const otherTerms = (Array.isArray(r.otherTerms) ? r.otherTerms : []).map((t) => str(t, 1000)).filter(Boolean).slice(0, 10)
@@ -342,7 +345,7 @@ export function parseContractInput(raw: unknown): { input: Omit<ContractInput, "
       retainer,
       auditRights: r.auditRights !== false,
       rollover: r.rollover !== false,
-      rolloverDays,
+      rolloverDays: r.rollover !== false ? rolloverDays : 90,
       inScope,
       otherTerms,
       legalName: str(r.legalName),
