@@ -234,7 +234,7 @@ export function resolveTasksFilterView(
   urlRaw: string | null | undefined,
   storedRaw?: string | null
 ): TasksFilterView {
-  return parseTasksLayoutValue(urlRaw) ?? parseTasksLayoutValue(storedRaw) ?? "board"
+  return parseTasksLayoutValue(urlRaw) ?? parseTasksLayoutValue(storedRaw) ?? "list"
 }
 
 export function readStoredTasksLayout(): TasksFilterView | null {
@@ -422,7 +422,7 @@ export function serializeTasksFilterParams(filters: {
   if (statuses.length > 0 && !filters.myWeek) params.set("status", statuses.join(","))
   if (filters.myWeek) params.set("week", "1")
   else if (filters.mine === false) params.set("all", "1")
-  if (filters.view === "list") params.set("view", "list")
+  if (filters.view === "board") params.set("view", "board")
   const sort = parseTaskSort(filters.sort)
   if (sort !== "due_asc") params.set("sort", sort)
   const priorities = parseTaskPriorityFilter((filters.priorities ?? []).join(","))
@@ -512,11 +512,15 @@ export function buildTasksFetchParams(input: {
   dueTo?: string | null
   sources?: readonly string[] | null
   myWork?: MyWorkTab | null
+  /** Fold of old meeting actions (Q621): `hide` leaves them out, `only` counts them. */
+  staleMeeting?: StaleMeeting | null
 }): URLSearchParams {
   const params = new URLSearchParams()
   params.set("page", String(input.page))
   params.set("per_page", String(input.perPage))
   params.set("sort", input.sort)
+  const staleMeeting = parseStaleMeeting(input.staleMeeting)
+  if (staleMeeting) params.set("stale_meeting", staleMeeting)
   if (input.noClient) params.set("no_client", "1")
   else {
     const clientId = input.clientId?.trim()
@@ -556,6 +560,21 @@ export function buildTasksFetchParams(input: {
     params.set("assignee_email", input.assigneeEmail.trim())
   }
   return params
+}
+
+export type StaleMeeting = "hide" | "only"
+
+/** `stale_meeting` on the task list: hide or only; anything else is unset. */
+export function parseStaleMeeting(raw: string | null | undefined): StaleMeeting | undefined {
+  return raw === "hide" || raw === "only" ? raw : undefined
+}
+
+/**
+ * The list folds old meeting actions away unless the person is looking for
+ * them: a text search or the AVA source filter shows everything.
+ */
+export function foldsStaleMeetings(input: { q?: string | null; sources?: readonly string[] | null }): boolean {
+  return !input.q?.trim() && !(input.sources ?? []).includes("ava")
 }
 
 /** CSV of MBA numbers for GET /api/codex/tasks/counts?mba=A,B */

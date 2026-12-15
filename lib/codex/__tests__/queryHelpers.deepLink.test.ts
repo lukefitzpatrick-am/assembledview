@@ -49,26 +49,26 @@ test("serializeTasksFilterParams round-trips and keeps ?mba=", () => {
     statuses: ["todo", "waiting"],
     mine: false,
     myWeek: false,
-    view: "board",
+    view: "list",
   })
   const parsed = parseTasksFilterParams(new URLSearchParams(qs))
   assert.equal(parsed.mbaNumber, "KRUSTY001")
-  assert.equal(parsed.view, "board")
+  assert.equal(parsed.view, "list")
   assert.equal(parsed.mine, false)
   assert.match(qs, /mba=KRUSTY001/)
   assert.doesNotMatch(qs, /view=/)
 })
 
-test("tasks view defaults to board when no view param is present", () => {
+test("tasks view defaults to Focus list when no view param is present", () => {
   const parsed = parseTasksFilterParams(new URLSearchParams())
-  assert.equal(parsed.view, "board")
+  assert.equal(parsed.view, "list")
 })
 
-test("stored list wins over the board default when the URL has no view", () => {
+test("stored board wins over the list default when the URL has no view", () => {
   const parsed = parseTasksFilterParams(new URLSearchParams(), {
-    storedView: "list",
+    storedView: "board",
   })
-  assert.equal(parsed.view, "list")
+  assert.equal(parsed.view, "board")
 })
 
 test("explicit URL view wins over the stored layout", () => {
@@ -82,11 +82,11 @@ test("explicit URL view wins over the stored layout", () => {
   assert.equal(boardUrl.view, "board")
 })
 
-test("serializeTasksFilterParams writes view=list and omits the board default", () => {
-  const listQs = serializeTasksFilterParams({ view: "list" })
-  assert.equal(listQs, "view=list")
+test("serializeTasksFilterParams writes view=board and omits the Focus list default", () => {
   const boardQs = serializeTasksFilterParams({ view: "board" })
-  assert.equal(boardQs, "")
+  assert.equal(boardQs, "view=board")
+  const listQs = serializeTasksFilterParams({ view: "list" })
+  assert.equal(listQs, "")
 })
 
 test("parseMbaNumbersQuery preserves order and uniqueness", () => {

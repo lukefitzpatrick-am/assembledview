@@ -92,6 +92,7 @@ import {
 import { prepareRosterWrite } from "@/lib/codex/rosterRules"
 import { rosterRulesOn } from "@/lib/codex/rosterRead"
 import { melbourneParts, getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { TRIAGE_STALE_DAYS_DEFAULT as STALE_MEETING_DAYS } from "@/lib/codex/triage"
 
 export { clampPerPage, parseStatusFilter } from "@/lib/codex/queryHelpers"
 
@@ -213,6 +214,12 @@ export type ListTasksFilters = {
   /** Clock for the overdue bound. Defaults to now. */
   now?: Date
   autoCreated?: boolean
+  /**
+   * Meeting actions (source 'ava', not done) with no activity for
+   * STALE_MEETING_DAYS: `hide` leaves them out (the folded group on Tasks),
+   * `only` keeps just them (its count). Nothing is closed or changed.
+   */
+  staleMeeting?: "hide" | "only"
   /** Title, description, or MBA contains this text (case-insensitive). */
   q?: string
   includeDeleted?: boolean
@@ -716,6 +723,12 @@ function taskStatusCondition(statuses: string[] | undefined): SQL | undefined {
   return or(selected, unknown)
 }
 
+/** Same rule as Triage's stale pick: source 'ava', open, last change before the cut-off. */
+function staleMeetingCondition(now: Date = new Date()): SQL {
+  const cutoff = new Date(now.getTime() - STALE_MEETING_DAYS * 86_400_000).toISOString()
+  return sql`(${tasks.source} = 'ava' and ${tasks.status} <> 'done' and greatest(${tasks.createdAt}, coalesce(${tasks.updatedAt}, ${tasks.createdAt})) < ${cutoff})`
+}
+
 function taskListWhere(filters: ListTasksFilters): SQL | undefined {
   const conds: SQL[] = []
   if (!filters.includeDeleted) conds.push(isNull(tasks.deletedAt))
@@ -757,6 +770,9 @@ function taskListWhere(filters: ListTasksFilters): SQL | undefined {
   const sourceCond = taskSourceCondition(filters.source)
   if (sourceCond) conds.push(sourceCond)
   if (filters.autoCreated === true) conds.push(eq(tasks.autoCreated, true))
+  const stale = staleMeetingCondition(filters.now)
+  if (filters.staleMeeting === "only") conds.push(stale)
+  else if (filters.staleMeeting === "hide") conds.push(sql`not (${stale})`)
   const search = taskSearchCondition(filters.q)
   if (search) conds.push(search)
 

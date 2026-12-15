@@ -3,10 +3,17 @@ import test from "node:test"
 
 import { taskColumnVisibility, taskPanelStyle } from "../phoneLayout.js"
 
-const IDS = ["select", "title", "client", "category", "status", "assignee", "priority", "due_date", "estimate", "mba_number", "updated_at", "actions"]
+const IDS = ["select", "title", "client", "category", "status", "assignee", "priority", "due_date", "estimate", "updated_at", "actions"]
 
-test("a phone keeps title, status, due date and the menu; a wider screen keeps every column", () => {
-  assert.deepEqual(taskColumnVisibility(false, IDS), {})
+test("a phone keeps title, status, due date and the menu; a wider screen keeps the five main columns plus picks", () => {
+  const wide = taskColumnVisibility(false, IDS)
+  assert.deepEqual(
+    IDS.filter((id) => wide[id]),
+    ["select", "title", "client", "status", "assignee", "due_date", "actions"],
+  )
+  const withPriority = taskColumnVisibility(false, IDS, ["priority"])
+  assert.equal(withPriority.priority, true)
+  assert.equal(withPriority.category, false)
   const phone = taskColumnVisibility(true, IDS)
   assert.deepEqual(
     IDS.filter((id) => phone[id]),
