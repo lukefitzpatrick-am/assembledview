@@ -140,7 +140,7 @@ export function cm360DriftLines(check: Cm360DriftCheck): string {
   if (check.totalRows === 0) {
     return `<p style="${P_STYLE}">${label}: none. PACING_FACT matches CM360 on every placement and day.</p>`
   }
-  const head = `<p style="${P_STYLE}"><strong>${label}: ${plural(check.totalRows, "row", "rows")}.</strong> ${plural(check.inWindowRows, "row is", "rows are")} inside the 14-day refresh window (the 06:30 refresh rewrites them). ${plural(check.outOfWindowRows, "row is", "rows are")} outside it and will not fix themselves.</p>`
+  const head = `<p style="${P_STYLE}"><strong>${label}: ${plural(check.totalRows, "row", "rows")}.</strong> ${plural(check.inWindowRows, "row is", "rows are")} inside the 14-day refresh window (the morning refresh rewrites them). ${plural(check.outOfWindowRows, "row is", "rows are")} outside it and will not fix themselves.</p>`
   if (check.outOfWindowRows === 0) return head
   const items = check.outOfWindowSample
     .map((r) => {

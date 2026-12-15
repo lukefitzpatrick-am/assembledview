@@ -20,7 +20,7 @@ export const preferredRegion = ["syd1"]
  * Rows count to Melbourne yesterday (P1, `lib/pacing/countTo.ts`).
  * Auth: CRON_SECRET. Cron: 0 21,22 * * * UTC; only the run in the Melbourne
  * 08:00 hour builds (08:00 Melbourne in AEDT and AEST, S31,
- * `lib/cron/melbourneCrons`), after the 06:30 warehouse refresh.
+ * `lib/cron/melbourneCrons`), after the 07:25 warehouse refresh.
  * Retry: 30 21,22 * * * with ?retry=1 (08:30 Melbourne) builds only when today's (as_of, all, live_only) row is missing.
  */
 export async function GET(request: Request) {

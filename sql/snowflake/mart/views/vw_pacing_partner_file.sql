@@ -17,7 +17,7 @@ SELECT
   MAX(d.PARTNER_CAMPAIGN_NAME)             AS ENTITY_NAME,
   -- Coded rows: the line name, as before. Uncoded rows: line name | campaign name (PH3-1).
   IFF(d.AV_LINE_ITEM_ID IS NULL,
-      LOWER(TRIM(d.PARTNER_LINE_ITEM_NAME)) || '|' || LOWER(TRIM(d.PARTNER_CAMPAIGN_NAME)),
+      LOWER(TRIM(d.PARTNER_LINE_ITEM_NAME)) || '|' || COALESCE(LOWER(TRIM(d.PARTNER_CAMPAIGN_NAME)), ''),
       LOWER(TRIM(d.PARTNER_LINE_ITEM_NAME))) AS ENTITY_ID,
   MAX(d.PARTNER_CAMPAIGN_NAME)             AS CAMPAIGN_NAME,
   CAST(0 AS FLOAT)                         AS AMOUNT_SPENT,     -- CF reports no platform cost

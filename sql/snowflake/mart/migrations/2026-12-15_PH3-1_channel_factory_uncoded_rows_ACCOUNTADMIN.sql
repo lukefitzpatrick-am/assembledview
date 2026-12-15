@@ -41,7 +41,7 @@ SELECT
   MAX(d.PARTNER_CAMPAIGN_NAME)             AS ENTITY_NAME,
   -- Coded rows: the line name, as before. Uncoded rows: line name | campaign name (PH3-1).
   IFF(d.AV_LINE_ITEM_ID IS NULL,
-      LOWER(TRIM(d.PARTNER_LINE_ITEM_NAME)) || '|' || LOWER(TRIM(d.PARTNER_CAMPAIGN_NAME)),
+      LOWER(TRIM(d.PARTNER_LINE_ITEM_NAME)) || '|' || COALESCE(LOWER(TRIM(d.PARTNER_CAMPAIGN_NAME)), ''),
       LOWER(TRIM(d.PARTNER_LINE_ITEM_NAME))) AS ENTITY_ID,
   MAX(d.PARTNER_CAMPAIGN_NAME)             AS CAMPAIGN_NAME,
   CAST(0 AS FLOAT)                         AS AMOUNT_SPENT,     -- CF reports no platform cost
@@ -56,7 +56,8 @@ GROUP BY 1, 2, 4, 6;
 
 -- STEP 4 (read only). After: coded rows and impressions must equal STEP 2; uncoded rows about 157.
 SELECT COUNT_IF(LINE_ITEM_ID IS NOT NULL) AS coded_rows, SUM(IFF(LINE_ITEM_ID IS NOT NULL, IMPRESSIONS, 0)) AS coded_imps,
-       COUNT_IF(LINE_ITEM_ID IS NULL) AS uncoded_rows, SUM(IFF(LINE_ITEM_ID IS NULL, IMPRESSIONS, 0)) AS uncoded_imps
+       COUNT_IF(LINE_ITEM_ID IS NULL) AS uncoded_rows, SUM(IFF(LINE_ITEM_ID IS NULL, IMPRESSIONS, 0)) AS uncoded_imps,
+       COUNT_IF(ENTITY_ID IS NULL) AS no_key_rows  -- must be 0
 FROM ASSEMBLEDVIEW.MART.VW_PACING_PARTNER_FILE;
 
 -- STEP 5 (read only). No key may appear twice on a day (must return no rows).
