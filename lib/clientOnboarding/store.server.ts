@@ -21,6 +21,7 @@ import {
   siteWatchSites,
 } from "@/db/schema"
 import { isMarkerApplied } from "@/lib/db/markers"
+import { contractEvidence } from "@/lib/clientOnboarding/contracts.server"
 import { getOpportunity, linkOpportunityClient, opportunityLink } from "@/lib/newBusiness/store.server"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { createClientPostgresFirst } from "@/lib/data/writeClients"
@@ -134,6 +135,12 @@ async function evidenceFor(clientId: number, startDate: string): Promise<Set<Aut
         .where(and(eq(clientNotes.clientId, clientId), eq(clientNotes.isInternal, false), sql`(${clientNotes.meetingDate} AT TIME ZONE 'Australia/Melbourne')::date >= ${startDate}::date`))
         .limit(1)).length > 0,
     ),
+    contractEvidence(clientId)
+      .then((c) => {
+        if (c.made) seen.add("contract_made")
+        if (c.signed) seen.add("contract_signed")
+      })
+      .catch((err) => console.error("[client-onboarding] evidence contract read failed", err)),
     check("campaign", async () => (await db.select({ id: mediaPlanMasters.id }).from(mediaPlanMasters).where(eq(mediaPlanMasters.clientId, clientId)).limit(1)).length > 0),
     check("roz", async () =>
       (await db.select({ id: siteWatchSites.id }).from(siteWatchSites).where(and(eq(siteWatchSites.clientId, clientId), eq(siteWatchSites.enabled, true))).limit(1)).length > 0,

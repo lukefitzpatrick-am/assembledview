@@ -105,6 +105,8 @@ const nextConfig = {
   },
   outputFileTracingIncludes: {
     "/api/planning/export-deck": ["./lib/planning/export/assets/**"],
+    // CC4: the three contract templates are read from disk.
+    "/api/clients/[id]/contract": ["./lib/clientOnboarding/contracts/assets/**"],
     "/api/mediaplans/mba/[mba_number]/response-skeleton": ["./lib/planning/export/assets/**"],
     "/api/planning/insight": ["./lib/ava/skills/content/**"],
     "/api/chat-v2": ["./lib/ava/skills/content/**", "./lib/reports/assets/v5/**"],

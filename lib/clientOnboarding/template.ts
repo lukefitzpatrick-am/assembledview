@@ -28,7 +28,8 @@ export type Required = "R" | "D30"
  * Evidence AV can see for itself. Each item with one ticks itself when the
  * evidence is there (lib/clientOnboarding/evidence.server.ts).
  */
-const AUTO_RULES = ["start", "details", "fees", "retainer", "team", "meeting", "brain", "campaign", "roz", "owners"] as const
+// contract_made and contract_signed were added by 0169 (CC4), which sets them on items 1.10 and 1.11.
+const AUTO_RULES = ["start", "details", "fees", "retainer", "team", "meeting", "brain", "campaign", "roz", "owners", "contract_made", "contract_signed"] as const
 export type AutoRule = (typeof AUTO_RULES)[number]
 
 export type TemplateItem = {
@@ -56,8 +57,8 @@ const ROWS: Row[] = [
   ["1.7", 1, "Retainer: yes or no; if yes, amount, first month, billing frequency, performance payment tick", "Account lead", "Auto when saved", 5, "R", "retainer", 3],
   ["1.8", 1, "Payment terms, PO rules, invoice split rules, who pays each platform (client card, our invoice, our credit line)", "Finance, account lead", "Tick, notes kept", 5, "R", null, 3],
   ["1.9", 1, "Credit check passed, or prepayment agreed (FIN-02); credit insurance cover noted", "Finance", "Tick with result", 5, "R", null, null],
-  ["1.10", 1, "Services Agreement and Terms and Conditions filled by AVA, downloaded, sent by a person", "Account lead", "Auto when made", 5, "R", null, 3],
-  ["1.11", 1, "Signed agreement uploaded to 03. Contracts (or an admin's start-without with reason)", "Account lead", "Auto on upload", 5, "R", null, 3],
+  ["1.10", 1, "Services Agreement and Terms and Conditions filled by AVA, downloaded, sent by a person", "Account lead", "Auto when made", 5, "R", "contract_made", 3],
+  ["1.11", 1, "Signed agreement uploaded to 03. Contracts (or an admin's start-without with reason)", "Account lead", "Auto on upload", 5, "R", "contract_signed", 3],
   ["1.12", 1, "Letter of Appointment signed and sent to media owners (only if needed)", "Account lead", "Upload, or not needed", 5, "D30", null, null],
   ["1.13", 1, "Xero contact made for each billing entity; payment terms match the signed agreement, never the Xero default", "Finance", "Auto when AV matches it, finance confirms terms", 5, "R", null, null],
   ["1.14", 1, "Our supplier details sent to the client's accounts payable (if they need a supplier form)", "Finance", "Tick", 5, "D30", null, null],

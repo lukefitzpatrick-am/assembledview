@@ -11,6 +11,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  jsonb,
   check,
   date,
   index,
@@ -136,6 +137,70 @@ export const clientOnboardingItems = pgTable(
     check(
       "client_onboarding_items_state_check",
       sql`${table.state} IN ('todo', 'waiting', 'done', 'not_needed')`,
+    ),
+  ],
+);
+
+/**
+ * client_contract_files (migration 0169, CC4): contract drafts AV made, signed
+ * copies uploaded, and an admin's Start without signed contract (kind override,
+ * reason, no file). Each file is a private Blob object (blob_pathname, never
+ * sent to the browser). Archived, never deleted. Read and written only by
+ * lib/clientOnboarding/contracts.server.ts.
+ */
+export const clientContractFiles = pgTable(
+  "client_contract_files",
+  {
+    id: bigint("id", { mode: "number" })
+      .generatedAlwaysAsIdentity()
+      .primaryKey(),
+    clientId: bigint("client_id", { mode: "number" })
+      .notNull()
+      .references(() => clients.id),
+    /** draft | signed | override */
+    kind: text("kind").notNull(),
+    /** agreement | terms | appointment */
+    document: text("document").notNull(),
+    fileName: text("file_name"),
+    blobPathname: text("blob_pathname"),
+    sizeBytes: integer("size_bytes"),
+    reason: text("reason"),
+    /** The values a draft was filled with. */
+    filled: jsonb("filled"),
+    leftUnfilled: text("left_unfilled")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    signedOn: date("signed_on", { mode: "string" }),
+    signedBy: text("signed_by"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+    archivedBy: text("archived_by"),
+    archivedAt: timestamp("archived_at", { withTimezone: true, mode: "string" }),
+  },
+  (table) => [
+    index("client_contract_files_client_idx").on(table.clientId),
+    check(
+      "client_contract_files_kind_check",
+      sql`${table.kind} IN ('draft', 'signed', 'override')`,
+    ),
+    check(
+      "client_contract_files_document_check",
+      sql`${table.document} IN ('agreement', 'terms', 'appointment')`,
+    ),
+    check(
+      "client_contract_files_file_check",
+      sql`${table.kind} = 'override' OR (${table.fileName} IS NOT NULL AND ${table.blobPathname} IS NOT NULL AND ${table.sizeBytes} IS NOT NULL)`,
+    ),
+    check(
+      "client_contract_files_signed_check",
+      sql`${table.kind} <> 'signed' OR ${table.signedOn} IS NOT NULL`,
+    ),
+    check(
+      "client_contract_files_override_check",
+      sql`${table.kind} <> 'override' OR ${table.reason} IS NOT NULL`,
     ),
   ],
 );

@@ -29,7 +29,10 @@ test("the seed has 47 full items and 24 light ones, keys unique per checklist", 
   assert.ok(light.every((i) => i.dueDay <= 14))
 })
 
-test("SQL 0168 seeds exactly the TS checklist", () => {
+/** Auto rules 0169 added to seeded rows; 0168 seeded them as NULL. */
+const ADDED_BY_0169: Record<string, string> = { "1.10": "contract_made", "1.11": "contract_signed" }
+
+test("SQL 0168 seeds exactly the TS checklist, with 0169's two auto rules on top", () => {
   const sqlText = readFileSync("db/migrations/0168_client_onboarding.sql", "utf8")
   const rows = [...sqlText.matchAll(/^\s+\('(full|light)', '([0-9.]+)', (\d), '((?:[^']|'')*)', '((?:[^']|'')*)', '((?:[^']|'')*)', (\d+), '(R|D30)', (NULL|'[a-z]+'), (\d+)\)/gm)]
   assert.equal(rows.length, DEFAULT_TEMPLATE_ITEMS.length)
@@ -37,10 +40,16 @@ test("SQL 0168 seeds exactly the TS checklist", () => {
     const t = DEFAULT_TEMPLATE_ITEMS[i]
     assert.deepEqual(
       [m[1], m[2], Number(m[3]), m[4].replace(/''/g, "'"), Number(m[7]), m[8], m[9] === "NULL" ? null : m[9].slice(1, -1), Number(m[10])],
-      [t.template, t.key, t.phase, t.label, t.dueDay, t.required, t.auto, t.sort],
+      [t.template, t.key, t.phase, t.label, t.dueDay, t.required, ADDED_BY_0169[t.key] ? null : t.auto, t.sort],
     )
   })
   assert.equal(readFileSync("sql/supabase/2026-12-15_0168_client_onboarding_SUPABASE.sql", "utf8").includes(sqlText.slice(sqlText.indexOf("DO $$"))), true)
+  const m0169 = readFileSync("db/migrations/0169_client_contracts.sql", "utf8")
+  for (const [key, rule] of Object.entries(ADDED_BY_0169)) {
+    assert.equal(DEFAULT_TEMPLATE_ITEMS.filter((t) => t.key === key).every((t) => t.auto === rule), true)
+    assert.match(m0169, new RegExp(`SET auto_rule = '${rule}'\\s+WHERE item_key = '${key.replace(".", "\\.")}'`))
+  }
+  assert.equal(readFileSync("sql/supabase/2026-12-15_0169_client_contracts_SUPABASE.sql", "utf8").includes(m0169.slice(m0169.indexOf("DO $$"))), true)
 })
 
 test("lateness: amber at 3 business days, red at 10", () => {
@@ -82,7 +91,7 @@ test("due dates, overdue and waiting on the client", () => {
 test("Ready needs every R item; close needs everything", () => {
   const rKeys = full.filter((i) => i.required === "R" && !i.auto).map((i) => i.key)
   const done = rKeys.map((k) => stored(k, { state: "done" }))
-  const v = view({ stored: done, evidence: new Set<AutoRule>(["details", "fees", "retainer", "team"]) })
+  const v = view({ stored: done, evidence: new Set<AutoRule>(["details", "fees", "retainer", "team", "contract_made", "contract_signed"]) })
   assert.deepEqual(v.readyLeft.map((i) => i.key), [])
   assert.ok(v.closeLeft.length > 0)
 })

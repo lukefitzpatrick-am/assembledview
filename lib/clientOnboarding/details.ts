@@ -33,7 +33,7 @@ export const DETAIL_FIELDS = [
 export type DetailKey = (typeof DETAIL_FIELDS)[number][0]
 export const DETAIL_LABEL = Object.fromEntries(DETAIL_FIELDS) as Record<DetailKey, string>
 const KEYS = new Set<string>(DETAIL_FIELDS.map(([k]) => k))
-export const isDetailKey = (v: unknown): v is DetailKey => typeof v === "string" && KEYS.has(v)
+const isDetailKey = (v: unknown): v is DetailKey => typeof v === "string" && KEYS.has(v)
 
 /** One suggested value and where it came from: a page address, a file name or ABN_REGISTER. */
 export type Suggestion = { field: DetailKey; value: string; source: string }

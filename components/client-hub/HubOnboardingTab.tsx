@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { StatusPill } from "@/components/ui/status-pill";
 import { OnboardingDetailsCard } from "@/components/client-hub/OnboardingDetailsCard";
+import { OnboardingContractCard } from "@/components/client-hub/OnboardingContractCard";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/use-toast";
 import {
@@ -225,6 +226,10 @@ export function HubOnboardingTab({ clientId }: { clientId: number | null }) {
 
       {open && clientId ? (
         <OnboardingDetailsCard clientId={clientId} onSaved={() => void refresh()} />
+      ) : null}
+
+      {clientId ? (
+        <OnboardingContractCard clientId={clientId} onChanged={() => void refresh()} />
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-3">

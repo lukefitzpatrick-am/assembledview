@@ -1,0 +1,236 @@
+import "server-only"
+
+import { readFile } from "node:fs/promises"
+import path from "node:path"
+
+import { put } from "@vercel/blob"
+import { and, asc, eq, isNull } from "drizzle-orm"
+
+import { getDb } from "@/db"
+import { clientContractFiles, clients } from "@/db/schema"
+import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
+import { isMarkerApplied } from "@/lib/db/markers"
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { CLIENT_FEE_CHANNELS } from "@/lib/finance/clientFeeChannels"
+
+import {
+  contractFileName,
+  fillContract,
+  signedFileName,
+  type ContractDocument,
+  type ContractInput,
+  type FeeRow,
+} from "./contracts/fill"
+
+/**
+ * CC4 contract step (Q533 to Q537, Q576): the only reader and writer of
+ * client_contract_files. AV never sends a contract (Q537): it makes drafts a
+ * person downloads, keeps the signed copy a person uploads, and records an
+ * admin's Start without signed contract. Files are private Blob objects.
+ * Before 0169 reads are empty and writes are 503.
+ */
+const CONTRACTS_MARKER = "0169_client_contracts"
+const NOT_READY = "Contracts need the 0169 database update first."
+const TEMPLATE_FILE: Record<ContractDocument, string> = {
+  agreement: "Assembled-Media-Services-Agreement.dotx",
+  terms: "Assembled-Media-Terms-and-Conditions.dotx",
+  appointment: "Assembled-Media-Letter-of-Appointment.dotx",
+}
+/** Vercel takes at most 4.5 MB in a request body. */
+const SIGNED_MAX_BYTES = 4 * 1024 * 1024
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+type Fail = { ok: false; status: number; error: string }
+const fail = (status: number, error: string): Fail => ({ ok: false, status, error })
+
+export type ContractFile = {
+  id: number
+  kind: "draft" | "signed" | "override"
+  document: ContractDocument
+  fileName: string | null
+  sizeBytes: number | null
+  leftUnfilled: string[]
+  reason: string | null
+  signedOn: string | null
+  signedBy: string | null
+  createdBy: string
+  createdAt: string
+}
+
+/** What the Contract card starts from: the client's own details and fee columns, and the template defaults (Q536). */
+export type ContractDefaults = Omit<ContractInput, "today"> & { clientName: string; clientFees: Record<string, number> }
+
+export type ContractRead = { ready: boolean; files: ContractFile[]; defaults: ContractDefaults | null }
+
+const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v))
+
+async function defaultsFor(clientId: number): Promise<ContractDefaults | null> {
+  const [c] = await getDb().select().from(clients).where(eq(clients.id, clientId)).limit(1)
+  if (!c) return null
+  const row = c as unknown as Record<string, unknown>
+  const clientFees: Record<string, number> = {}
+  const feeRows: FeeRow[] = []
+  for (const ch of CLIENT_FEE_CHANNELS) {
+    const fee = num(row[ch.field.replace(/_([a-z])/g, (_, x: string) => x.toUpperCase())])
+    if (ch.feeBearing && fee !== null && fee > 0) {
+      clientFees[ch.label] = fee
+      feeRows.push({ channel: ch.label, feePct: fee, commissionPct: null })
+    }
+  }
+  const address = [c.streetaddress, c.suburb, [c.stateDropdown, c.postcode].filter(Boolean).join(" ")].filter((s) => s && String(s).trim()).join(", ")
+  return {
+    clientName: c.mpClientName ?? "",
+    legalName: c.legalbusinessname ?? "",
+    tradingName: "",
+    abn: (c.abn ?? "").replace(/\s/g, ""),
+    address,
+    startDate: getMelbourneTodayISO(),
+    termYears: 3,
+    noticeDays: 90,
+    paymentDays: num(c.paymentDays),
+    feeRows,
+    clientFees,
+  }
+}
+
+function toFile(r: typeof clientContractFiles.$inferSelect): ContractFile {
+  return {
+    id: r.id,
+    kind: r.kind as ContractFile["kind"],
+    document: r.document as ContractDocument,
+    fileName: r.fileName,
+    sizeBytes: r.sizeBytes,
+    leftUnfilled: r.leftUnfilled,
+    reason: r.reason,
+    signedOn: r.signedOn,
+    signedBy: r.signedBy,
+    createdBy: r.createdBy,
+    createdAt: r.createdAt,
+  }
+}
+
+async function liveFiles(clientId: number) {
+  return getDb()
+    .select()
+    .from(clientContractFiles)
+    .where(and(eq(clientContractFiles.clientId, clientId), isNull(clientContractFiles.archivedAt)))
+    .orderBy(asc(clientContractFiles.createdAt), asc(clientContractFiles.id))
+}
+
+export async function readContract(clientId: number): Promise<ContractRead> {
+  const defaults = await defaultsFor(clientId)
+  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return { ready: false, files: [], defaults }
+  return { ready: true, files: (await liveFiles(clientId)).map(toFile), defaults }
+}
+
+/** Evidence for checklist items 1.10 (an agreement draft) and 1.11 (a signed agreement, or the admin's override). Empty before 0169. */
+export async function contractEvidence(clientId: number): Promise<{ made: boolean; signed: boolean }> {
+  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return { made: false, signed: false }
+  const files = await liveFiles(clientId)
+  const agreement = files.filter((f) => f.document === "agreement")
+  return { made: agreement.some((f) => f.kind === "draft"), signed: agreement.some((f) => f.kind === "signed" || f.kind === "override") }
+}
+
+async function store(clientId: number, name: string, bytes: Uint8Array, contentType: string): Promise<string> {
+  const blob = await put(`client-contracts/${clientId}/${name}`, Buffer.from(bytes), { access: "private", contentType, addRandomSuffix: true })
+  return blob.pathname
+}
+
+/** Q534, Q536: the agreement and the terms, plus the letter if ticked, filled and kept as drafts. Nothing is sent. */
+export async function makeDrafts(
+  clientId: number,
+  input: Omit<ContractInput, "today">,
+  withAppointment: boolean,
+  actor: string,
+): Promise<{ ok: true; files: ContractFile[] } | Fail> {
+  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return fail(503, NOT_READY)
+  const defaults = await defaultsFor(clientId)
+  if (!defaults) return fail(404, "Client not found.")
+  const today = getMelbourneTodayISO()
+  const docs: ContractDocument[] = withAppointment ? ["agreement", "terms", "appointment"] : ["agreement", "terms"]
+  // Archived drafts count too, so a version number is never reused.
+  const existing = await getDb().select({ kind: clientContractFiles.kind, document: clientContractFiles.document }).from(clientContractFiles).where(eq(clientContractFiles.clientId, clientId))
+  const made: ContractFile[] = []
+  for (const doc of docs) {
+    const template = await readFile(path.join(process.cwd(), "lib/clientOnboarding/contracts/assets", TEMPLATE_FILE[doc]))
+    const { bytes, leftUnfilled } = await fillContract(template, doc, { ...input, today })
+    const version = existing.filter((f) => f.kind === "draft" && f.document === doc).length + made.filter((f) => f.document === doc).length + 1
+    const fileName = contractFileName(doc, input.tradingName || defaults.clientName || input.legalName, version, today)
+    const blobPathname = await store(clientId, fileName, bytes, DOCX)
+    const [row] = await getDb()
+      .insert(clientContractFiles)
+      .values({ clientId, kind: "draft", document: doc, fileName, blobPathname, sizeBytes: bytes.byteLength, filled: input, leftUnfilled, createdBy: actor })
+      .returning()
+    made.push(toFile(row))
+  }
+  return { ok: true, files: made }
+}
+
+/** Q537: the signed copy a person uploads, with the date and who signed for the client. */
+export async function uploadSigned(input: {
+  clientId: number
+  document: ContractDocument
+  name: string
+  bytes: Uint8Array
+  signedOn: string
+  signedBy: string
+  actor: string
+}): Promise<{ ok: true; file: ContractFile } | Fail> {
+  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return fail(503, NOT_READY)
+  const defaults = await defaultsFor(input.clientId)
+  if (!defaults) return fail(404, "Client not found.")
+  if (!/\.pdf$/i.test(input.name) || Buffer.from(input.bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") return fail(400, "Upload the signed copy as a PDF.")
+  if (input.bytes.byteLength > SIGNED_MAX_BYTES) return fail(400, "The signed copy is over 4 MB. Make a smaller PDF and try again.")
+  const fileName = signedFileName(input.document, defaults.clientName || defaults.legalName, input.signedOn, input.name)
+  const blobPathname = await store(input.clientId, fileName, input.bytes, "application/pdf")
+  const [row] = await getDb()
+    .insert(clientContractFiles)
+    .values({
+      clientId: input.clientId,
+      kind: "signed",
+      document: input.document,
+      fileName,
+      blobPathname,
+      sizeBytes: input.bytes.byteLength,
+      signedOn: input.signedOn,
+      signedBy: input.signedBy,
+      createdBy: input.actor,
+    })
+    .returning()
+  return { ok: true, file: toFile(row) }
+}
+
+/** An admin's Start without signed contract, with a reason. It stays until archived or the signed copy lands. */
+export async function startWithoutSigned(clientId: number, reason: string, actor: string): Promise<{ ok: true } | Fail> {
+  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return fail(503, NOT_READY)
+  if (!(await defaultsFor(clientId))) return fail(404, "Client not found.")
+  const files = await liveFiles(clientId)
+  if (files.some((f) => f.kind === "override")) return fail(409, "Already started without a signed contract.")
+  await getDb().insert(clientContractFiles).values({ clientId, kind: "override", document: "agreement", reason, createdBy: actor })
+  return { ok: true }
+}
+
+/** Remove a file or the override from the card. The Blob file is kept (archive, never delete). */
+export async function archiveContractFile(clientId: number, id: number, actor: string): Promise<{ ok: true } | Fail> {
+  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return fail(503, NOT_READY)
+  const rows = await getDb()
+    .update(clientContractFiles)
+    .set({ archivedAt: new Date().toISOString(), archivedBy: actor })
+    .where(and(eq(clientContractFiles.id, id), eq(clientContractFiles.clientId, clientId), isNull(clientContractFiles.archivedAt)))
+    .returning({ id: clientContractFiles.id })
+  return rows.length ? { ok: true } : fail(404, "That file isn't on this client.")
+}
+
+/** The file to download, read from private Blob. Null when it is not this client's. */
+export async function contractDownload(clientId: number, id: number): Promise<{ name: string; type: string; body: ReadableStream } | null> {
+  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return null
+  const [row] = await getDb()
+    .select()
+    .from(clientContractFiles)
+    .where(and(eq(clientContractFiles.id, id), eq(clientContractFiles.clientId, clientId)))
+    .limit(1)
+  if (!row?.blobPathname || !row.fileName) return null
+  const blob = await getPrivateBlob(row.blobPathname)
+  if (!blob || blob.statusCode !== 200 || !blob.stream) return null
+  return { name: row.fileName, type: row.kind === "signed" ? "application/pdf" : DOCX, body: blob.stream }
+}

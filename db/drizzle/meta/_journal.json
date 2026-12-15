@@ -498,6 +498,13 @@
       "when": 1797320278223,
       "tag": "0075_work_status_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797326143178,
+      "tag": "0076_client_contracts",
+      "breakpoints": true
     }
   ]
 }
