@@ -1,9 +1,10 @@
 "use client"
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react"
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronRight } from "lucide-react"
 
 import { FinanceSectionsShell } from "@/components/finance/sections/FinanceSectionsShell"
+import { MonthEndStepRail, MonthEndTileRow } from "@/components/finance/sections/monthEnd/MonthEndSteps"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useToast } from "@/components/ui/use-toast"
@@ -16,6 +17,7 @@ import {
   type MonthEndView,
   type SignoffRole,
 } from "@/lib/finance/monthEnd/model"
+import { buildMonthEndSteps, buildMonthEndTiles, startsOnMine } from "@/lib/finance/monthEnd/steps"
 import { trueUpMonthLabel } from "@/lib/finance/trueUp/viewModel"
 import { formatMoney } from "@/lib/format/money"
 import { clientFeatureOn } from "@/lib/features/client"
@@ -44,6 +46,8 @@ export function MonthEndPageClient() {
   const options = useMemo(() => monthOptions(getMelbourneTodayISO()), [])
   const [month, setMonth] = useState(options[0]!)
   const [show, setShow] = useState<Show>("all")
+  /** Q652: a client finance owner starts on Mine, once; after that their pick stands. */
+  const showPicked = useRef(false)
   const [data, setData] = useState<Payload | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -58,6 +62,8 @@ export function MonthEndPageClient() {
       const body = (await res.json()) as Payload & { message?: string }
       if (!res.ok) throw new Error(body.message ?? "Could not load month-end.")
       setData(body)
+      if (!showPicked.current && startsOnMine(body)) setShow("mine")
+      showPicked.current = true
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load month-end.")
       setData(null)
@@ -91,6 +97,9 @@ export function MonthEndPageClient() {
     },
     [load, month, toast],
   )
+
+  const steps = useMemo(() => (data ? buildMonthEndSteps(data, getMelbourneTodayISO()) : []), [data])
+  const tiles = useMemo(() => (data ? buildMonthEndTiles(data, steps) : null), [data, steps])
 
   const rows = useMemo(() => {
     const all = data?.rows ?? []
@@ -126,7 +135,10 @@ export function MonthEndPageClient() {
             <select
               className="h-9 rounded-input border border-border bg-background px-2 text-sm text-foreground"
               value={show}
-              onChange={(e) => setShow(e.target.value as Show)}
+              onChange={(e) => {
+                showPicked.current = true
+                setShow(e.target.value as Show)
+              }}
             >
               <option value="all">All clients</option>
               <option value="mine">Mine (I am the finance owner)</option>
@@ -144,6 +156,12 @@ export function MonthEndPageClient() {
       }
     >
       {error ? <p className="mb-4 text-sm text-status-critical-fg">{error}</p> : null}
+      {data && tiles ? (
+        <>
+          <MonthEndTileRow tiles={tiles} />
+          <MonthEndStepRail steps={steps} />
+        </>
+      ) : null}
       {data ? (
         <div className="mb-4 space-y-1 text-xs text-muted-foreground">
           <p>
