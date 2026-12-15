@@ -3,7 +3,8 @@
  * are in review.server.ts.
  *   - publish note (Q318): one line per published version, what changed;
  *   - approval upload (Q305): the file name in 07. MBA & PO;
- *   - booking before approval (Q319): a warning, never a block.
+ *   - booking before approval (Q319): a warning, never a block;
+ *   - which files at the top of the campaign folder are older published plans.
  */
 import type { VersionChanges } from "@/lib/mediaplan/versionChanges"
 import { isApprovedOrBeyond } from "@/lib/docs/isApprovedOrBeyond"
@@ -80,4 +81,20 @@ export function bookingBeforeApproval(input: {
   if (isApprovedOrBeyond(input.status, { startDate: input.startDate, endDate: input.endDate })) return null
   if (input.filesIn08 <= 0) return null
   return `${input.filesIn08} file${input.filesIn08 === 1 ? " is" : "s are"} in 08. Confirms & IOs but the campaign isn't Approved yet. Check the client approval is in before booking.`
+}
+
+/** A published media plan workbook's name ("<client> - <campaign> - Media Plan - v<n>.xlsx", maybe " (2)"). Not AA, not a draft. */
+const PUBLISHED_PLAN_NAME = /^(?!DRAFT - ).+ - Media Plan - v(\d+)( partial)?( \(\d+\))?\.xlsx$/i
+const planVersion = (name: string) => Number(PUBLISHED_PLAN_NAME.exec(name)?.[1] ?? NaN)
+
+/**
+ * Luke 15 Dec: the newest published plan sits at the top of the campaign
+ * folder; older ones go into 06. Media Plan Archive. These are the top-level
+ * files to move once `keep` (the file just saved) is there: lower versions
+ * only, so two publishes close together never archive the newer plan.
+ */
+export function olderPlansAtTop<T extends { name: string; isFolder: boolean }>(children: T[], keep: string): T[] {
+  const kept = planVersion(keep)
+  if (!Number.isFinite(kept)) return []
+  return children.filter((c) => !c.isFolder && planVersion(c.name) < kept)
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { approvalFileName, approvalFileProblem, bookingBeforeApproval, changesForAva, cleanNote, plainPublishNote } from "../review"
+import { approvalFileName, approvalFileProblem, bookingBeforeApproval, changesForAva, cleanNote, olderPlansAtTop, plainPublishNote } from "../review"
 import type { VersionChanges } from "@/lib/mediaplan/versionChanges"
 
 const changes: VersionChanges = {
@@ -49,4 +49,25 @@ test("booking warning only when files are in 08 and the campaign isn't approved"
   assert.match(bookingBeforeApproval({ status: "draft", filesIn08: 1 }) ?? "", /^1 file is in 08/)
   assert.equal(bookingBeforeApproval({ status: "approved", filesIn08: 3 }), null)
   assert.equal(bookingBeforeApproval({ status: "booked", filesIn08: 3 }), null)
+})
+
+test("olderPlansAtTop picks older published plans at the top, never the new one, AA, drafts or folders", () => {
+  const kids = [
+    { id: "1", name: "Boss - Summer - Media Plan - v3.xlsx", isFolder: false },
+    { id: "2", name: "Boss - Summer - Media Plan - v4.xlsx", isFolder: false },
+    { id: "3", name: "Boss - Old name - Media Plan - v2 (2).xlsx", isFolder: false },
+    { id: "4", name: "Boss - Summer - Media Plan (AA) - v3.xlsx", isFolder: false },
+    { id: "5", name: "DRAFT - Boss - Summer - Media Plan - not for client.xlsx", isFolder: false },
+    { id: "6", name: "06. Media Plan Archive", isFolder: true },
+    { id: "7", name: "Boss - Summer - Media Plan - v2 partial.xlsx", isFolder: false },
+    { id: "8", name: "notes.xlsx", isFolder: false },
+    { id: "9", name: "Boss - Summer - Media Plan - v5.xlsx", isFolder: false },
+    { id: "10", name: "Boss - Summer - Media Plan - v4 (2).xlsx", isFolder: false },
+  ]
+  assert.deepEqual(
+    olderPlansAtTop(kids, "Boss - Summer - Media Plan - v4.xlsx").map((c) => c.id),
+    ["1", "3", "7"],
+  )
+  // A name with no version moves nothing.
+  assert.deepEqual(olderPlansAtTop(kids, "plan.xlsx"), [])
 })

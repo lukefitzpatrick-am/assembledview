@@ -2,10 +2,11 @@
  * Campaign path phase E: the review step's reads and writes.
  *   - publish notes (plan_publish_notes, Q318, switch plan_publish_note);
  *   - client approvals into 07. MBA & PO (campaign_approvals, Q305, switch campaign_approval_upload);
- *   - the published plan's files into 06 and 07 (switch campaign_publish_files_to_teams);
+ *   - the published plan to the top of the campaign folder, older plans into 06, MBA PDF into 07 (switch campaign_publish_files_to_teams);
  *   - booking before approval (Q319, switch campaign_booking_warning).
- * Staff only. Never moves, renames or deletes anything in Microsoft 365: it
- * only adds new files (numbered names, never over a file).
+ * Staff only. Adds new files (numbered names, never over a file). The one move:
+ * an older published plan at the top of the campaign folder goes into 06
+ * (given " (2)" if its name is taken there). Never deletes anything in Microsoft 365.
  */
 import "server-only"
 
@@ -16,13 +17,14 @@ import { campaignApprovals, m365ProvisioningLog, mediaPlanMasters, mediaPlanVers
 import { getAnthropicClient } from "@/lib/ava/anthropic"
 import { completeClaudeMessage } from "@/lib/ava/modelConfig"
 import { numberedFolder } from "@/lib/campaignPath/responses"
-import { graphFail, openCampaignFolder } from "@/lib/campaignPath/responses.server"
+import { graphFail, openCampaignFolder, type CampaignFolder } from "@/lib/campaignPath/responses.server"
 import {
   approvalFileName,
   approvalFileProblem,
   bookingBeforeApproval,
   changesForAva,
   cleanNote,
+  olderPlansAtTop,
   plainPublishNote,
 } from "@/lib/campaignPath/review"
 import { readPlanVersionChanges } from "@/lib/data/readPlanVersionChanges"
@@ -31,6 +33,7 @@ import { storedPlanFileTarget } from "@/lib/docs/servePlanFile"
 import { isUniqueViolation } from "@/lib/db/pgError"
 import { isFeatureOn } from "@/lib/features/server"
 import { GraphReadError } from "@/lib/m365/links/graph"
+import { numberedName, type DriveChild } from "@/lib/m365/links/write"
 
 type Fail = { ok: false; status: number; error: string }
 const fail = (status: number, error: string): Fail => ({ ok: false, status, error })
@@ -234,8 +237,10 @@ export async function bookingWarning(mba: string): Promise<string | null> {
 
 /**
  * After a publish (switch campaign_publish_files_to_teams): copy the version's
- * stored media plan into 06. Media Plan Archive and its MBA PDF into 07. MBA & PO.
- * Best effort, never fails the publish; logged either way.
+ * stored media plan to the top of the campaign folder and its MBA PDF into
+ * 07. MBA & PO, then move any older published plan at the top into
+ * 06. Media Plan Archive (Luke, 15 Dec). Best effort, never fails the
+ * publish; logged either way. A plan SharePoint refuses to move stays where it is.
  */
 export async function filePublishedDocuments(input: { mba: string; versionId: number; actor: string }): Promise<void> {
   if (!(await isFeatureOn("campaign_publish_files_to_teams"))) return
@@ -250,25 +255,51 @@ export async function filePublishedDocuments(input: { mba: string; versionId: nu
     .limit(1)
   if (!v?.publishedAt) return
   const done: string[] = []
+  const problems: string[] = []
   try {
     const folder = await openCampaignFolder(mba)
     if (!folder.ok) return // not linked to Teams: nothing to file, nothing to log
+    let planName: string | null = null
     for (const [file, n] of [
-      [v.mediaPlanFile, 6],
+      [v.mediaPlanFile, 0],
       [v.mbaPdfFile, 7],
     ] as const) {
       const stored = storedPlanFileTarget(file, mba)
-      const target = numberedFolder(folder.children, n)
+      const target = n === 0 ? { id: folder.folderId, name: "top of the folder" } : numberedFolder(folder.children, n)
       if (!stored || !target) continue
       const blob = await getPrivateBlob(stored.target)
       if (!blob || blob.statusCode !== 200 || !blob.stream) continue
       const bytes = new Uint8Array(await new Response(blob.stream).arrayBuffer())
       const saved = await folder.writer.uploadNewFile(folder.siteId, target.id, stored.filename, bytes, { adoptSameSize: true })
       done.push(`${target.name}/${saved.name}`)
+      if (n === 0) planName = saved.name
     }
-    await log(mba, input.actor, "publish_files_filed", "success", done.join("; ") || "no stored files to file")
+    const older = planName ? olderPlansAtTop(folder.children, planName) : []
+    const f06 = numberedFolder(folder.children, 6)
+    if (older.length && !f06) problems.push("no 06. Media Plan Archive folder, older plans left at the top")
+    for (const old of older) {
+      if (!f06) break
+      try {
+        await moveIntoFolder(folder, old, f06.id)
+        done.push(`moved ${old.name} into ${f06.name}`)
+      } catch (err) {
+        problems.push(`${old.name} not moved: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    }
+    await log(mba, input.actor, "publish_files_filed", problems.length ? "failure" : "success", [...done, ...problems].join("; ") || "no stored files to file")
   } catch (err) {
     console.warn("[publish files] filing to Teams failed", err)
     await log(mba, input.actor, "publish_files_filed", "failure", `${err instanceof Error ? err.message : String(err)}; filed: ${done.join("; ")}`)
+  }
+}
+
+/** Moves a file into a folder; a name already there gets " (2)", " (3)" and so on, never over a file. */
+async function moveIntoFolder(folder: CampaignFolder, file: DriveChild, parentId: string) {
+  for (let n = 1; ; n++) {
+    try {
+      return await folder.writer.moveItem(folder.siteId, file.id, parentId, n === 1 ? undefined : numberedName(file.name, n))
+    } catch (err) {
+      if (!(err instanceof GraphReadError && err.status === 409) || n >= 20) throw err
+    }
   }
 }

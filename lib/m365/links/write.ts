@@ -9,8 +9,9 @@
  *   POST /teams/{id}/channels/{id}/archive|unarchive  ChannelSettings.ReadWrite.All
  * POST makes something new; a folder that already exists is reused, never
  * replaced. Renames only run from the Teams audit's Fix after a person ticks
- * the change (campaignAudit.server.ts). Moves and archives only run from the
- * zz Previous Campaigns rule and its Move back (previousCampaigns.server.ts).
+ * the change (campaignAudit.server.ts). Folder moves and archives only run from the
+ * zz Previous Campaigns rule and its Move back (previousCampaigns.server.ts); file
+ * moves only take an older published plan into 06 (review.server.ts).
  * Nothing here deletes (no DELETE).
  */
 import { MS_GRAPH_BASE_URL } from "@/lib/config/endpoints"
@@ -45,8 +46,8 @@ export type GraphWriter = {
   rootId(siteId: string): Promise<string>
   /** An item's name, address and the id of the folder it sits in. */
   getItemPlace(siteId: string, itemId: string): Promise<{ name: string; webUrl: string; parentId: string; parentPath: string }>
-  /** Moves a folder or file into another folder of the same library, keeping its name and id. Fails (409) if the name is taken there. */
-  moveItem(siteId: string, itemId: string, newParentId: string): Promise<{ webUrl: string }>
+  /** Moves a folder or file into another folder of the same library, keeping its id (and its name unless `name` is given). Fails (409) if the name is taken there. */
+  moveItem(siteId: string, itemId: string, newParentId: string, name?: string): Promise<{ webUrl: string }>
   /** Names of the folders directly inside a folder (phase B: missing folders). */
   listChildFolderNames(siteId: string, parentId: string): Promise<string[]>
   /** Files and folders directly inside a folder (phase D: the response files in 04). */
@@ -255,12 +256,12 @@ export function createGraphWriter(input: {
       const d = json as { name?: string; webUrl?: string; parentReference?: { id?: string; path?: string } } | null
       return { name: d?.name ?? "", webUrl: d?.webUrl ?? "", parentId: d?.parentReference?.id ?? "", parentPath: d?.parentReference?.path ?? "" }
     },
-    async moveItem(siteId, itemId, newParentId) {
+    async moveItem(siteId, itemId, newParentId, name) {
       const { json } = await call(
         "PATCH",
         `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(itemId)}?@microsoft.graph.conflictBehavior=fail`,
         "moving the folder",
-        { parentReference: { id: newParentId } },
+        name ? { parentReference: { id: newParentId }, name } : { parentReference: { id: newParentId } },
       )
       return { webUrl: (json as { webUrl?: string } | null)?.webUrl ?? "" }
     },

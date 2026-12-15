@@ -17,7 +17,7 @@ const fail = (status: number, error: string): Fail => ({ ok: false, status, erro
 /** Partner subfolders read in 04: more than this and the rest are named as not read. */
 const MAX_SUBFOLDERS = 30
 
-export type CampaignFolder = { ok: true; writer: GraphWriter; siteId: string; children: DriveChild[]; webUrl: string }
+export type CampaignFolder = { ok: true; writer: GraphWriter; siteId: string; folderId: string; children: DriveChild[]; webUrl: string }
 
 /** The linked campaign folder and what is directly inside it. */
 export async function openCampaignFolder(mba: string): Promise<CampaignFolder | Fail> {
@@ -27,7 +27,7 @@ export async function openCampaignFolder(mba: string): Promise<CampaignFolder | 
   if (!target) return fail(409, "This campaign isn't linked to its Teams folder. Set it up in Teams first.")
   const { writer } = provisioningClients()
   const siteId = await writer.siteId(target.sitePath)
-  return { ok: true, writer, siteId, children: await writer.listChildren(siteId, target.itemId), webUrl: target.link.webUrl }
+  return { ok: true, writer, siteId, folderId: target.itemId, children: await writer.listChildren(siteId, target.itemId), webUrl: target.link.webUrl }
 }
 
 export const graphFail = (err: unknown, fallback: string): Fail =>
