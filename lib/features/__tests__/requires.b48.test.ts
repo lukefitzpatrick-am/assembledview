@@ -54,6 +54,8 @@ const BEFORE: Record<string, (on: On) => boolean> = {
   client_alias_on_relabel: (r) => r.unmapped_delivery && r.unmatched_delivery_queue && r.client_alias_on_relabel,
   // S17 Q1 (29 Nov 2026): new switch, born with its requires; no old rule to keep.
   data_quality_owner_emails: (r) => r.data_quality_queue && r.data_quality_owner_emails,
+  // Q521 (Luke 15 Dec): the plan problems list, hidden by default, sits on the queue switch.
+  data_quality_plan_list: (r) => r.data_quality_queue && r.data_quality_plan_list,
   // AVA 2.3: new switch, born with its requires; no old rule to keep.
   ava_task_proposals: (r) => r.codex_v2 && r.ava_task_proposals,
   ava_home_brief: (r) => r.ava_helpers && r.ava_home_brief,

@@ -1,5 +1,5 @@
 /**
- * get_my_data_quality_items (switch `ava_helpers`, and `data_quality_queue`):
+ * get_my_data_quality_items (switch `ava_helpers`, and `data_quality_queue` with `data_quality_plan_list`):
  * open Data quality items for a person, read through the queue screen's own
  * `listOpenDataQualityItems` after the admin check (fixed helper tools may use
  * app read functions; free SQL stays on `ava_readonly`). Read only: Resolve
@@ -66,7 +66,9 @@ export const getMyDataQualityItemsTool: AvaTool = {
   },
   async execute(input, context) {
     if (!context.roles.includes("admin")) return { content: "Data quality items are for staff only.", isError: true }
-    if (!(await isFeatureOn("data_quality_queue"))) return { content: "The Data quality queue is turned off (Admin > Features).", isError: true }
+    if (!(await isFeatureOn("data_quality_queue")) || !(await isFeatureOn("data_quality_plan_list"))) {
+      return { content: "The Data quality plan problems list is turned off (Admin > Features).", isError: true }
+    }
     const args = asRecord(input)
     const asked = (asString(args.owner) ?? "me").trim().toLowerCase()
     const me = context.userEmail?.trim().toLowerCase()

@@ -1,4 +1,4 @@
-/** S17: /data-quality/queue is for admins only, not found with the switch off, and opens the ops list on the overdue view. */
+/** S17: /data-quality/queue is for admins only, not found with the switch off, and opens the ops list on the overdue view. Q521: hidden (Sources) with the plan list off. */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
 import React from "react"
@@ -9,6 +9,7 @@ const skip = mockModuleSkip()
 
 let session: { user: { email: string; roles: string[] } } | null = null
 let switchOn = true
+let listOn = true
 
 if (typeof mock.module === "function") {
   await mock.module("@/lib/auth0", { namedExports: { auth0: { getSession: async () => session } } })
@@ -16,7 +17,9 @@ if (typeof mock.module === "function") {
     namedExports: { getUserRoles: (user: { roles: string[] }) => user.roles },
   })
   await mock.module("@/lib/features/server", {
-    namedExports: { isFeatureOn: async (key: string) => key === "data_quality_queue" && switchOn },
+    namedExports: {
+      isFeatureOn: async (key: string) => (key === "data_quality_queue" && switchOn) || (key === "data_quality_plan_list" && listOn),
+    },
   })
   await mock.module("@/lib/email/sendHtmlEmail", {
     namedExports: { getOpsEmailRecipients: () => ["Luke@AM.test"] },
@@ -65,4 +68,11 @@ test("the ops list opens on the overdue view; everyone else on their own", { ski
   assert.deepEqual(await outcome(), { viewerEmail: "luke@am.test", overviewByDefault: true })
   session = { user: { email: "Me@AM.test", roles: ["admin"] } }
   assert.deepEqual(await outcome(), { viewerEmail: "me@am.test", overviewByDefault: false })
+})
+
+test("Q521: with the plan problems list off, the queue opens Sources", { skip }, async () => {
+  session = { user: { email: "me@am.test", roles: ["admin"] } }
+  listOn = false
+  assert.equal(await outcome(), "redirect /data-quality/sources")
+  listOn = true
 })

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { StatusPill } from "@/components/ui/status-pill"
 import { openAvaChat } from "@/lib/assistantBridge"
 import { formatHomeStartDay } from "@/lib/dashboard/homeBrief"
+import { clientFeatureOn } from "@/lib/features/client"
 import { shapeMyDay, type MyDay, type MyDayPart } from "@/lib/dashboard/myDay"
 
 const LINK = "text-sm font-semibold text-foreground underline-offset-4 hover:underline"
@@ -78,16 +79,19 @@ export function HomeMyDay() {
               ) : null}
             </div>
 
-            <div className="flex min-w-0 flex-col gap-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="font-semibold text-foreground">My data quality items</p>
-                <Link href="/data-quality/queue" className={LINK}>Open queue</Link>
+            {/* Q521: the plan problems list is hidden for now, so is its count. */}
+            {clientFeatureOn("data_quality_plan_list") ? (
+              <div className="flex min-w-0 flex-col gap-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="font-semibold text-foreground">My data quality items</p>
+                  <Link href="/data-quality/queue" className={LINK}>Open queue</Link>
+                </div>
+                <Unavailable part={day.dataQuality} />
+                {day.dataQuality.ok ? (
+                  <p className="num text-2xl font-semibold text-foreground">{day.dataQuality.value.open}</p>
+                ) : null}
               </div>
-              <Unavailable part={day.dataQuality} />
-              {day.dataQuality.ok ? (
-                <p className="num text-2xl font-semibold text-foreground">{day.dataQuality.value.open}</p>
-              ) : null}
-            </div>
+            ) : null}
 
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex items-baseline justify-between gap-2">

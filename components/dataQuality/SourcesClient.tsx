@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { AlertTriangle, CheckCircle2, ChevronRight, CircleAlert, List, Tag, type LucideIcon } from "lucide-react"
 
 import { DataQualityTabs } from "@/components/dataQuality/DataQualityTabs"
+import { LinkNameDialog } from "@/components/dataQuality/LinkNameDialog"
+import { RenameSheetSection } from "@/components/dataQuality/RenameSheetSection"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
 import { announce } from "@/components/ui/announcer"
@@ -31,8 +33,8 @@ import { addDaysISO } from "@/lib/dates/civil"
 import { toMelbourneDateString, type MelbourneParts } from "@/lib/dates/melbourne"
 import { formatMoney } from "@/lib/format/money"
 import { groupNames } from "@/lib/dataQuality/nameGroups"
+import { isRenameSource } from "@/lib/dataQuality/renameSheets"
 import type { UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
-import { relabelsHref } from "@/lib/pacing/relabel/shared/relabelPageUrl"
 import { cn } from "@/lib/utils"
 
 type Payload = {
@@ -161,6 +163,8 @@ export function SourcesClient() {
   const [chosen, setChosen] = useState<SourceKey | null>(null)
   const panelRef = useRef<HTMLElement>(null)
   const [ignoring, setIgnoring] = useState<UnmappedDeliveryRow | null>(null)
+  const [linking, setLinking] = useState<UnmappedDeliveryRow | null>(null)
+  const [renameKey, setRenameKey] = useState(0)
   const [reason, setReason] = useState("")
   const [busy, setBusy] = useState(false)
   const reasonErrors = useFieldErrors({ reason: "Reason" })
@@ -231,6 +235,15 @@ export function SourcesClient() {
     } finally {
       setBusy(false)
     }
+  }
+
+  const linked = (n: UnmappedDeliveryRow, lineItemId: string) => {
+    const same = (u: UnmappedDeliveryRow) => u.channel === n.channel && u.platformEntityId === n.platformEntityId
+    setData((prev) => prev && { ...prev, unmatched: prev.unmatched.filter((u) => !same(u)) })
+    // A linked name now shows in the rename sheet until its platform name carries the id.
+    setRenameKey((k) => k + 1)
+    announce(`Linked ${nameOf(n)} to ${lineItemId}.`)
+    setLinking(null)
   }
 
   const restore = async (item: IgnoredName) => {
@@ -378,11 +391,13 @@ export function SourcesClient() {
             </p>
           </div>
 
-          {picked ? <SourcePanel row={picked} clientNames={data.clientNames ?? {}} unmatchedError={data.unmatchedError} panelRef={panelRef} onIgnore={openIgnore} /> : null}
+          {picked ? <SourcePanel row={picked} clientNames={data.clientNames ?? {}} unmatchedError={data.unmatchedError} panelRef={panelRef} onIgnore={openIgnore} onLink={setLinking} renameKey={renameKey} /> : null}
 
           {data.ignored?.length ? <IgnoredList items={data.ignored} busy={busy} onRestore={(i) => void restore(i)} /> : null}
         </>
       )}
+
+      <LinkNameDialog name={linking} onClose={() => setLinking(null)} onLinked={linked} />
 
       <Dialog open={ignoring != null} onOpenChange={(open) => (open ? null : setIgnoring(null))}>
         <DialogContent>
@@ -427,9 +442,10 @@ export function SourcesClient() {
 }
 
 function SourcePanel({
-  row, clientNames, unmatchedError, panelRef, onIgnore,
+  row, clientNames, unmatchedError, panelRef, onIgnore, onLink, renameKey,
 }: {
-  row: Row; clientNames: Record<string, string>; unmatchedError: boolean; panelRef: React.RefObject<HTMLElement | null>; onIgnore: (n: UnmappedDeliveryRow) => void
+  row: Row; clientNames: Record<string, string>; unmatchedError: boolean; panelRef: React.RefObject<HTMLElement | null>
+  onIgnore: (n: UnmappedDeliveryRow) => void; onLink: (n: UnmappedDeliveryRow) => void; renameKey: number
 }) {
   const groups = groupNames(row.names, clientNames)
   const settling = NOT_FINAL.has(row.state)
@@ -486,12 +502,9 @@ function SourcePanel({
                       <p className="font-mono text-sm">{n.suggestion.lineItemId ?? n.suggestion.mba ?? "No suggestion"}</p>
                       <p className="text-xs text-muted-foreground">{n.suggestion.action}</p>
                     </div>
-                    <Link
-                      href={relabelsHref({ mba: n.suggestion.mba, line: n.suggestion.kind === "relabel" ? n.suggestion.lineItemId : null, channel: n.channel, entity: n.platformEntityId })}
-                      className="inline-flex min-h-10 items-center justify-center rounded-input bg-primary px-3 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      Relabel<span className="sr-only">{` ${n.name || n.platformEntityId}`}</span>
-                    </Link>
+                    <Button type="button" variant="action" className="min-h-10" onClick={() => onLink(n)}>
+                      Link to plan line<span className="sr-only">{` ${n.name || n.platformEntityId}`}</span>
+                    </Button>
                     <Button type="button" variant="outline" className="min-h-10" onClick={() => onIgnore(n)}>
                       Not ours, ignore<span className="sr-only">{` ${n.name || n.platformEntityId}`}</span>
                     </Button>
@@ -502,6 +515,7 @@ function SourcePanel({
           ))}
         </div>
       )}
+      {isRenameSource(row.def.key) ? <RenameSheetSection source={row.def.key} reloadKey={renameKey} /> : null}
     </section>
   )
 }

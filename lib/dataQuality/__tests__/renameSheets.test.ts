@@ -1,0 +1,59 @@
+/** Phase 4 rename sheets (Q471-479): new names, the four formats, and the warehouse rows to items. */
+import assert from "node:assert/strict"
+import test from "node:test"
+
+import { googleCustomerId, nameWithLineId, renameSheet, renameSheetCsv, type RenameItem } from "../renameSheets"
+import { buildRenameSql, renameItemsFromRows } from "../renameSheets.server"
+
+test("the line id becomes the last part; a stale id is replaced; a done name gives null", () => {
+  assert.equal(nameWithLineId("they-social-awareness-socia", "they001sm1"), "they-social-awareness-socia-they001sm1")
+  assert.equal(nameWithLineId("they-social-awareness-they001sm2", "they001sm1"), "they-social-awareness-they001sm1")
+  assert.equal(nameWithLineId("Brand - 300x250", "abc001pd1"), "Brand - 300x250-abc001pd1")
+  assert.equal(nameWithLineId("socia", "they001sm1"), "socia-they001sm1")
+  assert.equal(nameWithLineId("they-social-THEY001SM1", "they001sm1"), null)
+})
+
+test("Google customer ids are written 123-456-7890", () => {
+  assert.equal(googleCustomerId("1234567890"), "123-456-7890")
+  assert.equal(googleCustomerId(null), "")
+})
+
+const item = (over: Partial<RenameItem> = {}): RenameItem => ({
+  platformEntityId: "111",
+  name: "socia",
+  lineItemId: "they001sm1",
+  account: "1234567890",
+  lastDate: "2026-12-14",
+  spend: 10,
+  targets: [{ id: "111", name: "Socia", newName: "Socia-they001sm1", campaignId: "77", campaignName: "The Y FY27", siteId: "5", siteName: "Site" }],
+  ...over,
+})
+
+test("each source writes Luke's template columns, one row per platform item", () => {
+  const now = new Date("2026-12-15T00:00:00Z")
+  const g = renameSheet("google_ads", [item()], null, now)
+  assert.deepEqual(g.headers, ["Action", "Customer ID", "Campaign ID", "Ad group ID", "Ad group"])
+  assert.deepEqual(g.rows, [["Edit", "123-456-7890", "77", "111", "Socia-they001sm1"]])
+  assert.equal(g.filename, "rename-google-ads-ad-groups-20261215.xlsx")
+  assert.deepEqual(renameSheet("meta", [item()]).rows, [["77", "The Y FY27", "111", "Socia-they001sm1"]])
+  const cm = renameSheet("cm360", [item(), item({ targets: [{ ...item().targets[0]!, id: "222", campaignId: "88" }] })], "88")
+  assert.deepEqual(cm.rows, [["5", "Site", "222", "Socia-they001sm1"]])
+  const dv = renameSheet("dv360", [item(), item({ targets: [] })])
+  assert.equal(renameSheetCsv(dv), "Line Item Id,Name\r\n111,Socia-they001sm1\r\n")
+})
+
+test("rows fold to items; a name already renamed drops out; no platform item is kept to rename by hand", () => {
+  const items = renameItemsFromRows([
+    { PID: "a", NM: "x", LID: "abc001sm1", SPEND: 5, LAST_DATE: "2026-12-14", TARGET_ID: "1", TARGET_NAME: "X", CAMPAIGN_ID: "9" },
+    { PID: "a", NM: "x", LID: "abc001sm1", SPEND: 5, LAST_DATE: "2026-12-14", TARGET_ID: "2", TARGET_NAME: "X-abc001sm1" },
+    { PID: "b", NM: "y-abc001sm2", LID: "abc001sm2", SPEND: 1, LAST_DATE: "2026-12-14", TARGET_ID: "3", TARGET_NAME: "y-abc001sm2" },
+    { PID: "c", NM: "z", LID: "abc001sm3", SPEND: 1, LAST_DATE: "2026-12-14", TARGET_ID: null },
+  ])
+  assert.deepEqual(items.map((i) => [i.platformEntityId, i.targets.map((t) => t.newName)]), [["a", ["X-abc001sm1"]], ["c", []]])
+})
+
+test("each source's read binds the window once and keeps PMax and Taboola out", () => {
+  for (const s of ["google_ads", "meta", "cm360", "dv360"] as const) assert.equal(buildRenameSql(s).split("?").length - 1, 1)
+  assert.match(buildRenameSql("google_ads"), /IN \('Search - Google Ads', 'Shopping - Google Ads'\)/)
+  assert.match(buildRenameSql("dv360"), /\^\[0-9a-fA-F\]\{32\}\$/)
+})

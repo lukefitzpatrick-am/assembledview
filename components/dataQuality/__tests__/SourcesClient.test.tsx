@@ -102,7 +102,7 @@ describe("SourcesClient", () => {
     expect(container.querySelectorAll("tbody tr")).toHaveLength(1)
   })
 
-  it("opens a source's unmatched names with a filled-in relabel link and a not-landed warning", async () => {
+  it("opens a source's unmatched names with a filled-in link dialog and a not-landed warning", async () => {
     await render()
     const meta = rowOf("Meta")!.querySelector("button")!
     await act(async () => meta.click())
@@ -115,8 +115,33 @@ describe("SourcesClient", () => {
     expect(panel.textContent).toContain("socia")
     expect(panel.textContent).toContain("they001sm1")
     expect(panel.textContent).toContain("has not fully landed")
-    const link = panel.querySelector("a")!
-    expect(link.getAttribute("href")).toBe("/data-quality/relabel?mba=they001&line=they001sm1&channel=Social+-+Meta&entity=123")
+    // Linked in place (Luke 15 Dec): the dialog comes filled in, the full relabel page one link away.
+    const linkButton = [...panel.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Link to plan line"))!
+    await act(async () => linkButton.click())
+    const dialog = document.body.querySelector("[role='dialog']")!
+    expect([...dialog.querySelectorAll("input")].map((i) => i.value)).toEqual(["they001", "they001sm1"])
+    const more = [...dialog.querySelectorAll("a")].find((a) => a.textContent?.startsWith("More options"))!
+    expect(more.getAttribute("href")).toBe("/data-quality/relabel?mba=they001&line=they001sm1&channel=Social+-+Meta&entity=123")
+  })
+
+  it("Link to plan line: checks, then links all of the name's delivery and drops it from the list", async () => {
+    await render()
+    await act(async () => rowOf("Meta")!.querySelector("button")!.click())
+    const linkButton = [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Link to plan line"))!
+    await act(async () => linkButton.click())
+    const preview = { lineItemId: "they001sm1", mbaNumber: "they001", daysMoving: 3, spendMoving: 12.5, warnings: [], blocks: [], state: "apply" }
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true, status: 200,
+      json: async () => (url.includes("preview") ? { preview } : url.includes("rename-sheet") ? { items: [] } : { lines: [] }),
+    }))
+    vi.stubGlobal("fetch", fetchMock)
+    const form = document.body.querySelector("[role='dialog'] form") as HTMLFormElement
+    await act(async () => form.requestSubmit())
+    expect(document.body.querySelector("[role='dialog']")!.textContent).toContain("3 days and $12.50 move to they001sm1")
+    await act(async () => form.requestSubmit())
+    const apply = fetchMock.mock.calls.find(([u]) => String(u).includes("apply")) as unknown as [string, RequestInit]
+    expect(JSON.parse(String(apply[1].body))).toMatchObject({ channel: "Social - Meta", platformEntityId: "123", lineItemId: "they001sm1", dateFrom: null, acknowledgeWarnings: true })
+    expect(container.querySelector("section[aria-labelledby='dq-source-panel']")!.textContent).not.toContain("socia")
   })
 
   it("Not ours, ignore: needs a reason, hides the name and lists it with Restore (Q464)", async () => {

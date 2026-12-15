@@ -54,7 +54,8 @@ export function loadDigestUnmatched(todayISO: string): Promise<DigestUnmatchedDe
 export function loadDigestDataQuality(now: Date): Promise<DigestDataQuality | null> {
   const base = (process.env.APP_BASE_URL ?? "").trim().replace(/\/$/, "")
   return loadDigestDataQualitySection({
-    isOn: () => isFeatureOn("data_quality_queue"),
+    // Q521: the section points at the plan problems list, so it shows only with that list on.
+    isOn: async () => (await isFeatureOn("data_quality_queue")) && (await isFeatureOn("data_quality_plan_list")),
     load: () => listOpenDataQualityItems(),
     now,
     // An email needs an absolute link: none when APP_BASE_URL is not set.

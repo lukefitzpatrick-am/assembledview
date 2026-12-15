@@ -1422,6 +1422,19 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
+    key: "data_quality_plan_list",
+    requires: ["data_quality_queue"],
+    label: "Data quality: plan problems list",
+    description:
+      "The plan problems list (the old Data quality queue) at /data-quality/queue: publish problems, started but still Planned, relabel drift and unmatched delivery as items with Resolve and Dismiss, plus its home card (My data quality items), the pacing digest's Data quality section, owner emails and Ava's get_my_data_quality_items. Luke, 15 Dec (Q521): not wanted at the moment, so off by default and Data quality is Sources only. Off: /data-quality/queue opens Sources, and none of those show or send. The 07:15 sweep still records items, so the list is current when it is turned back on.",
+    area: "platform",
+    defaultOn: false,
+    clientVisible: true,
+    toggleRole: "admin",
+    source: "switch",
+    owner: "Luke",
+  },
+  {
     key: "line_tracking_type",
     label: "Tracking type per line",
     description:

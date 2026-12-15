@@ -63,7 +63,7 @@ export function buildOwnerOverdueEmails(items: readonly DataQualityItem[], now: 
 
 type OwnerEmailIo = {
   now?: Date
-  isOn?: (key: "data_quality_owner_emails" | "data_quality_queue") => Promise<boolean>
+  isOn?: (key: "data_quality_owner_emails" | "data_quality_queue" | "data_quality_plan_list") => Promise<boolean>
   load?: () => Promise<DataQualityItem[]>
   claimWeek?: (monday: string, recipients: string[]) => Promise<boolean>
   send?: (email: OwnerEmail) => Promise<void>
@@ -74,7 +74,8 @@ export type OwnerEmailResult = { skipped: "switch off" | "not Monday" | "nothing
 
 export async function runOwnerOverdueEmails(io: OwnerEmailIo = {}): Promise<OwnerEmailResult> {
   const isOn = io.isOn ?? ((key) => isFeatureOn(key))
-  if (!(await isOn("data_quality_owner_emails")) || !(await isOn("data_quality_queue"))) return { skipped: "switch off" }
+  // Q521: the emails link to the plan problems list, so they need it on.
+  if (!(await isOn("data_quality_owner_emails")) || !(await isOn("data_quality_queue")) || !(await isOn("data_quality_plan_list"))) return { skipped: "switch off" }
   const now = io.now ?? new Date()
   const parts = melbourneParts(now)
   if (parts.weekday !== 1) return { skipped: "not Monday" }
