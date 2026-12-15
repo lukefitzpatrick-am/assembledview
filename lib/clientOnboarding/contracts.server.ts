@@ -11,9 +11,11 @@ import { clientContractFiles, clients } from "@/db/schema"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { isMarkerApplied } from "@/lib/db/markers"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
-import { CLIENT_FEE_CHANNELS } from "@/lib/finance/clientFeeChannels"
+import { CLIENT_FEE_FIELD_BY_MEDIA } from "@/lib/finance/clientFeeChannels"
 
+import { CHANNEL_MIX } from "./contracts/options"
 import {
+  CONTRACT_OPTION_DEFAULTS,
   contractFileName,
   fillContract,
   signedFileName,
@@ -69,14 +71,13 @@ async function defaultsFor(clientId: number): Promise<ContractDefaults | null> {
   if (!c) return null
   const row = c as unknown as Record<string, unknown>
   const clientFees: Record<string, number> = {}
-  const feeRows: FeeRow[] = []
-  for (const ch of CLIENT_FEE_CHANNELS) {
-    const fee = num(row[ch.field.replace(/_([a-z])/g, (_, x: string) => x.toUpperCase())])
-    if (ch.feeBearing && fee !== null && fee > 0) {
-      clientFees[ch.label] = fee
-      feeRows.push({ channel: ch.label, feePct: fee, commissionPct: null })
-    }
-  }
+  const feeRows: FeeRow[] = CHANNEL_MIX.map((ch) => {
+    const field = CLIENT_FEE_FIELD_BY_MEDIA[ch.key as keyof typeof CLIENT_FEE_FIELD_BY_MEDIA]
+    const fee = field ? num(row[field.replace(/_([a-z])/g, (_, x: string) => x.toUpperCase())]) : null
+    if (fee !== null && fee > 0) clientFees[ch.label] = fee
+    return { channel: ch.label, feePct: fee !== null && fee > 0 ? fee : null, commissionPct: null }
+  })
+  const monthly = num(c.monthlyretainer)
   const address = [c.streetaddress, c.suburb, [c.stateDropdown, c.postcode].filter(Boolean).join(" ")].filter((s) => s && String(s).trim()).join(", ")
   return {
     clientName: c.mpClientName ?? "",
@@ -88,7 +89,9 @@ async function defaultsFor(clientId: number): Promise<ContractDefaults | null> {
     termYears: 3,
     noticeDays: 90,
     paymentDays: num(c.paymentDays),
+    ...CONTRACT_OPTION_DEFAULTS,
     feeRows,
+    retainer: monthly !== null && monthly > 0 ? { monthlyFee: monthly, atRiskPct: null, npsSharePct: 50, npsMin: 7, kpis: [] } : null,
     clientFees,
   }
 }

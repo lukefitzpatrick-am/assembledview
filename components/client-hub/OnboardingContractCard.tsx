@@ -6,19 +6,32 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/components/ui/use-toast"
 import type { ContractDefaults, ContractFile, ContractRead } from "@/lib/clientOnboarding/contracts.server"
 import { CONTRACT_DOCUMENTS, DOCUMENT_TITLE, type ContractDocument } from "@/lib/clientOnboarding/contracts/documents"
+import { CHANNEL_GROUP_LABEL, CHANNEL_MIX, SERVICES, type ChannelGroup, type ServiceKey } from "@/lib/clientOnboarding/contracts/options"
 import { formatDateShort } from "@/lib/format/date"
 
-type Row = { channel: string; feePct: string; commissionPct: string }
-type Form = Omit<ContractDefaults, "feeRows" | "clientFees" | "clientName" | "paymentDays" | "termYears" | "noticeDays"> & {
+type Row = { channel: string; group: ChannelGroup | null; feePct: string; commissionPct: string }
+type RetainerForm = { monthlyFee: string; atRiskPct: string; npsSharePct: string; npsMin: string; kpis: string }
+type Form = Omit<
+  ContractDefaults,
+  "feeRows" | "clientFees" | "clientName" | "paymentDays" | "termYears" | "noticeDays" | "retainer" | "rolloverDays" | "otherTerms"
+> & {
   termYears: string
   noticeDays: string
   paymentDays: string
   feeRows: Row[]
+  retainerOn: boolean
+  retainer: RetainerForm
+  rolloverDays: string
+  otherTerms: string
 }
+
+const groupByLabel = new Map(CHANNEL_MIX.map((c) => [c.label, c.group]))
+const numText = (n: number | null | undefined) => (n ? String(n) : "")
 
 const toForm = (d: ContractDefaults): Form => ({
   legalName: d.legalName,
@@ -28,9 +41,25 @@ const toForm = (d: ContractDefaults): Form => ({
   startDate: d.startDate,
   termYears: String(d.termYears),
   noticeDays: String(d.noticeDays),
-  paymentDays: d.paymentDays ? String(d.paymentDays) : "",
-  feeRows: d.feeRows.map((r) => ({ channel: r.channel, feePct: r.feePct ? String(r.feePct) : "", commissionPct: r.commissionPct ? String(r.commissionPct) : "" })),
+  paymentDays: numText(d.paymentDays),
+  feesOn: d.feesOn,
+  feeRows: d.feeRows.map((r) => ({ channel: r.channel, group: groupByLabel.get(r.channel) ?? null, feePct: numText(r.feePct), commissionPct: numText(r.commissionPct) })),
+  retainerOn: d.retainer !== null,
+  retainer: {
+    monthlyFee: numText(d.retainer?.monthlyFee),
+    atRiskPct: numText(d.retainer?.atRiskPct),
+    npsSharePct: String(d.retainer?.npsSharePct ?? 50),
+    npsMin: String(d.retainer?.npsMin ?? 7),
+    kpis: (d.retainer?.kpis ?? []).join("\n"),
+  },
+  auditRights: d.auditRights,
+  rollover: d.rollover,
+  rolloverDays: String(d.rolloverDays),
+  inScope: d.inScope,
+  otherTerms: d.otherTerms.join("\n"),
 })
+
+const lines = (t: string) => t.split("\n").map((x) => x.trim()).filter(Boolean)
 
 const KIND_LABEL: Record<ContractFile["kind"], string> = { draft: "Draft", signed: "Signed", override: "Started without signed contract" }
 
@@ -49,6 +78,7 @@ export function OnboardingContractCard({ clientId, onChanged }: { clientId: numb
   const [left, setLeft] = useState<string[] | null>(null)
   const [signed, setSigned] = useState({ document: "agreement" as ContractDocument, signedOn: "", signedBy: "" })
   const [reason, setReason] = useState("")
+  const [groupFee, setGroupFee] = useState<Partial<Record<ChannelGroup, { fee: string; com: string }>>>({})
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/clients/${clientId}/contract`, { credentials: "include", cache: "no-store" }).catch(() => null)
@@ -97,6 +127,8 @@ export function OnboardingContractCard({ clientId, onChanged }: { clientId: numb
         input: {
           ...form,
           feeRows: form.feeRows.map((r) => ({ channel: r.channel, feePct: r.feePct, commissionPct: r.commissionPct })),
+          retainer: form.retainerOn ? { ...form.retainer, kpis: lines(form.retainer.kpis) } : null,
+          otherTerms: lines(form.otherTerms),
         },
       },
       (json) => {
@@ -125,6 +157,38 @@ export function OnboardingContractCard({ clientId, onChanged }: { clientId: numb
     </div>
   )
 
+  const feeRow = (r: Row, i: number) => {
+    const onRecord = fees[r.channel]
+    const differs = onRecord !== undefined && Number(r.feePct || 0) !== onRecord
+    return (
+      <li key={i} className="grid items-center gap-2 md:grid-cols-[1fr_8rem_10rem_auto]">
+        {r.group ? (
+          <span className="text-sm">{r.channel}</span>
+        ) : (
+          <Input aria-label="Channel" value={r.channel} placeholder="Channel" onChange={(e) => setRow(i, { channel: e.target.value })} />
+        )}
+        <Input aria-label={`${r.channel} fee %`} inputMode="decimal" value={r.feePct} placeholder="Fee %" onChange={(e) => setRow(i, { feePct: e.target.value })} />
+        <Input aria-label={`${r.channel} commission retained %`} inputMode="decimal" value={r.commissionPct} placeholder="Commission retained %" onChange={(e) => setRow(i, { commissionPct: e.target.value })} />
+        {r.group ? (
+          <span />
+        ) : (
+          <Button variant="outline" onClick={() => set({ feeRows: form.feeRows.filter((_, j) => j !== i) })}>
+            Remove
+          </Button>
+        )}
+        {differs ? <p className="text-xs text-status-attention-fg md:col-span-4">The client record has {onRecord}% for {r.channel}.</p> : null}
+      </li>
+    )
+  }
+
+  const retainerField = (id: keyof RetainerForm, label: string, hint?: string) => (
+    <div className="space-y-1">
+      <Label htmlFor={`contract-r-${id}`}>{label}</Label>
+      <Input id={`contract-r-${id}`} inputMode="decimal" value={form.retainer[id]} onChange={(e) => set({ retainer: { ...form.retainer, [id]: e.target.value } })} />
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+    </div>
+  )
+
   return (
     <section className="space-y-4 rounded-card border border-border bg-card p-4" aria-label="Contract">
       <div>
@@ -148,37 +212,110 @@ export function OnboardingContractCard({ clientId, onChanged }: { clientId: numb
       </div>
 
       <div className="space-y-2">
-        <p className="text-sm font-medium">Fees by channel</p>
-        <p className="text-xs text-muted-foreground">
-          One row per channel. Fee % and commission retained % are free entries; leave a box blank for none. These rows replace the
-          template&apos;s three example fee lines.
-        </p>
-        <ul className="space-y-2">
-          {form.feeRows.map((r, i) => {
-            const onRecord = fees[r.channel]
-            const differs = onRecord !== undefined && r.feePct !== "" && Number(r.feePct) !== onRecord
-            return (
-              <li key={i} className="grid items-center gap-2 md:grid-cols-[1fr_8rem_10rem_auto]">
-                <Input aria-label="Channel" value={r.channel} placeholder="Channel" onChange={(e) => setRow(i, { channel: e.target.value })} />
-                <Input aria-label={`${r.channel} fee %`} inputMode="decimal" value={r.feePct} placeholder="Fee %" onChange={(e) => setRow(i, { feePct: e.target.value })} />
-                <Input
-                  aria-label={`${r.channel} commission retained %`}
-                  inputMode="decimal"
-                  value={r.commissionPct}
-                  placeholder="Commission retained %"
-                  onChange={(e) => setRow(i, { commissionPct: e.target.value })}
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <Checkbox checked={form.feesOn} onCheckedChange={(v) => set({ feesOn: v === true })} />
+          Charge fees or retain commission on media
+        </label>
+        {form.feesOn ? (
+          <>
+            <p className="text-xs text-muted-foreground">
+              The channels come from the app&apos;s channel mix. Give each a fee %, a commission retained %, both, or neither (left out of the
+              agreement). Channels with the same rates share one clause.
+            </p>
+            {(Object.keys(CHANNEL_GROUP_LABEL) as ChannelGroup[]).map((g) => (
+              <div key={g} className="space-y-2 rounded-card border border-border p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-medium">{CHANNEL_GROUP_LABEL[g]}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input aria-label={`${CHANNEL_GROUP_LABEL[g]} fee % for all`} inputMode="decimal" className="w-28" placeholder="Fee %" value={groupFee[g]?.fee ?? ""} onChange={(e) => setGroupFee({ ...groupFee, [g]: { fee: e.target.value, com: groupFee[g]?.com ?? "" } })} />
+                    <Input aria-label={`${CHANNEL_GROUP_LABEL[g]} commission % for all`} inputMode="decimal" className="w-36" placeholder="Commission %" value={groupFee[g]?.com ?? ""} onChange={(e) => setGroupFee({ ...groupFee, [g]: { fee: groupFee[g]?.fee ?? "", com: e.target.value } })} />
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        set({ feeRows: form.feeRows.map((r) => (r.group === g ? { ...r, feePct: groupFee[g]?.fee ?? "", commissionPct: groupFee[g]?.com ?? "" } : r)) })
+                      }
+                    >
+                      Apply to all {CHANNEL_GROUP_LABEL[g]}
+                    </Button>
+                  </div>
+                </div>
+                <ul className="space-y-1">{form.feeRows.map((r, i) => (r.group === g ? feeRow(r, i) : null))}</ul>
+              </div>
+            ))}
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Other channels</p>
+              <ul className="space-y-1">{form.feeRows.map((r, i) => (r.group === null ? feeRow(r, i) : null))}</ul>
+              <Button variant="outline" onClick={() => set({ feeRows: [...form.feeRows, { channel: "", group: null, feePct: "", commissionPct: "" }] })}>
+                Add a channel
+              </Button>
+            </div>
+          </>
+        ) : (
+          <p className="text-xs text-muted-foreground">No fees and no commission retained: the agreement says so, and the retainer below is the Agency&apos;s whole payment.</p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <Checkbox checked={form.retainerOn} onCheckedChange={(v) => set({ retainerOn: v === true })} />
+          Retainer
+        </label>
+        {form.retainerOn ? (
+          <div className="grid gap-3 md:grid-cols-4">
+            {retainerField("monthlyFee", "Monthly fee, $ ex GST")}
+            {retainerField("atRiskPct", "Performance payment (PRIP), % held at risk", "Blank or 0 for no PRIP.")}
+            {Number(form.retainer.atRiskPct) > 0 ? retainerField("npsSharePct", "Share paid on client satisfaction %", "The rest is paid on business objectives.") : null}
+            {Number(form.retainer.atRiskPct) > 0 ? retainerField("npsMin", "NPS score needed", "Out of 10.") : null}
+            {Number(form.retainer.atRiskPct) > 0 ? (
+              <div className="space-y-1 md:col-span-4">
+                <Label htmlFor="contract-kpis">Business objectives (optional, one per line)</Label>
+                <Textarea id="contract-kpis" rows={3} value={form.retainer.kpis} onChange={(e) => set({ retainer: { ...form.retainer, kpis: e.target.value } })} />
+                <p className="text-xs text-muted-foreground">Left blank, the agreement says they are agreed at the briefing before each campaign.</p>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Services</p>
+        <p className="text-xs text-muted-foreground">Ticked services are in the core scope of work. The rest are listed as outside it, needing a separate fee agreed in writing.</p>
+        <ul className="grid gap-1 md:grid-cols-2">
+          {SERVICES.map((x) => (
+            <li key={x.key}>
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox
+                  checked={form.inScope.includes(x.key)}
+                  onCheckedChange={(v) => set({ inScope: v === true ? [...form.inScope.filter((k) => k !== x.key), x.key] : form.inScope.filter((k: ServiceKey) => k !== x.key) })}
                 />
-                <Button variant="outline" onClick={() => set({ feeRows: form.feeRows.filter((_, j) => j !== i) })}>
-                  Remove
-                </Button>
-                {differs ? <p className="text-xs text-status-attention-fg md:col-span-4">The client record has {onRecord}% for {r.channel}.</p> : null}
-              </li>
-            )
-          })}
+                {x.label}
+              </label>
+            </li>
+          ))}
         </ul>
-        <Button variant="outline" onClick={() => set({ feeRows: [...form.feeRows, { channel: "", feePct: "", commissionPct: "" }] })}>
-          Add a channel
-        </Button>
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Terms</p>
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox checked={form.auditRights} onCheckedChange={(v) => set({ auditRights: v === true })} />
+          Client audit rights (the client may inspect our records of fees)
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={form.rollover} onCheckedChange={(v) => set({ rollover: v === true })} />
+            Rolls over automatically unless notice is given
+          </label>
+          {form.rollover ? (
+            <Input aria-label="Rollover notice in days" inputMode="numeric" className="w-24" value={form.rolloverDays} onChange={(e) => set({ rolloverDays: e.target.value })} />
+          ) : null}
+          {form.rollover ? <span className="text-sm text-muted-foreground">days notice</span> : null}
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="contract-other-terms">Other agreed terms (optional, one per line)</Label>
+          <Textarea id="contract-other-terms" rows={3} value={form.otherTerms} onChange={(e) => set({ otherTerms: e.target.value })} />
+          <p className="text-xs text-muted-foreground">Each line becomes a point under &quot;Other agreed terms&quot; in the fees section. This is your wording: have it checked.</p>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

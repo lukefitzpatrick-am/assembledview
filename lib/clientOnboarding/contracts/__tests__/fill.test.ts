@@ -4,7 +4,8 @@ import test from "node:test"
 
 import JSZip from "jszip"
 
-import { contractFileName, daysInWords, feeDivisor, fillContract, signedFileName, termEnd, type ContractInput } from "../fill"
+import { CONTRACT_OPTION_DEFAULTS, contractFileName, daysInWords, feeDivisor, fillContract, retainerLines, signedFileName, termEnd, type ContractInput } from "../fill"
+import { mergeFeeRows, money } from "../options"
 
 const ASSETS = "lib/clientOnboarding/contracts/assets"
 const input: ContractInput = {
@@ -16,6 +17,7 @@ const input: ContractInput = {
   termYears: 3,
   noticeDays: 90,
   paymentDays: 30,
+  ...CONTRACT_OPTION_DEFAULTS,
   feeRows: [
     { channel: "Search", feePct: 15, commissionPct: null },
     { channel: "Television", feePct: null, commissionPct: 10 },
@@ -73,7 +75,7 @@ test("the agreement: every placeholder filled, fee section per channel, a docx",
 
 test("blank values stay as placeholders and are listed; no fee rows leaves the examples", async () => {
   const out = await fillContract(readFileSync(`${ASSETS}/Assembled-Media-Services-Agreement.dotx`), "agreement", { ...input, abn: "", feeRows: [], paymentDays: null })
-  assert.deepEqual(out.leftUnfilled, ["[0.80]", "[0.85]", "[0.9]", "[10]", "[15]", "[20]", "[Client ABN]", "[Paid Search (Google Ads, Bing Ads)]", "[Paid Social Media (Meta, TikTok, LinkedIn, Snapchat)]", "[thirty (30)]"])
+  assert.deepEqual(out.leftUnfilled, ["[0.80]", "[0.85]", "[0.9]", "[10]", "[15]", "[20]", "[Client ABN]", "[thirty (30)]"])
 })
 
 test("letter of appointment and terms", async () => {
@@ -89,11 +91,22 @@ test("the form is checked at the route", async () => {
   const { parseContractInput } = await import("../fill")
   const ok = parseContractInput({ startDate: "2027-01-04", termYears: 3, noticeDays: 90, paymentDays: "", legalName: " A  B ", feeRows: [{ channel: "Search", feePct: "15", commissionPct: "" }] })
   assert.deepEqual(ok, {
-    input: { legalName: "A B", tradingName: "", abn: "", address: "", startDate: "2027-01-04", termYears: 3, noticeDays: 90, paymentDays: null, feeRows: [{ channel: "Search", feePct: 15, commissionPct: null }] },
+    input: { ...CONTRACT_OPTION_DEFAULTS, legalName: "A B", tradingName: "", abn: "", address: "", startDate: "2027-01-04", termYears: 3, noticeDays: 90, paymentDays: null, feeRows: [{ channel: "Search", feePct: 15, commissionPct: null }] },
   })
   assert.deepEqual(parseContractInput({ startDate: "2027-02-30", termYears: 3, noticeDays: 90 }), { error: "Pick a start date." })
   assert.deepEqual(parseContractInput({ startDate: "2027-01-04", termYears: 3, noticeDays: 90, feeRows: [{ channel: "Search", feePct: 120 }] }), { error: "Search: percentages are 0 to 99.99." })
   assert.deepEqual(parseContractInput({ startDate: "2027-01-04", termYears: 3, noticeDays: 90, feeRows: [{ channel: "", feePct: 1 }] }), { error: "Every fee row needs a channel name." })
+  const base = { startDate: "2027-01-04", termYears: 3, noticeDays: 90 }
+  assert.deepEqual(parseContractInput({ ...base, feesOn: false }), { error: "With no fees, add a retainer: the agreement needs one or the other." })
+  assert.deepEqual(parseContractInput({ ...base, inScope: ["zz"] }), { error: "Tick at least one service in scope." })
+  assert.deepEqual(parseContractInput({ ...base, retainer: { monthlyFee: "15100", atRiskPct: "60" } }), { error: "The amount at risk is 0 to 50% of the fee." })
+  const r = parseContractInput({ ...base, feesOn: false, retainer: { monthlyFee: "15100", atRiskPct: "10", kpis: [" Page views ", ""] }, auditRights: false, inScope: ["b", "b", "p"] })
+  assert.ok("input" in r)
+  if ("input" in r) {
+    assert.deepEqual(r.input.retainer, { monthlyFee: 15100, atRiskPct: 10, npsSharePct: 50, npsMin: 7, kpis: ["Page views"] })
+    assert.deepEqual(r.input.inScope, ["b", "p"])
+    assert.equal(r.input.auditRights, false)
+  }
 })
 
 test("typed text with $ patterns and XML characters keeps every part well formed", async () => {
@@ -109,4 +122,64 @@ test("typed text with $ patterns and XML characters keeps every part well formed
   }
   const doc = await zip.file("word/document.xml")!.async("string")
   for (const s of ["A &amp; B &lt;Pty&gt; &quot;Ltd&quot;", "T/A Cash $' Co", "1 Rd $&amp; more", "For the buying of Search &amp; Social $`"]) assert.ok(doc.includes(s), s)
+})
+
+test("same rates share one clause; money; the PRIP in the Hartmann wording", () => {
+  assert.deepEqual(mergeFeeRows([
+    { channel: "Television", feePct: null, commissionPct: 10 },
+    { channel: "Radio", feePct: null, commissionPct: 10 },
+    { channel: "Search", feePct: 15, commissionPct: null },
+    { channel: "Cinema", feePct: null, commissionPct: null },
+  ]), [
+    { channels: ["Television", "Radio"], feePct: null, commissionPct: 10 },
+    { channels: ["Search"], feePct: 15, commissionPct: null },
+  ])
+  assert.equal(money(15100), "$15,100")
+  assert.equal(money(1510.5), "$1,510.50")
+  const lines = retainerLines({ monthlyFee: 15100, atRiskPct: 10, npsSharePct: 50, npsMin: 7, kpis: ["Samples 563 per month"] })
+  assert.deepEqual(lines.map((l) => l.clause), ["Retainer fee", "Performance related incentive payment (PRIP)", "The PRIP payment is contingent upon meeting the below business key performance indicators:"])
+  assert.ok(lines[0].subs[1].includes("the Monthly Payable Fee is $13,590 + GST"))
+  assert.ok(lines[1].subs.at(-1)!.includes("$1,510 + GST per month, or $4,530 + GST per quarter"))
+  assert.deepEqual(retainerLines({ monthlyFee: 5000, atRiskPct: null, npsSharePct: 50, npsMin: 7, kpis: [] }), [{ clause: "Retainer fee", subs: ["Monthly Payable Fee: $5,000 + GST."] }])
+  const npsOnly = retainerLines({ monthlyFee: 5000, atRiskPct: 10, npsSharePct: 100, npsMin: 8, kpis: ["ignored"] })
+  assert.equal(npsOnly.length, 2)
+  assert.ok(!npsOnly[1].subs.some((x) => x.includes("Business")))
+})
+
+test("retainer only, no audit, no rollover, services and other terms", async () => {
+  const out = await fillContract(readFileSync(`${ASSETS}/Assembled-Media-Services-Agreement.dotx`), "agreement", {
+    ...input,
+    feesOn: false,
+    retainer: { monthlyFee: 15100, atRiskPct: 10, npsSharePct: 50, npsMin: 7, kpis: [] },
+    auditRights: false,
+    rollover: false,
+    inScope: ["search", "social", "b", "p"],
+    otherTerms: ["Fees are reviewed each July."],
+  })
+  assert.deepEqual(out.leftUnfilled, [])
+  const { xml } = await text(out.bytes)
+  for (const s of [
+    "Monthly Payable Fee: $15,100 + GST.",
+    "Performance related incentive payment (PRIP)",
+    "The Agency will not charge a service fee or retain agency commission",
+    "Other agreed terms",
+    "Fees are reviewed each July.",
+    "EDM platform management and sending",
+    ">Responsibility<",
+  ]) assert.ok(xml.includes(s), s)
+  for (const s of ["For the buying of", "Rollover:", "Responsibility and Audit", "inspect or appoint an independent third party"]) assert.ok(!xml.includes(s), s)
+  // Television is in the core list, so it is not repeated in the outside list; Radio is outside.
+  assert.equal((xml.match(/>Television</g) ?? []).length, 1)
+  assert.ok(xml.indexOf(">Television<") < xml.indexOf("The Agency may also provide Services"))
+  assert.ok(xml.indexOf(">Radio<") > xml.indexOf("The Agency may also provide Services"))
+  assert.equal((xml.match(/<w:t[ >]/g) ?? []).length, (xml.match(/<\/w:t>/g) ?? []).length)
+})
+
+test("rollover keeps its own notice days; everything in scope drops the outside list", async () => {
+  const all = ["search", "social", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p"] as ContractInput["inScope"]
+  const out = await fillContract(readFileSync(`${ASSETS}/Assembled-Media-Services-Agreement.dotx`), "agreement", { ...input, rolloverDays: 30, inScope: all })
+  const { xml } = await text(out.bytes)
+  assert.ok(xml.includes("is not received 30 days prior"))
+  assert.ok(!xml.includes("The Agency may also provide Services"))
+  assert.ok(xml.includes("Responsibility and Audit"))
 })
