@@ -3,145 +3,52 @@
 import { useState, useEffect, useMemo } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { PlusCircle, Edit, X, Building2, Search } from "lucide-react"
-import { MediaPlanEditorHero } from "@/components/mediaplans/MediaPlanEditorHero"
+import { Search, X } from "lucide-react"
 import { AddPublisherForm } from "@/components/AddPublisherForm"
-import { cn } from "@/lib/utils"
+import { PublisherMark } from "@/components/brand/EntityMark"
+import { MediaChannelTag, mediaChannelTagRowClassName } from "@/components/dashboard/MediaChannelTag"
+import { CounterTile } from "@/components/layout/CounterTile"
+import { PageHeader } from "@/components/layout/PageHeader"
+import { PublisherDuplicatesBanner } from "@/components/publishers/PublisherDuplicatesBanner"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Combobox } from "@/components/ui/combobox"
+import { CSVExportButton } from "@/components/ui/csv-export-button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 import { SortableTableHeader, type SortDirection } from "@/components/ui/sortable-table-header"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
-import { useListGridLayoutPreference } from "@/lib/hooks/useListGridLayoutPreference"
-import { ListGridToggle } from "@/components/ui/list-grid-toggle"
-import { CSVExportButton } from "@/components/ui/csv-export-button"
-import { Panel, PanelActions, PanelContent, PanelDescription, PanelHeader, PanelTitle } from "@/components/layout/Panel"
-import { Skeleton } from "@/components/ui/skeleton"
-import type { Publisher } from "@/lib/types/publisher"
-import { PublisherMark } from "@/components/brand/EntityMark"
+import type { PublisherListTotals } from "@/lib/api/dashboard/publisherTotals"
+import { formatDateShort } from "@/lib/format/date"
+import { formatMoney, formatMoneyCompact } from "@/lib/format/money"
+import { billedByLabel, isBilledByAa, publisherMediaTypeLabels, publisherTypeLabel } from "@/lib/publisher/labels"
 import { publisherHubPath } from "@/lib/publisher/publisherHubPath"
-import { PublisherDuplicatesBanner } from "@/components/publishers/PublisherDuplicatesBanner"
-import { MEDIA_TYPE_SLUG_TO_DASHBOARD_LABEL } from "@/lib/publisher/scheduleLabels"
-import { MediaChannelTag, mediaChannelTagRowClassName } from "@/components/dashboard/MediaChannelTag"
 import { matchTextAny, normalizeSearchText } from "@/lib/search/matchText"
+import type { Publisher } from "@/lib/types/publisher"
+import { cn } from "@/lib/utils"
 
-const normalizePublisherFilterKey = (value: string) => normalizeSearchText(value)
+type SortKey = "name" | "booked" | "clients" | "live" | "latest"
+type CounterId = "all" | "used" | "live" | "aa"
+const ANY = "__any"
 
-const MEDIA_TYPES = [
-  "television",
-  "radio",
-  "newspaper",
-  "magazines",
-  "ooh",
-  "cinema",
-  "digidisplay",
-  "digiaudio",
-  "digivideo",
-  "bvod",
-  "integration",
-  "search",
-  "socialmedia",
-  "progdisplay",
-  "progvideo",
-  "progbvod",
-  "progaudio",
-  "progooh",
-  "influencers",
-] as const
-
-type PublisherSortKey = "name" | "id" | "type" | "media"
-
-function publisherTypeLabel(type: Publisher["publishertype"]): string {
-  return type === "internal_biddable" ? "Internal biddable" : "Direct"
-}
-
-function publisherMediaTypeLabels(publisher: Publisher): string[] {
-  return MEDIA_TYPES.filter((type) => publisher[`pub_${type}` as keyof Publisher]).map(
-    (type) => MEDIA_TYPE_SLUG_TO_DASHBOARD_LABEL[type] ?? type
-  )
-}
-
-function listMediaTypeBadges(publisher: Publisher) {
-  const labels = publisherMediaTypeLabels(publisher)
-  const visible = labels.slice(0, 4)
-  const more = labels.length - visible.length
-  return (
-    <>
-      {visible.map((label) => (
-        <MediaChannelTag key={label} label={label} />
-      ))}
-      {more > 0 ? (
-        <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
-          +{more}
-        </span>
-      ) : null}
-    </>
-  )
-}
-
-function PublisherGridCard({ publisher }: { publisher: Publisher }) {
-  const allLabels = publisherMediaTypeLabels(publisher)
-  const visibleLabels = allLabels.slice(0, 6)
-  const moreCount = allLabels.length - visibleLabels.length
-
-  return (
-    <div className="flex h-full flex-col overflow-hidden rounded-card border border-border bg-card">
-      <div className="flex min-h-0 flex-1 flex-col p-4">
-        <div className="flex min-w-0 gap-3">
-          <PublisherMark
-            name={publisher.publisher_name || "Publisher"}
-            colour={publisher.publisher_colour}
-            size="lg"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-base font-semibold leading-snug">{publisher.publisher_name}</p>
-            <p className="truncate text-xs text-muted-foreground">{publisher.publisherid}</p>
-            <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              {publisherTypeLabel(publisher.publishertype)}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-3 border-t border-border/30 pt-3">
-          <div className={mediaChannelTagRowClassName}>
-            {visibleLabels.map((label) => (
-              <MediaChannelTag key={label} label={label} />
-            ))}
-            {moreCount > 0 ? (
-              <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                +{moreCount} more
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="mt-auto flex justify-end border-t border-border/30 pt-3">
-          <Button variant="outline" size="sm" asChild className="whitespace-nowrap">
-            <Link href={publisherHubPath(publisher)}>
-              <Edit className="mr-2 h-4 w-4" />
-              Open hub
-            </Link>
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export function PublishersPageClient() {
+/** Publishers list (Q635-637, Q644): counters that filter, filters, money columns, one table. */
+export function PublishersPageClient({ totals }: { totals: Record<number, PublisherListTotals> | null }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const publisherFilter = searchParams?.get("publisher")?.trim() || ""
-  const { mode: listGridMode, setMode: setListGridMode } = useListGridLayoutPreference()
 
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [publishers, setPublishers] = useState<Publisher[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [directorySearch, setDirectorySearch] = useState("")
-  const [sortKey, setSortKey] = useState<PublisherSortKey>("name")
-  const [sortDir, setSortDir] = useState<Exclude<SortDirection, null>>("asc")
+  const [search, setSearch] = useState("")
+  const [counter, setCounter] = useState<CounterId>(totals && !publisherFilter ? "used" : "all")
+  const [mediaType, setMediaType] = useState(ANY)
+  const [type, setType] = useState(ANY)
+  const [billedBy, setBilledBy] = useState(ANY)
+  const [sortKey, setSortKey] = useState<SortKey>(totals ? "booked" : "name")
+  const [sortDir, setSortDir] = useState<Exclude<SortDirection, null>>(totals ? "desc" : "asc")
 
   useEffect(() => {
     void fetchPublishers()
@@ -152,428 +59,304 @@ export function PublishersPageClient() {
     setLoadError(null)
     try {
       const response = await fetch("/api/publishers")
-      if (!response.ok) {
-        throw new Error("Failed to fetch publishers")
-      }
-      const data = await response.json()
-      setPublishers(data)
+      if (!response.ok) throw new Error("Failed to fetch publishers")
+      setPublishers(await response.json())
     } catch (error) {
       console.error("Error fetching publishers:", error)
-      const isNetwork =
-        error instanceof TypeError ||
-        (error instanceof Error && error.message === "Failed to fetch")
+      const isNetwork = error instanceof TypeError || (error instanceof Error && error.message === "Failed to fetch")
       setLoadError(
         isNetwork
           ? "We couldn't reach the server. Check your connection and try again."
-          : "Something went wrong while loading publishers."
+          : "Something went wrong while loading publishers.",
       )
     } finally {
       setIsLoading(false)
     }
   }
 
-  const filteredPublishers = useMemo(() => {
-    if (!publisherFilter) return publishers
-    const key = normalizePublisherFilterKey(publisherFilter)
-    if (!key) return publishers
-    return publishers.filter((p) => normalizePublisherFilterKey(p.publisher_name || "") === key)
-  }, [publishers, publisherFilter])
+  const totalFor = (p: Publisher): PublisherListTotals | undefined => totals?.[p.id]
 
-  const searchFilteredPublishers = useMemo(() => {
-    const q = directorySearch.trim()
-    if (!q) return filteredPublishers
-    return filteredPublishers.filter((p) =>
-      matchTextAny([p.publisher_name, p.publisherid], q)
-    )
-  }, [filteredPublishers, directorySearch])
+  const counts = useMemo(() => {
+    let used = 0
+    let booked = 0
+    let live = 0
+    let liveCampaigns = 0
+    let aa = 0
+    for (const p of publishers) {
+      const t = totals?.[p.id]
+      if (t && t.bookedFy > 0) {
+        used += 1
+        booked += t.bookedFy
+      }
+      if (t && t.live > 0) {
+        live += 1
+        liveCampaigns += t.live
+      }
+      if (isBilledByAa(p)) aa += 1
+    }
+    return { used, booked, live, liveCampaigns, aa }
+  }, [publishers, totals])
 
-  const sortedPublishers = useMemo(() => {
-    const arr = [...searchFilteredPublishers]
+  const mediaTypeOptions = useMemo(() => {
+    const labels = new Set<string>()
+    for (const p of publishers) for (const label of publisherMediaTypeLabels(p)) labels.add(label)
+    return [{ value: ANY, label: "Any media type" }, ...[...labels].sort().map((l) => ({ value: l, label: l }))]
+  }, [publishers])
+
+  const rows = useMemo(() => {
+    const exact = publisherFilter ? normalizeSearchText(publisherFilter) : ""
+    const q = search.trim()
+    const out = publishers.filter((p) => {
+      if (exact && normalizeSearchText(p.publisher_name || "") !== exact) return false
+      if (q && !matchTextAny([p.publisher_name, p.publisherid], q)) return false
+      const t = totals?.[p.id]
+      if (counter === "used" && !(t && t.bookedFy > 0)) return false
+      if (counter === "live" && !(t && t.live > 0)) return false
+      if (counter === "aa" && !isBilledByAa(p)) return false
+      if (mediaType !== ANY && !publisherMediaTypeLabels(p).includes(mediaType)) return false
+      if (type !== ANY && p.publishertype !== type) return false
+      if (billedBy !== ANY && (billedBy === "aa") !== isBilledByAa(p)) return false
+      return true
+    })
     const mult = sortDir === "asc" ? 1 : -1
-    arr.sort((a, b) => {
+    const byName = (a: Publisher, b: Publisher) =>
+      (a.publisher_name || "").localeCompare(b.publisher_name || "", undefined, { sensitivity: "base" })
+    out.sort((a, b) => {
+      const ta = totals?.[a.id]
+      const tb = totals?.[b.id]
       let cmp = 0
-      switch (sortKey) {
-        case "name":
-          cmp = (a.publisher_name || "").localeCompare(b.publisher_name || "", undefined, { sensitivity: "base" })
-          break
-        case "id":
-          cmp = String(a.publisherid ?? "").localeCompare(String(b.publisherid ?? ""), undefined, { numeric: true })
-          break
-        case "type":
-          cmp = publisherTypeLabel(a.publishertype).localeCompare(
-            publisherTypeLabel(b.publishertype),
-            undefined,
-            { sensitivity: "base" }
-          )
-          break
-        case "media":
-          cmp = publisherMediaTypeLabels(a)
-            .join("\u0000")
-            .localeCompare(publisherMediaTypeLabels(b).join("\u0000"), undefined, { sensitivity: "base" })
-          break
-        default:
-          break
-      }
-      if (cmp !== 0) return mult * cmp
-      return (a.publisher_name || "").localeCompare(b.publisher_name || "", undefined, { sensitivity: "base" })
+      if (sortKey === "name") cmp = byName(a, b)
+      else if (sortKey === "booked") cmp = (ta?.bookedFy ?? 0) - (tb?.bookedFy ?? 0)
+      else if (sortKey === "clients") cmp = (ta?.clients ?? 0) - (tb?.clients ?? 0)
+      else if (sortKey === "live") cmp = (ta?.live ?? 0) - (tb?.live ?? 0)
+      else cmp = (ta?.latestStart ?? "").localeCompare(tb?.latestStart ?? "")
+      return cmp !== 0 ? mult * cmp : byName(a, b)
     })
-    return arr
-  }, [searchFilteredPublishers, sortKey, sortDir])
+    return out
+  }, [publishers, totals, publisherFilter, search, counter, mediaType, type, billedBy, sortKey, sortDir])
 
-  const togglePublisherSort = (key: PublisherSortKey) => {
-    setSortKey((current) => {
-      if (current !== key) {
-        setSortDir("asc")
-        return key
-      }
+  const toggleSort = (key: SortKey) => {
+    if (sortKey !== key) {
+      setSortKey(key)
+      setSortDir(key === "name" ? "asc" : "desc")
+    } else {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"))
-      return current
-    })
+    }
   }
 
-  const matchedRecord = useMemo(() => {
-    if (!publisherFilter) return null
-    const key = normalizePublisherFilterKey(publisherFilter)
-    if (!key) return null
-    return publishers.find((p) => normalizePublisherFilterKey(p.publisher_name || "") === key) ?? null
-  }, [publishers, publisherFilter])
+  const pickCounter = (id: CounterId) => setCounter((current) => (current === id ? "all" : id))
 
-  const csvData = sortedPublishers.map((publisher) => {
-    const activeMediaTypes = publisherMediaTypeLabels(publisher).join("; ")
-
+  const csvData = rows.map((p) => {
+    const t = totalFor(p)
     return {
-      publisher_name: publisher.publisher_name,
-      publisherid: publisher.publisherid,
-      media_types: activeMediaTypes,
+      publisher_name: p.publisher_name,
+      publisherid: p.publisherid,
+      type: publisherTypeLabel(p.publishertype),
+      billed_by: billedByLabel(p.billingagency).replace(/^Billed by /, ""),
+      media_types: publisherMediaTypeLabels(p).join("; "),
+      media_this_fy: totals ? Math.round(t?.bookedFy ?? 0) : "",
+      clients: totals ? (t?.clients ?? 0) : "",
+      live_campaigns: totals ? (t?.live ?? 0) : "",
+      latest_start: t?.latestStart ?? "",
     }
   })
-
   const csvHeaders = {
-    publisher_name: "Publisher Name",
+    publisher_name: "Publisher",
     publisherid: "Publisher ID",
-    media_types: "Media Types",
+    type: "Type",
+    billed_by: "Billed by",
+    media_types: "Media types",
+    media_this_fy: "Media this FY (ex GST)",
+    clients: "Clients",
+    live_campaigns: "Live campaigns",
+    latest_start: "Latest start",
   }
 
-  const showFilterChip = Boolean(publisherFilter)
-  const showSearchQuery = Boolean(directorySearch.trim())
+  const money = (p: Publisher) => {
+    if (!totals) return "—"
+    const t = totalFor(p)
+    return t ? formatMoney(t.bookedFy, { decimals: 0 }) : <span className="text-muted-foreground">$0</span>
+  }
 
   return (
-    <div className="w-full max-w-none space-y-6 px-4 pb-12 pt-0 md:px-6">
-      <MediaPlanEditorHero
-        className="mb-2 pt-6 md:pt-8"
+    <div className="w-full max-w-none space-y-6 px-4 pb-12 pt-6 md:px-6 md:pt-8">
+      <PageHeader
         title="Publishers"
-        Icon={Building2}
-        detail={
-          <p>
-            Browse the directory and jump into a publisher to edit details and review performance.
-          </p>
-        }
+        lede="Who we book, how much, and for whom. Media this financial year comes from published plans, ex GST."
         actions={
-          <div className="flex flex-wrap items-center gap-3">
-            <ListGridToggle value={listGridMode} onChange={setListGridMode} />
-            <div className="relative w-full min-w-[12rem] max-w-xs sm:w-56">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="h-9 pl-8"
-                placeholder="Search publishers…"
-                value={directorySearch}
-                onChange={(e) => setDirectorySearch(e.target.value)}
-                aria-label="Search publishers by name or ID"
-              />
-            </div>
-            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-              <DialogTrigger asChild>
-                <Button className="w-fit shadow-sm">
-                  <PlusCircle className="mr-2 h-4 w-4" />
-                  Add Publisher
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="flex max-h-[90vh] max-w-3xl flex-col gap-0 overflow-hidden p-0">
-                <div className="min-h-0 flex-1 overflow-y-auto p-6">
-                  <DialogHeader>
-                    <DialogTitle>Add New Publisher</DialogTitle>
-                    <DialogDescription className="sr-only">
-                      Add a new publisher to the directory.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <AddPublisherForm
-                    onSuccess={() => {
-                      setIsAddDialogOpen(false)
-                      void fetchPublishers()
-                    }}
-                  />
-                </div>
-              </DialogContent>
-            </Dialog>
-          </div>
+          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+            <DialogTrigger asChild>
+              <Button>Add publisher</Button>
+            </DialogTrigger>
+            <DialogContent className="flex max-h-[90vh] max-w-3xl flex-col gap-0 overflow-hidden p-0">
+              <div className="min-h-0 flex-1 overflow-y-auto p-6">
+                <DialogHeader>
+                  <DialogTitle>Add a publisher</DialogTitle>
+                  <DialogDescription className="sr-only">Add a new publisher to the directory.</DialogDescription>
+                </DialogHeader>
+                <AddPublisherForm
+                  onSuccess={() => {
+                    setIsAddDialogOpen(false)
+                    void fetchPublishers()
+                  }}
+                />
+              </div>
+            </DialogContent>
+          </Dialog>
         }
       />
 
       {!isLoading && !loadError ? <PublisherDuplicatesBanner publishers={publishers} /> : null}
 
-      <Panel className="border-border/40 shadow-sm">
-        <PanelContent standalone className="py-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              {showFilterChip ? (
-                <div
-                  className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 pl-3 pr-1 py-1 text-sm text-foreground"
-                  role="status"
-                  aria-label={`Filtered by publisher: ${publisherFilter}`}
-                >
-                  <span className="max-w-[min(100%,20rem)] truncate">
-                    <span className="text-muted-foreground">Publisher · </span>
-                    {publisherFilter}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="relative h-7 w-7 shrink-0 rounded-full after:absolute after:-inset-2 after:rounded-full after:content-['']"
-                    asChild
-                  >
-                    <Link href="/publishers" aria-label="Clear publisher filter and show all publishers">
-                      <X className="h-4 w-4" />
-                    </Link>
-                  </Button>
-                </div>
-              ) : (
-                <span className="text-sm text-muted-foreground">
-                  {showSearchQuery
-                    ? `${sortedPublishers.length.toLocaleString("en-AU")} of ${publishers.length.toLocaleString("en-AU")} shown`
-                    : `${publishers.length.toLocaleString("en-AU")} total`}
-                </span>
-              )}
-            </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <CounterTile label="All publishers" count={isLoading ? null : publishers.length} detail="in the directory" pressed={counter === "all"} onClick={() => setCounter("all")} />
+        <CounterTile
+          label="Used this FY"
+          count={isLoading || !totals ? null : counts.used}
+          detail={totals ? `${formatMoneyCompact(counts.booked)} booked` : "not available"}
+          pressed={counter === "used"}
+          onClick={() => pickCounter("used")}
+        />
+        <CounterTile
+          label="Live now"
+          count={isLoading || !totals ? null : counts.live}
+          detail={totals ? `on ${counts.liveCampaigns} live ${counts.liveCampaigns === 1 ? "campaign" : "campaigns"}` : "not available"}
+          pressed={counter === "live"}
+          onClick={() => pickCounter("live")}
+        />
+        <CounterTile label="Billed by AA" count={isLoading ? null : counts.aa} detail="Advertising Associates" pressed={counter === "aa"} onClick={() => pickCounter("aa")} />
+      </div>
+
+      <section className="space-y-3 rounded-card border border-border bg-card p-4" aria-label="Publishers" aria-busy={isLoading}>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input className="h-9 pl-8" placeholder="Search publishers" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search publishers by name or ID" />
           </div>
-        </PanelContent>
-      </Panel>
-
-      {showFilterChip && matchedRecord ? (
-        <p className="text-sm text-muted-foreground">
-          Matched directory record.{" "}
-          <Link href={publisherHubPath(matchedRecord)} className="font-medium text-foreground underline-offset-4 hover:underline">
-            Open publisher detail
-          </Link>
-          .
-        </p>
-      ) : null}
-
-      {showFilterChip && !matchedRecord && publishers.length > 0 ? (
-        <p className="text-sm text-status-warning">
-          No directory row matches this billing name exactly. Clear the filter to browse all publishers, or add a matching record.
-        </p>
-      ) : null}
-
-      <Panel className="overflow-hidden border-border/40 shadow-sm">
-        <PanelHeader className="border-b border-border/40 pb-3 bg-muted/20">
-          <div className="space-y-1">
-            <PanelTitle className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Directory</PanelTitle>
-            <PanelDescription className="text-xs">
-              {sortedPublishers.length.toLocaleString("en-AU")} of {publishers.length.toLocaleString("en-AU")} publishers
-              {showFilterChip || showSearchQuery ? " (filtered)" : ""}.
-            </PanelDescription>
-          </div>
-          <PanelActions>
-            <CSVExportButton data={csvData} filename="publishers.csv" headers={csvHeaders} buttonText="Export CSV" />
-          </PanelActions>
-        </PanelHeader>
-        <PanelContent className="px-0 pb-0 pt-0" aria-busy={isLoading}>
-          {loadError ? (
-            <div
-              role="alert"
-              className={cn(
-                "mx-4 my-4 flex flex-col gap-3 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive",
-                "sm:flex-row sm:items-center sm:justify-between"
-              )}
-            >
-              <p className="min-w-0 flex-1">{loadError}</p>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-8 w-full shrink-0 border-destructive/40 text-xs text-destructive hover:bg-destructive/10 sm:w-auto"
-                onClick={() => {
-                  setLoadError(null)
-                  void fetchPublishers()
-                }}
-              >
-                Retry
+          <Combobox options={mediaTypeOptions} value={mediaType} onValueChange={(v) => setMediaType(v || ANY)} placeholder="Media type" preserveOrder className="w-48" />
+          <Combobox
+            options={[
+              { value: ANY, label: "Any type" },
+              { value: "direct", label: "Direct" },
+              { value: "internal_biddable", label: "Internal biddable" },
+            ]}
+            value={type}
+            onValueChange={(v) => setType(v || ANY)}
+            placeholder="Type"
+            preserveOrder
+            className="w-44"
+          />
+          <Combobox
+            options={[
+              { value: ANY, label: "Anyone bills" },
+              { value: "am", label: "Billed by Assembled Media" },
+              { value: "aa", label: "Billed by AA" },
+            ]}
+            value={billedBy}
+            onValueChange={(v) => setBilledBy(v || ANY)}
+            placeholder="Billed by"
+            preserveOrder
+            className="w-52"
+          />
+          {publisherFilter ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 py-1 pl-3 pr-1 text-sm" role="status">
+              <span className="max-w-[20rem] truncate">
+                <span className="text-muted-foreground">Publisher: </span>
+                {publisherFilter}
+              </span>
+              <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full" asChild>
+                <Link href="/publishers" aria-label="Clear publisher filter and show all publishers">
+                  <X className="h-4 w-4" />
+                </Link>
               </Button>
-            </div>
-          ) : isLoading ? (
-            listGridMode === "list" ? (
-              <div className="overflow-x-auto">
-                <Table>
-                <TableHeader className="bg-muted/20">
-                  <TableRow className="hover:bg-muted/20">
-                    <TableHead className="w-[40px] p-2" />
-                    <TableHead>Publisher</TableHead>
-                    <TableHead className="w-[14%]">ID</TableHead>
-                    <TableHead className="w-[11rem] whitespace-nowrap">Type</TableHead>
-                    <TableHead>Media types</TableHead>
-                    <TableHead className="w-[1%] px-4 py-3 text-right font-medium text-muted-foreground">
-                      Actions
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="[&_tr:nth-child(even)]:bg-muted/5">
-                  {Array.from({ length: 6 }).map((_, index) => (
-                    <TableRow key={index} className="border-b border-border/20">
-                      <TableCell className="w-[40px] p-2 align-middle">
-                        <div className="flex justify-center">
-                          <Skeleton className="h-2.5 w-2.5 shrink-0 rounded-full" />
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-40" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-16" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-20" />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1.5">
-                          <Skeleton className="h-5 w-14 rounded-full" />
-                          <Skeleton className="h-5 w-14 rounded-full" />
-                          <Skeleton className="h-5 w-10 rounded-full" />
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Skeleton className="ml-auto h-8 w-24" />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {Array.from({ length: 6 }).map((_, index) => (
-                  <div
-                    key={index}
-                    className="flex flex-col overflow-hidden rounded-xl border border-border bg-card p-4 shadow-sm"
-                  >
-                    <div className="flex gap-3">
-                      <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <Skeleton className="h-4 w-3/4" />
-                        <Skeleton className="h-3 w-1/2" />
-                        <Skeleton className="h-3 w-1/3" />
-                      </div>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border/30 pt-3">
-                      <Skeleton className="h-5 w-14 rounded-full" />
-                      <Skeleton className="h-5 w-14 rounded-full" />
-                    </div>
-                    <div className="mt-3 flex justify-end border-t border-border/30 pt-3">
-                      <Skeleton className="h-8 w-24" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )
-          ) : listGridMode === "list" ? (
-            <div className="overflow-x-auto">
-              <Table>
-              <TableHeader className="bg-muted/20">
-                <TableRow className="hover:bg-muted/20">
-                  <TableHead className="w-[40px] p-2" />
-                  <SortableTableHeader
-                    label="Publisher"
-                    direction={sortKey === "name" ? sortDir : null}
-                    onToggle={() => togglePublisherSort("name")}
-                    className="min-w-0 [&_button]:text-foreground"
-                  />
-                  <SortableTableHeader
-                    label="ID"
-                    direction={sortKey === "id" ? sortDir : null}
-                    onToggle={() => togglePublisherSort("id")}
-                    className="w-[14%]"
-                  />
-                  <SortableTableHeader
-                    label="Type"
-                    direction={sortKey === "type" ? sortDir : null}
-                    onToggle={() => togglePublisherSort("type")}
-                    className="w-[11rem] whitespace-nowrap"
-                  />
-                  <SortableTableHeader
-                    label="Media types"
-                    direction={sortKey === "media" ? sortDir : null}
-                    onToggle={() => togglePublisherSort("media")}
-                  />
-                  <TableHead className="w-[1%] px-4 py-3 text-right font-medium text-muted-foreground">Actions</TableHead>
+            </span>
+          ) : null}
+          <span className="ml-auto text-sm text-muted-foreground">
+            {rows.length.toLocaleString("en-AU")} of {publishers.length.toLocaleString("en-AU")}
+          </span>
+          <CSVExportButton data={csvData} filename="publishers.csv" headers={csvHeaders} buttonText="Download CSV" />
+        </div>
+
+        {loadError ? (
+          <div role="alert" className="flex flex-col gap-3 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between">
+            <p className="min-w-0 flex-1">{loadError}</p>
+            <Button type="button" variant="outline" className="h-8 shrink-0" onClick={() => void fetchPublishers()}>
+              Retry
+            </Button>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <SortableTableHeader label="Publisher" direction={sortKey === "name" ? sortDir : null} onToggle={() => toggleSort("name")} />
+                  <TableHead>Media types</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Billed by</TableHead>
+                  <SortableTableHeader label="Media this FY" align="right" direction={sortKey === "booked" ? sortDir : null} onToggle={() => toggleSort("booked")} />
+                  <SortableTableHeader label="Clients" align="right" direction={sortKey === "clients" ? sortDir : null} onToggle={() => toggleSort("clients")} />
+                  <SortableTableHeader label="Live campaigns" align="right" direction={sortKey === "live" ? sortDir : null} onToggle={() => toggleSort("live")} />
+                  <SortableTableHeader label="Latest start" align="right" direction={sortKey === "latest" ? sortDir : null} onToggle={() => toggleSort("latest")} />
                 </TableRow>
               </TableHeader>
-              <TableBody className="[&_tr:nth-child(even)]:bg-muted/5">
-                {sortedPublishers.length === 0 ? (
-                  <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                      {showSearchQuery
-                        ? "No publishers match your search."
-                        : showFilterChip
-                          ? "No publishers match this filter."
-                          : !loadError && !isLoading && publishers.length === 0
-                            ? "No publishers loaded."
-                            : "No rows to display."}
+              <TableBody>
+                {isLoading ? (
+                  Array.from({ length: 6 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell colSpan={8}>
+                        <Skeleton className="h-6 w-full" />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                      {publishers.length === 0 ? "No publishers loaded." : "No publishers match these filters."}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  sortedPublishers.map((publisher) => {
-                    const hubHref = publisherHubPath(publisher)
+                  rows.map((p) => {
+                    const href = publisherHubPath(p)
+                    const t = totalFor(p)
                     return (
                       <TableRow
-                        key={publisher.id}
-                        className="cursor-pointer border-b border-border/20 transition-colors duration-100 hover:bg-muted/30"
+                        key={p.id}
+                        className="cursor-pointer"
                         onClick={(event) => {
                           // The name is a real link (new tab, keyboard); a click on it is its own.
                           if ((event.target as HTMLElement).closest("a")) return
-                          router.push(hubHref)
+                          router.push(href)
                         }}
                       >
-                        <TableCell className="w-[40px] p-2 align-middle">
-                          <div className="flex justify-center">
-                            <PublisherMark
-                              name={publisher.publisher_name || "Publisher"}
-                              colour={publisher.publisher_colour}
-                              size="sm"
-                            />
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-medium">
+                        <TableCell>
                           <div className="flex items-center gap-3">
+                            <PublisherMark name={p.publisher_name || "Publisher"} colour={p.publisher_colour} size="sm" />
                             <div className="min-w-0">
-                              <Link
-                                href={hubHref}
-                                className="block truncate rounded-input hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              >
-                                {publisher.publisher_name}
+                              <Link href={href} className="block truncate font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                {p.publisher_name}
                               </Link>
-                              <div className="mt-0.5 truncate text-xs text-muted-foreground sm:hidden">
-                                ID {publisher.publisherid}
-                              </div>
+                              <span className="block truncate text-xs text-muted-foreground">{p.publisherid}</span>
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">{publisher.publisherid}</TableCell>
                         <TableCell>
-                          <Badge variant="outline" className="text-[10px] font-medium normal-case">
-                            {publisherTypeLabel(publisher.publishertype)}
+                          <div className={mediaChannelTagRowClassName}>
+                            {publisherMediaTypeLabels(p).map((label) => (
+                              <MediaChannelTag key={label} label={label} />
+                            ))}
+                          </div>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">{publisherTypeLabel(p.publishertype)}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className={cn("whitespace-nowrap normal-case", isBilledByAa(p) && "border-primary/40")}>
+                            {isBilledByAa(p) ? "AA" : "Assembled Media"}
                           </Badge>
                         </TableCell>
-                        <TableCell>
-                          <div className={mediaChannelTagRowClassName}>{listMediaTypeBadges(publisher)}</div>
-                        </TableCell>
-                        <TableCell
-                          className="relative z-10 text-right"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <Button variant="ghost" size="sm" asChild className="h-8 whitespace-nowrap text-xs">
-                            <Link href={hubHref}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Open hub
-                            </Link>
-                          </Button>
+                        <TableCell className="text-right tabular-nums">{money(p)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{totals ? (t?.clients ?? 0) : "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{totals ? (t?.live ?? 0) : "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap text-right tabular-nums">
+                          {!totals ? "—" : t?.latestStart ? formatDateShort(t.latestStart) : <span className="text-muted-foreground">None</span>}
                         </TableCell>
                       </TableRow>
                     )
@@ -581,26 +364,9 @@ export function PublishersPageClient() {
                 )}
               </TableBody>
             </Table>
-            </div>
-          ) : sortedPublishers.length === 0 ? (
-            <p className="py-12 text-center text-muted-foreground">
-              {showSearchQuery
-                ? "No publishers match your search."
-                : showFilterChip
-                  ? "No publishers match this filter."
-                  : !loadError && !isLoading && publishers.length === 0
-                    ? "No publishers loaded."
-                    : "No rows to display."}
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {sortedPublishers.map((publisher) => (
-                <PublisherGridCard key={publisher.id} publisher={publisher} />
-              ))}
-            </div>
-          )}
-        </PanelContent>
-      </Panel>
+          </div>
+        )}
+      </section>
     </div>
   )
 }

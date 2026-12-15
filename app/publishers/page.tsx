@@ -1,10 +1,33 @@
 import { Suspense } from "react"
 import { PublishersPageClient } from "./PublishersPageClient"
 import { pageMetadata } from "@/lib/nav/routeManifest"
+import { auth0 } from "@/lib/auth0"
+import { hasRole } from "@/lib/rbac"
+import { getCachedPublishersList } from "@/lib/api/publishersCache"
+import { loadCommercialPublishedVersions } from "@/lib/api/dashboard/publisher"
+import { publisherTotalsFromVersions, type PublisherListTotals } from "@/lib/api/dashboard/publisherTotals"
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import type { Publisher } from "@/lib/types/publisher"
 
 export const metadata = pageMetadata("/publishers")
+export const dynamic = "force-dynamic"
 
-export default function PublishersPage() {
+/** Money columns (Q637), staff only. A failed read shows dashes, never a broken list. */
+async function loadTotals(): Promise<Record<number, PublisherListTotals> | null> {
+  const session = await auth0.getSession()
+  if (!session?.user || !hasRole(session.user, ["admin"])) return null
+  try {
+    const [{ data }, chosen] = await Promise.all([getCachedPublishersList(), loadCommercialPublishedVersions()])
+    const now = new Date()
+    return Object.fromEntries(publisherTotalsFromVersions(data as Publisher[], chosen, now, getMelbourneTodayISO(now)))
+  } catch (err) {
+    console.error("[publishers] FY totals read failed", err)
+    return null
+  }
+}
+
+export default async function PublishersPage() {
+  const totals = await loadTotals()
   return (
     <Suspense
       fallback={
@@ -17,7 +40,7 @@ export default function PublishersPage() {
         </div>
       }
     >
-      <PublishersPageClient />
+      <PublishersPageClient totals={totals} />
     </Suspense>
   )
 }
