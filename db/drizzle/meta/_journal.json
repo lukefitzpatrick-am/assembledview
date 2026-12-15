@@ -484,6 +484,20 @@
       "when": 1797316542559,
       "tag": "0071_client_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797320276136,
+      "tag": "0074_work_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1797320278223,
+      "tag": "0075_work_status_notices",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,2 @@
+ALTER TABLE "codex_notifications" DROP CONSTRAINT "codex_notifications_target_check";--> statement-breakpoint
+ALTER TABLE "codex_notifications" ADD CONSTRAINT "codex_notifications_target_check" CHECK (("codex_notifications"."target_kind" IS NULL AND "codex_notifications"."target_ref" IS NULL) OR ("codex_notifications"."target_kind" IN ('note', 'thread', 'brief', 'work_status') AND "codex_notifications"."target_ref" IS NOT NULL AND length("codex_notifications"."target_ref") BETWEEN 1 AND 100));
