@@ -171,6 +171,12 @@ export const CODEX_SERVER_WRITERS = [
     callers: {},
     why: "a plan save tells the campaign's followers in the bell and the digest (0139, Q135); never fails the save",
   },
+  {
+    file: "app/api/cron/work-status/route.ts",
+    may: { "lib/codex/workLiveNotify.ts": ["notifyWorkLive"] },
+    callers: {},
+    why: "a fix or feature that goes Live tells whoever raised it in the bell, never by email (0172, Q607); never fails the save",
+  },
 ]
 
 /**

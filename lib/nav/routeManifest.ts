@@ -201,6 +201,7 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
       "/admin/fireflies-unattributed",
       "/admin/reports",
       "/admin/web-reports",
+      "/admin/fixes-and-features",
       "/admin/features",
     ],
   },
@@ -551,6 +552,18 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     inSidebar: false,
     roles: ["admin"],
     searchTerms: "onboarding checklist new client set-up template phases day 30 access",
+    group: "admin",
+  },
+  {
+    // Q596 (15 Dec 2026): what Patch is fixing and what features are coming, updated twice a day.
+    path: "/admin/fixes-and-features",
+    label: "Fixes and features",
+    title: "Fixes and features",
+    icon: "Lightbulb",
+    inPalette: true,
+    inSidebar: true,
+    roles: ["admin"],
+    searchTerms: "fixes features bugs status patch roadmap coming soon next update what is being built",
     group: "admin",
   },
   {

@@ -16,7 +16,7 @@
 
 export const APP_SIGNING_SECRET_MIN_LENGTH = 32
 
-export type SigningPurpose = "view-as" | "billing-revision-preview" | "ava-taint" | "m365-token" | "ava-action" | "ava-preview" | "wall-screen"
+export type SigningPurpose = "view-as" | "billing-revision-preview" | "ava-taint" | "m365-token" | "ava-action" | "ava-preview" | "wall-screen" | "work-status"
 
 type Env = Record<string, string | undefined>
 
@@ -37,6 +37,8 @@ export const SIGNING_PURPOSES: Record<SigningPurpose, { legacyEnv: string | null
   "ava-preview": { legacyEnv: null, legacyMinLength: 32 },
   // Wall screen device links (wall screen D6).
   "wall-screen": { legacyEnv: null, legacyMinLength: 32 },
+  // Fixes and features: the twice-daily run's write-only key (Q598, lib/workStatus).
+  "work-status": { legacyEnv: null, legacyMinLength: 32 },
 }
 
 export function derivationMessage(purpose: SigningPurpose): string {

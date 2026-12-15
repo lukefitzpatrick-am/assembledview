@@ -488,6 +488,14 @@ pct === 100 → fee = 0 (division guard)
 - Owner overdue emails (`data_quality_owner_emails`) go Monday mornings only, once per week per the `report_digest_sends` claim, to owners with an address; unassigned items are never emailed.
 - The weekly Xero check email (`xero_differs_digest`, `lib/finance/xeroDiffersDigest.ts`) is read only and goes Monday only, from 7 Dec 2026, once per week per the `report_digest_sends` claim (kind `xero_differs_digest`). Differs are app records the nightly matcher left at `xero_match_resolution = 'differs'`, one line per Xero invoice (N:1 sums each record's `expectedAmount`), dropped when within the $1 match tolerance. Unmatched are live, non-credit-note Xero invoices from the last 60 days that no app record (`invoice_key` not `xero:`) matched. Each client's finance owner gets their clients' rows; the ops list gets every row; an owner on the ops list gets only the full email.
 
+
+## Fixes and features
+
+- Fixes and features is staff only (admins); clients never see it, and Ava has no grant on its tables.
+- The run writes items only through `/api/cron/work-status` with its own key; nothing else writes `work_status_items` but an admin's hide or rewording.
+- An admin's hide or rewording stays until the item's step changes. The page never shows a promised date.
+- A fix or feature going Live tells whoever raised it in the bell only, never by email.
+
 ## Workflow
 
 - **Calendar meaning comes from `lib/dates` only.** The business zone is Melbourne. "Today", "this month" and the day of an instant are `getMelbourneTodayISO`, `getMelbourneMonthISO` and `toMelbourneDateString`; a month key for "now" is never the UTC or host month. "Today" as a date in a file name, a label, a default, a fallback or a query is `getMelbourneTodayISO` on the server and in the browser alike (never `toISOString().slice(0, 10)` of now, the host day or a database clock); code that holds local-midnight `Date`s takes `parseDateOnlyString(getMelbourneTodayISO())`. Only a timestamp with a time of day (a saved view name, a forecast export stamp) and a date picker's own calendar follow the viewer's clock. `toPeriodMonthKey` takes strings only. `check:date-boundaries` keeps zone literals, `toISOString().slice(0, 7 or 10)` (or `substring`), the host month or day of now (`format(new Date(), "yyyy-MM...")`, `new Date().getFullYear()`, `getMonth()`, `getDate()` and their UTC forms), hand-built `T00:00:00` and `formatToParts` from growing outside `lib/dates`.

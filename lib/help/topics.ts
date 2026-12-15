@@ -264,6 +264,15 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     title: "Scopes of work",
     summary: "Create, edit and download scopes of work with their cost and billing schedule.",
   },
+  "/admin/fixes-and-features": {
+    title: "Fixes and features",
+    summary: "What is being fixed and what is being added, and the step each one is at. Updated about 9:15am and 5:15pm on weekdays.",
+    steps: [
+      { text: "Open a row to see what it is, the clients it touches and what has happened so far." },
+      { text: "Reword or hide a row if the update's wording is wrong. Your change stays until the row moves to its next step." },
+    ],
+    tips: ["Dates show when things happened, never when they will be done.", "Live items stay for 30 days, then move to Done."],
+  },
   "/admin/features": {
     title: "Features",
     summary: "Turn features on and off. Each switch says what it does and what must be true first.",
