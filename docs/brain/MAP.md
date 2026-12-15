@@ -39,7 +39,7 @@ Rule of direction: **L5 never talks to L2.** A page calls an API route or a serv
 | 13 | [AVA](#13-ava) | floating widget | `components/ava/`, `components/ChatWidget.tsx` | `lib/ava/`, `src/ava/` | `/api/chat-v2` | reads most, writes few |
 | 14 | [Admin & M365](#14-admin--m365) | `/admin/*` | `components/admin/`, `components/best-practice/` | `lib/m365/`, `lib/ops/` | `/api/admin` | `m365_provisioning_log`, `m365_links` (0143, 0147, 0149), `m365_folder_templates` (0148), `media_container_best_practice` |
 | 15 | [Roz (Site Watch)](#15-roz-site-watch) | `/site-watch` | — | `lib/siteWatch/` | `/api/cron/site-watch-*` | `site_watch_sites`, `site_watch_runs`, `site_watch_pages`, `site_watch_changes` (0122) |
-| 16 | [Data quality queue](#16-data-quality-queue) | `/data-quality` (+ `/sources`, `/relabel`) | `components/dataQuality/` | `lib/dataQuality/` | `/api/data-quality` | `data_quality_items`, `data_source_arrivals`, `data_source_ignored_names` |
+| 16 | [Data quality queue](#16-data-quality-queue) | `/data-quality` (opens `/sources`; + `/queue`, `/relabel`) | `components/dataQuality/` | `lib/dataQuality/` | `/api/data-quality` | `data_quality_items`, `data_source_arrivals`, `data_source_ignored_names` |
 | 17 | [Wall screen](#17-wall-screen) | `/screen/[link]` (device link, no sign-in), `/admin/screen-links` | `components/screen/` | `lib/screen/` | `/api/screen`, `/api/admin/screen-links`, `/api/cron/screen-snapshot` | `screen_snapshots`, `screen_links` (0135), `screen_optimisation_days` (0136) |
 | 18 | [New business](#18-new-business) | `/new-business` | `app/new-business/_components/` | `lib/newBusiness/` | `/api/new-business` | `opportunities`, `opportunity_stage_events` (0162) |
 
@@ -221,7 +221,7 @@ Daily scan of each client website, behind switch `site_watch` (needs migration 0
 
 ## 16. Data quality queue
 
-One queue of data problems, each with the plan, the line, the rule and a fix link, assigned to the plan owner (S17), behind switch `data_quality_queue` (needs migration 0123). Every check writes through `recordFindings` (`lib/dataQuality/items.server.ts`). The daily relabel-drift cron runs the sweep: publish validation refusals on published versions (test clients skipped), relabel drift, and unmatched delivery from the Relabels > Unmapped queue read (S5b; UX2 D4 A: whatever `unmatched_delivery_queue` says, so Data quality is the one inbox). `/data-quality` is admin only, with tabs Sources (incoming delivery by source, Q453: synced, rows, matched, live lines), Queue and Relabel (Q454); the pacing digest shows overdue counts by owner.
+One queue of data problems, each with the plan, the line, the rule and a fix link, assigned to the plan owner (S17), behind switch `data_quality_queue` (needs migration 0123). Every check writes through `recordFindings` (`lib/dataQuality/items.server.ts`). The daily relabel-drift cron runs the sweep: publish validation refusals on published versions (test clients skipped), relabel drift, and unmatched delivery from the Relabels > Unmapped queue read (S5b; UX2 D4 A: whatever `unmatched_delivery_queue` says, so Data quality is the one inbox). `/data-quality` is admin only, with tabs Sources (the default; incoming delivery by source, Q453: synced, rows, matched, live lines) and Queue (`/data-quality/queue`); relabel has no tab (Luke 15 Dec); the pacing digest shows overdue counts by owner.
 
 → `modules/data-quality.md`
 

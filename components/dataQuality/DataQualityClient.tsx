@@ -144,7 +144,7 @@ export function DataQualityClient({
         title="Data quality"
         lede="Problems the app's checks found, assigned to the plan owner. Fix each one from its link, then resolve it."
       />
-      <DataQualityTabs current="/data-quality" />
+      <DataQualityTabs current="/data-quality/queue" />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" role="group" aria-label="Filters">
         <div className="space-y-1">

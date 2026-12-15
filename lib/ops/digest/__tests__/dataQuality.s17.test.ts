@@ -17,7 +17,7 @@ if (supportsMockModule()) {
 }
 
 const NOW = new Date("2026-11-24T10:00:00Z")
-const HREF = "https://app.example/data-quality"
+const HREF = "https://app.example/data-quality/queue"
 
 function item(ownerEmail: string | null, ownerName: string | null, firstSeenAt: string, mbaNumber = "AAA001"): DataQualityItem {
   return {
@@ -162,7 +162,7 @@ test("live loader: an absolute link from APP_BASE_URL, trailing slash trimmed; u
     const { loadDigestDataQuality } = await import("../loadDataChecks.js")
     process.env.APP_BASE_URL = " https://app.example/ "
     const on = await loadDigestDataQuality(NOW)
-    assert.equal(on?.status === "ok" && on.href, "https://app.example/data-quality")
+    assert.equal(on?.status === "ok" && on.href, "https://app.example/data-quality/queue")
     delete process.env.APP_BASE_URL
     const unset = await loadDigestDataQuality(NOW)
     assert.equal(unset?.status === "ok" && unset.href, "")

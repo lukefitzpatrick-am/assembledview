@@ -1,4 +1,4 @@
-/** S17: /data-quality is for admins only, not found with the switch off, and opens the ops list on the overdue view. */
+/** S17: /data-quality/queue is for admins only, not found with the switch off, and opens the ops list on the overdue view. */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
 import React from "react"
@@ -51,7 +51,7 @@ async function outcome(): Promise<string | { viewerEmail: string; overviewByDefa
 
 test("signed out: login; a client: unauthorised; switch off: not found", { skip }, async () => {
   session = null
-  assert.equal(await outcome(), "redirect /auth/login?returnTo=/data-quality")
+  assert.equal(await outcome(), "redirect /auth/login?returnTo=/data-quality/queue")
   session = { user: { email: "c@client.test", roles: ["client"] } }
   assert.equal(await outcome(), "redirect /unauthorized")
   session = { user: { email: "me@am.test", roles: ["admin"] } }

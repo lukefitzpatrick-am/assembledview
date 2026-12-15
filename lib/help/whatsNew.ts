@@ -31,7 +31,7 @@ export const WHATS_NEW: readonly WhatsNewNote[] = [
   {
     date: "2026-12-08",
     text: "Data quality now lists delivery that matches no plan line, every morning, across all channels. A simple fix opens the relabel form filled in.",
-    href: "/data-quality",
+    href: "/data-quality/queue",
   },
 ]
 

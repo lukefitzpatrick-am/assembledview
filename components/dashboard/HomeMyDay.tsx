@@ -81,7 +81,7 @@ export function HomeMyDay() {
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex items-baseline justify-between gap-2">
                 <p className="font-semibold text-foreground">My data quality items</p>
-                <Link href="/data-quality" className={LINK}>Open queue</Link>
+                <Link href="/data-quality/queue" className={LINK}>Open queue</Link>
               </div>
               <Unavailable part={day.dataQuality} />
               {day.dataQuality.ok ? (

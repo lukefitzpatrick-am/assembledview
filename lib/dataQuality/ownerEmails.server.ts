@@ -51,7 +51,7 @@ export function buildOwnerOverdueEmails(items: readonly DataQualityItem[], now: 
           }</li>`,
       ),
       "</ul>",
-      base ? `<p><a href="${escapeHtml(`${base}/data-quality`)}">Open the Data quality queue</a></p>` : "",
+      base ? `<p><a href="${escapeHtml(`${base}/data-quality/queue`)}">Open the Data quality queue</a></p>` : "",
     ].join("\n")
     const text = [
       `You have ${count} overdue data quality ${count === 1 ? "item" : "items"} on plans you own.`,

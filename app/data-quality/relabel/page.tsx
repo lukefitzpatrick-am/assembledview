@@ -38,7 +38,7 @@ export default async function DataQualityRelabelPage({
   return (
     <PageShell>
       <PageHeader title="Data quality" lede="Match platform delivery to its published plan line." />
-      <DataQualityTabs current="/data-quality/relabel" />
+      <DataQualityTabs />
       <RelabelsClient initial={initial} />
     </PageShell>
   )

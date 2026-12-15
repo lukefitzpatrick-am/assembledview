@@ -45,8 +45,8 @@ const PLAN_STEPS: readonly HelpStep[] = [
 ]
 
 export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
-  "/data-quality": {
-    title: "Data quality",
+  "/data-quality/queue": {
+    title: "Data quality queue",
     summary:
       "Data problems the app's checks found, each with the plan, the line, the rule broken and a link to the fix. Each item goes to the plan owner: the client's finance owner, else whoever last published the plan.",
     steps: [

@@ -811,7 +811,8 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     label: "Relabel",
     title: "Data quality · Relabel",
     icon: "Link2",
-    inPalette: true,
+    // No tab or palette entry (Luke 15 Dec): opened from a source's Relabel button and old links.
+    inPalette: false,
     roles: ["admin"],
     searchTerms: "relabel delivery unmapped cm360 relabels",
   },
@@ -825,6 +826,15 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     searchTerms: "data sources arrival fivetran snowflake missing late unmatched google meta channel factory",
   },
   {
+    path: "/data-quality/queue",
+    label: "Data quality queue",
+    title: "Data quality · Queue",
+    icon: "Shield",
+    inPalette: true,
+    roles: ["admin"],
+    searchTerms: "data quality queue problems owner overdue",
+  },
+  {
     path: "/data-quality",
     label: "Data quality",
     title: "Data quality",
@@ -832,7 +842,7 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     inPalette: true,
     inSidebar: true,
     roles: ["admin"],
-    searchTerms: "data quality queue problems owner overdue",
+    searchTerms: "data quality sources arrival unmatched",
   },
   {
     path: "/pacing/admin/unmapped-placements",

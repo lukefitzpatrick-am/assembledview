@@ -58,6 +58,6 @@ export function loadDigestDataQuality(now: Date): Promise<DigestDataQuality | nu
     load: () => listOpenDataQualityItems(),
     now,
     // An email needs an absolute link: none when APP_BASE_URL is not set.
-    href: base ? `${base}/data-quality` : "",
+    href: base ? `${base}/data-quality/queue` : "",
   })
 }

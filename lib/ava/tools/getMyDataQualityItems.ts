@@ -42,8 +42,8 @@ export function shapeDataQualityItems(all: readonly DataQualityItem[], filter: D
   const asAt = getMelbourneTodayISO(now)
   const who = filter.owner
   const evidence: AvaEvidence[] = [
-    { label: `Open items (${who})`, value: items.length, source: "listOpenDataQualityItems (Data quality queue)", asAt, href: "/data-quality" },
-    { label: `Overdue items (${who})`, value: items.filter((i) => i.overdue).length, source: "isOverdue (lib/dataQuality/rules)", asAt, href: "/data-quality" },
+    { label: `Open items (${who})`, value: items.length, source: "listOpenDataQualityItems (Data quality queue)", asAt, href: "/data-quality/queue" },
+    { label: `Overdue items (${who})`, value: items.filter((i) => i.overdue).length, source: "isOverdue (lib/dataQuality/rules)", asAt, href: "/data-quality/queue" },
   ]
   return { who, open: items.length, items: items.slice(0, MAX_ITEMS), more: Math.max(0, items.length - MAX_ITEMS), evidence }
 }
