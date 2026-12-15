@@ -43,6 +43,12 @@ describe("PageHeader", () => {
     expect(hostNode.textContent).toContain("Every media plan, newest first.")
   })
 
+  it("shows a leading mark before an entity title without a full stop", () => {
+    const hostNode = render(<PageHeader title="Nine" punctuate={false} leading={<span data-mark>NI</span>} />)
+    expect(hostNode.querySelector("[data-mark]")?.textContent).toBe("NI")
+    expect(hostNode.querySelector("h1")?.textContent).toBe("Nine")
+  })
+
   it("puts the full stop on the serif accent and leaves the title as given", () => {
     const hostNode = render(
       <PageHeader title="Clients billing," accent="October" lede="All figures ex GST." />,

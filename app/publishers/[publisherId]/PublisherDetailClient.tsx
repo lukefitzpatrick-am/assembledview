@@ -1,37 +1,67 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { BarChart3, FileText } from "lucide-react"
 import { PublisherMark } from "@/components/brand/EntityMark"
-import { PAGE_HERO_PADDING, PageHeroShell, PageHeroTitleBlock } from "@/components/dashboard/PageHeroShell"
+import { MediaChannelTag, mediaChannelTagRowClassName } from "@/components/dashboard/MediaChannelTag"
+import { CounterTile } from "@/components/layout/CounterTile"
+import { PageHeader } from "@/components/layout/PageHeader"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PublisherMeetingsSection } from "./PublisherMeetingsSection"
 import { PublisherIngestSection } from "./PublisherIngestSection"
-import { PublisherDetailCharts } from "./PublisherDetailCharts"
+import { PublisherCampaignsTable, PublisherSpendCharts } from "./PublisherDetailCharts"
 import { PublisherDetailsSlideOver } from "./PublisherDetailsSlideOver"
 import { PublisherKpiSlideOver } from "./PublisherKpiSlideOver"
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { formatDateShort } from "@/lib/format/date"
+import { formatMoney, formatMoneyCompact } from "@/lib/format/money"
+import { billedByLabel, publisherMediaTypeLabels, publisherTypeLabel } from "@/lib/publisher/labels"
 import { normalizePublisherRecord } from "@/lib/publisher/normalizePublisher"
 import { publisherApiRecordPath, publisherHubPath } from "@/lib/publisher/publisherHubPath"
+import { summarisePublisherCampaigns } from "@/lib/publisher/summary"
 import type { Publisher, PublisherDashboardData } from "@/lib/types/publisher"
-import { cn } from "@/lib/utils"
 
 interface PublisherDetailClientProps {
   initialPublisher: Publisher
   analytics: PublisherDashboardData
 }
 
+const TABS = ["overview", "campaigns", "meetings", "ingest", "details"] as const
+type PublisherTab = (typeof TABS)[number]
+
+function tabFromUrl(): PublisherTab {
+  if (typeof window === "undefined") return "overview"
+  const raw = new URLSearchParams(window.location.search).get("tab")
+  return TABS.find((t) => t === raw) ?? "overview"
+}
+
+/** Publisher page (Q635-639): one shared header, then tabs. Editing stays in the two slide-overs. */
 export function PublisherDetailClient({ initialPublisher, analytics }: PublisherDetailClientProps) {
   const router = useRouter()
   const [publisher, setPublisher] = useState(() => normalizePublisherRecord(initialPublisher))
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [kpisOpen, setKpisOpen] = useState(false)
+  const [tab, setTab] = useState<PublisherTab>("overview")
 
   useEffect(() => {
     setPublisher(normalizePublisherRecord(initialPublisher))
   }, [initialPublisher])
+
+  useEffect(() => {
+    setTab(tabFromUrl())
+  }, [])
+
+  const openTab = (value: string) => {
+    const next = TABS.find((t) => t === value) ?? "overview"
+    setTab(next)
+    const url = new URL(window.location.href)
+    if (next === "overview") url.searchParams.delete("tab")
+    else url.searchParams.set("tab", next)
+    window.history.replaceState(null, "", url)
+  }
 
   const refreshPublisher = useCallback(
     async (updatedFromPut?: Publisher) => {
@@ -53,91 +83,119 @@ export function PublisherDetailClient({ initialPublisher, analytics }: Publisher
     [publisher, router],
   )
 
+  const summary = useMemo(() => summarisePublisherCampaigns(analytics.campaigns, getMelbourneTodayISO()), [analytics.campaigns])
+  const mediaTypes = publisherMediaTypeLabels(publisher)
+  const name = publisher.publisher_name || "Publisher"
+
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6 px-4 py-6 pb-12 sm:px-6 lg:px-8 lg:py-8 xl:px-12 2xl:px-16">
-      <PageHeroShell>
-        <div className={cn("relative z-10", PAGE_HERO_PADDING, "pr-14 sm:pr-16 md:pr-20")}>
-          <Button variant="ghost" size="sm" asChild className="-ml-2 mb-4 h-auto p-0 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground">
-            <Link href="/publishers">← Back to publishers</Link>
-          </Button>
-          <div className="flex w-full flex-col gap-5 sm:flex-row sm:items-start sm:gap-5">
-            <PublisherMark
-              name={publisher.publisher_name || "Publisher"}
-              colour={publisher.publisher_colour}
-              size="lg"
-            />
+      <div className="space-y-2">
+        <Link href="/publishers" className="text-xs text-muted-foreground hover:text-foreground hover:underline">
+          Publishers
+        </Link>
+        <PageHeader
+          title={name}
+          punctuate={false}
+          leading={<PublisherMark name={name} colour={publisher.publisher_colour} size="lg" />}
+          lede={`${formatMoney(summary.bookedFy, { decimals: 0 })} booked this financial year across ${summary.clients} ${summary.clients === 1 ? "client" : "clients"}. ${summary.live} ${summary.live === 1 ? "campaign" : "campaigns"} live now.`}
+          meta={
+            <>
+              <Badge variant="outline" className="font-mono normal-case">{publisher.publisherid}</Badge>
+              <Badge variant="outline" className="normal-case">{publisherTypeLabel(publisher.publishertype)}</Badge>
+              <Badge variant="outline" className="normal-case">{billedByLabel(publisher.billingagency)}</Badge>
+              {publisher.financecode ? (
+                <Badge variant="outline" className="normal-case">Finance code {publisher.financecode}</Badge>
+              ) : null}
+            </>
+          }
+          actions={
+            <>
+              <Button type="button" variant="outline" onClick={() => setDetailsOpen(true)}>
+                Edit details
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setKpisOpen(true)}>
+                KPIs and targets
+              </Button>
+            </>
+          }
+        />
+      </div>
 
-            <PageHeroTitleBlock
-              title={publisher.publisher_name}
-              punctuate={false}
-              detail={
-                <p>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 shrink-0 rounded-pill bg-pacing-on-track" aria-hidden />
-                    {publisher.publisherid}
-                  </span>
-                  <span aria-hidden className="mx-2 text-border">
-                    •
-                  </span>
-                  <span>{publisher.publishertype?.replace("_", " ")}</span>
-                  <span aria-hidden className="mx-2 text-border">
-                    •
-                  </span>
-                  <span>{publisher.billingagency}</span>
-                  <span aria-hidden className="mx-2 text-border">
-                    •
-                  </span>
-                  <span>Finance {publisher.financecode}</span>
-                </p>
-              }
+      <Tabs value={tab} onValueChange={openTab}>
+        <TabsList aria-label="Publisher sections">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="campaigns">Campaigns ({analytics.campaigns.length})</TabsTrigger>
+          <TabsTrigger value="meetings">Meetings</TabsTrigger>
+          <TabsTrigger value="ingest">Schedules and ingest</TabsTrigger>
+          <TabsTrigger value="details">Details and KPIs</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="mt-6 space-y-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <CounterTile label="Booked this FY" count={formatMoneyCompact(summary.bookedFy)} detail="ex GST, published plans" onClick={() => openTab("campaigns")} srHint="opens the Campaigns tab" />
+            <CounterTile label="Clients" count={summary.clients} detail={analytics.spendByClient[0]?.clientName ? `${analytics.spendByClient[0].clientName} the largest` : "none this FY"} onClick={() => openTab("campaigns")} srHint="opens the Campaigns tab" />
+            <CounterTile label="Live campaigns" count={summary.live} detail="running today" onClick={() => openTab("campaigns")} srHint="opens the Campaigns tab" />
+            <CounterTile
+              label="Next start"
+              count={summary.next ? formatDateShort(summary.next.startDate) : "None"}
+              detail={summary.next ? [summary.next.campaignName, summary.next.clientName].filter(Boolean).join(", ") : "nothing booked ahead"}
+              onClick={() => openTab("campaigns")}
+              srHint="opens the Campaigns tab"
             />
           </div>
-        </div>
+          <PublisherSpendCharts analytics={analytics} publisherName={name} />
+        </TabsContent>
 
-        <div className="absolute right-6 top-1/2 z-20 -translate-y-1/2 md:right-7">
-          <TooltipProvider delayDuration={100}>
-            <div className="flex flex-col gap-2">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={() => setDetailsOpen(true)}
-                    aria-label="Publisher details"
-                    className="interactive flex h-10 w-10 items-center justify-center rounded-pill border border-border bg-card text-muted-foreground shadow-e0 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                  >
-                    <FileText className="h-4 w-4" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="left">Publisher details</TooltipContent>
-              </Tooltip>
+        <TabsContent value="campaigns" className="mt-6">
+          <PublisherCampaignsTable analytics={analytics} publisherId={publisher.id} />
+        </TabsContent>
 
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={() => setKpisOpen(true)}
-                    aria-label="KPIs and targets"
-                    className="interactive flex h-10 w-10 items-center justify-center rounded-pill border border-border bg-card text-muted-foreground shadow-e0 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                  >
-                    <BarChart3 className="h-4 w-4" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="left">KPIs & targets</TooltipContent>
-              </Tooltip>
+        <TabsContent value="meetings" className="mt-6">
+          <PublisherMeetingsSection publisher={publisher} />
+        </TabsContent>
+
+        <TabsContent value="ingest" className="mt-6">
+          <PublisherIngestSection publisher={publisher} />
+        </TabsContent>
+
+        <TabsContent value="details" className="mt-6">
+          <section className="space-y-4 rounded-card border border-border bg-card p-4" aria-label="Details and KPIs">
+            <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[12rem_1fr]">
+              <dt className="text-muted-foreground">Publisher ID</dt>
+              <dd className="font-mono">{publisher.publisherid}</dd>
+              <dt className="text-muted-foreground">Type</dt>
+              <dd>{publisherTypeLabel(publisher.publishertype)}</dd>
+              <dt className="text-muted-foreground">Billed by</dt>
+              <dd>{billedByLabel(publisher.billingagency).replace(/^Billed by /, "")}</dd>
+              <dt className="text-muted-foreground">Finance code</dt>
+              <dd>{publisher.financecode || "None"}</dd>
+              <dt className="text-muted-foreground">Media types</dt>
+              <dd>
+                {mediaTypes.length > 0 ? (
+                  <div className={mediaChannelTagRowClassName}>
+                    {mediaTypes.map((label) => (
+                      <MediaChannelTag key={label} label={label} />
+                    ))}
+                  </div>
+                ) : (
+                  "None ticked"
+                )}
+              </dd>
+            </dl>
+            <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+              <Button type="button" variant="outline" onClick={() => setDetailsOpen(true)}>
+                Edit details
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setKpisOpen(true)}>
+                KPIs and targets
+              </Button>
+              <Link href="/finance/costs/invoices" className="text-sm text-primary underline-offset-4 hover:underline">
+                Publisher invoices in Finance
+              </Link>
             </div>
-          </TooltipProvider>
-        </div>
-      </PageHeroShell>
-
-      <PublisherDetailCharts
-        analytics={analytics}
-        publisherId={publisher.id}
-        publisherName={publisher.publisher_name}
-      />
-
-      <PublisherMeetingsSection publisher={publisher} />
-
-      <PublisherIngestSection publisher={publisher} />
+          </section>
+        </TabsContent>
+      </Tabs>
 
       <PublisherDetailsSlideOver
         open={detailsOpen}

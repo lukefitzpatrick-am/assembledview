@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 
+import { CounterTile } from "@/components/layout/CounterTile"
 import { WebSearchStatusChip } from "@/components/dashboard/WebSearchHubLink"
 import { StatusPill } from "@/components/ui/status-pill"
 import {
@@ -19,7 +20,6 @@ import { formatDateShort } from "@/lib/format/date"
 import { formatMoneyCompact } from "@/lib/format/money"
 import { budgetUsedPct } from "@/lib/money/rates"
 import type { PacingLinesResponse } from "@/lib/pacing/lines/types"
-import { cn } from "@/lib/utils"
 import type { WebReportAdminStatus } from "@/lib/webReport/admin/status"
 
 export type HubOverviewCampaign = HubCampaignRow & {
@@ -64,40 +64,6 @@ function usePace(mbas: ReadonlySet<string>): PaceLoad {
     }
   }, [key])
   return state
-}
-
-function Counter({
-  label,
-  count,
-  detail,
-  pressed,
-  onClick,
-}: {
-  label: string
-  count: number | null
-  detail: string
-  /** Undefined for a counter that opens a tab rather than filtering. */
-  pressed?: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cn(
-        "min-h-11 rounded-card border bg-card p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        pressed ? "border-foreground ring-1 ring-foreground" : "border-border",
-      )}
-    >
-      <span className="block text-2xl font-semibold tabular-nums">{count ?? "—"}</span>
-      <span className="block text-xs font-medium">
-        {label}
-        {pressed === undefined ? <span className="sr-only"> (opens the Invoices tab)</span> : null}
-      </span>
-      <span className="block text-xs tabular-nums text-muted-foreground">{detail}</span>
-    </button>
-  )
 }
 
 function PaceCell({ row, pace }: { row: HubOverviewCampaign; pace: PaceLoad }) {
@@ -185,21 +151,22 @@ export function HubOverview({
   return (
     <div className="space-y-6">
       <div role="group" aria-label="Campaigns, press to filter" className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
-        <Counter label="All campaigns" count={campaigns.length} detail={`${formatMoneyCompact(plannedTotal)} planned`} pressed={counter === "all"} onClick={() => setCounter("all")} />
-        <Counter label="Live now" count={live.length} detail={`${formatMoneyCompact(liveTotal)} budget`} pressed={counter === "live"} onClick={() => pick("live")} />
-        <Counter
+        <CounterTile label="All campaigns" count={campaigns.length} detail={`${formatMoneyCompact(plannedTotal)} planned`} pressed={counter === "all"} onClick={() => setCounter("all")} />
+        <CounterTile label="Live now" count={live.length} detail={`${formatMoneyCompact(liveTotal)} budget`} pressed={counter === "live"} onClick={() => pick("live")} />
+        <CounterTile
           label="Behind"
           count={pace === "loading" || pace === "none" ? null : behind.count}
           detail={pace === "none" ? "Pacing not built yet" : behind.short > 0 ? `${formatMoneyCompact(behind.short)} at stake` : "none at stake"}
           pressed={counter === "behind"}
           onClick={() => pick("behind")}
         />
-        <Counter label="Starting soon" count={starting.length} detail={nextStart ? formatDateShort(nextStart) : "nothing due"} pressed={counter === "starting"} onClick={() => pick("starting")} />
-        <Counter
+        <CounterTile label="Starting soon" count={starting.length} detail={nextStart ? formatDateShort(nextStart) : "nothing due"} pressed={counter === "starting"} onClick={() => pick("starting")} />
+        <CounterTile
           label="Invoices overdue"
           count={overdueCount}
           detail={overdueCount == null ? "not available" : overdueCount > 0 && overdueCents != null ? formatMoneyCompact(overdueCents / 100) : "all paid"}
           onClick={() => onOpenTab("invoices")}
+          srHint="opens the Invoices tab"
         />
       </div>
 

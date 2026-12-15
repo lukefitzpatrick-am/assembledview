@@ -95,7 +95,7 @@ export interface BarProps {
   legendVerticalAlign?: 'top' | 'bottom';
   /** Dashed guides on the numeric axis (e.g. DFII = 100). */
   referenceLines?: ChartReferenceLine[];
-  /** Width of the value axis on vertical bars (px). Default 44; wider for labels like "$180.0K". */
+  /** Width of the value axis on vertical bars (px). Default 44; wider for labels like "$180.0K". On horizontal bars it widens the name axis (never below 84). */
   yAxisWidth?: number;
 }
 
@@ -144,7 +144,7 @@ export function BarChart({
       >
         <CartesianGrid vertical={false} horizontal={!horizontal} />
         {horizontal ? <XAxis type="number" tickFormatter={vf} {...axisProps} /> : cat}
-        {horizontal ? <YAxis dataKey={xKey} type="category" width={84} {...axisProps} /> : num}
+        {horizontal ? <YAxis dataKey={xKey} type="category" width={Math.max(84, yAxisWidth)} {...axisProps} /> : num}
         <ChartTooltip content={<ChartTooltipContent formatter={tooltipFormat} />} />
         {filterLegend ? (
           <Legend
