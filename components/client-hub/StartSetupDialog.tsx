@@ -40,14 +40,17 @@ export function StartSetupDialog({
   triggerLabel = "Start set-up",
   defaultName = "",
   defaultLead = "",
+  defaultOpen = false,
 }: {
   endpoint?: string;
   triggerLabel?: string;
   defaultName?: string;
   defaultLead?: string;
+  /** Opens at once, e.g. straight after an opportunity is saved as Won. */
+  defaultOpen?: boolean;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [name, setName] = useState(defaultName);
   const [code, setCode] = useState("");

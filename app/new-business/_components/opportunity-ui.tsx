@@ -56,7 +56,7 @@ async function send(url: string, method: string, body: unknown): Promise<{ ok: b
  * Create and edit form. NDA is chosen once, at create: it decides the kind of channel.
  * channels: names of New Business channels not yet in AV (create only, Q385).
  */
-export function OpportunityForm({ initial, clients, me, staff, channels = [], onDone }: { initial?: OpportunityView; clients: ClientOption[]; me: string; staff: StaffOption[]; channels?: string[]; onDone: (id: number, note: string | null) => void }) {
+export function OpportunityForm({ initial, clients, me, staff, channels = [], onDone }: { initial?: OpportunityView; clients: ClientOption[]; me: string; staff: StaffOption[]; channels?: string[]; onDone: (id: number, note: string | null, saved?: { stage: Stage; clientId: number | null }) => void }) {
   const [f, setF] = useState({
     name: initial?.name ?? "",
     clientId: initial?.clientId ? String(initial.clientId) : NONE,
@@ -97,7 +97,7 @@ export function OpportunityForm({ initial, clients, me, staff, channels = [], on
     if (!r.ok) return setError(String(r.data.error ?? "Could not save."))
     const teams = r.data.teams as { error?: string } | undefined
     const notes = [teams?.error ? `Saved, but the Teams channel was not made: ${teams.error}` : null, r.data.codexError ? `Saved, but the Codex project was not made: ${String(r.data.codexError)}` : null].filter(Boolean)
-    onDone(Number(r.data.id ?? initial?.id), notes.length ? notes.join(" ") : null)
+    onDone(Number(r.data.id ?? initial?.id), notes.length ? notes.join(" ") : null, { stage: body.stage, clientId: body.clientId })
   }
 
   return (
@@ -184,8 +184,13 @@ export function OpportunityForm({ initial, clients, me, staff, channels = [], on
         </label>
       )}
       {error ? <p role="alert" className="text-sm text-destructive sm:col-span-2">{error}</p> : null}
+      {initial && initial.stage !== "won" && f.stage === "won" && f.clientId === NONE ? (
+        <p role="status" className="rounded-md border p-3 text-sm sm:col-span-2">Saving marks it Won and opens the client set-up straight after.</p>
+      ) : null}
       <div className="sm:col-span-2">
-        <Button type="submit" disabled={busy}>{busy ? "Saving…" : initial ? "Save changes" : "Create opportunity"}</Button>
+        <Button type="submit" disabled={busy}>
+          {busy ? "Saving…" : initial ? (initial.stage !== "won" && f.stage === "won" && f.clientId === NONE ? "Save and create client" : "Save changes") : "Create opportunity"}
+        </Button>
       </div>
     </form>
   )
@@ -232,6 +237,8 @@ function StageSelect({ o }: { o: OpportunityView }) {
           if (stage === "lost") return router.push(`/new-business/opportunities/${o.id}?lost=1`)
           const r = await send(`/api/new-business/opportunities/${o.id}`, "PATCH", { stage })
           if (!r.ok) setError(String(r.data.error ?? "Could not move it."))
+          // Won with no existing client: go straight to the client set-up step.
+          else if (stage === "won" && o.stage !== "won" && !o.clientId) return router.push(`/new-business/opportunities/${o.id}?setup=1`)
           router.refresh()
         }}
       >
@@ -499,5 +506,18 @@ export function RetryButton({ id, what, label }: { id: number; what: "teams" | "
 
 export function EditOpportunity({ o, clients, me, staff }: { o: OpportunityView; clients: ClientOption[]; me: string; staff: StaffOption[] }) {
   const router = useRouter()
-  return <OpportunityForm initial={o} clients={clients} me={me} staff={staff} onDone={() => router.replace(`/new-business/opportunities/${o.id}`, { scroll: false })} />
+  return (
+    <OpportunityForm
+      initial={o}
+      clients={clients}
+      me={me}
+      staff={staff}
+      onDone={(_id, _note, saved) =>
+        // Just won, no existing client: back to the top with the client set-up open.
+        saved?.stage === "won" && o.stage !== "won" && saved.clientId === null
+          ? router.replace(`/new-business/opportunities/${o.id}?setup=1`)
+          : router.replace(`/new-business/opportunities/${o.id}`, { scroll: false })
+      }
+    />
+  )
 }

@@ -29,7 +29,7 @@ const TEAMS_TEXT: Record<string, string> = {
   linked: "Linked to a channel that was already there.",
 }
 
-export default async function OpportunityPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ note?: string; lost?: string }> }) {
+export default async function OpportunityPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ note?: string; lost?: string; setup?: string }> }) {
   const { id: raw } = await params
   const gate = await newBusinessPageGate(`/new-business/opportunities/${raw}`)
   if ("page" in gate) return gate.page
@@ -67,7 +67,30 @@ export default async function OpportunityPage({ params, searchParams }: { params
         ))}
       </ol>
 
-      {/* Q388: Teams first, its links are what people open most. */}
+      {/* CC2 won handover, first on the page once Won: a won prospect becomes a client being set up, linked both ways. */}
+      {won ? (
+        <Card className="mb-6 border-primary">
+          <CardHeader><CardTitle>{setup || o.clientId ? "Client" : "Next: set up the client"}</CardTitle></CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            {setup ? (
+              <p>
+                {setup.status === "setting_up" ? "Being set up as " : "Set up as "}
+                {setup.slug ? <Link className="underline" href={`/client/${encodeURIComponent(setup.slug)}?tab=onboarding`}>{setup.name}</Link> : setup.name}
+                {setup.status === "setting_up" ? ". Its Onboarding tab has the checklist." : "."}
+              </p>
+            ) : o.clientId ? (
+              <p>Won for {o.clientName ?? "an existing client"}. Start its campaign from the client page.</p>
+            ) : (
+              <>
+                <p>Won. Start the client set-up: AV saves the client with status Setting up and opens its onboarding checklist.</p>
+                <StartSetupDialog endpoint={`/api/new-business/opportunities/${o.id}/client`} triggerLabel="Start client set-up" defaultName={o.name} defaultLead={o.ownerEmail} defaultOpen={sp.setup === "1"} />
+              </>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* Q388: Teams first (after the Won client step), its links are what people open most. */}
       <Card className="mb-6">
         <CardHeader><CardTitle>Teams</CardTitle></CardHeader>
         <CardContent className="space-y-2 text-sm">
@@ -85,29 +108,6 @@ export default async function OpportunityPage({ params, searchParams }: { params
           {files ? <FolderContents files={files} /> : o.teamsStatus === "linked" && !o.nda ? <p className="text-muted-foreground">No folder with this channel&apos;s name was found in the New Business files.</p> : null}
         </CardContent>
       </Card>
-
-      {/* CC2 won handover: a won prospect becomes a client being set up, linked both ways. */}
-      {won ? (
-        <Card className="mb-6">
-          <CardHeader><CardTitle>Client</CardTitle></CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            {setup ? (
-              <p>
-                {setup.status === "setting_up" ? "Being set up as " : "Set up as "}
-                {setup.slug ? <Link className="underline" href={`/client/${encodeURIComponent(setup.slug)}?tab=onboarding`}>{setup.name}</Link> : setup.name}
-                {setup.status === "setting_up" ? ". Its Onboarding tab has the checklist." : "."}
-              </p>
-            ) : o.clientId ? (
-              <p>Won for {o.clientName ?? "an existing client"}. Start its campaign from the client page.</p>
-            ) : (
-              <>
-                <p>Won. Start the client set-up: AV saves the client with status Setting up and opens its onboarding checklist.</p>
-                <StartSetupDialog endpoint={`/api/new-business/opportunities/${o.id}/client`} triggerLabel="Start client set-up" defaultName={o.name} defaultLead={o.ownerEmail} />
-              </>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
