@@ -10,11 +10,11 @@ import {
   useReactTable,
   type ColumnDef,
 } from "@tanstack/react-table"
-import { ArrowDown, ArrowUp, FolderKanban, Inbox, ListTodo, PlusCircle, Trash2, Users, LayoutTemplate, CalendarRange, ClipboardList } from "lucide-react"
+import { ArrowDown, ArrowUp, Columns3, PlusCircle, Trash2 } from "lucide-react"
 import dynamic from "next/dynamic"
 import { isValid, parseISO } from "date-fns"
 import { formatDueYmd, isOverdueYmd, toSydneyCivilYmd } from "@/lib/codex/dueDate"
-import { MediaPlanEditorHero } from "@/components/mediaplans/MediaPlanEditorHero"
+import { PageHeader } from "@/components/layout/PageHeader"
 import { useUser } from "@/components/AuthWrapper"
 import { TaskAskHelpButton } from "@/components/tasks/TaskAskHelpDialog"
 import { TaskBoard, visibleBoardStatuses } from "@/components/tasks/TaskBoard"
@@ -35,8 +35,19 @@ import { Auth0RosterSyncButton } from "@/components/tasks/Auth0RosterSyncButton"
 import { CodexSearchDialog } from "@/components/tasks/CodexSearchDialog"
 import { NotificationBell } from "@/components/tasks/NotificationBell"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { taskColumnVisibility } from "@/lib/codex/phoneLayout"
-import { MyWorkTabs } from "@/components/tasks/MyWorkTabs"
+import { OPTIONAL_TASK_COLUMNS, taskColumnVisibility } from "@/lib/codex/phoneLayout"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { MyWorkTabs, type WhoChoice } from "@/components/tasks/MyWorkTabs"
+import { FocusTiles } from "@/components/tasks/FocusTiles"
+import { activeTile, focusDefaults, hasTaskFilterParams, isOpenStatusSet, OPEN_STATUSES, tileFilters, type FocusTile } from "@/lib/codex/focusTiles"
+import { DUE_GROUP_LABELS, dueGroupFor, withDueHeadings } from "@/lib/codex/dueGroups"
+import { foldsStaleMeetings } from "@/lib/codex/queryHelpers"
 
 /** For you (roadmap phase 1, codex_inbox_v2): loaded only when shown. */
 const InboxV2Panel = dynamic(() => import("@/components/tasks/InboxV2Panel"), {
@@ -58,9 +69,6 @@ const TAB_LOADING = () => <p className="text-sm text-muted-foreground">Loading�
 const ProjectsPanel = dynamic(() => import("@/components/tasks/ProjectsPanel").then((m) => m.ProjectsPanel), { ssr: false, loading: TAB_LOADING })
 const WorkloadPanel = dynamic(() => import("@/components/tasks/WorkloadPanel").then((m) => m.WorkloadPanel), { ssr: false, loading: TAB_LOADING })
 const TimesheetDraftsPanel = dynamic(() => import("@/components/tasks/TimesheetDraftsPanel").then((m) => m.TimesheetDraftsPanel), { ssr: false, loading: TAB_LOADING })
-/** Phase 5 first-run tour (codex_onboarding): loaded only on the client, where it reads browser storage. */
-const CodexTour = dynamic(() => import("@/components/tasks/CodexTour").then((m) => m.CodexTour), { ssr: false })
-
 /** Triage tab (roadmap phase 1, codex_triage): loaded only when shown. */
 const TriagePanel = dynamic(() => import("@/components/tasks/TriagePanel"), {
   ssr: false,
@@ -163,7 +171,7 @@ import {
 } from "@/lib/codex/types"
 import { parentLinkLabel } from "@/lib/codex/taskDetail"
 import type { TeamWeekTimeSummary } from "@/lib/myhours/timeSummary"
-import { BUSINESS_TZ } from "@/lib/dates/melbourne"
+import { BUSINESS_TZ, getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { MyListPanel } from "@/components/ava/MyListPanel"
 
 function teamTasksHref(email: string, kind: "open" | "overdue"): string {
@@ -189,6 +197,8 @@ type ClientOption = {
 }
 
 const PER_PAGE = 100
+/** Optional list columns a person turned on (Q620). */
+const TASK_COLUMNS_KEY = "codex-task-columns-v1"
 const BOARD_PER_PAGE = 50
 
 type BoardColumns = Record<TaskStatus, CodexTask[]>
@@ -517,7 +527,11 @@ export function TasksPageClient({
   }, [searchParams, initialSearchParams])
   const { toast } = useToast()
   const { user, isLoading: sessionLoading } = useUser()
-  const urlFilters = parseTasksFilterParams(seededSearchParams)
+  /** Q618: with no filter on the URL the page opens on my open tasks, assigned to me. */
+  const parsedUrlFilters = parseTasksFilterParams(seededSearchParams)
+  const urlFilters = hasTaskFilterParams(seededSearchParams)
+    ? parsedUrlFilters
+    : { ...parsedUrlFilters, statuses: [...OPEN_STATUSES], myWork: "assigned" as const }
   /** Projects tab (B39): only with codex_projects on; `?tab=projects` opens it. */
   const projectsOn = true
   /** Triage tab (roadmap phase 1, P1-5): only with codex_triage on; `?tab=triage` opens it. */
@@ -534,14 +548,24 @@ export function TasksPageClient({
   const isMobile = useIsMobile()
   /** The email a new task is being made from (title from its subject; linked once the task is saved). */
   const [emailTask, setEmailTask] = useState<{ id: string; subject: string } | null>(null)
-  const [mainTab, setMainTab] = useState<
-    "tasks" | "team" | "templates" | "inbox" | "projects" | "workload" | "triage"
-  >(() => {
+  /**
+   * Four tabs (Q617): My work, Inbox (with Triage), Projects (with Workload),
+   * Team (with Templates). Older `?tab=` values open the tab that holds them.
+   */
+  const [mainTab, setMainTab] = useState<"tasks" | "inbox" | "projects" | "team">(() => {
     const tab = seededSearchParams.get("tab")
-    if (tab === "inbox") return "inbox"
-    if (triageOn && tab === "triage") return "triage"
-    return projectsOn && (tab === "projects" || tab === "workload") ? tab : "tasks"
+    if (tab === "inbox" || tab === "triage") return "inbox"
+    if (tab === "projects" || tab === "workload") return "projects"
+    if (tab === "team" || tab === "templates") return "team"
+    return "tasks"
   })
+  /** Scroll to Triage once it mounts: from the fold row, or an old `?tab=triage` link. */
+  const triageScrollPending = useRef(seededSearchParams.get("tab") === "triage")
+  const triageRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el || !triageScrollPending.current) return
+    triageScrollPending.current = false
+    requestAnimationFrame(() => el.scrollIntoView({ block: "start" }))
+  }, [])
   /** Capture (roadmap phase 1, P1-4): `c` on the Tasks tab puts the cursor in quick add. */
   useEffect(() => {
     if (!workLinksOn && !triageOn && !inboxV2On && !workViewsOn) return
@@ -627,6 +651,10 @@ export function TasksPageClient({
   }, [seededSearchParams])
 
   const [tasks, setTasks] = useState<CodexTask[]>([])
+  /** Open meeting actions with no activity for 30 days, folded out of the list (Q621). */
+  const [staleMeetingCount, setStaleMeetingCount] = useState(0)
+  /** Bumped on each list read so the tiles stay in step with changes. */
+  const [tilesReload, setTilesReload] = useState(0)
   const [itemsTotal, setItemsTotal] = useState(0)
   const [nextPage, setNextPage] = useState<number | null>(null)
   const [page, setPage] = useState(1)
@@ -1228,6 +1256,7 @@ export function TasksPageClient({
     if (sessionLoadingRef.current) return
     if (tasksLayoutRef.current === "board") {
       setBoardReload((n) => n + 1)
+      setTilesReload((n) => n + 1)
       return
     }
     tasksFetchAbort.current?.abort()
@@ -1257,7 +1286,9 @@ export function TasksPageClient({
         dueTo,
         sources,
         myWork,
+        staleMeeting: foldsStaleMeetings({ q: taskQuery, sources }) ? "hide" : null,
       })
+      setTilesReload((n) => n + 1)
 
       const response = await fetch(`/api/codex/tasks?${params.toString()}`, {
         signal: controller.signal,
@@ -1339,6 +1370,7 @@ export function TasksPageClient({
       dueTo,
       sources,
       myWork,
+      staleMeeting: foldsStaleMeetings({ q: taskQuery, sources }) ? "hide" : null,
     })
     params.delete("page")
     params.delete("per_page")
@@ -1363,6 +1395,27 @@ export function TasksPageClient({
     sources,
     myWork,
   ])
+
+  // Q621: how many old meeting actions the same filters fold away (list and board).
+  useEffect(() => {
+    if (sessionLoading) return
+    const params = new URLSearchParams(boardFilterKey)
+    if (params.get("stale_meeting") !== "hide") {
+      setStaleMeetingCount(0)
+      return
+    }
+    params.set("stale_meeting", "only")
+    params.set("page", "1")
+    params.set("per_page", "1")
+    const controller = new AbortController()
+    void fetch(`/api/codex/tasks?${params.toString()}`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body: { itemsTotal?: unknown } | null) => {
+        if (!controller.signal.aborted) setStaleMeetingCount(typeof body?.itemsTotal === "number" ? body.itemsTotal : 0)
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [boardFilterKey, sessionLoading, tilesReload])
 
   const boardStatuses = useMemo(
     () => visibleBoardStatuses(myWeek ? MY_WEEK_STATUSES : statusFilter),
@@ -1784,15 +1837,17 @@ export function TasksPageClient({
     commitFilters(exitMyWeekState(filterState()))
   }
 
+  /** Reset goes back to the page's opening filters: my open tasks (Q618). */
   const clearTaskFilters = useCallback(() => {
-    setClientId("")
-    setMbaFilter("")
-    setStatusFilter([])
-    setCategoryFilter("")
-    setAssigneeEmail("")
-    setSearch("")
-    setMine(true)
-    setMyWeek(false)
+    const d = focusDefaults()
+    setClientId(d.clientId)
+    setMbaFilter(d.mbaNumber)
+    setStatusFilter(d.statuses)
+    setCategoryFilter(d.category)
+    setAssigneeEmail(d.assigneeEmail)
+    setSearch(d.search)
+    setMine(d.mine)
+    setMyWeek(d.myWeek)
     setPriorities([])
     setOverdue(false)
     setUnassigned(false)
@@ -1801,9 +1856,32 @@ export function TasksPageClient({
     setDueFrom("")
     setDueTo("")
     setSources([])
-    setMyWork(null)
+    setMyWork(d.myWork ?? null)
     setPage(1)
   }, [])
+
+  /** Melbourne day for the due groups and the tiles. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- tilesReload re-reads the day after midnight
+  const todayYmd = useMemo(() => getMelbourneTodayISO(), [tilesReload])
+
+  const pickTile = (tile: FocusTile) => {
+    commitFilters(tileFilters(tile, todayYmd))
+    setPage(1)
+  }
+
+  /** Whose tasks: one of the four, or none for an older filter (My tasks or one person). */
+  const whoChoice: WhoChoice | null =
+    myWork ?? (!mine && !myWeek && !assigneeEmail && !unassigned ? "everyone" : null)
+
+  const pickWho = (choice: WhoChoice) => {
+    const base = { ...filterState(), myWeek: false, assigneeEmail: "", unassigned: false }
+    commitFilters(
+      choice === "everyone"
+        ? { ...base, myWork: null, mine: false }
+        : { ...base, myWork: choice, mine: true }
+    )
+    setPage(1)
+  }
 
   /** Show a saved view: its filters, sort and layout replace the toolbar's. */
   const applySavedView = (view: CodexSavedView) => {
@@ -1955,7 +2033,7 @@ export function TasksPageClient({
   const tasksFiltersActive = Boolean(
     clientId ||
       mbaFilter ||
-      statusFilter.length > 0 ||
+      (statusFilter.length > 0 && !isOpenStatusSet(statusFilter)) ||
       categoryFilter ||
       assigneeEmail.trim() ||
       search.trim() ||
@@ -2501,9 +2579,14 @@ export function TasksPageClient({
       },
       {
         accessorKey: "title",
-        header: "Title",
+        header: "Task",
         cell: ({ row }) => (
           <div className="flex flex-wrap items-center gap-2">
+            {row.original.priority === "high" || row.original.priority === "asap" ? (
+              <Badge variant={row.original.priority === "asap" ? "critical" : "attention"} size="sm">
+                {taskPriorityLabel(row.original.priority)}
+              </Badge>
+            ) : null}
             <span className="font-medium text-foreground">
               {row.original.title}
             </span>
@@ -2533,10 +2616,19 @@ export function TasksPageClient({
       },
       {
         id: "client",
-        header: "Client",
-        cell: ({ row }) =>
-          clientNameById.get(Number(row.original.client_id)) ??
-          String(row.original.client_id ?? "—"),
+        header: "Client and campaign",
+        cell: ({ row }) => (
+          <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
+            <span>
+              {row.original.client_id == null
+                ? "—"
+                : clientNameById.get(Number(row.original.client_id)) ?? String(row.original.client_id)}
+            </span>
+            {row.original.mba_number ? (
+              <span className="num text-xs text-muted-foreground">{row.original.mba_number}</span>
+            ) : null}
+          </span>
+        ),
       },
       {
         id: "category",
@@ -2655,13 +2747,6 @@ export function TasksPageClient({
         header: "Estimate",
         cell: ({ row }) => (
           <TaskEstimateChip minutes={row.original.estimated_minutes} />
-        ),
-      },
-      {
-        accessorKey: "mba_number",
-        header: "MBA",
-        cell: ({ row }) => (
-          <span className="num">{row.original.mba_number || "—"}</span>
         ),
       },
       {
@@ -2856,9 +2941,30 @@ export function TasksPageClient({
 
   // Phone layout (phase 5, P5-D4): fewer columns under 768 px with codex_phone_layout on.
   const phoneLayout = isMobile
+  /** Optional columns this person turned on (Q620), kept on this browser. */
+  const [extraColumns, setExtraColumns] = useState<string[]>([])
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(TASK_COLUMNS_KEY) ?? "[]")
+      if (Array.isArray(raw)) setExtraColumns(raw.filter((v): v is string => typeof v === "string"))
+    } catch {
+      // Blocked storage or bad JSON: the five main columns.
+    }
+  }, [])
+  const toggleExtraColumn = (id: string, on: boolean) => {
+    setExtraColumns((current) => {
+      const next = on ? [...new Set([...current, id])] : current.filter((c) => c !== id)
+      try {
+        window.localStorage.setItem(TASK_COLUMNS_KEY, JSON.stringify(next))
+      } catch {
+        // Not kept; the pick still applies on this page.
+      }
+      return next
+    })
+  }
   const columnVisibility = useMemo(
-    () => taskColumnVisibility(phoneLayout, columns.map((c) => c.id ?? String((c as { accessorKey?: unknown }).accessorKey ?? ""))),
-    [phoneLayout, columns],
+    () => taskColumnVisibility(phoneLayout, columns.map((c) => c.id ?? String((c as { accessorKey?: unknown }).accessorKey ?? "")), extraColumns),
+    [phoneLayout, columns, extraColumns],
   )
   const table = useReactTable({
     data: tasks,
@@ -2933,18 +3039,11 @@ export function TasksPageClient({
   if (accessDenied) {
     return (
       <div className="w-full max-w-none space-y-6 px-4 pb-12 pt-0 md:px-6">
-        <MediaPlanEditorHero
-          className="mb-2 pt-6 md:pt-8"
-          title={
-            <span className="inline-flex flex-wrap items-center gap-2">
-              Codex
-              <Badge variant="secondary" size="sm">
-                shadow
-              </Badge>
-            </span>
-          }
-          Icon={ListTodo}
-          detail={<p>Internal task ops for the Assembled Media team.</p>}
+        <PageHeader
+          className="pt-6 md:pt-8"
+          title="Codex"
+          punctuate={false}
+          lede="Your tasks, meeting actions and notes across clients and campaigns."
         />
         <EmptyState
           title="Access denied"
@@ -2956,20 +3055,11 @@ export function TasksPageClient({
 
   return (
     <div className="w-full max-w-none space-y-6 px-4 pb-12 pt-0 md:px-6">
-      <MediaPlanEditorHero
-        className="mb-2 pt-6 md:pt-8"
-        title={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            Codex
-            <Badge variant="secondary" size="sm">
-              shadow
-            </Badge>
-          </span>
-        }
-        Icon={ListTodo}
-        detail={
-          <p>Internal task ops for follow-ups across clients and campaigns.</p>
-        }
+      <PageHeader
+        className="pt-6 md:pt-8"
+        title="Codex"
+        punctuate={false}
+        lede="Your tasks, meeting actions and notes across clients and campaigns."
         actions={
           <span id="codex-header-actions" className="inline-flex flex-wrap items-center gap-2">
             {/* Codex bell (B41): only with codex_notifications and codex_projects on. */}
@@ -2987,22 +3077,10 @@ export function TasksPageClient({
                 onOpenInbox={() => setMainTab("inbox")}
               />
             ) : null}
-            {mainTab === "tasks" ? (
-              <Button type="button" onClick={openCreate}>
-                <PlusCircle className="mr-2 h-4 w-4" />
-                New task
-              </Button>
-            ) : mainTab === "templates" ? (
-              <Button type="button" onClick={openCreateTemplate}>
-                <PlusCircle className="mr-2 h-4 w-4" />
-                New template
-              </Button>
-            ) : mainTab === "team" ? (
-              <Button type="button" onClick={openCreateMember}>
-                <PlusCircle className="mr-2 h-4 w-4" />
-                Add member
-              </Button>
-            ) : null}
+            <Button type="button" onClick={openCreate}>
+              <PlusCircle className="mr-2 h-4 w-4" />
+              New task
+            </Button>
           </span>
         }
       />
@@ -3010,28 +3088,13 @@ export function TasksPageClient({
       <Tabs
         value={mainTab}
         onValueChange={(v) => {
-          if (
-            v === "tasks" ||
-            v === "team" ||
-            v === "templates" ||
-            v === "inbox" ||
-            ((v === "projects" || v === "workload") && projectsOn) ||
-            (v === "triage" && triageOn)
-          ) {
-            setMainTab(v)
-          }
+          if (v === "tasks" || v === "inbox" || v === "projects" || v === "team") setMainTab(v)
         }}
       >
         <TabsList id="codex-tabs" className={cn("h-auto bg-transparent p-0", phoneLayout && "max-w-full justify-start overflow-x-auto px-1 py-1")}>
-          <TabsTrigger value="tasks">
-            <span className="inline-flex items-center gap-1.5">
-              <ListTodo className="h-3.5 w-3.5" aria-hidden />
-              Tasks
-            </span>
-          </TabsTrigger>
+          <TabsTrigger value="tasks">My work</TabsTrigger>
           <TabsTrigger value="inbox">
             <span className="inline-flex items-center gap-1.5">
-              <Inbox className="h-3.5 w-3.5" aria-hidden />
               Inbox
               {inboxPendingCount > 0 ? (
                 <Badge variant="secondary" size="sm" className="num">
@@ -3040,47 +3103,20 @@ export function TasksPageClient({
               ) : null}
             </span>
           </TabsTrigger>
-          {triageOn ? (
-            <TabsTrigger value="triage">
-              <span className="inline-flex items-center gap-1.5">
-                <ClipboardList className="h-3.5 w-3.5" aria-hidden />
-                Triage
-              </span>
-            </TabsTrigger>
-          ) : null}
-          {projectsOn ? (
-            <TabsTrigger value="projects">
-              <span className="inline-flex items-center gap-1.5">
-                <FolderKanban className="h-3.5 w-3.5" aria-hidden />
-                Projects
-              </span>
-            </TabsTrigger>
-          ) : null}
-          {projectsOn ? (
-            <TabsTrigger value="workload">
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarRange className="h-3.5 w-3.5" aria-hidden />
-                Workload
-              </span>
-            </TabsTrigger>
-          ) : null}
-          <TabsTrigger value="templates">
-            <span className="inline-flex items-center gap-1.5">
-              <LayoutTemplate className="h-3.5 w-3.5" aria-hidden />
-              Templates
-            </span>
-          </TabsTrigger>
-          <TabsTrigger value="team">
-            <span className="inline-flex items-center gap-1.5">
-              <Users className="h-3.5 w-3.5" aria-hidden />
-              Team
-            </span>
-          </TabsTrigger>
+          <TabsTrigger value="projects">Projects</TabsTrigger>
+          <TabsTrigger value="team">Team</TabsTrigger>
         </TabsList>
 
         <TabsContent value="tasks" className="mt-6 space-y-6">
           <div className="mx-auto max-w-6xl space-y-6">
-          <CodexTour />
+          <FocusTiles
+            todayYmd={todayYmd}
+            reloadKey={tilesReload}
+            active={activeTile(filterState(), todayYmd)}
+            inboxCount={inboxPendingCount}
+            onPick={pickTile}
+            onOpenInbox={() => setMainTab("inbox")}
+          />
           {workScope && workViewsOn ? (
             <WorkViewCard kind={workScope.kind} refValue={workScope.ref} label={workScope.label} linksOn={workLinksOn} />
           ) : null}
@@ -3127,8 +3163,9 @@ export function TasksPageClient({
           />
           </div>
 
-          {savedViewsOn && savedViewsAvailable ? (
-            <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <MyWorkTabs value={whoChoice} onChange={pickWho} />
+            {savedViewsOn && savedViewsAvailable ? (
               <SavedViewsMenu
                 views={savedViews}
                 activeViewId={activeView ? activeView.id : null}
@@ -3139,19 +3176,8 @@ export function TasksPageClient({
                 onSetShared={(view, shared) => patchSavedView(view, { shared })}
                 onDelete={deleteView}
               />
-            </div>
-          ) : null}
-
-          {myWorkOn ? (
-            <MyWorkTabs
-              value={myWork}
-              onChange={(tab) => {
-                // A tab replaces My tasks, My week, the assignee and Unassigned.
-                commitFilters({ ...filterState(), myWork: tab, myWeek: false, mine: true, assigneeEmail: "", unassigned: false })
-                setPage(1)
-              }}
-            />
-          ) : null}
+            ) : null}
+          </div>
 
           <div id="codex-filters">
           <TasksFilterBar
@@ -3258,15 +3284,6 @@ export function TasksPageClient({
             onSources={(v) =>
               commitFilters(applyTasksFilterChange(filterState(), { sources: v }))
             }
-            onMineToggle={(allTasks) =>
-              commitFilters(
-                applyTasksFilterChange(filterState(), {
-                  mine: !allTasks,
-                  unassigned: false,
-                  ...(allTasks ? { assigneeEmail: "" } : {}),
-                })
-              )
-            }
             onMyWeek={applyMyWeek}
             onLayout={(v) => {
               writeStoredTasksLayout(v)
@@ -3343,9 +3360,35 @@ export function TasksPageClient({
                   teamMembers={teamMembers}
                   meEmail={meEmail}
                   onHelpAsked={() => setBoardReload((n) => n + 1)}
+                  byClient
                 />
               ) : (
-              <div className="mx-auto max-w-6xl overflow-hidden rounded-card border border-border bg-card shadow-e1">
+              <div className="mx-auto max-w-6xl space-y-2">
+              {phoneLayout ? null : (
+                <div className="flex justify-end">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button type="button" variant="ghost" size="sm">
+                        <Columns3 className="mr-1.5 h-4 w-4" aria-hidden />
+                        Columns
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>Show more columns</DropdownMenuLabel>
+                      {OPTIONAL_TASK_COLUMNS.map((col) => (
+                        <DropdownMenuCheckboxItem
+                          key={col.id}
+                          checked={extraColumns.includes(col.id)}
+                          onCheckedChange={(on) => toggleExtraColumn(col.id, on === true)}
+                        >
+                          {col.label}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              )}
+              <div className="overflow-hidden rounded-card border border-border bg-card shadow-e1">
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader className="bg-muted/20">
@@ -3368,25 +3411,47 @@ export function TasksPageClient({
                       ))}
                     </TableHeader>
                     <TableBody className="[&_tr:nth-child(even)]:bg-muted/5">
-                      {table.getRowModel().rows.map((row) => (
-                        <TableRow
-                          key={row.id}
-                          className="interactive-row cursor-pointer border-b border-border/20"
-                          onClick={() => openTaskDetail(row.original)}
-                        >
-                          {row.getVisibleCells().map((cell) => (
-                            <TableCell key={cell.id}>
-                              {flexRender(
-                                cell.column.columnDef.cell,
-                                cell.getContext()
+                      {(sort === "due_asc"
+                        ? withDueHeadings(table.getRowModel().rows, (row) =>
+                            dueGroupFor(row.original.due_date, row.original.status, todayYmd)
+                          )
+                        : table.getRowModel().rows.map((row) => ({ row }))
+                      ).map((item, i) =>
+                        "heading" in item ? (
+                          <TableRow key={`group-${item.heading}-${i}`} className="bg-muted/30 hover:bg-muted/30">
+                            <TableHead
+                              scope="colgroup"
+                              colSpan={table.getVisibleLeafColumns().length}
+                              className={cn(
+                                "h-8 text-xs font-bold text-foreground",
+                                item.heading === "overdue" && "text-destructive"
                               )}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))}
+                            >
+                              {DUE_GROUP_LABELS[item.heading]}
+                              <span className="num ml-2 font-normal text-muted-foreground">{item.count}</span>
+                            </TableHead>
+                          </TableRow>
+                        ) : (
+                          <TableRow
+                            key={item.row.id}
+                            className="interactive-row cursor-pointer border-b border-border/20"
+                            onClick={() => openTaskDetail(item.row.original)}
+                          >
+                            {item.row.getVisibleCells().map((cell) => (
+                              <TableCell key={cell.id}>
+                                {flexRender(
+                                  cell.column.columnDef.cell,
+                                  cell.getContext()
+                                )}
+                              </TableCell>
+                            ))}
+                          </TableRow>
+                        )
+                      )}
                     </TableBody>
                   </Table>
                 </div>
+
 
                 {itemsTotal > PER_PAGE ? (
                   <div className="flex items-center justify-between border-t border-border/40 px-4 py-3">
@@ -3421,9 +3486,30 @@ export function TasksPageClient({
                   </div>
                 ) : null}
               </div>
+              </div>
               )
             }
           </ViewStateBoundary>
+          {staleMeetingCount > 0 && (tasksLayout === "board" || !nextPage) ? (
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 rounded-card border bg-muted/20 px-4 py-3 text-sm">
+              <span>
+                <span className="font-semibold">Older meeting actions</span>
+                <span className="num ml-2 text-muted-foreground">{staleMeetingCount.toLocaleString("en-AU")}</span>
+                <span className="ml-2 text-muted-foreground">No activity for 30 days, folded out of this list. Nothing is closed.</span>
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  triageScrollPending.current = true
+                  setMainTab("inbox")
+                }}
+              >
+                Review them in Triage
+              </Button>
+            </div>
+          ) : null}
         </TabsContent>
 
         <TabsContent value="inbox" className="mt-6 space-y-6">
@@ -3652,38 +3738,33 @@ export function TasksPageClient({
               </div>
             )}
           </ViewStateBoundary>
+          <div id="codex-triage" ref={triageRef} className="mx-auto max-w-6xl">
+            <TriagePanel
+              active={mainTab === "inbox"}
+              people={teamMembers.filter((m) => m.active).map((m) => ({ email: m.email, name: m.name }))}
+              onChanged={() => void fetchTasks()}
+            />
+          </div>
         </TabsContent>
 
-        {projectsOn ? (
-          <TabsContent value="projects" className="mt-6 space-y-6">
-            <ProjectsPanel
-              active={mainTab === "projects"}
-              teamMembers={teamMembers}
-              meEmail={meEmail}
-              clients={clients.map((c) => ({ id: c.id, name: getClientDisplayName(c) || `Client ${c.id}` }))}
-            />
-          </TabsContent>
-        ) : null}
-
-        {triageOn ? (
-          <TabsContent value="triage" className="mt-6 space-y-6">
-            <div className="mx-auto max-w-6xl">
-              <TriagePanel
-                active={mainTab === "triage"}
-                people={teamMembers.filter((m) => m.active).map((m) => ({ email: m.email, name: m.name }))}
-                onChanged={() => void fetchTasks()}
-              />
-            </div>
-          </TabsContent>
-        ) : null}
-
-        {projectsOn ? (
-          <TabsContent value="workload" className="mt-6 space-y-6">
-            <WorkloadPanel active={mainTab === "workload"} />
-          </TabsContent>
-        ) : null}
+        <TabsContent value="projects" className="mt-6 space-y-6">
+          <ProjectsPanel
+            active={mainTab === "projects"}
+            teamMembers={teamMembers}
+            meEmail={meEmail}
+            clients={clients.map((c) => ({ id: c.id, name: getClientDisplayName(c) || `Client ${c.id}` }))}
+          />
+          <WorkloadPanel active={mainTab === "projects"} />
+        </TabsContent>
 
         <TabsContent value="team" className="mt-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Team and capacity</h2>
+            <Button type="button" variant="outline" onClick={openCreateMember}>
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Add member
+            </Button>
+          </div>
           <Auth0RosterSyncButton onComplete={() => void fetchTeam()} />
           {neverLoggedIn.length > 0 ? (
             <div
@@ -3818,9 +3899,14 @@ export function TasksPageClient({
             weekStart={teamWeek?.week_start}
             onConfirmed={fetchTeamWeek}
           />
-        </TabsContent>
-
-        <TabsContent value="templates" className="mt-6 space-y-6">
+          <section aria-labelledby="codex-templates-heading" className="space-y-3 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="codex-templates-heading" className="text-base font-semibold">Set-up: templates</h2>
+              <Button type="button" variant="outline" onClick={openCreateTemplate}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                New template
+              </Button>
+            </div>
           <ViewStateBoundary
             state={templatesViewState}
             errorTitle="Couldn't load templates"
@@ -3885,7 +3971,9 @@ export function TasksPageClient({
               </div>
             )}
           </ViewStateBoundary>
+          </section>
         </TabsContent>
+
       </Tabs>
 
       <TaskFormDialog

@@ -215,11 +215,11 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
         anchor: "codex-quick-add",
       },
       {
-        text: "Filters: start with your own tasks, then narrow by client, MBA, status or due date. Filtered to one client or MBA, you also see its notes, decisions and thread.",
+        text: "My work opens on your open tasks, grouped by when they are due. The tiles on top are filters: press one to see those tasks. Choose whose tasks, then narrow by client, status or priority; More filters holds the rest. Filtered to one client or MBA, you also see its notes, decisions and thread. Board shows the same tasks as one lane per client.",
         anchor: "codex-filters",
       },
       {
-        text: "Tabs: Inbox holds meeting follow-ups and AVA's proposals, and nothing becomes a task until you accept it. Projects groups tasks on a board.",
+        text: "Tabs: Inbox holds meeting follow-ups, AVA's proposals and Triage, and nothing becomes a task until you accept it. Projects holds project boards and Workload. Team holds the roster and templates.",
         anchor: "codex-tabs",
       },
       {

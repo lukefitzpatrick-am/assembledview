@@ -34,6 +34,7 @@ import {
 import { TaskAskHelpButton } from "@/components/tasks/TaskAskHelpDialog"
 import { TaskEstimateChip } from "@/components/tasks/TaskEstimateChip"
 import { parentLinkLabel } from "@/lib/codex/taskDetail"
+import { clientLanes } from "@/lib/codex/clientLanes"
 import {
   isTaskStatus,
   taskPriorityLabel,
@@ -558,9 +559,11 @@ type Props = {
   teamMembers: TeamMember[]
   meEmail: string | null
   onHelpAsked?: () => void
+  /** Board by client (Q615 option 3): one lane of status columns per client. */
+  byClient?: boolean
 }
 
-/** The Tasks board: the generic board with status columns (unchanged behaviour). */
+/** The Tasks board: status columns, as one board or one lane per client. */
 export function TaskBoard({
   columns,
   counts,
@@ -574,8 +577,70 @@ export function TaskBoard({
   teamMembers,
   meEmail,
   onHelpAsked,
+  byClient = false,
 }: Props) {
   const source = useMemo<BoardColumnSource>(() => ({ kind: "status", statusFilter }), [statusFilter])
+  const lanes = useMemo(
+    () => (byClient ? clientLanes(columns, (id) => clientNameById.get(id)) : []),
+    [byClient, columns, clientNameById]
+  )
+  if (byClient) {
+    const statuses = visibleBoardStatuses(statusFilter)
+    const more = statuses.filter((status) => (counts[status] ?? 0) > (columns[status]?.length ?? 0))
+    return (
+      <div className="space-y-5">
+        {lanes.length === 0 ? (
+          <p className="rounded-card border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
+            No tasks match these filters.
+          </p>
+        ) : null}
+        {lanes.map((lane) => (
+          <section key={lane.key} aria-labelledby={`lane-${lane.key}`} className="space-y-2">
+            <h3 id={`lane-${lane.key}`} className="flex flex-wrap items-baseline gap-x-3 text-sm font-semibold text-foreground">
+              {lane.label}
+              <span className="num text-xs font-normal text-muted-foreground">
+                {lane.open} open
+                {lane.overdue > 0 ? (
+                  <span className={cn("font-semibold", TONE_TEXT.critical)}>{` · ${lane.overdue} overdue`}</span>
+                ) : null}
+              </span>
+            </h3>
+            <GenericTaskBoard
+              source={source}
+              columns={lane.columns}
+              counts={Object.fromEntries(statuses.map((s) => [s, lane.columns[s].length]))}
+              onLoadMore={() => undefined}
+              sort={sort}
+              clientNameFor={() => null}
+              onOpenTask={onOpenTask}
+              onMove={(task, move) => onStatusChange(task, move.status)}
+              teamMembers={teamMembers}
+              meEmail={meEmail}
+              onHelpAsked={onHelpAsked}
+              ariaLabel={`${lane.label} tasks by status`}
+            />
+          </section>
+        ))}
+        {more.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>Some tasks are not loaded yet.</span>
+            {more.map((status) => (
+              <Button
+                key={status}
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loadingMoreStatus === status}
+                onClick={() => onLoadMore(status)}
+              >
+                {`Load more ${statusMeta(status).label} (${(counts[status] ?? 0) - (columns[status]?.length ?? 0)} left)`}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    )
+  }
   return (
     <GenericTaskBoard
       source={source}

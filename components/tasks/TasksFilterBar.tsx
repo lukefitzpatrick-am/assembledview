@@ -21,6 +21,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { MultiSelectCombobox } from "@/components/ui/multi-select-combobox"
+import { isOpenStatusSet } from "@/lib/codex/focusTiles"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { TaskMbaSelect } from "@/components/tasks/TaskMbaSelect"
 import type { MbaPlanRow } from "@/lib/codex/clientMbas"
@@ -114,7 +116,6 @@ export type TasksFilterBarProps = {
   onDueFrom: (v: string) => void
   onDueTo: (v: string) => void
   onSources: (v: string[]) => void
-  onMineToggle: (allTasks: boolean) => void
   onMyWeek: (on: boolean) => void
   onLayout: (v: "list" | "board") => void
   onClearAll: () => void
@@ -181,7 +182,6 @@ export function TasksFilterBar({
   onDueFrom,
   onDueTo,
   onSources,
-  onMineToggle,
   onMyWeek,
   onLayout,
   onClearAll,
@@ -199,10 +199,13 @@ export function TasksFilterBar({
   ]
   const clientNumeric = /^\d+$/.test(clientId) ? Number(clientId) : null
   const moreCount =
-    priorities.length +
+    (search.trim() ? 1 : 0) +
+    (mbaFilter ? 1 : 0) +
+    (!mine && !myWeek && (assigneeEmail || unassigned) ? 1 : 0) +
+    (categoryFilter ? 1 : 0) +
+    (sort !== "due_asc" ? 1 : 0) +
     sources.length +
     (overdue ? 1 : 0) +
-    (unassigned ? 1 : 0) +
     (noClient ? 1 : 0) +
     (createdByEmail ? 1 : 0) +
     (dueFrom ? 1 : 0) +
@@ -268,12 +271,16 @@ export function TasksFilterBar({
       onClear: () => onCategory(""),
     })
   }
-  for (const status of statusFilter) {
-    chips.push({
-      key: `status-${status}`,
-      label: statusMeta(status).label,
-      onClear: () => onStatus(statusFilter.filter((s) => s !== status)),
-    })
+  if (isOpenStatusSet(statusFilter)) {
+    chips.push({ key: "status-open", label: "Open tasks", onClear: () => onStatus([]) })
+  } else {
+    for (const status of statusFilter) {
+      chips.push({
+        key: `status-${status}`,
+        label: statusMeta(status).label,
+        onClear: () => onStatus(statusFilter.filter((s) => s !== status)),
+      })
+    }
   }
   for (const priority of priorities) {
     chips.push({
@@ -317,25 +324,10 @@ export function TasksFilterBar({
       onClear: () => onMyWeek(false),
     })
   }
-  if (!mine && !myWeek) {
-    chips.push({
-      key: "all",
-      label: "All tasks",
-      onClear: () => onMineToggle(false),
-    })
-  }
 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2 rounded-card border border-border bg-card px-3 py-2 shadow-e1">
-        <Input
-          id="tasks-search"
-          className="h-8 min-w-[10rem] flex-1"
-          placeholder="Search title, description or MBA"
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-          aria-label="Search title, description or MBA"
-        />
         <Combobox
           id="tasks-client"
           options={clientOptions}
@@ -345,42 +337,6 @@ export function TasksFilterBar({
           searchPlaceholder="Search clients…"
           disabled={noClient}
           buttonClassName="h-8 w-[11rem]"
-        />
-        <TaskMbaSelect
-          id="tasks-filter-mba"
-          hideLabel
-          clientId={clientNumeric}
-          value={mbaFilter}
-          plans={mbaPlans}
-          onChange={(mba) => onMba(mba ?? "")}
-          buttonClassName="h-8 w-[14rem]"
-        />
-        <Combobox
-          id="tasks-assignee"
-          options={assigneeChoices}
-          value={
-            mine || myWeek ? ALL : unassigned ? UNASSIGNED : assigneeEmail || ALL
-          }
-          onValueChange={(v) => {
-            if (v === INACTIVE_HEADING) return
-            if (v === UNASSIGNED) onUnassigned()
-            else onAssignee(v === ALL ? "" : v)
-          }}
-          placeholder="Assignee"
-          searchPlaceholder="Search roster…"
-          disabled={mine || myWeek}
-          preserveOrder
-          buttonClassName="h-8 w-[11rem]"
-        />
-        <Combobox
-          id="tasks-category"
-          options={categoryOptions}
-          value={categoryFilter || ALL}
-          onValueChange={(v) => onCategory(v === ALL ? "" : v)}
-          placeholder="Category"
-          searchPlaceholder="Search categories…"
-          preserveOrder
-          buttonClassName="h-8 w-[10rem]"
         />
         <ToggleGroup
           type="multiple"
@@ -397,26 +353,19 @@ export function TasksFilterBar({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <Button
-          type="button"
-          size="sm"
-          variant={myWeek ? "default" : "outline"}
-          className="h-8"
-          onClick={() => onMyWeek(!myWeek)}
-        >
-          My week
-        </Button>
-        <div className="flex items-center gap-1.5">
-          <Switch
-            id="tasks-all"
-            checked={!mine && !myWeek}
-            onCheckedChange={(checked) => onMineToggle(checked)}
-            aria-label="All tasks"
-          />
-          <Label htmlFor="tasks-all" className="cursor-pointer text-xs">
-            All tasks
-          </Label>
-        </div>
+        <MultiSelectCombobox
+          id="tasks-priority"
+          options={taskPriorityChoices(showAsap || priorities.includes("asap"))
+            .toReversed()
+            .map((priority) => ({ value: priority.value, label: priority.label }))}
+          values={priorities}
+          onValuesChange={onPriorities}
+          emptyMeansAll
+          allSelectedText="Any priority"
+          selectAllText="Any priority"
+          placeholder="Priority"
+          buttonClassName="h-8 w-[9.5rem]"
+        />
         <Popover>
           <PopoverTrigger asChild>
             <Button type="button" variant="outline" size="sm" className="h-8">
@@ -429,30 +378,55 @@ export function TasksFilterBar({
             </Button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-80 space-y-3">
+            <Input
+              id="tasks-search"
+              className="h-8"
+              placeholder="Search title, description or MBA"
+              value={search}
+              onChange={(e) => onSearch(e.target.value)}
+              aria-label="Search title, description or MBA"
+            />
+            <TaskMbaSelect
+              id="tasks-filter-mba"
+              hideLabel
+              clientId={clientNumeric}
+              value={mbaFilter}
+              plans={mbaPlans}
+              onChange={(mba) => onMba(mba ?? "")}
+              buttonClassName="h-8 w-full"
+            />
             <div className="space-y-1.5">
-              <p className="text-xs text-muted-foreground">Priority</p>
-              <ToggleGroup
-                type="multiple"
-                variant="outline"
-                size="sm"
-                className="flex flex-wrap justify-start"
-                value={priorities}
-                onValueChange={onPriorities}
-                aria-label="Priority"
-              >
-                {taskPriorityChoices(showAsap || priorities.includes("asap"))
-                  .toReversed()
-                  .map((priority) => (
-                    <ToggleGroupItem
-                      key={priority.value}
-                      value={priority.value}
-                      aria-label={priority.label}
-                    >
-                      {priority.label}
-                    </ToggleGroupItem>
-                  ))}
-              </ToggleGroup>
+              <Label htmlFor="tasks-assignee" className="text-xs text-muted-foreground">
+                Assignee (Everyone only)
+              </Label>
+              <Combobox
+                id="tasks-assignee"
+                options={assigneeChoices}
+                value={
+                  mine || myWeek ? ALL : unassigned ? UNASSIGNED : assigneeEmail || ALL
+                }
+                onValueChange={(v) => {
+                  if (v === INACTIVE_HEADING) return
+                  if (v === UNASSIGNED) onUnassigned()
+                  else onAssignee(v === ALL ? "" : v)
+                }}
+                placeholder="Assignee"
+                searchPlaceholder="Search roster…"
+                disabled={mine || myWeek}
+                preserveOrder
+                buttonClassName="h-8"
+              />
             </div>
+            <Combobox
+              id="tasks-category"
+              options={categoryOptions}
+              value={categoryFilter || ALL}
+              onValueChange={(v) => onCategory(v === ALL ? "" : v)}
+              placeholder="Category"
+              searchPlaceholder="Search categories…"
+              preserveOrder
+              buttonClassName="h-8"
+            />
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="tasks-overdue" className="cursor-pointer text-xs">
                 Overdue
@@ -462,20 +436,6 @@ export function TasksFilterBar({
                 checked={overdue}
                 onCheckedChange={onOverdue}
                 aria-label="Overdue"
-              />
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="tasks-unassigned" className="cursor-pointer text-xs">
-                Unassigned
-              </Label>
-              <Switch
-                id="tasks-unassigned"
-                checked={unassigned && !myWeek}
-                onCheckedChange={(checked) => {
-                  if (checked) onUnassigned()
-                  else onAssignee("")
-                }}
-                aria-label="Unassigned"
               />
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -557,26 +517,26 @@ export function TasksFilterBar({
                 ))}
               </ToggleGroup>
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tasks-sort" className="text-xs text-muted-foreground">
+                Sort
+              </Label>
+              <Select value={sort} onValueChange={(value) => onSort(parseTaskSort(value))}>
+                <SelectTrigger id="tasks-sort" className="h-8 w-full" aria-label="Sort tasks">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TASK_SORT_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </PopoverContent>
         </Popover>
         <div className="ml-auto flex items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <Label htmlFor="tasks-sort" className="text-xs text-muted-foreground">
-              Sort
-            </Label>
-            <Select value={sort} onValueChange={(value) => onSort(parseTaskSort(value))}>
-              <SelectTrigger id="tasks-sort" className="h-8 w-[12.5rem]" aria-label="Sort tasks">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TASK_SORT_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
           <ToggleGroup
             type="single"
             variant="outline"
@@ -585,13 +545,15 @@ export function TasksFilterBar({
             onValueChange={(v) => {
               if (v === "list" || v === "board") onLayout(v)
             }}
-            aria-label="Choose list or board view"
+            aria-label="Choose Focus list or Board by client"
           >
-            <ToggleGroupItem value="list" aria-label="List view">
-              <LayoutList className="h-4 w-4" />
+            <ToggleGroupItem value="list" className="gap-1.5 px-2.5">
+              <LayoutList className="h-4 w-4" aria-hidden />
+              Focus list
             </ToggleGroupItem>
-            <ToggleGroupItem value="board" aria-label="Board view">
-              <Columns3 className="h-4 w-4" />
+            <ToggleGroupItem value="board" className="gap-1.5 px-2.5">
+              <Columns3 className="h-4 w-4" aria-hidden />
+              Board by client
             </ToggleGroupItem>
           </ToggleGroup>
         </div>
@@ -623,7 +585,7 @@ export function TasksFilterBar({
             className="h-6 px-2 text-xs"
             onClick={onClearAll}
           >
-            Clear all
+            Reset
           </Button>
         </div>
       ) : null}

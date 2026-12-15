@@ -1,37 +1,38 @@
 "use client"
 
 /**
- * My Work tabs (B42, plan 3.2, switch `codex_my_work`): Assigned to me,
- * Assigned by me, Following. Picking a tab replaces My tasks, My week, the
- * assignee and Unassigned; picking it again goes back to the usual filters.
- * Board (grouped by status) or list as the page already offers; saved views
- * keep the tab (`?mywork=`). Presentational (render-tested).
+ * Whose tasks the list shows (B42, Codex redesign Q618-619): Assigned to me,
+ * Assigned by me, Following or Everyone, as one segmented control. Picking
+ * one replaces My tasks, My week, the assignee and Unassigned. Saved views
+ * keep it (`?mywork=`, Everyone is `all=1`). Presentational (render-tested).
  */
-import { Button } from "@/components/ui/button"
+import { Segmented, SegmentedItem } from "@/components/ui/segmented"
 import { MY_WORK_TAB_LABELS, MY_WORK_TABS, type MyWorkTab } from "@/lib/codex/queryHelpers"
+
+export type WhoChoice = MyWorkTab | "everyone"
 
 export function MyWorkTabs({
   value,
   onChange,
 }: {
-  value: MyWorkTab | null
-  onChange: (tab: MyWorkTab | null) => void
+  /** Null: an older filter (My tasks or one person) that none of the four covers. */
+  value: WhoChoice | null
+  onChange: (choice: WhoChoice) => void
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="My Work">
-      <span className="text-xs font-medium text-muted-foreground">My Work</span>
+    <Segmented
+      value={value ?? ""}
+      onValueChange={(next) => {
+        if (next) onChange(next as WhoChoice)
+      }}
+      aria-label="Whose tasks"
+    >
       {MY_WORK_TABS.map((tab) => (
-        <Button
-          key={tab}
-          type="button"
-          size="sm"
-          variant={value === tab ? "default" : "outline"}
-          aria-pressed={value === tab}
-          onClick={() => onChange(value === tab ? null : tab)}
-        >
+        <SegmentedItem key={tab} value={tab}>
           {MY_WORK_TAB_LABELS[tab]}
-        </Button>
+        </SegmentedItem>
       ))}
-    </div>
+      <SegmentedItem value="everyone">Everyone</SegmentedItem>
+    </Segmented>
   )
 }
