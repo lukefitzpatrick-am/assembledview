@@ -4,19 +4,20 @@ import Link from "next/link"
 import { useEffect, useId, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Combobox, ComboboxModalProvider } from "@/components/ui/combobox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import type { PlanLineOption } from "@/lib/dataQuality/planLines"
 import { formatMoney } from "@/lib/format/money"
 import type { UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
 import type { RelabelPreview } from "@/lib/pacing/relabel/shared/types"
 import { relabelsHref } from "@/lib/pacing/relabel/shared/relabelPageUrl"
 
-type PlanLine = { lineItemId: string; channel: string; platform: string }
-
 /**
  * Link an unmatched name to its plan line where it is shown (Luke 15 Dec:
- * fix naming and matching in the page). The same preview and apply as the
+ * fix naming and matching in the page). Pick the client, then the plan, then
+ * one of that plan's lines for the name's media type (published versions
+ * only, `/api/data-quality/plan-lines`). The same preview and apply as the
  * relabel page (`/api/pacing/relabels/*`), for all of the name's delivery.
  * Date ranges and client aliases stay on the full relabel page, linked below.
  */
@@ -27,45 +28,59 @@ export function LinkNameDialog({
   onClose: () => void
   onLinked: (n: UnmappedDeliveryRow, lineItemId: string) => void
 }) {
-  const ids = { mba: useId(), line: useId(), list: useId(), error: useId() }
+  const ids = { client: useId(), plan: useId(), line: useId(), error: useId() }
+  const [lines, setLines] = useState<PlanLineOption[] | null>(null)
+  const [client, setClient] = useState("")
   const [mba, setMba] = useState("")
   const [lineId, setLineId] = useState("")
-  const [lines, setLines] = useState<PlanLine[]>([])
   const [preview, setPreview] = useState<RelabelPreview | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!name) return
-    // A client stem from the campaign name comes in upper case; only a real MBA loads lines.
-    setMba(name.suggestion.mba && name.suggestion.mba === name.suggestion.mba.toLowerCase() ? name.suggestion.mba : "")
-    setLineId(name.suggestion.kind === "relabel" ? name.suggestion.lineItemId ?? "" : "")
+    setLines(null)
+    setClient("")
+    setMba("")
+    setLineId("")
     setPreview(null)
     setError(null)
-  }, [name])
-
-  useEffect(() => {
-    const m = mba.trim()
-    setLines([])
-    // An MBA is letters or digits then three digits; the campaign read is heavy, so wait for typing to stop.
-    if (!/^[a-z][a-z0-9]*\d{3}$/i.test(m)) return
+    if (!name) return
     let live = true
-    const timer = setTimeout(() => {
-      fetch(`/api/pacing/campaign/${encodeURIComponent(m)}`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : { lines: [] }))
-        .then((j: { lines?: PlanLine[] }) => live && setLines((j.lines ?? []).map((l) => ({ lineItemId: l.lineItemId, channel: l.channel, platform: l.platform }))))
-        .catch(() => live && setLines([]))
-    }, 400)
+    fetch(`/api/data-quality/plan-lines?channel=${encodeURIComponent(name.channel)}`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((j: { lines?: PlanLineOption[] }) => {
+        if (!live) return
+        const all = j.lines ?? []
+        setLines(all)
+        // Start on the suggested plan and line when the name carries them.
+        const want = name.suggestion.kind === "relabel" ? name.suggestion.lineItemId?.toLowerCase() : undefined
+        const hit = all.find((l) => l.lineItemId === want) ?? all.find((l) => l.mba === name.suggestion.mba?.toLowerCase())
+        if (!hit) return
+        setClient(hit.client)
+        setMba(hit.mba)
+        if (hit.lineItemId === want) setLineId(hit.lineItemId)
+      })
+      .catch(() => live && (setLines([]), setError("The plan lines didn't load. Close and try again.")))
     return () => {
       live = false
-      clearTimeout(timer)
     }
-  }, [mba])
+  }, [name])
+
+  const all = lines ?? []
+  const clientOptions = [...new Set(all.map((l) => l.client))].map((c) => ({ value: c, label: c }))
+  const planOptions = [...new Map(all.filter((l) => l.client === client).map((l) => [l.mba, l])).values()].map((l) => ({
+    value: l.mba,
+    label: `${l.mba.toUpperCase()} · ${l.campaignName ?? "No campaign name"}${l.startDate ? ` (${l.startDate} to ${l.endDate ?? "?"})` : ""}`,
+  }))
+  const lineOptions = all.filter((l) => l.mba === mba).map((l) => ({
+    value: l.lineItemId,
+    label: [l.lineItemId, l.platform ?? l.publisher, l.market, l.buyType?.toUpperCase()].filter(Boolean).join(" · "),
+  }))
 
   const body = () => ({ channel: name!.channel, platformEntityId: name!.platformEntityId, lineItemId: lineId.trim(), dateFrom: null, dateTo: null })
 
   async function check() {
-    if (!name || !lineId.trim()) return setError("Enter the plan line id.")
+    if (!name || !lineId.trim()) return setError("Pick the plan line.")
     setBusy(true)
     setError(null)
     try {
@@ -123,26 +138,51 @@ export function LinkNameDialog({
             void (preview && !blocked && !same ? link() : check())
           }}
         >
-          <div className="space-y-1">
-            <Label htmlFor={ids.mba}>Plan (MBA number)</Label>
-            <Input id={ids.mba} value={mba} onChange={(e) => { setMba(e.target.value); setPreview(null) }} autoComplete="off" />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={ids.line}>Plan line id</Label>
-            <Input
-              id={ids.line}
-              list={ids.list}
-              value={lineId}
-              autoComplete="off"
-              aria-describedby={error ? ids.error : undefined}
-              aria-invalid={error ? true : undefined}
-              onChange={(e) => { setLineId(e.target.value); setPreview(null) }}
-            />
-            <datalist id={ids.list}>
-              {lines.map((l) => <option key={l.lineItemId} value={l.lineItemId}>{`${l.channel} · ${l.platform}`}</option>)}
-            </datalist>
-            {lines.length ? <p className="text-xs text-muted-foreground">{lines.length} lines on this plan. Start typing to pick one.</p> : null}
-          </div>
+          <ComboboxModalProvider>
+            <div className="space-y-1">
+              <Label htmlFor={ids.client}>Client</Label>
+              <Combobox
+                id={ids.client}
+                options={clientOptions}
+                value={client}
+                onValueChange={(v) => { setClient(v); setMba(""); setLineId(""); setPreview(null) }}
+                placeholder={lines ? "Pick the client" : "Loading clients"}
+                searchPlaceholder="Search clients"
+                emptyText="No client has a published line for this media type."
+                disabled={!lines}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor={ids.plan}>Plan</Label>
+              <Combobox
+                id={ids.plan}
+                options={planOptions}
+                value={mba}
+                onValueChange={(v) => { setMba(v); setLineId(""); setPreview(null) }}
+                placeholder="Pick the plan"
+                searchPlaceholder="Search MBA or campaign"
+                emptyText="No published plan for this client."
+                disabled={!client}
+                preserveOrder
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor={ids.line}>Plan line</Label>
+              <Combobox
+                id={ids.line}
+                options={lineOptions}
+                value={lineId}
+                onValueChange={(v) => { setLineId(v); setPreview(null); setError(null) }}
+                placeholder="Pick the line"
+                searchPlaceholder="Search line id, platform or market"
+                emptyText="No line on this plan for this media type."
+                disabled={!mba}
+                preserveOrder
+                aria-describedby={error ? ids.error : undefined}
+                aria-invalid={error ? true : undefined}
+              />
+            </div>
+          </ComboboxModalProvider>
           {preview ? (
             <div role="status" className="space-y-1 rounded-input bg-surface-muted px-3 py-2 text-sm">
               {same ? (

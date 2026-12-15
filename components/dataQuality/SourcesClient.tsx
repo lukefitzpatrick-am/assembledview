@@ -46,6 +46,7 @@ type Payload = {
   ignored: IgnoredName[]
   /** Suggested plan or stem (lower case) → client name, for grouping the names. */
   clientNames?: Record<string, string>
+  accountNames?: Record<string, string>
 }
 
 type Filter = "all" | "missing" | "look" | "unmatched" | "fine"
@@ -391,7 +392,7 @@ export function SourcesClient() {
             </p>
           </div>
 
-          {picked ? <SourcePanel row={picked} clientNames={data.clientNames ?? {}} unmatchedError={data.unmatchedError} panelRef={panelRef} onIgnore={openIgnore} onLink={setLinking} renameKey={renameKey} /> : null}
+          {picked ? <SourcePanel row={picked} clientNames={data.clientNames ?? {}} accountNames={data.accountNames ?? {}} unmatchedError={data.unmatchedError} panelRef={panelRef} onIgnore={openIgnore} onLink={setLinking} renameKey={renameKey} /> : null}
 
           {data.ignored?.length ? <IgnoredList items={data.ignored} busy={busy} onRestore={(i) => void restore(i)} /> : null}
         </>
@@ -442,12 +443,12 @@ export function SourcesClient() {
 }
 
 function SourcePanel({
-  row, clientNames, unmatchedError, panelRef, onIgnore, onLink, renameKey,
+  row, clientNames, accountNames, unmatchedError, panelRef, onIgnore, onLink, renameKey,
 }: {
-  row: Row; clientNames: Record<string, string>; unmatchedError: boolean; panelRef: React.RefObject<HTMLElement | null>
+  row: Row; clientNames: Record<string, string>; accountNames: Record<string, string>; unmatchedError: boolean; panelRef: React.RefObject<HTMLElement | null>
   onIgnore: (n: UnmappedDeliveryRow) => void; onLink: (n: UnmappedDeliveryRow) => void; renameKey: number
 }) {
-  const groups = groupNames(row.names, clientNames)
+  const groups = groupNames(row.names, clientNames, accountNames)
   const settling = NOT_FINAL.has(row.state)
   const uncoded = row.def.key === "channel_factory" ? row.unmatchedRows : 0
   return (

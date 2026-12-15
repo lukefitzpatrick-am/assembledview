@@ -16,6 +16,7 @@ import "server-only"
 import { roundMoney2 } from "@/lib/money/cents"
 import { labelMapJoinSql, labelMapOneCteSql, type UnmappedPlacementQueryFn } from "@/lib/pacing/admin/unmappedPlacements"
 
+import { readAccountNames } from "./accountNames.server"
 import { googleCustomerId, nameWithLineId, unsafeNewName, type RenameItem, type RenameSource } from "./renameSheets"
 
 export const RENAME_WINDOW_DAYS = 30
@@ -176,5 +177,14 @@ export function renameItemsFromRows(rows: readonly Record<string, unknown>[]): R
 }
 
 export async function readRenameItems(source: RenameSource, query: UnmappedPlacementQueryFn): Promise<RenameItem[]> {
-  return renameItemsFromRows(await query(buildRenameSql(source), [RENAME_WINDOW_DAYS], { label: `rename-sheet-${source}` }))
+  const named = source === "google_ads" || source === "meta"
+  const [rows, names] = await Promise.all([
+    query(buildRenameSql(source), [RENAME_WINDOW_DAYS], { label: `rename-sheet-${source}` }),
+    named ? readAccountNames(query) : null,
+  ])
+  const items = renameItemsFromRows(rows)
+  // Luke 15 Dec: the account's name, not its id, on the download buttons.
+  const byId = names && named ? names[source] : {}
+  for (const t of items.flatMap((i) => i.targets)) if (t.group && byId[t.group]) t.groupName = byId[t.group]
+  return items
 }

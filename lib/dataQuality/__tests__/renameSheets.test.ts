@@ -3,7 +3,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { googleCustomerId, nameWithLineId, renameSheet, renameSheetCsv, unsafeNewName, type RenameItem } from "../renameSheets"
-import { buildRenameSql, renameItemsFromRows } from "../renameSheets.server"
+import { planChannelsFor } from "../planLines.server"
+import { buildRenameSql, readRenameItems, renameItemsFromRows } from "../renameSheets.server"
 
 test("the line id becomes the last part; a stale id is replaced; a done name gives null", () => {
   assert.equal(nameWithLineId("they-social-awareness-socia", "they001sm1"), "they-social-awareness-socia-they001sm1")
@@ -71,4 +72,27 @@ test("each source's read binds the window once and keeps PMax and Taboola out", 
   assert.match(buildRenameSql("dv360"), /\^\[0-9a-fA-F\]\{32\}\$/)
   // CM360 placement names repeat across clients: matched within the fact's campaign.
   assert.match(buildRenameSql("cm360"), /LOWER\(TRIM\(p\.CAMPAIGN_NAME\)\) = LOWER\(TRIM\(h\.CN\)\)/)
+})
+
+test("Google and Meta download buttons carry the account name; a failed name read keeps the id", async () => {
+  const row = { PID: "a", NM: "x", LID: "abc001se1", ACCT: "1234567890", SPEND: 5, LAST_DATE: "2026-12-14", TARGET_ID: "1", TARGET_NAME: "X" }
+  const named = await readRenameItems("google_ads", async (sql) => (sql.includes("ACCOUNT_HISTORY") ? [{ SRC: "google_ads", ID: "1234567890", NAME: "Abc Search" }, { SRC: "meta", ID: "1", NAME: "skip" }] : [row]))
+  assert.equal(named[0]!.targets[0]!.groupName, "Abc Search")
+  const failed = await readRenameItems("google_ads", async (sql) => {
+    if (sql.includes("ACCOUNT_HISTORY")) throw new Error("no table")
+    return [row]
+  })
+  assert.equal(failed[0]!.targets[0]!.groupName, "Account 123-456-7890")
+  const cm = await readRenameItems("cm360", async (sql) => {
+    assert.ok(!sql.includes("ACCOUNT_HISTORY"))
+    return []
+  })
+  assert.deepEqual(cm, [])
+})
+
+test("plan lines offered for a warehouse channel follow the relabel card channel rule", () => {
+  assert.deepEqual(planChannelsFor("Search - Google Ads"), ["search"])
+  assert.deepEqual(planChannelsFor("Social - Meta"), ["social"])
+  assert.deepEqual(planChannelsFor("Ad Serving - CM360"), ["digi_display", "digi_video", "digi_audio", "digi_bvod"])
+  assert.deepEqual(planChannelsFor("Programmatic - Display"), ["prog_display", "prog_video", "prog_audio", "prog_bvod", "prog_ooh"])
 })

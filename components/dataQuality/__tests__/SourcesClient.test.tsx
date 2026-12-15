@@ -17,6 +17,12 @@ vi.mock("next/link", () => ({
 const days = (n: number) =>
   Array.from({ length: 8 }, (_, i) => ({ date: `2026-12-${String(7 + i).padStart(2, "0")}`, rows: n, matchedRows: n, impressions: 1, spend: 1 }))
 
+const line = (lineItemId: string, mba = "they001", client = "The Y") => ({
+  client, mba, campaignName: "Summer", startDate: "2026-12-01", endDate: "2026-12-31", lineItemId,
+  lineChannel: "social", platform: "Meta", publisher: null, market: "VIC", buyType: "cpm",
+})
+const PLAN_LINES = [line("boss007sm1", "boss007", "Boss Engineering"), line("they001sm1"), line("they001sm2")]
+
 const PAYLOAD = {
   now: { ymd: "2026-12-15", year: 2026, month: 12, day: 15, hour: 10, minute: 2, weekday: 2 },
   sources: [
@@ -32,9 +38,15 @@ const PAYLOAD = {
       firstDate: "2026-12-01", lastDate: "2026-12-14", spend: 12.5, impressions: 900, currentLineItemId: "socia",
       suggestion: { kind: "relabel", mba: "they001", lineItemId: "they001sm1", action: "Relabel to they001sm1" },
     },
+    {
+      channel: "Search - Google Ads", platformEntityId: "555", name: "ad group 1", campaignName: "Search - Australia", account: "2503623959",
+      firstDate: "2026-12-01", lastDate: "2026-12-14", spend: 4, impressions: 90, currentLineItemId: null,
+      suggestion: { kind: "none", mba: null, lineItemId: null, action: "No suggestion" },
+    },
   ],
   unmatchedError: false,
   clientNames: { they001: "The Y" },
+  accountNames: { "2503623959": "Boss Engineering AU" },
   ignored: [
     {
       id: 7, channel: "Search", platformEntityId: "999", name: "old brand test", reason: "Client's own account",
@@ -52,7 +64,7 @@ describe("SourcesClient", () => {
     container = document.createElement("div")
     document.body.appendChild(container)
     root = createRoot(container)
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => PAYLOAD })))
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => (String(url).includes("plan-lines") ? { lines: PLAN_LINES } : PAYLOAD) })))
   })
 
   afterEach(() => {
@@ -93,6 +105,14 @@ describe("SourcesClient", () => {
     expect(container.querySelector("a[href='/data-quality/relabel?tab=log']")?.textContent).toBe("Past relabels and undo")
   })
 
+  it("labels a search account group by the account's name, not its id", async () => {
+    await render()
+    await act(async () => rowOf("Google Ads")!.querySelector("button")!.click())
+    const summary = container.querySelector("section[aria-labelledby='dq-source-panel'] details summary")!
+    expect(summary.textContent).toContain("Boss Engineering AU")
+    expect(summary.textContent).not.toContain("2503623959")
+  })
+
   it("counters filter the rows", async () => {
     await render()
     const missing = [...container.querySelectorAll("button[aria-pressed]")].find((b) => b.textContent?.includes("Missing or late"))!
@@ -115,11 +135,15 @@ describe("SourcesClient", () => {
     expect(panel.textContent).toContain("socia")
     expect(panel.textContent).toContain("they001sm1")
     expect(panel.textContent).toContain("has not fully landed")
-    // Linked in place (Luke 15 Dec): the dialog comes filled in, the full relabel page one link away.
+    // Linked in place (Luke 15 Dec): client, plan and line pickers start on the suggestion; the full relabel page one link away.
     const linkButton = [...panel.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Link to plan line"))!
     await act(async () => linkButton.click())
+    await act(async () => { await Promise.resolve() })
     const dialog = document.body.querySelector("[role='dialog']")!
-    expect([...dialog.querySelectorAll("input")].map((i) => i.value)).toEqual(["they001", "they001sm1"])
+    expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u) === "/api/data-quality/plan-lines?channel=Social%20-%20Meta")).toBe(true)
+    expect([...dialog.querySelectorAll("[role='combobox']")].map((b) => b.textContent)).toEqual([
+      "The Y", "THEY001 · Summer (2026-12-01 to 2026-12-31)", "they001sm1 · Meta · VIC · CPM",
+    ])
     const more = [...dialog.querySelectorAll("a")].find((a) => a.textContent?.startsWith("More options"))!
     expect(more.getAttribute("href")).toBe("/data-quality/relabel?mba=they001&line=they001sm1&channel=Social+-+Meta&entity=123")
   })
@@ -129,6 +153,7 @@ describe("SourcesClient", () => {
     await act(async () => rowOf("Meta")!.querySelector("button")!.click())
     const linkButton = [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Link to plan line"))!
     await act(async () => linkButton.click())
+    await act(async () => { await Promise.resolve() })
     const preview = { lineItemId: "they001sm1", mbaNumber: "they001", daysMoving: 3, spendMoving: 12.5, warnings: [], blocks: [], state: "apply" }
     const fetchMock = vi.fn(async (url: string) => ({
       ok: true, status: 200,

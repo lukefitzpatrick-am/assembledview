@@ -21,3 +21,8 @@ test("groups by client name, then letter stem (unnamed plans of one client toget
     [NO_CLIENT, 1, 3, 3],
   ])
 })
+
+test("a search account group shows the account's name when the warehouse has it (Luke 15 Dec), else its id", () => {
+  const groups = groupNames([row("a", null, "2503623959", 1, 1), row("b", null, "3390941707", 1, 1)], {}, { "2503623959": "Boss AU" })
+  assert.deepEqual(groups.map((g) => g.label), ["Account 3390941707", "Boss AU"])
+})

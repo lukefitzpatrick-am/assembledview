@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { readFirstSyncs } from "@/lib/dataQuality/arrivalRecord.server"
+import { readAccountNames } from "@/lib/dataQuality/accountNames.server"
 import { clientNamesFor } from "@/lib/dataQuality/clientNames.server"
 import { ignoredKey, listIgnoredNames } from "@/lib/dataQuality/ignoredNames.server"
 import { readSourceArrival } from "@/lib/dataQuality/sourceArrival.server"
@@ -29,11 +30,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not_found" }, { status: 404 })
   }
   const now = melbourneParts()
-  const [arrival, unmatched, first, ignoredRead] = await Promise.allSettled([
+  const [arrival, unmatched, first, ignoredRead, accounts] = await Promise.allSettled([
     readSourceArrival(),
     getUnmappedDelivery(querySnowflake),
     readFirstSyncs(now.ymd),
     listIgnoredNames(),
+    readAccountNames(querySnowflake),
   ])
   if (arrival.status === "rejected") {
     console.error("[api/data-quality/sources] arrival read failed", arrival.reason)
@@ -56,6 +58,8 @@ export async function GET(request: NextRequest) {
     sources: arrival.value.map((s) => ({ ...s, firstSyncedAt: firstSyncs.get(s.key) ?? null })),
     unmatched: unmatchedRows,
     clientNames,
+    // Search account id -> Google Ads account name, for the group labels (Luke 15 Dec).
+    accountNames: accounts.status === "fulfilled" ? accounts.value.google_ads : {},
     ignored,
     unmatchedError: unmatched.status === "rejected",
   })
