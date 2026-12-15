@@ -10,7 +10,7 @@ import {
   useReactTable,
   type ColumnDef,
 } from "@tanstack/react-table"
-import { ArrowDown, ArrowUp, Columns3, PlusCircle, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Columns3, MoreHorizontal, PlusCircle, Trash2 } from "lucide-react"
 import dynamic from "next/dynamic"
 import { isValid, parseISO } from "date-fns"
 import { formatDueYmd, isOverdueYmd, toSydneyCivilYmd } from "@/lib/codex/dueDate"
@@ -40,15 +40,19 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { MyWorkTabs, type WhoChoice } from "@/components/tasks/MyWorkTabs"
+import { LookingAt, type LookingAtValue } from "@/components/tasks/LookingAt"
+import { ClientStrip } from "@/components/tasks/ClientStrip"
 import { FocusTiles } from "@/components/tasks/FocusTiles"
 import { activeTile, focusDefaults, hasTaskFilterParams, isOpenStatusSet, OPEN_STATUSES, tileFilters, type FocusTile } from "@/lib/codex/focusTiles"
 import { taskSourceHint, taskSourceLabel } from "@/lib/codex/sourceLabel"
 import { DUE_GROUP_LABELS, dueGroupFor, withDueHeadings } from "@/lib/codex/dueGroups"
-import { foldsStaleMeetings } from "@/lib/codex/queryHelpers"
+import { BOARD_DONE_DAYS, foldsStaleMeetings } from "@/lib/codex/queryHelpers"
+import { addDaysISO } from "@/lib/dates/civil"
 
 /** For you (roadmap phase 1, codex_inbox_v2): loaded only when shown. */
 const InboxV2Panel = dynamic(() => import("@/components/tasks/InboxV2Panel"), {
@@ -200,6 +204,7 @@ type ClientOption = {
 const PER_PAGE = 100
 /** Optional list columns a person turned on (Q620). */
 const TASK_COLUMNS_KEY = "codex-task-columns-v1"
+const BOARD_BY_CLIENT_KEY = "codex-board-by-client-v1"
 const BOARD_PER_PAGE = 50
 
 type BoardColumns = Record<TaskStatus, CodexTask[]>
@@ -1349,6 +1354,7 @@ export function TasksPageClient({
     }
   }, [fetchTasks, tasksLayout, sessionLoading])
 
+  const boardShowsDone = !myWeek && isOpenStatusSet(statusFilter)
   const boardFilterKey = useMemo(() => {
     const params = buildTasksFetchParams({
       page: 1,
@@ -1375,8 +1381,14 @@ export function TasksPageClient({
     })
     params.delete("page")
     params.delete("per_page")
+    // Q672: on the opening statuses the board shows everything, Done for the last 14 days.
+    if (boardShowsDone) {
+      params.set("status", [...statusFilter, "done"].join(","))
+      params.set("done_since", addDaysISO(getMelbourneTodayISO(), -BOARD_DONE_DAYS))
+    }
     return params.toString()
   }, [
+    boardShowsDone,
     sort,
     clientId,
     mbaFilter,
@@ -1418,10 +1430,11 @@ export function TasksPageClient({
     return () => controller.abort()
   }, [boardFilterKey, sessionLoading, tilesReload])
 
-  const boardStatuses = useMemo(
-    () => visibleBoardStatuses(myWeek ? MY_WEEK_STATUSES : statusFilter),
-    [myWeek, statusFilter]
+  const boardStatusFilter = useMemo(
+    () => (myWeek ? MY_WEEK_STATUSES : boardShowsDone ? [...statusFilter, "done"] : statusFilter),
+    [boardShowsDone, myWeek, statusFilter]
   )
+  const boardStatuses = useMemo(() => visibleBoardStatuses(boardStatusFilter), [boardStatusFilter])
 
   useEffect(() => {
     if (sessionLoading) return
@@ -1873,6 +1886,24 @@ export function TasksPageClient({
   /** Whose tasks: one of the four, or none for an older filter (My tasks or one person). */
   const whoChoice: WhoChoice | null =
     myWork ?? (!mine && !myWeek && !assigneeEmail && !unassigned ? "everyone" : null)
+
+  const clientChoices = useMemo(
+    () =>
+      clients
+        .map((c) => ({ id: c.id, label: getClientDisplayName(c) || String(c.id) }))
+        .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" })),
+    [clients]
+  )
+  /** Q670: me, or one client's tasks whoever has them. */
+  const lookingAt: LookingAtValue = clientId && !noClient && !mine && !myWork ? "client" : "me"
+  const pickMe = () => {
+    commitFilters(focusDefaults())
+    setPage(1)
+  }
+  const pickLookClient = (id: string) => {
+    commitFilters({ ...focusDefaults(), mine: false, myWork: null, clientId: id })
+    setPage(1)
+  }
 
   const pickWho = (choice: WhoChoice) => {
     const base = { ...filterState(), myWeek: false, assigneeEmail: "", unassigned: false }
@@ -2763,28 +2794,34 @@ export function TasksPageClient({
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.stopPropagation()}
           >
-            {row.original.auto_created ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={autoBusyId === row.original.id}
-                onClick={() => void dismissAutoTask(row.original)}
-                title="AVA added this from a meeting. Dismiss removes it if it is not needed."
-              >
-                Dismiss
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-destructive"
-              aria-label={`Delete ${row.original.title}`}
-              onClick={() => setDeleteTarget(row.original)}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-muted-foreground"
+                  aria-label={`Actions for ${row.original.title}`}
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => openTaskDetail(row.original)}>Open</DropdownMenuItem>
+                {row.original.auto_created ? (
+                  <DropdownMenuItem
+                    disabled={autoBusyId === row.original.id}
+                    onSelect={() => void dismissAutoTask(row.original)}
+                  >
+                    Dismiss (not needed)
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem className="text-destructive" onSelect={() => setDeleteTarget(row.original)}>
+                  <Trash2 className="mr-2 h-4 w-4" aria-hidden />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         ),
       },
@@ -2940,6 +2977,23 @@ export function TasksPageClient({
   const phoneLayout = isMobile
   /** Optional columns this person turned on (Q620), kept on this browser. */
   const [extraColumns, setExtraColumns] = useState<string[]>([])
+  /** Board: one row of status columns per client (remembered in this browser). */
+  const [boardByClient, setBoardByClient] = useState(false)
+  useEffect(() => {
+    try {
+      setBoardByClient(window.localStorage.getItem(BOARD_BY_CLIENT_KEY) === "1")
+    } catch {
+      // Storage blocked: one board.
+    }
+  }, [])
+  const pickBoardByClient = (on: boolean) => {
+    setBoardByClient(on)
+    try {
+      window.localStorage.setItem(BOARD_BY_CLIENT_KEY, on ? "1" : "0")
+    } catch {
+      // Not kept; the pick still applies on this page.
+    }
+  }
   useEffect(() => {
     try {
       const raw = JSON.parse(window.localStorage.getItem(TASK_COLUMNS_KEY) ?? "[]")
@@ -3089,7 +3143,7 @@ export function TasksPageClient({
         }}
       >
         <TabsList id="codex-tabs" className={cn("flex h-auto w-full justify-start bg-transparent p-0", phoneLayout && "max-w-full justify-start overflow-x-auto px-1 py-1")}>
-          <TabsTrigger value="tasks">My work</TabsTrigger>
+          <TabsTrigger value="tasks">Tasks</TabsTrigger>
           <TabsTrigger value="inbox">
             <span className="inline-flex items-center gap-1.5">
               Inbox
@@ -3106,6 +3160,18 @@ export function TasksPageClient({
 
         <TabsContent value="tasks" className="mt-6 space-y-6">
           <div className="space-y-6">
+          {lookingAt === "client" ? (
+            <ClientStrip
+              clientId={clientId}
+              reloadKey={tilesReload}
+              todayYmd={todayYmd}
+              mbaNumber={mbaFilter}
+              onMba={(mba) => {
+                commitFilters({ ...filterState(), mbaNumber: mba })
+                setPage(1)
+              }}
+            />
+          ) : (
           <FocusTiles
             todayYmd={todayYmd}
             reloadKey={tilesReload}
@@ -3114,6 +3180,7 @@ export function TasksPageClient({
             onPick={pickTile}
             onOpenInbox={() => setMainTab("inbox")}
           />
+          )}
           {workScope && workViewsOn ? (
             <WorkViewCard kind={workScope.kind} refValue={workScope.ref} label={workScope.label} linksOn={workLinksOn} />
           ) : null}
@@ -3161,7 +3228,16 @@ export function TasksPageClient({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <MyWorkTabs value={whoChoice} onChange={pickWho} />
+            <div className="flex flex-wrap items-center gap-4">
+              <LookingAt
+                value={lookingAt}
+                clientId={clientId}
+                clients={clientChoices}
+                onMe={pickMe}
+                onClient={pickLookClient}
+              />
+              {lookingAt === "me" ? <MyWorkTabs value={whoChoice} onChange={pickWho} /> : null}
+            </div>
             {savedViewsOn && savedViewsAvailable ? (
               <SavedViewsMenu
                 views={savedViews}
@@ -3197,18 +3273,11 @@ export function TasksPageClient({
             mine={mine}
             myWeek={myWeek}
             tasksLayout={tasksLayout}
+            boardByClient={boardByClient}
+            onBoardByClient={pickBoardByClient}
             sort={sort}
             onSort={setSort}
-            clients={clients
-              .map((c) => ({
-                id: c.id,
-                label: getClientDisplayName(c) || String(c.id),
-              }))
-              .sort((a, b) =>
-                a.label.localeCompare(b.label, undefined, {
-                  sensitivity: "base",
-                })
-              )}
+            clients={clientChoices}
             members={teamMembers.map((m) => ({
               email: m.email,
               name: m.name,
@@ -3343,7 +3412,7 @@ export function TasksPageClient({
                 <TaskBoard
                   columns={boardColumns}
                   counts={statusCounts}
-                  statusFilter={myWeek ? MY_WEEK_STATUSES : statusFilter}
+                  statusFilter={boardStatusFilter}
                   onLoadMore={(status) => {
                     void loadMoreBoard(status)
                   }}
@@ -3357,7 +3426,7 @@ export function TasksPageClient({
                   teamMembers={teamMembers}
                   meEmail={meEmail}
                   onHelpAsked={() => setBoardReload((n) => n + 1)}
-                  byClient
+                  byClient={boardByClient}
                 />
               ) : (
               <div className="space-y-2">

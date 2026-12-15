@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import { codexClientExists } from "@/lib/codex/clientExists"
 import {
   parseMyWorkTab,
+  parseDoneSince,
   parseStaleMeeting,
   parseTaskSort,
   resolveListAssigneeScope,
@@ -116,6 +117,7 @@ export async function parseTaskListFilters(
       source: url.searchParams.get("source") || undefined,
       autoCreated: url.searchParams.get("auto_created") === "1" ? true : undefined,
       staleMeeting: parseStaleMeeting(url.searchParams.get("stale_meeting")),
+      doneSince: parseDoneSince(url.searchParams.get("done_since")),
       q: parseTaskSearch(url.searchParams.get("q")),
       includeDeleted: url.searchParams.get("include_deleted") === "1",
       sort: parseTaskSort(url.searchParams.get("sort")),

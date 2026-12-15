@@ -215,7 +215,7 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
         anchor: "codex-quick-add",
       },
       {
-        text: "My work opens on your open tasks, grouped by when they are due. The tiles on top are filters: press one to see those tasks. Choose whose tasks, then narrow by client, status or priority; More filters holds the rest. Filtered to one client or MBA, you also see its notes, decisions and thread. Board shows the same tasks as one lane per client.",
+        text: "Tasks opens on your open tasks, grouped by when they are due. Looking at switches between Me and one client. The tiles on top are filters: press one to see those tasks. Narrow by client, status or priority; More filters holds the rest. Filtered to one client or MBA, you also see its notes, decisions and thread. Board shows every status, with Done for the last 14 days; Rows by client splits it by client.",
         anchor: "codex-filters",
       },
       {

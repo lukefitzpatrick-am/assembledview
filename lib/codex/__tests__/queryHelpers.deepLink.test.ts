@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import {
+  parseDoneSince,
   applyTasksFilterChange,
   buildTasksFetchParams,
   parseMbaNumbersQuery,
@@ -229,4 +230,10 @@ test("B42 My Work: ?mywork= parses, serialises and becomes my_work, replacing mi
   const off = build({ page: 1, perPage: 10, sort: "due_asc", mine: true, myWeek: false })
   assert.equal(off.get("my_work"), null)
   assert.equal(off.get("mine"), "1")
+})
+
+test("done_since accepts a day only", () => {
+  assert.equal(parseDoneSince("2026-12-02"), "2026-12-02")
+  assert.equal(parseDoneSince("2026-12-02'; drop"), undefined)
+  assert.equal(parseDoneSince(null), undefined)
 })

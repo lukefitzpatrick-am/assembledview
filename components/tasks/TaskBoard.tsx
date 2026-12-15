@@ -565,6 +565,11 @@ type Props = {
   byClient?: boolean
 }
 
+/** Q664: an empty status column shrinks to a thin strip (still a drop target). */
+function emptyKeys(statuses: readonly TaskStatus[], size: (status: TaskStatus) => number): ReadonlySet<string> {
+  return new Set(statuses.filter((status) => size(status) === 0))
+}
+
 /** The Tasks board: status columns, as one board or one lane per client. */
 export function TaskBoard({
   columns,
@@ -611,6 +616,7 @@ export function TaskBoard({
               source={source}
               columns={lane.columns}
               counts={Object.fromEntries(statuses.map((s) => [s, lane.columns[s].length]))}
+              collapsedKeys={emptyKeys(statuses, (s) => lane.columns[s].length)}
               onLoadMore={() => undefined}
               sort={sort}
               clientNameFor={() => null}
@@ -648,6 +654,7 @@ export function TaskBoard({
       source={source}
       columns={columns}
       counts={counts}
+      collapsedKeys={emptyKeys(visibleBoardStatuses(statusFilter), (s) => counts[s] ?? 0)}
       onLoadMore={(key) => {
         if (isTaskStatus(key)) onLoadMore(key)
       }}

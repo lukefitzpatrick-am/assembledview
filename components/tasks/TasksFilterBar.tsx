@@ -1,7 +1,7 @@
 "use client"
 
 import { rosterDisplayName } from "@/lib/codex/rosterResolve"
-import { Columns3, LayoutList, X } from "lucide-react"
+import { ChevronDown, Columns3, LayoutList, X } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -22,7 +22,17 @@ import {
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { MultiSelectCombobox } from "@/components/ui/multi-select-combobox"
-import { isOpenStatusSet } from "@/lib/codex/focusTiles"
+import { isOpenStatusSet, OPEN_STATUSES } from "@/lib/codex/focusTiles"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { TaskMbaSelect } from "@/components/tasks/TaskMbaSelect"
 import type { MbaPlanRow } from "@/lib/codex/clientMbas"
@@ -98,6 +108,9 @@ export type TasksFilterBarProps = {
   mine: boolean
   myWeek: boolean
   tasksLayout: "list" | "board"
+  /** Board only: one row of status columns per client. */
+  boardByClient: boolean
+  onBoardByClient: (on: boolean) => void
   sort: TaskSortKey
   onSort: (sort: TaskSortKey) => void
   clients: ClientOpt[]
@@ -119,6 +132,15 @@ export type TasksFilterBarProps = {
   onMyWeek: (on: boolean) => void
   onLayout: (v: "list" | "board") => void
   onClearAll: () => void
+}
+
+/** Q662: one status picker, named by what it shows. */
+export function statusPickerLabel(statuses: readonly string[]): string {
+  if (statuses.length === 0) return "Everything"
+  if (isOpenStatusSet(statuses)) return "Open tasks"
+  if (statuses.length === 1 && statuses[0] === "done") return "Done"
+  if (statuses.length <= 2) return statuses.map((v) => statusMeta(v).label).join(", ")
+  return `${statuses.length} statuses`
 }
 
 function memberOptions(members: MemberOpt[], includeUnassigned: boolean) {
@@ -164,6 +186,8 @@ export function TasksFilterBar({
   mine,
   myWeek,
   tasksLayout,
+  boardByClient,
+  onBoardByClient,
   sort,
   onSort,
   clients,
@@ -337,24 +361,42 @@ export function TasksFilterBar({
           disabled={noClient}
           buttonClassName="h-8 w-[11rem]"
         />
-        <span className="ml-1 text-xs font-medium text-muted-foreground" aria-hidden>
-          Show
-        </span>
-        <ToggleGroup
-          type="multiple"
-          variant="outline"
-          size="sm"
-          className="flex flex-wrap justify-start"
-          value={statusFilter}
-          onValueChange={onStatus}
-          aria-label="Status"
-        >
-          {STATUSES.map((s) => (
-            <ToggleGroupItem key={s.value} value={s.value} aria-label={s.label}>
-              {s.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" size="sm" className="h-8 gap-1">
+              Status: {statusPickerLabel(statusFilter)}
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuRadioGroup
+              value={statusPickerLabel(statusFilter)}
+              onValueChange={(v) => {
+                if (v === "Open tasks") onStatus([...OPEN_STATUSES])
+                else if (v === "Done") onStatus(["done"])
+                else if (v === "Everything") onStatus([])
+              }}
+            >
+              <DropdownMenuRadioItem value="Open tasks">Open tasks (not done)</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="Done">Done</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="Everything">Everything</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Pick statuses</DropdownMenuLabel>
+            {STATUSES.map((st) => (
+              <DropdownMenuCheckboxItem
+                key={st.value}
+                checked={statusFilter.includes(st.value)}
+                onSelect={(e) => e.preventDefault()}
+                onCheckedChange={(on) =>
+                  onStatus(on ? [...statusFilter, st.value] : statusFilter.filter((v) => v !== st.value))
+                }
+              >
+                {st.label}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
         <MultiSelectCombobox
           id="tasks-priority"
           options={taskPriorityChoices(showAsap || priorities.includes("asap"))
@@ -547,17 +589,23 @@ export function TasksFilterBar({
             onValueChange={(v) => {
               if (v === "list" || v === "board") onLayout(v)
             }}
-            aria-label="Choose Focus list or Board by client"
+            aria-label="Choose list or board"
           >
             <ToggleGroupItem value="list" className="gap-1.5 px-2.5">
               <LayoutList className="h-4 w-4" aria-hidden />
-              Focus list
+              List
             </ToggleGroupItem>
             <ToggleGroupItem value="board" className="gap-1.5 px-2.5">
               <Columns3 className="h-4 w-4" aria-hidden />
-              Board by client
+              Board
             </ToggleGroupItem>
           </ToggleGroup>
+          {tasksLayout === "board" ? (
+            <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Switch checked={boardByClient} onCheckedChange={onBoardByClient} aria-label="Rows by client" />
+              Rows by client
+            </label>
+          ) : null}
         </div>
       </div>
       {chips.length > 0 ? (

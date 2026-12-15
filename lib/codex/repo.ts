@@ -220,6 +220,8 @@ export type ListTasksFilters = {
    * `only` keeps just them (its count). Nothing is closed or changed.
    */
   staleMeeting?: "hide" | "only"
+  /** Board "Done" column: done tasks only when last changed on or after this day (YYYY-MM-DD). */
+  doneSince?: string
   /** Title, description, or MBA contains this text (case-insensitive). */
   q?: string
   includeDeleted?: boolean
@@ -773,6 +775,8 @@ function taskListWhere(filters: ListTasksFilters): SQL | undefined {
   const stale = staleMeetingCondition(filters.now)
   if (filters.staleMeeting === "only") conds.push(stale)
   else if (filters.staleMeeting === "hide") conds.push(sql`not (${stale})`)
+  // Done since the start of that Sydney day, by when it was finished (an edit later does not bring it back).
+  if (filters.doneSince) conds.push(sql`(${tasks.status} <> 'done' or coalesce(${tasks.completedAt}, ${tasks.updatedAt}, ${tasks.createdAt}) >= (${filters.doneSince}::date::timestamp at time zone 'Australia/Sydney'))`)
   const search = taskSearchCondition(filters.q)
   if (search) conds.push(search)
 

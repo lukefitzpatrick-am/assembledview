@@ -573,6 +573,14 @@ export function parseStaleMeeting(raw: string | null | undefined): StaleMeeting 
  * The list folds old meeting actions away unless the person is looking for
  * them: a text search or the AVA source filter shows everything.
  */
+/** `done_since` on the task list: a YYYY-MM-DD day, anything else is unset. */
+export function parseDoneSince(raw: string | null | undefined): string | undefined {
+  return raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : undefined
+}
+
+/** The board's Done column shows the last 14 days (Q672). */
+export const BOARD_DONE_DAYS = 14
+
 export function foldsStaleMeetings(input: { q?: string | null; sources?: readonly string[] | null }): boolean {
   return !input.q?.trim() && !(input.sources ?? []).includes("ava")
 }
