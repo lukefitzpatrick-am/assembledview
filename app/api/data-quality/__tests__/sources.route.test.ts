@@ -18,6 +18,7 @@ if (typeof mock.module === "function") {
   await mock.module("@/lib/features/server", { namedExports: { isFeatureOn: async () => switchOn } })
   await mock.module("@/lib/dataQuality/sourceArrival.server", { namedExports: { readSourceArrival: arrivalMock } })
   await mock.module("@/lib/pacing/admin/unmappedDelivery", { namedExports: { getUnmappedDelivery: unmatchedMock } })
+  await mock.module("@/lib/dataQuality/arrivalRecord.server", { namedExports: { readFirstSyncs: async () => new Map([["reddit", "2026-12-15 04:00"]]) } })
   await mock.module("@/lib/snowflake/query", { namedExports: { querySnowflake: async () => [] } })
 }
 
@@ -49,6 +50,7 @@ test("a failed unmatched read still returns the grid", { skip }, async () => {
   assert.equal(res.status, 200)
   const body = (await res.json()) as { sources: unknown[]; unmatched: unknown[]; unmatchedError: boolean; now: { ymd: string } }
   assert.equal(body.sources.length, 1)
+  assert.equal((body.sources[0] as { firstSyncedAt: string }).firstSyncedAt, "2026-12-15 04:00")
   assert.deepEqual(body.unmatched, [])
   assert.equal(body.unmatchedError, true)
   assert.match(body.now.ymd, /^\d{4}-\d{2}-\d{2}$/)

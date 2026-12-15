@@ -1,3 +1,6 @@
+import type { ArrivalRow } from "@/lib/dataQuality/arrivalRecord.server"
+import { ARRIVAL_LABEL, SOURCES, type ArrivalState } from "@/lib/dataQuality/sourceArrival"
+
 import type { OpsCheckResult, OpsCheckStatus, OpsHealthReport } from "./types"
 
 export function summariseStatuses(results: OpsCheckResult[]): Pick<
@@ -36,31 +39,21 @@ export function worstStatus(statuses: OpsCheckStatus[]): OpsCheckStatus {
   return "green"
 }
 
-/** Days behind Melbourne calendar as-of (0 = fresh through yesterday or today). */
-export function daysBehindMaxDate(maxDate: string | null, asOfDate: string): number | null {
-  if (!maxDate) return null
-  const max = Date.parse(`${maxDate.slice(0, 10)}T00:00:00Z`)
-  const asOf = Date.parse(`${asOfDate}T00:00:00Z`)
-  if (!Number.isFinite(max) || !Number.isFinite(asOf)) return null
-  return Math.round((asOf - max) / 86_400_000)
-}
+const SOURCE_STATUS: Partial<Record<ArrivalState, OpsCheckStatus>> = { missing: "red", no_rows: "red", late: "amber", partial: "amber" }
 
 /**
- * Warehouse freshness: red if > 2 days behind as-of, amber if exactly 2, green if ≤ 1.
- * Missing max date → red.
+ * Data sources (Q463): the Data quality > Sources rules (`judgeSource`), every
+ * source. Missing or no rows with a live line is red; late or partial is amber.
+ * Synced with nothing running, waiting and not expected are green.
  */
-export function freshnessStatus(daysBehind: number | null): OpsCheckStatus {
-  if (daysBehind === null) return "red"
-  if (daysBehind > 2) return "red"
-  if (daysBehind === 2) return "amber"
-  return "green"
-}
-
-/**
- * Row-volume anomaly: amber if yesterday < 50% of trailing mean, red if 0 where mean > 0.
- */
-export function rowVolumeStatus(yesterdayCount: number, trailingMean: number): OpsCheckStatus {
-  if (trailingMean > 0 && yesterdayCount === 0) return "red"
-  if (trailingMean > 0 && yesterdayCount < trailingMean * 0.5) return "amber"
-  return "green"
+export function sourcesHealth(rows: readonly Pick<ArrivalRow, "sourceKey" | "state">[]): OpsCheckResult {
+  const problems = rows.filter((r) => SOURCE_STATUS[r.state])
+  const label = (key: string) => SOURCES.find((s) => s.key === key)?.label ?? key
+  return {
+    name: "Data sources",
+    status: worstStatus(problems.map((r) => SOURCE_STATUS[r.state]!)),
+    detail: problems.length
+      ? problems.map((r) => `${label(r.sourceKey)}: ${ARRIVAL_LABEL[r.state]}`).join("; ")
+      : `All ${rows.length} sources fine`,
+  }
 }

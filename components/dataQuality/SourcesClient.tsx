@@ -12,8 +12,8 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
 import {
   ARRIVAL_LABEL,
   SOURCES,
-  arrivalState,
   dayCell,
+  judgeSource,
   sourceKeyOf,
   type ArrivalState,
   type DayCell,
@@ -87,19 +87,16 @@ function dayLabel(iso: string): string {
 }
 
 function buildRows(data: Payload): Row[] {
-  const yesterday = addDaysISO(data.now.ymd, -1)
   return SOURCES.map((def) => {
     const read = data.sources.find((s) => s.key === def.key) ?? { key: def.key, days: [], syncedAt: null, liveLines: 0, lastFile: null }
-    const y = read.days.find((d) => d.date === yesterday)
-    const before = read.days.filter((d) => d.date < yesterday && d.date >= addDaysISO(yesterday, -7))
-    const avg7 = before.reduce((n, d) => n + d.rows, 0) / 7
+    const judged = judgeSource(def, read, data.now)
     const rows = read.days.reduce((n, d) => n + d.rows, 0)
     const matched = read.days.reduce((n, d) => n + d.matchedRows, 0)
     return {
       def,
       read,
-      state: arrivalState(def, read, y?.rows ?? 0, avg7, data.now),
-      rowsYesterday: y?.rows ?? 0,
+      state: judged.state,
+      rowsYesterday: judged.rowsYesterday,
       matchedShare: rows > 0 ? matched / rows : null,
       unmatchedRows: rows - matched,
       names: data.unmatched.filter((u) => sourceKeyOf(u.channel, u.platformEntityId) === def.key),

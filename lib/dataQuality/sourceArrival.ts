@@ -11,6 +11,7 @@
  *
  * Pure: no Snowflake. Client-safe. The read is ./sourceArrival.server.ts.
  */
+import { addDaysISO } from "@/lib/dates/civil"
 import type { MelbourneParts } from "@/lib/dates/melbourne"
 import { CM360_PACING_CHANNEL } from "@/lib/pacing/relabel/shared/types"
 
@@ -141,6 +142,8 @@ export type SourceArrivalRead = {
   days: SourceDay[]
   /** Melbourne `YYYY-MM-DD HH:MM`: newest sync seen (row stamp, schema change or file received). */
   syncedAt: string | null
+  /** First sync seen today, from the daily arrival record (Q458); null before the first record. */
+  firstSyncedAt?: string | null
   /** Plan lines live yesterday that this source served in the last 30 days. */
   liveLines: number
   /** Email files: names of the newest file and its status. */
@@ -186,7 +189,7 @@ function minutesOf(stamp: string): number {
  */
 export function arrivalState(
   def: Pick<SourceDef, "expectedMinutes" | "weekdaysOnly">,
-  read: Pick<SourceArrivalRead, "syncedAt" | "liveLines">,
+  read: Pick<SourceArrivalRead, "syncedAt" | "liveLines" | "firstSyncedAt">,
   rowsYesterday: number,
   avg7: number,
   now: Pick<MelbourneParts, "ymd" | "hour" | "minute" | "weekday">,
@@ -200,10 +203,10 @@ export function arrivalState(
   }
   if (rowsYesterday === 0) return read.liveLines > 0 ? "no_rows" : "quiet"
   if (avg7 > 0 && rowsYesterday < avg7 * PARTIAL_SHARE) return "partial"
-  // shortcut: a Fivetran schema stamp is its newest change, so a second sync later in the
-  // day would read late; only email files (first file today) are judged late until the
-  // daily arrival record keeps the first sync (phase 2).
-  return def.weekdaysOnly && minutesOf(read.syncedAt!) > deadline ? "late" : "on_time"
+  // A Fivetran schema stamp is its newest change, so a second sync later in the day would
+  // read late: judge the first sync the daily record saw. Email files carry their first file.
+  const first = read.firstSyncedAt ?? (def.weekdaysOnly ? read.syncedAt : null)
+  return first && first.slice(0, 10) === now.ymd && minutesOf(first) > deadline ? "late" : "on_time"
 }
 
 /** States that count as a problem on the page counters. */
@@ -215,4 +218,19 @@ export type DayCell = "delivered" | "partial" | "none"
 export function dayCell(rows: number, avg: number): DayCell {
   if (rows === 0) return "none"
   return avg > 0 && rows < avg * PARTIAL_SHARE ? "partial" : "delivered"
+}
+
+export type SourceJudgement = { state: ArrivalState; rowsYesterday: number; avg7: number }
+
+/** One source's state today, from its read: yesterday's rows against the 7 days before. Shared by the page and the daily record. */
+export function judgeSource(
+  def: SourceDef,
+  read: SourceArrivalRead,
+  now: Pick<MelbourneParts, "ymd" | "hour" | "minute" | "weekday">,
+): SourceJudgement {
+  const yesterday = addDaysISO(now.ymd, -1)
+  const rowsYesterday = read.days.find((d) => d.date === yesterday)?.rows ?? 0
+  const from = addDaysISO(yesterday, -7)
+  const avg7 = read.days.filter((d) => d.date < yesterday && d.date >= from).reduce((n, d) => n + d.rows, 0) / 7
+  return { state: arrivalState(def, read, rowsYesterday, avg7, now), rowsYesterday, avg7 }
 }

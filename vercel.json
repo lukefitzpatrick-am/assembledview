@@ -102,6 +102,10 @@
       "schedule": "15 21 * * *"
     },
     {
+      "path": "/api/cron/data-source-arrivals",
+      "schedule": "*/30 18-23,0-3 * * *"
+    },
+    {
       "path": "/api/cron/reports-enqueue",
       "schedule": "5 20 3,4 * *"
     },

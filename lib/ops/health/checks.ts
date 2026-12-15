@@ -3,152 +3,23 @@ import "server-only"
 import { sql } from "drizzle-orm"
 
 import { db } from "@/db"
-import { querySnowflake } from "@/lib/snowflake/query"
-import { normalizeDailyFactDate } from "@/lib/snowflake/normalizeDate"
-import { SOCIAL_PACING_TABLE } from "@/lib/pacing/social-channels"
+import { arrivalRows, readFirstSyncs, withFirstSyncs } from "@/lib/dataQuality/arrivalRecord.server"
+import { readSourceArrival } from "@/lib/dataQuality/sourceArrival.server"
 import { getCachedPlanningMeta } from "@/lib/planning/metaCache"
 import type { OpsCheckResult } from "./types"
-import {
-  daysBehindMaxDate,
-  freshnessStatus,
-  rowVolumeStatus,
-  worstStatus,
-} from "./status"
-import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { sourcesHealth } from "./status"
+import { getMelbourneTodayISO, melbourneParts } from "@/lib/dates/melbourne"
 import { loadWebVitalsP75 } from "@/lib/vitals/store.server"
 import { webVitalsCheck } from "@/lib/vitals/summary"
-import { addDaysISO } from "@/lib/dates/civil"
 
-const SEARCH_FACT = "ASSEMBLEDVIEW.MART.SEARCH_PACING_FACT"
-const PACING_FACT = "ASSEMBLEDVIEW.MART.PACING_FACT"
-/** Carries SOURCE ('Taboola', 'DV360', ...); PACING_FACT labels both 'Programmatic - Display'. */
-const PLATFORM_SPEND_DAY = "ASSEMBLEDVIEW.MART.VW_PLATFORM_SPEND_LINE_DAY"
-
-type PlatformSpec = {
-  name: string
-  table: string
-  channelWhere: string | null
-}
-
-/**
- * Platforms checked against existing MART facts (no new Snowflake objects).
- * cm360 → ad-serving channel (app convention); google → SEARCH_PACING_FACT.
- */
-const PLATFORMS: PlatformSpec[] = [
-  { name: "google", table: SEARCH_FACT, channelWhere: null },
-  { name: "meta", table: SOCIAL_PACING_TABLE, channelWhere: "LOWER(CHANNEL) LIKE '%meta%'" },
-  { name: "tiktok", table: SOCIAL_PACING_TABLE, channelWhere: "LOWER(CHANNEL) LIKE '%tiktok%'" },
-  // VW_PACING_TABOOLA writes CHANNEL 'Programmatic - Display', so a CHANNEL
-  // filter never matched Taboola; SOURCE in the spend view does.
-  { name: "taboola", table: PLATFORM_SPEND_DAY, channelWhere: "SOURCE = 'Taboola'" },
-  {
-    name: "cm360",
-    table: PACING_FACT,
-    channelWhere: "(LOWER(CHANNEL) LIKE '%ad serving%' OR LOWER(CHANNEL) LIKE '%cm360%')",
-  },
-  { name: "dv360", table: PLATFORM_SPEND_DAY, channelWhere: "SOURCE = 'DV360'" },
-]
-
-type FreshnessRow = {
-  PLATFORM: string
-  MAX_DATE: string | null
-  YDAY_ROWS: number | null
-  TRAIL_MEAN: number | null
-}
-
-async function queryPlatformStats(yesterday: string): Promise<FreshnessRow[]> {
-  const trailStart = addDaysISO(yesterday, -7)
-
-  const parts = PLATFORMS.map((p) => {
-    const whereExtra = p.channelWhere ? `AND ${p.channelWhere}` : ""
-    return `
-      SELECT
-        '${p.name}' AS PLATFORM,
-        MAX(CAST(DATE_DAY AS DATE)) AS MAX_DATE,
-        COUNT_IF(CAST(DATE_DAY AS DATE) = TO_DATE(?)) AS YDAY_ROWS,
-        (
-          SELECT AVG(daily_cnt)
-          FROM (
-            SELECT CAST(DATE_DAY AS DATE) AS d, COUNT(*) AS daily_cnt
-            FROM ${p.table}
-            WHERE CAST(DATE_DAY AS DATE) >= TO_DATE(?)
-              AND CAST(DATE_DAY AS DATE) < TO_DATE(?)
-              ${whereExtra}
-            GROUP BY 1
-          )
-        ) AS TRAIL_MEAN
-      FROM ${p.table}
-      WHERE 1=1 ${whereExtra}
-    `
-  })
-
-  const binds: string[] = []
-  for (let i = 0; i < PLATFORMS.length; i++) {
-    binds.push(yesterday, trailStart, yesterday)
-  }
-
-  const sql = parts.join("\nUNION ALL\n")
-  const rows = await querySnowflake<FreshnessRow>(sql, binds, {
-    label: "ops_health_platform_stats",
-  })
-  return rows ?? []
-}
-
-function checksFromPlatformStats(
-  asOfDate: string,
-  rows: FreshnessRow[],
-): { freshness: OpsCheckResult; volume: OpsCheckResult } {
-  const byName = new Map(rows.map((r) => [String(r.PLATFORM).toLowerCase(), r]))
-  const freshParts: string[] = []
-  const freshStatuses: ReturnType<typeof freshnessStatus>[] = []
-  const volParts: string[] = []
-  const volStatuses: ReturnType<typeof rowVolumeStatus>[] = []
-
-  for (const p of PLATFORMS) {
-    const row = byName.get(p.name)
-    const maxDate = row?.MAX_DATE ? normalizeDailyFactDate(row.MAX_DATE) : null
-    const behind = daysBehindMaxDate(maxDate, asOfDate)
-    const fSt = freshnessStatus(behind)
-    freshStatuses.push(fSt)
-    freshParts.push(
-      `${p.name}: max=${maxDate ?? "none"} (${behind === null ? "?" : behind}d behind)`,
-    )
-
-    const yday = Number(row?.YDAY_ROWS ?? 0)
-    const mean = Number(row?.TRAIL_MEAN ?? 0)
-    const vSt = rowVolumeStatus(yday, mean)
-    volStatuses.push(vSt)
-    volParts.push(`${p.name}: yday=${yday} mean7=${Number.isFinite(mean) ? mean.toFixed(0) : "0"}`)
-  }
-
-  return {
-    freshness: {
-      name: "Warehouse freshness",
-      status: worstStatus(freshStatuses),
-      detail: freshParts.join("; "),
-    },
-    volume: {
-      name: "Row-volume anomaly",
-      status: worstStatus(volStatuses),
-      detail: volParts.join("; "),
-    },
-  }
-}
-
-export async function checkWarehouseAndVolume(asOfDate: string): Promise<{
-  freshness: OpsCheckResult
-  volume: OpsCheckResult
-}> {
-  const yesterday = addDaysISO(asOfDate, -1)
+/** Q463: the same rules and sources as Data quality > Sources, with the first sync from the daily record. */
+async function checkDataSources(now: Date): Promise<OpsCheckResult> {
+  const asOfDate = getMelbourneTodayISO(now)
   try {
-    const rows = await queryPlatformStats(yesterday)
-    return checksFromPlatformStats(asOfDate, rows)
+    const [reads, firstSyncs] = await Promise.all([readSourceArrival(), readFirstSyncs(asOfDate)])
+    return sourcesHealth(arrivalRows(withFirstSyncs(reads, firstSyncs, asOfDate), melbourneParts(now)))
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err)
-    return {
-      freshness: { name: "Warehouse freshness", status: "red", detail },
-      volume: { name: "Row-volume anomaly", status: "red", detail },
-    }
+    return { name: "Data sources", status: "red", detail: err instanceof Error ? err.message : String(err) }
   }
 }
 
@@ -374,8 +245,8 @@ async function checkWebVitals(): Promise<OpsCheckResult> {
 export async function runOpsHealthChecks(now: Date = new Date()) {
   const asOfDate = getMelbourneTodayISO(now)
 
-  const [platformChecks, methodology, xeroSync, xeroFailures, vitals] = await Promise.all([
-    checkWarehouseAndVolume(asOfDate),
+  const [sources, methodology, xeroSync, xeroFailures, vitals] = await Promise.all([
+    checkDataSources(now),
     checkPlanningMethodology(),
     checkXeroSyncFreshness(now),
     checkXeroStageFailures(now),
@@ -386,8 +257,7 @@ export async function runOpsHealthChecks(now: Date = new Date()) {
     asOfDate,
     checkedAt: now.toISOString(),
     results: [
-      platformChecks.freshness,
-      platformChecks.volume,
+      sources,
       methodology,
       xeroSync,
       xeroFailures,

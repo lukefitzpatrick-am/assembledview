@@ -3,9 +3,7 @@ import { test } from "node:test"
 
 import {
   buildOpsHealthSubject,
-  daysBehindMaxDate,
-  freshnessStatus,
-  rowVolumeStatus,
+  sourcesHealth,
   summariseStatuses,
 } from "../status"
 
@@ -40,25 +38,20 @@ test("subject red uses first red name", () => {
   )
 })
 
-test("freshness thresholds", () => {
-  assert.equal(freshnessStatus(0), "green")
-  assert.equal(freshnessStatus(1), "green")
-  assert.equal(freshnessStatus(2), "amber")
-  assert.equal(freshnessStatus(3), "red")
-  assert.equal(freshnessStatus(null), "red")
-})
-
-test("daysBehindMaxDate", () => {
-  assert.equal(daysBehindMaxDate("2026-07-10", "2026-07-11"), 1)
-  assert.equal(daysBehindMaxDate("2026-07-09", "2026-07-11"), 2)
-  assert.equal(daysBehindMaxDate(null, "2026-07-11"), null)
-})
-
-test("row volume anomaly", () => {
-  assert.equal(rowVolumeStatus(100, 100), "green")
-  assert.equal(rowVolumeStatus(40, 100), "amber")
-  assert.equal(rowVolumeStatus(0, 100), "red")
-  assert.equal(rowVolumeStatus(0, 0), "green")
+test("data sources: missing is red, late amber, quiet green (Q463)", () => {
+  assert.deepEqual(sourcesHealth([{ sourceKey: "reddit", state: "quiet" }, { sourceKey: "meta", state: "on_time" }]), {
+    name: "Data sources",
+    status: "green",
+    detail: "All 2 sources fine",
+  })
+  const r = sourcesHealth([
+    { sourceKey: "meta", state: "late" },
+    { sourceKey: "google_ads", state: "missing" },
+    { sourceKey: "reddit", state: "quiet" },
+  ])
+  assert.equal(r.status, "red")
+  assert.match(r.detail, /^Meta: .+; Google Ads: .+$/)
+  assert.equal(sourcesHealth([{ sourceKey: "pinterest", state: "partial" }]).status, "amber")
 })
 
 test("summariseStatuses", () => {
