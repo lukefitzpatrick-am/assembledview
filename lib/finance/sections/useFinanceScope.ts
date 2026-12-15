@@ -31,6 +31,9 @@ export type FinanceScopeState = {
   hydrateFromUrl: (params: URLSearchParams, opts?: { bump?: boolean }) => void
   toSearchParams: () => URLSearchParams
   isDirty: () => boolean
+  /** Q652: the Mine default is offered once per page load, then the person's choice stands. */
+  mineDefaultDone: boolean
+  markMineDefaultDone: () => void
 }
 
 /** B43: the default FY and range end on the Melbourne month. */
@@ -44,6 +47,8 @@ export const useFinanceScopeStore = create<FinanceScopeState>((set, get) => ({
   applied: cloneScope(initial),
   draft: cloneScope(initial),
   scopeVersion: 1,
+  mineDefaultDone: false,
+  markMineDefaultDone: () => set({ mineDefaultDone: true }),
 
   setDraft: (partial) => {
     set((state) => ({

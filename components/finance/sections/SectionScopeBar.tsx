@@ -13,7 +13,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { navChipClass } from "@/components/layout/navChip"
+import { useAuthContext } from "@/contexts/AuthContext"
 import { coalescedGetJson } from "@/lib/api/coalescedGetJson"
+import type { FinanceOwnersPayload } from "@/lib/finance/financeOwners"
+import { isMineScope, myFinanceClientIds, shouldApplyMineDefault } from "@/lib/finance/sections/mineScope"
 import { fyDisplayLabel, fySelectOptions } from "@/lib/finance/months"
 import { useFinanceScopeStore } from "@/lib/finance/sections/useFinanceScope"
 import { cn } from "@/lib/utils"
@@ -26,6 +30,9 @@ type ClientRow = { id: number; mp_client_name: string }
  *
  * `variant="fy-only"` hides month range + clients (Forecasting — FY-native).
  * Month controls are omitted entirely (not disabled) to avoid confusing chrome.
+ *
+ * Q652: a client finance owner gets Mine / All clients. On the first finance page of a
+ * page load with no clients in the URL, Mine is applied for them; after that their pick stands.
  */
 export function SectionScopeBar({
   showingLabel,
@@ -50,13 +57,43 @@ export function SectionScopeBar({
   const hydrateFromUrl = useFinanceScopeStore((s) => s.hydrateFromUrl)
   const toSearchParams = useFinanceScopeStore((s) => s.toSearchParams)
   const dirty = useFinanceScopeStore((s) => s.isDirty())
+  const appliedClients = useFinanceScopeStore((s) => s.applied.clients)
+  const { user } = useAuthContext()
+  const email = user?.email ?? null
 
   const [clients, setClients] = useState<ClientRow[]>([])
+  const [mine, setMine] = useState<number[]>([])
 
   useEffect(() => {
     hydrateFromUrl(new URLSearchParams(searchParams?.toString() ?? ""))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once per mount / URL entry
   }, [])
+
+  useEffect(() => {
+    if (fyOnly || !email) return
+    let cancelled = false
+    const urlHasClients = Boolean(new URLSearchParams(searchParams?.toString() ?? "").get("clients"))
+    void coalescedGetJson<FinanceOwnersPayload>("/api/finance/owners")
+      .then((payload) => myFinanceClientIds(payload, email))
+      .catch(() => [] as number[])
+      .then((ids) => {
+        if (cancelled) return
+        setMine(ids)
+        const store = useFinanceScopeStore.getState()
+        const apply = shouldApplyMineDefault({
+          alreadyDone: store.mineDefaultDone,
+          urlHasClients,
+          appliedClients: store.applied.clients,
+          mine: ids,
+        })
+        store.markMineDefaultDone()
+        if (apply) pickClients(ids)
+      })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount and signed-in person
+  }, [email, fyOnly])
 
   useEffect(() => {
     let cancelled = false
@@ -102,6 +139,13 @@ export function SectionScopeBar({
     replaceUrlWithScope(toSearchParams())
   }
 
+  /** Changes only the clients: unapplied month or FY edits in the bar are dropped, not applied. */
+  const pickClients = (ids: number[]) => {
+    setDraft({ ...useFinanceScopeStore.getState().applied, clients: ids })
+    commitApply()
+  }
+  const mineOn = isMineScope(appliedClients, mine)
+
   const commitReset = () => {
     reset()
     replaceUrlWithScope(toSearchParams())
@@ -109,6 +153,26 @@ export function SectionScopeBar({
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
+      {!fyOnly && mine.length > 0 ? (
+        <div role="group" aria-label="Whose clients" className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-pressed={mineOn}
+            className={navChipClass(mineOn)}
+            onClick={() => pickClients(mine)}
+          >
+            Mine ({mine.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={appliedClients.length === 0}
+            className={navChipClass(appliedClients.length === 0)}
+            onClick={() => pickClients([])}
+          >
+            All clients
+          </button>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
           <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">

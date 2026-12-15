@@ -306,7 +306,7 @@ export const HELP_TIPS = {
   planUnallocated: "Budget less everything allocated to lines. Amber means the lines add up to more than the budget.",
   planPublish:
     "Publish creates the version that clients, billing and pacing read. On a plan that is already published, Save draft keeps your work without changing what they see.",
-  financeScope: "Every finance section uses this month and scope. Change it once here.",
+  financeScope: "Every finance section uses this month and scope. Change it once here. If you are a client finance owner, finance opens on Mine (your clients); press All clients to see everyone.",
   clientFeeEffectiveDate:
     "A rate change takes effect from its date. A plan takes each fee at its start date: the latest change on or before that date, else the Fees box. Plans starting earlier keep their rate when saved again. Published versions never change.",
   clientAlias:

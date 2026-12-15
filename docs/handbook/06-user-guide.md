@@ -67,7 +67,7 @@ Trafficking builds the platform names from the published plan lines. The names c
 
 ## Finance month
 
-Finance has four parts in the sidebar: **Month-end** (where Finance opens: the board, Periods and Finance owners), **Bill**, **Pay** and **Report**. Each part has one row of tabs. Finance works on a month and scope set in the bar at the top of every section. Set it once. Money is ex GST unless a page says otherwise. Owed shows Xero amounts, which include GST.
+Finance has four parts in the sidebar: **Month-end** (where Finance opens: the board, Periods and Finance owners), **Bill**, **Pay** and **Report**. Each part has one row of tabs. Finance works on a month and scope set in the bar at the top of every section. Set it once. If you are a client finance owner, it starts on **Mine** (your clients); press **All clients** to see everyone. Money is ex GST unless a page says otherwise. Owed shows Xero amounts, which include GST.
 
 Work the month in this order.
 
@@ -82,7 +82,7 @@ Other sections:
 - **Billing partner** (Bill). Advertising Associates packs for the month.
 - **Pay.** Supplier invoices, accruals, client-pays lines and fixed cost margin.
 - **Report.** **Spend and margin** (was Investment), **Forecasting** (booked against targets) and **Checks**.
-- **Checks** (Report): **Invoiced vs expected** and **Plan reconciliation**. Checks of the app's figures against Xero and against the billing schedule.
+- **Checks** (Report): **True-up**, **Invoiced vs expected** and **Plan reconciliation**. Checks of the app's figures against Xero and against the billing schedule.
 - **True-up.** Every published plan's invoices against its billing schedule. Only invoices approved and sent in Xero count. A gap under $1 counts as a match. Open a row to fix the schedule or explain the difference.
 
 For invoices to match their plan, put the MBA in the Xero Reference: see [Xero reference convention](./xero-reference-convention.md).
