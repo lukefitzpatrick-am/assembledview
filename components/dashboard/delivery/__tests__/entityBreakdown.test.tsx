@@ -178,7 +178,7 @@ describe("EntityBreakdownTable columns", () => {
     assert.equal(cells[5], "—")
   })
 
-  it("spend variant still renders exactly its six columns in order", () => {
+  it("spend variant renders its eight columns in order", () => {
     const html = renderToStaticMarkup(
       createElement(EntityBreakdownTable, {
         rows: [{ name: "Brand - exact", spend: 12.5, clicks: 4, impressions: 200 }],
@@ -191,12 +191,21 @@ describe("EntityBreakdownTable columns", () => {
 
     const headerBlock = html.match(/<thead[\s\S]*?<\/thead>/)?.[0] ?? ""
     const headers = [...headerBlock.matchAll(/>([^<]+)<\/th>/g)].map((m) => m[1])
-    assert.deepEqual(headers, ["Ad group", "Spend", "Clicks", "Impressions", "CPC", "CTR"])
+    assert.deepEqual(headers, [
+      "Ad group",
+      "Spend",
+      "Clicks",
+      "Impressions",
+      "CPC",
+      "CTR",
+      "Conversions",
+      "CPA",
+    ])
     assert.equal(html.includes(">Video completions<"), false)
     assert.equal(html.includes(">Completion rate<"), false)
   })
 
-  it("search still renders its 6 columns unchanged (regression)", () => {
+  it("search renders its columns with conversions (regression)", () => {
     const html = renderToStaticMarkup(
       createElement(AdGroupBreakdownTable, {
         rows: [
@@ -215,12 +224,30 @@ describe("EntityBreakdownTable columns", () => {
     assert.match(html, />CPC</)
     assert.match(html, />CTR</)
     assert.match(html, /Hide 2 ad groups/)
+    assert.match(html, />Conversions</)
     assert.match(
       html,
-      /Ad group delivery actuals for this search line item\. Spend, clicks, impressions, CPC and CTR only/,
+      /Ad group delivery actuals for this line item\. Spend, clicks, impressions, CPC, CTR, conversions and cost per conversion only/,
     )
     assert.equal(html.includes(">Video completions<"), false)
     assert.equal(html.includes(">Completion rate<"), false)
     assert.equal(html.includes(">Placement<"), false)
+  })
+  it("names the campaign only when a line's ad groups span two campaigns", () => {
+    const render = (rows: { name: string; campaign?: string; spend: number }[]) =>
+      renderToStaticMarkup(
+        createElement(AdGroupBreakdownTable, { rows, knownPlanLineIds: [], defaultOpen: true }),
+      )
+    const two = render([
+      { name: "Maps", campaign: "Brand", spend: 5 },
+      { name: "Maps", campaign: "Generic", spend: 4 },
+    ])
+    assert.match(two, />Brand</)
+    assert.match(two, />Generic</)
+    const one = render([
+      { name: "Maps", campaign: "Brand", spend: 5 },
+      { name: "Guides", campaign: "brand", spend: 4 },
+    ])
+    assert.equal(one.includes(">Brand<"), false)
   })
 })

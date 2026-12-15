@@ -34,10 +34,14 @@ export type SearchPacingLineItemSeries = {
   daily: SearchPacingDailyRow[]
 }
 
-/** Totals-only ad-group grain (LINE_ITEM_NAME = Google Ads AD_GROUP_NAME). No daily series. */
+/**
+ * Totals-only ad-group grain (LINE_ITEM_NAME = Google Ads AD_GROUP_NAME). No daily series.
+ * One row per line, Google Ads campaign and ad group name, ignoring case.
+ */
 export type SearchPacingAdGroupRow = {
   lineItemId: string
   name: string
+  campaignName: string | null
   totals: SearchPacingTotals
 }
 
@@ -106,6 +110,7 @@ type LineItemDailySnowflakeRow = DailySnowflakeRow & {
 type AdGroupTotalsSnowflakeRow = {
   LINE_ITEM_ID: string | null
   LINE_ITEM_NAME: string | null
+  CAMPAIGN_NAME: string | null
   COST: number | null
   CLICKS: number | null
   IMPRESSIONS: number | null
@@ -321,10 +326,12 @@ export async function getSearchPacingData(opts: {
   })
 
   // Totals-only ad-group rollup (same WHERE). No daily rows — payload stays small at 45 names/line.
+  // Names that differ only by case are one ad group; MIN keeps the capitalised spelling.
   const adGroupSql = `
       SELECT
         LOWER(TRIM(COALESCE(CAST(LINE_ITEM_ID AS VARCHAR), ''))) AS LINE_ITEM_ID,
-        LINE_ITEM_NAME AS LINE_ITEM_NAME,
+        MIN(LINE_ITEM_NAME) AS LINE_ITEM_NAME,
+        MIN(CAMPAIGN_NAME) AS CAMPAIGN_NAME,
         SUM(AMOUNT_SPENT) AS COST,
         SUM(CLICKS) AS CLICKS,
         SUM(IMPRESSIONS) AS IMPRESSIONS,
@@ -333,7 +340,10 @@ export async function getSearchPacingData(opts: {
       FROM ASSEMBLEDVIEW.MART.SEARCH_PACING_FACT
       WHERE ${whereClause}
         AND CAST(DATE_DAY AS DATE) BETWEEN TO_DATE(?) AND TO_DATE(?)
-      GROUP BY LOWER(TRIM(COALESCE(CAST(LINE_ITEM_ID AS VARCHAR), ''))), LINE_ITEM_NAME
+      GROUP BY
+        LOWER(TRIM(COALESCE(CAST(LINE_ITEM_ID AS VARCHAR), ''))),
+        LOWER(TRIM(COALESCE(CAMPAIGN_NAME, ''))),
+        LOWER(TRIM(LINE_ITEM_NAME))
       LIMIT ${QUERY_ROW_LIMIT}
     `
 
@@ -351,6 +361,7 @@ export async function getSearchPacingData(opts: {
       return {
         lineItemId,
         name,
+        campaignName: String(r.CAMPAIGN_NAME ?? "").trim() || null,
         totals: {
           cost: toNumber(r.COST),
           clicks: toNumber(r.CLICKS),

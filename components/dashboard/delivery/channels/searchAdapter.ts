@@ -646,9 +646,11 @@ function buildSearchLineItemBlocks(input: {
         .filter((g) => String(g.lineItemId ?? "").trim().toLowerCase() === id)
         .map((g) => ({
           name: g.name,
+          campaign: g.campaignName ?? undefined,
           spend: Number(g.totals?.cost ?? 0),
           clicks: Number(g.totals?.clicks ?? 0),
           impressions: Number(g.totals?.impressions ?? 0),
+          conversions: Number(g.totals?.conversions ?? 0),
         }))
 
       const block: LineItemBlockProps = {

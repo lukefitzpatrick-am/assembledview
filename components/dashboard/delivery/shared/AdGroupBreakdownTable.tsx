@@ -2,7 +2,7 @@
 
 /**
  * Thin search-compatible wrapper around EntityBreakdownTable.
- * Call sites that already pass spend rows keep the previous 6-column table.
+ * Call sites that pass spend rows get the spend table (with conversions and CPA).
  */
 import {
   EntityBreakdownTable,

@@ -110,6 +110,7 @@ type AdSetFactRow = {
   amountSpent?: number
   impressions?: number
   clicks?: number
+  results?: number
 }
 
 /** Group social fact rows by ad-set/ad-group entityId. Blank ids are dropped, not "unknown". */
@@ -120,6 +121,7 @@ export function groupPacingRowsByAdSet(rows: AdSetFactRow[]): EntityBreakdownRow
     spend: number
     impressions: number
     clicks: number
+    conversions: number
   }
   const byId = new Map<string, Acc>()
   for (const row of rows) {
@@ -131,12 +133,14 @@ export function groupPacingRowsByAdSet(rows: AdSetFactRow[]): EntityBreakdownRow
     const spend = Number(row.amountSpent ?? 0) || 0
     const impressions = Number(row.impressions ?? 0) || 0
     const clicks = Number(row.clicks ?? 0) || 0
+    const conversions = Number(row.results ?? 0) || 0
     if (!existing) {
-      byId.set(id, { id, name: nextName, spend, impressions, clicks })
+      byId.set(id, { id, name: nextName, spend, impressions, clicks, conversions })
     } else {
       existing.spend += spend
       existing.impressions += impressions
       existing.clicks += clicks
+      existing.conversions += conversions
       if (!existing.name && nextName) existing.name = nextName
     }
   }
@@ -146,6 +150,7 @@ export function groupPacingRowsByAdSet(rows: AdSetFactRow[]): EntityBreakdownRow
     spend: acc.spend,
     impressions: acc.impressions,
     clicks: acc.clicks,
+    conversions: acc.conversions,
   }))
 }
 

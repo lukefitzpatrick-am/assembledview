@@ -22,6 +22,7 @@ describe("social ad-set breakdown", () => {
         amountSpent: 40,
         impressions: 1000,
         clicks: 20,
+        results: 3,
       },
       {
         entityId: "AS-1",
@@ -29,6 +30,7 @@ describe("social ad-set breakdown", () => {
         amountSpent: 10,
         impressions: 250,
         clicks: 5,
+        results: 2,
       },
       {
         entityId: "as-2",
@@ -36,6 +38,7 @@ describe("social ad-set breakdown", () => {
         amountSpent: 8,
         impressions: 400,
         clicks: 8,
+        results: 1,
       },
     ])
 
@@ -46,6 +49,7 @@ describe("social ad-set breakdown", () => {
     assert.equal(byId["as-1"]?.impressions, 1250)
     assert.equal(byId["as-1"]?.clicks, 25)
     assert.equal(byId["as-2"]?.spend, 8)
+    assert.equal(byId["as-1"]?.conversions, 5)
 
     const html = renderToStaticMarkup(
       createElement(EntityBreakdownTable, {
@@ -61,6 +65,10 @@ describe("social ad-set breakdown", () => {
     assert.match(html, />Spend</)
     assert.match(html, />CPC</)
     assert.match(html, />CTR</)
+    assert.match(html, />Conversions</)
+    assert.match(html, />CPA</)
+    // as-1: $50 over 5 conversions
+    assert.match(html, />\$10\.00</)
     assert.match(html, /Hide 2 ad sets/)
     assert.match(html, /\$/)
     assert.equal(html.includes(">—<"), false)

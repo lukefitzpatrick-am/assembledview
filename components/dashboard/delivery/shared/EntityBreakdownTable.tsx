@@ -36,6 +36,10 @@ export type EntityBreakdownRow = {
   clicks?: number
   impressions?: number
   videoCompletes?: number
+  /** Search conversions or social results. */
+  conversions?: number
+  /** Google Ads campaign. Shown when a line's rows span more than one campaign. */
+  campaign?: string
 }
 
 export type EntityBreakdownNoun = { singular: string; plural: string }
@@ -67,6 +71,11 @@ function formatWholeNumber(value: number | null | undefined) {
 function formatCpc(spend: number, clicks: number): string {
   if (!(clicks > 0) || !Number.isFinite(spend)) return "—"
   return formatCurrency(cpc(spend, clicks) ?? Number.NaN)
+}
+
+function formatCpa(spend: number, conversions: number | null | undefined): string {
+  if (!(Number(conversions) > 0) || !Number.isFinite(spend)) return "—"
+  return formatCurrency(spend / Number(conversions))
 }
 
 function formatCtr(clicks: number, impressions: number): string {
@@ -115,6 +124,11 @@ export function EntityBreakdownTable({
     [rows, showSpend],
   )
 
+  const showCampaign = useMemo(
+    () => new Set(rows.map((r) => r.campaign?.trim().toLowerCase()).filter(Boolean)).size > 1,
+    [rows],
+  )
+
   const groups = useMemo(
     () => (showSpend && creatives && creatives.length > 0 ? creativesByAdSet(sorted, creatives) : null),
     [creatives, showSpend, sorted],
@@ -134,7 +148,7 @@ export function EntityBreakdownTable({
   const n = sorted.length
   const triggerLabel = open ? `Hide ${n} ${entityNoun.plural}` : `Show ${n} ${entityNoun.plural}`
   const caption = showSpend
-    ? "Ad group delivery actuals for this search line item. Spend, clicks, impressions, CPC and CTR only — planned amounts are on the parent line item."
+    ? `${nameHeader} delivery actuals for this line item. Spend, clicks, impressions, CPC, CTR, conversions and cost per conversion only — planned amounts are on the parent line item.`
     : `${nameHeader} delivery actuals for this line item. Impressions, clicks, CTR, video completions and completion rate only — planned amounts are on the parent line item.`
 
   return (
@@ -166,6 +180,8 @@ export function EntityBreakdownTable({
                     <TableHead className="text-right">Impressions</TableHead>
                     <TableHead className="text-right">CPC</TableHead>
                     <TableHead className="text-right">CTR</TableHead>
+                    <TableHead className="text-right">Conversions</TableHead>
+                    <TableHead className="text-right">CPA</TableHead>
                   </>
                 ) : (
                   <>
@@ -185,6 +201,13 @@ export function EntityBreakdownTable({
                 const clicks = Number(row.clicks ?? 0)
                 const impressions = Number(row.impressions ?? 0)
                 const spend = Number(row.spend ?? 0)
+                const withCampaign =
+                  showCampaign && row.campaign ? (
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate">{display}</span>
+                      <span className="truncate text-xs font-normal text-muted-foreground">{row.campaign}</span>
+                    </span>
+                  ) : null
                 const groupKey = adSetGroupKey(row)
                 const group = groups?.get(groupKey)
                 const expandable = Boolean(group && group.creatives.length > 0)
@@ -196,9 +219,12 @@ export function EntityBreakdownTable({
                     ]
                   : []
                 return (
-                  <Fragment key={row.id ?? raw}>
+                  <Fragment key={row.id ?? `${row.campaign ?? ""}|${raw}`}>
                   <TableRow data-ad-set-row={groupKey}>
-                    <TableCell className="max-w-[14rem] truncate font-medium" title={raw}>
+                    <TableCell
+                      className="max-w-[14rem] truncate font-medium"
+                      title={showCampaign && row.campaign ? `${raw} (${row.campaign})` : raw}
+                    >
                       {expandable ? (
                         <button
                           type="button"
@@ -214,13 +240,13 @@ export function EntityBreakdownTable({
                             )}
                             aria-hidden
                           />
-                          <span className="truncate">{display}</span>
+                          {withCampaign ?? <span className="truncate">{display}</span>}
                           <span className="sr-only">
                             {expanded ? ", hide creatives" : `, show ${group!.creatives.length} creatives`}
                           </span>
                         </button>
                       ) : (
-                        display
+                        withCampaign ?? display
                       )}
                     </TableCell>
                     {showSpend ? (
@@ -241,6 +267,12 @@ export function EntityBreakdownTable({
                         </TableCell>
                         <TableCell className="text-right tabular-nums num">
                           {formatCtr(clicks, impressions)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums num">
+                          {row.conversions == null ? "—" : formatWholeNumber(row.conversions)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums num">
+                          {formatCpa(spend, row.conversions)}
                         </TableCell>
                       </>
                     ) : (
@@ -310,6 +342,12 @@ export function EntityBreakdownTable({
                             <TableCell className="text-right tabular-nums num">
                               {formatCtr(creative.clicks, creative.impressions)}
                             </TableCell>
+                            <TableCell className="text-right tabular-nums num">
+                              {creative.conversions == null ? "—" : formatWholeNumber(creative.conversions)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums num">
+                              {creative.spend == null ? "—" : formatCpa(cSpend, creative.conversions)}
+                            </TableCell>
                           </TableRow>
                         )
                       })
@@ -330,6 +368,8 @@ export function EntityBreakdownTable({
                       <TableCell className="text-right tabular-nums num">
                         {formatWholeNumber(group.unattributed.impressions)}
                       </TableCell>
+                      <TableCell className="text-right tabular-nums num">—</TableCell>
+                      <TableCell className="text-right tabular-nums num">—</TableCell>
                       <TableCell className="text-right tabular-nums num">—</TableCell>
                       <TableCell className="text-right tabular-nums num">—</TableCell>
                     </TableRow>
