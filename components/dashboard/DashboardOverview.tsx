@@ -12,6 +12,7 @@ import { HomeAttentionList, HomeSpendRow, HomeStartingSoon, type HomeAttentionSt
 import { clientFeatureOn } from "@/lib/features/client"
 import { createCampaignHref } from "@/lib/campaignSetup/listRows"
 import { HomeMyDay } from "@/components/dashboard/HomeMyDay"
+import { HomeDataNotices } from "@/components/dashboard/HomeDataNotices"
 import { MyListPanel } from "@/components/ava/MyListPanel"
 import { HomeStatTile } from "@/components/dashboard/HomeStatTile"
 import { EmptyState, ErrorState } from "@/components/ui/states"
@@ -2037,6 +2038,8 @@ export default function DashboardOverview({
           </Button>
         }
       />
+
+      <HomeDataNotices />
 
       <DashboardFilterBar
         filters={dashboardFilters}

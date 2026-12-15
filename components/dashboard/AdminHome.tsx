@@ -6,6 +6,7 @@ import Link from "next/link"
 import { connectHref, Row, Status, useMyList } from "@/components/ava/MyListPanel"
 import { ChartExportToolbar, exportCsv, StackedBarChart } from "@/components/charts/system"
 import { downloadChartPngWithLegend } from "@/components/dashboard/chartPngWithLegend"
+import { HomeDataNotices } from "@/components/dashboard/HomeDataNotices"
 import { chartExportFilename } from "@/lib/charts/chartExport"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { greetingFirstName, melbourneDayPart } from "@/components/layout/pageTitleCopy"
@@ -111,8 +112,6 @@ export function AdminHome() {
   const shellsRaw = useJson<{ shells?: ShellApiRow[] }>(shellsOn ? "/api/campaigns/setup" : "")
   const priorities = useJson<unknown>("/api/ava/my-priorities")
   const linesRaw = useJson<PacingLinesResponse>("/api/pacing/lines?stored=1")
-  const missingRaw = useJson<{ missing?: { label: string }[] }>(clientFeatureOn("data_quality_queue") ? "/api/data-quality/missing" : "")
-  const missing = typeof missingRaw === "object" && missingRaw?.missing ? missingRaw.missing : []
   const pacingState: PacingState = useMemo(
     () => (linesRaw === "loading" || linesRaw === "error" ? linesRaw : linesRaw === null ? "building" : { data: linesRaw }),
     [linesRaw],
@@ -219,15 +218,7 @@ export function AdminHome() {
         }
       />
 
-      {missing.length ? (
-        // Q452: missing data only (a source that did not sync while a live plan line expects it).
-        <p role="note" className="rounded-card border border-border bg-tone-critical-bg px-4 py-3 text-sm text-foreground">
-          Missing data today: {missing.map((m) => m.label).join(", ")}.{" "}
-          <Link href="/data-quality/sources" className={LINK}>
-            Check data sources
-          </Link>
-        </p>
-      ) : null}
+      <HomeDataNotices />
 
       <div className="flex min-h-9 flex-wrap items-center gap-3">
         {!mineReady ? null : mine.available ? (
