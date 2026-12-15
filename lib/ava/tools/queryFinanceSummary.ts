@@ -2,7 +2,6 @@ import { and, eq, gte, ilike, lt, or, sql, type SQL } from "drizzle-orm"
 import { z } from "zod"
 import { getAvaDb, withRowCap, schema } from "@/db/avaClient"
 import { billedSentSql } from "@/lib/finance/billedSent"
-import { isFeatureOn } from "@/lib/features/server"
 import { rowsOf } from "@/lib/xero/dbRows"
 import { fyToRange } from "./fyToRange"
 import { slugifyClientNameForUrl } from "@/lib/clients/slug"
@@ -116,7 +115,7 @@ export const queryFinanceSummaryTool: AvaTool = {
         await db.execute(sql`
           SELECT b.billing_month, sum(b.cents) AS cents, count(*) AS invoices
           FROM (${billedSentSql(billScope.length ? sql.join(billScope, sql` AND `) : sql`true`, {
-            attributeByClientMonth: await isFeatureOn("billed_xero_by_client_month"),
+            attributeByClientMonth: true,
           })}) b
           ${monthWhere}
           GROUP BY b.billing_month`),

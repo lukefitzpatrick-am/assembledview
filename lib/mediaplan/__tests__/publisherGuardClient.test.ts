@@ -1,6 +1,6 @@
 /**
- * B19 Q4: the editors' pre-flight runs the server's gate with the switch the
- * root layout sends. Default off: nothing changes.
+ * B19 Q4: the editors' pre-flight runs the server's gate. The publisher_guard
+ * switch is retired: the guard always runs.
  */
 import assert from "node:assert/strict"
 import { afterEach, describe, it } from "node:test"
@@ -21,13 +21,7 @@ const LINES = [
 afterEach(() => setClientFeatureSnapshot(null))
 
 describe("publisherGuardPreflight", () => {
-  it("switch off by default: no reject", () => {
-    setClientFeatureSnapshot(null)
-    assert.deepEqual(publisherGuardPreflight("publish", LINES, PUBLISHERS), { reject: false, warnings: [] })
-  })
-
-  it("switch on from the layout snapshot: rejects the unknown name", () => {
-    setClientFeatureSnapshot({ publisher_guard: true })
+  it("rejects the unknown name", () => {
     const r = publisherGuardPreflight("publish", LINES, PUBLISHERS)
     assert.equal(r.reject, true)
     if (r.reject) assert.deepEqual(r.body.lineItemIds, ["DD1"])
@@ -52,7 +46,7 @@ describe("publisherGuardPreflight hands blank publishers to S1 (publish_validati
 
   it("on (argument or layout snapshot): the guard leaves blanks to S1 and still blocks an unknown name", () => {
     assert.deepEqual(publisherGuardPreflight("publish", blanks, PUBLISHERS, true, true), { reject: false, warnings: [] })
-    setClientFeatureSnapshot({ publisher_guard: true, publish_validation: true })
+    setClientFeatureSnapshot({ publish_validation: true })
     assert.deepEqual(publisherGuardPreflight("publish", blanks, PUBLISHERS), { reject: false, warnings: [] })
     assert.equal(publisherGuardPreflight("publish", [LINES[0]], PUBLISHERS).reject, true)
   })

@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { getDb } from "@/db"
 import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import { hasResolvableAuditUserId } from "@/lib/auth/teamMemberAuditId"
-import { isFeatureOn } from "@/lib/features/server"
 import { insertAbovePlanReason } from "@/lib/finance/abovePlanHold.server"
 import { loadAccountsPack } from "@/lib/finance/loadAccountsPack"
 import { requireFinanceAdmin } from "@/lib/requireRole"
@@ -20,9 +19,6 @@ const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 export async function GET(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
-  if (!(await isFeatureOn("billing_above_plan_hold"))) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 })
-  }
   const month = request.nextUrl.searchParams.get("month") ?? ""
   if (!MONTH_RE.test(month)) {
     return NextResponse.json({ error: "bad_request", message: "month (YYYY-MM) is required." }, { status: 400 })
@@ -51,9 +47,6 @@ export async function GET(request: NextRequest) {
 async function handlePOST(request: NextRequest) {
   const gate = await requireFinanceAdmin(request)
   if ("response" in gate) return gate.response
-  if (!(await isFeatureOn("billing_above_plan_hold"))) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 })
-  }
   const currentUser = await getCurrentUser(request)
   if (!currentUser || !hasResolvableAuditUserId(currentUser.id)) {
     return NextResponse.json({ error: "no_user", message: "Could not resolve user for audit." }, { status: 401 })

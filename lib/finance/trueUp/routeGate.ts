@@ -1,7 +1,6 @@
 /**
  * Route gate for /api/finance/true-up/* (Stage 2 fixes): finance admin first,
- * then the flag (404), the audit user (401 no_user), then 0109 and 0106
- * (409 not_ready).
+ * then the audit user (401 no_user).
  */
 import "server-only"
 
@@ -12,22 +11,11 @@ import { hasResolvableAuditUserId } from "@/lib/auth/teamMemberAuditId"
 import type { RevisionActor } from "@/lib/data/publishBillingRevision"
 import { requireFinanceAdmin } from "@/lib/requireRole"
 
-import { trueUpActionsGate } from "./service"
-
 export type TrueUpRouteGate = { response: NextResponse } | { sub: string; actor: RevisionActor }
 
 export async function gateTrueUpRoute(request: NextRequest): Promise<TrueUpRouteGate> {
   const admin = await requireFinanceAdmin(request)
   if ("response" in admin) return { response: admin.response }
-  const blocked = await trueUpActionsGate()
-  if (blocked) {
-    return {
-      response: NextResponse.json(
-        { error: blocked.status === 404 ? "not_found" : "not_ready", code: blocked.code, message: blocked.message },
-        { status: blocked.status },
-      ),
-    }
-  }
   const sub = String((admin.session?.user as { sub?: unknown } | undefined)?.sub ?? "").trim()
   const user = await getCurrentUser(request)
   if (!sub || !user || !hasResolvableAuditUserId(user.id)) {

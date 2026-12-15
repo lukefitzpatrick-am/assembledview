@@ -1,8 +1,8 @@
 /**
  * GET /api/codex/billing (work view billing figure). codex_v2 and
  * codex_work_views 404 before auth, session 401, non-Codex 403, a Codex role
- * that is not admin 403, bad MBA 400, unknown 404; the C-405 switch reaches
- * the reader; 500 without detail.
+ * that is not admin 403, bad MBA 400, unknown 404; the reader gets the C-405
+ * attribution; 500 without detail.
  * Requires --experimental-test-module-mocks.
  */
 import assert from "node:assert/strict"
@@ -52,14 +52,14 @@ async function withSwitches<T>(on: Record<string, boolean>, run: () => Promise<T
 }
 const get = async (qs = "") => (await import("../../../app/api/codex/billing/route.js")).GET(new Request(`http://l/api/codex/billing${qs}`))
 
-test("switches, admin only, MBA checks, the C-405 switch and 500", { skip }, async () => {
+test("switches, admin only, MBA checks, the C-405 attribution and 500", { skip }, async () => {
   session = null
   for (const off of ["codex_v2", "codex_work_views"]) {
     await withSwitches({ codex_v2: true, codex_work_views: true, [off]: false }, async () => {
       assert.equal((await get("?mba=GOLF025")).status, 404, off)
     })
   }
-  await withSwitches({ codex_v2: true, codex_work_views: true, billed_xero_by_client_month: false }, async () => {
+  await withSwitches({ codex_v2: true, codex_work_views: true }, async () => {
     assert.equal((await get("?mba=GOLF025")).status, 401)
     session = { user: { email: "x@x.au", roles: ["client"] } }
     assert.equal((await get("?mba=GOLF025")).status, 403)
@@ -72,15 +72,11 @@ test("switches, admin only, MBA checks, the C-405 switch and 500", { skip }, asy
     const ok = await get("?mba=GOLF025")
     assert.equal(ok.status, 200)
     assert.equal(((await ok.json()) as { invoiced_pct: number }).invoiced_pct, 50)
-    assert.deepEqual(calls.at(-1), ["GOLF025", { attributeByClientMonth: false }])
+    assert.deepEqual(calls.at(-1), ["GOLF025", { attributeByClientMonth: true }])
     mode = "boom"
     const boom = await get("?mba=GOLF025")
     assert.equal(boom.status, 500)
     assert.ok(!JSON.stringify(await boom.json()).includes("secret"))
     mode = "ok"
-  })
-  await withSwitches({ codex_v2: true, codex_work_views: true, billed_xero_by_client_month: true }, async () => {
-    await get("?mba=GOLF025")
-    assert.deepEqual(calls.at(-1), ["GOLF025", { attributeByClientMonth: true }])
   })
 })

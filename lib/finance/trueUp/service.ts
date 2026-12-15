@@ -36,7 +36,6 @@ import {
   type TrueUpReport,
 } from "./compute"
 import { buildTrueUpFixRequest, sameTrueUpActuals, trueUpLedgerDrafts, type TrueUpFixChoice } from "./fixRequest"
-import { isFeatureOn } from "@/lib/features/server"
 import { loadTrueUp } from "./load"
 import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 
@@ -49,12 +48,6 @@ const FIX_OPTIONS: RevisionOptions = {
   includeProduction: true,
   feeMode: "keep",
   adservingMode: "keep",
-}
-
-/** The switch. 404 while off so the actions are invisible (0106 and 0109 are applied live). */
-export async function trueUpActionsGate(): Promise<ServiceError | null> {
-  if (!(await isFeatureOn("true_up_actions"))) return err(404, "NOT_FOUND", "Not found")
-  return null
 }
 
 function monthLabel(m: string): string {

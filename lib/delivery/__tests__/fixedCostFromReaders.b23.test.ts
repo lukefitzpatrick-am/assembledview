@@ -298,7 +298,7 @@ describe("loadDeliverySnapshot (decks, Ava, campaign strip, client totals)", () 
 })
 
 describe("browser dashboard compute", () => {
-  test("programmatic: switch on merges per day; off keeps the whole-line overlay", async () => {
+  test("programmatic: switch on merges per day; off keeps the whole-line overlay; unset reads as on", async () => {
     const { buildProgrammaticLineItemMetrics, normalizeProgrammaticLineItems, mapCombinedRowToDv360 } = await import(
       "../programmatic/programmaticCompute.js"
     )
@@ -329,8 +329,7 @@ describe("browser dashboard compute", () => {
     const sum = (m: ReturnType<typeof run>) => m[0]!.actualsDaily.reduce((s, d) => s + d.spend, 0)
     assert.equal(sum(run(true)), 1050)
     assert.equal(sum(run(false)), 300)
-    assert.equal(sum(run(undefined)), 300)
-    assert.deepEqual(run(undefined), run(false))
+    assert.deepEqual(run(undefined), run(true))
   })
 
   test("social: switch on merges a dated line; off and undated are platform spend", async () => {
@@ -365,7 +364,7 @@ describe("browser dashboard compute", () => {
 })
 
 describe("browser direct digital adapter", () => {
-  test("dated CM360 line: estimate before the date, reported from it; off and unset are identical", async () => {
+  test("dated CM360 line: estimate before the date, reported from it; unset reads as on", async () => {
     const { buildDirectDigitalChannelSection } = await import(
       "../../../components/dashboard/delivery/channels/directDigitalAdapterShared.js"
     )
@@ -419,8 +418,8 @@ describe("browser direct digital adapter", () => {
         ...(fixedCostFromDate === undefined ? {} : { fixedCostFromDate }),
       })
     const off = JSON.stringify(build(false))
-    assert.equal(JSON.stringify(build(undefined)), off)
     const on = JSON.stringify(build(true))
+    assert.equal(JSON.stringify(build(undefined)), on)
     assert.notEqual(on, off)
     // Off: whole-line reported, $999 + $77. On: $130 estimated before, $77 reported from the date.
     assert.match(off, /1,076/)

@@ -16,12 +16,6 @@ type On = Record<string, boolean>
 
 /** The getters before B48 (lib/codex/flag.ts, trueUp/flag.ts, deliveryFlags combine*, fromDate combine, the folds). */
 const BEFORE: Record<string, (on: On) => boolean> = {
-  true_up_actions: (r) => r.true_up && r.true_up_actions,
-  true_up_cron: (r) => r.true_up && r.true_up_cron,
-  finance_month_end: (r) => r.true_up && r.finance_month_end,
-  expert_package_quantity: (r) => r.expert_package_quantity && r.fixed_cost_report_net,
-  fixed_cost_from_date: (r) => r.fixed_cost_from_date && r.fixed_cost_report_net,
-  fixed_cost_margin_from_date: (r) => r.fixed_cost_margin_from_date && r.fixed_cost_from_date && r.fixed_cost_report_net,
   codex_roster_aliases: (r) => r.codex_v2 && r.codex_roster_aliases,
   codex_search: (r) => r.codex_v2 && r.codex_search,
   codex_saved_views: (r) => r.codex_v2 && r.codex_saved_views,
@@ -40,14 +34,11 @@ const BEFORE: Record<string, (on: On) => boolean> = {
   codex_routines: (r) => r.codex_v2 && r.codex_links && r.codex_work_views && r.codex_notes && r.codex_projects && r.codex_notifications && r.codex_routines,
   codex_projects: (r) => r.codex_v2 && r.codex_projects,
   codex_contained_writes: (r) => r.codex_v2 && r.codex_contained_writes,
-  billing_credits: (r) => r.billed_months_choice && r.billing_credits,
   codex_notifications: (r) => r.codex_v2 && r.codex_projects && r.codex_notifications,
   codex_progress_field: (r) => r.codex_v2 && r.codex_projects && r.codex_progress_field,
   codex_my_work: (r) => r.codex_v2 && r.codex_projects && r.codex_my_work,
   // B55: enforcing the policy needs the policy sent (S27).
   csp_enforce: (r) => r.security_headers && r.csp_enforce,
-  // FINALfix (V36 A): refusing package lines needs the package quantity grids.
-  publish_validation: (r) => r.publish_validation && r.expert_package_quantity && r.fixed_cost_report_net,
   // S5: the queue's age, note and digest count sit on the unmapped delivery list.
   unmatched_delivery_queue: (r) => r.unmapped_delivery && r.unmatched_delivery_queue,
   // S5c: the alias tick rides on the unmatched delivery queue.
@@ -126,6 +117,4 @@ test("a requirement read from its env var counts the same as a row (codex_v2 bef
   } finally {
     setFeatureRowReaderForTests(null)
   }
-  assert.equal(featureEnvValue("true_up_actions", { TRUE_UP_ACTIONS: "on" }), false)
-  assert.equal(featureEnvValue("true_up_actions", { TRUE_UP_ACTIONS: "on", TRUE_UP: "on" }), true)
 })

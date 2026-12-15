@@ -7,38 +7,6 @@ import { getTableConfig } from "drizzle-orm/pg-core"
 
 import { billingRevisions } from "@/db/schema/billingRevisions"
 
-import { clientFeatureOn, setClientFeatureSnapshot } from "@/lib/features/client"
-
-import { isBillingRevisionsEnabled } from "../flag"
-
-async function withEnv(key: string, value: string | undefined, fn: () => void | Promise<void>) {
-  const prev = process.env[key]
-  if (value === undefined) delete process.env[key]
-  else process.env[key] = value
-  try {
-    await fn()
-  } finally {
-    if (prev === undefined) delete process.env[key]
-    else process.env[key] = prev
-  }
-}
-
-test("billing_revisions defaults off, and with no switch row reads BILLING_REVISIONS", async () => {
-  await withEnv("BILLING_REVISIONS", undefined, async () => assert.equal(await isBillingRevisionsEnabled(), false))
-  await withEnv("BILLING_REVISIONS", "off", async () => assert.equal(await isBillingRevisionsEnabled(), false))
-  await withEnv("BILLING_REVISIONS", "on", async () => assert.equal(await isBillingRevisionsEnabled(), true))
-  assert.equal(await isBillingRevisionsEnabled(async () => true), true)
-})
-
-test("browser: the root layout snapshot wins; before it, the build-time NEXT_PUBLIC_ value", async () => {
-  setClientFeatureSnapshot(null)
-  await withEnv("NEXT_PUBLIC_BILLING_REVISIONS", undefined, () => assert.equal(clientFeatureOn("billing_revisions"), false))
-  await withEnv("NEXT_PUBLIC_BILLING_REVISIONS", "on", () => assert.equal(clientFeatureOn("billing_revisions"), true))
-  setClientFeatureSnapshot({ billing_revisions: false })
-  await withEnv("NEXT_PUBLIC_BILLING_REVISIONS", "on", () => assert.equal(clientFeatureOn("billing_revisions"), false))
-  setClientFeatureSnapshot(null)
-})
-
 test("0106 SQL, the Supabase run file and the Drizzle mirror have the same columns", () => {
   const root = process.cwd()
   const cols = (file: string) => {

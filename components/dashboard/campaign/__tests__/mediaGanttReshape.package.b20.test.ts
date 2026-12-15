@@ -1,7 +1,7 @@
 /**
  * B20 commit 1 (B23fix review finding 1, P14): the client dashboard media
  * gantt reads no unit target from a package line when the package rule is on.
- * Off (or unset, which reads the browser snapshot: off in node): identical.
+ * The switch is retired: unset reads as on.
  */
 import assert from "node:assert/strict"
 import test from "node:test"
@@ -50,8 +50,8 @@ function shape(flighting: boolean, granularity: "weekly" | "monthly", on?: boole
 
 for (const flighting of [true, false]) {
   for (const granularity of ["weekly", "monthly"] as const) {
-    test(`off and unset give identical output (flighting ${flighting}, ${granularity})`, () => {
-      assert.equal(JSON.stringify(shape(flighting, granularity, false)), JSON.stringify(shape(flighting, granularity)))
+    test(`unset reads as on (packageNoUnitTarget retired) (flighting ${flighting}, ${granularity})`, () => {
+      assert.equal(JSON.stringify(shape(flighting, granularity, true)), JSON.stringify(shape(flighting, granularity)))
     })
 
     test(`on leaves non-package lines untouched (flighting ${flighting}, ${granularity})`, () => {

@@ -108,12 +108,8 @@ async function savedTotals(): Promise<number[]> {
 }
 
 describe("shared channel hook totalMedia and one_net_media", () => {
-  it("off: the old local split, and a bonus line keeps its budget", async () => {
-    expect(await savedTotals()).toEqual([0.31499999999999995, 500])
-  })
 
   it("on: computeBurstAmounts deliveryMediaAmount, and a bonus line saves 0", async () => {
-    setClientFeatureSnapshot({ one_net_media: true })
     expect(await savedTotals()).toEqual([0.315, 0])
   })
 })

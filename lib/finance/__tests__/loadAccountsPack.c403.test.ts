@@ -111,20 +111,6 @@ if (typeof mock.module === "function") {
 
 const { loadAccountsPack } = await import("../loadAccountsPack")
 
-test("switch off: the plan's amount now goes and approved_lines is not read", { skip }, async () => {
-  on.lines = false
-  on.hold = false
-  linesRead = 0
-  const out = await loadAccountsPack("2026-05")
-  assert.ok(!("ok" in out))
-  assert.deepEqual(out.rows.map((r) => [r.invoiceKey, r.total]), [
-    ["media:AC-001:2026-05", 1500],
-    ["media:AC-002:2026-05", 450],
-  ])
-  assert.deepEqual(out.reapprove, [])
-  assert.equal(linesRead, 0)
-})
-
 test("switch on: stored lines at the approved amount go; drifted with no stored lines is listed", { skip }, async () => {
   on.lines = true
   on.hold = false
@@ -137,7 +123,7 @@ test("switch on: stored lines at the approved amount go; drifted with no stored 
   assert.deepEqual(out.reapprove.map((r) => [r.invoiceKey, r.reason]), [["media:AC-002:2026-05", "changed_no_stored_lines"]])
 })
 
-test("with the hold on, the above-plan check runs against the amount sent", { skip }, async () => {
+test("the above-plan check runs against the amount sent", { skip }, async () => {
   on.lines = true
   on.hold = true
   const out = await loadAccountsPack("2026-05")
@@ -145,8 +131,4 @@ test("with the hold on, the above-plan check runs against the amount sent", { sk
   // $1,000 sent against a $1,000 plan is not above plan; the $1,500 plan now would have been held.
   assert.deepEqual(out.held, [])
   assert.deepEqual(out.rows.map((r) => r.invoiceKey), ["media:AC-001:2026-05"])
-  on.lines = false
-  const off = await loadAccountsPack("2026-05")
-  assert.ok(!("ok" in off))
-  assert.deepEqual(off.held.map((h) => h.invoiceKey), ["media:AC-001:2026-05"])
 })

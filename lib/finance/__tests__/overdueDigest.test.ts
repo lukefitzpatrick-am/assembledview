@@ -9,7 +9,6 @@ import {
   assembleOverdueDigest,
   buildOverdueDigestEmailHtml,
   buildOverdueDigestSubject,
-  isOverdueDigestEnabled,
   runOverdueDigest,
   type OverdueDigestSource,
 } from "../overdueDigest"
@@ -106,7 +105,6 @@ describe("overdue digest send gates", () => {
     let sent = 0
     let recorded = 0
     const result = await runOverdueDigest({
-      enabled: true,
       now: MONDAY,
       recipients: ["ops@example.com"],
       alreadySent: async () => false,
@@ -123,38 +121,10 @@ describe("overdue digest send gates", () => {
     assert.equal(recorded, 0)
   })
 
-  it("skips when the flag is not exactly true", async () => {
-    const env = (flag?: string): NodeJS.ProcessEnv =>
-      ({ NODE_ENV: "test", OVERDUE_DIGEST_ENABLED: flag }) as NodeJS.ProcessEnv
-    assert.equal(await isOverdueDigestEnabled(env("true")), true)
-    assert.equal(await isOverdueDigestEnabled(env(undefined)), false)
-    assert.equal(await isOverdueDigestEnabled(env("on")), false)
-
-    let loaded = 0
-    let sent = 0
-    const result = await runOverdueDigest({
-      enabled: false,
-      now: MONDAY,
-      alreadySent: async () => false,
-      loadInvoices: async () => {
-        loaded += 1
-        return []
-      },
-      sendHtmlEmail: async () => {
-        sent += 1
-      },
-      recordSend: async () => {},
-    })
-    assert.deepEqual(result, { skipped: "disabled" })
-    assert.equal(loaded, 0)
-    assert.equal(sent, 0)
-  })
-
   it("skips when today's Sydney date was already sent", async () => {
     let loaded = 0
     let sent = 0
     const result = await runOverdueDigest({
-      enabled: true,
       now: MONDAY,
       alreadySent: async (asOfDate) => {
         assert.equal(asOfDate, "2026-10-12")
@@ -177,7 +147,6 @@ describe("overdue digest send gates", () => {
   it("skips Saturday in Sydney before any send", async () => {
     let sent = 0
     const result = await runOverdueDigest({
-      enabled: true,
       now: SATURDAY,
       alreadySent: async () => false,
       loadInvoices: async () => [source({ dueDate: "2026-10-01", amountDueCents: 100 })],
@@ -193,7 +162,6 @@ describe("overdue digest send gates", () => {
   it("logs an insert failure after a successful send and does not throw", async () => {
     let sent = 0
     const result = await runOverdueDigest({
-      enabled: true,
       now: MONDAY,
       recipients: ["ops@example.com"],
       xeroUrl: XERO_URL,

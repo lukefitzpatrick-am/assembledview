@@ -11,7 +11,6 @@ import { getDb, schema } from "@/db"
 import { isFeatureOn } from "@/lib/features/server"
 import {
   publisherGuardGateResult,
-  shouldRunPublisherGuard,
   type PublisherGuardFinding,
   type PublisherGuardLine,
   type PublisherGuardRejectBody,
@@ -29,20 +28,18 @@ async function loadPublisherIdentityRows(): Promise<PublisherIdentityRow[]> {
 }
 
 export type PublisherGuardDeps = {
-  isOn: () => Promise<boolean>
   loadPublishers: () => Promise<PublisherIdentityRow[]>
   /** `publish_validation` (S1 A) owns blank publishers when on. Unset: off. */
   publishValidationOn?: () => Promise<boolean>
 }
 
 const defaultDeps: PublisherGuardDeps = {
-  isOn: () => isFeatureOn("publisher_guard"),
   loadPublishers: loadPublisherIdentityRows,
   publishValidationOn: () => isFeatureOn("publish_validation"),
 }
 
 /**
- * Off, or not a publish: `{ reject: false, warnings: [] }` without reading
+ * Not a publish: `{ reject: false, warnings: [] }` without reading
  * publishers. A failed read lets the save through (logged): the guard
  * catches typing mistakes, it must not block saves when the read fails.
  */
@@ -55,13 +52,6 @@ export async function publisherGuardForSave(
   | { reject: true; body: PublisherGuardRejectBody }
 > {
   if (mode !== "publish") return { reject: false, warnings: [] }
-  let enabled = false
-  try {
-    enabled = await deps.isOn()
-  } catch (err) {
-    console.warn("[plans/save] publisher guard switch read failed; guard off", err)
-  }
-  if (!shouldRunPublisherGuard(mode, enabled)) return { reject: false, warnings: [] }
   let publishers: PublisherIdentityRow[]
   try {
     publishers = await deps.loadPublishers()
@@ -70,5 +60,5 @@ export async function publisherGuardForSave(
     return { reject: false, warnings: [] }
   }
   const publishValidationOn = (await deps.publishValidationOn?.()) === true
-  return publisherGuardGateResult({ mode, enabled, lineItems, publishers, publishValidationOn })
+  return publisherGuardGateResult({ mode, enabled: true, lineItems, publishers, publishValidationOn })
 }

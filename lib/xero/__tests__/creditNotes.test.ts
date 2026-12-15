@@ -8,7 +8,6 @@ import { test } from "node:test"
 import {
   arNotCreditNoteSql,
   creditNoteToXeroInvoice,
-  isXeroCreditNoteSyncEnabled,
   type XeroCreditNote,
 } from "../creditNotes"
 import { ingestCreditNotePages, type UpsertPagedInvoiceResult, type XeroInvoice } from "../stages/ingestInvoices"
@@ -28,12 +27,6 @@ const CN: XeroCreditNote = {
   LineItems: [{ Description: "Fee", LineAmount: 100, TaxAmount: 10 }],
   Contact: { ContactID: "c-1" },
 }
-
-test("flag is off unless exactly true", () => {
-  assert.equal(isXeroCreditNoteSyncEnabled({} as unknown as NodeJS.ProcessEnv), false)
-  assert.equal(isXeroCreditNoteSyncEnabled({ XERO_SYNC_CREDIT_NOTES: "1" } as unknown as NodeJS.ProcessEnv), false)
-  assert.equal(isXeroCreditNoteSyncEnabled({ XERO_SYNC_CREDIT_NOTES: "true" } as unknown as NodeJS.ProcessEnv), true)
-})
 
 test("a credit note maps to the invoice shape: its id and number, nothing owed, Type kept", () => {
   const inv = creditNoteToXeroInvoice(CN)

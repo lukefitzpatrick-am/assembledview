@@ -12,7 +12,6 @@ import {
   isVersionPublished,
   unpublishedDocumentError,
 } from "@/lib/mediaplan/versionPublication"
-import { isFeatureOn } from "@/lib/features/server"
 import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 
 export const runtime = "nodejs"
@@ -42,7 +41,7 @@ export async function POST(
 
     const access = await checkClientMbaAccess(request, version.mbaNumber)
     if (!access.ok) return access.response
-    if (aaWorkbookHiddenFrom(access) && (await isFeatureOn("export_sheet_visibility"))) {
+    if (aaWorkbookHiddenFrom(access)) {
       return NextResponse.json({ error: "Not available", code: "NOT_AVAILABLE" }, { status: 404 })
     }
 
@@ -88,7 +87,7 @@ export async function POST(
     const audience = exportAudienceFor(access)
     // S15: a client gets only the client sheets.
     const body =
-      audience !== "internal" && (await isFeatureOn("export_sheet_visibility"))
+      audience !== "internal"
         ? await filterWorkbookBufferForAudience(file.buffer, audience)
         : file.buffer
     return new NextResponse(new Uint8Array(body), {

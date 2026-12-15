@@ -21,7 +21,6 @@ function harness(
   const takenOver: string[] = []
   const io = {
     now: CRON_RUN,
-    switchOn: async () => true,
     listPacks: async () => over.packs ?? [],
     listDue: async () => (over.due ?? [11, 22]).map((versionId) => ({ versionId })),
     claim: async (month: string) => {
@@ -66,14 +65,6 @@ test("two runs at once build one pack", async () => {
   const results = await Promise.all([runBillingPartnerPackJob(h.io), runBillingPartnerPackJob(h.io)])
   assert.equal(h.built.length, 1)
   assert.equal(results.filter((r) => "skipped" in r && r.skipped === "already built").length, 1)
-})
-
-test("switch off does nothing at all", async () => {
-  const h = harness()
-  const result = await runBillingPartnerPackJob({ ...h.io, switchOn: async () => false })
-  assert.deepEqual(result, { skipped: "switch off" })
-  assert.equal(h.claims.size, 0)
-  assert.equal(h.built.length, 0)
 })
 
 test("only the Melbourne 17th acts: 17 Nov 13:30 UTC is the 18th there, 16 Nov 13:30 UTC is the 17th", async () => {

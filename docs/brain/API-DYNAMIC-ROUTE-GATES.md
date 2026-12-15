@@ -43,7 +43,7 @@ Helpers in play: `requireRole` / `requireAdmin` / `requireFinanceAdmin` / `check
 | `codex/tasks/[id]/followers`, `codex/tasks/[id]/attachments`, `codex/tasks/[id]/attachments/[attachmentId]` (B41) | GET, POST, DELETE | `codex/tasks` | `codexFlagGuard`, `codex_projects` 404, `requireCodexInternalAccess` | same, then a missing or deleted task, or a task in a private project not yours, 404 (followers, attachments and the file itself); attachment delete by the uploader or an admin, else 403 `not_uploader`; adding a follower who cannot see a private project 409 `follower_no_access` | OK |
 | `dashboard/[slug]` | GET | client dashboard | — | session + slug / admin | OK |
 | `dashboard/[slug]/delivered` | GET | same | — | session + slug / admin | OK |
-| `dashboard/[slug]/invoices` | GET | same | — | session + slug gate + `assertClientAccess`; client-role 404 while `CLIENT_INVOICES_ENABLED` is off | OK |
+| `dashboard/[slug]/invoices` | GET | same | — | session + slug gate + `assertClientAccess`; client-role always 404 (retired for client logins) | OK |
 | `dashboard/[slug]/[mba_number]/creative` | GET | campaign page | page `notFound` for a client slug/MBA miss | flag off is 404 for every role; session; `getUserClientSlugs` 404 (same as the campaign page); 503 when `V_CREATIVE_PERFORMANCE_DAILY` is missing | OK |
 | `dashboard/[slug]/web-report` | GET | client dashboard page | page `notFound` for a client slug miss | `FEATURE_WEB_SEARCH` off is 404 for every role; session; `getUserClientSlugs` 404 for another client; 0098 unpublished uses the default layout | OK |
 | `dashboard/[slug]/web-builder` | POST | client edit | `requireRole(admin)` | `requireRole(["admin"])`; a client role is 404 | OK |

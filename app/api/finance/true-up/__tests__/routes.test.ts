@@ -1,6 +1,6 @@
 /**
- * True-up fix routes: finance admin first, 404 while TRUE_UP_ACTIONS is off,
- * 409 until 0109, no_user 401, request shapes checked before the service.
+ * True-up fix routes: finance admin first, no_user 401, request shapes checked
+ * before the service.
  */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
@@ -18,7 +18,6 @@ const getCurrentUserMock = mock.fn(async (): Promise<{ id: number; name: string;
   name: "Luke",
   email: "luke@assembledmedia.com.au",
 }))
-let gateResult: { ok: false; status: number; code: string; message: string } | null = null
 const previewMock = mock.fn(async (_a: Record<string, unknown>) => ({ ok: true, previewToken: "t" }))
 const applyMock = mock.fn(async (_a: Record<string, unknown>) => ({ ok: true, kind: "true_up", revisionId: 1 }))
 const noteMock = mock.fn(async (_a: Record<string, unknown>) => ({ ok: true, id: 3, gapCents: -500 }))
@@ -28,7 +27,6 @@ if (typeof mock.module === "function") {
   await mock.module("@/lib/auth/getCurrentUser", { namedExports: { getCurrentUser: getCurrentUserMock } })
   await mock.module("@/lib/finance/trueUp/service", {
     namedExports: {
-      trueUpActionsGate: async () => gateResult,
       previewTrueUpFix: previewMock,
       applyTrueUpFromToken: applyMock,
       previewTrueUpUndo: async () => ({ ok: true }),
@@ -52,27 +50,16 @@ const req = (body: unknown) =>
 
 test("finance admin is checked first; a non-admin never reaches the flag", { skip }, async () => {
   requireFinanceAdminMock.mock.mockImplementationOnce(async () => ({ response: NextResponse.json({ error: "forbidden" }, { status: 403 }) }))
-  gateResult = { ok: false, status: 404, code: "NOT_FOUND", message: "Not found" }
   const res = await preview(req({}))
   assert.equal(res.status, 403)
 })
 
-test("404 while TRUE_UP_ACTIONS is off; a gate refusal passes through", { skip }, async () => {
-  gateResult = { ok: false, status: 404, code: "NOT_FOUND", message: "Not found" }
-  assert.equal((await preview(req({}))).status, 404)
-  gateResult = { ok: false, status: 409, code: "NOT_READY", message: "0109" }
-  assert.equal((await apply(req({}))).status, 409)
-  gateResult = null
-})
-
 test("no audit user is 401", { skip }, async () => {
-  gateResult = null
   getCurrentUserMock.mock.mockImplementationOnce(async () => null)
   assert.equal((await preview(req({ mbaNumber: "golf025", asOf: "2026-10", components: ["fee"], strategy: "spread" }))).status, 401)
 })
 
 test("shapes are checked before the service is called", { skip }, async () => {
-  gateResult = null
   const before = previewMock.mock.callCount()
   assert.equal((await preview(req({ mbaNumber: "golf025", asOf: "2026-10", components: ["fee"] }))).status, 400)
   assert.equal(previewMock.mock.callCount(), before)
@@ -87,7 +74,6 @@ test("shapes are checked before the service is called", { skip }, async () => {
 })
 
 test("apply passes the token, the user and the actor", { skip }, async () => {
-  gateResult = null
   const res = await apply(req({ previewToken: "abc", confirm: true }))
   assert.equal(res.status, 200)
   const call = applyMock.mock.calls.at(-1)!.arguments[0] as { token: string; sub: string; actor: { teamMemberId: number } }

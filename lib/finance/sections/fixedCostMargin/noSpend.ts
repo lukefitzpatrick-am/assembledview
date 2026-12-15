@@ -14,8 +14,6 @@
  * Pure: the page, the Excel export and the loader share it.
  */
 
-export const FIXED_COST_MARGIN_NO_SPEND_YET_KEY = "fixed_cost_margin_no_spend_yet" as const
-
 /** "past": before the current month. "future": after it. */
 export type NoSpendYet = "past" | "future"
 

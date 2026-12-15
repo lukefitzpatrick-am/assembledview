@@ -13874,7 +13874,7 @@
         "budgetIncludesFees": false,
         "buyType": "package",
         "clientPaysForMedia": false,
-        "deliverables": 6,
+        "deliverables": 8,
         "deliveryMediaAmount": 6000,
         "endDate": "2026-01-30T13:00:00.000Z",
         "feeAmount": 857.1428571428571,
@@ -14129,7 +14129,7 @@
         "buyingDemo": "P18+",
         "clientPaysForMedia": false,
         "creative": "format 8",
-        "deliverables": 6,
+        "deliverables": 8,
         "deliverablesAmount": "$6,000.00",
         "duration": "30s",
         "endDate": "2026-01-31",
@@ -14503,7 +14503,7 @@
           {
             "budget": "$6,000.00",
             "buyAmount": "$1,000.00",
-            "calculatedValue": 6,
+            "calculatedValue": 8,
             "endDate": "2026-01-30T13:00:00.000Z",
             "fee": 0,
             "startDate": "2026-01-04T13:00:00.000Z"
@@ -14758,7 +14758,7 @@
         {
           "budget": "$6,000.00",
           "buyAmount": "$1,000.00",
-          "calculatedValue": 6,
+          "calculatedValue": 8,
           "endDate": "2026-01-31",
           "feeAmount": "$857.14",
           "mediaAmount": "$6,000.00",
@@ -14911,7 +14911,7 @@
         "budgetIncludesFees": false,
         "buyType": "package",
         "clientPaysForMedia": false,
-        "deliverables": 6,
+        "deliverables": 8,
         "deliveryMediaAmount": 6000,
         "endDate": "2026-01-30T13:00:00.000Z",
         "feeAmount": 857.1428571428571,
@@ -15122,7 +15122,7 @@
         "buyingDemo": "P18+",
         "clientPaysForMedia": false,
         "creative": "format 8",
-        "deliverables": 6,
+        "deliverables": 8,
         "deliverablesAmount": "6000",
         "duration": "30s",
         "endDate": "2026-01-31",
@@ -15449,7 +15449,7 @@
           {
             "budget": "6000",
             "buyAmount": "$1,000.00",
-            "calculatedValue": 6,
+            "calculatedValue": 8,
             "endDate": "2026-01-30T13:00:00.000Z",
             "startDate": "2026-01-04T13:00:00.000Z"
           }
@@ -15680,7 +15680,7 @@
         {
           "budget": "6000",
           "buyAmount": "$1,000.00",
-          "calculatedValue": 6,
+          "calculatedValue": 8,
           "endDate": "2026-01-31",
           "feeAmount": "$857.14",
           "mediaAmount": "$6,000.00",

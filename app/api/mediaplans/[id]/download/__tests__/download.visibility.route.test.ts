@@ -1,7 +1,6 @@
 /**
  * S15: the plan download and the AA render routes filter a workbook to the
- * caller's audience when export_sheet_visibility is on. Only admin keeps
- * every sheet. Requires Node 22+ module mocks.
+ * caller's audience. Only admin keeps every sheet. Requires Node 22+ module mocks.
  */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
@@ -16,7 +15,6 @@ const skip = mockModuleSkip()
 
 type Access = { ok: true; isClient: boolean; isAdmin?: true } | { ok: false; response: NextResponse }
 let access: Access = { ok: true, isClient: true }
-let switchOn = true
 let aaBytes: Buffer = Buffer.alloc(0)
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -34,9 +32,6 @@ const servePlanFileAttachmentMock = mock.fn(async (file: unknown) => {
 if (supportsMockModule()) {
   await mock.module!("@/lib/auth/checkClientMbaAccess", {
     namedExports: { checkClientMbaAccess: async () => access },
-  })
-  await mock.module!("@/lib/features/server", {
-    namedExports: { isFeatureOn: async (key: string) => key === "export_sheet_visibility" && switchOn },
   })
   await mock.module!("@/lib/docs/readPublishedVersionDocuments", {
     namedExports: {
@@ -112,7 +107,6 @@ async function render(): Promise<Response> {
 test("switch on: a client never gets the AA workbook (S15 Q3 B)", { skip }, async () => {
   aaBytes = await buildAa()
   access = { ok: true, isClient: true }
-  switchOn = true
   servePlanFileAttachmentMock.mock.resetCalls()
   const res = await download("aa_media_plan")
   assert.equal(res.status, 404)
@@ -123,7 +117,6 @@ test("switch on: a client never gets the AA workbook (S15 Q3 B)", { skip }, asyn
 test("switch on: a non-admin staff download of the AA workbook leaves out Monthly by supplier", { skip }, async () => {
   aaBytes = await buildAa()
   access = { ok: true, isClient: false }
-  switchOn = true
   const res = await download("aa_media_plan")
   assert.equal(res.status, 200)
   assert.match(res.headers.get("Content-Disposition") ?? "", /Acme_AA_v1\.xlsx/)
@@ -135,27 +128,17 @@ test("switch on: a non-admin staff download of the AA workbook leaves out Monthl
 test("switch on: a non-admin with no client role is still the client audience", { skip }, async () => {
   aaBytes = await buildAa()
   access = { ok: true, isClient: false }
-  switchOn = true
   assert.deepEqual(await sheetNames(await download("aa_media_plan")), CLIENT)
 })
 
 test("switch on: admin keeps every sheet", { skip }, async () => {
   aaBytes = await buildAa()
   access = { ok: true, isClient: false, isAdmin: true }
-  switchOn = true
-  assert.deepEqual(await sheetNames(await download("aa_media_plan")), ALL)
-})
-
-test("switch off: a client gets the whole stored workbook, as before", { skip }, async () => {
-  aaBytes = await buildAa()
-  access = { ok: true, isClient: true }
-  switchOn = false
   assert.deepEqual(await sheetNames(await download("aa_media_plan")), ALL)
 })
 
 test("switch on: the MBA PDF passes through untouched for a client", { skip }, async () => {
   access = { ok: true, isClient: true }
-  switchOn = true
   const res = await download("mba_pdf")
   assert.equal(res.status, 200)
   assert.equal(Buffer.from(await res.arrayBuffer()).toString(), "%PDF")
@@ -164,22 +147,17 @@ test("switch on: the MBA PDF passes through untouched for a client", { skip }, a
 test("a denied tenant never reaches the file", { skip }, async () => {
   servePlanFileAttachmentMock.mock.resetCalls()
   access = { ok: false, response: NextResponse.json({ error: "forbidden" }, { status: 403 }) }
-  switchOn = true
   const res = await download("aa_media_plan")
   assert.equal(res.status, 403)
   assert.equal(servePlanFileAttachmentMock.mock.calls.length, 0)
 })
 
-test("AA render route: switch on refuses a client, filters for non-admin staff, keeps every sheet for admin and when off", { skip }, async () => {
+test("AA render route: refuses a client, filters for non-admin staff, keeps every sheet for admin", { skip }, async () => {
   aaBytes = await buildAa()
-  switchOn = true
   access = { ok: true, isClient: true }
   assert.equal((await render()).status, 404)
   access = { ok: true, isClient: false }
   assert.deepEqual(await sheetNames(await render()), CLIENT)
   access = { ok: true, isClient: false, isAdmin: true }
-  assert.deepEqual(await sheetNames(await render()), ALL)
-  switchOn = false
-  access = { ok: true, isClient: true }
   assert.deepEqual(await sheetNames(await render()), ALL)
 })

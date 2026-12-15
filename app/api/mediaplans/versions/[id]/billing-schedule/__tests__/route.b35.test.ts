@@ -1,8 +1,7 @@
 /**
  * B35 (MB-37): PATCH /api/mediaplans/versions/[id]/billing-schedule refuses a
  * sent schedule with an old-id row and its current-id row carrying money in
- * the same month, when `billing_ghost_row_finance_guard` is on. Nothing is
- * written. Off, or a failed switch read: saved as before.
+ * the same month. Nothing is written.
  */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
@@ -17,12 +16,6 @@ const skip = mockModuleSkip()
 type Gate = { session: { user: { email: string } }; roles: string[] } | { response: NextResponse }
 const financeAdmin: Gate = { session: { user: { email: "finance@assembledmedia.com.au" } }, roles: ["finance_admin"] }
 const requireFinanceAdminMock = mock.fn(async (): Promise<Gate> => financeAdmin)
-let switchOn: boolean | "throw" = true
-const isFeatureOnMock = mock.fn(async (key: string) => {
-  assert.equal(key, "billing_ghost_row_finance_guard")
-  if (switchOn === "throw") throw new Error("feature_switches unavailable")
-  return switchOn
-})
 const patchMock = mock.fn(async (input: { versionId: number; billingSchedule: unknown }) => ({
   ok: true,
   versionId: input.versionId,
@@ -57,10 +50,10 @@ const chain = {
 
 if (typeof mock.module === "function") {
   await mock.module("@/lib/requireRole", { namedExports: { requireFinanceAdmin: requireFinanceAdminMock } })
+  await mock.module("@/lib/features/server", { namedExports: { isFeatureOn: async () => false } })
   await mock.module("@/db", {
     namedExports: { getDb: () => chain, schema: { mediaPlanVersions: { id: "id" } } },
   })
-  await mock.module("@/lib/features/server", { namedExports: { isFeatureOn: isFeatureOnMock } })
   await mock.module("@/lib/data/writeBillingSchedule", {
     namedExports: { patchBillingScheduleOnPostgres: patchMock, BillingScheduleWriteError },
   })
@@ -100,8 +93,7 @@ const patch = (body: unknown) =>
     params: Promise.resolve({ id: "19001" }),
   })
 
-test("switch on: a doubled schedule is 409 BILLING_ALIAS_GHOST_ROWS and nothing is written", { skip }, async () => {
-  switchOn = true
+test("a doubled schedule is 409 BILLING_ALIAS_GHOST_ROWS and nothing is written", { skip }, async () => {
   const writes = patchMock.mock.callCount()
   const res = await patch({ billingSchedule: doubled })
   assert.equal(res.status, 409)
@@ -113,36 +105,23 @@ test("switch on: a doubled schedule is 409 BILLING_ALIAS_GHOST_ROWS and nothing 
   assert.equal(patchMock.mock.callCount(), writes, "no write")
 })
 
-test("switch on: a clean schedule saves", { skip }, async () => {
-  switchOn = true
+test("a clean schedule saves", { skip }, async () => {
   const writes = patchMock.mock.callCount()
   const res = await patch({ billingSchedule: clean })
   assert.equal(res.status, 200)
   assert.equal(patchMock.mock.callCount(), writes + 1)
 })
 
-test("switch off, or a failed switch read: the doubled schedule saves as before", { skip }, async () => {
-  for (const state of [false, "throw"] as const) {
-    switchOn = state
-    const writes = patchMock.mock.callCount()
-    const res = await patch({ billingSchedule: doubled })
-    assert.equal(res.status, 200, String(state))
-    assert.equal(patchMock.mock.callCount(), writes + 1, String(state))
-  }
-  switchOn = true
-})
-
-test("the role gate runs first and the switch is not read for a refused caller", { skip }, async () => {
-  const reads = isFeatureOnMock.mock.callCount()
+test("the role gate runs first: a refused caller writes nothing", { skip }, async () => {
+  const writes = patchMock.mock.callCount()
   requireFinanceAdminMock.mock.mockImplementationOnce(async () => ({ response: NextResponse.json({ error: "forbidden" }, { status: 403 }) }))
   assert.equal((await patch({ billingSchedule: doubled })).status, 403)
-  assert.equal(isFeatureOnMock.mock.callCount(), reads)
+  assert.equal(patchMock.mock.callCount(), writes)
 })
 
 // STACKfix (stack review M1): the stored schedule holds the pair; the sent one
 // zeroes the current row and keeps money on the old row.
-test("switch on: current row zeroed against a stored pair is 409 and nothing is written; old row zeroed saves", { skip }, async () => {
-  switchOn = true
+test("current row zeroed against a stored pair is 409 and nothing is written; old row zeroed saves", { skip }, async () => {
   versionRow.legacySchedules = { billingSchedule: doubled }
   try {
     const writes = patchMock.mock.callCount()
@@ -158,13 +137,7 @@ test("switch on: current row zeroed against a stored pair is 409 and nothing is 
     const zeroedOld = sched([["billing-ooh::malay004ML1", 0], ["billing-ooh::malay004OH1", 37000]])
     assert.equal((await patch({ billingSchedule: zeroedOld })).status, 200)
     assert.equal(patchMock.mock.callCount(), writes + 1)
-
-    // Switch off: the broken schedule saves as before.
-    switchOn = false
-    assert.equal((await patch({ billingSchedule: zeroedCurrent })).status, 200)
-    assert.equal(patchMock.mock.callCount(), writes + 2)
   } finally {
-    switchOn = true
     versionRow.legacySchedules = { billingSchedule: [] }
   }
 })

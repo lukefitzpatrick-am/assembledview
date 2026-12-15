@@ -98,6 +98,10 @@ if (supportsMockModule()) {
       completeStagedIngestAfterSave: completeStagedIngestAfterSaveMock,
     },
   })
+  // The publisher guard always runs on publish now; its DB read is not under test here.
+  await mock.module!("@/lib/mediaplan/publisherGuard.server", {
+    namedExports: { publisherGuardForSave: async () => ({ reject: false, warnings: [] }) },
+  })
   await mock.module!("@/db", {
     namedExports: {
       getDb: getDbMock,

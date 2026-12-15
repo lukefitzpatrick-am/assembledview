@@ -25,7 +25,6 @@ import { mapLineItemFromPostgres } from "@/lib/data/planShapes"
 import { ADJUST_BLOCKED_FIELDS } from "@/lib/ava/lineItems/applyAdjustOps"
 import { plansSaveBodySchema } from "@/lib/mediaplan/plansSaveBodySchema"
 import { fixedCostFromFieldVisible } from "@/components/media-containers/FixedCostFromField"
-import { FEATURE_DEFINITIONS } from "@/lib/features/registry"
 
 // Stored burst dates are UTC instants for a Melbourne day (1 Sep to 30 Sep 2026).
 const SEP_BURST = { startDate: "2026-08-31T14:00:00.000Z", endDate: "2026-09-29T14:00:00.000Z", budget: "1700" }
@@ -142,18 +141,9 @@ describe("save gate", () => {
     assert.deepEqual(fixedCostFromGateResult("publish", [good, notFixed], true), { reject: false })
   })
 
-  it("server wrapper: reads the switch; a failed read is off; drafts skip the read", async () => {
-    let reads = 0
-    const on = { isOn: async () => (reads++, true) }
-    assert.equal((await fixedCostFromGateForSave("publish", [bad], on)).reject, true)
-    assert.equal((await fixedCostFromGateForSave("draft", [bad], on)).reject, false)
-    assert.equal(reads, 1)
-    const broken = {
-      isOn: async () => {
-        throw new Error("db down")
-      },
-    }
-    assert.equal((await fixedCostFromGateForSave("publish", [bad], broken)).reject, false)
+  it("server wrapper: publish checks the dates; drafts pass", async () => {
+    assert.equal((await fixedCostFromGateForSave("publish", [bad])).reject, true)
+    assert.equal((await fixedCostFromGateForSave("draft", [bad])).reject, false)
   })
 })
 
@@ -291,11 +281,4 @@ describe("other writers and the switch", () => {
     assert.equal(fixedCostFromFieldVisible(true, false), false)
   })
 
-  it("fixed_cost_from_date is a planning switch, default off, sent to the browser", () => {
-    const def = FEATURE_DEFINITIONS.find((d) => d.key === "fixed_cost_from_date")
-    assert.ok(def)
-    assert.equal(def!.defaultOn, false)
-    assert.equal(def!.area, "planning")
-    assert.equal(def!.clientVisible, true)
-  })
 })

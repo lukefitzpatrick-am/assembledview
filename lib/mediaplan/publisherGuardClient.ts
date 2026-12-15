@@ -24,7 +24,7 @@ export function publisherGuardPreflight(
   mode: "draft" | "new_version" | "publish" | null | undefined,
   lineItems: readonly (PublisherGuardLine & EmptyLineFields)[],
   publishers: readonly PublisherIdentityRow[],
-  enabled: boolean = clientFeatureOn("publisher_guard"),
+  enabled: boolean = true,
   publishValidationOn: boolean = clientFeatureOn("publish_validation"),
 ): ReturnType<typeof publisherGuardGateResult> {
   if (mode == null) return { reject: false, warnings: [] }

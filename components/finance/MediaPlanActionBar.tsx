@@ -31,7 +31,7 @@ export function useMediaPlanActions({
   const [alterMonths, setAlterMonths] = useState<BillingMonth[] | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   /** billing_revisions switch: Change billing timing replaces Alter billing (off = unchanged). */
-  const revisionsUi = clientFeatureOn("billing_revisions")
+  const revisionsUi = true
   const [revisionOpen, setRevisionOpen] = useState<{ tab: PanelTab; month: string | null } | null>(null)
   const openRevision = useCallback((tab: PanelTab = "bill_amount", month: string | null = null) => {
     setRevisionOpen({ tab, month })

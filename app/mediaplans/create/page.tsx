@@ -1411,7 +1411,7 @@ function CreateMediaPlan() {
 
   // B35 (DQ-5, switch burst_overlap_warning): lines with two bursts whose dates overlap,
   // listed in the builder issues and on the save rail. Warn only, never blocks saving.
-  const burstOverlapWarningOn = clientFeatureOn("burst_overlap_warning")
+  const burstOverlapWarningOn = true
   // B52: the channel state by billing key, once. Complete by type (PlanChannelRecord).
   const mediaLineItemsByKey = useMemo(
     (): PlanChannelRecord<SeedLineFeesMediaConfig["lineItems"]> => ({

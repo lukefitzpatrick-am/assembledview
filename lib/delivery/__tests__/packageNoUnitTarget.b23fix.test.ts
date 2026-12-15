@@ -111,10 +111,10 @@ describe("programmatic compute (client dashboard)", async () => {
   const pkg = line("krusty001pd2", "package", "DV360")
   const cpm = line("krusty001pd1", "cpm", "DV360", 100_000)
 
-  it("off and unset are byte-identical; a package quantity is a goal, as before", () => {
-    const off = JSON.stringify(run([cpm, pkg], OFF))
-    assert.equal(JSON.stringify(run([cpm, pkg])), off)
-    assert.equal(JSON.stringify(run([cpm, pkg], {})), off)
+  it("unset reads as on; off keeps a package quantity as a goal", () => {
+    const on = JSON.stringify(run([cpm, pkg], ON))
+    assert.equal(JSON.stringify(run([cpm, pkg])), on)
+    assert.equal(JSON.stringify(run([cpm, pkg], {})), on)
     const m = run([pkg], OFF)[0]!
     assert.equal(m.booked.deliverables, 3)
     assert.equal(m.pacing.deliverable?.goalTotal, 3)
@@ -160,8 +160,8 @@ describe("social compute (client dashboard)", async () => {
   const pkg = line("krusty001sm2", "package", "Meta")
   const cpm = line("krusty001sm1", "cpm", "Meta", 100_000)
 
-  it("off and unset are byte-identical", () => {
-    assert.equal(JSON.stringify(run([cpm, pkg])), JSON.stringify(run([cpm, pkg], false)))
+  it("unset reads as on", () => {
+    assert.equal(JSON.stringify(run([cpm, pkg])), JSON.stringify(run([cpm, pkg], true)))
     assert.equal(run([pkg], false)[0]!.booked.deliverables, 3)
   })
 
@@ -229,8 +229,8 @@ describe("channel sections (client dashboard cards)", async () => {
     ["programmatic", prog, pkgProg],
     ["social", social, pkgSocial],
   ] as const) {
-    test(`${name}: off and unset are byte-identical`, () => {
-      assert.equal(JSON.stringify(build([pkgLine])), JSON.stringify(build([pkgLine], false)))
+    test(`${name}: unset reads as on`, () => {
+      assert.equal(JSON.stringify(build([pkgLine])), JSON.stringify(build([pkgLine], true)))
     })
 
     test(`${name}: on, the package card plans no deliverables; spend card unchanged`, () => {
@@ -337,8 +337,8 @@ describe("staff pacing readers", async () => {
       buyType: "package",
       kpiTargets: null,
     }
-    const off = buildResolvedKpiRowFromPacing(row as never)
-    assert.deepEqual(buildResolvedKpiRowFromPacing(row as never, OFF), off)
+    const off = buildResolvedKpiRowFromPacing(row as never, OFF)
+    assert.deepEqual(buildResolvedKpiRowFromPacing(row as never), buildResolvedKpiRowFromPacing(row as never, ON))
     assert.equal(off.deliverables, 3)
     const on = buildResolvedKpiRowFromPacing(row as never, ON)
     assert.equal(on.deliverables, 0)
@@ -372,9 +372,9 @@ describe("KPI grouping and resolver (editors, KPI sheet)", async () => {
     { line_item_id: "krusty001ooh2", buy_type: "cpm", grossMedia: 1000, bursts: [{ calculatedValue: 5000 }] },
   ]
 
-  it("off and unset are identical; on zeroes only the package line", () => {
-    const off = groupLineItemsForKPI(items as never, { mediaType: "ooh" })
-    assert.deepEqual(groupLineItemsForKPI(items as never, { mediaType: "ooh", ...OFF }), off)
+  it("unset reads as on; on zeroes only the package line", () => {
+    const off = groupLineItemsForKPI(items as never, { mediaType: "ooh", ...OFF })
+    assert.deepEqual(groupLineItemsForKPI(items as never, { mediaType: "ooh" }), groupLineItemsForKPI(items as never, { mediaType: "ooh", ...ON }))
     assert.deepEqual(
       off.map((g) => g.deliverables),
       [4, 5000],
@@ -397,9 +397,9 @@ describe("KPI grouping and resolver (editors, KPI sheet)", async () => {
       clientKPIs: [],
       savedCampaignKPIs: [],
     }
-    const off = resolveAllKPIs(args as never)
-    assert.deepEqual(resolveAllKPIs({ ...args, packageNoUnitTarget: false } as never), off)
+    const off = resolveAllKPIs({ ...args, packageNoUnitTarget: false } as never)
     const on = resolveAllKPIs({ ...args, packageNoUnitTarget: true } as never)
+    assert.deepEqual(resolveAllKPIs(args as never), on)
     assert.equal(on.find((r) => r.lineItemId === "krusty001ooh1")?.deliverables, 0)
     assert.equal(off.find((r) => r.lineItemId === "krusty001ooh1")?.deliverables, 4)
   })

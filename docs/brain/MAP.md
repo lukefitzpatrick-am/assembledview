@@ -1,5 +1,7 @@
 # MAP — sections and hierarchy
 
+- **Retired switches (FS1, finance, billing and plan):** the rules behind the keys listed at the top of `INVARIANTS.md` always hold. A mention below of one of those keys being on or off is history: the on behaviour is the only one.
+
 The routing table for the whole app. Find your section, open the files it lists, stop reading. Every path is real and verified on `localhost` @ `39ed2590`.
 
 ## Layer hierarchy (what sits on what)

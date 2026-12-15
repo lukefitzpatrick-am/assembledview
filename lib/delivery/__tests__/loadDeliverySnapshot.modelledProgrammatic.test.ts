@@ -249,7 +249,7 @@ test("C-171: a package line is not modelled with P14 on, whatever quantity the c
   const { loadDeliverySnapshot } = await import("../loadDeliverySnapshot.js")
   const { buildProgrammaticLineItemMetrics, normalizeProgrammaticLineItems, mapCombinedRowToDv360 } =
     await import("../programmatic/programmaticCompute.js")
-  const { DELIVERY_FLAGS_OFF } = await import("../deliveryFlags.js")
+  const { DELIVERY_FLAGS_DEFAULT } = await import("../deliveryFlags.js")
   factRows = [row("sinch001pd1", "2026-10-01", 100_000)]
   // 3: the quantity a planner types on the card, or the expert grid saves with the switch on. 0: the grid with it off.
   for (const quantity of [3, 0]) {
@@ -267,7 +267,7 @@ test("C-171: a package line is not modelled with P14 on, whatever quantity the c
         lineItemsByChannel: { progDisplay: lines },
         feePctsByVersionId: {},
         modelProgrammaticSpend: true,
-        deliveryFlags: { ...DELIVERY_FLAGS_OFF, packageNoUnitTarget },
+        deliveryFlags: { ...DELIVERY_FLAGS_DEFAULT, packageNoUnitTarget },
       })
       const metrics = buildProgrammaticLineItemMetrics(
         normalizeProgrammaticLineItems(lines),

@@ -274,17 +274,17 @@ export interface ExpertToStandardBurstOptions {
    * `fixed_cost_report_net` on (B23fix; default off: the old 0 or 1).
    */
   packageKeepsEnteredQty?: boolean
-  /** C-168 (c): a package inclusions row keeps the quantity entered. Unset: the `expert_package_inclusions_quantity` switch (default off: 1). */
+  /** C-168 (c): a package inclusions row keeps the quantity entered. Unset: kept (switch retired). */
   packageInclusionsKeepEnteredQty?: boolean
 }
 
-/** B10: the caller's choice, else the `expert_package_quantity` switch (it requires `fixed_cost_report_net`, B23fix). */
+/** B10: the caller's choice; unset keeps the entered quantity (switch retired). */
 function packageKeepsEnteredQty(options?: ExpertToStandardBurstOptions): boolean {
-  return options?.packageKeepsEnteredQty ?? clientFeatureOn("expert_package_quantity")
+  return options?.packageKeepsEnteredQty ?? true
 }
 
 function packageInclusionsKeepEnteredQty(options?: ExpertToStandardBurstOptions): boolean {
-  return options?.packageInclusionsKeepEnteredQty ?? clientFeatureOn("expert_package_inclusions_quantity")
+  return options?.packageInclusionsKeepEnteredQty ?? true
 }
 
 type ExpertRowWithSourceLineItemId = {

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireFinanceAdmin } from "@/lib/requireRole"
-import { isFeatureOn } from "@/lib/features/server"
 import {
   fetchFinanceSectionsSummary,
   normalizeSummaryQuery,
@@ -38,7 +37,7 @@ export async function GET(request: NextRequest) {
     }
 
     // B43: finance_melbourne_month on: the default range and current month are the Melbourne month.
-    const melbourneMonth = await isFeatureOn("finance_melbourne_month")
+    const melbourneMonth = true
     const query = normalizeSummaryQuery({
       fy,
       from: sp.get("from") ?? undefined,

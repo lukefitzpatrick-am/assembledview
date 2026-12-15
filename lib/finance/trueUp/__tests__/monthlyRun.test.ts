@@ -59,7 +59,7 @@ test("email: subject counts plans needing action, lists them, links the page, sa
   assert.equal("months" in compact[0]!, false)
 })
 
-test("cron: off without TRUE_UP_CRON, outside the window it skips, then saves, emails and marks emailed once", async () => {
+test("cron: outside the window it skips, then saves, emails and marks emailed once", async () => {
   const saved: TrueUpRunInsert[] = []
   const sent: Array<{ to: string[]; subject: string }> = []
   const marked: number[] = []
@@ -77,10 +77,7 @@ test("cron: off without TRUE_UP_CRON, outside the window it skips, then saves, e
     appBaseUrl: "https://av.example",
   }
   const inWindow = new Date("2026-10-01T21:00:00Z") // 2 Oct 07:00 AEST (daylight saving starts 4 Oct)
-  await withEnv({ TRUE_UP: "true", TRUE_UP_CRON: undefined }, async () => {
-    assert.deepEqual(await runTrueUpMonthly({ source: "cron", now: inWindow, io }), { ok: true, skipped: "disabled" })
-  })
-  await withEnv({ TRUE_UP: "true", TRUE_UP_CRON: "true" }, async () => {
+  await withEnv({}, async () => {
     // The other UTC slot that day is 06:00 Sydney: skipped.
     assert.deepEqual(await runTrueUpMonthly({ source: "cron", now: new Date("2026-10-01T20:00:00Z"), io }), { ok: true, skipped: "outside_window" })
     const outside = await runTrueUpMonthly({ source: "cron", now: new Date("2026-10-05T00:00:00Z"), io })
@@ -100,7 +97,7 @@ test("cron: off without TRUE_UP_CRON, outside the window it skips, then saves, e
 
 test("manual: runs any time with the actor; an email failure keeps the saved run", async () => {
   const saved: TrueUpRunInsert[] = []
-  await withEnv({ TRUE_UP: "true", TRUE_UP_CRON: undefined }, async () => {
+  await withEnv({}, async () => {
     const out = await runTrueUpMonthly({
       source: "manual",
       asOfMonth: "2026-09",

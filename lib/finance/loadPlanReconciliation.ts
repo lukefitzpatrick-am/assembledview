@@ -11,7 +11,6 @@ import "server-only"
 import { sql } from "drizzle-orm"
 
 import { getDb } from "@/db"
-import { isFeatureOn } from "@/lib/features/server"
 import { storedBillingStands } from "@/lib/finance/billingOnRead"
 import { loadComposedBillingRecordsForMonth } from "@/lib/finance/loadComposedBillingMonth"
 import {
@@ -31,7 +30,7 @@ export async function loadPlanReconciliation(month: string): Promise<PlanReconci
   const monthDate = `${month}-01`
   const db = getDb()
 
-  const [planResult, recordResult, composed, onRead] = await Promise.all([
+  const [planResult, recordResult, composed] = await Promise.all([
     db.execute(sql`
       SELECT
         m.mba_number,
@@ -95,7 +94,6 @@ export async function loadPlanReconciliation(month: string): Promise<PlanReconci
         publishersIdParam: null,
       },
     }),
-    isFeatureOn("billing_compute_on_read"),
   ])
 
   if (!composed.ok) {
@@ -106,8 +104,8 @@ export async function loadPlanReconciliation(month: string): Promise<PlanReconci
     month,
     plans: rowsOf<PlanFactsSqlRow>(planResult),
     // S12: a record not yet approved or sent has no figure of its own; finance is the To bill figure.
-    records: rowsOf<RecordFactsSqlRow & Parameters<typeof storedBillingStands>[0]>(recordResult).filter(
-      (row) => !onRead || storedBillingStands(row),
+    records: rowsOf<RecordFactsSqlRow & Parameters<typeof storedBillingStands>[0]>(recordResult).filter((row) =>
+      storedBillingStands(row),
     ),
     exported: composed.records.filter((r) => r.billing_type === "media"),
   })

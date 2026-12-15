@@ -10,8 +10,6 @@ import { afterEach, mock, test } from "node:test"
 
 import type { Db } from "@/db"
 import { schema } from "@/db"
-import type { FeatureRow } from "@/lib/features/registry"
-import { setFeatureRowReaderForTests } from "@/lib/features/server"
 import { mockModuleSkip, supportsMockModule } from "@/lib/test/mockModuleHarness"
 
 const skip = mockModuleSkip()
@@ -42,23 +40,9 @@ const { SavePlanError, savePlanVersion } = await import("@/lib/data/savePlan")
 type Input = Parameters<typeof savePlanVersion>[0]
 
 afterEach(() => {
-  setFeatureRowReaderForTests(null)
   tip = null
   loads = 0
 })
-
-const row = (key: string, enabled: boolean): FeatureRow => ({
-  key,
-  enabled,
-  updatedAt: null,
-  updatedBy: null,
-  updatedByName: null,
-  note: null,
-})
-
-function setSwitch(on: boolean) {
-  setFeatureRowReaderForTests(async () => new Map([["billed_months_choice", row("billed_months_choice", on)]]))
-}
 
 type Write = { kind: "insert" | "update"; table: unknown; value: unknown }
 
@@ -156,11 +140,11 @@ function saved(writes: Write[]): Saved {
 const cents = (rows: Saved["billing"], month: string) =>
   rows.filter((r) => r.month.startsWith(month) && r.component === "media").reduce((s, r) => s + r.amountCents, 0)
 
-/** The published tip: the same plan saved with a $6,100 budget (switch off). */
+/** The published tip: the same plan saved with a $6,100 budget (no tip yet, so nothing to check). */
 async function publishedTip(): Promise<Base> {
-  setSwitch(false)
   const writes: Write[] = []
   await savePlanVersion(input(6100), memoryDb(writes))
+  loads = 0
   const s = saved(writes)
   return {
     versionId: 6,
@@ -169,18 +153,8 @@ async function publishedTip(): Promise<Base> {
   }
 }
 
-test("off: nothing is read and the new version's billing is written for the invoiced month", { skip }, async () => {
+test("no choice: 409 code names the invoiced month and nothing is scheduled", { skip }, async () => {
   tip = await publishedTip()
-  setSwitch(false)
-  const writes: Write[] = []
-  await savePlanVersion(input(3050), memoryDb(writes))
-  assert.equal(loads, 0)
-  assert.equal(cents(saved(writes).billing, "2026-09"), 150000)
-})
-
-test("on, no choice: 409 code names the invoiced month and nothing is scheduled", { skip }, async () => {
-  tip = await publishedTip()
-  setSwitch(true)
   const writes: Write[] = []
   await assert.rejects(
     () => savePlanVersion(input(3050), memoryDb(writes)),
@@ -199,9 +173,8 @@ test("on, no choice: 409 code names the invoiced month and nothing is scheduled"
   assert.equal(saved(writes).billing.length, 0)
 })
 
-test("on, credit: refused until S11; nothing is scheduled", { skip }, async () => {
+test("credit: refused until S11; nothing is scheduled", { skip }, async () => {
   tip = await publishedTip()
-  setSwitch(true)
   const writes: Write[] = []
   await assert.rejects(
     () => savePlanVersion(input(3050, { billedMonthsChoice: "credit" }), memoryDb(writes)),
@@ -210,9 +183,8 @@ test("on, credit: refused until S11; nothing is scheduled", { skip }, async () =
   assert.equal(saved(writes).billing.length, 0)
 })
 
-test("on, keep with no open month left (Oct 2026 is past): refused, nothing scheduled (V48 A)", { skip }, async () => {
+test("keep with no open month left (Oct 2026 is past): refused, nothing scheduled (V48 A)", { skip }, async () => {
   tip = await publishedTip()
-  setSwitch(true)
   const writes: Write[] = []
   await assert.rejects(
     () => savePlanVersion(input(3050, { billedMonthsChoice: "keep" }), memoryDb(writes)),
@@ -221,26 +193,23 @@ test("on, keep with no open month left (Oct 2026 is past): refused, nothing sche
   assert.equal(saved(writes).billing.length, 0)
 })
 
-test("on, nothing invoiced changes: goes on without a choice", { skip }, async () => {
+test("nothing invoiced changes: goes on without a choice", { skip }, async () => {
   tip = await publishedTip()
-  setSwitch(true)
   const writes: Write[] = []
   await savePlanVersion(input(6100), memoryDb(writes))
   assert.equal(loads, 1)
   assert.equal(cents(saved(writes).billing, "2026-09"), 300000)
 })
 
-test("on, a new version is not a publish: nothing is read (B56fix R8, N17)", { skip }, async () => {
+test("a new version is not a publish: nothing is read (B56fix R8, N17)", { skip }, async () => {
   tip = await publishedTip()
-  setSwitch(true)
   const writes: Write[] = []
   await savePlanVersion(input(3050, { mode: "new_version" }), memoryDb(writes))
   assert.equal(loads, 0)
 })
 
-test("on, a draft is not a publish: nothing is read", { skip }, async () => {
+test("a draft is not a publish: nothing is read", { skip }, async () => {
   tip = await publishedTip()
-  setSwitch(true)
   const writes: Write[] = []
   await savePlanVersion(input(3050, { mode: "draft" }), memoryDb(writes))
   assert.equal(loads, 0)

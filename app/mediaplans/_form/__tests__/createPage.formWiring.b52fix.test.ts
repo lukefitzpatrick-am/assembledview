@@ -38,7 +38,7 @@ test("C-165: a running save refuses a second one; the flag is set after every re
 })
 
 test("B35 and builder issues: overlap lines from every channel feed the rail", () => {
-  assert.match(page, /const burstOverlapWarningOn = clientFeatureOn\("burst_overlap_warning"\)/)
+  assert.match(page, /const burstOverlapWarningOn = true/)
   assert.deepEqual(entries(callText(page, "() => planBurstOverlapLines(")), ["burstOverlapWarningOn", "mediaLineItemsByKey"])
   assert.deepEqual(entries(callText(page, "buildPlanBuilderIssues(")), [
     'mode: "create"',

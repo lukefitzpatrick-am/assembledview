@@ -80,9 +80,7 @@ import { IS_SERVICE_LINE_SQL } from "@/lib/finance/sections/serviceLineBucket"
 import { PUBLISHED_VERSION_JOIN_SQL } from "@/lib/mediaplan/publishedVersionGuard"
 import { toCents } from "@/lib/money/cents"
 import { dateMonthNeedsSplit, dateMonthStart } from "@/lib/finance/sections/fixedCostMargin/fromDate"
-import { readFixedCostMarginFromDate } from "@/lib/finance/sections/fixedCostMargin/fromDate.server"
 import { NO_SPEND_YET_NOTE } from "@/lib/finance/sections/fixedCostMargin/noSpend"
-import { readFixedCostMarginNoSpendYet } from "@/lib/finance/sections/fixedCostMargin/noSpend.server"
 import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 import { listSavedBillLineMatches } from "@/lib/finance/sections/fixedCostMargin/manualMatches"
 import { effectiveFixedCostFrom } from "@/lib/mediaplan/fixedCostFrom"
@@ -758,7 +756,8 @@ export async function fetchFinanceFixedCostMargin(
   /** Tests only: the clock for the Melbourne current month (C-185 and the "(to date)" label). */
   opts: { now?: () => Date } = {}
 ): Promise<FinanceFixedCostMarginPayload> {
-  const [fromDateOn, noSpendYetOn] = await Promise.all([readFixedCostMarginFromDate(), readFixedCostMarginNoSpendYet()])
+  const fromDateOn = true
+  const noSpendYetOn = true
   // B34: one Melbourne month for the "(to date)" label and the C-185 rule.
   const melbourneMonth = getMelbourneMonthISO(opts.now ? opts.now() : new Date())
   const [rawPlan, invoiced, publisherRows, mbaClients] = await Promise.all([

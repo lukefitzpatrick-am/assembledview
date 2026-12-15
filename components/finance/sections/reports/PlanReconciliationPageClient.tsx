@@ -138,11 +138,9 @@ export function PlanReconciliationPageClient() {
               {planReconciliationFilename(month)}
             </a>
           </Button>
-          {clientFeatureOn("true_up") ? (
-            <Button variant="outline" size="sm" asChild>
-              <a href="/finance/reports/true-up">True-up</a>
-            </Button>
-          ) : null}
+          <Button variant="outline" size="sm" asChild>
+            <a href="/finance/reports/true-up">True-up</a>
+          </Button>
         </div>
       }
     >

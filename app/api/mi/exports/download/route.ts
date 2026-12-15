@@ -4,7 +4,6 @@ import { auth0 } from "@/lib/auth0"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { exportAudienceFor, filterWorkbookBufferForAudience } from "@/lib/docs/exportSheetVisibility"
-import { isFeatureOn } from "@/lib/features/server"
 import { MI_SHEET_AUDIENCES } from "@/lib/specs/miWorkbookSheets"
 import { parseMiExportPath } from "@/lib/specs/parseMiExportPath"
 import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
@@ -60,8 +59,7 @@ export async function GET(request: NextRequest) {
     const audience = exportAudienceFor(access)
     if (
       audience === "internal" ||
-      !parsed.pathname.toLowerCase().endsWith(".xlsx") ||
-      !(await isFeatureOn("export_sheet_visibility"))
+      !parsed.pathname.toLowerCase().endsWith(".xlsx")
     ) {
       return new NextResponse(blobResult.stream, { status: 200, headers })
     }

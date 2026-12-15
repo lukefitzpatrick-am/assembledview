@@ -24,7 +24,6 @@ const getCurrentUserMock = mock.fn(async (): Promise<{ id: number; name: string;
   name: "Luke",
   email: "luke@example.com",
 }))
-let switchOn = true
 const packMonths: string[] = []
 const inserts: Array<{ sql: string; params: unknown[] }> = []
 const held = [{ invoiceKey: "media:AC-001:2026-05", persistedId: 11, abovePlanCents: 4321 }]
@@ -32,9 +31,6 @@ const held = [{ invoiceKey: "media:AC-001:2026-05", persistedId: 11, abovePlanCe
 if (typeof mock.module === "function") {
   await mock.module("@/lib/requireRole", { namedExports: { requireFinanceAdmin: requireFinanceAdminMock } })
   await mock.module("@/lib/auth/getCurrentUser", { namedExports: { getCurrentUser: getCurrentUserMock } })
-  await mock.module("@/lib/features/server", {
-    namedExports: { isFeatureOn: async (key: string) => key === "billing_above_plan_hold" && switchOn },
-  })
   await mock.module("@/lib/finance/loadAccountsPack", {
     namedExports: {
       loadAccountsPack: async (month: string) => {
@@ -66,14 +62,6 @@ const good = { month: "2026-05", invoice_key: "media:AC-001:2026-05", reason: " 
 test("a non-admin is refused before anything else", { skip }, async () => {
   requireFinanceAdminMock.mock.mockImplementationOnce(async () => ({ response: NextResponse.json({ error: "forbidden" }, { status: 403 }) }))
   assert.equal((await POST(req(good))).status, 403)
-})
-
-test("404 with the switch off; nothing is read or stored", { skip }, async () => {
-  switchOn = false
-  const before = packMonths.length
-  assert.equal((await POST(req(good))).status, 404)
-  assert.equal(packMonths.length, before)
-  switchOn = true
 })
 
 test("no audit user is 401", { skip }, async () => {
@@ -126,7 +114,7 @@ test("a server amount above the one the admin saw stores nothing (409 amount_cha
 
 const getReq = (month: string) => new NextRequest(`http://localhost/api/finance/billing/above-plan-reason?month=${month}`)
 
-test("GET lists the month's held invoices; 404 with the switch off; admin first", { skip }, async () => {
+test("GET lists the month's held invoices; admin first", { skip }, async () => {
   const res = await GET(getReq("2026-05"))
   assert.equal(res.status, 200)
   assert.deepEqual(await res.json(), {
@@ -134,11 +122,6 @@ test("GET lists the month's held invoices; 404 with the switch off; admin first"
     held: [{ invoice_key: "media:AC-001:2026-05", above_plan_cents: 4321 }],
   })
   assert.equal((await GET(getReq("2026-5"))).status, 400)
-  switchOn = false
-  const before = packMonths.length
-  assert.equal((await GET(getReq("2026-05"))).status, 404)
-  assert.equal(packMonths.length, before)
-  switchOn = true
   requireFinanceAdminMock.mock.mockImplementationOnce(async () => ({ response: NextResponse.json({ error: "forbidden" }, { status: 403 }) }))
   assert.equal((await GET(getReq("2026-05"))).status, 403)
 })

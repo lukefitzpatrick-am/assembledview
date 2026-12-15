@@ -30,7 +30,6 @@ import {
 } from "@/lib/mediaplan/publishVersionIntegrity"
 import { publishRefusalForVersion } from "@/lib/mediaplan/publishValidation.server"
 import { billedMonthsGateForStoredVersion } from "@/lib/finance/billedMonths/server"
-import { isFeatureOn } from "@/lib/features/server"
 import {
   PLAN_DETAIL_POSTGRES_ERROR_CODE,
   readMbaPlanDetailFromPostgres,
@@ -621,7 +620,7 @@ async function handlePATCH(
         // billed rows; a change to an invoiced month is refused (switch
         // billed_months_choice).
         const billed = await billedMonthsGateForStoredVersion(getPublishDb(), {
-          on: await isFeatureOn("billed_months_choice"),
+          on: true,
           mbaNumber: mba_number,
           versionNumber: targetPublishVersion,
         })

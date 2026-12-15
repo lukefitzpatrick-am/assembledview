@@ -1,7 +1,7 @@
 /**
  * M2 (C-417): the document builders pass `one_net_media` to planned
- * deliverables. The draft documents read it from the switch (the same read
- * as `readDeliveryFlags`); the published workbook build takes it as an arg.
+ * deliverables. The draft documents always use it (switch retired); the
+ * published workbook build still takes it as an arg.
  * Fixture: 1,050 at 7%, CPC $1 (976.5 clicks, a rounding edge), and 0.70 at
  * 19.5% display, CPM $1 (563.5 impressions, priced by ad serving).
  */
@@ -12,7 +12,6 @@ import ExcelJS from "exceljs"
 import { buildMediaItemsFromPlanDetail } from "../buildMediaItemsFromPersisted.js"
 import type { DraftDocumentsBody } from "../draftDocumentsBody.js"
 import { renderDraftDocuments } from "../renderDraftDocuments.js"
-import { setFeatureRowReaderForTests } from "../../features/server.js"
 import { pdfText } from "./pdfText.js"
 
 const burst = (budget: number) => ({ startDate: "2026-03-01", endDate: "2026-03-20", budget, buyAmount: 1 })
@@ -42,19 +41,8 @@ function body(kind: DraftDocumentsBody["kind"]): DraftDocumentsBody {
   } as DraftDocumentsBody
 }
 
-async function withSwitch<T>(on: boolean, fn: () => Promise<T>): Promise<T> {
-  setFeatureRowReaderForTests(
-    async () => new Map([["one_net_media", { key: "one_net_media", enabled: on, updatedAt: null, updatedBy: null, updatedByName: null, note: null }]]),
-  )
-  try {
-    return await fn()
-  } finally {
-    setFeatureRowReaderForTests(null)
-  }
-}
-
-async function workbookNumbers(on: boolean): Promise<Set<number>> {
-  const result = await withSwitch(on, () => renderDraftDocuments(body("media_plan")))
+async function workbookNumbers(): Promise<Set<number>> {
+  const result = await renderDraftDocuments(body("media_plan"))
   const wb = new ExcelJS.Workbook()
   await wb.xlsx.load(result.buffer as unknown as ExcelJS.Buffer)
   const seen = new Set<number>()
@@ -64,22 +52,16 @@ async function workbookNumbers(on: boolean): Promise<Set<number>> {
   return seen
 }
 
-describe("draft documents follow one_net_media for planned deliverables", () => {
+describe("draft documents use one net media for planned deliverables", () => {
   it("the Media Plan rows show the edge count the editor shows", async () => {
-    const on = await workbookNumbers(true)
-    const off = await workbookNumbers(false)
-    assert.ok(on.has(977) && on.has(564), "on: 977 clicks and 564 impressions")
+    const on = await workbookNumbers()
+    assert.ok(on.has(977) && on.has(564), "977 clicks and 564 impressions")
     assert.ok(!on.has(976) && !on.has(563))
-    assert.ok(off.has(976) && off.has(563), "off: 976 clicks and 563 impressions")
-    assert.ok(!off.has(977) && !off.has(564))
   })
 
   it("the MBA ad serving prices the same count", async () => {
-    const text = async (on: boolean) => pdfText((await withSwitch(on, () => renderDraftDocuments(body("mba_pdf")))).buffer)
-    const on = await text(true)
-    const off = await text(false)
-    assert.ok(on.includes("$564.00"), "on: $564.00 ad serving")
-    assert.ok(off.includes("$563.00") && !off.includes("$564.00"), "off: $563.00 ad serving")
+    const text = pdfText((await renderDraftDocuments(body("mba_pdf"))).buffer)
+    assert.ok((await text).includes("$564.00"), "$564.00 ad serving")
   })
 })
 

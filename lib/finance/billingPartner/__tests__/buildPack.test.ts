@@ -19,6 +19,13 @@ import {
 
 const NOW = new Date("2026-10-19T07:00:00.000Z")
 
+/** Every pack workbook passes the supplier filter, so a fake render must be a real workbook. */
+async function xlsx(label: string): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook()
+  wb.addWorksheet("Media Plan").getCell(1, 1).value = label
+  return Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer)
+}
+
 function plan(overrides: Partial<DueAaPlan> & Pick<DueAaPlan, "versionId" | "mbaNumber">): DueAaPlan {
   return {
     clientName: "Krusty",
@@ -85,7 +92,7 @@ test("build creates a draft pack with the selected items and a summary workbook"
     {
       listDue: async () => DUE,
       renderAa: async (row) => ({
-        buffer: Buffer.from(`workbook-${row.mbaNumber}`),
+        buffer: await xlsx(`workbook-${row.mbaNumber}`),
         fileName: `${row.mbaNumber}-v${row.versionNumber}.xlsx`,
       }),
       storeZip: async (fileName, buffer) => {
@@ -149,7 +156,7 @@ test("omitted version ids pack every plan that is due", async () => {
     { billingMonth: "2026-11-01", createdBy: "luke@assembledmedia.com.au", now: NOW },
     {
       listDue: async () => DUE,
-      renderAa: async (row) => ({ buffer: Buffer.from("x"), fileName: `${row.mbaNumber}.xlsx` }),
+      renderAa: async (row) => ({ buffer: await xlsx("x"), fileName: `${row.mbaNumber}.xlsx` }),
       storeZip: async () => ({ pathname: "exports/billing-partner/pack.zip" }),
       insertDraft: async (row) => {
         ids = row.items.map((item) => item.versionId)
@@ -245,18 +252,17 @@ test("a sent pack's versions are no longer due", () => {
   assert.deepEqual(after, [])
 })
 
-test("S15: with the switch on, every workbook in the pack keeps only supplier sheets", async () => {
+test("S15: every workbook in the pack keeps only supplier sheets", async () => {
   const aa = new ExcelJS.Workbook()
   for (const name of ["Media Plan", "Monthly by supplier", "Insertions", "Margin"]) {
     aa.addWorksheet(name).getCell(1, 1).value = name
   }
   const aaBuffer = Buffer.from((await aa.xlsx.writeBuffer()) as ArrayBuffer)
-  const deps = (supplierOnly: boolean) => ({
+  const deps = () => ({
     listDue: async () => DUE.slice(0, 1),
     renderAa: async () => ({ buffer: aaBuffer, fileName: "KRUSTY002-v6.xlsx" }),
     storeZip: async (fileName: string) => ({ pathname: fileName }),
     insertDraft: async () => ({ id: "pack-s15" }),
-    supplierSheetsOnly: async () => supplierOnly,
   })
   const sheets = async (built: { buffer: Buffer }, file: string) => {
     const zip = await JSZip.loadAsync(built.buffer)
@@ -266,12 +272,9 @@ test("S15: with the switch on, every workbook in the pack keeps only supplier sh
   }
   const input = { billingMonth: "2026-11", createdBy: "luke@assembledmedia.com.au", now: NOW }
 
-  const on = await buildBillingPartnerPack(input, deps(true))
+  const on = await buildBillingPartnerPack(input, deps())
   assert.deepEqual(await sheets(on, "KRUSTY002-v6.xlsx"), ["Media Plan", "Monthly by supplier", "Insertions"])
   assert.deepEqual(await sheets(on, "AA pack summary November 2026.xlsx"), ["Summary"])
-
-  const off = await buildBillingPartnerPack(input, deps(false))
-  assert.deepEqual(await sheets(off, "KRUSTY002-v6.xlsx"), ["Media Plan", "Monthly by supplier", "Insertions", "Margin"])
 })
 
 test("S15: the pack summary passes the supplier filter too", async () => {
@@ -290,7 +293,6 @@ test("S15: the pack summary passes the supplier filter too", async () => {
       storeZip: async (fileName: string) => ({ pathname: fileName }),
       insertDraft: async () => ({ id: "pack-s15" }),
       summarise: async () => ({ buffer: summaryBuffer, fileName: "AA pack summary November 2026.xlsx", mime: "x" }),
-      supplierSheetsOnly: async () => true,
     },
   )
   const zip = await JSZip.loadAsync(built.buffer)

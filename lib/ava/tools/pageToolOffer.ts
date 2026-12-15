@@ -27,8 +27,8 @@ export type AvaToolFlags = { billingRevisions: boolean; trueUp: boolean; dataQue
 
 function envToolFlags(): AvaToolFlags {
   return {
-    billingRevisions: featureEnvValue("billing_revisions"),
-    trueUp: featureEnvValue("true_up"),
+    billingRevisions: true,
+    trueUp: true,
     dataQuery: featureEnvValue("ava_data_query"),
     sharepoint: featureEnvValue("ava_sharepoint"),
     codexMemory: false,

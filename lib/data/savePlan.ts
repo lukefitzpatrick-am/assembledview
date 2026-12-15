@@ -493,14 +493,6 @@ export function reconcileOverrideSources(
   return out
 }
 
-/**
- * The fee_snapshot_write_once switch (Admin > Features; with no switch row,
- * FEE_SNAPSHOT_WRITE_ONCE=on|off). Default off until Luke confirms audit §5.3.
- */
-export async function getFeeSnapshotWriteOnce(): Promise<boolean> {
-  return isFeatureOn("fee_snapshot_write_once")
-}
-
 function approvedLineIdsFromInput(lines: SavePlanLineItem[]): string[] {
   return lines
     .filter((l) => (l.approval ?? "approved") !== "excluded")
@@ -963,8 +955,7 @@ export async function savePlanVersion(
   /** Captured for 23505 messaging — publish path may differ from client number. */
   let attemptedVersionNumber = input.versionNumber
   // Read once before the transaction (cached switch read, never inside the txn).
-  const feeSnapshotWriteOnce = await getFeeSnapshotWriteOnce()
-  const billedMonthsOn = input.mode === "publish" && (await isFeatureOn("billed_months_choice"))
+  const billedMonthsOn = input.mode === "publish"
   const creditsOn = billedMonthsOn && (await isFeatureOn("billing_credits"))
   // C-417: planned deliverables (and the ad serving they price) follow the same switch as the editor.
   const { oneNetMedia } = await readDeliveryFlags()
@@ -1614,32 +1605,23 @@ export async function savePlanVersion(
           .where(eq(schema.mediaPlanMasters.id, input.masterId))
 
         const fees = input.feeSnapshot ?? (input.feeLoading as Record<string, unknown>) ?? {}
-        if (feeSnapshotWriteOnce) {
-          // Audit §5.3: write-once per version; admin re-snapshot to overwrite.
-          await tx
-            .insert(schema.mbaFeeSnapshots)
-            .values({
-              versionId,
-              fees,
-            })
-            .onConflictDoNothing({
-              target: schema.mbaFeeSnapshots.versionId,
-            })
-        } else {
-          await tx
-            .insert(schema.mbaFeeSnapshots)
-            .values({
-              versionId,
-              fees,
-            })
-            .onConflictDoUpdate({
-              target: schema.mbaFeeSnapshots.versionId,
-              set: {
-                fees,
-                capturedAt: sql`now()`,
-              },
-            })
-        }
+        // Audit §5.3 (Q550): write-once per version; the checksum covers the snapshot kept.
+        const [keptFees] = await tx
+          .insert(schema.mbaFeeSnapshots)
+          .values({
+            versionId,
+            fees,
+          })
+          .onConflictDoNothing({
+            target: schema.mbaFeeSnapshots.versionId,
+          })
+          .returning({ fees: schema.mbaFeeSnapshots.fees })
+        const [storedFees] = keptFees
+          ? [keptFees]
+          : await tx
+              .select({ fees: schema.mbaFeeSnapshots.fees })
+              .from(schema.mbaFeeSnapshots)
+              .where(eq(schema.mbaFeeSnapshots.versionId, versionId))
 
         // PC3: snapshot_checksum over schedule_months + approved_slice + fee snapshot.
         // VC Stage 2a: do NOT assertVersionMutable here — runs after published_at
@@ -1657,7 +1639,7 @@ export async function savePlanVersion(
         const checksumHex = computeSnapshotChecksum({
           scheduleMonths: checksumRows,
           approvedSlice: approvedSlice as ApprovedSlice,
-          feeSnapshot: fees,
+          feeSnapshot: storedFees?.fees ?? fees,
         })
         await tx
           .update(schema.mediaPlanVersions)

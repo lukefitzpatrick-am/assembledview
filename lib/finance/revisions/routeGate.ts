@@ -1,6 +1,6 @@
 /**
  * Route gate for /api/finance/billing-revisions/*:
- * flag off -> 404, then admin (401/403), then the audit user (401 no_user).
+ * admin (401/403), then the audit user (401 no_user).
  */
 import "server-only"
 
@@ -11,14 +11,9 @@ import { hasResolvableAuditUserId } from "@/lib/auth/teamMemberAuditId"
 import type { RevisionActor } from "@/lib/data/publishBillingRevision"
 import { requireFinanceAdmin } from "@/lib/requireRole"
 
-import { isBillingRevisionsEnabled } from "./flag"
-
 export type RevisionRouteGate = { response: NextResponse } | { sub: string; actor: RevisionActor }
 
 export async function gateBillingRevisionRoute(request: NextRequest): Promise<RevisionRouteGate> {
-  if (!(await isBillingRevisionsEnabled())) {
-    return { response: NextResponse.json({ error: "not_found" }, { status: 404 }) }
-  }
   const admin = await requireFinanceAdmin(request)
   if ("response" in admin) return { response: admin.response }
   const sub = String((admin.session?.user as { sub?: unknown } | undefined)?.sub ?? "").trim()

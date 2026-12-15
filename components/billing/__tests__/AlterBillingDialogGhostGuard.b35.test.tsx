@@ -1,8 +1,8 @@
 /**
- * B35 (MB-37): Alter Billing with `billing_ghost_row_finance_guard` on names an
+ * B35 (MB-37): Alter Billing names an
  * old-id row and its current-id row with money in the same month, stops Save,
  * and "Keep the current rows" removes the old rows and moves the original total
- * down so Save works. Off: no notice, Save as before.
+ * down so Save works. The switch is retired: always on.
  *
  * @vitest-environment jsdom
  */
@@ -12,9 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { BillingMonth } from "@/lib/billing/types"
 
-const switches = vi.hoisted(() => ({ on: true }))
-vi.mock("@/lib/features/client", () => ({
-  clientFeatureOn: (key: string) => (key === "billing_ghost_row_finance_guard" ? switches.on : false),
+// The balancer locks a one-month line's only cell, so typed moves need it out of the way here.
+// shortcut: the guard is tested without the balancer; a two-month fixture would test both together.
+vi.mock("@/lib/billing/balancer", async (orig) => ({
+  ...(await orig<typeof import("@/lib/billing/balancer")>()),
+  isBillingBalancerEnabled: () => false,
 }))
 
 const { AlterBillingDialog } = await import("@/components/billing/AlterBillingDialog")
@@ -49,13 +51,12 @@ describe("AlterBillingDialog duplicate rows (B35)", () => {
   afterEach(() => {
     act(() => root.unmount())
     host.remove()
-    switches.on = true
   })
 
   const saveButton = () =>
     [...document.querySelectorAll("button")].find((b) => b.textContent === "Save Billing Changes") as HTMLButtonElement | undefined
 
-  it("switch on: names the pair, Save is stopped, keep the current rows lets Save send one row", async () => {
+  it("names the pair, Save is stopped, keep the current rows lets Save send one row", async () => {
     const onSave = vi.fn()
     act(() => {
       root.render(<AlterBillingDialog open onOpenChange={() => {}} initialMonths={months} mbaNumber="malay004" onSave={onSave} />)
@@ -116,7 +117,7 @@ describe("AlterBillingDialog duplicate rows (B35)", () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it("switch on: ML1 zeroed and its money put on OH1 (no pair left) is stopped too", () => {
+  it("ML1 zeroed and its money put on OH1 (no pair left) is stopped too", () => {
     act(() => {
       root.render(<AlterBillingDialog open onOpenChange={() => {}} initialMonths={months} mbaNumber="malay004" onSave={vi.fn()} />)
     })
@@ -129,7 +130,7 @@ describe("AlterBillingDialog duplicate rows (B35)", () => {
 
   // STACKfix (stack review M1): zeroing the current row (not the old one) leaves no
   // pair either, with ML1 still billing $37,000 under the old id.
-  it("switch on: OH1 (current) zeroed with ML1 still $37,000 names the broken pair and Save stays stopped", async () => {
+  it("OH1 (current) zeroed with ML1 still $37,000 names the broken pair and Save stays stopped", async () => {
     const onSave = vi.fn()
     act(() => {
       root.render(<AlterBillingDialog open onOpenChange={() => {}} initialMonths={months} mbaNumber="malay004" onSave={onSave} />)
@@ -154,37 +155,5 @@ describe("AlterBillingDialog duplicate rows (B35)", () => {
     expect(onSave).toHaveBeenCalledTimes(1)
     const sent = onSave.mock.calls[0]![0] as BillingMonth[]
     expect((sent[0]!.lineItems as Record<string, Array<{ id: string }>>).ooh!.map((l) => l.id)).toEqual(["malay004OH1"])
-  })
-
-  it("switch off: zeroing the current row keeps the opened total and shows no notice, as before", () => {
-    switches.on = false
-    act(() => {
-      root.render(<AlterBillingDialog open onOpenChange={() => {}} initialMonths={months} mbaNumber="malay004" onSave={vi.fn()} />)
-    })
-    typeAmount(1, "$0.00")
-    expect(document.querySelector('[data-billing-alias-duplicates="modal"]')).toBeNull()
-    expect(document.body.textContent).toMatch(/Original total:\s*\$74,000\.00/)
-    expect(saveButton()?.disabled).toBe(true)
-  })
-
-  it("switch off: clearing the pair by hand keeps the opened total (no rebase), as before B35", () => {
-    switches.on = false
-    act(() => {
-      root.render(<AlterBillingDialog open onOpenChange={() => {}} initialMonths={months} mbaNumber="malay004" onSave={vi.fn()} />)
-    })
-    typeAmount(0, "$0.00")
-    expect(document.body.textContent).toMatch(/Current total:\s*\$37,000\.00/)
-    expect(document.body.textContent).toMatch(/Original total:\s*\$74,000\.00/)
-    expect(document.querySelector("[data-alter-billing-original-rebased]")).toBeNull()
-    expect(saveButton()?.disabled).toBe(true)
-  })
-
-  it("switch off: no notice and Save is not stopped by the pair", () => {
-    switches.on = false
-    act(() => {
-      root.render(<AlterBillingDialog open onOpenChange={() => {}} initialMonths={months} mbaNumber="malay004" onSave={vi.fn()} />)
-    })
-    expect(document.querySelector('[data-billing-alias-duplicates="modal"]')).toBeNull()
-    expect(saveButton()?.disabled).toBe(false)
   })
 })

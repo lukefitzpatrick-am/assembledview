@@ -16,7 +16,6 @@ import { reportDigestSends } from "@/db/schema"
 import { addDaysISO } from "@/lib/dates/civil"
 import { melbourneParts } from "@/lib/dates/melbourne"
 import { getOpsEmailRecipients, sendHtmlEmail } from "@/lib/email/sendHtmlEmail"
-import { isFeatureOn } from "@/lib/features/server"
 import { resolveInvoiceClients } from "@/lib/finance/invoices/resolveInvoiceClient"
 import { arNotCreditNoteSql } from "@/lib/xero/creditNotes"
 import { rowsOf } from "@/lib/xero/dbRows"
@@ -138,7 +137,6 @@ async function loadXeroDiffersData(todayYmd: string): Promise<XeroDiffersData> {
 
 type Io = {
   now?: Date
-  isOn?: () => Promise<boolean>
   load?: (todayYmd: string) => Promise<XeroDiffersData>
   opsRecipients?: string[]
   baseUrl?: string
@@ -147,11 +145,10 @@ type Io = {
 }
 
 export type XeroDiffersRunResult =
-  | { skipped: "switch off" | "not Monday" | "before first send" | "nothing to report" | "already sent" }
+  | { skipped: "not Monday" | "before first send" | "nothing to report" | "already sent" }
   | { sent: number; failed: number }
 
 export async function runXeroDiffersDigest(io: Io = {}): Promise<XeroDiffersRunResult> {
-  if (!(await (io.isOn ?? (() => isFeatureOn("xero_differs_digest")))())) return { skipped: "switch off" }
   const parts = melbourneParts(io.now ?? new Date())
   if (parts.weekday !== 1) return { skipped: "not Monday" }
   if (parts.ymd < FIRST_SEND_MONDAY) return { skipped: "before first send" }

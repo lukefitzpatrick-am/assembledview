@@ -42,7 +42,6 @@ import {
   billingAliasGhostTotal,
   summariseBillingAliasGhostPairs,
 } from "@/lib/billing/billingAliasGhostPairs"
-import { clientFeatureOn } from "@/lib/features/client"
 import type { DialogStackingLayer } from "@/lib/ui/stackingLayers"
 import type { BillingMonth, BillingLineItem as BillingLineItemType } from "@/lib/billing/types"
 
@@ -122,7 +121,7 @@ export function AlterBillingDialog({
   // B35 (MB-37, switch billing_ghost_row_finance_guard): an old line id and its current
   // id with money in one month count that line twice. Name them, stop Save until
   // "Keep the current rows". The server refuses the same schedule too.
-  const ghostGuardOn = clientFeatureOn("billing_ghost_row_finance_guard")
+  const ghostGuardOn = true
   // STACKfix (review M1): plus an opened pair whose current row was zeroed while
   // the old row still carries money (no pair left, but the old id would bill alone).
   const ghostPairs = useMemo(

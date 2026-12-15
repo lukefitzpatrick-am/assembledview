@@ -114,9 +114,6 @@ if (typeof mock.module === "function") {
     namedExports: { ...scheduleSource, hydrateVersionsFinanceScheduleSource: async () => {} },
   })
   await mock.module("@/lib/data/readFinance", { namedExports: { readScopeOfWork: async () => [] } })
-  await mock.module("@/lib/billing/readBillingGhostFinanceGuard", {
-    namedExports: { readBillingGhostFinanceGuard: async () => false },
-  })
   await mock.module("@/lib/finance/overlayFinanceStatus", {
     namedExports: { ...overlay, fetchPersistedFinanceStatusForMonth: async () => [] },
   })
@@ -132,14 +129,11 @@ async function rowFor(month: string, on: boolean) {
   return report.rows.find((r) => r.mbaNumber === "AC-001")
 }
 
-test("parity: an open record that matches the plan gives the same row either way", { skip }, async () => {
+test("parity: an open record that matches the plan reads the plan figure", { skip }, async () => {
   plans = [planRow(50000, 10000)]
   records = [record("2026-06", { total: "500.00", approved_amount_cents: null })]
-  const off = await rowFor("2026-06", false)
   const on = await rowFor("2026-06", true)
-  assert.equal(off!.financeCents, 50000)
   assert.equal(on!.financeCents, 50000)
-  assert.equal(off!.status, "match")
   assert.equal(on!.status, "match")
   assert.equal(on!.financeSource, "export")
 })
@@ -147,10 +141,6 @@ test("parity: an open record that matches the plan gives the same row either way
 test("an open record's stale stored figure gives way to the To bill figure", { skip }, async () => {
   plans = [planRow(50000, 10000)]
   records = [record("2026-06")]
-  const off = await rowFor("2026-06", false)
-  assert.equal(off!.financeCents, 65000)
-  assert.equal(off!.financeSource, "approved snapshot")
-  assert.equal(off!.status, "gap")
   const on = await rowFor("2026-06", true)
   assert.equal(on!.financeCents, 50000)
   assert.equal(on!.recordCents, null)

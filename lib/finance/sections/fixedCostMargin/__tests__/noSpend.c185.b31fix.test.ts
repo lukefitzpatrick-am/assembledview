@@ -15,7 +15,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { featureDefinition, type FeatureKey } from "@/lib/features/registry"
 
 import {
   composeFixedCostMargin,
@@ -30,7 +29,6 @@ import {
 } from "../compose.js"
 import { buildFixedCostMarginWorkbookBytes } from "../excel.js"
 import { NO_SPEND_FUTURE_LABEL, NO_SPEND_RECORDED_LABEL, NO_SPEND_YET_NOTE, noSpendYetFor } from "../noSpend.js"
-import { readFixedCostMarginNoSpendYet } from "../noSpend.server.js"
 import { BOSS_FROM, BOSS_RANGE, bossPlan, bossPreDateSpend, bossSpend } from "./fixtures/bossFc9.js"
 import { seededInts } from "./fixtures/prng.js"
 
@@ -90,46 +88,6 @@ const month = (lines: FixedCostMarginLine[], m: string) => lines[0]!.months.find
 // ---------------------------------------------------------------------------
 // The switch
 // ---------------------------------------------------------------------------
-
-test("registry: finance, default on (UX1 D1), admin, page switch, no env var", () => {
-  const def = featureDefinition("fixed_cost_margin_no_spend_yet")!
-  assert.ok(def)
-  assert.equal(def.area, "finance")
-  assert.equal(def.defaultOn, true)
-  assert.equal(def.toggleRole, "admin")
-  assert.equal(def.source, "switch")
-  assert.equal(def.clientVisible, false)
-  assert.equal(def.envName, undefined)
-  assert.equal(def.requires, undefined)
-  assert.match(def.description, /Billed, no spend recorded/)
-  assert.match(def.description, /The current month keeps today's rule/)
-  assert.match(def.description, /Billing, true-up, accruals and Xero never read it/)
-  assert.match(def.description, /Off: the report is exactly as before/)
-})
-
-test("server read: on only when the switch reads true; a failed read is off", async () => {
-  for (const v of [false, true]) {
-    const seen: FeatureKey[] = []
-    const on = await readFixedCostMarginNoSpendYet(async (key) => {
-      seen.push(key)
-      return v
-    })
-    assert.equal(on, v)
-    assert.deepEqual(seen, ["fixed_cost_margin_no_spend_yet"])
-  }
-  const warn = console.warn
-  console.warn = () => {}
-  try {
-    assert.equal(
-      await readFixedCostMarginNoSpendYet(async () => {
-        throw new Error("db down")
-      }),
-      false,
-    )
-  } finally {
-    console.warn = warn
-  }
-})
 
 test("rule: past, future, and the current month keeps today's rule", () => {
   assert.equal(noSpendYetFor("2026-07", "2026-11"), "past")

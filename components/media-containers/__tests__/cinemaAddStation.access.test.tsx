@@ -285,7 +285,7 @@ describe("Cinema Add Station access (W5f)", () => {
               line_item: 1,
               network: "Hoyts",
               buy_type: "package",
-              // Saved quantity 8; Cinema's card rule gives $12,000.00 / $1,000.00 = 12.
+              // Saved quantity 8: the card keeps a typed package quantity (S3 card_package_quantity).
               bursts: [{ budget: "$12,000.00", buyAmount: "$1,000.00", calculatedValue: 8, startDate: "2026-01-05", endDate: "2026-01-31" }],
             },
             {
@@ -303,7 +303,7 @@ describe("Cinema Add Station access (W5f)", () => {
     })
     await settle()
     const summary = [...host.querySelectorAll("span")].filter((s) => /media ·/.test(s.textContent ?? ""))
-    expect(summary.map((s) => s.textContent?.replace(/^.*· /, ""))).toEqual(["12 package", "79 spots"])
+    expect(summary.map((s) => s.textContent?.replace(/^.*· /, ""))).toEqual(["8 package", "79 spots"])
     expect(host.textContent).toContain("Network: Hoyts")
   }, 30_000)
 })

@@ -7,7 +7,6 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import type { BillingMonth } from "@/lib/billing/types"
-import { featureDefinition } from "@/lib/features/registry"
 
 import { cloneBillingMonths } from "../billingMonths"
 import {
@@ -38,17 +37,6 @@ const autoReference = [month("Auto 2026", true)]
 const delivery = [month("Delivery 2026", false)]
 const labels = (ms: BillingMonth[]) => ms.map((m) => m.monthYear)
 const tagDelivery = (ms: BillingMonth[]) => ms.map((m) => ({ ...m, monthYear: `${m.monthYear} +lines` }))
-
-test("switch partial_mba_billing_guard: planning, admin, default on (UX1 D1), sent to the browser, no env", () => {
-  const d = featureDefinition("partial_mba_billing_guard")
-  assert.ok(d)
-  assert.equal(d!.defaultOn, true)
-  assert.equal(d!.area, "planning")
-  assert.equal(d!.toggleRole, "admin")
-  assert.equal(d!.clientVisible, true)
-  assert.equal(d!.source, "switch")
-  assert.equal(d!.envName, undefined)
-})
 
 test("month order: working billing with line rows, then auto billing (switch on), then delivery", () => {
   const src = (over: Partial<PartialMbaMonthSources>): PartialMbaMonthSources => ({

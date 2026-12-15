@@ -56,13 +56,13 @@ test("measure catalog: on, the picker blocks agency measures for FY 2025 at 1 Ju
   assert.equal(on.disabledReason, AGENCY_ECONOMICS_HISTORIC_CAPTION)
 })
 
-test("the explorer and the measure picker read the switch (source check; no render harness for these pages)", () => {
+test("the explorer and the measure picker use the Melbourne FY (source check; no render harness for these pages)", () => {
   const root = process.cwd()
   const explorer = fs.readFileSync(path.join(root, "components/finance/sections/investment/InvestmentExplorerClient.tsx"), "utf8")
-  assert.match(explorer, /currentFinanceFyStartYear\(new Date\(\), \{ melbourne: clientFeatureOn\("finance_melbourne_month"\) \}\)/)
+  assert.match(explorer, /currentFinanceFyStartYear\(new Date\(\), \{ melbourne: true \}\)/)
   assert.doesNotMatch(explorer, /australianFyStartYearForDate/)
   const picker = fs.readFileSync(path.join(root, "components/finance/sections/investment/InvestmentMeasurePicker.tsx"), "utf8")
-  assert.match(picker, /\{ fy, melbourne: clientFeatureOn\("finance_melbourne_month"\) \}/)
+  assert.match(picker, /\{ fy, melbourne: true \}/)
   for (const file of ["measureCatalog.ts", "agencyEconomics.ts"]) {
     const src = fs.readFileSync(path.join(root, "lib/finance/sections/investment", file), "utf8")
     assert.doesNotMatch(src, /australianFyStartYearForDate\(/, `${file} reads the FY through currentFinanceFyStartYear`)

@@ -117,17 +117,15 @@ describe("UX1 runXeroDiffersDigest", () => {
   const data = { differs: [rec({ xeroInvoiceId: "a", xeroCents: 100, approvedAmountCents: 9_000 })], unlinked: [] }
   const base = {
     now: MONDAY,
-    isOn: async () => true,
     load: async () => data,
     opsRecipients: OPS,
     baseUrl: "",
     claimWeek: async () => true,
   }
 
-  it("switch off, not Monday, before 7 Dec, nothing to report and a week already claimed send nothing", async () => {
+  it("not Monday, before 7 Dec, nothing to report and a week already claimed send nothing", async () => {
     const sent: string[] = []
     const send = async (e: { to: string }) => void sent.push(e.to)
-    assert.deepEqual(await runXeroDiffersDigest({ ...base, send, isOn: async () => false }), { skipped: "switch off" })
     assert.deepEqual(await runXeroDiffersDigest({ ...base, send, now: TUESDAY }), { skipped: "not Monday" })
     assert.deepEqual(await runXeroDiffersDigest({ ...base, send, now: FIRST_MONDAY }), { skipped: "before first send" })
     assert.deepEqual(

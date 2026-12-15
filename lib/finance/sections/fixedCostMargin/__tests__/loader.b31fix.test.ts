@@ -236,16 +236,6 @@ test("day view above the month's cost: the cost before the date is capped end to
   assert.equal(p.summary.grand.marginCents, 484399)
 })
 
-test("switch off: the date is not selected, the day view is not read, base notes only", { skip }, async () => {
-  const { FIXED_COST_MARGIN_NOTES } = await import("../compose.js")
-  const p = await load({ fc9: false })
-  assert.equal(dayViewCalls().length, 0)
-  assert.doesNotMatch(pgQueries.find((q) => /fixed_cost_media, FALSE\) = TRUE/.test(q))!, /fixed_cost_from/)
-  assert.deepEqual(p.notes, [...FIXED_COST_MARGIN_NOTES])
-  assert.doesNotMatch(JSON.stringify(p.lines), /fixedCostFrom|"legs"|fixedCostLegs/)
-  assert.equal(p.summary.grand.marginCents, 484399)
-})
-
 test("switch on, no line dated: no day view read, no FC9 notes", { skip }, async () => {
   const { FIXED_COST_MARGIN_NOTES } = await import("../compose.js")
   const p = await load({ fc9: true, fixedCostFrom: null })
@@ -259,16 +249,6 @@ test("switch on, no line dated: no day view read, no FC9 notes", { skip }, async
 
 const month = (p: Awaited<ReturnType<typeof load>>, lid: string, m: string) =>
   p.lines.find((l) => l.lineItemId.toLowerCase() === lid)!.months.find((x) => x.month === m)!
-
-test("C-185 off: a past billed month with no spend still counts as margin; no tag, base notes", { skip }, async () => {
-  const { FIXED_COST_MARGIN_NOTES } = await import("../compose.js")
-  const p = await load({ fc9: false, dropSpend: new Set(["boss010pd2|2026-09"]), now: new Date("2026-11-10T01:00:00Z") })
-  const sep = month(p, "boss010pd2", "2026-09")
-  assert.equal(sep.marginCents, 136000)
-  assert.equal("noSpendYet" in sep, false)
-  assert.deepEqual(p.notes, [...FIXED_COST_MARGIN_NOTES])
-  assert.equal(p.summary.grand.marginCents, 484399 + 61902)
-})
 
 test("C-185 on: the past month is tagged, out of margin, and the note is added", { skip }, async () => {
   const { NO_SPEND_YET_NOTE } = await import("../noSpend.js")

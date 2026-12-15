@@ -536,7 +536,6 @@
   "exports:lib/finance/revisions/planTrueUp.ts TRUE_UP_COMPONENT_KEYS",
   "exports:lib/finance/revisions/planTrueUp.ts TRUE_UP_MIN_CELL_CHANGE_CENTS",
   "exports:lib/finance/revisions/previewToken.ts PREVIEW_TOKEN_TTL_MS",
-  "exports:lib/finance/revisions/revisionService.ts billingRevisionsGate",
   "exports:lib/finance/revisions/revisionWriteModel.ts canonicalJson",
   "exports:lib/finance/revisions/types.ts REVISION_MODES",
   "exports:lib/finance/scheduleMonthsSource.ts FINANCE_SCHEDULE_RESOLVED_KEY",

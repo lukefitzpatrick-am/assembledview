@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireFinanceAdmin } from "@/lib/requireRole"
-import { isFeatureOn } from "@/lib/features/server"
 import {
   fetchInvestmentCut,
   normalizeInvestmentCutRequest,
@@ -50,7 +49,7 @@ async function handlePOST(request: NextRequest) {
     }
 
     // B43: finance_melbourne_month on: the default range ends on the Melbourne month.
-    const melbourneMonth = await isFeatureOn("finance_melbourne_month")
+    const melbourneMonth = true
     const normalized = normalizeInvestmentCutRequest(
       {
         fy: raw.fy,

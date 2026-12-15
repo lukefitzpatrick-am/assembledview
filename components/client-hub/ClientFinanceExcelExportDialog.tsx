@@ -172,7 +172,7 @@ export function ClientFinanceExcelExportDialog({
       if (mediaCombined) {
         const sheetName = multiSection ? "Media" : "Finance Report"
         await writeMediaFinanceWorksheet(workbook, sheetName, mediaCombined, clientExcelMeta, {
-          splitByTargeting: clientFeatureOn("invoice_lines_by_targeting"),
+          splitByTargeting: true,
         })
       }
 

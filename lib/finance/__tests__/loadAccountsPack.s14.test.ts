@@ -45,10 +45,13 @@ const record = (key: string, mba: string, id: number, versionId: number, total: 
   campaign_name: "Winter",
   status: "booked",
   approved_at: "2026-05-28T00:00:00Z",
+  approved_amount: total,
+  approved_drift: false,
   exported_at: null,
   media_plan_version_id: versionId,
   total,
-  line_items: [],
+  // Approved lines that sum to the approved amount, so the record goes as approved (C-403).
+  line_items: [{ id: 0, finance_billing_records_id: 0, item_code: "G.Search", line_type: "media", media_type: "search", description: "Google", publisher_name: "Google", amount: total, client_pays_media: false, sort_order: 0 }],
 })
 
 // AC-001 bills $1,000 in May and has $1,000 billed already this month: held. AC-002 is within plan.
@@ -81,6 +84,7 @@ if (typeof mock.module === "function") {
           executed++
           const text = JSON.stringify(q)
           if (text.includes("SELECT r.id, x.invoice_number")) return inXeroRows
+          if (text.includes("approved_lines")) return []
           return text.includes("billing_above_plan_reasons") ? [] : [{ mba: "ac-001", billing_month: "2026-05", cents: 100000 }]
         },
       }),
@@ -90,19 +94,7 @@ if (typeof mock.module === "function") {
 
 const { loadAccountsPack } = await import("../loadAccountsPack")
 
-test("switch off: every approved row is in the pack; only the in-Xero check is read", { skip }, async () => {
-  switchOn = false
-  executed = 0
-  inXeroRows = []
-  const out = await loadAccountsPack("2026-05")
-  assert.ok(!("ok" in out))
-  assert.deepEqual(out.rows.map((r) => r.invoiceKey), ["media:AC-001:2026-05", "media:AC-002:2026-05", "retainer:R1:2026-05"])
-  assert.deepEqual(out.held, [])
-  assert.deepEqual(out.inXero, [])
-  assert.equal(executed, 1)
-})
-
-test("switch on: the record above plan is held, out of the rows and the records the pack is built from", { skip }, async () => {
+test("the record above plan is held, out of the rows and the records the pack is built from", { skip }, async () => {
   switchOn = true
   const out = await loadAccountsPack("2026-05")
   assert.ok(!("ok" in out))

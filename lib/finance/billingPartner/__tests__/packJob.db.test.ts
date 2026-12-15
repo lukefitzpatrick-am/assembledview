@@ -34,7 +34,6 @@ describe("billing partner pack job on Postgres", { skip }, () => {
 
   const io = (over: { buildFails?: boolean } = {}) => ({
     now: CRON_RUN,
-    switchOn: async () => true,
     listPacks: async () => packs,
     listDue: async () => [{ versionId: 11 }, { versionId: 22 }],
     build: async () => {

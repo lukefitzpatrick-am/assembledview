@@ -17,7 +17,6 @@ import { getOpsEmailRecipients, sendHtmlEmail } from "@/lib/email/sendHtmlEmail"
 import { getSydneyWallClock } from "@/lib/finance/periods/sydneyClock"
 import { rowsOf } from "@/lib/xero/dbRows"
 
-import { isFeatureOn } from "@/lib/features/server"
 import { loadTrueUp } from "./load"
 import { buildTrueUpRunEmail, compactRunRows, trueUpRunMonths } from "./monthlyRunModel"
 import type { TrueUpReport } from "./compute"
@@ -25,7 +24,7 @@ import type { TrueUpReport } from "./compute"
 export type TrueUpRunSource = "cron" | "manual"
 
 export type TrueUpRunResult =
-  | { ok: true; skipped: "disabled" | "outside_window" | "already_sent"; asOfMonth?: string }
+  | { ok: true; skipped: "outside_window" | "already_sent"; asOfMonth?: string }
   | {
       ok: true
       status: "sent" | "saved_not_emailed"
@@ -111,9 +110,6 @@ export async function runTrueUpMonthly(args: {
 }): Promise<TrueUpRunResult> {
   const now = args.now ?? new Date()
   const io = args.io ?? {}
-  if (!(await isFeatureOn(args.source === "cron" ? "true_up_cron" : "true_up"))) {
-    return { ok: true, skipped: "disabled" }
-  }
   if (args.source === "cron" && !args.force && !isTrueUpRunWindow(now)) {
     return { ok: true, skipped: "outside_window" }
   }

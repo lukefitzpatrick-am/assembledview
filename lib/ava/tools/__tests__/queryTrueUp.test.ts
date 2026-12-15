@@ -45,13 +45,10 @@ test("allowlist: 0109 itself still grants AVA nothing (the grant lives only in 0
   assert.doesNotMatch(sql, /GRANT[\s\S]*ava_readonly/i)
 })
 
-test("gate: admin only, then the true_up switch (env TRUE_UP with no switch row)", async () => {
+test("gate: admin only", async () => {
   await withTrueUp("true", async () => {
     assert.match(String((await trueUpToolGate({ roles: ["client"] }))?.content), /finance admins only/)
     assert.equal(await trueUpToolGate({ roles: ["admin"] }), null)
-  })
-  await withTrueUp(undefined, async () => {
-    assert.match(String((await trueUpToolGate({ roles: ["admin"] }))?.content), /True-up report/)
   })
 })
 
@@ -63,7 +60,7 @@ test("gate: execute refuses a non-admin before any database read", async () => {
   })
 })
 
-test("offer: on /finance and the MBA page with TRUE_UP on, never on create or edit, never with TRUE_UP off", async () => {
+test("offer: on /finance and the MBA page, never on create or edit", async () => {
   const defs = [{ name: "query_true_up" }, { name: "get_media_plan_summary" }]
   const offered = (pathname: string) => avaToolDefinitionsForPage(defs, { route: { pathname } } as never).map((d) => d.name)
   await withTrueUp("true", () => {
@@ -71,9 +68,6 @@ test("offer: on /finance and the MBA page with TRUE_UP on, never on create or ed
     assert.ok(offered("/mediaplans/mba/golf025").includes("query_true_up"))
     assert.equal(offered("/mediaplans/mba/golf025/edit").includes("query_true_up"), false)
     assert.equal(offered("/pacing").includes("query_true_up"), false)
-  })
-  await withTrueUp(undefined, () => {
-    assert.equal(offered("/finance/reports/true-up").includes("query_true_up"), false)
   })
   // The chat path passes the live switch values; they win over env.
   await withTrueUp(undefined, () => {

@@ -211,5 +211,5 @@ export function reanchorOutOfSpanToBalancer(args: {
 
 /** The billing_balancer switch (lib/features/registry.ts), read from the root layout snapshot. */
 export function isBillingBalancerEnabled(): boolean {
-  return clientFeatureOn("billing_balancer")
+  return true
 }

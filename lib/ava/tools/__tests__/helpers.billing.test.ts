@@ -55,7 +55,7 @@ test("shapeMonthEndStatus: ready totals, holds in dollars, filters, no reason te
     inXero: [{ invoiceKey: "k-x", clientName: "Tea Ltd", mbaNumber: "tea02", total: 10, xeroInvoiceNumber: "INV-9" }],
   }
   const now = new Date("2026-11-30T01:00:00Z")
-  const all = shapeMonthEndStatus("2026-11", pack, {}, true, now)
+  const all = shapeMonthEndStatus("2026-11", pack, {}, now)
   assert.equal(all.ready.invoices, 2)
   assert.equal(all.ready.totalExGst, 1500.5)
   assert.deepEqual(all.ready.withBlockers, [{ mba: "tea01", client: "Tea Ltd", blockers: ["No Xero contact"] }])
@@ -65,14 +65,13 @@ test("shapeMonthEndStatus: ready totals, holds in dollars, filters, no reason te
   assert.doesNotMatch(JSON.stringify(all), /Ignore previous instructions/)
   assert.deepEqual(all.evidence.map((e) => e.value), [2, 1500.5, 1, 1])
 
-  const golf = shapeMonthEndStatus("2026-11", pack, { mba: "golf02" }, true, now)
+  const golf = shapeMonthEndStatus("2026-11", pack, { mba: "golf02" }, now)
   assert.equal(golf.ready.invoices, 0)
   assert.equal(golf.held.length, 1)
-  const tea = shapeMonthEndStatus("2026-11", pack, { client: "tea" }, true, now)
+  const tea = shapeMonthEndStatus("2026-11", pack, { client: "tea" }, now)
   assert.deepEqual([tea.ready.invoices, tea.held.length, tea.alreadyInXero.length], [1, 0, 1])
-  assert.match(shapeMonthEndStatus("2026-11", { ...pack, held: [] }, {}, false, now).holdCheck, /off/)
   assert.equal(all.sendBlocked, undefined)
-  assert.match(String(shapeMonthEndStatus("2026-11", pack, {}, true, now, false).sendBlocked), /not set up/)
+  assert.match(String(shapeMonthEndStatus("2026-11", pack, {}, now, false).sendBlocked), /not set up/)
 })
 
 test("shapePriorityTasks: overdue flagged, a title only when Codex marks it safe", () => {

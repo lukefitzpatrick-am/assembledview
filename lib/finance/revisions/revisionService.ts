@@ -17,7 +17,6 @@ import {
 } from "@/lib/data/publishBillingRevision"
 import { formatAUD } from "@/lib/format/money"
 
-import { isBillingRevisionsEnabled } from "./flag"
 import {
   buildRevisionInput,
   loadRevisionContext,
@@ -64,12 +63,6 @@ export type PreviewOutcome = PreviewOk | ServiceError
 
 function err(status: number, code: string, message: string, extra: Partial<ServiceError> = {}): ServiceError {
   return { ok: false, status, code, message, ...extra }
-}
-
-/** The switch. 404 when off so the feature is invisible (0106 is applied live). */
-export async function billingRevisionsGate(): Promise<ServiceError | null> {
-  if (!(await isBillingRevisionsEnabled())) return err(404, "NOT_FOUND", "Not found")
-  return null
 }
 
 function monthLabel(m: MonthKey): string {

@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   const mba = (new URL(request.url).searchParams.get("mba") ?? "").trim()
   if (!mba || mba.length > 64) return jsonError(400, "invalid_mba", "Give an MBA number.")
   try {
-    const result = await readMbaInvoiced(mba, { attributeByClientMonth: await isFeatureOn("billed_xero_by_client_month") })
+    const result = await readMbaInvoiced(mba, { attributeByClientMonth: true })
     if (!result) return jsonError(404, "not_found", "That MBA was not found.")
     return NextResponse.json(result)
   } catch (error) {

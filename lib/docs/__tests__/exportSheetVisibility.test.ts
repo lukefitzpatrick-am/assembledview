@@ -6,7 +6,6 @@ import ExcelJS from "exceljs"
 import { AA_INSERTIONS_SHEET, AA_SUPPLIER_SHEET } from "../aaWorkbookSheets.js"
 import { exportAudienceFor, filterWorkbookBufferForAudience } from "../exportSheetVisibility.js"
 import { buildMediaPlanWorkbook } from "../mediaPlanWorkbook.js"
-import { setFeatureRowReaderForTests } from "@/lib/features/server"
 import { addKPISheet, generateMediaPlan } from "@/lib/generateMediaPlan"
 import type { KPISheetRow, LineItem, MediaItems, MediaPlanHeader } from "@/lib/generateMediaPlan"
 
@@ -68,14 +67,8 @@ async function toBuffer(workbook: ExcelJS.Workbook): Promise<Buffer> {
   return Buffer.from((await workbook.xlsx.writeBuffer()) as ArrayBuffer)
 }
 
-async function aaBuffer(showClientPays = false): Promise<Buffer> {
-  return toBuffer(
-    await generateMediaPlan(header, aaItems(), aaMba, {
-      asOf,
-      mbaTotalsLayout: "aa",
-      aaShowClientPays: showClientPays,
-    }),
-  )
+async function aaBuffer(): Promise<Buffer> {
+  return toBuffer(await generateMediaPlan(header, aaItems(), aaMba, { asOf, mbaTotalsLayout: "aa" }))
 }
 
 async function load(buffer: Buffer): Promise<ExcelJS.Workbook> {
@@ -169,38 +162,15 @@ test("only admin is the internal audience; every other caller is a client", () =
   assert.equal(exportAudienceFor({ isAdmin: undefined }), "client")
 })
 
-test("AA with the switch on lists a client-pays line marked, at $0, and keeps the totals", async () => {
-  const on = await load(await aaBuffer(true))
-  const off = await load(await aaBuffer(false))
-
-  const planOn = texts(on.getWorksheet("Media Plan")!)
-  assert.ok(planOn.includes("Panels · Client pays"), "Media Plan marks the client-pays line")
-  assert.ok(planOn.includes("QMS"))
-  assert.ok(!texts(off.getWorksheet("Media Plan")!).includes("QMS"), "off: dropped as before")
-
-  const ins = on.getWorksheet(AA_INSERTIONS_SHEET)!
-  assert.equal(String(ins.getCell(1, 12).value), "Client pays")
-  let found = 0
-  for (let row = 2; row <= ins.rowCount; row++) {
-    const id = String(ins.getCell(row, 1).value ?? "")
-    if (id === "OH9") {
-      found++
-      assert.equal(ins.getCell(row, 10).value, 0)
-      assert.equal(String(ins.getCell(row, 12).value), "Yes")
-    }
-    if (id === "OH1") {
-      assert.equal(ins.getCell(row, 10).value, 1000)
-      assert.equal(String(ins.getCell(row, 12).value ?? ""), "")
-    }
-  }
-  assert.equal(found, 1)
-  const insOff = off.getWorksheet(AA_INSERTIONS_SHEET)!
-  assert.equal(insOff.getCell(1, 12).value, null, "off: no Client pays column")
-
-  // The supplier totals are the same: the client-pays line adds no money.
-  const sumOn = texts(on.getWorksheet(AA_SUPPLIER_SHEET)!)
-  const sumOff = texts(off.getWorksheet(AA_SUPPLIER_SHEET)!)
-  assert.deepEqual(sumOn, sumOff)
+test("AA leaves a client-pays line off the Media Plan and Insertions (Q354)", async () => {
+  const wb = await load(await aaBuffer())
+  assert.ok(!texts(wb.getWorksheet("Media Plan")!).includes("QMS"))
+  const ins = wb.getWorksheet(AA_INSERTIONS_SHEET)!
+  assert.equal(ins.getCell(1, 12).value, null, "no Client pays column")
+  const ids: string[] = []
+  for (let row = 2; row <= ins.rowCount; row++) ids.push(String(ins.getCell(row, 1).value ?? ""))
+  assert.ok(ids.includes("OH1"))
+  assert.ok(!ids.includes("OH9"))
 })
 
 test("standard sheet: a client-pays CPM line reads CPM · Client pays, keeps the CPM rate and never merges", async () => {
@@ -242,21 +212,15 @@ test("standard sheet: a client-pays CPM line reads CPM · Client pays, keeps the
   for (const row of buyTypeRows) assert.equal(row.rate, 10, `${row.text} rate is per thousand`)
 })
 
-test("AA Insertions bill $0 on a client-pays line even when it carries media", async () => {
+test("AA Insertions leave out a client-pays line even when it carries media", async () => {
   const wb = await generateMediaPlan(
     header,
     items({ ooh: [ooh("OH1", "JCDecaux", "1000"), ooh("OH8", "QMS", "250", true)] }),
     aaMba,
-    { asOf, mbaTotalsLayout: "aa", aaShowClientPays: true },
+    { asOf, mbaTotalsLayout: "aa" },
   )
   const ins = wb.getWorksheet(AA_INSERTIONS_SHEET)!
-  for (let row = 2; row <= ins.rowCount; row++) {
-    if (String(ins.getCell(row, 1).value) === "OH8") {
-      assert.equal(ins.getCell(row, 10).value, 0)
-      return
-    }
-  }
-  assert.fail("OH8 missing from Insertions")
+  for (let row = 2; row <= ins.rowCount; row++) assert.notEqual(String(ins.getCell(row, 1).value), "OH8")
 })
 
 test("a defined name pointing at a removed sheet is dropped; one on a kept sheet stays", async () => {
@@ -299,21 +263,10 @@ test("a published Campaign KPIs row for a client-pays line reads · Client pays"
   assert.equal(cells.filter((t) => t === "Panels").length, 1)
 })
 
-test("the AA workbook builder lists client-pays lines only under aa_client_pays_lines, not the visibility switch", async () => {
-  const on = (key: string) => [key, { key, enabled: true, updatedAt: null, updatedBy: null, updatedByName: null, note: null }] as const
-  const qmsRows = async () => {
-    const built = await buildMediaPlanWorkbook({
-      header, mediaItems: aaItems(), mbaData: aaMba, variant: "aa", draft: false,
-      clientName: "Acme", campaignName: "Visibility", versionNumber: 1,
-    })
-    return texts((await load(built.buffer)).getWorksheet("Media Plan")!).filter((t) => t === "QMS").length
-  }
-  try {
-    setFeatureRowReaderForTests(async () => new Map([on("export_sheet_visibility")]))
-    assert.equal(await qmsRows(), 0, "visibility alone leaves AA content as before")
-    setFeatureRowReaderForTests(async () => new Map([on("aa_client_pays_lines")]))
-    assert.equal(await qmsRows(), 1)
-  } finally {
-    setFeatureRowReaderForTests(null)
-  }
+test("the AA workbook builder never lists client-pays lines", async () => {
+  const built = await buildMediaPlanWorkbook({
+    header, mediaItems: aaItems(), mbaData: aaMba, variant: "aa", draft: false,
+    clientName: "Acme", campaignName: "Visibility", versionNumber: 1,
+  })
+  assert.equal(texts((await load(built.buffer)).getWorksheet("Media Plan")!).filter((t) => t === "QMS").length, 0)
 })

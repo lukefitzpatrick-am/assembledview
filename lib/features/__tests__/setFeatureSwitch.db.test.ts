@@ -54,29 +54,25 @@ describe("setFeatureSwitch", { skip }, () => {
   const events = async () => (await sql`SELECT key, from_enabled, to_enabled FROM feature_switch_events ORDER BY id`).map((r) => ({ ...r }))
 
   test("on is refused while a requirement is off; nothing is written", async () => {
-    const out = await server.setFeatureSwitch({ key: "true_up_actions", enabled: true, note: null, actor: ACTOR, env: {} })
-    assert.deepEqual(out, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Turn on True-up report first: this switch needs it." })
+    const out = await server.setFeatureSwitch({ key: "client_alias_on_relabel", enabled: true, note: null, actor: ACTOR, env: {} })
+    assert.deepEqual(out, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Turn on Unmatched delivery queue first: this switch needs it." })
     assert.equal((await sql`SELECT count(*)::int AS n FROM feature_switches`)[0].n, 0)
     assert.deepEqual(await events(), [])
   })
 
-  test("a requirement from its env var counts (no row yet)", async () => {
-    const out = await server.setFeatureSwitch({ key: "true_up_cron", enabled: true, note: null, actor: ACTOR, env: { TRUE_UP: "on" } })
-    assert.equal(out.ok, true)
-  })
-
   test("on, then off of the requirement is refused while the dependant is on, then allowed after it", async () => {
-    assert.equal((await server.setFeatureSwitch({ key: "true_up", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
-    const refused = await server.setFeatureSwitch({ key: "true_up", enabled: false, note: "try", actor: ACTOR, env: {} })
-    assert.deepEqual(refused, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Turn off Monthly true-up run first: it needs this switch." })
-    assert.equal((await sql`SELECT enabled FROM feature_switches WHERE key = 'true_up'`)[0].enabled, true)
-    assert.equal((await server.setFeatureSwitch({ key: "true_up_cron", enabled: false, note: null, actor: ACTOR, env: {} })).ok, true)
-    assert.equal((await server.setFeatureSwitch({ key: "true_up", enabled: false, note: null, actor: ACTOR, env: {} })).ok, true)
+    assert.equal((await server.setFeatureSwitch({ key: "unmatched_delivery_queue", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
+    assert.equal((await server.setFeatureSwitch({ key: "client_alias_on_relabel", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
+    const refused = await server.setFeatureSwitch({ key: "unmatched_delivery_queue", enabled: false, note: "try", actor: ACTOR, env: {} })
+    assert.deepEqual(refused, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Turn off Client alias on relabel first: it needs this switch." })
+    assert.equal((await sql`SELECT enabled FROM feature_switches WHERE key = 'unmatched_delivery_queue'`)[0].enabled, true)
+    assert.equal((await server.setFeatureSwitch({ key: "client_alias_on_relabel", enabled: false, note: null, actor: ACTOR, env: {} })).ok, true)
+    assert.equal((await server.setFeatureSwitch({ key: "unmatched_delivery_queue", enabled: false, note: null, actor: ACTOR, env: {} })).ok, true)
     assert.deepEqual(await events(), [
-      { key: "true_up_cron", from_enabled: false, to_enabled: true },
-      { key: "true_up", from_enabled: false, to_enabled: true },
-      { key: "true_up_cron", from_enabled: true, to_enabled: false },
-      { key: "true_up", from_enabled: true, to_enabled: false },
+      { key: "unmatched_delivery_queue", from_enabled: false, to_enabled: true },
+      { key: "client_alias_on_relabel", from_enabled: false, to_enabled: true },
+      { key: "client_alias_on_relabel", from_enabled: true, to_enabled: false },
+      { key: "unmatched_delivery_queue", from_enabled: true, to_enabled: false },
     ])
   })
 
@@ -95,7 +91,7 @@ describe("setFeatureSwitch", { skip }, () => {
   test("two toggles at once: the second waits on the switch lock, then sees the first one's row (RELFIX1, B48 R3)", async () => {
     await sql`DELETE FROM feature_switches`
     await sql`DELETE FROM feature_switch_events`
-    assert.equal((await server.setFeatureSwitch({ key: "true_up", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
+    assert.equal((await server.setFeatureSwitch({ key: "unmatched_delivery_queue", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
     const other = postgres(URL_!, { max: 1, onnotice: () => {} })
     let release!: () => void
     const held = new Promise<void>((r) => (release = r))
@@ -105,21 +101,21 @@ describe("setFeatureSwitch", { skip }, () => {
       // Another toggle in flight: it holds the lock and has turned the dependant on, not yet committed.
       const first = other.begin(async (tx) => {
         await tx`SELECT pg_advisory_xact_lock(hashtext('feature_switches'))`
-        await tx`INSERT INTO feature_switches (key, enabled) VALUES ('true_up_cron', true)`
+        await tx`INSERT INTO feature_switches (key, enabled) VALUES ('client_alias_on_relabel', true)`
         locked()
         await held
       })
       await lockTaken
       let settled = false
-      const second = server.setFeatureSwitch({ key: "true_up", enabled: false, note: null, actor: ACTOR, env: {} }).finally(() => {
+      const second = server.setFeatureSwitch({ key: "unmatched_delivery_queue", enabled: false, note: null, actor: ACTOR, env: {} }).finally(() => {
         settled = true
       })
       await new Promise((r) => setTimeout(r, 500))
       assert.equal(settled, false, "the second toggle waits for the lock")
       release()
       await first
-      assert.deepEqual(await second, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Turn off Monthly true-up run first: it needs this switch." })
-      assert.equal((await sql`SELECT enabled FROM feature_switches WHERE key = 'true_up'`)[0].enabled, true, "the requirement stays on")
+      assert.deepEqual(await second, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Turn off Client alias on relabel first: it needs this switch." })
+      assert.equal((await sql`SELECT enabled FROM feature_switches WHERE key = 'unmatched_delivery_queue'`)[0].enabled, true, "the requirement stays on")
     } finally {
       release()
       await other.end()
@@ -130,19 +126,19 @@ describe("setFeatureSwitch", { skip }, () => {
     await sql`DELETE FROM feature_switches`
     await sql`DELETE FROM feature_switch_events`
     await sql`INSERT INTO feature_switches (key, enabled) VALUES ('web_search', true)`
-    const out = await server.saveCurrentFeatureValues({ actor: ACTOR, env: { TRUE_UP: "on", VIEW_AS_ENABLED: "on" } })
+    const out = await server.saveCurrentFeatureValues({ actor: ACTOR, env: { FINANCE_MONTH_END: "on", VIEW_AS_ENABLED: "on" } })
     assert.equal(out.ok, true)
     const saved = new Map(out.saved.map((u) => [u.key, u]))
-    assert.deepEqual(saved.get("true_up"), { key: "true_up", enabled: true, source: "env" })
+    assert.deepEqual(saved.get("finance_month_end"), { key: "finance_month_end", enabled: true, source: "env" })
     assert.equal(saved.has("web_search"), false, "had a row")
     assert.equal(saved.has("view_as"), false, "set in Vercel")
     const rows = new Map((await sql`SELECT key, enabled FROM feature_switches`).map((r) => [r.key as string, r.enabled as boolean]))
     assert.equal(rows.get("web_search"), true)
-    assert.equal(rows.get("true_up"), true)
+    assert.equal(rows.get("finance_month_end"), true)
     assert.equal(rows.size, out.saved.length + 1)
-    const ev = await sql`SELECT from_enabled, to_enabled, note FROM feature_switch_events WHERE key = 'true_up'`
-    assert.deepEqual({ ...ev[0] }, { from_enabled: true, to_enabled: true, note: "Saved the value it had from env var TRUE_UP" })
-    assert.equal(await server.isFeatureOn("true_up", {}), true, "the cache was cleared")
+    const ev = await sql`SELECT from_enabled, to_enabled, note FROM feature_switch_events WHERE key = 'finance_month_end'`
+    assert.deepEqual({ ...ev[0] }, { from_enabled: true, to_enabled: true, note: "Saved the value it had from env var FINANCE_MONTH_END" })
+    assert.equal(await server.isFeatureOn("finance_month_end", {}), true, "the cache was cleared")
   })
 
   test("on since: the latest event that turned it on, not a later save at the same value; a row with no such event uses its updated time", async () => {
@@ -162,6 +158,6 @@ describe("setFeatureSwitch", { skip }, () => {
     assert.equal(Date.parse(on("web_search")!), Date.parse("2026-10-30T00:00:00Z"))
     assert.equal(Date.parse(on("creative_performance")!), Date.parse("2026-11-03T00:00:00Z"), "Save current values: the row's time")
     assert.equal(on("auto_reports"), null, "off now")
-    assert.equal(on("true_up"), null, "no row")
+    assert.equal(on("finance_month_end"), null, "no row")
   })
 })

@@ -61,14 +61,6 @@ test("non finance admin is refused before anything loads", { skip }, async () =>
   assert.equal(loadMock.mock.callCount(), 0)
 })
 
-test("404 while TRUE_UP is off", { skip }, async () => {
-  process.env.TRUE_UP = "off"
-  loadMock.mock.resetCalls()
-  const res = await GET(req())
-  assert.equal(res.status, 404)
-  assert.equal(loadMock.mock.callCount(), 0)
-})
-
 test("defaults: last month, from the July that starts the financial year", { skip }, async () => {
   process.env.TRUE_UP = "on"
   loadMock.mock.resetCalls()

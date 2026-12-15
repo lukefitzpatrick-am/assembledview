@@ -25,7 +25,6 @@ import test from "node:test"
 import { reshapeLineItemsToMediaGantt } from "@/components/dashboard/campaign/mediaGanttReshape"
 import { generateBillingLineItems } from "@/lib/billing/generateBillingLineItems"
 import { estimateDirectDigitalSpend } from "@/lib/delivery/estimateDirectDigitalSpend"
-import { setClientFeatureSnapshot } from "@/lib/features/client"
 import { groupLineItemsForKPI } from "@/lib/kpi/grouping"
 import type { LineItem } from "@/lib/generateMediaPlan"
 import { computeDeliverableFromMedia, netFromGross } from "@/lib/mediaplan/deliverableBudget"
@@ -224,16 +223,6 @@ function computeSurfaces() {
   return plain(out) as Record<string, unknown>
 }
 
-test("M1 goldens: today's net media, pacing, estimate, billing, KPI and Gantt numbers are byte-identical", () => {
-  const actual = computeSurfaces()
-  if (process.env.UPDATE_GOLDEN === "1") {
-    writeFileSync(GOLDEN, `${JSON.stringify(actual, null, 2)}\n`)
-    return
-  }
-  const golden = JSON.parse(readFileSync(GOLDEN, "utf8"))
-  assert.deepStrictEqual(actual, golden)
-})
-
 /** Leaf paths where two plain values differ. */
 function moves(off: unknown, on: unknown, path = ""): Array<{ path: string; off: unknown; on: unknown }> {
   if (off && on && typeof off === "object" && typeof on === "object") {
@@ -280,10 +269,8 @@ function savedTotalMediaChain(oneNetMedia: boolean) {
   }) as Record<string, unknown>
 }
 
-test("one_net_media on: only the listed goldens move, each by the amount pinned here", (t) => {
+test("one_net_media on: only the listed goldens move, each by the amount pinned here", () => {
   const offChain = savedTotalMediaChain(false)
-  setClientFeatureSnapshot({ one_net_media: true })
-  t.after(() => setClientFeatureSnapshot(null))
   const actual = plain({
     surfaces: moves(JSON.parse(readFileSync(GOLDEN, "utf8")), computeSurfaces()),
     savedTotalMedia: moves(offChain, savedTotalMediaChain(true)),

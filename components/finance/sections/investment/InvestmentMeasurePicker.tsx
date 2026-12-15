@@ -38,8 +38,8 @@ export function InvestmentMeasurePicker({
     lineFiltersActive
       ? { publishers: ["*"] } // any line filter disables Actuals
       : undefined,
-    // B43fix (R6): the same FY rule as the investment cut (switch finance_melbourne_month).
-    { fy, melbourne: clientFeatureOn("finance_melbourne_month") }
+    // B43fix (R6): the same Melbourne FY rule as the investment cut.
+    { fy, melbourne: true }
   )
 
   function toggle(key: InvestmentCutMeasure, disabled: boolean) {

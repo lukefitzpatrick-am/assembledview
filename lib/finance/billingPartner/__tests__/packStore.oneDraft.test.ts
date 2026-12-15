@@ -43,16 +43,6 @@ if (typeof mock.module === "function") {
 const { insertDraftPack } = await import("../packStore")
 const row = { billingMonth: "2026-12", status: "draft" as const, createdBy: "a@b", blobPathname: "x.zip", items: [] }
 
-test("switch off: a second draft is inserted, nothing is locked", { skip }, async () => {
-  switchOn = false
-  waiting = [{ id: "old" }]
-  inserted = 0
-  locked = 0
-  assert.deepEqual(await insertDraftPack(row), { id: "p1" })
-  assert.equal(inserted, 1)
-  assert.equal(locked, 0)
-})
-
 test("switch on: a waiting draft for the month refuses the build with 409", { skip }, async () => {
   switchOn = true
   waiting = [{ id: "old" }]

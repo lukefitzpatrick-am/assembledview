@@ -1,5 +1,7 @@
 # DATA-MODEL — Supabase Postgres
 
+- **Retired switches (FS1, finance, billing and plan):** the rules behind the keys listed at the top of `INVARIANTS.md` always hold. A mention below of one of those keys being on or off is history: the on behaviour is the only one.
+
 System of record: **Supabase Postgres, project `slpdibnxtpdlttbbczvg`, region `ap-southeast-2` (Sydney), Postgres 17.**
 Verified live 2026-08-27: **78 tables in `public`, RLS enabled on all 78.**
 

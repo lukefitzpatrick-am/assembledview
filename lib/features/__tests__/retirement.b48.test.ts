@@ -24,7 +24,7 @@ test("every switch has an owner; the default retirement is 14 days", () => {
 
 test("on since is the Melbourne date; retire after is 14 days on; flagged only after that day", () => {
   // 31 Oct 2026 22:30 UTC is 1 Nov 09:30 in Melbourne (AEDT).
-  const state = { key: "true_up", enabled: true, source: "switch" as const, row: null, onSince: "2026-10-31T22:30:00+00:00" }
+  const state = { key: "finance_month_end", enabled: true, source: "switch" as const, row: null, onSince: "2026-10-31T22:30:00+00:00" }
   const due = pageRow(state, "2026-11-15")
   assert.equal(due.onSince, "2026-11-01")
   assert.equal(due.retireAfter, "2026-11-15")
@@ -35,9 +35,9 @@ test("on since is the Melbourne date; retire after is 14 days on; flagged only a
 
 test("a switch that is off, env-only or has no on time shows no dates and is never flagged", () => {
   for (const state of [
-    { key: "true_up", enabled: false, source: "switch" as const, row: null, onSince: null },
+    { key: "finance_month_end", enabled: false, source: "switch" as const, row: null, onSince: null },
     { key: "codex_v2", enabled: true, source: "env" as const, row: null },
-    { key: "true_up", enabled: true, source: "switch" as const, row: null, onSince: "not a date" },
+    { key: "finance_month_end", enabled: true, source: "switch" as const, row: null, onSince: "not a date" },
   ]) {
     const row = pageRow(state, "2027-06-30")
     assert.equal(row.onSince, null, state.key)
@@ -55,5 +55,5 @@ test("FINALfix (X4): a Vercel switch says its dates are not tracked here, instea
       assert.equal(row.pastRetirement, false, key)
     }
   }
-  assert.equal(pageRow({ key: "true_up", enabled: true, source: "switch", row: null, onSince: "2026-10-31T22:30:00+00:00" }, "2026-11-15").retirementNote, null)
+  assert.equal(pageRow({ key: "finance_month_end", enabled: true, source: "switch", row: null, onSince: "2026-10-31T22:30:00+00:00" }, "2026-11-15").retirementNote, null)
 })

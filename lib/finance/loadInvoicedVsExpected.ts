@@ -19,7 +19,6 @@ import {
   type UnmatchedInvoiceRow,
 } from "@/lib/finance/invoicedVsExpected"
 import { loadComputedCentsByInvoiceKey } from "@/lib/finance/loadComposedBillingMonth"
-import { isFeatureOn } from "@/lib/features/server"
 import { rowsOf } from "@/lib/xero/dbRows"
 import { coerceDollars, dollarsToCents } from "@/lib/xero/money"
 
@@ -126,9 +125,7 @@ export async function loadInvoicedVsExpected(
   const planSql = rowsOf<PlanSql>(planRows)
   // S12: a media record not yet approved or sent is expected at what the plan bills now, not its stored copy.
   // SOW and retainer keep theirs: their sources fail soft (a failed read is no record, so $0).
-  const open = (await isFeatureOn("billing_compute_on_read"))
-    ? planSql.filter((row) => row.billing_type === "media" && !storedBillingStands(row))
-    : []
+  const open = planSql.filter((row) => row.billing_type === "media" && !storedBillingStands(row))
   const computed = open.length
     ? await loadComputedCentsByInvoiceKey(open.map((row) => (row.billing_month ?? "").slice(0, 7)))
     : new Map<string, number>()

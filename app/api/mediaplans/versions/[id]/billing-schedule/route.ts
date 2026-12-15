@@ -3,7 +3,6 @@ import { eq } from "drizzle-orm"
 import { getDb, schema } from "@/db"
 import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import { billingScheduleAliasGhostRefusal } from "@/lib/billing/billingAliasGhostFinanceGuard"
-import { readBillingGhostFinanceGuard } from "@/lib/billing/readBillingGhostFinanceGuard"
 import { readBillingOverridesForVersion } from "@/lib/data/readFinance"
 import { readDeliveryFlags } from "@/lib/delivery/deliveryFlags.server"
 import {
@@ -101,7 +100,7 @@ async function handlePATCH(
       }
     }
 
-    if (clientSentSchedule && clientBillingSchedule != null && (await readBillingGhostFinanceGuard("billing-schedule-patch"))) {
+    if (clientSentSchedule && clientBillingSchedule != null) {
       const refusal = billingScheduleAliasGhostRefusal(clientBillingSchedule, versionPg.mbaNumber, oldSchedule)
       if (refusal) {
         console.warn("[billing-schedule-patch] refused: duplicate old-id billing rows", {

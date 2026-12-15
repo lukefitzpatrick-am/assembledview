@@ -20,7 +20,6 @@ import { getCachedClients, getCachedPublishers } from "@/lib/finance/xanoReferen
 import { hydrateVersionsFinanceScheduleSource } from "@/lib/finance/scheduleMonthsSource"
 import { readScopeOfWork } from "@/lib/data/readFinance"
 import { computedCentsByInvoiceKey } from "@/lib/finance/billingOnRead"
-import { readBillingGhostFinanceGuard } from "@/lib/billing/readBillingGhostFinanceGuard"
 import type { BillingRecord, BillingType } from "@/lib/types/financeBilling"
 
 export type LoadComposedBillingMonthOk = {
@@ -110,7 +109,7 @@ export async function loadComposedBillingRecordsForMonth(input: {
   const [clients, publishers] = await Promise.all([getCachedClients(), getCachedPublishers()])
   const scopes = wantSow ? await fetchScopesOrNull() : null
   const persistedStatusRows = await fetchPersistedFinanceStatusForMonth(input.monthStr)
-  const flagBillingAliasDuplicates = await readBillingGhostFinanceGuard("finance-api")
+  const flagBillingAliasDuplicates = true
 
   const records = composeBillingRecordsForMonth({
     monthStr: input.monthStr,

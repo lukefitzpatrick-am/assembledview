@@ -9,7 +9,6 @@ import test from "node:test"
 import type { BillingMonth } from "@/lib/billing/types"
 import { END_BEFORE_START_MESSAGE } from "@/lib/mediaplan/dateOrder"
 import { MBA_NUMBER_LOADING_MESSAGE } from "@/lib/mediaplan/createHeldMaster"
-import { featureDefinition } from "@/lib/features/registry"
 
 import {
   billingAliasGhostPairsWhenOn,
@@ -66,16 +65,6 @@ const createOk: CreateSaveChecks = {
   mbaNumberPending: false,
   mbaNumberProblem: null,
 }
-
-test("switch billing_ghost_row_guard: planning, admin, default on (UX1 D1), browser visible", () => {
-  const def = featureDefinition("billing_ghost_row_guard")
-  assert.ok(def)
-  assert.equal(def!.defaultOn, true)
-  assert.equal(def!.clientVisible, true)
-  assert.equal(def!.toggleRole, "admin")
-  assert.match(def!.description, /Saved data is never changed or deleted/)
-  assert.match(def!.description, /Off: no check, as before/)
-})
 
 test("ghost pairs: found on the working schedule only when the switch is on", () => {
   const months = ghostMonths()

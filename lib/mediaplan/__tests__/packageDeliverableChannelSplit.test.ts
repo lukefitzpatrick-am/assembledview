@@ -62,9 +62,9 @@ test("Cinema falls through to derived package deliverables (hotfix removed)", ()
   )
 })
 
-test("Cinema's card works package deliverables out from budget and rate (W5f, on the shared container)", () => {
+test("Cinema's card keeps a typed package quantity (S3 card_package_quantity, retired switch)", () => {
   assert.equal(
     cinemaCardDeliverables({ budget: "$5,000.00", buyAmount: "$250.00", calculatedValue: 8 }, "package", false, 0),
-    DERIVED_QTY
+    8
   )
 })

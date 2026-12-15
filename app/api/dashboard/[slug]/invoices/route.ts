@@ -4,17 +4,14 @@ import { auth0 } from "@/lib/auth0"
 import { assertClientAccess, clientIdFromRow } from "@/lib/auth/assertClientAccess"
 import { isDashboardSlugAllowed } from "@/lib/auth/dashboardSlugAccess"
 import { fetchXanoClientRowByUrlSlug } from "@/lib/clients/fetchClientRowByUrlSlug"
-import {
-  isClientInvoicesEnabled,
-  loadClientInvoicesForClient,
-} from "@/lib/finance/invoices/clientInvoices"
+import { loadClientInvoicesForClient } from "@/lib/finance/invoices/clientInvoices"
 import { getUserClientSlugs, getUserRoles } from "@/lib/rbac"
 
 /**
  * FY26+ Xero invoices for the dashboard client.
  * Admins may read any slug. A client-role caller must pass the dashboard slug
- * gate and assertClientAccess. CLIENT_INVOICES_ENABLED defaults off: while it
- * is off, a client-role caller gets 404 and an admin is unaffected.
+ * gate and assertClientAccess. Client invoices are retired (Q551): a
+ * client-only caller always gets 404, so this is a staff read in the Client Hub.
  */
 export async function GET(
   request: NextRequest,
@@ -31,7 +28,7 @@ export async function GET(
     const isAdmin = roles.includes("admin")
     const isClient = roles.includes("client")
 
-    if (isClient && !isAdmin && !(await isClientInvoicesEnabled())) {
+    if (isClient && !isAdmin) {
       return NextResponse.json({ error: "not found" }, { status: 404 })
     }
 

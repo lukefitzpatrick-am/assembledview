@@ -7,7 +7,6 @@ import { filterApprovedReceivablesForExport } from "@/lib/finance/approvedReceiv
 import { buildReceivablesWorkbookBuffer } from "@/lib/finance/exportFinanceHub"
 import { buildInvoiceLinesCsv } from "@/lib/finance/invoiceLinesCsv"
 import { loadAccountsPack } from "@/lib/finance/loadAccountsPack"
-import { isFeatureOn } from "@/lib/features/server"
 import { sendAccountsPackEmail } from "@/lib/finance/sendAccountsPackMail"
 import { storeAccountsPackBlobs } from "@/lib/finance/storeAccountsPack"
 import {
@@ -130,7 +129,7 @@ async function handlePOST(request: NextRequest) {
       return NextResponse.json({ error: loaded.error }, { status: loaded.status })
     }
     const editedByName = currentUser.name ?? currentUser.email ?? String(currentUser.id)
-    const splitByTargeting = await isFeatureOn("invoice_lines_by_targeting")
+    const splitByTargeting = true
     const result = await runSendToAccounts({
       fy,
       month,

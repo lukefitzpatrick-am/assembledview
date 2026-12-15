@@ -31,7 +31,7 @@ export function invoicingReviewFileStem(range: { from: string; to: string }): st
 
 /** C-446: switch `invoice_lines_by_targeting`, read in the browser like the accounts pack reads it on the server. */
 function splitByTargeting(): boolean {
-  return clientFeatureOn("invoice_lines_by_targeting")
+  return true
 }
 
 export function buildInvoicingReviewCsv(records: BillingRecord[]): string {

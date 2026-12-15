@@ -1,15 +1,13 @@
 /**
  * Shared bits for preview_billing_revision. AVA previews only; a person applies in Change billing timing.
- * Admin only, BILLING_REVISIONS on.
+ * Admin only.
  */
-import { isBillingRevisionsEnabled } from "@/lib/finance/revisions/flag"
 import type { PreviewOk } from "@/lib/finance/revisions/revisionService"
 
 import type { AvaToolContext, AvaToolResult } from "./types"
 
 export async function billingRevisionToolGate(context: AvaToolContext, name: string): Promise<AvaToolResult | null> {
   if (!context.roles.includes("admin")) return { content: `${name} is admin-only.`, isError: true }
-  if (!(await isBillingRevisionsEnabled())) return { content: "Billing revisions are turned off (Admin > Features).", isError: true }
   if (!context.userSub) return { content: "Could not resolve the signed-in user.", isError: true }
   return null
 }

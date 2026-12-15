@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
+import ExcelJS from "exceljs"
 import { NextRequest, NextResponse } from "next/server"
 
 import { mockModuleSkip, supportsMockModule } from "../../../../../../lib/test/mockModuleHarness.js"
@@ -41,8 +42,13 @@ const readVersionForDownloadMock = mock.fn(async (_id: number): Promise<{
   aaMediaPlanFile: aaFile,
 }))
 
+// A real workbook: a non-admin's download passes the sheet filter (S15).
+const workbook = new ExcelJS.Workbook()
+workbook.addWorksheet("Media Plan").getCell(1, 1).value = "plan"
+const XLSX_BYTES = new Uint8Array((await workbook.xlsx.writeBuffer()) as ArrayBuffer)
+
 const servePlanFileAttachmentMock = mock.fn(async (_file: unknown) => {
-  return new NextResponse("xlsx-bytes", {
+  return new NextResponse(XLSX_BYTES, {
     status: 200,
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

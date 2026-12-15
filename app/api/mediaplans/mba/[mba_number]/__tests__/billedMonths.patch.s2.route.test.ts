@@ -126,10 +126,3 @@ test("on: a version that bills invoiced months as the tip does is stamped", { sk
   assert.equal(res.status, 200)
   assert.equal(stampMock.mock.calls.length, 1)
 })
-
-test("off: the stamp and the pointer move run, as before", { skip }, async () => {
-  const res = await patch(false, lowerNovember())
-  assert.equal(res.status, 200)
-  assert.equal(stampMock.mock.calls.length, 1)
-  assert.ok(updates.some((u) => (u as { publishedVersionId?: number }).publishedVersionId === 77))
-})

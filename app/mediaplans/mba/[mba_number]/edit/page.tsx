@@ -2297,7 +2297,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
 
   // B35 (DQ-5, switch burst_overlap_warning): lines with two bursts whose dates overlap,
   // listed in the builder issues and on the save rail. Warn only, never blocks saving.
-  const burstOverlapWarningOn = clientFeatureOn("burst_overlap_warning")
+  const burstOverlapWarningOn = true
   // B52: the channel state by billing key, once. Complete by type (PlanChannelRecord).
   const mediaLineItemsByKey = useMemo(
     (): PlanChannelRecord<SeedLineFeesMediaConfig["lineItems"]> => ({
@@ -5344,10 +5344,10 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   // and its current id with money in the same month count that line twice. Detect and
   // warn; Save is refused until the planner keeps the current rows. Saved data is never
   // changed here. Off: no check.
-  const billingGhostGuardOn = clientFeatureOn("billing_ghost_row_guard")
+  const billingGhostGuardOn = true
   // B21 (M8, Q11): partial MBA fee and fallback months on the billing basis, and
   // the billing vs delivery guard. Off: as before.
-  const partialMbaBillingGuardOn = clientFeatureOn("partial_mba_billing_guard")
+  const partialMbaBillingGuardOn = true
   // MB-33 (B21, B21fix findings 4 and 5): unmatched saved lines of an old partial MBA
   // and lines added since to an all-selected channel, as the current selection
   // leaves them. Ticking lines in clears them.

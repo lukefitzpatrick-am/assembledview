@@ -73,7 +73,7 @@ export function resolveBuyTypeForChannel(
  * budget and rate. Off: read-only, and OOH and Cinema derive it.
  */
 export function cardTypesPackageQuantity(): boolean {
-  return clientFeatureOn("card_package_quantity")
+  return true
 }
 
 /** Production has no deliverable maths — do not mount CpcFamilyBurstCalculatedField. */
@@ -353,7 +353,7 @@ export function netFromGross(
   grossBudget: number,
   budgetIncludesFees: boolean,
   feePct: number,
-  oneNetMedia: boolean = clientFeatureOn("one_net_media")
+  oneNetMedia: boolean = true
 ): number {
   if (!budgetIncludesFees) {
     return grossBudget;

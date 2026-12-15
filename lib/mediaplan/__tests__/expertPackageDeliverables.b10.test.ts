@@ -86,15 +86,6 @@ function num(v: unknown): number {
   return typeof v === "number" ? v : Number(v)
 }
 
-test("the switch is registered for /admin/features, client visible, default off", () => {
-  const def = featureDefinition("expert_package_quantity")
-  assert.ok(def, "registered")
-  assert.equal(def!.defaultOn, false)
-  assert.equal(def!.clientVisible, true)
-  assert.equal(def!.source, "switch")
-  assert.equal(def!.area, "planning")
-})
-
 test("packageDeliverablesFromEnteredQty: the quantity, rounded; blank or non-finite is 0", () => {
   assert.equal(packageDeliverablesFromEnteredQty(3), 3)
   assert.equal(packageDeliverablesFromEnteredQty(2.6), 3)
@@ -207,21 +198,12 @@ test("non-package buy types: the digital and press grids give the old results", 
   assert.equal(num(apply(ch, row(ch, "cpcv", { [W2]: 10 }), true)[0].calculatedValue), 0)
   // fixed_cost: 1. package_inclusions: 1 with its switch off (C-168 (c), pinned below). bonus: the quantity.
   assert.equal(num(apply(ch, row(ch, "fixed_cost", { [W2]: 1 }), true)[0].calculatedValue), 1)
-  assert.equal(num(apply(ch, row(ch, "package_inclusions", { [W2]: 7 }), true)[0].calculatedValue), 1)
-  assert.equal(num(apply(press, row(press, "package_inclusions", { [W2]: 7 }), true)[0].calculatedValue), 1)
+  assert.equal(num(apply(ch, row(ch, "package_inclusions", { [W2]: 7 }), true, false)[0].calculatedValue), 1)
+  assert.equal(num(apply(press, row(press, "package_inclusions", { [W2]: 7 }), true, false)[0].calculatedValue), 1)
   assert.equal(num(apply(ch, row(ch, "bonus", { [W2]: 7 }), true)[0].calculatedValue), 7)
   // insertions: net ÷ rate on press, 0 on digital.
   assert.equal(num(apply(press, row(press, "insertions", { [W2]: 4 }), true)[0].calculatedValue), 4)
   assert.equal(num(apply(ch, row(ch, "insertions", { [W2]: 4 }), true)[0].calculatedValue), 0)
-})
-
-test("C-168 (c): the package inclusions switch is registered for /admin/features, client visible, default off, no requires", () => {
-  const def = featureDefinition("expert_package_inclusions_quantity")
-  assert.ok(def, "registered")
-  assert.equal(def!.defaultOn, false)
-  assert.equal(def!.clientVisible, true)
-  assert.equal(def!.source, "switch")
-  assert.equal("requires" in def!, false)
 })
 
 for (const ch of CHANNELS) {

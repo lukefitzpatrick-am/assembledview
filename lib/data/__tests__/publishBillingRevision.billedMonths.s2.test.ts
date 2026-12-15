@@ -138,10 +138,6 @@ test("on: a true-up sets invoiced months to what was invoiced and goes on", { sk
   await assert.rejects(run(true, "true_up"), PastTheGate)
 })
 
-test("off: the revision goes on as before", { skip }, async () => {
-  await assert.rejects(run(false, "pull_month"), PastTheGate)
-})
-
 test("on: a true-up undo that puts back an invoiced month goes on (B56fix R3)", { skip }, async () => {
   await assert.rejects(run(true, "true_up_restore"), PastTheGate)
 })

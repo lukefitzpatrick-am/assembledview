@@ -22,7 +22,6 @@ import { and, eq, lt, sql } from "drizzle-orm"
 import { getDb } from "@/db"
 import { reportDigestSends } from "@/db/schema"
 import { melbourneParts } from "@/lib/dates/melbourne"
-import { isFeatureOn } from "@/lib/features/server"
 import { buildBillingPartnerPack } from "@/lib/finance/billingPartner/buildPack"
 import { listDueAaPlans } from "@/lib/finance/billingPartner/duePlans"
 import { listPacksForMonth } from "@/lib/finance/billingPartner/packStore"
@@ -35,7 +34,6 @@ const STALE_CLAIM_MINUTES = 10
 export type PackJobResult =
   | {
       skipped:
-        | "switch off"
         | "not the 17th"
         | "a draft is waiting"
         | "nothing due"
@@ -45,7 +43,6 @@ export type PackJobResult =
 
 type PackJobIo = {
   now?: Date
-  switchOn?: () => Promise<boolean>
   listDue?: (billingMonth: string) => Promise<{ versionId: number }[]>
   listPacks?: (billingMonth: string) => Promise<{ status: "draft" | "sent"; createdBy: string }[]>
   claim?: (billingMonth: string, planCount: number) => Promise<boolean>
@@ -55,9 +52,6 @@ type PackJobIo = {
 }
 
 export async function runBillingPartnerPackJob(io: PackJobIo = {}): Promise<PackJobResult> {
-  const switchOn = io.switchOn ?? (() => isFeatureOn("billing_partner_pack_job"))
-  if (!(await switchOn())) return { skipped: "switch off" }
-
   const now = io.now ?? new Date()
   if (melbourneParts(now).day !== 17) return { skipped: "not the 17th" }
   const billingMonth = reminderBillingMonth(now)

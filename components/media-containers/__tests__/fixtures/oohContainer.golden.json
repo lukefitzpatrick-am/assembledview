@@ -22399,7 +22399,7 @@
             "buyAmount": "$1,000.00",
             "startDate": "2026-01-04T13:00:00.000Z",
             "endDate": "2026-01-30T13:00:00.000Z",
-            "calculatedValue": 6,
+            "calculatedValue": 8,
             "fee": 0
           }
         ],
@@ -22895,7 +22895,7 @@
           "buyAmount": "$1,000.00",
           "startDate": "2026-01-05",
           "endDate": "2026-01-31",
-          "calculatedValue": 6,
+          "calculatedValue": 8,
           "mediaAmount": "$6,000.00",
           "feeAmount": "$857.14"
         }
@@ -23160,7 +23160,7 @@
         "feePercentage": 12.5,
         "clientPaysForMedia": false,
         "budgetIncludesFees": false,
-        "deliverables": 6,
+        "deliverables": 8,
         "buyType": "package",
         "noAdserving": false
       },
@@ -23512,7 +23512,7 @@
         "buyingDemo": "P25-54",
         "startDate": "2026-01-05",
         "endDate": "2026-01-31",
-        "deliverables": 6,
+        "deliverables": 8,
         "deliverablesAmount": "$6,000.00",
         "grossMedia": "6000",
         "clientPaysForMedia": false,
@@ -23990,7 +23990,7 @@
             "buyAmount": "$1,000.00",
             "startDate": "2026-01-04T13:00:00.000Z",
             "endDate": "2026-01-30T13:00:00.000Z",
-            "calculatedValue": 6
+            "calculatedValue": 8
           }
         ],
         "feePct": 12.5,
@@ -24454,7 +24454,7 @@
           "buyAmount": "$1,000.00",
           "startDate": "2026-01-05",
           "endDate": "2026-01-31",
-          "calculatedValue": 6,
+          "calculatedValue": 8,
           "mediaAmount": "$6,000.00",
           "feeAmount": "$857.14"
         }
@@ -24689,7 +24689,7 @@
         "feePercentage": 12.5,
         "clientPaysForMedia": false,
         "budgetIncludesFees": false,
-        "deliverables": 6,
+        "deliverables": 8,
         "buyType": "package",
         "noAdserving": false
       },
@@ -25001,7 +25001,7 @@
         "buyingDemo": "P25-54",
         "startDate": "2026-01-05",
         "endDate": "2026-01-31",
-        "deliverables": 6,
+        "deliverables": 8,
         "deliverablesAmount": "6000",
         "grossMedia": "6000",
         "clientPaysForMedia": false,

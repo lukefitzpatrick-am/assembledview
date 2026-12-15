@@ -144,8 +144,8 @@ export function InvestmentExplorerClient() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [blockedCode, setBlockedCode] = useState<string | null>(null)
 
-  // B43fix (R6): the same FY rule as the investment cut (switch finance_melbourne_month).
-  const currentFy = currentFinanceFyStartYear(new Date(), { melbourne: clientFeatureOn("finance_melbourne_month") })
+  // B43fix (R6): the same Melbourne FY rule as the investment cut.
+  const currentFy = currentFinanceFyStartYear(new Date(), { melbourne: true })
   const historicAgencyBlocked =
     applied.fy < currentFy &&
     (measuresIncludeAgencyEconomics(measures) ||

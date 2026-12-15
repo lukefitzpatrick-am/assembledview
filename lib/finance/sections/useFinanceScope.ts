@@ -6,7 +6,6 @@
  */
 
 import { create } from "zustand"
-import { afterClientFeatureSnapshot, clientFeatureOn } from "@/lib/features/client"
 import {
   buildDefaultFinanceScope,
   normaliseToFy,
@@ -34,9 +33,9 @@ export type FinanceScopeState = {
   isDirty: () => boolean
 }
 
-/** B43: switch `finance_melbourne_month`: the default FY and range end on the Melbourne month. Read at each use. */
+/** B43: the default FY and range end on the Melbourne month. */
 function monthOpts() {
-  return { melbourne: clientFeatureOn("finance_melbourne_month") }
+  return { melbourne: true }
 }
 
 const initial = buildDefaultFinanceScope(new Date(), monthOpts())
@@ -127,21 +126,6 @@ export const useFinanceScopeStore = create<FinanceScopeState>((set, get) => ({
   },
 }))
 
-/**
- * B43fix (R3): on a full page load this module can be evaluated before
- * ClientRoot sets the switch snapshot, so `initial` read the switch as off.
- * When the snapshot arrives, rebuild the defaults, unless the scope was
- * already applied, edited or read from the URL.
- */
-const initialApplied = useFinanceScopeStore.getState().applied
-const initialDraft = useFinanceScopeStore.getState().draft
-afterClientFeatureSnapshot(() => {
-  const state = useFinanceScopeStore.getState()
-  if (state.applied !== initialApplied || state.draft !== initialDraft) return
-  const next = buildDefaultFinanceScope(new Date(), monthOpts())
-  if (scopesEqual(next, initial)) return
-  useFinanceScopeStore.setState({ applied: cloneScope(next), draft: cloneScope(next) })
-})
 
 export function useFinanceScopeApplied(): FinanceScopeValues {
   return useFinanceScopeStore((s) => s.applied)

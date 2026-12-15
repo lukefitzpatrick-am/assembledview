@@ -13,7 +13,6 @@ import {
 } from "@/lib/docs/planVersionFiles"
 import { readVersionForDownload } from "@/lib/docs/readPublishedVersionDocuments"
 import { servePlanFileAttachment } from "@/lib/docs/servePlanFile"
-import { isFeatureOn } from "@/lib/features/server"
 import {
   isVersionPublished,
   unpublishedDocumentError,
@@ -63,7 +62,7 @@ export async function GET(
     }
 
     const kind = parseDownloadKind(new URL(request.url).searchParams.get("kind"))
-    if (kind === "aa_media_plan" && aaWorkbookHiddenFrom(access) && (await isFeatureOn("export_sheet_visibility"))) {
+    if (kind === "aa_media_plan" && aaWorkbookHiddenFrom(access)) {
       return NextResponse.json({ error: "Not available", code: "NOT_AVAILABLE" }, { status: 404 })
     }
     const file = fileJsonForKind(kind, version)
@@ -82,8 +81,7 @@ export async function GET(
     if (
       audience === "internal" ||
       kind === "mba_pdf" ||
-      !served.ok ||
-      !(await isFeatureOn("export_sheet_visibility"))
+      !served.ok
     ) {
       return served
     }

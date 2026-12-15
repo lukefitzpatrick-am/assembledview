@@ -594,7 +594,7 @@ export function useMediaChannelContainer(
       mediaTypeIdCode,
     )
 
-    const oneNetMedia = clientFeatureOn("one_net_media")
+    const oneNetMedia = true
     const transformedLineItems = stableItems.map((lineItem, index) => {
       const totalMedia = lineSaveTotalMedia(lineItem, feePct, oneNetMedia)
 

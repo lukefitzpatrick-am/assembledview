@@ -17,18 +17,7 @@ import { coerceDollars, dollarsToCents } from "@/lib/xero/money"
 import { rowsOf } from "@/lib/xero/dbRows"
 
 import { resolveInvoiceClients } from "./resolveInvoiceClient"
-import { isFeatureOn } from "@/lib/features/server"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
-
-/**
- * The client_invoices switch (Admin > Features). With no switch row it reads
- * CLIENT_INVOICES_ENABLED: unset or anything other than on / 1 / true stays off.
- */
-export async function isClientInvoicesEnabled(
-  env: Record<string, string | undefined> = process.env,
-): Promise<boolean> {
-  return isFeatureOn("client_invoices", env)
-}
 
 const ALLOWED_STATUSES = new Set(["AUTHORISED", "PAID"])
 

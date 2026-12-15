@@ -44,8 +44,7 @@ test("save: handleSaveAll runs the preflight with the page's state, then stops o
 })
 
 test("B20: ghost pairs come from the working schedule with the switch and the alias identity", () => {
-  assert.equal(count(page, 'clientFeatureOn("billing_ghost_row_guard")'), 1)
-  assert.match(page, /const billingGhostGuardOn = clientFeatureOn\("billing_ghost_row_guard"\)/)
+  assert.match(page, /const billingGhostGuardOn = true/)
   assert.deepEqual(entries(callText(page, "() => billingAliasGhostPairsWhenOn(")), [
     "billingGhostGuardOn",
     "workingBillingMonths",
@@ -56,8 +55,7 @@ test("B20: ghost pairs come from the working schedule with the switch and the al
 })
 
 test("B21: the guard gets the switch, the partial flag and waits for every channel", () => {
-  assert.equal(count(page, 'clientFeatureOn("partial_mba_billing_guard")'), 1)
-  assert.match(page, /const partialMbaBillingGuardOn = clientFeatureOn\("partial_mba_billing_guard"\)/)
+  assert.match(page, /const partialMbaBillingGuardOn = true/)
   assert.deepEqual(entries(callText(page, "partialMbaBillingGuardWhenOn(")), [
     "on: partialMbaBillingGuardOn",
     "isPartial: isPartialMBA",
@@ -163,7 +161,7 @@ test("the MBA billing window's scope column and the save rail line get the guard
 })
 
 test("B35 and builder issues: overlap lines from every channel, finance only once every channel has loaded", () => {
-  assert.match(page, /const burstOverlapWarningOn = clientFeatureOn\("burst_overlap_warning"\)/)
+  assert.match(page, /const burstOverlapWarningOn = true/)
   assert.deepEqual(entries(callText(page, "() => planBurstOverlapLines(")), ["burstOverlapWarningOn", "mediaLineItemsByKey"])
   assert.deepEqual(entries(callText(page, "buildPlanBuilderIssues(")), [
     'mode: "edit"',

@@ -1,7 +1,6 @@
 /**
- * GET /api/mi/exports/download: with export_sheet_visibility on, a client gets
- * the stored MI workbook through the MI sheet map (C-411). Admin, the switch
- * off and non-xlsx files stream untouched. Requires Node 22+ module mocks.
+ * GET /api/mi/exports/download: a client gets the stored MI workbook through
+ * the MI sheet map (C-411). Admin and non-xlsx files stream untouched. Requires Node 22+ module mocks.
  */
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
@@ -13,7 +12,6 @@ import { mockModuleSkip, supportsMockModule } from "../../../../../../lib/test/m
 const skip = mockModuleSkip()
 
 let access: { ok: true; isClient: boolean; isAdmin?: true } = { ok: true, isClient: true }
-let switchOn = true
 let bytes: Buffer = Buffer.alloc(0)
 
 if (supportsMockModule()) {
@@ -22,9 +20,6 @@ if (supportsMockModule()) {
   })
   await mock.module!("@/lib/auth/checkClientMbaAccess", {
     namedExports: { checkClientMbaAccess: async () => access },
-  })
-  await mock.module!("@/lib/features/server", {
-    namedExports: { isFeatureOn: async (key: string) => key === "export_sheet_visibility" && switchOn },
   })
   await mock.module!("@/lib/creative/getPrivateBlob", {
     namedExports: {
@@ -57,24 +52,17 @@ async function get(file: string) {
 
 test("a client gets every MI sheet and loses a sheet missing from the MI map", { skip }, async () => {
   access = { ok: true, isClient: true }
-  switchOn = true
   bytes = await miBuffer()
   const res = await get("mi-abc.xlsx")
   assert.equal(res.status, 200)
   assert.deepEqual(await sheetNames(res), ["Cover", "Search", "Social"])
 })
 
-test("admin, the switch off, and a non-xlsx file stream the stored bytes", { skip }, async () => {
+test("admin and a non-xlsx file stream the stored bytes", { skip }, async () => {
   bytes = await miBuffer()
   access = { ok: true, isClient: false, isAdmin: true }
-  switchOn = true
   assert.deepEqual(await sheetNames(await get("mi-abc.xlsx")), ["Cover", "Search", "Social", "Margin"])
 
-  access = { ok: true, isClient: true }
-  switchOn = false
-  assert.deepEqual(await sheetNames(await get("mi-abc.xlsx")), ["Cover", "Search", "Social", "Margin"])
-
-  switchOn = true
   bytes = Buffer.from("%PDF-1.4")
   const pdf = await get("brief.pdf")
   assert.equal(pdf.status, 200)

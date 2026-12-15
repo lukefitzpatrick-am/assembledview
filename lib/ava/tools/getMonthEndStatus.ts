@@ -10,7 +10,6 @@ import type { AbovePlanHold } from "@/lib/finance/abovePlan"
 import { loadAccountsPack } from "@/lib/finance/loadAccountsPack"
 import { previewAccountsPack, type AccountsPackRow, type PackInXero } from "@/lib/finance/sendToAccounts"
 import { getMelbourneMonthISO, getMelbourneTodayISO } from "@/lib/dates/melbourne"
-import { isFeatureOn } from "@/lib/features/server"
 
 import type { AvaEvidence } from "./evidence"
 import { asRecord, asString, jsonContent } from "./helpers"
@@ -31,7 +30,6 @@ export function shapeMonthEndStatus(
   month: string,
   pack: { rows: AccountsPackRow[]; held: AbovePlanHold[]; inXero: PackInXero[] },
   filter: MonthEndFilter,
-  holdSwitchOn: boolean,
   now: Date,
   accountsEmailSet = true,
 ) {
@@ -44,7 +42,7 @@ export function shapeMonthEndStatus(
   const evidence: AvaEvidence[] = [
     { label: `Ready to send (${preview.monthLabel})`, value: preview.invoiceCount, source: "loadAccountsPack (Send to accounts preview)", asAt, href },
     { label: "Ready total ex GST", value: roundMoney2(preview.totalExGst), source: "previewAccountsPack", asAt, href },
-    { label: "Held above plan", value: held.length, source: holdSwitchOn ? "splitAbovePlanHolds (S14)" : "S14 hold is off", asAt, href },
+    { label: "Held above plan", value: held.length, source: "splitAbovePlanHolds (S14)", asAt, href },
     { label: "Already in Xero", value: inXero.length, source: "leaveOutRowsInXero (C-402)", asAt, href },
   ]
   return {
@@ -58,7 +56,6 @@ export function shapeMonthEndStatus(
       ),
       withBlockers: preview.blockers.slice(0, MAX_LIST).map((r) => ({ mba: r.mbaNumber, client: r.clientName, blockers: r.blockers })),
     },
-    holdCheck: holdSwitchOn ? "on" : "off: nothing is held above plan",
     ...(accountsEmailSet ? {} : { sendBlocked: "Send to accounts is not set up on this deployment (no accounts email), so nothing can be sent yet." }),
     held: held.slice(0, MAX_LIST).map((h) => ({
       mba: h.mbaNumber,
@@ -103,11 +100,11 @@ export const getMonthEndStatusTool: AvaTool = {
     const month = asString(args.month)?.trim() || getMelbourneMonthISO()
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { content: "Give the month as YYYY-MM.", isError: true }
     try {
-      const [loaded, holdSwitchOn] = await Promise.all([loadAccountsPack(month), isFeatureOn("billing_above_plan_hold")])
+      const loaded = await loadAccountsPack(month)
       if ("ok" in loaded) return { content: `Month end could not load: ${loaded.error}`, isError: true }
       const filter = { mba: asString(args.mba)?.trim().toLowerCase(), client: asString(args.client)?.trim().toLowerCase() }
       const accountsEmailSet = Boolean(process.env.ACCOUNTS_NOTIFY_EMAIL?.trim())
-      return { content: jsonContent(shapeMonthEndStatus(month, loaded, filter, holdSwitchOn, new Date(), accountsEmailSet)) }
+      return { content: jsonContent(shapeMonthEndStatus(month, loaded, filter, new Date(), accountsEmailSet)) }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       return { content: `Failed to load month end: ${message}`, isError: true }

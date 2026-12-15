@@ -151,9 +151,6 @@ if (typeof mock.module === "function") {
       },
     },
   })
-  await mock.module("@/lib/billing/readBillingGhostFinanceGuard", {
-    namedExports: { readBillingGhostFinanceGuard: async () => false },
-  })
   await mock.module("@/lib/finance/overlayFinanceStatus", {
     namedExports: { ...overlay, fetchPersistedFinanceStatusForMonth: async () => [] },
   })
@@ -169,19 +166,15 @@ async function report(rows: Row[], on: boolean) {
   return new Map([...out.pairs, ...out.unmatchedMonths].map((r) => [`${r.reference}|${r.month}`, r]))
 }
 
-test("parity: an open record whose stored total is what the plan bills reads the same either way", { skip }, async () => {
+test("parity: an open record whose stored total is what the plan bills reads the plan figure", { skip }, async () => {
   const rows = [row({ invoice_key: "media:AC-001:2026-05", total: "1000.00" })]
-  const off = await report(rows, false)
   const on = await report(rows, true)
-  assert.deepEqual(on.get("AC-001|2026-05"), off.get("AC-001|2026-05"))
   assert.equal(on.get("AC-001|2026-05")!.expectedCents, 100000)
   assert.equal(on.get("AC-001|2026-05")!.source, "schedule")
-  assert.deepEqual(switchKeys.at(-1), "billing_compute_on_read")
 })
 
 test("an open record with a stale stored total is expected at what the plan bills now", { skip }, async () => {
   const rows = [row({ invoice_key: "media:ac-001:2026-06", billing_month: "2026-06", total: "650.00", approved_amount_cents: 65000 })]
-  assert.equal((await report(rows, false)).get("AC-001|2026-06")!.expectedCents, 65000)
   const on = (await report(rows, true)).get("AC-001|2026-06")!
   assert.equal(on.expectedCents, 50000, "June bills $500.00 now; the key matches in any case")
   assert.equal(on.source, "schedule")
@@ -213,14 +206,6 @@ test("approved, sent, matched or billed records keep their stored copy and compo
     assert.equal(on.source, "approved snapshot")
     assert.deepEqual(composeMonths, [], "nothing to compose when every record stands")
   }
-})
-
-test("off: the stored amounts, and the billing-month function is never called", { skip }, async () => {
-  const rows = [row({ invoice_key: "media:AC-001:2026-06", billing_month: "2026-06", total: "650.00" })]
-  const off = (await report(rows, false)).get("AC-001|2026-06")!
-  assert.equal(off.expectedCents, 65000)
-  assert.equal(off.source, "schedule")
-  assert.deepEqual(composeMonths, [])
 })
 
 test("a month the billing-month function cannot load fails the report, never the stored copy", { skip }, async () => {

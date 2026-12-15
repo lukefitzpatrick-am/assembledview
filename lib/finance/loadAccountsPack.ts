@@ -74,24 +74,20 @@ export async function loadAccountsPack(
     packRowsFromBillingRecords(records, month, { linkedClientIds, legalNameByClientId }),
   )
   // C-403: send the approved amount and the lines stored at approval.
-  const approved = (await isFeatureOn("billing_send_approved_lines"))
-    ? applyApprovedLines({
-        rows: xeroRows,
-        records,
-        storedById: await loadApprovedLines(db, xeroRows),
-      })
-    : { rows: xeroRows, records, reapprove: [] }
+  const approved = applyApprovedLines({
+    rows: xeroRows,
+    records,
+    storedById: await loadApprovedLines(db, xeroRows),
+  })
   const packRows = approved.rows
   // S14: the one choke point to Xero. Preview and send both read the pack from here.
   // The hold reads the amount sent (`row.total`).
-  const { rows, held } = (await isFeatureOn("billing_above_plan_hold"))
-    ? await splitAbovePlanHolds(db, {
-        rows: packRows,
-        records: approved.records,
-        versions: loaded.versions,
-        attributeByClientMonth: await isFeatureOn("billed_xero_by_client_month"),
-      })
-    : { rows: packRows, held: [] }
+  const { rows, held } = await splitAbovePlanHolds(db, {
+    rows: packRows,
+    records: approved.records,
+    versions: loaded.versions,
+    attributeByClientMonth: true,
+  })
   const keys = new Set(rows.map((row) => row.invoiceKey))
   return {
     rows,

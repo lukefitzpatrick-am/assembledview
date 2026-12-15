@@ -76,16 +76,6 @@ function reset() {
   requireFinanceAdminMock.mock.resetCalls()
 }
 
-test("flag off: 404 before auth", { skip }, async () => {
-  reset()
-  process.env.BILLING_REVISIONS = "off"
-  const res = await preview(post("preview", body100k))
-  assert.equal(res.status, 404)
-  assert.equal(requireFinanceAdminMock.mock.callCount(), 0)
-  const listed = await list(new NextRequest("http://localhost/api/finance/billing-revisions?mba=PENFOLD020"))
-  assert.equal(listed.status, 404)
-})
-
 test("non-admin and client roles get 403, nothing runs", { skip }, async () => {
   reset()
   requireFinanceAdminMock.mock.mockImplementation(async () => ({

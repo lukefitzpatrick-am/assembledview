@@ -5,7 +5,6 @@ import type {
   FinanceFilters,
 } from "@/lib/types/financeBilling"
 import { fetchBillingRecords, fetchPayablesRecords, FinanceHttpError } from "@/lib/finance/api"
-import { afterClientFeatureSnapshot, clientFeatureOn } from "@/lib/features/client"
 import { currentFinanceFyStartYear, getCurrentBillingMonth } from "@/lib/finance/months"
 import { expandMonthRange } from "@/lib/finance/monthRange"
 
@@ -165,10 +164,9 @@ interface FinanceStore {
   updateLineItem: (recordId: number, lineItemId: number, updates: Partial<BillingLineItem>) => void
 }
 
-// B43: switch finance_melbourne_month: the default month and FY are the Melbourne month's.
-// B43fix (R3): read when the defaults are built, not once at module load.
+// B43: the default month and FY are the Melbourne month's.
 function financeMonthOpts() {
-  return { melbourne: clientFeatureOn("finance_melbourne_month") }
+  return { melbourne: true }
 }
 
 function buildDefaultFilters(now: Date = new Date()): FinanceFilters {
@@ -289,25 +287,6 @@ export const useFinanceStore = create<FinanceStore>((set, get) => ({
       }),
     })),
 }))
-
-/**
- * B43fix (R3): on a full page load this module can be evaluated before
- * ClientRoot sets the switch snapshot, so the defaults above read the switch
- * as off. When the snapshot arrives, rebuild them, unless the person has
- * already changed the filters.
- */
-afterClientFeatureSnapshot(() => {
-  if (useFinanceStore.getState().filters !== defaultFilters) return
-  const next = buildDefaultFilters()
-  if (
-    next.financialYear === defaultFilters.financialYear &&
-    next.monthRange.from === defaultFilters.monthRange.from &&
-    next.monthRange.to === defaultFilters.monthRange.to
-  ) {
-    return
-  }
-  useFinanceStore.setState({ filters: next })
-})
 
 export type { FinanceStore, FinanceFilters }
 

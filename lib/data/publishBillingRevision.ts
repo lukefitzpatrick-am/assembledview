@@ -52,7 +52,6 @@ import {
 } from "@/lib/finance/revisions/types"
 import { checkBilledMonths, invoicedMonthsFromLocks } from "@/lib/finance/billedMonths/billedMonths"
 import { decideBilledMonths } from "@/lib/finance/billedMonths/choice"
-import { isFeatureOn } from "@/lib/features/server"
 import { publishRefusalForVersion } from "@/lib/mediaplan/publishValidation.server"
 import { normalisePublishedByEmail } from "@/lib/mediaplan/versionPublication"
 import { rowsOf } from "@/lib/xero/dbRows"
@@ -181,7 +180,7 @@ export async function publishBillingRevision(
   }
   const now = input.now ?? new Date()
   // S2 A, read before the transaction (cached switch read).
-  const billedMonthsOn = await isFeatureOn("billed_months_choice")
+  const billedMonthsOn = true
 
   const result = await db.transaction(async (rawTx) => {
     const tx = rawTx as unknown as Tx

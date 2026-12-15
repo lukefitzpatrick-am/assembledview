@@ -10,9 +10,10 @@ import { mockModuleSkip, supportsMockModule } from "../../../../../../lib/test/m
 
 const skip = mockModuleSkip()
 
+// An admin: every other caller gets the workbook through the supplier filter (S15).
 const checkClientMbaAccessMock = mock.fn(async (_req: unknown, _mba: string) =>
-  ({ ok: true, isClient: false }) as
-    | { ok: true; isClient: boolean }
+  ({ ok: true, isClient: false, isAdmin: true }) as
+    | { ok: true; isClient: boolean; isAdmin?: boolean }
     | { ok: false; response: NextResponse },
 )
 

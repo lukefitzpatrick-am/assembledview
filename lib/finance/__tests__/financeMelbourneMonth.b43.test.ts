@@ -14,8 +14,6 @@ import assert from "node:assert/strict"
 import { mock, test } from "node:test"
 
 import { mockModuleSkip, supportsMockModule } from "../../test/mockModuleHarness.js"
-import { setFeatureRowReaderForTests } from "../../features/server.js"
-import type { FeatureRow } from "../../features/registry.js"
 import { australianFyStartYearForDate, currentFinanceFyStartYear, getCurrentBillingMonth } from "../months.js"
 import { buildDefaultFinanceScope, clampToCurrentMonth } from "../sections/defaultScope.js"
 import { parseScopeFromParams } from "../sections/scopeUrl.js"
@@ -192,11 +190,7 @@ if (supportsMockModule()) {
   })
 }
 
-function row(key: string, enabled: boolean): FeatureRow {
-  return { key, enabled, updatedAt: null, updatedBy: null, updatedByName: null, note: null }
-}
-
-test("routes: the summary, costs, client pays, fixed cost margin and investment cut pass the switch on", { skip: mockModuleSkip() }, async () => {
+test("routes: the summary, costs, client pays, fixed cost margin and investment cut always pass the Melbourne month", { skip: mockModuleSkip() }, async () => {
   const { NextRequest } = await import("next/server")
   const summary = await import("../../../app/api/finance/sections/summary/route.js")
   const costs = await import("../../../app/api/finance/sections/costs/summary/route.js")
@@ -209,30 +203,23 @@ test("routes: the summary, costs, client pays, fixed cost margin and investment 
       method: "POST",
       body: JSON.stringify({ fy: 2026, basis: "billing", dimensions: [], measures: [] }),
     })
-  for (const on of [false, true]) {
-    setFeatureRowReaderForTests(async () => new Map([["finance_melbourne_month", row("finance_melbourne_month", on)]]))
-    seen.length = 0
-    try {
-      for (const res of [
-        await summary.GET(get("/api/finance/sections/summary")),
-        await costs.GET(get("/api/finance/sections/costs/summary")),
-        await pays.GET(get("/api/finance/sections/costs/client-pays")),
-        await fixed.GET(get("/api/finance/sections/costs/fixed-cost-margin")),
-        await cut.POST(post()),
-      ]) {
-        assert.equal(res.status, 200)
-      }
-    } finally {
-      setFeatureRowReaderForTests(null)
-    }
-    const arg = (fn: string, i: number) => seen.find((s) => s.fn === fn)!.args[i] as Record<string, unknown>
-    assert.equal(arg("normalizeSummaryQuery", 0).melbourneMonth, on)
-    assert.equal(arg("fetchFinanceSectionsSummary", 1).melbourneMonth, on, "the current-month billing tile")
-    assert.equal(arg("normalizeCostsQuery", 0).melbourneMonth, on)
-    assert.equal(arg("fetchFinanceCostsSummary", 1).melbourneMonth, on)
-    assert.equal(arg("normalizeClientPaysQuery", 0).melbourneMonth, on)
-    assert.equal(arg("fetchFinanceClientPays", 1).melbourneMonth, on)
-    assert.equal(arg("normalizeFixedCostMarginQuery", 0).melbourneMonth, on)
-    assert.deepEqual(arg("normalizeInvestmentCutRequest", 2), { melbourne: on })
+  seen.length = 0
+  for (const res of [
+    await summary.GET(get("/api/finance/sections/summary")),
+    await costs.GET(get("/api/finance/sections/costs/summary")),
+    await pays.GET(get("/api/finance/sections/costs/client-pays")),
+    await fixed.GET(get("/api/finance/sections/costs/fixed-cost-margin")),
+    await cut.POST(post()),
+  ]) {
+    assert.equal(res.status, 200)
   }
+  const arg = (fn: string, i: number) => seen.find((s) => s.fn === fn)!.args[i] as Record<string, unknown>
+  assert.equal(arg("normalizeSummaryQuery", 0).melbourneMonth, true)
+  assert.equal(arg("fetchFinanceSectionsSummary", 1).melbourneMonth, true, "the current-month billing tile")
+  assert.equal(arg("normalizeCostsQuery", 0).melbourneMonth, true)
+  assert.equal(arg("fetchFinanceCostsSummary", 1).melbourneMonth, true)
+  assert.equal(arg("normalizeClientPaysQuery", 0).melbourneMonth, true)
+  assert.equal(arg("fetchFinanceClientPays", 1).melbourneMonth, true)
+  assert.equal(arg("normalizeFixedCostMarginQuery", 0).melbourneMonth, true)
+  assert.deepEqual(arg("normalizeInvestmentCutRequest", 2), { melbourne: true })
 })

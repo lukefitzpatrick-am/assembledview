@@ -1,5 +1,7 @@
 # Module: Media Plans
 
+- **Retired switches (FS1, finance, billing and plan):** the rules behind the keys listed at the top of `INVARIANTS.md` always hold. A mention below of one of those keys being on or off is history: the on behaviour is the only one.
+
 The campaign builder. Creates an MBA-numbered plan (`media_plan_master`), cuts immutable version rows (`media_plan_versions`) per save, and writes per-channel line items into 20 Xano tables (`media_plan_television` … `media_plan_influencers`), each row carrying a `bursts_json` array. Generates the MBA PDF + media plan Excel and uploads them to the version row.
 
 ## Key files

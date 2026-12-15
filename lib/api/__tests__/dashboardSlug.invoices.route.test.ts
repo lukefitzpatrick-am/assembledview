@@ -45,8 +45,6 @@ const loadMock = mock.fn(async (_clientId: number) => ({
   },
 }))
 
-let invoicesEnabled = true
-
 if (supportsMockModule()) {
   await mock.module!("@/lib/auth0", {
     namedExports: {
@@ -61,7 +59,6 @@ if (supportsMockModule()) {
   })
   await mock.module!("@/lib/finance/invoices/clientInvoices", {
     namedExports: {
-      isClientInvoicesEnabled: () => invoicesEnabled,
       loadClientInvoicesForClient: loadMock,
     },
   })
@@ -89,14 +86,6 @@ function adminUser() {
   }
 }
 
-function groupFor(id: number) {
-  return {
-    anchor: { id },
-    members: [{ id }],
-    mbaidentifier: null,
-    nameSlugs: new Set<string>(),
-  }
-}
 
 async function getInvoices(slug: string) {
   const { GET } = await import("../../../app/api/dashboard/[slug]/invoices/route.js")
@@ -105,8 +94,7 @@ async function getInvoices(slug: string) {
   })
 }
 
-test("GET /api/dashboard/[slug]/invoices — admin sees the list with the flag off", { skip }, async () => {
-  invoicesEnabled = false
+test("GET /api/dashboard/[slug]/invoices — admin sees the list", { skip }, async () => {
   getSessionMock.mock.resetCalls()
   getSessionMock.mock.mockImplementation(async () => ({ user: adminUser() }))
   fetchRowMock.mock.resetCalls()
@@ -122,39 +110,7 @@ test("GET /api/dashboard/[slug]/invoices — admin sees the list with the flag o
   assert.equal(loadMock.mock.calls[0]?.arguments[0], 7)
 })
 
-test("GET /api/dashboard/[slug]/invoices — client sees only their own client id", { skip }, async () => {
-  invoicesEnabled = true
-  getSessionMock.mock.resetCalls()
-  getSessionMock.mock.mockImplementation(async () => ({ user: clientUser(["acme"]) }))
-  fetchRowMock.mock.resetCalls()
-  fetchRowMock.mock.mockImplementation(async () => ({ id: 7, slug: "acme" }))
-  fetchGroupMock.mock.resetCalls()
-  fetchGroupMock.mock.mockImplementation(async () => groupFor(7))
-  loadMock.mock.resetCalls()
-
-  const res = await getInvoices("acme")
-  assert.equal(res.status, 200)
-  assert.equal(loadMock.mock.calls.length, 1)
-  assert.equal(loadMock.mock.calls[0]?.arguments[0], 7)
-  assert.equal(fetchRowMock.mock.calls[0]?.arguments[0], "acme")
-})
-
-test("GET /api/dashboard/[slug]/invoices — client of slug A requesting slug B is refused", { skip }, async () => {
-  invoicesEnabled = true
-  getSessionMock.mock.resetCalls()
-  getSessionMock.mock.mockImplementation(async () => ({ user: clientUser(["acme"]) }))
-  fetchRowMock.mock.resetCalls()
-  loadMock.mock.resetCalls()
-
-  const res = await getInvoices("other-co")
-  assert.equal(res.status, 403)
-  assert.deepEqual(await res.json(), { error: "forbidden" })
-  assert.equal(fetchRowMock.mock.calls.length, 0)
-  assert.equal(loadMock.mock.calls.length, 0)
-})
-
-test("GET /api/dashboard/[slug]/invoices — flag off, a client gets 404", { skip }, async () => {
-  invoicesEnabled = false
+test("GET /api/dashboard/[slug]/invoices — a client always gets 404 (client invoices retired)", { skip }, async () => {
   getSessionMock.mock.resetCalls()
   getSessionMock.mock.mockImplementation(async () => ({ user: clientUser(["acme"]) }))
   fetchRowMock.mock.resetCalls()

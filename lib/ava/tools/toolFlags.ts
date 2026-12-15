@@ -4,16 +4,13 @@
  */
 import "server-only"
 
-import { isBillingRevisionsEnabled } from "@/lib/finance/revisions/flag"
 import { isFeatureOn } from "@/lib/features/server"
 import { hasSigningKey } from "@/lib/security/signingSecret"
 
 import type { AvaToolFlags } from "./pageToolOffer"
 
 export async function readAvaToolFlags(): Promise<AvaToolFlags> {
-  const [billingRevisions, trueUp, dataQuery, sharepoint, helpers, taskProposals, mailDrafts, planDrafts, planEdits, inboxScan, taintRecordOn, codexMemory] = await Promise.all([
-    isBillingRevisionsEnabled(),
-    isFeatureOn("true_up"),
+  const [dataQuery, sharepoint, helpers, taskProposals, mailDrafts, planDrafts, planEdits, inboxScan, taintRecordOn, codexMemory] = await Promise.all([
     isFeatureOn("ava_data_query"),
     isFeatureOn("ava_sharepoint"),
     isFeatureOn("ava_helpers"),
@@ -25,5 +22,5 @@ export async function readAvaToolFlags(): Promise<AvaToolFlags> {
     isFeatureOn("ava_taint_record"),
     isFeatureOn("codex_ava_memory"),
   ])
-  return { billingRevisions, trueUp, dataQuery, sharepoint, helpers, taskProposals, mailDrafts, planDrafts, planEdits, inboxScan, taintRecord: taintRecordOn && hasSigningKey("ava-taint"), codexMemory }
+  return { billingRevisions: true, trueUp: true, dataQuery, sharepoint, helpers, taskProposals, mailDrafts, planDrafts, planEdits, inboxScan, taintRecord: taintRecordOn && hasSigningKey("ava-taint"), codexMemory }
 }

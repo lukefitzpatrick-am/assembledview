@@ -1,6 +1,6 @@
 /**
  * B23 P14 (B10 finding 1): package lines have no unit target, like fixed
- * cost, once `expert_package_quantity` is on. Off: every reader is unchanged.
+ * cost (`expert_package_quantity`, retired: always on).
  */
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
@@ -8,8 +8,7 @@ import { describe, it } from "node:test"
 import { estimateDirectDigitalSpend, NO_PLANNED_IMPRESSIONS } from "@/lib/delivery/estimateDirectDigitalSpend"
 import { isPackageBuyType, packageHasNoUnitTarget } from "@/lib/delivery/packageUnitTarget"
 import { readDeliveryFlags } from "@/lib/delivery/deliveryFlags.server"
-import { DELIVERY_FLAGS_OFF, deliveryFlagsFromClient } from "@/lib/delivery/deliveryFlags"
-import { setClientFeatureSnapshot } from "@/lib/features/client"
+import { DELIVERY_FLAGS_DEFAULT, deliveryFlagsFromClient } from "@/lib/delivery/deliveryFlags"
 import { extractKpiReviewPlanLine } from "@/lib/kpi/kpiReview"
 import { bookedDeliverablesFromRow } from "@/lib/pacing/ad-serving/resolveLiveAdServingLineItems"
 import { lineCardFromAdServing } from "@/lib/pacing/channel/lineCardModel"
@@ -147,22 +146,14 @@ describe("extractKpiReviewPlanLine (KPI plan deliverables)", () => {
 })
 
 describe("delivery flags", () => {
-  it("server: reads the expert_package_quantity switch (requires resolved by isFeatureOn, B48); a failed read is off", async () => {
-    assert.equal((await readDeliveryFlags(async (key) => key === "expert_package_quantity")).packageNoUnitTarget, true)
-    assert.equal((await readDeliveryFlags(async () => false)).packageNoUnitTarget, false)
+  it("the switch is retired: the server read (failed or not) and the browser are on", async () => {
+    assert.equal((await readDeliveryFlags(async () => false)).packageNoUnitTarget, true)
     assert.deepEqual(
       await readDeliveryFlags(async () => {
         throw new Error("db down")
       }),
-      { ...DELIVERY_FLAGS_OFF },
+      { ...DELIVERY_FLAGS_DEFAULT },
     )
-  })
-
-  it("browser: follows the switch snapshot, off by default", () => {
-    setClientFeatureSnapshot(null)
-    assert.equal(deliveryFlagsFromClient().packageNoUnitTarget, false)
-    setClientFeatureSnapshot({ expert_package_quantity: true })
-    assert.equal(deliveryFlagsFromClient().packageNoUnitTarget, true, "the snapshot value is already live (B48)")
-    setClientFeatureSnapshot(null)
+    assert.equal(deliveryFlagsFromClient().packageNoUnitTarget, true)
   })
 })

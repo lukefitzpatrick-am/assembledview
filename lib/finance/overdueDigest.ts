@@ -21,7 +21,6 @@ import { fromCents } from "@/lib/money"
 import { FY26_AR_START } from "@/lib/xero/contactLinks"
 import { rowsOf } from "@/lib/xero/dbRows"
 import { coerceDollars, dollarsToCents } from "@/lib/xero/money"
-import { isFeatureOn } from "@/lib/features/server"
 import { melbourneParts } from "@/lib/dates/melbourne"
 
 export const NO_CLIENT_LINK_LABEL = "No client link"
@@ -95,7 +94,6 @@ export type OverdueDigestSendRow = {
 
 export type OverdueDigestIo = {
   now?: Date
-  enabled?: boolean
   recipients?: string[]
   xeroUrl?: string
   alreadySent: (asOfDate: string) => Promise<boolean>
@@ -105,13 +103,8 @@ export type OverdueDigestIo = {
 }
 
 export type OverdueDigestRunResult =
-  | { skipped: "disabled" | "weekend" | "already_sent" | "nothing_overdue" }
+  | { skipped: "weekend" | "already_sent" | "nothing_overdue" }
   | { status: "sent"; invoiceCount: number; totalDueCents: number; logged: boolean }
-
-/** The overdue_digest switch (Admin > Features); with no switch row, OVERDUE_DIGEST_ENABLED exactly "true". */
-export async function isOverdueDigestEnabled(env: Record<string, string | undefined> = process.env): Promise<boolean> {
-  return isFeatureOn("overdue_digest", env)
-}
 
 export function overdueDigestXeroUrl(env: NodeJS.ProcessEnv = process.env): string {
   const base = env.APP_BASE_URL?.trim().replace(/\/$/, "")
@@ -406,9 +399,6 @@ async function productionRecordSend(row: OverdueDigestSendRow): Promise<void> {
 }
 
 export async function runOverdueDigest(io: Partial<OverdueDigestIo> = {}): Promise<OverdueDigestRunResult> {
-  const enabled = io.enabled ?? (await isOverdueDigestEnabled())
-  if (!enabled) return { skipped: "disabled" }
-
   const civil = melbourneParts(io.now ?? new Date())
   if (civil.weekday === 0 || civil.weekday === 6) return { skipped: "weekend" }
 

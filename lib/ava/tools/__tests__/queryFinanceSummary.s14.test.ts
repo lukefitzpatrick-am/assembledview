@@ -63,15 +63,8 @@ const context = {
 
 const priorUrl = process.env.AVA_DATABASE_URL
 process.env.AVA_DATABASE_URL = "postgres://ava-test"
-// Switches read off unless a test turns one on. C-405 is on by default since
-// UX1 D1, so its off row is explicit.
-const C405_OFF = new Map([
-  [
-    "billed_xero_by_client_month",
-    { key: "billed_xero_by_client_month", enabled: false, updatedAt: null, updatedBy: null, updatedByName: null, note: null },
-  ],
-])
-setFeatureRowReaderForTests(async () => C405_OFF)
+// No switch rows: every switch reads its default.
+setFeatureRowReaderForTests(async () => new Map())
 after(() => {
   setFeatureRowReaderForTests(null)
   setAvaDbForTests(null)
@@ -91,10 +84,10 @@ test("billed is the shared C-399 SQL, scoped to the question, summed per month i
   const { seen } = await run({ mba: "AC-001", fy: 2026 }, [])
   assert.ok(seen.billed)
   const sent = dialect.sqlToQuery(seen.billed)
-  const rule = dialect.sqlToQuery(billedSentSql(sql.join([sql`finance_billing_records.mba_number = ${"AC-001"}`], sql` AND `)))
+  const rule = dialect.sqlToQuery(
+    billedSentSql(sql.join([sql`finance_billing_records.mba_number = ${"AC-001"}`], sql` AND `), { attributeByClientMonth: true }),
+  )
   assert.ok(sent.sql.includes(rule.sql), "the billed query wraps billedSentSql with the question's scope")
-  // C-405 switch off: no client-and-month attribution.
-  assert.doesNotMatch(sent.sql, /finance_billing_records AS \(/)
   // The FY filters the attributed month on the output, so a matched invoice issued
   // before the FY still counts in its record's month (R1).
   assert.match(sent.sql, /\) b\s+WHERE b\.billing_month >= \$\d+ AND b\.billing_month < \$\d+\s+GROUP BY b\.billing_month/)
@@ -136,23 +129,8 @@ test("a client question scopes billed by client name", async () => {
   assert.deepEqual(sent.params, ["%Acme%"])
 })
 
-test("C-405: with billed_xero_by_client_month on, billed reads the client-and-month attribution", async () => {
-  setFeatureRowReaderForTests(async () =>
-    new Map([
-      [
-        "billed_xero_by_client_month",
-        { key: "billed_xero_by_client_month", enabled: true, updatedAt: null, updatedBy: null, updatedByName: null, note: null },
-      ],
-    ]),
-  )
-  try {
-    const { seen } = await run({ mba: "AC-001" }, [])
-    const sent = dialect.sqlToQuery(seen.billed!)
-    const scope = sql.join([sql`finance_billing_records.mba_number = ${"AC-001"}`], sql` AND `)
-    const rule = dialect.sqlToQuery(billedSentSql(scope, { attributeByClientMonth: true }))
-    assert.ok(sent.sql.includes(rule.sql))
-    assert.match(sent.sql, /WITH finance_billing_records AS \(/)
-  } finally {
-    setFeatureRowReaderForTests(async () => C405_OFF)
-  }
+test("C-405: billed reads the client-and-month attribution", async () => {
+  const { seen } = await run({ mba: "AC-001" }, [])
+  const sent = dialect.sqlToQuery(seen.billed!)
+  assert.match(sent.sql, /WITH finance_billing_records AS \(/)
 })
