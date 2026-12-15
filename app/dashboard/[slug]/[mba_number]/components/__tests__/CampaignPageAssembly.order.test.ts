@@ -20,7 +20,6 @@ describe("CampaignPageAssembly section order", () => {
   it("places Delivery before Media plan and The plan", () => {
     expect(sectionBoundaryTitles(source)).toEqual([
       "Campaign hero",
-      "Campaign read",
       "Planned audience",
       "Where we are",
       "Channels at a glance",
@@ -43,6 +42,10 @@ describe("CampaignPageAssembly section order", () => {
     expect(source).not.toContain("CampaignHoursWidget")
     expect(source).not.toContain("KpiReview")
     expect(source).not.toContain("onKpiReviewGroups")
+  })
+
+  it("has no Campaign read bar", () => {
+    expect(source).not.toContain("CampaignReadSection")
   })
 
   it("sums the strip from the glance rows once they load (Q483)", () => {

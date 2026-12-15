@@ -22,7 +22,6 @@ import { clearAssistantContext, setAssistantContext } from "@/lib/assistantBridg
 import type { PageContext } from "@/lib/ava/types"
 
 import CampaignHeroBanner from "@/components/dashboard/campaign/CampaignHeroBanner"
-import { CampaignReadSection } from "@/components/dashboard/campaign/CampaignReadSection"
 import { CampaignInsightCards } from "@/components/dashboard/campaign/CampaignInsightCards"
 import { CampaignStatusStrip } from "@/components/dashboard/campaign/CampaignStatusStrip"
 import { ChannelsAtAGlance } from "@/components/dashboard/campaign/ChannelsAtAGlance"
@@ -214,8 +213,6 @@ function filterLineItemsByBurstWindow(
 
 export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
   const [detailsOpen, setDetailsOpen] = useState(false)
-  const [readRegenToken, setReadRegenToken] = useState(0)
-  const [staleDraftRead, setStaleDraftRead] = useState(false)
   const [coverage, setCoverage] = useState<ChannelCoverageEntry[]>([])
   const [deliveredByLineId, setDeliveredByLineId] = useState<Map<string, number>>(() => new Map())
   // Campaign conversions (CF5): set by the delivery section only when the client's switch is on.
@@ -669,7 +666,6 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
               onDownload={() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })}
               campaignStart={campaignStartISO ?? startDate ?? undefined}
               campaignEnd={campaignEndISO ?? endDate ?? undefined}
-              onAskRead={() => setReadRegenToken((n) => n + 1)}
               versionId={versionId}
               canEdit={Boolean(isAdmin)}
             />
@@ -678,22 +674,7 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
       </SectionBoundary>
 
       <div className="flex flex-col gap-6">
-      <section className={staleDraftRead ? "order-3" : "order-1"}>
-        <SectionBoundary title="Campaign read">
-          <div className="campaign-section-enter" style={{ animationDelay: "40ms" }}>
-            <CampaignReadSection
-              mbaNumber={mbaNumber}
-              versionNumber={currentVersion}
-              clientSlug={slug}
-              isAdmin={Boolean(isAdmin)}
-              regenerateToken={readRegenToken}
-              onStaleDraftChange={setStaleDraftRead}
-            />
-          </div>
-        </SectionBoundary>
-      </section>
-
-      <section className="order-2">
+      <section>
         <SectionBoundary title="Planned audience">
           <div className="campaign-section-enter" style={{ animationDelay: "50ms" }}>
             <PlannedAudienceSection mbaNumber={mbaNumber} />
@@ -701,7 +682,7 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
         </SectionBoundary>
       </section>
 
-      <section className={staleDraftRead ? "order-2" : "order-3"}>
+      <section>
         <SectionBoundary title="Where we are">
           <Suspense fallback={<CampaignSummarySectionSkeleton />}>
             <div className="campaign-section-enter space-y-6" style={{ animationDelay: "100ms" }}>

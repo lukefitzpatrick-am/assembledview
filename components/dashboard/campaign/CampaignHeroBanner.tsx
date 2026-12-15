@@ -49,7 +49,6 @@ interface CampaignHeroBannerProps {
   onDownload: () => void
   campaignStart?: string
   campaignEnd?: string
-  onAskRead?: () => void
   versionId?: number | null
   canEdit?: boolean
 }
@@ -87,7 +86,6 @@ export default function CampaignHeroBanner({
   onDownload,
   campaignStart,
   campaignEnd,
-  onAskRead,
   versionId = null,
   canEdit = false,
 }: CampaignHeroBannerProps) {
@@ -234,11 +232,6 @@ export default function CampaignHeroBanner({
               </div>
               <DropdownMenuItem onSelect={onOpenDetails}>View details</DropdownMenuItem>
               <DropdownMenuItem onSelect={onDownload}>Downloads</DropdownMenuItem>
-              {isAdmin ? (
-                <DropdownMenuItem onSelect={() => onAskRead?.()}>
-                  Get AVA&apos;s read
-                </DropdownMenuItem>
-              ) : null}
               {isAdmin ? (
                 <DropdownMenuItem
                   onSelect={() => openAvaChat({ message: AVA_SKILL_MESSAGES.planScenario })}
