@@ -15,25 +15,50 @@ export type WhatsNewNote = {
 
 export const WHATS_NEW: readonly WhatsNewNote[] = [
   {
-    date: "2026-12-08",
+    date: "2026-12-16",
+    text: "AV and Teams now work as one. Create campaign makes the campaign, its Teams channel and the 13 standard folders, and files the brief into 01. Brief.",
+    href: "/mediaplans",
+  },
+  {
+    date: "2026-12-16",
+    text: "Link a client or campaign to its Team, channel or folder from one picker. Review and fix adds missing folders and tidies the names you tick.",
+    href: "/client",
+  },
+  {
+    date: "2026-12-16",
+    text: "A new home page with your tasks, meetings, campaigns and pacing in one place. Classic home is one tab away.",
+    href: "/dashboard",
+  },
+  {
+    date: "2026-12-16",
+    text: "Pacing opens on Today: what needs you, grouped by channel, with an On target count.",
+    href: "/pacing",
+  },
+  {
+    date: "2026-12-16",
+    text: "Data quality opens on Sources: what data arrived today and names that match no plan line.",
+    href: "/data-quality",
+  },
+  {
+    date: "2026-12-16",
+    text: "Roz checks client websites every day and lists what changed.",
+    href: "/site-watch",
+  },
+  {
+    date: "2026-12-16",
     text: "Each client hub has an Identity panel: where the client is linked in Xero, ad platforms, MyHours and the rest, gaps first, each with a link to fix it.",
     href: "/client",
   },
   {
-    date: "2026-12-08",
+    date: "2026-12-16",
     text: "Scope of work pages and the client and publisher detail panels now ask before you leave with unsaved changes.",
   },
-  {
-    date: "2026-12-08",
-    text: "Schedule ingest has moved from Admin to Plan in the sidebar.",
-    href: "/admin/schedule-ingest",
-  },
-  {
-    date: "2026-12-08",
-    text: "Data quality now lists delivery that matches no plan line, every morning, across all channels. A simple fix opens the relabel form filled in.",
-    href: "/data-quality",
-  },
 ]
+
+/** Today in Sydney, YYYY-MM-DD: notes are dated by the Australian release day. */
+export function sydneyToday(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())
+}
 
 const WINDOW_DAYS = 30
 const MAX_NOTES = 5

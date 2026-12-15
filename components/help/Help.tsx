@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { useIsAdmin } from "@/contexts/AuthContext"
 import { HELP_TIPS, helpTopicFor, type HelpTipId } from "@/lib/help/topics"
 import { formatDateShort } from "@/lib/format/date"
-import { hasUnseen, recentNotes, WHATS_NEW, type WhatsNewNote } from "@/lib/help/whatsNew"
+import { hasUnseen, recentNotes, sydneyToday, WHATS_NEW, type WhatsNewNote } from "@/lib/help/whatsNew"
 
 const SEEN_KEY = "av.help.whatsNewSeen"
 
@@ -30,10 +30,6 @@ function writeSeen(date: string) {
   }
 }
 
-/** Today in Sydney, YYYY-MM-DD: notes are dated by the Australian release day. */
-function todayIso(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())
-}
 
 /** Scrolls to a step's part of the page and moves focus there (WCAG 2.4.3). */
 export function showMe(anchor: string) {
@@ -67,7 +63,7 @@ export function HelpPanel() {
       cancelled = true
     }
   }, [isStaff])
-  const notes = isStaff ? recentNotes([...WHATS_NEW, ...live.notes], todayIso()) : []
+  const notes = isStaff ? recentNotes([...WHATS_NEW, ...live.notes], sydneyToday()) : []
   const [unseen, setUnseen] = useState(false)
   const newestNote = notes[0]?.date ?? null
   useEffect(() => {

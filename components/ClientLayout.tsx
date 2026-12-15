@@ -22,6 +22,7 @@ import { CommandPalette, CommandPaletteTrigger } from "@/components/CommandPalet
 import { DocumentTitleFromManifest } from "@/components/DocumentTitleFromManifest"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { HelpPanel } from "@/components/help/Help"
+import { ReleaseNotice } from "@/components/help/ReleaseNotice"
 import { CreateMenu } from "@/components/campaignSetup/CreateMenu"
 import { cn } from "@/lib/utils"
 import type { ChatMode } from "@/src/ava/modes"
@@ -150,6 +151,7 @@ export function ClientLayout({
             </div>
             <Toaster />
             <Announcer />
+            {isShellVisible && <ReleaseNotice />}
             {isShellVisible && <CommandPalette />}
             <AssistantMount isShellVisible={isShellVisible} />
           </MediaPlanProvider>

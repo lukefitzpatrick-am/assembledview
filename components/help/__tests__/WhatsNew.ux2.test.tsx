@@ -18,7 +18,7 @@ describe("UX2 What's new in Help", () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] })
-    vi.setSystemTime(new Date("2026-12-10T00:00:00Z"))
+    vi.setSystemTime(new Date("2026-12-17T00:00:00Z"))
     localStorage.clear()
   })
   afterEach(() => {
@@ -43,7 +43,7 @@ describe("UX2 What's new in Help", () => {
     expect(helpButton().textContent).toContain("new changes to read")
     act(() => helpButton().click())
     expect(document.body.textContent).toContain("What's new")
-    expect(document.body.textContent).toContain("Schedule ingest has moved")
+    expect(document.body.textContent).toContain("AV and Teams now work as one")
     expect(helpButton().textContent).not.toContain("new changes to read")
     unmount()
     host.remove()
