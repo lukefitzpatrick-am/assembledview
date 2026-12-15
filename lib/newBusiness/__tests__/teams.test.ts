@@ -40,6 +40,9 @@ function deps(channels: { id: string; displayName: string; webUrl: string | null
     unarchiveChannel: async () => {
       throw new Error("never archives")
     },
+    setChannelDescription: async () => {
+      throw new Error("never archives")
+    },
     rootId: async () => {
       throw new Error("never moves")
     },

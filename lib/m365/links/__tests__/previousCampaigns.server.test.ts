@@ -37,21 +37,36 @@ const graph = {
   fyChildren: [] as string[],
   rootChildren: [] as string[],
   archiveFails: false,
+  description: "BOSS FY27 Agriculture Annual Campaign  |  MBA BOSS009  |  status: cancelled",
+  /** Reads that still show the old archive state, as Teams does for a few seconds after an archive. */
+  lag: 0,
 }
 const writer = {
   siteId: async () => "site-1",
   rootId: async () => "root-id",
   createChannel: async (_t: string, name: string) => (graph.calls.push(`createChannel:${name}`), { id: "zz-ch", webUrl: null }),
   ensureFolder: async (_s: string, parent: string, name: string) => (graph.calls.push(`ensure:${parent}/${name}`), { id: name === "FY27" ? "fy27" : "zz-id", name, webUrl: "", driveId: "d", made: false }),
-  getChannel: async () => ({ displayName: "x", membershipType: graph.membership, isArchived: graph.archived }),
+  getChannel: async () => {
+    const stale = graph.lag > 0
+    if (stale) graph.lag--
+    return { displayName: "x", membershipType: graph.membership, isArchived: stale ? !graph.archived : graph.archived, description: graph.description }
+  },
+  setChannelDescription: async (_t: string, c: string, d: string) => {
+    graph.calls.push(`describe:${c}:${d}`)
+    graph.description = d
+  },
   getItemPlace: async (_s: string, id: string) => (id === "zz-id" ? { name: "zz", webUrl: "", parentId: "root-id", parentPath: "/drive/root:" } : graph.place),
   listChildFolderNames: async (_s: string, parent: string) => (parent === "root-id" ? graph.rootChildren : graph.fyChildren),
   moveItem: async (_s: string, id: string, to: string) => (graph.calls.push(`move:${id}->${to}`), { webUrl: `https://x/${to}/c` }),
   archiveChannel: async (_t: string, c: string) => {
     graph.calls.push(`archive:${c}`)
     if (graph.archiveFails) throw new Error("Channel has no owner.")
+    graph.archived = true
   },
-  unarchiveChannel: async (_t: string, c: string) => void graph.calls.push(`unarchive:${c}`),
+  unarchiveChannel: async (_t: string, c: string) => {
+    graph.calls.push(`unarchive:${c}`)
+    graph.archived = false
+  },
 }
 const reader = { listChannels: async () => graph.channels }
 vi.mock("@/lib/m365/links/create.server", () => ({ missingWriteEnv: () => [], provisioningClients: () => ({ reader, writer }) }))
@@ -98,6 +113,8 @@ beforeEach(() => {
     fyChildren: [],
     rootChildren: [],
     archiveFails: false,
+    description: "BOSS FY27 Agriculture Annual Campaign  |  MBA BOSS009  |  status: cancelled",
+    lag: 0,
     place: { name: "BOSS FY27 Agriculture Annual Campaign - BOSS009", webUrl: "https://x/root/c", parentId: "root-id", parentPath: "/drive/root:" },
   })
 })
@@ -109,7 +126,7 @@ describe("daily rule", () => {
     expect("ok" in out).toBe(false)
     if ("ok" in out) return
     expect(out.moved).toEqual([{ mba: "BOSS009", clientCode: "boss", to: "zz Previous Campaigns/FY27/BOSS FY27 Agriculture Annual Campaign - BOSS009", archived: true, error: undefined }])
-    expect(graph.calls).toEqual(["ensure:root/zz Previous Campaigns", "ensure:zz-id/FY27", "move:item-9->fy27", "archive:ch-9"])
+    expect(graph.calls).toEqual(["ensure:root/zz Previous Campaigns", "ensure:zz-id/FY27", "move:item-9->fy27", "describe:ch-9:Archived to zz Previous Campaigns / FY27  |  BOSS FY27 Agriculture Annual Campaign  |  MBA BOSS009  |  status: cancelled", "archive:ch-9"])
     expect(db.inserts[0]).toMatchObject({ mbaNumber: "BOSS009", reason: "cancelled", fy: "FY27", fromParentId: "root-id", toParentId: "fy27", movedBy: "daily rule" })
     expect(db.updates).toContainEqual(expect.objectContaining({ webUrl: "https://x/fy27/c" }))
     expect(db.updates).toContainEqual({ channelArchived: true, lastError: null })
@@ -172,10 +189,11 @@ describe("daily rule", () => {
 
     graph.calls = []
     graph.archiveFails = false
-    const failed = { id: 5, mbaNumber: "BOSS009", undoneAt: null, channelArchived: false, teamId: "team-boss", channelId: "ch-9" }
+    const failed = { id: 5, mbaNumber: "BOSS009", undoneAt: null, channelArchived: false, teamId: "team-boss", channelId: "ch-9", fy: "FY27" }
     queue([campaign()], [failed], [failed])
     await runPreviousCampaigns()
-    expect(graph.calls).toEqual(["archive:ch-9"])
+    expect(graph.calls.filter((c) => !c.startsWith("describe"))).toEqual(["archive:ch-9"])
+    expect(graph.description).toMatch(/^Archived to zz Previous Campaigns \/ FY27  \|  BOSS FY27/)
   })
 
   it("leaves alone a campaign a person moved back (Q496)", async () => {
@@ -225,10 +243,11 @@ describe("Move back", () => {
   it("puts the folder back at the top and unarchives the channel", async () => {
     graph.place = { ...graph.place, parentId: "fy27", parentPath: "/drive/root:/zz Previous Campaigns/FY27" }
     graph.archived = true
+    graph.description = "Archived to zz Previous Campaigns / FY27  |  BOSS FY27 Agriculture Annual Campaign  |  MBA BOSS009"
     db.selects.push([moved])
     const out = await moveBack("boss009", "luke@x")
     expect(out).toEqual({ ok: true, unarchived: true })
-    expect(graph.calls).toEqual(["move:item-9->root-id", "unarchive:ch-9"])
+    expect(graph.calls).toEqual(["move:item-9->root-id", "unarchive:ch-9", "describe:ch-9:BOSS FY27 Agriculture Annual Campaign  |  MBA BOSS009"])
     expect(db.updates).toContainEqual(expect.objectContaining({ undoneByEmail: "luke@x" }))
   })
 
@@ -247,6 +266,29 @@ describe("Move back", () => {
     expect(await moveBack("boss009", "luke@x")).toEqual({ ok: true, unarchived: true })
     expect(graph.calls.filter((c) => c.startsWith("move"))).toEqual([])
     expect(db.updates).toContainEqual(expect.objectContaining({ undoneByEmail: "luke@x" }))
+  })
+
+  it("waits for an archive Teams has not finished yet, then unarchives (Move back pressed straight after Move now)", async () => {
+    graph.place = { ...graph.place, parentId: "fy27" }
+    graph.archived = true
+    graph.lag = 2
+    db.selects.push([moved])
+    expect(await moveBack("boss009", "luke@x")).toEqual({ ok: true, unarchived: true })
+    expect(graph.calls).toContain("unarchive:ch-9")
+    expect(graph.archived).toBe(false)
+  })
+
+  it("says so when Teams still shows the channel archived", async () => {
+    graph.place = { ...graph.place, parentId: "fy27" }
+    graph.archived = true
+    db.selects.push([moved])
+    writer.unarchiveChannel = async () => void graph.calls.push("unarchive:stuck")
+    const out = await moveBack("boss009", "luke@x")
+    writer.unarchiveChannel = async (_t: string, c: string) => {
+      graph.calls.push(`unarchive:${c}`)
+      graph.archived = false
+    }
+    expect(out).toMatchObject({ ok: true, unarchived: false, error: expect.stringMatching(/still archived/) })
   })
 
   it("refuses when the folder was moved again by hand", async () => {

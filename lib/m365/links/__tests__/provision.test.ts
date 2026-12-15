@@ -41,6 +41,9 @@ function deps(over: Partial<GraphWriter> = {}, channels: { id: string; displayNa
     unarchiveChannel: async () => {
       throw new Error("never archives")
     },
+    setChannelDescription: async () => {
+      throw new Error("never archives")
+    },
     rootId: async () => {
       throw new Error("never moves")
     },

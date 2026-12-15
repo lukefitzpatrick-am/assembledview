@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { australianFy, channelsForMba, moveReason, sameName, sixMonthsBefore } from "../previousCampaigns"
+import { archivedDescription, australianFy, channelsForMba, moveReason, restoredDescription, sameName, sixMonthsBefore } from "../previousCampaigns"
 
 test("the financial year of a start date runs 1 July to 30 June (Q493)", () => {
   assert.equal(australianFy("2025-08-14"), "FY26")
@@ -46,4 +46,15 @@ test("channels for an MBA ignore case, tabs and extra spaces", () => {
   assert.equal(channelsForMba(channels, "general").length, 1)
   assert.equal(sameName("zz  Previous\tCampaigns", "ZZ Previous Campaigns"), true)
   assert.equal(sameName("zz Previous Campaign", "zz Previous Campaigns"), false)
+})
+
+test("an archived channel's description says where it went, and Move back takes that off again (Q511)", () => {
+  const was = "BOSS FY27 Agriculture Annual Campaign  |  MBA BOSS009  |  status: cancelled"
+  const now = archivedDescription(was, "FY27")
+  assert.equal(now, `Archived to zz Previous Campaigns / FY27  |  ${was}`)
+  assert.equal(archivedDescription(now, "FY27"), now)
+  assert.equal(restoredDescription(now), was)
+  assert.equal(archivedDescription("", "FY26"), "Archived to zz Previous Campaigns / FY26")
+  assert.equal(restoredDescription("Archived to zz Previous Campaigns / FY26"), "")
+  assert.equal(restoredDescription(was), was)
 })

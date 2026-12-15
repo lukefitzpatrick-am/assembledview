@@ -71,3 +71,16 @@ export const REASON_TEXT: Record<MoveReason, string> = {
   cancelled: "Cancelled",
   ended: "Ended more than 6 months ago",
 }
+
+/** The note put in front of an archived campaign channel's description, so it reads as archived in Teams' channel list (Q511). */
+const ARCHIVED_NOTE = /^Archived to zz Previous Campaigns[^|]*\|\s*/
+
+export function archivedDescription(current: string | null | undefined, fy: string): string {
+  const rest = restoredDescription(current)
+  return `Archived to ${PREVIOUS_CAMPAIGNS_NAME} / ${fy}${rest ? `  |  ${rest}` : ""}`.slice(0, 1024)
+}
+
+/** The description with the archived note taken off again (Move back). */
+export function restoredDescription(current: string | null | undefined): string {
+  return (current ?? "").replace(ARCHIVED_NOTE, "").replace(/^Archived to zz Previous Campaigns.*$/, "").trim()
+}

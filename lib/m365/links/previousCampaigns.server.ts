@@ -27,11 +27,13 @@ import { log } from "@/lib/m365/links/campaignFolders.server"
 import { missingWriteEnv, provisioningClients } from "@/lib/m365/links/create.server"
 import { GraphReadError } from "@/lib/m365/links/graph"
 import {
+  archivedDescription,
   australianFy,
   channelsForMba,
   moveReason,
   PREVIOUS_CAMPAIGNS_DESCRIPTION,
   PREVIOUS_CAMPAIGNS_NAME,
+  restoredDescription,
   sameName,
   type MoveReason,
 } from "@/lib/m365/links/previousCampaigns"
@@ -331,7 +333,7 @@ async function moveOne(
       return made
     })
     await log(c.mba, actor, "moved_to_previous_campaigns", "success", `${reason}: ${to}`)
-    const archived = channel.isArchived ? { ok: true as const } : await archive(writer, c.teamId, c.channelId, c.mba, actor)
+    const archived = channel.isArchived ? { ok: true as const } : await archive(writer, c.teamId, c.channelId, c.fy, c.mba, actor)
     await db
       .update(m365CampaignMoves)
       .set(archived.ok ? { channelArchived: true, lastError: null } : { lastError: archived.error })
@@ -344,9 +346,31 @@ async function moveOne(
   }
 }
 
-async function archive(writer: GraphWriter, teamId: string, channelId: string, mba: string, actor: string): Promise<{ ok: true } | { ok: false; error: string }> {
+/** Teams archives and unarchives in the background: wait (about 10 seconds at most) until the channel shows the wanted state. */
+const WAIT_MS = process.env.NODE_ENV === "test" ? 0 : 2000
+async function waitArchived(writer: GraphWriter, teamId: string, channelId: string, want: boolean): Promise<{ isArchived: boolean; description: string }> {
+  let ch = await writer.getChannel(teamId, channelId)
+  for (let i = 0; i < 5 && ch.isArchived !== want; i++) {
+    await new Promise((r) => setTimeout(r, WAIT_MS))
+    ch = await writer.getChannel(teamId, channelId)
+  }
+  return ch
+}
+
+/**
+ * Notes "Archived to zz Previous Campaigns / FY" in the channel description
+ * (an archived channel is read only, so this goes first), then archives it.
+ * The name is left alone: Teams renames a channel's folder when the channel
+ * is renamed (C-669), which would break the moved folder (Q511).
+ */
+async function archive(writer: GraphWriter, teamId: string, channelId: string, fy: string, mba: string, actor: string): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    await writer.archiveChannel(teamId, channelId)
+    const ch = await writer.getChannel(teamId, channelId)
+    if (!ch.isArchived) {
+      await writer.setChannelDescription(teamId, channelId, archivedDescription(ch.description, fy)).catch(() => undefined)
+      await writer.archiveChannel(teamId, channelId)
+      await waitArchived(writer, teamId, channelId, true)
+    }
     await log(mba, actor, "channel_archived", "success")
     return { ok: true }
   } catch (err) {
@@ -375,7 +399,7 @@ export async function runPreviousCampaigns(actor = DAILY_RULE, limit = DAILY_LIM
   const clients = provisioningClients()
   const db = getDb()
   for (const mv of archiveRetry) {
-    const done = await archive(clients.writer, mv.teamId, mv.channelId, mv.mbaNumber, actor)
+    const done = await archive(clients.writer, mv.teamId, mv.channelId, mv.fy, mv.mbaNumber, actor)
     await db.update(m365CampaignMoves).set(done.ok ? { channelArchived: true, lastError: null } : { lastError: done.error }).where(eq(m365CampaignMoves.id, mv.id))
   }
   const contexts = new Map<string, TeamContext | Fail>()
@@ -462,7 +486,13 @@ export async function moveBack(mbaInput: string, actor: string): Promise<{ ok: t
     })
     await log(mv.mbaNumber, actor, "moved_back_from_previous_campaigns", "success")
     try {
-      if ((await writer.getChannel(mv.teamId, mv.channelId)).isArchived) await writer.unarchiveChannel(mv.teamId, mv.channelId)
+      // A Move back pressed straight after the move can land before Teams has finished archiving: wait for it first.
+      const before = await waitArchived(writer, mv.teamId, mv.channelId, true)
+      if (before.isArchived) await writer.unarchiveChannel(mv.teamId, mv.channelId)
+      const after = await waitArchived(writer, mv.teamId, mv.channelId, false)
+      if (after.isArchived) throw new Error("Teams still shows it archived.")
+      const description = restoredDescription(after.description)
+      if (description !== after.description.trim()) await writer.setChannelDescription(mv.teamId, mv.channelId, description).catch(() => undefined)
       await log(mv.mbaNumber, actor, "channel_unarchived", "success")
       return { ok: true, unarchived: true }
     } catch (err) {

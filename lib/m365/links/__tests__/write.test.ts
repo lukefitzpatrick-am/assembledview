@@ -218,7 +218,11 @@ test("a move is a PATCH of the parent only, never a rename or replace; archive k
   assert.deepEqual(JSON.parse(calls[1].body ?? "{}"), { shouldSetSpoSiteReadOnlyForMembers: false })
   await writer.unarchiveChannel("t1", "c1")
   assert.match(calls[2].url, /\/channels\/c1\/unarchive$/)
-  assert.deepEqual(await writer.getChannel("t1", "c1"), { displayName: "C - boss009", membershipType: "standard", isArchived: false })
+  assert.deepEqual(await writer.getChannel("t1", "c1"), { displayName: "C - boss009", membershipType: "standard", isArchived: false, description: "" })
+  await writer.setChannelDescription("t1", "c1", "Archived to zz Previous Campaigns / FY27")
+  assert.equal(calls.at(-1)?.method, "PATCH")
+  assert.match(calls.at(-1)?.url ?? "", /\/teams\/t1\/channels\/c1$/)
+  assert.deepEqual(JSON.parse(calls.at(-1)?.body ?? "{}"), { description: "Archived to zz Previous Campaigns / FY27" })
   assert.deepEqual(await writer.getItemPlace("site-1", "i1"), { name: "C - boss009", webUrl: "https://x/c", parentId: "root-id", parentPath: "/drive/root:" })
   assert.ok(calls.every((c) => c.method !== "DELETE"))
 

@@ -35,7 +35,9 @@ export type GraphWriter = {
   /** One item's current name and address, read by id. */
   getItem(siteId: string, itemId: string): Promise<{ name: string; webUrl: string }>
   /** One channel's type and whether it is archived. */
-  getChannel(teamId: string, channelId: string): Promise<{ displayName: string; membershipType: string; isArchived: boolean }>
+  getChannel(teamId: string, channelId: string): Promise<{ displayName: string; membershipType: string; isArchived: boolean; description: string }>
+  /** Sets a channel's description (not its name, so Teams leaves its folder alone). Fails on an archived channel. */
+  setChannelDescription(teamId: string, channelId: string, description: string): Promise<void>
   /** Archives a channel: read only, posts kept, can be unarchived. The library's permissions are left alone. */
   archiveChannel(teamId: string, channelId: string): Promise<void>
   unarchiveChannel(teamId: string, channelId: string): Promise<void>
@@ -221,11 +223,14 @@ export function createGraphWriter(input: {
     async getChannel(teamId, channelId) {
       const { json } = await call(
         "GET",
-        `/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}?$select=id,displayName,membershipType,isArchived`,
+        `/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}?$select=id,displayName,description,membershipType,isArchived`,
         "the channel",
       )
-      const c = json as { displayName?: string; membershipType?: string; isArchived?: boolean } | null
-      return { displayName: c?.displayName ?? "", membershipType: c?.membershipType ?? "", isArchived: c?.isArchived === true }
+      const c = json as { displayName?: string; description?: string | null; membershipType?: string; isArchived?: boolean } | null
+      return { displayName: c?.displayName ?? "", membershipType: c?.membershipType ?? "", isArchived: c?.isArchived === true, description: c?.description ?? "" }
+    },
+    async setChannelDescription(teamId, channelId, description) {
+      await call("PATCH", `/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}`, "the channel description", { description })
     },
     async archiveChannel(teamId, channelId) {
       await call("POST", `/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}/archive`, "archiving the channel", {
