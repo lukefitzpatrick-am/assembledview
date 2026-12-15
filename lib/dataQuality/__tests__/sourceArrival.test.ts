@@ -34,9 +34,10 @@ test("synced today: on time, late, partial, no delivery", () => {
   assert.equal(arrivalState(fivetran, { syncedAt: "2026-12-15 06:40", liveLines: 3 }, 0, 12, at(9)), "no_rows")
 })
 
-test("email files are not expected at the weekend and are due at 10am", () => {
+test("Vistar files are not expected at the weekend; Channel Factory's are (they land daily); both due at 10am", () => {
   const read = { syncedAt: null, liveLines: 2 }
-  assert.equal(arrivalState(file, read, 0, 3, at(12, 0, 6)), "not_expected")
+  assert.equal(arrivalState(SOURCES.find((s) => s.key === "vistar")!, read, 0, 3, at(12, 0, 6)), "not_expected")
+  assert.equal(arrivalState(file, read, 0, 3, at(12, 0, 6)), "missing")
   assert.equal(arrivalState(file, read, 0, 3, at(10, 59)), "waiting")
   assert.equal(arrivalState(file, read, 0, 3, at(11, 1)), "missing")
 })

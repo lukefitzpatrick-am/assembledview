@@ -14,11 +14,14 @@ export const MELBOURNE_CRONS = [
   // The 08:30 task digest (Codex reminders and email digest, B41).
   { path: "/api/cron/codex-notifications", melbourneTime: "08:30" },
   // The morning pacing refresh, at the time it ran in AEDT (21:00 UTC), after
-  // the 06:30 warehouse refresh; the retry stays half an hour behind it.
+  // the 07:25 warehouse refresh (TSK_ROOT_DAILY_REFRESH, Q460); the retry stays half an hour behind it.
   { path: "/api/cron/pacing-portfolio", melbourneTime: "08:00" },
   { path: "/api/cron/pacing-portfolio?retry=1", melbourneTime: "08:30" },
   // Roz (Site Watch) queues the daily scan of client websites.
   { path: "/api/cron/site-watch-enqueue", melbourneTime: "06:00" },
+  // Partner files (Q460): the Channel Factory email lands about 10:05; the
+  // Snowflake graph re-runs at 10:25 to carry it into pacing the same day.
+  { path: "/api/cron/partner-ingest", melbourneTime: "10:15" },
 ] as const
 
 export type MelbourneCronPath = (typeof MELBOURNE_CRONS)[number]["path"]

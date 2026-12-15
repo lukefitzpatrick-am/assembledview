@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { isMelbourneCronHour } from "@/lib/cron/melbourneCrons"
 import { assertCronSecret } from "@/lib/auth/assertCronSecret"
 import { runPartnerIngestJob } from "@/lib/partner-ingest/runPartnerIngestJob"
 import { logJob } from "@/lib/log"
@@ -14,7 +15,10 @@ export const preferredRegion = ["syd1"]
  * ASSEMBLEDVIEW.RAW.PARTNER_*, one parser per PARTNER_SOURCE_MAP.SOURCE_SLUG.
  * Auth: CRON_SECRET. Never deletes mailbox messages. Never UPDATE on RAW.
  * The response is the run summary, including staleSources[].
- * Cron: 30 22 * * * (08:30 AEST, after the Datorama send).
+ * Cron: 10:15 Melbourne (Q460; both UTC slots, MELBOURNE_CRONS). The Channel
+ * Factory email lands at about 10:05 every day, weekends too (checked 15 Dec).
+ * The 10:25 Snowflake run then carries it into pacing the same day.
+ * POST (by hand) runs at any time.
  * Files are cumulative, so only the newest pending message per source is
  * parsed and loaded; older pending ones are logged `superseded` and moved to
  * the Superseded folder unparsed. No new load starts after
@@ -36,11 +40,19 @@ function partnerIngestConfigured(
 }
 
 export async function GET(request: Request) {
+  return run(request, true)
+}
+
+async function run(request: Request, scheduled: boolean) {
   if (!assertCronSecret(request)) {
     return NextResponse.json(
       { error: "unauthorised", hint: "cron_secret_required" },
       { status: 401 }
     )
+  }
+
+  if (scheduled && !isMelbourneCronHour("/api/cron/partner-ingest", new Date())) {
+    return NextResponse.json({ skipped: "not_melbourne_1015_hour" })
   }
 
   if (!partnerIngestConfigured()) {
@@ -84,5 +96,5 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  return GET(request)
+  return run(request, false)
 }

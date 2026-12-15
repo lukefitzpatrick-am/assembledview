@@ -9,12 +9,16 @@ import { mockModuleSkip } from "@/lib/test/mockModuleHarness"
 
 const skip = mockModuleSkip()
 
+let inHour = true
 const jobMock = mock.fn(async (): Promise<Record<string, unknown>> => ({ failed: 0 }))
 const logMock = mock.fn((_line: string) => {})
 
 if (typeof mock.module === "function") {
   await mock.module("@/lib/partner-ingest/runPartnerIngestJob", {
     namedExports: { runPartnerIngestJob: jobMock },
+  })
+  await mock.module("@/lib/cron/melbourneCrons", {
+    namedExports: { isMelbourneCronHour: () => inHour },
   })
   await mock.module("@/lib/log", {
     namedExports: { logJob: logMock },
@@ -73,4 +77,19 @@ test("route: a lock error (database down) is a 500 and nothing else runs", { ski
   const body = (await res.json()) as { status: string; message: string }
   assert.equal(body.status, "error")
   assert.match(body.message, /ECONNREFUSED/)
+})
+
+test("route: the scheduled GET outside 10:15 Melbourne skips; a POST by hand still runs", { skip }, async () => {
+  configure()
+  jobMock.mock.mockImplementation(async () => ({ filesSeen: 0, loaded: 0, failed: 0 }))
+  const { GET, POST } = await import("../route")
+  inHour = false
+  try {
+    assert.deepEqual(await (await GET(request())).json(), { skipped: "not_melbourne_1015_hour" })
+    assert.equal(jobMock.mock.callCount(), 0)
+    assert.equal((await POST(request())).status, 200)
+    assert.equal(jobMock.mock.callCount(), 1)
+  } finally {
+    inHour = true
+  }
 })

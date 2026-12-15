@@ -61,7 +61,8 @@ export const SOURCES: readonly SourceDef[] = [
   FIVETRAN("dv360", "DV360", "DV", "GOOGLE_DISPLAY_AND_VIDEO_360", 6 * 60 + 30),
   FIVETRAN("taboola", "Taboola", "TB", "TABOOLA", 6 * 60 + 30),
   FIVETRAN("cm360", "CM360 ad serving", "CM", "DOUBLE_CLICK_CAMPAIGN_MANAGER", 6 * 60 + 30),
-  FILE("channel_factory", "Channel Factory", "CF", "channel-factory"),
+  // Channel Factory's email lands about 10:05 every day, weekends too (ingest log, 15 Dec).
+  { ...FILE("channel_factory", "Channel Factory", "CF", "channel-factory"), weekdaysOnly: false },
   FILE("vistar", "Vistar", "VI", "vistar"),
 ]
 
@@ -188,7 +189,7 @@ function minutesOf(stamp: string): number {
  * a quiet source never raises the home notice or the late email.
  */
 export function arrivalState(
-  def: Pick<SourceDef, "expectedMinutes" | "weekdaysOnly">,
+  def: Pick<SourceDef, "expectedMinutes" | "weekdaysOnly" | "ingestSlug">,
   read: Pick<SourceArrivalRead, "syncedAt" | "liveLines" | "firstSyncedAt">,
   rowsYesterday: number,
   avg7: number,
@@ -205,7 +206,7 @@ export function arrivalState(
   if (avg7 > 0 && rowsYesterday < avg7 * PARTIAL_SHARE) return "partial"
   // A Fivetran schema stamp is its newest change, so a second sync later in the day would
   // read late: judge the first sync the daily record saw. Email files carry their first file.
-  const first = read.firstSyncedAt ?? (def.weekdaysOnly ? read.syncedAt : null)
+  const first = read.firstSyncedAt ?? (def.ingestSlug ? read.syncedAt : null)
   return first && first.slice(0, 10) === now.ymd && minutesOf(first) > deadline ? "late" : "on_time"
 }
 

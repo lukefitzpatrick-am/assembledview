@@ -87,7 +87,7 @@
     },
     {
       "path": "/api/cron/partner-ingest",
-      "schedule": "30 22 * * *"
+      "schedule": "15 23,0 * * *"
     },
     {
       "path": "/api/cron/pacing-portfolio",

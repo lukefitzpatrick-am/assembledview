@@ -35,6 +35,9 @@ test("only the run in the declared Melbourne hour acts, in AEDT and AEST", () =>
     ["/api/cron/pacing-portfolio", "2026-11-30T22:00:00Z", false], // AEDT 09:00
     ["/api/cron/pacing-portfolio", "2026-06-15T22:00:00Z", true], // AEST 08:00
     ["/api/cron/pacing-portfolio", "2026-06-15T21:00:00Z", false], // AEST 07:00, today's winter slot
+    ["/api/cron/partner-ingest", "2026-12-14T23:15:00Z", true], // AEDT 10:15
+    ["/api/cron/partner-ingest", "2026-06-15T00:15:00Z", true], // AEST 10:15
+    ["/api/cron/partner-ingest", "2026-06-14T23:15:00Z", false], // AEST 09:15
     ["/api/cron/pacing-portfolio?retry=1", "2026-11-30T21:30:00Z", true], // AEDT 08:30
     ["/api/cron/pacing-portfolio?retry=1", "2026-06-15T22:30:00Z", true], // AEST 08:30
     ["/api/cron/pacing-portfolio?retry=1", "2026-06-15T21:30:00Z", false], // AEST 07:30
@@ -52,8 +55,9 @@ test("the daylight saving change days: exactly one of the two slots acts", () =>
     for (const { path: cronPath, melbourneTime } of MELBOURNE_CRONS) {
       const hh = Number(melbourneTime.slice(0, 2))
       const mm = melbourneTime.slice(3)
-      const slots = [(hh - 11 + 24) % 24, (hh - 10 + 24) % 24]
-      const hits = slots.filter((h) => isMelbourneCronHour(cronPath, new Date(`${day}T${String(h).padStart(2, "0")}:${mm}:00Z`)))
+      // The two UTC slots for that Melbourne day; a slot before 00:00 UTC falls on the UTC day before (10:15 AEDT = 23:15Z).
+      const slots = [11, 10].map((offset) => new Date(Date.parse(`${day}T00:${mm}:00Z`) + (hh - offset) * 3_600_000))
+      const hits = slots.filter((at) => isMelbourneCronHour(cronPath, at))
       assert.equal(hits.length, 1, `${cronPath} on ${day}`)
     }
   }

@@ -166,7 +166,7 @@ export async function recordArrivals(nowDate: Date = new Date(), io: RecordIo = 
   await upsertRows(now.ymd, rows, db)
 
   const to = (io.recipients ?? getOpsEmailRecipients()).map((e) => e.trim()).filter(Boolean)
-  const isFile = (r: ArrivalRow) => SOURCES.find((s) => s.key === r.sourceKey)?.weekdaysOnly ?? false
+  const isFile = (r: ArrivalRow) => Boolean(SOURCES.find((s) => s.key === r.sourceKey)?.ingestSlug)
   const emailed = { fivetran: "not yet", files: "not yet" } as Record<"fivetran" | "files", EmailStatus>
   for (const pass of EMAIL_PASSES) {
     if (now.hour < pass.hour) continue
