@@ -327,8 +327,6 @@ export type RozChangeRow = {
 export const ROZ_PERIODS = [14, 30, 90, null] as const
 export type RozPeriod = (typeof ROZ_PERIODS)[number]
 const ROZ_CHANGE_LIMIT = 500
-/** The heat map never shows more days than this. */
-export const ROZ_HEAT_DAYS_MAX = 31
 
 /**
  * One group per site, category, field and severity, plus for a technical or
@@ -441,13 +439,14 @@ export async function readRozHeat(db: Db, fromISO: string): Promise<RozHeatCell[
 /**
  * Mark seen (Q416): every change in the group up to `upTo` (its last seen
  * when the page showed it) is stamped with who and when. A change detected
- * later joins the group unseen, so the group shows again. Returns how many.
+ * later joins the group unseen, so the group shows again. Returns the ids
+ * stamped, for Undo.
  */
 export async function markGroupSeen(
   db: Db,
   g: { siteId: number; category: string; field: string; severity: string; key: string; upTo: string },
   who: { email: string; name: string },
-): Promise<number> {
+): Promise<number[]> {
   const result = await db.execute(sql`
     UPDATE site_watch_changes ch
     SET acknowledged_by = ${who.email}, acknowledged_by_name = ${who.name}, acknowledged_at = now()
@@ -455,6 +454,18 @@ export async function markGroupSeen(
       AND ch.severity = ${g.severity} AND md5(${VALUE_KEY}) = ${g.key}
       AND ch.detected_at <= ${g.upTo}::timestamptz AND ch.acknowledged_at IS NULL
     RETURNING ch.id
+  `)
+  return rowsOf<{ id: number | string }>(result).map((r) => Number(r.id))
+}
+
+/** Undo of Mark seen: clears the stamp on these ids, only where this person stamped them. Returns how many. */
+export async function undoSeen(db: Db, ids: readonly number[], email: string): Promise<number> {
+  if (!ids.length) return 0
+  const result = await db.execute(sql`
+    UPDATE site_watch_changes
+    SET acknowledged_by = NULL, acknowledged_by_name = NULL, acknowledged_at = NULL
+    WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)}) AND acknowledged_by = ${email}
+    RETURNING id
   `)
   return rowsOf(result).length
 }

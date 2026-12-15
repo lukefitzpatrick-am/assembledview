@@ -33,15 +33,15 @@ One email per run with Critical changes, to `getOpsEmailRecipients()` (`OPS_EMAI
 
 ## The Roz page (`/site-watch`)
 
-Admin only. Q412 (Luke 14 Dec): summary tiles, a heat map, site cards, then the Sites section.
+Admin only. Q417 option 1 (Luke 15 Dec): tabs To review, Seen and Sites (`?tab=seen|sites`). The review tabs are one table in a panel (`components/siteWatch/RozReviewTable.tsx`): chevron, severity, site with its 14-day strip, plain words, where, last seen, and Mark seen in a fixed last column. A row (click, Enter or Space) opens its detail: before and after, line diff, pages, Open the page (http(s) only, new tab, `noopener noreferrer`) and Copy for the client (plain text to the clipboard, Q419). Keyboard (Q418): up and down move between rows, S marks seen and moves on (not with Ctrl, Cmd or Alt). Search sites filters the table in the browser.
 
 - **Grouping** (`readRozOverview(db, { includeLow, includeSeen, days, siteId?, day? })`): one group per site, category, field and severity, plus for technical and tracking fields the before/after pair taken either way round (`VALUE_KEY`, `least`/`greatest`), so a value flipping back and forth is one group; copy (`page_text`) and visual fields group per site and field whatever the value. Each group has `key` (md5 of the value key), page count, up to 20 pages, scan count, first and last seen, the newest before, after and diff (cut), and seen state. Period 14, 30 or 90 days or all (`?days=`); low hidden unless `?low=1`; seen hidden unless `?seen=1`. Counts are unseen groups. At most 500 groups.
-- **Heat map** (`readRozHeat`, `components/siteWatch/RozHeatMap.tsx`): site by Melbourne scan date, worst severity per square (colour plus a mark), at most 31 days. A square links to `?site=&day=`, which shows that site's changes from that day's run, low and seen included.
+- **Strip** (`readRozHeat`): each site's last 14 Melbourne scan dates, worst severity per square, with a tooltip. A square with changes links to `?site=&day=`, which shows that site's changes from that day's run, low included, with a Back to every site button.
 - **Plain words** (`lib/siteWatch/describe.ts`, `describeChange`): one sentence per group for non-technical readers (Luke 14 Dec); field, before, after and line diff sit behind "Technical detail". Pure; a new field falls back to "<field> changed."
-- **Mark seen** (Q416, `POST /api/site-watch/changes/seen`, `markGroupSeen`): stamps `acknowledged_by`, `acknowledged_by_name`, `acknowledged_at` on every unseen change in the group up to the last seen time the page showed. A later change joins the group unseen, so it shows again.
-- **Sites** (`components/siteWatch/RozSites.tsx`): a Tracked switch per site (`PATCH /api/site-watch/sites/[id]` `{ enabled }`, `setSiteEnabled`) and Add a site (`POST /api/site-watch/sites` `{ clientId, url }`, `addSite`: non-test client, http(s), cut like a client website, 409 if the address is tracked). New client websites are still added by the daily sync (Q415).
+- **Mark seen** (Q416, `POST /api/site-watch/changes/seen`, `markGroupSeen`): stamps `acknowledged_by`, `acknowledged_by_name`, `acknowledged_at` on every unseen change in the group up to the last seen time the page showed, and returns the ids. A later change joins the group unseen, so it shows again. The toast's Undo posts the ids to `POST /api/site-watch/changes/unseen` (`undoSeen`), which clears only stamps the same person made.
+- **Sites tab** (`components/siteWatch/RozSites.tsx`, a panel with Open changes per site): a Tracked switch per site (`PATCH /api/site-watch/sites/[id]` `{ enabled }`, `setSiteEnabled`) and Add a site in a dialog (`POST /api/site-watch/sites` `{ clientId, url }`, `addSite`: non-test client, http(s), cut like a client website, 409 if the address is tracked). New client websites are still added by the daily sync (Q415).
 
-All three routes need admin and the switch, and are audited.
+All four routes need admin and the switch, and are audited.
 
 ## Not built yet
 

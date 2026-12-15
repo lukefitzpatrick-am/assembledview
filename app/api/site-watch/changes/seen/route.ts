@@ -36,8 +36,8 @@ async function handlePOST(request: NextRequest) {
   const user = gate.session?.user
   const email = String(user?.email ?? "").trim().toLowerCase() || String(user?.sub ?? "admin")
   const name = String(user?.name ?? "").trim() || email
-  const marked = await markGroupSeen(getDb(), { siteId, category, field, severity, key, upTo }, { email, name })
-  return NextResponse.json({ marked })
+  const ids = await markGroupSeen(getDb(), { siteId, category, field, severity, key, upTo }, { email, name })
+  return NextResponse.json({ marked: ids.length, ids })
 }
 
 export const POST = withAdminAudit(handlePOST)

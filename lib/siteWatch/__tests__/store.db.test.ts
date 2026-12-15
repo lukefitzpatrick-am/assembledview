@@ -33,6 +33,7 @@ import {
   requeueRun,
   scanStore,
   setSiteEnabled,
+  undoSeen,
   syncSitesFromClients,
 } from "../store"
 
@@ -181,7 +182,12 @@ describe("site watch store (0122)", { skip }, () => {
 
     const c0 = canon[0]!
     const g = { siteId: c0.siteId, category: c0.category, field: c0.field, severity: c0.severity, key: c0.key, upTo: c0.lastSeen }
-    assert.equal(await markGroupSeen(db, g, { email: "a@x", name: "Sandy C" }), 3)
+    const ids = await markGroupSeen(db, g, { email: "a@x", name: "Sandy C" })
+    assert.equal(ids.length, 3)
+    assert.equal(await undoSeen(db, ids, "someone@else"), 0, "only the person who marked it can undo")
+    assert.equal(await undoSeen(db, ids, "a@x"), 3)
+    assert.equal((await readRozOverview(db, { includeLow: false, includeSeen: false, days: 30 })).changes.filter((c) => c.field === "canonical").length, 1, "undo brings it back")
+    assert.equal((await markGroupSeen(db, g, { email: "a@x", name: "Sandy C" })).length, 3)
     const after1 = await readRozOverview(db, { includeLow: false, includeSeen: false, days: 30 })
     assert.equal(after1.changes.filter((c) => c.field === "canonical").length, 0, "seen groups hide")
     assert.equal(after1.counts.critical ?? 0, 0)
