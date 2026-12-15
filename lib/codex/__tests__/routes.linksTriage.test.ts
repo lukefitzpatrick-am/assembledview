@@ -55,6 +55,7 @@ class FakeBulkError extends Error {
 
 if (supportsMockModule()) {
   await mock.module!("server-only", { namedExports: {} })
+  await mock.module!("@/lib/codex/notify", { namedExports: { beforeTaskWrite: async () => new Map(), afterTaskWrite: async () => undefined } })
   await mock.module!("@/lib/auth0", { namedExports: { auth0: { getSession: async () => state.session } } })
   await mock.module!("@/lib/rbac", { namedExports: { getUserRoles: (u: { roles?: string[] }) => u.roles ?? [] } })
   await mock.module!("@/lib/features/server", {
@@ -128,14 +129,8 @@ async function gated() {
   ]
 }
 
-test("each route: 404 with Codex or its own switch off, 401 without a session, 403 for a client role", { skip }, async () => {
+test("each route: 401 without a session, 403 for a client role", { skip }, async () => {
   for (const r of await gated()) {
-    reset()
-    state.on.delete("codex_v2")
-    assert.equal((await r.run()).status, 404, `${r.label}: codex_v2 off`)
-    reset()
-    state.on.delete(r.sw)
-    assert.equal((await r.run()).status, 404, `${r.label}: ${r.sw} off`)
     reset()
     state.session = null
     assert.equal((await r.run()).status, 401, `${r.label}: no session`)
@@ -200,10 +195,6 @@ test("POST links maps the store's refusals: limit 409, missing target 404, self 
     assert.equal(res.status, status, JSON.stringify(result))
     if (error) assert.equal(((await res.json()) as { error: string }).error, error)
   }
-  reset()
-  const bad = await links.POST(post("http://x/api/codex/tasks/7/links", { kind: "m365_mail", ref: "x" }), ctx("7"))
-  assert.equal(bad.status, 400)
-  assert.equal(calls.addTaskLink, undefined)
 })
 
 test("triage reads as the session's email", { skip }, async () => {
@@ -213,15 +204,9 @@ test("triage reads as the session's email", { skip }, async () => {
   assert.equal(calls.readTriage[0][0], "staff@assembled.example")
 })
 
-test("bulk mba_number: refused with codex_triage off, 409 for another client, stored as the plan spells it", { skip }, async () => {
+test("bulk mba_number: 409 for another client, stored as the plan spells it", { skip }, async () => {
   const { bulk } = await routes()
   const send = () => bulk.POST(post("http://x/api/codex/tasks/bulk", { ids: [7, 8], patch: { mba_number: "golf025" } }))
-
-  reset()
-  state.on.delete("codex_triage")
-  assert.equal((await send()).status, 400)
-  assert.equal(calls.checkBulkMba, undefined)
-  assert.equal(calls.bulkUpdateTasks, undefined)
 
   reset()
   mbaCheck.value = { ok: false, id: 8, message: "Task 8 is for another client than GOLF025." }
@@ -273,12 +258,6 @@ test("open a Microsoft 365 link: 404 with either switch off, hidden task 404, so
   const open = await import("../../../app/api/codex/tasks/[id]/links/[linkId]/open/route.js")
   const run = () => open.GET(new Request("http://x/api/codex/tasks/7/links/2/open"), linkCtx("7", "2"))
   const mail = { id: 2, to_kind: "m365_mail", to_ref: "AAMk", owner_email: "luke@assembled.example" }
-  for (const off of ["codex_links", "codex_m365"]) {
-    reset()
-    state.on.add("codex_m365")
-    state.on.delete(off)
-    assert.equal((await run()).status, 404)
-  }
   reset()
   state.on.add("codex_m365")
   state.hidden.add(7)

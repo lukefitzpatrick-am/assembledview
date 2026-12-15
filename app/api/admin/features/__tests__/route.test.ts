@@ -49,7 +49,7 @@ test("finance switches go through the finance admin check; others the admin chec
   const adm = requireAdminMock.mock.callCount()
   assert.equal((await POST(post({ key: "finance_month_end", enabled: true }))).status, 200)
   assert.equal(requireFinanceAdminMock.mock.callCount(), fin + 1)
-  assert.equal((await POST(post({ key: "codex_v2", enabled: false }))).status, 200)
+  assert.equal((await POST(post({ key: "unmapped_delivery", enabled: false }))).status, 200)
   assert.equal(requireAdminMock.mock.callCount(), adm + 1)
   requireFinanceAdminMock.mock.mockImplementationOnce(async () => forbidden())
   assert.equal((await POST(post({ key: "finance_month_end", enabled: true }))).status, 403)

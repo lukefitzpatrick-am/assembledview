@@ -4,8 +4,6 @@
  * Off: the in-page dialog, exactly as before. On: a link that opens Tasks with
  * Ask for help filled in from the campaign; the page writes nothing.
  */
-import fs from "node:fs"
-import path from "node:path"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -70,23 +68,7 @@ describe("Campaign detail Ask for help (B44, C-200)", () => {
     act(() => notesTab!.click())
   }
 
-  it("switch off: the Ask for help button opens the in-page dialog, as before", async () => {
-    setClientFeatureSnapshot({ codex_contained_writes: false })
-    renderNotesTab()
-    const button = [...document.body.querySelectorAll("button")].find((el) => el.textContent === "Ask for help")
-    expect(button).toBeTruthy()
-    expect(document.body.textContent).not.toContain("Ask for help in Tasks")
-    act(() => button!.click())
-    await act(async () => {
-      await Promise.resolve()
-    })
-    const urls = fetchMock.mock.calls.map((c) => String(c[0]))
-    expect(urls).toContain("/api/codex/team")
-    expect(urls).toContain("/api/codex/tasks?mba_number=BICAU002&per_page=20")
-  })
-
-  it("switch on: a link opens Tasks with Ask for help filled in from the campaign; no dialog, no Codex call", () => {
-    setClientFeatureSnapshot({ codex_contained_writes: true })
+  it("a link opens Tasks with Ask for help filled in from the campaign; no dialog, no Codex call", () => {
     renderNotesTab()
     expect([...document.body.querySelectorAll("button")].some((el) => el.textContent === "Ask for help")).toBe(false)
     const link = [...document.body.querySelectorAll("a")].find((el) => el.textContent === "Ask for help in Tasks")
@@ -102,9 +84,4 @@ describe("Campaign detail Ask for help (B44, C-200)", () => {
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("/api/codex"))).toBe(false)
   })
 
-  it("source: the old dialog renders only with the switch off", () => {
-    const src = fs.readFileSync(path.join(process.cwd(), "components/pacing/detail/CampaignDetailModal.tsx"), "utf8")
-    expect(src).toContain('const containedWrites = clientFeatureOn("codex_contained_writes")')
-    expect(src).toContain("{containedWrites ? null : <CampaignAskHelpDialog")
-  })
 })

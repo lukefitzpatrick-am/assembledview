@@ -120,18 +120,13 @@ async function statuses(all: Call[]): Promise<number[]> {
   return out
 }
 
-test("every method: codex_v2 off 404, codex_projects off 404 (with or without a session), no session 401, client 403, no email 401", { skip }, async () => {
+test("every method: no session 401, client 403, no email 401", { skip }, async () => {
   const all = await routes()
   assert.equal(all.length, 8)
   calls.length = 0
-  session = STAFF
-  assert.deepEqual(await withSwitches(false, true, () => statuses(all)), all.map(() => 404), "codex_v2 off")
-  assert.deepEqual(await withSwitches(true, false, () => statuses(all)), all.map(() => 404), "codex_projects off")
   session = null
-  assert.deepEqual(await withSwitches(true, false, () => statuses(all)), all.map(() => 404), "codex_projects off before the session gate")
   assert.deepEqual(await withSwitches(true, true, () => statuses(all)), all.map(() => 401), "no session")
   session = { user: { email: "c@client.com", roles: ["client"] } }
-  assert.deepEqual(await withSwitches(true, false, () => statuses(all)), all.map(() => 404), "client, switch off")
   assert.deepEqual(await withSwitches(true, true, () => statuses(all)), all.map(() => 403), "client role")
   session = { user: { roles: ["admin"] } }
   assert.deepEqual(await withSwitches(true, true, () => statuses(all)), all.map(() => 401), "no email")

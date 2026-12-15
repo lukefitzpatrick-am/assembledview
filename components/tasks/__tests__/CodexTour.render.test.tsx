@@ -38,10 +38,6 @@ describe("CodexTour", () => {
     expect(last).toContain("Back")
   })
 
-  it("shows nothing with the switch off", async () => {
-    expect((await mount()).innerHTML).toBe("")
-  })
-
   it("shows once; Skip stores it and it stays away", async () => {
     features.on = { codex_onboarding: true }
     const el = await mount()

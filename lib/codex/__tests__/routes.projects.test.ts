@@ -131,22 +131,10 @@ async function statuses(all: Call[]): Promise<number[]> {
   return out
 }
 
-test("every method: codex_v2 off 404, codex_projects off 404, no session 401, client 403, no email 401; the store is never reached", { skip }, async () => {
+test("every method: no session 401, client 403, no email 401; the store is never reached", { skip }, async () => {
   const all = await routes()
   assert.equal(all.length, 17)
   calls.length = 0
-  session = STAFF
-  assert.deepEqual(await withSwitches(false, true, () => statuses(all)), all.map(() => 404), "codex_v2 off")
-  assert.deepEqual(await withSwitches(true, false, () => statuses(all)), all.map(() => 404), "codex_projects off")
-  assert.deepEqual(await withSwitches(false, false, () => statuses(all)), all.map(() => 404), "both off")
-  // STACKfix (stack review L2): the codex_projects 404 comes before the session
-  // and staff gates, so an anonymous or client caller learns nothing either.
-  session = null
-  assert.deepEqual(await withSwitches(true, false, () => statuses(all)), all.map(() => 404), "codex_projects off, no session")
-  session = { user: { email: "c@client.com", roles: ["client"] } }
-  assert.deepEqual(await withSwitches(true, false, () => statuses(all)), all.map(() => 404), "codex_projects off, client role")
-  session = { user: { roles: ["admin"] } }
-  assert.deepEqual(await withSwitches(true, false, () => statuses(all)), all.map(() => 404), "codex_projects off, no email")
   session = null
   assert.deepEqual(await withSwitches(true, true, () => statuses(all)), all.map(() => 401), "no session")
   session = { user: { email: "c@client.com", roles: ["client"] } }
@@ -154,13 +142,6 @@ test("every method: codex_v2 off 404, codex_projects off 404, no session 401, cl
   session = { user: { roles: ["admin"] } }
   assert.deepEqual(await withSwitches(true, true, () => statuses(all)), all.map(() => 401), "no email")
   assert.equal(calls.length, 0)
-})
-
-test("off: the 404 body is not_found and carries nothing else", { skip }, async () => {
-  const [first] = await routes()
-  session = STAFF
-  const res = await withSwitches(true, false, () => first.run())
-  assert.deepEqual(await res.json(), { error: "not_found" })
 })
 
 test("staff with both switches on: every method reaches its store with the lower-case email", { skip }, async () => {

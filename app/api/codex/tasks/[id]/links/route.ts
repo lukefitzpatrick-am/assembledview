@@ -2,7 +2,6 @@ import { NextResponse } from "next/server"
 import { isM365LinkKind, parseLinkInput, LINKS_PER_ITEM_MAX, type LinkInput } from "@/lib/codex/links"
 import { prepareM365Link } from "@/lib/codex/m365Links"
 import { addTaskLink, listTaskLinks } from "@/lib/codex/linksRepo"
-import { isFeatureOn } from "@/lib/features/server"
 import {
   codexFlagGuard,
   hiddenTaskGuard,
@@ -21,7 +20,6 @@ type RouteContext = { params: Promise<{ id: string }> }
 export async function GET(request: Request, context: RouteContext) {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_links"))) return jsonError(404, "not_found")
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return auth.error
   const hidden = await hiddenTaskGuard(context, auth.session)
@@ -31,7 +29,7 @@ export async function GET(request: Request, context: RouteContext) {
   const taskId = linkRouteId((await context.params).id)
   if (taskId == null) return jsonError(400, "bad_request", "Task id is required.")
   try {
-    const items = await listTaskLinks(taskId, email, undefined, { m365: await isFeatureOn("codex_m365") })
+    const items = await listTaskLinks(taskId, email, undefined, { m365: true })
     if (items == null) return jsonError(404, "not_found")
     return NextResponse.json({ items })
   } catch (error) {
@@ -48,7 +46,6 @@ export async function GET(request: Request, context: RouteContext) {
 export async function POST(request: Request, context: RouteContext) {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_links"))) return jsonError(404, "not_found")
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return auth.error
   const hidden = await hiddenTaskGuard(context, auth.session)
@@ -57,7 +54,7 @@ export async function POST(request: Request, context: RouteContext) {
   if (!email) return jsonError(401, "unauthorised")
   const taskId = linkRouteId((await context.params).id)
   if (taskId == null) return jsonError(400, "bad_request", "Task id is required.")
-  const m365 = await isFeatureOn("codex_m365")
+  const m365 = true
   const parsed = parseLinkInput(await request.json().catch(() => null), { m365 })
   if (!parsed.ok) return jsonError(400, parsed.error, parsed.message)
   try {

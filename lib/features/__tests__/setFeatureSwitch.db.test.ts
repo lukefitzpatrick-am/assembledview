@@ -77,15 +77,15 @@ describe("setFeatureSwitch", { skip }, () => {
   })
 
   test("a switch whose migration marker is missing can't be turned on; once the marker exists it can", async () => {
-    assert.equal((await server.setFeatureSwitch({ key: "codex_v2", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
-    const refused = await server.setFeatureSwitch({ key: "codex_saved_views", enabled: true, note: null, actor: ACTOR, env: {} })
-    assert.deepEqual(refused, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Run migration 0117_codex_saved_views first: this switch needs it." })
-    assert.equal((await sql`SELECT count(*)::int AS n FROM feature_switches WHERE key = 'codex_saved_views'`)[0].n, 0)
-    await sql`INSERT INTO migration_markers (key) VALUES ('0117_codex_saved_views')`
+    assert.equal((await server.setFeatureSwitch({ key: "codex_notifications", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
+    const refused = await server.setFeatureSwitch({ key: "codex_routines", enabled: true, note: null, actor: ACTOR, env: {} })
+    assert.deepEqual(refused, { ok: false, status: 409, code: "SWITCH_DEPENDENCY", message: "Run migration 0133_codex_phase4 first: this switch needs it." })
+    assert.equal((await sql`SELECT count(*)::int AS n FROM feature_switches WHERE key = 'codex_routines'`)[0].n, 0)
+    await sql`INSERT INTO migration_markers (key) VALUES ('0133_codex_phase4')`
     const { setMarkerReaderForTests } = await import("@/lib/db/markers")
     setMarkerReaderForTests(null) // forget the cached "missing" answer, as the recheck window would
-    assert.equal((await server.setFeatureSwitch({ key: "codex_saved_views", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
-    assert.equal(await server.isFeatureOn("codex_saved_views", {}), true)
+    assert.equal((await server.setFeatureSwitch({ key: "codex_routines", enabled: true, note: null, actor: ACTOR, env: {} })).ok, true)
+    assert.equal(await server.isFeatureOn("codex_routines", {}), true)
   })
 
   test("two toggles at once: the second waits on the switch lock, then sees the first one's row (RELFIX1, B48 R3)", async () => {

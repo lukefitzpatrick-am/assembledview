@@ -1,7 +1,7 @@
 /**
  * Codex phase 3 route gates (notes, decisions, threads). Order as every
- * Codex route: codex_v2 (codexFlagGuard), then codex_notes (404 when off),
- * both here; then, inline in each handler, the staff gate
+ * Codex route: codexFlagGuard (a no-op since FS4) here; then,
+ * inline in each handler, the staff gate
  * (requireCodexInternalAccess) and the session email. The author of every
  * write is that email, never a body field.
  */
@@ -15,7 +15,6 @@ import { codexFlagGuard, jsonError } from "../_shared"
 export async function notesSwitchGuard(): Promise<NextResponse | null> {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_notes"))) return jsonError(404, "not_found")
   return null
 }
 

@@ -46,11 +46,6 @@ const get = async (qs = "") => (await import("../../../app/api/codex/workload/ro
 
 test("switches, auth chain, the viewer and weeks, and 500", { skip }, async () => {
   session = null
-  for (const off of ["codex_v2", "codex_projects"]) {
-    await withSwitches({ codex_v2: true, codex_projects: true, [off]: false }, async () => {
-      assert.equal((await get()).status, 404, off)
-    })
-  }
   await withSwitches({ codex_v2: true, codex_projects: true }, async () => {
     assert.equal((await get()).status, 401)
     session = { user: { email: "x@x.au", roles: ["client"] } }

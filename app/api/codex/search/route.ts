@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server"
-import { isFeatureOn } from "@/lib/features/server"
 import { codexSearchLimit, normaliseCodexSearchQuery } from "@/lib/codex/search"
 import { searchCodex } from "@/lib/codex/searchRepo"
 import { searchScopeItems } from "@/lib/codex/scopeSearch"
@@ -16,13 +15,12 @@ export const runtime = "nodejs"
  * codex_search_all on (phase 4), clients, MBAs and plans, billing records
  * (admins only, as billing is) and the person's SharePoint files (their own
  * Microsoft 365 sign-in; a Connect link when it isn't usable).
- * Gates: codex_v2 off 404, codex_search off 404, no session 401, not staff
+ * Gates: no session 401, not staff
  * 403. Staff see what the lists show (decision 52: internal meetings too).
  */
 export async function GET(request: Request) {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_search"))) return jsonError(404, "not_found")
 
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return auth.error
@@ -35,9 +33,8 @@ export async function GET(request: Request) {
     const limit = codexSearchLimit(url.searchParams.get("limit"))
     const [results, notes, all] = await Promise.all([
       searchCodex(q, limit, undefined, sessionEmail(auth.session)),
-      isFeatureOn("codex_notes").then((on) => (on ? searchScopeItems(q, limit) : undefined)),
-      isFeatureOn("codex_search_all").then(async (on) => {
-        if (!on) return {}
+      searchScopeItems(q, limit),
+      (async () => {
         const [clients, plans, billing, files] = await Promise.all([
           searchClients(q, limit),
           searchPlans(q, limit),
@@ -51,7 +48,7 @@ export async function GET(request: Request) {
           ...(files && "group" in files ? { files: files.group } : {}),
           ...(files && "connect_url" in files ? { files_connect_url: files.connect_url } : {}),
         }
-      }),
+      })(),
     ])
     return NextResponse.json({ ...results, ...(notes ? { notes } : {}), ...all })
   } catch (error) {

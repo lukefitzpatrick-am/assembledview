@@ -139,25 +139,6 @@ export const FEATURE_DEFINITIONS = [
     source: "switch",
     owner: "Luke",
   },
-  /*
-   * codex_v2 keeps its CODEX_V2 env fallback until a switch row exists in
-   * production (F1, B36). The env value in production is unverified, and
-   * dropping the fallback first could switch Codex off. resolveFeature
-   * already prefers the row: once the row exists, CODEX_V2 is not read while
-   * the switch table is readable. When the read fails (database error, or
-   * the 0111 marker read fails) every switch falls back to env, codex_v2
-   * included, until the next read. Step 4 closes that.
-   * Steps (Luke):
-   *   1. On the production /admin/features page, Platform > Tasks (Codex)
-   *      shows On or Off with source "Env var CODEX_V2": that is the live
-   *      env value. (Or Vercel > avmediaplan > Environment Variables.)
-   *   2. Press "Save current values" there. It writes a row at the value
-   *      shown, so nothing changes for anyone, and the source becomes Switch.
-   *      Turn Codex on only after the F14 Ava patches are deployed.
-   *   3. Check: SELECT key, enabled FROM feature_switches WHERE key = 'codex_v2'.
-   *   4. A later small change removes envName and envParse below (and the
-   *      CODEX_V2 env var can then be deleted in Vercel).
-   */
   {
     key: "ava_data_query",
     label: "Ava: query Supabase and Snowflake",
@@ -429,20 +410,6 @@ export const FEATURE_DEFINITIONS = [
     owner: "Luke",
   },
   {
-    key: "codex_v2",
-    label: "Tasks (Codex)",
-    description:
-      "The Postgres Codex task module at /tasks, its API and the recurring task run. Until this switch is saved it reads the CODEX_V2 env var: press Save current values on production to keep today's value as a switch.",
-    area: "platform",
-    defaultOn: false,
-    envName: "CODEX_V2",
-    envParse: "on_only",
-    clientVisible: false,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-  },
-  {
     key: "codex_roster_aliases",
     label: "Tasks: find people by email alias",
     description:
@@ -453,7 +420,6 @@ export const FEATURE_DEFINITIONS = [
     toggleRole: "admin",
     source: "switch",
     owner: "Luke",
-    requires: ["codex_v2"],
   },
   {
     key: "roster_rules",
@@ -469,116 +435,6 @@ export const FEATURE_DEFINITIONS = [
     requiresMarker: "0119_team_members_roster_rules",
   },
   {
-    key: "codex_search",
-    label: "Tasks: search",
-    description:
-      "A Search button on Tasks (Codex) finds tasks by title, MBA, description and comments, meeting action items waiting in the Inbox, and meetings by title and summary (F8). Staff see what the lists show, internal meetings included (decision 52); Ava never reads it. Works before migration 0116; 0116 adds the meeting summary index that keeps it fast. Needs Tasks (Codex) on. Off: no Search button and GET /api/codex/search is 404.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2"],
-  },
-  {
-    key: "codex_saved_views",
-    requiresMarker: "0117_codex_saved_views",
-    label: "Tasks: saved views",
-    description:
-      "Tasks (Codex) list and board get a Views menu: save the current filters and layout as a named view, share it with staff, pick a view, rename or delete your own (F8). A view opens by link (/tasks?view=<id>); view=list and view=board still set the layout. Needs migration 0117 (codex_saved_views): until it runs this switch reads off and can't be turned on. Needs Tasks (Codex) on. Off: no Views menu and /api/codex/saved-views is 404.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2"],
-  },
-  {
-    key: "codex_links",
-    requiresMarker: "0127_codex_links",
-    label: "Tasks: links to clients, MBAs and plans",
-    description:
-      "Codex roadmap phase 1: a task links to the clients, MBAs, plan lines, billing records, meetings, other tasks and web links it is about, and each of those can list the tasks linked to it (GET /api/codex/links). Links are checked when added (the target must exist and, for a task, be one you can see) and every add and remove is in the task's activity. Needs migration 0127 (codex_links): until it runs this switch reads off and can't be turned on. Needs Tasks (Codex) on. Off: /api/codex/tasks/<id>/links and /api/codex/links are 404 and nothing reads the table.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2"],
-  },
-  {
-    key: "codex_m365",
-    requiresMarker: "0128_codex_m365",
-    label: "Tasks: Microsoft 365 (email, files, Teams links)",
-    description:
-      "Codex roadmap phase 2: each person connects their own Microsoft 365 account once (delegated sign-in on the AssembledView Codex M365 Entra app, env CODEX_M365_CLIENT_ID and CODEX_M365_CLIENT_SECRET) and can then link an email, a SharePoint or OneDrive file or a Teams message to a task. Email previews show only to their owner. The refresh token is stored encrypted (key from APP_SIGNING_SECRET); Disconnect deletes it. Needs migration 0128 (codex_m365_connections): until it runs this switch reads off and can't be turned on. Needs Tasks (Codex) and task links on. Off: no Connect button and every /api/codex/m365 route is 404.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2", "codex_links"],
-  },
-  {
-    key: "codex_notes",
-    requiresMarker: "0129_codex_notes",
-    label: "Tasks: notes, decisions and client threads",
-    description:
-      "Codex roadmap phase 3: on each client and MBA work view, notes and briefs (markdown with a preview, one editor at a time, every save kept as a version, three templates), decisions (question, options, choice, who, why and when; never edited, a later decision supersedes one) and one discussion thread per client and MBA with @mentions and follow. Needs migration 0129: until it runs this switch reads off and can't be turned on. Needs Tasks (Codex), task links and work views on. Off: no sections and every /api/codex/notes, /api/codex/decisions and /api/codex/threads route is 404.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2", "codex_links", "codex_work_views"],
-  },
-  {
-    key: "codex_search_all",
-    requiresMarker: "0133_codex_phase4",
-    label: "Tasks: one search (Ctrl K finds everything)",
-    description:
-      "Codex roadmap phase 4: Ctrl K in Tasks also finds clients, MBAs and plans by number and name, billing records (admins only, as billing is today) and SharePoint files for people who connected Microsoft 365 (their own sign-in, so only files they can open). Notes, decisions and threads are searched through the full-text indexes of migration 0133: until it runs this switch reads off and can't be turned on. Needs Tasks (Codex), Codex search and notes on. Off: search is as before.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: false,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2", "codex_search", "codex_notes"],
-  },
-  {
-    key: "codex_ava_memory",
-    label: "AVA: reads Codex notes and decisions",
-    description:
-      "Codex roadmap phase 4: AVA gets a read tool for one client and its MBAs: the decisions in force, note titles (a body on request) and the open tasks the person may see. Notes can hold pasted client email, so reading them counts as untrusted text and switches off AVA's write tools for the rest of that chat. Needs Tasks (Codex) and notes on. Off: AVA has no such tool.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: false,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2", "codex_notes"],
-  },
-  {
-    key: "codex_ava_drafts",
-    requiresMarker: "0133_codex_phase4",
-    label: "Tasks: Ask AVA for a draft",
-    description:
-      "Codex roadmap phase 4: an Ask AVA button on a task. AVA reads the task, its links and the figures behind them with its read tools only and writes a draft update. Only the person who asked sees the draft until they press Post (it becomes their comment) or Discard. Nothing else is written. Each call is counted toward the monthly AVA cap for Codex (A$150, shown on this page). Needs migration 0133: until it runs this switch reads off and can't be turned on. Needs Tasks (Codex) on. Off: no button and the draft route is 404.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2"],
-  },
-  {
     key: "codex_routines",
     requiresMarker: "0133_codex_phase4",
     label: "Tasks: Monday client brief",
@@ -590,86 +446,7 @@ export const FEATURE_DEFINITIONS = [
     toggleRole: "admin",
     source: "switch",
     owner: "Luke",
-    requires: ["codex_v2", "codex_notes", "codex_notifications"],
-  },
-  {
-    key: "codex_onboarding",
-    label: "Tasks: first-run tour",
-    description:
-      "Codex roadmap phase 5: the first time someone opens Tasks, a four-step tour shows quick add, the filters, the tabs and the bell and search. Each person can skip it, and it does not come back on that browser. The same steps are in the Help panel for Tasks when in-app help is on. Needs Tasks (Codex). Off: no tour.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2"],
-  },
-  {
-    key: "codex_phone_layout",
-    label: "Tasks: phone layout",
-    description:
-      "Codex roadmap phase 5 (phone browser only, no app): on a screen under 768 px wide the task list shows the title, status, due date and menu, and a task opens full screen. Needs Tasks (Codex). Off: the same layout as a computer.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2"],
-  },
-  {
-    key: "codex_inbox_v2",
-    label: "Tasks: For you inbox",
-    description:
-      "Codex roadmap phase 1: a For you list at the top of the Tasks Inbox with AVA suggestions, your unread notifications (when Tasks notifications are on) and the open meeting actions assigned to you, newest first, run from the keyboard: j and k move, Enter opens, e marks a notification read or completes a meeting action (with Undo), a accepts and x dismisses a suggestion. It reads and acts only through the existing routes. Needs Tasks (Codex) on. Off: the Inbox is as before.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2"],
-  },
-  {
-    key: "codex_work_views",
-    label: "Tasks: client and MBA work view",
-    description:
-      "Codex roadmap phase 1: when the Tasks list is filtered to one client or one MBA, a card above it shows that client's or MBA's recent meetings with their open actions, its plans live now or next with open task counts, and (with task links on) the tasks linked to it. Read only; counts only tasks you can see (GET /api/codex/work). Needs Tasks (Codex) on. Off: no card and the route is 404.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2"],
-  },
-  {
-    key: "codex_triage",
-    label: "Tasks: triage meeting actions",
-    description:
-      "Codex roadmap phase 1: a Triage view on Tasks for open meeting actions (tasks AVA made from Fireflies meetings), grouped by person and meeting. Select the ones with no activity for N days (the count shows first), then close, reassign or set the MBA in bulk through the bulk route; each meeting suggests the client's plans that were live on the meeting date, applied only when someone picks one. Setting the MBA refuses any task for another client. Needs Tasks (Codex) on. Off: no Triage view, /api/codex/triage is 404 and the bulk route refuses mba_number.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2"],
-  },
-  {
-    key: "codex_projects",
-    requiresMarker: "0118_codex_s1_projects",
-    label: "Tasks: projects and sections",
-    description:
-      "Codex projects (S1, B38 and B39): a Projects tab on Tasks (list, create) and a board per project at /tasks/projects/<id> whose columns are the project's sections (drag between sections changes the section and status, a done section completes the task; drag within a section reorders; section menu to add, rename, move, collapse, set status and delete when empty; inline add; bulk paste up to 200 lines; hide or show completed). Also: a status change from the Tasks list, bulk edit or Tasks board on a task in a project moves it to the matching section, or is refused (409) when the project has no section with that status. B40: a List view per project (grouped by section, tasks without one in a No section group; sort and filter by assignee, due, priority and each field; saved views per project); task detail for project tasks (section, start date, assigned by set by the server, ASAP priority (on Tasks it sorts above High and is a filter), milestone, subtasks with their own assignee and dates, never a board card); custom single-select and multi-select (tags) fields per project with values on tasks, chips on cards (show or hide per project) and a settings panel. API under /api/codex/projects. Needs migration 0118 (codex_s1_projects): until it runs this switch, and every switch that needs it, reads off and can't be turned on. B42: a Workload tab on Tasks (open tasks per person by week due, overdue, later and no due date; only tasks you can see). Private projects (B42): once 0118 is applied their tasks show only to the owner, creator and members on every Tasks surface (list, counts, search, task detail, bulk, saved views, Inbox, Team tab) and are left out of read-only panels outside Tasks, with this switch on or off. Needs Tasks (Codex) on. Off: no Projects tab, project boards say projects are off, every /api/codex/projects route is 404, PATCH and bulk behave as before, and nothing reads the new tables. Once 0118 is applied some task paths read the new columns switch or not: a subtask is never treated as a help child (Waiting on, done, reopen, delete), deleting a task deletes its subtasks, and Tasks cards and rows say \"Subtask of\" for a subtask. Before 0118 none of them reads anything new.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2"],
+    requires: ["codex_notifications"],
   },
   {
     key: "codex_notifications",
@@ -682,46 +459,6 @@ export const FEATURE_DEFINITIONS = [
     toggleRole: "admin",
     source: "switch",
     owner: "Luke",
-    requires: ["codex_projects"],
-  },
-  {
-    key: "codex_progress_field",
-    label: "Tasks: project progress field",
-    description:
-      "Codex progress field (B42, plan 4.2, the SEO rule): in a project's Fields settings the owner or any staff member who can see the project links one single-select field that has a done option as the project's progress field. Then completing a task in that project (from any path: the board, Mark complete, the Tasks list, bulk, Ask for help or the relabel auto-close) sets that field to the done option, and setting the field to the done option completes the task (it moves to the project's first done section). Linking the field, or changing the linked field's done option, also sets it to the done option on the project's tasks already done (B43, B43fix); saving the same link again changes nothing. A save that sends a status and the field disagreeing (done with another option or a cleared field, or an open status with the done option) is refused with 409 progress_conflict and nothing changes. One fixed behaviour, not a rules engine. A removed option never counts; a field with no done option, or a deleted field, does nothing. Needs Tasks: projects and sections on, and so migration 0118. A link saved while this switch was off set nothing on done tasks: after turning it on, link the field again (or change its done option) once to set it on tasks already done. Off: no Progress field setting, the link answers 404, and an existing link does nothing (tasks complete and fields change as before).",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_projects"],
-  },
-  {
-    key: "codex_my_work",
-    label: "Tasks: My Work tabs",
-    description:
-      "Codex My Work (B42, plan 3.2): three tabs above the Tasks list and board: Assigned to me, Assigned by me (tasks you gave someone else, recorded from B40) and Following (tasks you follow: the creator and assignee unless they unfollowed, and anyone who followed). Board grouped by status or list, with the usual filters, and saved views keep the tab. Private projects stay private (only tasks you can see). Needs Tasks: projects and sections on, and so migration 0118. Off: no tabs; My Tasks works as before.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_projects"],
-  },
-  {
-    key: "codex_contained_writes",
-    label: "Tasks: write tasks only in Tasks",
-    description:
-      "Codex containment (C-200, decision 3 B): pages outside Tasks stop writing tasks and link into Tasks instead. Pacing campaign detail: Ask for help becomes an Ask for help in Tasks link that opens Tasks with Ask for help on the campaign's task (or, with no task on that MBA, a new task) filled in from the campaign. Scenario planner: Create Codex task becomes New task in Tasks (filled in from the scenario) and Open in Tasks, with the campaign's tasks listed read only (only tasks you can see; private project tasks stay hidden). Creative admin landing: Create Codex task becomes New task in Tasks, filled in from the client and campaign. Tasks reads the link's details (title, description, client, MBA, category) only with this switch on: it checks each one, leaves out an unknown client or MBA with a note, and never saves on load (the person still presses Save or Send). The link stays short enough to open (about 1,800 characters): a long change list, as a big scenario makes, keeps the lines that fit and ends with a List shortened line that says where to see the rest (C-272). The relabel writers stay (server side, they record system:relabel). Needs Tasks (Codex) on. Off: each page keeps its own dialog and writes as before, and Tasks ignores the link details.",
-    area: "platform",
-    defaultOn: false,
-    clientVisible: true,
-    toggleRole: "admin",
-    source: "switch",
-    owner: "Luke",
-    requires: ["codex_v2"],
   },
   {
     key: "unmapped_delivery",

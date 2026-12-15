@@ -254,6 +254,9 @@ if (supportsMockModule()) {
   await mock.module!("server-only", {
     namedExports: {},
   })
+  await mock.module!("@/lib/codex/projectsRepo", {
+    namedExports: { attachTaskS1Fields: async (items: unknown[]) => items, appendActivity: async () => undefined },
+  })
 }
 
 type SessionKind = "none" | "client" | "admin"
@@ -275,26 +278,9 @@ function setSession(kind: SessionKind) {
   }))
 }
 
-async function withCodexFlagOff<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = process.env.CODEX_V2
-  delete process.env.CODEX_V2
-  try {
-    return await fn()
-  } finally {
-    if (prev === undefined) delete process.env.CODEX_V2
-    else process.env.CODEX_V2 = prev
-  }
-}
-
+/** codex_v2 retired (FS4): Codex is always on; kept as a wrapper so each block reads the same. */
 async function withCodexFlagOn<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = process.env.CODEX_V2
-  process.env.CODEX_V2 = "on"
-  try {
-    return await fn()
-  } finally {
-    if (prev === undefined) delete process.env.CODEX_V2
-    else process.env.CODEX_V2 = prev
-  }
+  return fn()
 }
 
 async function jsonBody(res: Response): Promise<unknown> {
@@ -743,25 +729,13 @@ test(
 )
 
 test(
-  "Codex routes: flag off → 404 not_found; flag on → 401/403/not-auth by role",
+  "Codex routes: 401/403/not-auth by role",
   { skip },
   async () => {
     const callers = await loadRouteCallers()
     assert.equal(callers.length, 40)
 
     for (const route of callers) {
-      // Flag off: deliberately 404 (not 403). Hidden feature must not confirm it exists.
-      await withCodexFlagOff(async () => {
-        setSession("admin")
-        const res = await route.invoke()
-        assert.equal(
-          res.status,
-          404,
-          `${route.label} flag-off status (must stay 404, not 403)`
-        )
-        assert.deepEqual(await jsonBody(res), { error: "not_found" })
-      })
-
       await withCodexFlagOn(async () => {
         setSession("none")
         const unauth = await route.invoke()

@@ -19,7 +19,6 @@ import type { SavedScenario } from "@/lib/pacing/scenario/savedScenarios"
 import type { ScenarioLine } from "@/lib/pacing/scenario/types"
 import { usePacingFilterStore } from "@/lib/pacing/usePacingFilterStore"
 import { ScenarioPlannerPanel } from "./ScenarioPlannerPanel"
-import { clientFeatureOn } from "@/lib/features/client"
 
 export type ScenarioPlannerOpenOptions = {
   lineItemId?: string
@@ -77,8 +76,6 @@ export function ScenarioPlannerProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [preset, setPreset] = useState<ScenarioPlannerOpenOptions | null>(null)
-  /** B44 (C-200): with codex_contained_writes on, the planner links into /tasks instead of posting a task. */
-  const containedWrites = clientFeatureOn("codex_contained_writes")
 
   const close = useCallback(() => {
     setMba(null)
@@ -184,32 +181,7 @@ export function ScenarioPlannerProvider({ children }: { children: ReactNode }) {
                   })
                   openAvaChat({ message: draft.message })
                 }}
-                containedTasks={containedWrites ? { clientId: payload.clientId ?? null } : undefined}
-                onCreateTask={containedWrites ? undefined : async (draft) => {
-                  if (!payload.clientId) {
-                    throw new Error("client_id missing for this campaign")
-                  }
-                  // eslint-disable-next-line no-restricted-syntax -- C-200 switch-off path, deleted with codex_contained_writes
-                  const teamRes = await fetch("/api/codex/team", { credentials: "include" })
-                  const team = teamRes.ok
-                    ? ((await teamRes.json()) as { meEmail?: string })
-                    : {}
-                  // eslint-disable-next-line no-restricted-syntax -- C-200 switch-off path, deleted with codex_contained_writes
-                  const res = await fetch("/api/codex/tasks", {
-                    method: "POST",
-                    credentials: "include",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      title: draft.title,
-                      description: draft.description,
-                      mba_number: draft.mba_number,
-                      assignee_email: team.meEmail ?? draft.assignee_email,
-                      client_id: payload.clientId,
-                      category: draft.category,
-                    }),
-                  })
-                  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-                }}
+                containedTasks={{ clientId: payload.clientId ?? null }}
                 onSave={async (input) => {
                   const res = await fetch("/api/pacing/scenarios", {
                     method: "POST",

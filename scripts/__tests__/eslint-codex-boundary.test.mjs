@@ -13,11 +13,9 @@ import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 
-import { isFeatureKey } from "../../lib/features/registry.ts"
 import nextConfig from "../../next.config.mjs"
 import {
   CODEX_READ_MODULES,
-  CODEX_SWITCH_ALLOWLIST,
   CODEX_URL_PROSE,
   CODEX_URL_SELECTORS,
   codexAllowances,
@@ -215,7 +213,7 @@ test("a read module holds no write and imports only read modules and non-Codex c
   assert.deepEqual(failing("lib/codex/clientMbas.ts", types.slice(0, 1)), [1])
 })
 
-test("every allowance is still used export by export; allowlisted pages keep exactly their URL lines", () => {
+test("every allowance is still used export by export", () => {
   const allowances = codexAllowances()
   const use = (a, name) => `uses ${a.module}#${name ?? "types"}`
   const selectors = allowances.flatMap((a) => {
@@ -232,7 +230,7 @@ test("every allowance is still used export by export; allowlisted pages keep exa
   const url = CODEX_URL_SELECTORS.map((s) => ({ ...s, message: "url" }))
   const unique = [...new Map([...selectors, ...url].map((s) => [s.selector, s])).values()]
   const rules = { "no-restricted-syntax": ["error", ...unique], "import/no-restricted-paths": "off", "no-restricted-imports": "off" }
-  const files = [...new Set([...allowances.map((a) => a.file), ...CODEX_SWITCH_ALLOWLIST.map((a) => a.file), ...CODEX_URL_PROSE, ...CODEX_READ_MODULES])]
+  const files = [...new Set([...allowances.map((a) => a.file), ...CODEX_URL_PROSE, ...CODEX_READ_MODULES])]
   const args = [...Object.entries(rules).flatMap(([k, v]) => ["--rule", JSON.stringify({ [k]: v })]), "--no-inline-config", "--no-error-on-unmatched-pattern"]
   const hits = lint([...args, ...files])
   const stale = "no longer needs its C-200 allowance: drop it from scripts/codex-boundary.mjs"
@@ -240,23 +238,10 @@ test("every allowance is still used export by export; allowlisted pages keep exa
     for (const n of a.names ?? [null]) assert.ok(hits[a.file]?.some((m) => m.message === use(a, n)), `${a.file} ${use(a, n)} ${stale}`)
   }
   const urlLines = (f) => lines(hits[f]?.filter((m) => m.message === "url")).length
-  for (const a of CODEX_SWITCH_ALLOWLIST) assert.equal(urlLines(a.file), a.urls, `${a.file}: /api/codex lines changed (each old one has its C-200 disable comment; add none)`)
   for (const f of CODEX_URL_PROSE) assert.ok(urlLines(f) > 0, `${f} ${stale}`)
   for (const f of CODEX_READ_MODULES) assert.ok(hits[f], `${f} is gone: drop it from CODEX_READ_MODULES`)
 })
 
-test("a C-200 disable comment on a switch-off page that silences nothing fails lint", () => {
-  const file = CODEX_SWITCH_ALLOWLIST[0].file
-  const src = ["// eslint-disable-next-line no-restricted-syntax -- C-200 switch-off path", "export const a = 1"].join("\n")
-  const run = spawnSync(path.join(repo, "node_modules/.bin/eslint"), ["--format", "json", "--stdin", "--stdin-filename", file], { cwd: repo, input: src, encoding: "utf8" })
-  const [result] = JSON.parse(run.stdout)
-  assert.deepEqual(result.messages.map((m) => [m.line, m.severity, m.ruleId]), [[1, 2, null]])
-})
-
 test("next lint keeps hooks, contexts and middleware.ts in its paths", () => {
   for (const dir of ["hooks", "contexts", "middleware.ts"]) assert.ok(nextConfig.eslint.dirs.includes(dir), `next.config.mjs eslint.dirs lost ${dir}`)
-})
-
-test("the switch allowlist cannot outlive codex_contained_writes", () => {
-  assert.ok(CODEX_SWITCH_ALLOWLIST.length === 0 || isFeatureKey("codex_contained_writes"), "the switch is retired: delete the old write paths and CODEX_SWITCH_ALLOWLIST")
 })

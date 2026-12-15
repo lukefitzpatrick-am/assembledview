@@ -1,31 +1,10 @@
 import { Suspense } from "react"
 import { TasksPageClient } from "./TasksPageClient"
-import { PageHeader } from "@/components/layout/PageHeader"
-import { PageShell } from "@/components/layout/PageShell"
-import { EmptyState } from "@/components/ui/states"
-import { Badge } from "@/components/ui/badge"
-import { isFeatureOn } from "@/lib/features/server"
 import { pageMetadata } from "@/lib/nav/routeManifest"
 
 export const metadata = pageMetadata("/tasks")
 
 export default async function TasksPage() {
-  if (!(await isFeatureOn("codex_v2"))) {
-    return (
-      <PageShell width="standard">
-        <PageHeader
-          title="Codex"
-          lede="Internal task ops for the Assembled Media team."
-          meta={<Badge variant="secondary" size="sm">shadow</Badge>}
-        />
-        <EmptyState
-          title="Codex is not enabled"
-          message="Turn on Tasks (Codex) on Admin > Features to use the Postgres-native Codex module."
-        />
-      </PageShell>
-    )
-  }
-
   return (
     <Suspense
       fallback={

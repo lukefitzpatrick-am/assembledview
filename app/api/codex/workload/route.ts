@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server"
 
-import { isFeatureOn } from "@/lib/features/server"
 import { parseWorkloadWeeks } from "@/lib/codex/workload"
 import { codexFlagGuard, jsonError, requireCodexInternalAccess, sessionEmail } from "../_shared"
 import { projectsErrorResponse } from "../projects/_gate"
@@ -16,7 +15,6 @@ export const runtime = "nodejs"
 export async function GET(request: Request) {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_projects"))) return jsonError(404, "not_found")
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return auth.error
   const email = sessionEmail(auth.session)

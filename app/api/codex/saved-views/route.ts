@@ -4,7 +4,6 @@ import {
   createSavedView,
   listSavedViews,
 } from "@/lib/codex/savedViewsRepo"
-import { isFeatureOn } from "@/lib/features/server"
 import { codexFlagGuard, jsonError, requireCodexInternalAccess, sessionEmail } from "../_shared"
 import { canUseSavedViewScreen, savedViewsErrorResponse } from "./_gate"
 
@@ -18,14 +17,13 @@ export const runtime = "nodejs"
 export async function GET(request: Request) {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_saved_views"))) return jsonError(404, "not_found")
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return auth.error
   const email = sessionEmail(auth.session)
   if (!email) return jsonError(401, "unauthorised")
   const screen = parseSavedViewScreen(new URL(request.url).searchParams.get("screen")?.trim() || "tasks")
   // A project's views (B40) need codex_projects too.
-  if (!screen || (isProjectSavedViewScreen(screen) && !(await isFeatureOn("codex_projects")))) {
+  if (!screen || (isProjectSavedViewScreen(screen) && false)) {
     return jsonError(400, "invalid_screen", "Unknown screen")
   }
   // B42 (C-234): a private project's views only for people who can see it.
@@ -42,7 +40,6 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_saved_views"))) return jsonError(404, "not_found")
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return auth.error
   const email = sessionEmail(auth.session)
@@ -50,7 +47,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
   const parsed = parseSavedViewInput(body)
   if (!parsed.ok) return jsonError(400, parsed.error, parsed.message)
-  if (isProjectSavedViewScreen(parsed.value.screen) && !(await isFeatureOn("codex_projects"))) {
+  if (isProjectSavedViewScreen(parsed.value.screen) && false) {
     return jsonError(400, "invalid_screen", "Unknown screen")
   }
   if (!(await canUseSavedViewScreen(parsed.value.screen, email))) return jsonError(404, "not_found")

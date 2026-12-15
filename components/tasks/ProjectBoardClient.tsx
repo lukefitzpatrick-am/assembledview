@@ -18,7 +18,6 @@ import { SavedViewsMenu } from "@/components/tasks/SavedViewsMenu"
 import { useUser } from "@/components/AuthWrapper"
 import { Button } from "@/components/ui/button"
 import { NotificationBell } from "@/components/tasks/NotificationBell"
-import { clientFeatureOn } from "@/lib/features/client"
 import {
   canonicalProjectListFilters,
   NO_SECTION_KEY,
@@ -190,7 +189,7 @@ export function ProjectBoardClient({ projectId }: { projectId: number }) {
   const urlHide = parseCompletedParam(searchParams.get(COMPLETED_PARAM))
   const { user } = useUser()
   const meEmail = (user?.email ?? "").trim().toLowerCase() || null
-  const savedViewsOn = clientFeatureOn("codex_saved_views")
+  const savedViewsOn = true
   const screen = `project:${projectId}`
   const [views, setViews] = useState<CodexSavedView[]>([])
   const [viewsAvailable, setViewsAvailable] = useState(false)
@@ -577,7 +576,7 @@ export function ProjectBoardClient({ projectId }: { projectId: number }) {
         }}
         progressFieldId={data.project.progress_field_id ?? null}
         onProgressField={
-          clientFeatureOn("codex_progress_field")
+          true
             ? (fieldId) =>
                 void sectionRequest(`${base}/progress-field`, { method: "PUT", body: JSON.stringify({ field_id: fieldId }) }, "Progress field not saved")
             : undefined

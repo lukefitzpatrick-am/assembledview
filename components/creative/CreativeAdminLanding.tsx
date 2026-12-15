@@ -11,7 +11,6 @@ import {
 import { AvaCreativeSkillActions } from "@/components/ava/AvaSkillActionSets"
 import { CreativeCampaignPicker } from "@/components/creative/CreativeCampaignPicker"
 import { MediaPlanEditorHero } from "@/components/mediaplans/MediaPlanEditorHero"
-import { TaskFormDialog } from "@/components/tasks/TaskFormDialog"
 import { buildTasksComposeHref } from "@/lib/codex/composeLink"
 import { Button } from "@/components/ui/button"
 import { Combobox } from "@/components/ui/combobox"
@@ -21,7 +20,6 @@ import { useToast } from "@/components/ui/use-toast"
 import { openAvaChat } from "@/lib/assistantBridge"
 import { useCloseOnAvaOpen } from "@/hooks/useCloseOnAvaOpen"
 import { getClientDisplayName } from "@/lib/clients/slug"
-import type { TeamMember } from "@/lib/codex/types"
 import { cn } from "@/lib/utils"
 
 type ClientRow = {
@@ -145,18 +143,7 @@ export function screenshotTaskComposeHref(prefill: ReturnType<typeof buildScreen
   })
 }
 
-type CreativeAdminLandingProps = {
-  /** Server-read `CODEX_V2` flag — when false, T3 ships process copy only. */
-  codexEnabled: boolean
-  /**
-   * B44 (C-200): server-read `codex_contained_writes` (needs codex_v2). On:
-   * Create Codex task becomes a New task in Tasks link filled in from the
-   * client and campaign; this page writes nothing. Off: the dialog, as before.
-   */
-  containedWrites?: boolean
-}
-
-export function CreativeAdminLanding({ codexEnabled, containedWrites = false }: CreativeAdminLandingProps) {
+export function CreativeAdminLanding() {
   const { toast } = useToast()
   const [panel, setPanel] = useState<TileId | null>(null)
   const [showUpload, setShowUpload] = useState(false)
@@ -165,12 +152,10 @@ export function CreativeAdminLanding({ codexEnabled, containedWrites = false }: 
 
   const [clients, setClients] = useState<ClientRow[]>([])
   const [plans, setPlans] = useState<MediaPlanRow[]>([])
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([])
   const [cascadeLoading, setCascadeLoading] = useState(true)
 
   const [clientName, setClientName] = useState("")
   const [mbaNumber, setMbaNumber] = useState("")
-  const [taskDialogOpen, setTaskDialogOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -178,15 +163,7 @@ export function CreativeAdminLanding({ codexEnabled, containedWrites = false }: 
     async function load() {
       setCascadeLoading(true)
       try {
-        const fetches: Promise<Response>[] = [
-          fetch("/api/clients"),
-          fetch("/api/mediaplans"),
-        ]
-        if (codexEnabled && !containedWrites) {
-          // eslint-disable-next-line no-restricted-syntax -- C-200 switch-off path, deleted with codex_contained_writes
-          fetches.push(fetch("/api/codex/team?active=0&per_page=100"))
-        }
-        const [clientsRes, plansRes, teamRes] = await Promise.all(fetches)
+        const [clientsRes, plansRes] = await Promise.all([fetch("/api/clients"), fetch("/api/mediaplans")])
         if (cancelled) return
 
         if (clientsRes.ok) {
@@ -203,25 +180,10 @@ export function CreativeAdminLanding({ codexEnabled, containedWrites = false }: 
           setPlans([])
         }
 
-        if (codexEnabled && !containedWrites && teamRes?.ok) {
-          const data = (await teamRes.json()) as unknown
-          const list =
-            data &&
-            typeof data === "object" &&
-            Array.isArray((data as { items?: unknown }).items)
-              ? (data as { items: TeamMember[] }).items
-              : Array.isArray(data)
-                ? (data as TeamMember[])
-                : []
-          setTeamMembers(list)
-        } else {
-          setTeamMembers([])
-        }
       } catch {
         if (!cancelled) {
           setClients([])
           setPlans([])
-          setTeamMembers([])
         }
       } finally {
         if (!cancelled) setCascadeLoading(false)
@@ -232,7 +194,7 @@ export function CreativeAdminLanding({ codexEnabled, containedWrites = false }: 
     return () => {
       cancelled = true
     }
-  }, [codexEnabled, containedWrites])
+  }, [])
 
   const clientOptions = useMemo(() => {
     const seen = new Set<string>()
@@ -280,24 +242,12 @@ export function CreativeAdminLanding({ codexEnabled, containedWrites = false }: 
     return Number.isFinite(id) && id > 0 ? id : 0
   }, [clientName, clients])
 
-  const taskClients = useMemo(
-    () =>
-      clients
-        .filter((c) => typeof c.id === "number" && Number.isFinite(c.id) && c.id > 0)
-        .map((c) => ({
-          id: Number(c.id),
-          mp_client_name: c.mp_client_name,
-          client_name: c.client_name,
-        })),
-    [clients]
-  )
-
   const createPrefill = useMemo(
     () => buildScreenshotTaskPrefill({ clientName, campaignLabel: selectedCampaignLabel, clientId: selectedClientId, mbaNumber }),
     [clientName, mbaNumber, selectedCampaignLabel, selectedClientId]
   )
 
-  /** B44: the screenshot task, filled in on /tasks (same prefill the dialog gets with the switch off). */
+  /** B44: the screenshot task, filled in on /tasks. */
   const tasksComposeHref = screenshotTaskComposeHref(createPrefill)
   const composeReady = selectedClientId > 0 && Boolean(mbaNumber.trim())
 
@@ -325,16 +275,11 @@ export function CreativeAdminLanding({ codexEnabled, containedWrites = false }: 
   }
 
   const handleOpenCodexTask = () => {
-    if (!codexEnabled) return
-    if (!selectedClientId || !mbaNumber.trim()) {
-      toast({
-        title: "Select client and campaign",
-        description: "Codex needs a client and campaign to pre-fill the screenshot task.",
-        variant: "destructive",
-      })
-      return
-    }
-    setTaskDialogOpen(true)
+    toast({
+      title: "Select client and campaign",
+      description: "Codex needs a client and campaign to pre-fill the screenshot task.",
+      variant: "destructive",
+    })
   }
 
   const cascadeFields = (
@@ -523,59 +468,28 @@ export function CreativeAdminLanding({ codexEnabled, containedWrites = false }: 
           </ol>
           {cascadeFields}
           <div className="mt-auto space-y-3 border-t border-border pt-5">
-            {codexEnabled ? (
-              <div className="flex flex-wrap gap-2">
-                {containedWrites ? (
-                  composeReady ? (
-                    <Button type="button" asChild>
-                      <a href={tasksComposeHref}>New task in Tasks</a>
-                    </Button>
-                  ) : (
-                    <Button type="button" onClick={handleOpenCodexTask}>
-                      New task in Tasks
-                    </Button>
-                  )
-                ) : (
-                  <Button type="button" onClick={handleOpenCodexTask}>
-                    Create Codex task
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setPanel(null)}
-                >
-                  Cancel
+            <div className="flex flex-wrap gap-2">
+              {composeReady ? (
+                <Button type="button" asChild>
+                  <a href={tasksComposeHref}>New task in Tasks</a>
                 </Button>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Codex task create is unavailable in this environment (flag off). Use
-                this process description and create the task from Tasks when Codex is
-                enabled — no pretend action on this tile.
-              </p>
-            )}
+              ) : (
+                <Button type="button" onClick={handleOpenCodexTask}>
+                  New task in Tasks
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPanel(null)}
+              >
+                Cancel
+              </Button>
+            </div>
           </div>
         </div>
       </SlideOver>
 
-      {codexEnabled && !containedWrites ? (
-        <TaskFormDialog
-          open={taskDialogOpen}
-          onOpenChange={setTaskDialogOpen}
-          task={null}
-          clients={taskClients}
-          teamMembers={teamMembers}
-          createPrefill={createPrefill}
-          onSaved={() => {
-            toast({
-              title: "Screenshot task created",
-              description: "Open Tasks to track or assign the request.",
-            })
-            setPanel(null)
-          }}
-        />
-      ) : null}
     </div>
   )
 }

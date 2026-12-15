@@ -98,31 +98,14 @@ async function allMethods() {
   ]
 }
 
-test("gate order on every method: codex_v2 off 404, saved views off 404, no session 401, client 403", { skip }, async () => {
+test("gate order on every method: no session 401, client 403", { skip }, async () => {
   calls.length = 0
-  session = STAFF
-  for (const res of await withSwitches(false, true, allMethods)) assert.equal(res.status, 404)
-  for (const res of await withSwitches(true, false, allMethods)) assert.equal(res.status, 404)
   session = null
   for (const res of await withSwitches(true, true, allMethods)) assert.equal(res.status, 401)
   session = { user: { email: "c@client.com", roles: ["client"] } }
   for (const res of await withSwitches(true, true, allMethods)) assert.equal(res.status, 403)
   session = { user: { roles: ["admin"] } }
   for (const res of await withSwitches(true, true, allMethods)) assert.equal(res.status, 401, "no email, no owner")
-  assert.equal(calls.length, 0, "the store is never reached")
-})
-
-test("codex_saved_views off comes before auth on every method: 404 with no session and with a client role", { skip }, async () => {
-  calls.length = 0
-  for (const who of [null, { user: { email: "c@client.com", roles: ["client"] } }, { user: { roles: ["admin"] } }]) {
-    session = who
-    const results = await withSwitches(true, false, allMethods)
-    assert.equal(results.length, 4)
-    for (const res of results) {
-      assert.equal(res.status, 404, `session ${JSON.stringify(who)}`)
-      assert.deepEqual(await res.json(), { error: "not_found" })
-    }
-  }
   assert.equal(calls.length, 0, "the store is never reached")
 })
 
@@ -180,18 +163,12 @@ test("bad bodies and ids: 400 and 404 before the store; limit is 409", { skip },
   mode = "ok"
 })
 
-test("B40: project screens (project:<id>) need codex_projects; their filters are the list's keys", { skip }, async () => {
+test("B40: project screens (project:<id>); their filters are the list's keys", { skip }, async () => {
   session = STAFF
   mode = "ok"
   calls.length = 0
   const list = await import("../../../app/api/codex/saved-views/route.js")
   const body = { name: "Mine", screen: "project:5", layout: "list", group_by: "section", filters: { assignee: "Mia@X.au", status: "todo", field_7: "o1" } }
-  const off = await withSwitches(true, true, async () => [
-    (await list.GET(new Request("http://l/api/codex/saved-views?screen=project:5"))).status,
-    (await list.POST(json("POST", body))).status,
-  ])
-  assert.deepEqual(off, [400, 400])
-  assert.equal(calls.length, 0)
   const on = await withSwitches(true, true, async () => [
     (await list.GET(new Request("http://l/api/codex/saved-views?screen=project:5"))).status,
     (await list.POST(json("POST", body))).status,

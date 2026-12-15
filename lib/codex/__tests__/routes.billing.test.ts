@@ -54,11 +54,6 @@ const get = async (qs = "") => (await import("../../../app/api/codex/billing/rou
 
 test("switches, admin only, MBA checks, the C-405 attribution and 500", { skip }, async () => {
   session = null
-  for (const off of ["codex_v2", "codex_work_views"]) {
-    await withSwitches({ codex_v2: true, codex_work_views: true, [off]: false }, async () => {
-      assert.equal((await get("?mba=GOLF025")).status, 404, off)
-    })
-  }
   await withSwitches({ codex_v2: true, codex_work_views: true }, async () => {
     assert.equal((await get("?mba=GOLF025")).status, 401)
     session = { user: { email: "x@x.au", roles: ["client"] } }

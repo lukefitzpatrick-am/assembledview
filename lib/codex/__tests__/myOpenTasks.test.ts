@@ -25,7 +25,7 @@ function row(key: string, enabled: boolean): FeatureRow {
   return { key, enabled, updatedAt: null, updatedBy: null, updatedByName: null, note: null }
 }
 
-test("switch, date check, SQL and mapping", { skip }, async () => {
+test("date check, SQL and mapping", { skip }, async () => {
   const { listMyOpenTasksDue } = await import("../myOpenTasks.js")
   const queries: SQL[] = []
   const exec = {
@@ -38,14 +38,6 @@ test("switch, date check, SQL and mapping", { skip }, async () => {
     },
   }
   await assert.rejects(listMyOpenTasksDue("a@x.au", "7 Dec"), RangeError)
-
-  setFeatureRowReaderForTests(async () => new Map([["codex_v2", row("codex_v2", false)]]))
-  try {
-    assert.equal(await listMyOpenTasksDue("a@x.au", "2026-12-07", exec), null)
-    assert.equal(queries.length, 0)
-  } finally {
-    setFeatureRowReaderForTests(null)
-  }
 
   setFeatureRowReaderForTests(async () => new Map([["codex_v2", row("codex_v2", true)]]))
   try {

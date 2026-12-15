@@ -158,8 +158,8 @@ test("switch on: PATCH, bulk and Ask for help take an alias to the main email", 
     assert.equal((await bulk.POST(json("POST", "http://l/api/codex/tasks/bulk", { ids: [1], patch: { assignee_email: `alex@${D}` } }))).status, 200)
     assert.equal((await help.POST(json("POST", "http://l/api/codex/tasks/1/help", { assignee_email: `alex@${D}`, ask: "Look?" }), params("1"))).status, 201)
   })
-  assert.deepEqual(updateTaskCalls[0], { assigneeEmail: `alex.james@${D}`, assigneeName: "Alex James" })
-  assert.deepEqual(bulkCalls[0], { assigneeEmail: `alex.james@${D}`, assigneeName: "Alex James" })
+  assert.deepEqual(updateTaskCalls[0], { assigneeEmail: `alex.james@${D}`, assigneeName: "Alex James", trackAssignedBy: true })
+  assert.deepEqual(bulkCalls[0], { assigneeEmail: `alex.james@${D}`, assigneeName: "Alex James", trackAssignedBy: true })
   assert.equal(helpCalls[0]?.assigneeEmail, `alex.james@${D}`)
 })
 
@@ -170,24 +170,6 @@ test("switch on: an address no one holds saves as sent; clearing the assignee is
     await one.PATCH(json("PATCH", "http://l/api/codex/tasks/1", { assignee_email: "Contractor@Other.example", assignee_name: "C" }), params("1"))
     await one.PATCH(json("PATCH", "http://l/api/codex/tasks/1", { assignee_email: null, assignee_name: null }), params("1"))
   })
-  assert.deepEqual(updateTaskCalls[0], { assigneeEmail: "Contractor@Other.example", assigneeName: "C" })
-  assert.deepEqual(updateTaskCalls[1], { assigneeEmail: null, assigneeName: null })
-})
-
-test("the alias switch needs codex_v2: aliases on with Codex off reads as off", { skip }, async () => {
-  const { isFeatureOn } = await import("../../features/server.js")
-  const isCodexRosterAliasesEnabled = () => isFeatureOn("codex_roster_aliases")
-  setFeatureRowReaderForTests(
-    async () =>
-      new Map([
-        ["codex_v2", row("codex_v2", false)],
-        ["codex_roster_aliases", row("codex_roster_aliases", true)],
-      ]),
-  )
-  try {
-    assert.equal(await isCodexRosterAliasesEnabled(), false)
-  } finally {
-    setFeatureRowReaderForTests(null)
-  }
-  await withSwitch(true, async () => assert.equal(await isCodexRosterAliasesEnabled(), true))
+  assert.deepEqual(updateTaskCalls[0], { assigneeEmail: "Contractor@Other.example", assigneeName: "C", trackAssignedBy: true })
+  assert.deepEqual(updateTaskCalls[1], { assigneeEmail: null, assigneeName: null, trackAssignedBy: true })
 })

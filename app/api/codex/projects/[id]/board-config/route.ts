@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server"
 
-import { isFeatureOn } from "@/lib/features/server"
 import { parseId } from "@/lib/codex/projects"
 import { setBoardHideCompleted } from "@/lib/codex/projectsRepo"
 import { codexFlagGuard, jsonError, requireCodexInternalAccess, sessionEmail } from "../../../_shared"
@@ -14,7 +13,6 @@ type RouteContext = { params: Promise<{ id: string }> }
 export async function PUT(request: Request, context: RouteContext) {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_projects"))) return jsonError(404, "not_found")
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return auth.error
   const email = sessionEmail(auth.session)

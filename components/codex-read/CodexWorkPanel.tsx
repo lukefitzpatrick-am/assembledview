@@ -11,7 +11,6 @@ import { useEffect, useState } from "react"
 
 import CodexNotesSummary from "@/components/codex-read/CodexNotesSummary"
 import { WorkViewSummary } from "@/components/codex-read/WorkViewSummary"
-import { clientFeatureOn } from "@/lib/features/client"
 import { codexGet } from "@/lib/codex/readFetch"
 import type { WorkLinkedTask, WorkView } from "@/lib/codex/workView"
 
@@ -28,8 +27,8 @@ function CodexWorkPanel({
   showMeetings?: boolean
   compact?: boolean
 }) {
-  const on = clientFeatureOn("codex_work_views")
-  const linksOn = clientFeatureOn("codex_links")
+  const on = true
+  const linksOn = true
   const ref = (refValue ?? "").trim()
   const [view, setView] = useState<WorkView | null>(null)
   const [linked, setLinked] = useState<WorkLinkedTask[] | null>(null)

@@ -19,7 +19,6 @@ import { toast } from "@/components/ui/use-toast"
 import { scopeTypeLabel } from "@/lib/scopes/scopeTemplates"
 import { resolveScopeStage } from "@/lib/scopes/scopeStage"
 import { ScopeStageCard, type ScopeStageFields } from "@/app/scopes-of-work/_components/ScopeStageCard"
-import { clientFeatureOn } from "@/lib/features/client"
 import { deliverableTaskLines, scopeTaskHref } from "@/lib/scopes/scopeTasks"
 
 type ScopeRecord = ScopeStageFields & {
@@ -251,7 +250,7 @@ export default function ScopeOfWorkViewPage() {
         />
 
         {/* Q210: Make tasks, once signed. Each link opens a filled task in Tasks; nothing is made until Save there. */}
-        {clientFeatureOn("codex_contained_writes") && (knownStatus === "Signed" || knownStatus === "Live") && taskLines.length ? (
+        {(knownStatus === "Signed" || knownStatus === "Live") && taskLines.length ? (
           <Card className="rounded-card border border-border shadow-e1">
             <CardHeader>
               <CardTitle className="text-base">Make tasks</CardTitle>

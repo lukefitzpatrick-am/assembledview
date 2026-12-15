@@ -295,7 +295,7 @@ export async function writeNotifications(database: DbExecutor, event: NotifyEven
   return written
 }
 
-/** codex_notifications on (it needs codex_projects, codex_v2 and so 0118). Never throws. */
+/** codex_notifications on. Never throws. */
 export async function notifyEnabled(): Promise<boolean> {
   try {
     return await isFeatureOn("codex_notifications")
@@ -374,7 +374,6 @@ export async function afterTaskWrite(
   database: Db = db
 ): Promise<void> {
   try {
-    if (!(await isFeatureOn("codex_projects"))) return
     const notify = await notifyEnabled()
     await recordTaskChanges(actor, before, ids, { created: opts.created, notify }, database)
   } catch (err) {
@@ -385,7 +384,6 @@ export async function afterTaskWrite(
 /** The route hook's read before a write: empty with codex_projects off (nothing is read). Never throws. */
 export async function beforeTaskWrite(ids: readonly number[], database: Db = db): Promise<Map<number, TaskNotifyState>> {
   try {
-    if (!(await isFeatureOn("codex_projects"))) return new Map()
     return await captureTaskStates(ids, database)
   } catch (err) {
     console.error("[codex-notify] task state not read", err)

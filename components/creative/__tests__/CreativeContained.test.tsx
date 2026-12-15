@@ -1,12 +1,9 @@
 /** @vitest-environment jsdom */
 /**
- * B44 (C-200, switch codex_contained_writes): the creative admin landing.
- * Off: Create Codex task opens the task dialog on this page, as before.
- * On: New task in Tasks links to /tasks filled in from the client and
+ * B44 (C-200; codex_contained_writes retired in FS4): the creative admin landing.
+ * New task in Tasks links to /tasks filled in from the client and
  * campaign; the dialog is not rendered and the roster is not read.
  */
-import fs from "node:fs"
-import path from "node:path"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -57,9 +54,9 @@ describe("Creative admin landing containment (B44, C-200)", () => {
     vi.unstubAllGlobals()
   })
 
-  async function mount(props: { codexEnabled: boolean; containedWrites?: boolean }) {
+  async function mount() {
     await act(async () => {
-      root.render(<CreativeAdminLanding {...props} />)
+      root.render(<CreativeAdminLanding />)
     })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0))
@@ -70,24 +67,16 @@ describe("Creative admin landing containment (B44, C-200)", () => {
 
   const buttonsText = () => [...document.body.querySelectorAll("button, a")].map((el) => el.textContent?.trim())
 
-  it("switch off: Create Codex task and the task dialog on this page, as before", async () => {
-    await mount({ codexEnabled: true, containedWrites: false })
-    expect(buttonsText()).toContain("Create Codex task")
-    expect(buttonsText()).not.toContain("New task in Tasks")
-    expect(dialogRenders.length).toBeGreaterThan(0)
-    expect(fetchMock.mock.calls.map((c) => String(c[0]))).toContain("/api/codex/team?active=0&per_page=100")
-  })
-
-  it("switch on: New task in Tasks, no task dialog, no roster read", async () => {
-    await mount({ codexEnabled: true, containedWrites: true })
+  it("New task in Tasks, no task dialog, no roster read", async () => {
+    await mount()
     expect(buttonsText()).toContain("New task in Tasks")
     expect(buttonsText()).not.toContain("Create Codex task")
     expect(dialogRenders).toHaveLength(0)
     expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/codex"))).toBe(false)
   })
 
-  it("switch on, nothing picked: New task in Tasks is a button that asks for a client and campaign, not a link (B44fix R7)", async () => {
-    await mount({ codexEnabled: true, containedWrites: true })
+  it("nothing picked: New task in Tasks is a button that asks for a client and campaign, not a link (B44fix R7)", async () => {
+    await mount()
     const controls = [...document.body.querySelectorAll("button, a")].filter((el) => el.textContent?.trim() === "New task in Tasks")
     expect(controls).toHaveLength(1)
     expect(controls[0].tagName).toBe("BUTTON")
@@ -95,13 +84,6 @@ describe("Creative admin landing containment (B44, C-200)", () => {
     expect(document.body.querySelector('a[href^="/tasks"]')).toBeNull()
     await act(async () => (controls[0] as HTMLButtonElement).click())
     expect(toasts.map((t) => t.title)).toEqual(["Select client and campaign"])
-    expect(dialogRenders).toHaveLength(0)
-  })
-
-  it("codex off: neither control (process copy only), switch or not", async () => {
-    await mount({ codexEnabled: false, containedWrites: true })
-    expect(buttonsText()).not.toContain("New task in Tasks")
-    expect(buttonsText()).not.toContain("Create Codex task")
     expect(dialogRenders).toHaveLength(0)
   })
 
@@ -136,11 +118,4 @@ describe("Creative admin landing containment (B44, C-200)", () => {
     expect(parsed.prefill.description).toContain(`Campaign: ${label}`)
   })
 
-  it("source: the page reads the switch on the server; the dialog renders only with it off", () => {
-    const page = fs.readFileSync(path.join(process.cwd(), "app/creative/page.tsx"), "utf8")
-    expect(page).toContain(`isFeatureOn("codex_contained_writes")`)
-    expect(page).toContain("containedWrites={containedWrites}")
-    const src = fs.readFileSync(path.join(process.cwd(), "components/creative/CreativeAdminLanding.tsx"), "utf8")
-    expect(src).toContain("{codexEnabled && !containedWrites ? (\n        <TaskFormDialog")
-  })
 })

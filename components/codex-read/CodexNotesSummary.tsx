@@ -9,7 +9,6 @@
 import { useEffect, useState } from "react"
 import { FileText, Gavel } from "lucide-react"
 
-import { clientFeatureOn } from "@/lib/features/client"
 import { codexGet } from "@/lib/codex/readFetch"
 import { workTasksHref } from "@/lib/codex/workView"
 
@@ -75,7 +74,7 @@ export function CodexNotesSummaryView({
 }
 
 function CodexNotesSummary({ kind, refValue }: { kind: "client" | "mba"; refValue: string | null | undefined }) {
-  const on = clientFeatureOn("codex_notes")
+  const on = true
   const ref = (refValue ?? "").trim()
   const [data, setData] = useState<{ notes: NoteItem[]; decisions: DecisionItem[] } | null>(null)
 

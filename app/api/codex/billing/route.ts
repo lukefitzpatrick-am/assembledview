@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server"
 import { readMbaInvoiced } from "@/lib/finance/mbaInvoiced.server"
-import { isFeatureOn } from "@/lib/features/server"
 import { codexFlagGuard, jsonError, requireCodexInternalAccess } from "../_shared"
 
 export const runtime = "nodejs"
@@ -14,7 +13,6 @@ export const runtime = "nodejs"
 export async function GET(request: Request) {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_work_views"))) return jsonError(404, "not_found")
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return auth.error
   if (!auth.roles.includes("admin")) return jsonError(403, "forbidden", "Billing figures are for admins.")

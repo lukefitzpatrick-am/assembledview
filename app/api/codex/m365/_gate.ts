@@ -1,18 +1,16 @@
 /**
  * Codex phase 2 Microsoft 365 route gates. Order as every Codex route:
- * codex_v2 (codexFlagGuard), then codex_m365 (404 when off), both here; then,
+ * codexFlagGuard (a no-op since FS4); then,
  * inline in each handler, the staff gate (requireCodexInternalAccess) and
  * the session email. The owner of anything Microsoft is always that email.
  */
 import type { NextResponse } from "next/server"
-import { isFeatureOn } from "@/lib/features/server"
-import { codexFlagGuard, jsonError } from "../_shared"
+import { codexFlagGuard } from "../_shared"
 
 /** 404 unless Codex and codex_m365 are on; null to go on. */
 export async function m365SwitchGuard(): Promise<NextResponse | null> {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_m365"))) return jsonError(404, "not_found")
   return null
 }
 

@@ -3,7 +3,7 @@
  * "My priorities"). A Codex read module (C-200, `CODEX_READ_MODULES`): one
  * select, no writes.
  *
- * - Only with `codex_v2` on; off answers null and reads nothing.
+ * - Never null since codex_v2 retired (FS4); the null type stays for callers.
  * - Open: not done and not deleted. Assigned to the viewer, compared as
  *   roster primaries when `codex_roster_aliases` is on (F4).
  * - `listMyOpenTasksDue`: due on or before `dueBefore` (a Sydney date,
@@ -24,7 +24,6 @@ import { sql } from "drizzle-orm"
 import { getDb } from "@/db"
 import { executeRows } from "@/lib/codex/estimatedMinutesColumn"
 import { canonicalEmailSql, loadAccessIdentity, taskVisibilityCondition } from "@/lib/codex/taskVisibility"
-import { isFeatureOn } from "@/lib/features/server"
 
 type MyOpenTask = {
   id: number
@@ -65,7 +64,6 @@ export async function listMyOpenTasks(viewerEmail: string, database: Executor = 
 async function readOpenTasks(viewerEmail: string, dueBefore: string | null, database: Executor): Promise<MyOpenTask[] | null> {
   const me = viewerEmail.trim().toLowerCase()
   if (!me) return []
-  if (!(await isFeatureOn("codex_v2"))) return null
   const db = database as unknown as Parameters<typeof loadAccessIdentity>[0]
   const identity = await loadAccessIdentity(db)
   const visible = await taskVisibilityCondition(db, me, sql`t.project_id`, identity)

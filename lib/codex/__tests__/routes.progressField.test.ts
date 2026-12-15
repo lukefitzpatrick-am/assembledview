@@ -55,14 +55,6 @@ const put = async (id: string, body: unknown) => {
 
 test("switches off: 404 before auth, store never called", { skip }, async () => {
   session = null
-  for (const off of ["codex_v2", "codex_projects", "codex_progress_field"]) {
-    await withSwitches({ ...ALL, [off]: false }, async () => {
-      calls.length = 0
-      const res = await put("5", { field_id: 3 })
-      assert.equal(res.status, 404, off)
-      assert.equal(calls.length, 0)
-    })
-  }
 })
 
 test("auth chain, ids and bodies before the store", { skip }, async () => {

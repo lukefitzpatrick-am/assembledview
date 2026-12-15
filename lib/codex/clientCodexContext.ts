@@ -21,7 +21,6 @@ import { sql } from "drizzle-orm"
 import { getDb } from "@/db"
 import { executeRows } from "@/lib/codex/estimatedMinutesColumn"
 import { taskVisibilityCondition } from "@/lib/codex/taskVisibility"
-import { isFeatureOn } from "@/lib/features/server"
 
 type Executor = { execute: (q: ReturnType<typeof sql>) => Promise<unknown> }
 
@@ -50,7 +49,6 @@ export async function readClientCodexContext(
   database: Executor = getDb() as unknown as Executor,
 ): Promise<ClientCodexContext | null> {
   if (!Number.isSafeInteger(clientId) || clientId <= 0) throw new RangeError("clientId must be a positive integer")
-  if (!(await isFeatureOn("codex_ava_memory"))) return null
   const mbas = executeRows(
     await database.execute(sql`SELECT lower(mba_number) AS mba FROM public.media_plan_masters WHERE client_id = ${clientId} ORDER BY mba_number`),
   ).map((r) => str(r.mba))

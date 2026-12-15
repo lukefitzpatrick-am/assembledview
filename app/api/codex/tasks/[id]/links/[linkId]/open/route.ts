@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server"
 import { getTaskLink } from "@/lib/codex/linksRepo"
 import { isOwnerOnly, m365OpenUrl } from "@/lib/codex/m365Links"
-import { isFeatureOn } from "@/lib/features/server"
 import { codexFlagGuard, hiddenTaskGuard, jsonError, requireCodexInternalAccess, sessionEmail } from "../../../../../_shared"
 import { linkRouteId, linksErrorResponse } from "../../../../../links/_gate"
 
@@ -19,7 +18,6 @@ type RouteContext = { params: Promise<{ id: string; linkId: string }> }
 export async function GET(request: Request, context: RouteContext) {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_links")) || !(await isFeatureOn("codex_m365"))) return jsonError(404, "not_found")
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return auth.error
   const hidden = await hiddenTaskGuard(context, auth.session)

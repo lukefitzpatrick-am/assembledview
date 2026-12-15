@@ -69,9 +69,6 @@ test("decisions: gates, author from the session, no edit path, refusals and 500"
   calls.length = 0
   const routes = await import("../../../app/api/codex/decisions/route.js")
   assert.deepEqual(Object.keys(routes).filter((k) => /^[A-Z]+$/.test(k)).sort(), ["GET", "POST"])
-  await withSwitches({ ...ON, codex_notes: false }, async () => {
-    assert.equal((await routes.GET(req("/api/codex/decisions?kind=client&ref=4"))).status, 404)
-  })
   await withSwitches(ON, async () => {
     assert.equal((await routes.GET(req("/api/codex/decisions?kind=client&ref=4"))).status, 401)
     session = { user: { email: "x@x.au", roles: ["client"] } }
@@ -102,9 +99,6 @@ test("threads: gates, author from the session, paging, edit refusals, follow", {
   const thread = await import("../../../app/api/codex/threads/route.js")
   const message = await import("../../../app/api/codex/threads/messages/[id]/route.js")
   const follow = await import("../../../app/api/codex/threads/follow/route.js")
-  await withSwitches({ ...ON, codex_v2: false }, async () => {
-    assert.equal((await thread.GET(req("/api/codex/threads?kind=mba&ref=golf025"))).status, 404)
-  })
   await withSwitches(ON, async () => {
     assert.equal((await thread.POST(req("/api/codex/threads?kind=mba&ref=golf025", "POST", { body: "hi" }))).status, 401)
     session = { user: { email: "x@x.au", roles: ["client"] } }

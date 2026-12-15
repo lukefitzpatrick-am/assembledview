@@ -11,7 +11,6 @@ import {
   readStoredTaskDetailWidth,
 } from "@/lib/codex/taskDetailWidth"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { clientFeatureOn } from "@/lib/features/client"
 import { taskPanelStyle } from "@/lib/codex/phoneLayout"
 import { cn } from "@/lib/utils"
 
@@ -26,7 +25,7 @@ export function TaskDetailSlideOver({
 }) {
   const [width, setWidth] = useState(TASK_DETAIL_WIDTH_DEFAULT)
   const isMobile = useIsMobile()
-  const phone = isMobile && clientFeatureOn("codex_phone_layout")
+  const phone = isMobile
   const widthRef = useRef(width)
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null)
 

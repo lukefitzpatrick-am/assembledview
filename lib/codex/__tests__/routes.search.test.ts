@@ -1,6 +1,6 @@
 /**
  * GET /api/codex/search (F8, B37): gate order and query handling.
- * codex_v2 off 404, codex_search off 404, no session 401, not staff 403,
+ * no session 401, not staff 403,
  * short query 400, then the repo with the normalised query and limit.
  * Requires --experimental-test-module-mocks.
  */
@@ -87,34 +87,6 @@ async function call(switches: { codex: boolean; search: boolean; notes?: boolean
 
 const URL_OK = "http://l/api/codex/search?q=%20brand%20%20report%20&limit=50"
 
-test("codex_v2 off: 404 before auth, repo not called", { skip }, async () => {
-  searchCalls.length = 0
-  session = null
-  const res = await call({ codex: false, search: true }, URL_OK)
-  assert.equal(res.status, 404)
-  assert.deepEqual(await res.json(), { error: "not_found" })
-  assert.equal(searchCalls.length, 0)
-})
-
-test("codex_search off: 404 before auth, repo not called", { skip }, async () => {
-  searchCalls.length = 0
-  session = { user: { email: "luke@x.au", roles: ["admin"] } }
-  const res = await call({ codex: true, search: false }, URL_OK)
-  assert.equal(res.status, 404)
-  assert.equal(searchCalls.length, 0)
-})
-
-test("codex_search off comes before auth: 404 with no session and with a client role", { skip }, async () => {
-  searchCalls.length = 0
-  for (const who of [null, { user: { email: "c@client.com", roles: ["client"] } }]) {
-    session = who
-    const res = await call({ codex: true, search: false }, URL_OK)
-    assert.equal(res.status, 404, `session ${JSON.stringify(who)}`)
-    assert.deepEqual(await res.json(), { error: "not_found" })
-  }
-  assert.equal(searchCalls.length, 0)
-})
-
 test("no session: 401", { skip }, async () => {
   session = null
   const res = await call({ codex: true, search: true }, URL_OK)
@@ -163,18 +135,16 @@ test("a repo failure is a 500 without the error detail", { skip }, async () => {
   }
 })
 
-test("codex_notes on: notes, decisions and threads come back as their own group; off: no group", { skip }, async () => {
+test("codex_notes on: notes, decisions and threads come back as their own group", { skip }, async () => {
   session = { user: { email: "staff@assembledmedia.com.au", roles: ["admin"] } }
   const on = (await (await call({ codex: true, search: true, notes: true }, URL_OK)).json()) as { notes?: { items: Array<{ id: number }> } }
   assert.equal(on.notes?.items[0]?.id, 7)
-  const off = (await (await call({ codex: true, search: true }, URL_OK)).json()) as { notes?: unknown }
-  assert.equal(off.notes, undefined)
   session = null
 })
 
 type AllBody = { clients?: unknown; plans?: unknown; billing?: unknown; files?: unknown; files_connect_url?: string }
 
-test("codex_search_all on: clients, plans, billing and files; a Connect link when Microsoft 365 isn't usable; off: none", { skip }, async () => {
+test("codex_search_all on: clients, plans, billing and files; a Connect link when Microsoft 365 isn't usable", { skip }, async () => {
   // Codex is admin only today (CODEX_SHADOW_ROLES), so billing, admin only like the billing pages, shows to every Codex user.
   allCalls.length = 0
   session = { user: { email: "luke@assembledmedia.com.au", roles: ["admin"] } }
@@ -187,11 +157,6 @@ test("codex_search_all on: clients, plans, billing and files; a Connect link whe
   const connected = (await (await call({ codex: true, search: true, all: true }, URL_OK)).json()) as AllBody
   assert.ok(connected.files)
   assert.equal(connected.files_connect_url, undefined)
-
-  allCalls.length = 0
   filesOutcome = null
-  const off = (await (await call({ codex: true, search: true, notes: true }, URL_OK)).json()) as AllBody
-  assert.equal(off.clients, undefined)
-  assert.equal(allCalls.length, 0, "switch off: no phase 4 query")
   session = null
 })

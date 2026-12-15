@@ -77,7 +77,7 @@ export async function readMyList(ownerEmail: string, opts: { followedMbas?: Read
   const byId = new Map(clients.map((c) => [c.id, c.name]))
   const clientName = (id: number | null) => (id == null ? null : (byId.get(id) ?? null))
 
-  // Tasks (codex_v2) switched off: say so rather than show an empty lane.
+  // No task read (null): say so rather than show an empty lane.
   if (tasks === null) missing.push("your tasks (Tasks is switched off)")
   const open: MyListItem[] = [
     ...(tasks ?? []).map((t) => ({

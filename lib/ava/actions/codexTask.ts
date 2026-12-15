@@ -11,7 +11,6 @@ import { resolveAssigneeForWrite } from "@/lib/codex/assigneeWrite"
 import { codexClientExists } from "@/lib/codex/clientExists"
 import { createTask } from "@/lib/codex/repo"
 import { validateTaskInput } from "@/lib/codex/types"
-import { isFeatureOn } from "@/lib/features/server"
 
 import type { CodexTaskProposal } from "./types"
 
@@ -33,7 +32,7 @@ export async function createTaskFromAvaProposal(p: CodexTaskProposal, actorEmail
       assigneeName: assignee.name ?? null,
       source: "ava",
       createdByEmail: actorEmail,
-      trackAssignedBy: await isFeatureOn("codex_projects"),
+      trackAssignedBy: true,
     },
     actorEmail,
   )

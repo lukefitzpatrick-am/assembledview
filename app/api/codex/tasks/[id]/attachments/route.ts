@@ -24,7 +24,6 @@ type RouteContext = { params: Promise<{ id: string }> }
 async function gate(request: Request, context: RouteContext) {
   const flag = await codexFlagGuard()
   if (flag) return { ok: false as const, error: flag }
-  if (!(await isFeatureOn("codex_projects"))) return { ok: false as const, error: jsonError(404, "not_found") }
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return { ok: false as const, error: auth.error }
   const email = sessionEmail(auth.session)

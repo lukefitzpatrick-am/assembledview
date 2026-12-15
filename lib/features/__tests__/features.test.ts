@@ -121,25 +121,6 @@ test("isFeatureOn: a row beats env; a failed read falls back to env", async () =
   }
 })
 
-test("codex_v2 (F1): a row wins over CODEX_V2 both ways; no row reads the env; with no row it is listed for Save current values", async () => {
-  const def = featureDefinition("codex_v2")!
-  assert.equal(def.envName, "CODEX_V2", "the env fallback stays until production has a row (F1)")
-  assert.deepEqual(resolveFeature(def, new Map([["codex_v2", row("codex_v2", false)]]), { CODEX_V2: "on" }), { enabled: false, source: "switch" })
-  assert.deepEqual(resolveFeature(def, new Map([["codex_v2", row("codex_v2", true)]]), {}), { enabled: true, source: "switch" })
-  assert.deepEqual(resolveFeature(def, new Map(), { CODEX_V2: "on" }), { enabled: true, source: "env" })
-  assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
-  // A failed switch read gives no rows: CODEX_V2 is read again (L5, until the fallback goes).
-  assert.deepEqual(resolveFeature(def, null, { CODEX_V2: "on" }), { enabled: true, source: "env" })
-  const unsaved = unsavedFeatureSwitches(new Map(), { CODEX_V2: "on" })
-  assert.deepEqual(unsaved.find((u) => u.key === "codex_v2"), { key: "codex_v2", enabled: true, source: "env" })
-  try {
-    setFeatureRowReaderForTests(async () => new Map([["codex_v2", row("codex_v2", false)]]))
-    assert.equal(await isFeatureOn("codex_v2", { CODEX_V2: "on" }), false)
-  } finally {
-    setFeatureRowReaderForTests(null)
-  }
-})
-
 test("roster_rules (B53, S18): new switch, default off, no env fallback, no requires, needs 0119, sent to the browser", () => {
   const def = featureDefinition("roster_rules")!
   assert.equal(def.defaultOn, false)
@@ -151,98 +132,24 @@ test("roster_rules (B53, S18): new switch, default off, no env fallback, no requ
   assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
 })
 
-test("codex_roster_aliases (F16): new switch, default off, no env fallback, needs codex_v2, sent to the browser", () => {
+test("codex_roster_aliases (F16): new switch, default off, no env fallback, no requires, sent to the browser", () => {
   const def = featureDefinition("codex_roster_aliases")!
   assert.equal(def.defaultOn, false)
   assert.equal(def.envName, undefined)
-  assert.deepEqual(def.requires, ["codex_v2"])
+  assert.equal(def.requires, undefined)
   assert.equal(def.clientVisible, true)
   assert.ok((CLIENT_FEATURE_KEYS as readonly string[]).includes("codex_roster_aliases"))
   assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
 })
 
-test("codex_search (F8): new switch, default off, no env fallback, needs codex_v2, sent to the browser", () => {
-  const def = featureDefinition("codex_search")!
-  assert.equal(def.defaultOn, false)
-  assert.equal(def.envName, undefined)
-  assert.deepEqual(def.requires, ["codex_v2"])
-  assert.equal(def.clientVisible, true)
-  assert.ok((CLIENT_FEATURE_KEYS as readonly string[]).includes("codex_search"))
-  assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
-})
-
-test("codex_saved_views (F8): new switch, default off, no env fallback, needs codex_v2, sent to the browser", () => {
-  const def = featureDefinition("codex_saved_views")!
-  assert.equal(def.defaultOn, false)
-  assert.equal(def.envName, undefined)
-  assert.deepEqual(def.requires, ["codex_v2"])
-  assert.equal(def.clientVisible, true)
-  assert.ok((CLIENT_FEATURE_KEYS as readonly string[]).includes("codex_saved_views"))
-  assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
-})
-
-test("codex_projects (S1, B38): new switch, default off, no env fallback, needs codex_v2, sent to the browser", async () => {
-  const def = featureDefinition("codex_projects")!
-  assert.equal(def.defaultOn, false)
-  assert.equal(def.envName, undefined)
-  assert.deepEqual(def.requires, ["codex_v2"])
-  assert.equal(def.clientVisible, true)
-  assert.ok((CLIENT_FEATURE_KEYS as readonly string[]).includes("codex_projects"))
-  assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
-  try {
-    setFeatureRowReaderForTests(async () => new Map([["codex_projects", row("codex_projects", true)]]))
-    assert.equal(await isFeatureOn("codex_projects", {}), false, "B48: off while codex_v2 is off")
-    setFeatureRowReaderForTests(async () => new Map([["codex_projects", row("codex_projects", true)], ["codex_v2", row("codex_v2", true)]]))
-    assert.equal(await isFeatureOn("codex_projects", {}), true)
-  } finally {
-    setFeatureRowReaderForTests(null)
-  }
-})
-
-test("codex_notifications (B41): new switch, default off, no env fallback, needs codex_projects, sent to the browser", () => {
+test("codex_notifications (B41): new switch, default off, no env fallback, no requires, sent to the browser", () => {
   const def = featureDefinition("codex_notifications")!
   assert.equal(def.defaultOn, false)
   assert.equal(def.envName, undefined)
-  assert.deepEqual(def.requires, ["codex_projects"])
+  assert.equal(def.requires, undefined)
   assert.equal(def.clientVisible, true)
   assert.ok((CLIENT_FEATURE_KEYS as readonly string[]).includes("codex_notifications"))
   assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
-})
-
-for (const key of ["codex_progress_field", "codex_my_work"]) {
-  test(`${key} (B42): new switch, default off, no env fallback, needs codex_projects, sent to the browser`, () => {
-    const def = featureDefinition(key)!
-    assert.equal(def.defaultOn, false)
-    assert.equal(def.envName, undefined)
-    assert.deepEqual(def.requires, ["codex_projects"])
-    assert.equal(def.clientVisible, true)
-    assert.ok((CLIENT_FEATURE_KEYS as readonly string[]).includes(key))
-    assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
-  })
-}
-
-test("codex_progress_field's description names the 409 progress_conflict refusal it turns on (PACK3 review P5)", () => {
-  assert.match(featureDefinition("codex_progress_field")!.description, /409 progress_conflict/)
-})
-
-test("codex_progress_field's description says a link saved while the switch was off must be linked again (PACK4fix R6)", () => {
-  assert.match(featureDefinition("codex_progress_field")!.description, /saved while this switch was off set nothing on done tasks: after turning it on, link the field again/)
-})
-
-test("codex_contained_writes (B44, C-200): new switch, default off, no env fallback, needs codex_v2, sent to the browser", () => {
-  const def = featureDefinition("codex_contained_writes")!
-  assert.equal(def.defaultOn, false)
-  assert.equal(def.envName, undefined)
-  assert.deepEqual(def.requires, ["codex_v2"])
-  assert.equal(def.clientVisible, true)
-  assert.equal(def.area, "platform")
-  assert.equal(def.toggleRole, "admin")
-  assert.ok((CLIENT_FEATURE_KEYS as readonly string[]).includes("codex_contained_writes"))
-  assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
-  assert.match(def.description, /C-200/)
-  assert.match(def.description, /never saves on load/)
-  assert.match(def.description, /Off: each page keeps its own dialog and writes as before/)
-  assert.match(def.description, /List shortened/, "PACK4fix R6: a long change list is cut to fit the link")
 })
 
 test("toggle invalidation: the next read after invalidate sees the new row", async () => {
@@ -455,36 +362,9 @@ test("B54: publish_validation is off by default, a planning switch sent to the b
   }
 })
 
-test("codex_m365 (Codex phase 2): new switch, default off, no env fallback, needs codex_v2 and codex_links and migration 0128, sent to the browser", () => {
-  const def = featureDefinition("codex_m365")!
-  assert.equal(def.defaultOn, false)
-  assert.equal(def.envName, undefined)
-  assert.deepEqual(def.requires, ["codex_v2", "codex_links"])
-  assert.equal(def.requiresMarker, "0128_codex_m365")
-  assert.equal(def.clientVisible, true)
-  assert.ok((CLIENT_FEATURE_KEYS as readonly string[]).includes("codex_m365"))
-  assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
-})
-
-test("codex_notes (Codex phase 3): new switch, default off, no env fallback, needs codex_v2, codex_links, codex_work_views and migration 0129, sent to the browser", () => {
-  const def = featureDefinition("codex_notes")!
-  assert.equal(def.defaultOn, false)
-  assert.equal(def.envName, undefined)
-  assert.deepEqual(def.requires, ["codex_v2", "codex_links", "codex_work_views"])
-  assert.equal(def.requiresMarker, "0129_codex_notes")
-  assert.equal(def.clientVisible, true)
-  assert.ok((CLIENT_FEATURE_KEYS as readonly string[]).includes("codex_notes"))
-  assert.deepEqual(resolveFeature(def, null, {}), { enabled: false, source: "default" })
-})
-
-test("Codex phase 4 and 5 switches: default off, no env fallback, their requires and marker, browser only where the page needs them", () => {
+test("codex_routines (Codex phase 4): default off, no env fallback, needs codex_notifications and marker 0133, sent to the browser", () => {
   const want: Record<string, { requires: string[]; marker?: string; client: boolean }> = {
-    codex_search_all: { requires: ["codex_v2", "codex_search", "codex_notes"], marker: "0133_codex_phase4", client: false },
-    codex_ava_memory: { requires: ["codex_v2", "codex_notes"], client: false },
-    codex_ava_drafts: { requires: ["codex_v2"], marker: "0133_codex_phase4", client: true },
-    codex_routines: { requires: ["codex_v2", "codex_notes", "codex_notifications"], marker: "0133_codex_phase4", client: true },
-    codex_onboarding: { requires: ["codex_v2"], client: true },
-    codex_phone_layout: { requires: ["codex_v2"], client: true },
+    codex_routines: { requires: ["codex_notifications"], marker: "0133_codex_phase4", client: true },
   }
   for (const [key, w] of Object.entries(want)) {
     const def = featureDefinition(key)!

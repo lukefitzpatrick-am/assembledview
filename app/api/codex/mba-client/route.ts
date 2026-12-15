@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server"
 import { sql } from "drizzle-orm"
 import { db, schema } from "@/db"
-import { isFeatureOn } from "@/lib/features/server"
 import { codexFlagGuard, jsonError, requireCodexInternalAccess } from "../_shared"
 
 export const runtime = "nodejs"
@@ -17,7 +16,6 @@ export async function GET(request: Request) {
   const flag = await codexFlagGuard()
   if (flag) return flag
   // Only the palette's capture uses it, and that is behind codex_contained_writes.
-  if (!(await isFeatureOn("codex_contained_writes"))) return jsonError(404, "not_found")
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return auth.error
   const mba = new URL(request.url).searchParams.get("mba")?.trim() ?? ""

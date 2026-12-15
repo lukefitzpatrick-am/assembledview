@@ -140,6 +140,10 @@ if (supportsMockModule()) {
       },
     },
   })
+  const none = async () => ({ items: [], more: false })
+  await mock.module!("@/lib/codex/scopeSearch", { namedExports: { searchScopeItems: none } })
+  await mock.module!("@/lib/codex/searchAll", { namedExports: { searchClients: none, searchPlans: none, searchBillingRecords: none } })
+  await mock.module!("@/lib/codex/searchFiles", { namedExports: { searchFiles: async () => ({ connect_url: null }) } })
   await mock.module!("@/lib/codex/savedViewsRepo", {
     namedExports: {
       listSavedViews: rec("listSavedViews", []),
@@ -359,11 +363,6 @@ test("saved views of a project the viewer cannot see: none listed, none saved, c
   // codex_projects off: a project view cannot be changed even by its owner
   visibleProjects.add(6)
   try {
-    await withSwitches({ ...ON, codex_projects: false }, async () => {
-      session = staff(OUT)
-      assert.equal((await view.PATCH(req("PATCH", `${V}/1`, { name: "x" }), ctx({ id: "1" }))).status, 404)
-      assert.equal((await view.DELETE(req("DELETE", `${V}/1`), ctx({ id: "1" }))).status, 404)
-    })
     await withSwitches(ON, async () => {
       assert.equal((await view.PATCH(req("PATCH", `${V}/1`, { name: "x" }), ctx({ id: "1" }))).status, 200)
     })
@@ -372,7 +371,7 @@ test("saved views of a project the viewer cannot see: none listed, none saved, c
   }
 })
 
-test("My Work: my_work reaches the store with the primary email and replaces mine and the assignee; off, it is ignored", { skip }, async () => {
+test("My Work: my_work reaches the store with the primary email and replaces mine and the assignee", { skip }, async () => {
   const list = await import("../../../app/api/codex/tasks/route.js")
   const counts = await import("../../../app/api/codex/tasks/status-counts/route.js")
   await withSwitches({ ...ON, codex_my_work: true }, async () => {
@@ -393,13 +392,6 @@ test("My Work: my_work reaches the store with the primary email and replaces min
     lastFilters.length = 0
     await list.GET(req("GET", `${T}?my_work=assigned`))
     assert.equal(lastFilters[0].myWorkEmail, "ellie@x.au", "alias login read as the primary email (N1)")
-  })
-  await withSwitches({ ...ON, codex_my_work: false }, async () => {
-    session = staff("Luke@X.au")
-    lastFilters.length = 0
-    await list.GET(req("GET", `${T}?my_work=following&mine=1`))
-    assert.equal(lastFilters[0].myWork, undefined)
-    assert.equal(lastFilters[0].mineForEmail, "luke@x.au", "switch off: as before")
   })
   await withSwitches({ ...ON, codex_my_work: true }, async () => {
     session = staff("Luke@X.au")

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import { isFeatureOn } from "@/lib/features/server"
 import { PROJECT_FAILURE_STATUS } from "@/lib/codex/projectFailureStatus"
-import { createComment, listComments } from "@/lib/codex/repo"
+import { createComment } from "@/lib/codex/repo"
 import {
   codexFlagGuard,
   requireCodexInternalAccess,
@@ -40,19 +40,14 @@ export async function GET(request: Request, context: RouteContext) {
       )
     }
 
-    // codex_projects (B41): comments carry their mentions, and a private
-    // project's task is not found for someone who cannot see it. Off, as
-    // before. The store loads only with the switch on.
-    if (await isFeatureOn("codex_projects")) {
-      const viewer = sessionEmail(auth.session)
-      if (!viewer) return NextResponse.json({ error: "unauthorised" }, { status: 401 })
-      const { listCommentsWithMentions } = await import("@/lib/codex/collabRepo")
-      const result = await listCommentsWithMentions(taskId, viewer)
-      if (!result.ok) return NextResponse.json({ error: "not_found" }, { status: 404 })
-      return NextResponse.json({ items: result.items })
-    }
-    const items = await listComments(taskId)
-    return NextResponse.json({ items })
+    // B41: comments carry their mentions, and a private project's task is
+    // not found for someone who cannot see it.
+    const viewer = sessionEmail(auth.session)
+    if (!viewer) return NextResponse.json({ error: "unauthorised" }, { status: 401 })
+    const { listCommentsWithMentions } = await import("@/lib/codex/collabRepo")
+    const result = await listCommentsWithMentions(taskId, viewer)
+    if (!result.ok) return NextResponse.json({ error: "not_found" }, { status: 404 })
+    return NextResponse.json({ items: result.items })
   } catch (error) {
     console.error("Failed to list comments:", error)
     return NextResponse.json(
@@ -120,7 +115,7 @@ export async function POST(request: Request, context: RouteContext) {
     // the people mentioned follow the task; with codex_notifications on they
     // are told. Tokens that match two people, no one, or someone who cannot
     // see a private project stay text and come back in `unresolved_mentions`.
-    if (actor && (await isFeatureOn("codex_projects"))) {
+    if (actor) {
       const [{ createCommentWithMentions }, { loadRosterPeople }, { unresolvedMentionMessage }] = await Promise.all([
         import("@/lib/codex/collabRepo"),
         import("@/lib/codex/rosterRead"),

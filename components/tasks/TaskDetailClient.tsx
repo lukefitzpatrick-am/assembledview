@@ -67,7 +67,6 @@ const TaskLinksPanel = dynamic(() => import("@/components/tasks/TaskLinksPanel")
 /** Ask AVA for a draft (roadmap phase 4, codex_ava_drafts): loaded only with the switch on. */
 const AskAvaDraft = dynamic(() => import("@/components/tasks/AskAvaDraft").then((m) => m.AskAvaDraft), { ssr: false })
 import { CommentBody } from "@/components/tasks/CommentBody"
-import { clientFeatureOn } from "@/lib/features/client"
 
 type ClientOption = {
   id: number
@@ -141,9 +140,9 @@ export function TaskDetailClient({ taskId }: Props) {
   const { user } = useUser()
   const meEmail = (user?.email ?? "").trim().toLowerCase() || null
   /** Project details, subtasks, fields and ASAP (B40): codex_projects on. */
-  const projectsOn = clientFeatureOn("codex_projects")
-  const avaDraftsOn = clientFeatureOn("codex_ava_drafts")
-  const linksOn = clientFeatureOn("codex_links")
+  const projectsOn = true
+  const avaDraftsOn = true
+  const linksOn = true
 
   const [task, setTask] = useState<CodexTask | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)

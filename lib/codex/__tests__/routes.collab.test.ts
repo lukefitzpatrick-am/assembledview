@@ -191,15 +191,13 @@ async function statuses(all: Call[]): Promise<number[]> {
   return out
 }
 
-test("every method: codex_v2 off 404, its own switch off 404 (with or without a session), no session 401, client 403, no email 401", { skip }, async () => {
+test("every method: its own switch off 404 (with or without a session), no session 401, client 403, no email 401", { skip }, async () => {
   const all = await routes()
   assert.equal(all.length, 10)
   calls.length = 0
   mode = "ok"
   for (const who of [STAFF, null, { user: { email: "c@client.com", roles: ["client"] } }]) {
     session = who
-    assert.deepEqual(await withSwitches({ codex: false }, () => statuses(all)), all.map(() => 404), "codex_v2 off")
-    assert.deepEqual(await withSwitches({ projects: false }, () => statuses(all)), all.map(() => 404), "codex_projects off (notifications needs it)")
     assert.deepEqual(
       await withSwitches({ notifications: false }, () => statuses(all)),
       all.map((c) => (c.gate === "notifications" ? 404 : who === STAFF ? c.okStatus : who === null ? 401 : 403)),
@@ -386,7 +384,7 @@ test("download: the store's type and a download disposition, never the blob's; r
   mode = "ok"
 })
 
-test("comments: with codex_projects on the mention store is used and a client-sent mentions key is ignored; off as before", { skip }, async () => {
+test("comments: the mention store is used and a client-sent mentions key is ignored", { skip }, async () => {
   const comments = await import("../../../app/api/codex/tasks/[id]/comments/route.js")
   session = STAFF
   mode = "ok"
@@ -406,12 +404,6 @@ test("comments: with codex_projects on the mention store is used and a client-se
   assert.equal(input.authorEmail, "luke@x.au")
   assert.equal(input.notify, false)
   assert.equal("mentions" in input, false)
-
-  calls.length = 0
-  const off = await withSwitches({ projects: false }, () => comments.POST(req("POST", `${T}/7/comments`, { body: "hi @x" }), ctx({ id: "7" })))
-  assert.equal(off.status, 201)
-  await withSwitches({ projects: false }, () => comments.GET(req("GET", `${T}/7/comments`), ctx({ id: "7" })))
-  assert.deepEqual(calls.map((c) => c.fn), ["createComment", "listComments"], "switch off: the plain store, no mentions")
 
   calls.length = 0
   const listed = await withSwitches({}, () => comments.GET(req("GET", `${T}/7/comments`), ctx({ id: "7" })))
@@ -436,8 +428,6 @@ test("cron: secret required; off or wrong hour skipped; the Melbourne 08:00 run 
   calls.length = 0
   const off = await withSwitches({ notifications: false }, () => run("2026-11-12T21:30:00Z"))
   assert.equal(((await off.json()) as { reason: string }).reason, "switch_off")
-  const offProjects = await withSwitches({ projects: false }, () => run("2026-11-12T21:30:00Z"))
-  assert.equal(((await offProjects.json()) as { reason: string }).reason, "switch_off")
   const late = await withSwitches({}, () => run("2026-11-12T22:30:00Z"))
   assert.equal(((await late.json()) as { reason: string }).reason, "not_melbourne_0800_hour")
   assert.equal(calls.length, 0)

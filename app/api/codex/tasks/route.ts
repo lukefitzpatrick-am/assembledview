@@ -80,7 +80,7 @@ export async function parseTaskListFilters(
   // roster resolver, aliases with codex_roster_aliases; review N1). Off: ignored.
   const myWorkTab = parseMyWorkTab(url.searchParams.get("my_work"))
   let myWorkEmail: string | null = null
-  if (myWorkTab && (await isFeatureOn("codex_my_work"))) {
+  if (myWorkTab) {
     const login = (await getCurrentUser(request))?.email?.trim() || null
     if (!login) {
       return {
@@ -136,12 +136,10 @@ export async function GET(request: Request) {
 
     // B42 (C-211): tasks in a private project the viewer cannot see are left out.
     const data = await listTasks({ ...parsed.filters, viewerEmail: sessionEmail(auth.session) })
-    // codex_projects (B40): rows carry type, dates, assigned by and field values
-    // (a subtask shows as one, not as a help request). Off: as before.
-    if (await isFeatureOn("codex_projects")) {
-      const { attachTaskS1Fields } = await import("@/lib/codex/projectsRepo")
-      data.items = await attachTaskS1Fields(data.items)
-    }
+    // B40: rows carry type, dates, assigned by and field values
+    // (a subtask shows as one, not as a help request).
+    const { attachTaskS1Fields } = await import("@/lib/codex/projectsRepo")
+    data.items = await attachTaskS1Fields(data.items)
 
     return NextResponse.json(data)
   } catch (error) {
@@ -324,7 +322,7 @@ export async function POST(request: Request) {
           recurringRule,
           createdByEmail,
           // B40: assigned by the creator when the task goes to someone else (switch on, after 0118).
-          trackAssignedBy: await isFeatureOn("codex_projects"),
+          trackAssignedBy: true,
         },
         createdByEmail
       )
@@ -341,7 +339,7 @@ export async function POST(request: Request) {
 
     // codex_projects (B41): the creator and assignee follow; with
     // codex_notifications the assignee is told. Loaded only with the switch on.
-    if (task && (await isFeatureOn("codex_projects"))) {
+    if (task) {
       const { afterTaskWrite } = await import("@/lib/codex/notify")
       await afterTaskWrite(createdByEmail, new Map(), [Number(task.id)], { created: true })
     }

@@ -179,25 +179,9 @@ export const CODEX_SERVER_WRITERS = [
   },
 ]
 
-/**
- * The switch allowlist: the pages that wrote tasks before
- * `codex_contained_writes` keep their old code for switch off. Allowed only
- * while the switch is in lib/features/registry.ts (the self-test fails once it
- * is gone: delete the old paths and this list). `may`: zone files it imports,
- * by export. `urls`: its /api/codex lines, each under its own
- * `eslint-disable-next-line` naming C-200 (a new one fails the self-test).
- */
-export const CODEX_SWITCH_ALLOWLIST = [
-  { file: "components/pacing/detail/CampaignAskHelpDialog.tsx", may: {}, urls: 3 },
-  { file: "components/pacing/scenario/ScenarioPlannerContext.tsx", may: {}, urls: 2 },
-  { file: "components/pacing/scenario/ScenarioPlannerDrawer.tsx", may: {}, urls: 2 },
-  { file: "components/creative/CreativeAdminLanding.tsx", may: { "components/tasks/TaskFormDialog.tsx": ["TaskFormDialog"] }, urls: 1 },
-]
-
 /** Files outside the zone that name /api/codex without calling it. */
 export const CODEX_URL_PROSE = [
   "lib/api/tenantRouteInventory.ts", // the tenant route inventory matches the prefix
-  "lib/features/registry.ts", // switch descriptions
   "components/ava/MyListPanel.tsx", // a Connect link (browser navigation to Microsoft sign-in), never fetched
 ]
 
@@ -259,7 +243,6 @@ export function codexAllowances() {
       ...own(w),
       ...(w.callers === "any" ? [] : Object.entries(w.callers).map(([file, names]) => ({ file, module: w.file, names }))),
     ]),
-    ...CODEX_SWITCH_ALLOWLIST.flatMap(own),
     ...Object.entries(CODEX_READ_TYPE_IMPORTS).flatMap(([file, mods]) => mods.map((module) => ({ file, module, names: null }))),
   ]
 }
@@ -349,8 +332,6 @@ export function codexImportBlocks(root, { restrictedImportsFor, syntaxFor }) {
         },
       }
     }),
-    // The allowlisted pages: a C-200 disable comment that no longer silences a URL fails lint.
-    { files: CODEX_SWITCH_ALLOWLIST.map((a) => globEscape(a.file)), linterOptions: { reportUnusedDisableDirectives: "error" } },
   ]
 }
 

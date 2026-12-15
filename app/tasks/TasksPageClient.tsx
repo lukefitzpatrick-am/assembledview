@@ -519,18 +519,18 @@ export function TasksPageClient({
   const { user, isLoading: sessionLoading } = useUser()
   const urlFilters = parseTasksFilterParams(seededSearchParams)
   /** Projects tab (B39): only with codex_projects on; `?tab=projects` opens it. */
-  const projectsOn = clientFeatureOn("codex_projects")
+  const projectsOn = true
   /** Triage tab (roadmap phase 1, P1-5): only with codex_triage on; `?tab=triage` opens it. */
-  const triageOn = clientFeatureOn("codex_triage")
+  const triageOn = true
   /** Inbox v2 (roadmap phase 1, P1-6): the For you list at the top of Inbox. */
-  const inboxV2On = clientFeatureOn("codex_inbox_v2")
+  const inboxV2On = true
   /** Work view (roadmap phase 1, P1-7): above the list when filtered to one client or MBA. */
-  const workViewsOn = clientFeatureOn("codex_work_views")
-  const workLinksOn = clientFeatureOn("codex_links")
+  const workViewsOn = true
+  const workLinksOn = true
   /** Notes, decisions and the thread on the filtered client or MBA (phase 3, codex_notes). */
-  const notesOn = clientFeatureOn("codex_notes")
+  const notesOn = true
   const routinesOn = clientFeatureOn("codex_routines")
-  const m365On = clientFeatureOn("codex_m365")
+  const m365On = true
   const isMobile = useIsMobile()
   /** The email a new task is being made from (title from its subject; linked once the task is saved). */
   const [emailTask, setEmailTask] = useState<{ id: string; subject: string } | null>(null)
@@ -666,7 +666,7 @@ export function TasksPageClient({
   const [mine, setMine] = useState(urlFilters.myWeek ? true : urlFilters.mine)
   const [myWeek, setMyWeek] = useState(urlFilters.myWeek)
   /** B42 My Work tab (switch codex_my_work); `?mywork=`. Off: never set from the URL. */
-  const myWorkOn = clientFeatureOn("codex_my_work")
+  const myWorkOn = true
   const [myWork, setMyWork] = useState<MyWorkTab | null>(myWorkOn ? urlFilters.myWork : null)
   const [search, setSearch] = useState(urlFilters.search ?? "")
   const [taskQuery, setTaskQuery] = useState(() =>
@@ -689,7 +689,7 @@ export function TasksPageClient({
    * `view=list` and `view=board` stay the layout. Hidden until the views
    * load, so a failed load leaves the page as before.
    */
-  const savedViewsOn = clientFeatureOn("codex_saved_views")
+  const savedViewsOn = true
   const [savedViews, setSavedViews] = useState<CodexSavedView[]>([])
   const [savedViewsAvailable, setSavedViewsAvailable] = useState(false)
   const [savedViewsLoaded, setSavedViewsLoaded] = useState(false)
@@ -768,12 +768,11 @@ export function TasksPageClient({
 
   const meEmail = (user?.email ?? "").trim().toLowerCase() || null
   /**
-   * B44 (C-200, switch codex_contained_writes): a link from another page opens
-   * a new task or Ask for help here, filled in (`?compose=`). Read once, on
-   * load; never saved on load. Off: the params are ignored, as before.
+   * B44 (C-200): a link from another page opens a new task or Ask for help
+   * here, filled in (`?compose=`). Read once, on load; never saved on load.
    */
   const [composeParams] = useState<URLSearchParams | null>(() =>
-    clientFeatureOn("codex_contained_writes") && seededSearchParams.get("compose")
+    seededSearchParams.get("compose")
       ? new URLSearchParams(seededSearchParams.toString())
       : null
   )
@@ -2856,7 +2855,7 @@ export function TasksPageClient({
   )
 
   // Phone layout (phase 5, P5-D4): fewer columns under 768 px with codex_phone_layout on.
-  const phoneLayout = isMobile && clientFeatureOn("codex_phone_layout")
+  const phoneLayout = isMobile
   const columnVisibility = useMemo(
     () => taskColumnVisibility(phoneLayout, columns.map((c) => c.id ?? String((c as { accessorKey?: unknown }).accessorKey ?? ""))),
     [phoneLayout, columns],
@@ -2977,7 +2976,7 @@ export function TasksPageClient({
             <NotificationBell />
             {m365On ? <M365Panel onNewTaskFromEmail={(hit) => setEmailTask({ id: hit.id, subject: hit.subject })} /> : null}
             {/* Codex search (F8): only when codex_search is on. */}
-            {clientFeatureOn("codex_search") ? (
+            {true ? (
               <CodexSearchDialog
                 clientName={(id) =>
                   id == null ? null : clientNameById.get(Number(id)) ?? null

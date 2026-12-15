@@ -117,7 +117,7 @@ export function AppSidebar({
   codexEnabled = false,
 }: {
   webSearchSlugs?: string[]
-  /** Server-read CODEX_V2 flag. Off hides the Codex link. */
+  /** Always true since codex_v2 retired (FS4); false hides the Codex link. */
   codexEnabled?: boolean
 }) {
   const pathname = usePathname() ?? ""
@@ -197,7 +197,7 @@ export function AppSidebar({
           (!item.path.startsWith("/data-quality") || item.path.startsWith("/data-quality/relabel") || clientFeatureOn("data_quality_queue")),
       ),
     }))
-    // Codex: only with CODEX_V2 on and a role in CODEX_SHADOW_ROLES.
+    // Codex: only for a role in CODEX_SHADOW_ROLES.
     return withCodexNav(groups, { codexEnabled, roles: userRoles })
   }, [userRoles, codexEnabled])
 

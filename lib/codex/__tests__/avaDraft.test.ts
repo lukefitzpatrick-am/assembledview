@@ -125,7 +125,7 @@ function row(key: string, enabled: boolean): FeatureRow {
   return { key, enabled, updatedAt: null, updatedBy: null, updatedByName: null, note: null }
 }
 
-test("route: switch off 404 before auth; a client login 403; neither drafts", { skip }, async () => {
+test("route: no session 401; a client login 403; neither drafts", { skip }, async () => {
   await mock.module!("@/lib/codex/avaDraft", {
     namedExports: {
       AVA_DRAFT_KINDS: ["update", "summary", "recommendation"],
@@ -145,7 +145,7 @@ test("route: switch off 404 before auth; a client login 403; neither drafts", { 
     }
   }
   session = null
-  assert.equal((await call(false)).status, 404)
+  assert.equal((await call(false)).status, 401)
   session = { user: { email: "c@client.com", roles: ["client"] } }
   assert.equal((await call(true)).status, 403)
   assert.equal(draftCalls.length, 0)

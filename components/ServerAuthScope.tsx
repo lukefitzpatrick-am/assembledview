@@ -5,7 +5,7 @@ import { readViewAsMarker, isViewAsEnabled } from "@/lib/auth/viewAs"
 import { getUserClientSlugs, getUserRoles, type UserRole } from "@/lib/rbac"
 import { publishedWebSearchSlugs } from "@/lib/webReport/visibility"
 import ClientRoot from "@/components/ClientRoot"
-import { isFeatureOn, readClientFeatureSnapshot, type ClientFeatureSnapshot } from "@/lib/features/server"
+import { readClientFeatureSnapshot, type ClientFeatureSnapshot } from "@/lib/features/server"
 import type { ViewAsClientInfo } from "@/contexts/AuthContext"
 import { readNonce } from "@/lib/security/headers"
 import { gtmContainerFor } from "@/lib/analytics/gtm"
@@ -40,14 +40,14 @@ export default async function ServerAuthScope({ children }: { children: React.Re
   }
   // Feature switches for browser code: one cached read per instance per minute.
   let features: ClientFeatureSnapshot | null = null
-  let codexEnabled = false
   try {
-    ;[features, codexEnabled] = await Promise.all([readClientFeatureSnapshot(), isFeatureOn("codex_v2")])
+    features = await readClientFeatureSnapshot()
   } catch {
     features = null
-    codexEnabled = false
   }
-  // The CSP nonce middleware set for this page (S27); undefined while security_headers is off.
+  // Codex (Tasks) is always on (codex_v2 retired); the nav still shows it to admins only.
+  const codexEnabled = true
+  // The CSP nonce middleware set for this page (S27).
   const nonce = readNonce(await headers())
   const gtmId = gtmContainerFor()
   return (

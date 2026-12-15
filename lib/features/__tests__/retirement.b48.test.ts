@@ -36,7 +36,7 @@ test("on since is the Melbourne date; retire after is 14 days on; flagged only a
 test("a switch that is off, env-only or has no on time shows no dates and is never flagged", () => {
   for (const state of [
     { key: "finance_month_end", enabled: false, source: "switch" as const, row: null, onSince: null },
-    { key: "codex_v2", enabled: true, source: "env" as const, row: null },
+    { key: "finance_month_end", enabled: true, source: "env" as const, row: null },
     { key: "finance_month_end", enabled: true, source: "switch" as const, row: null, onSince: "not a date" },
   ]) {
     const row = pageRow(state, "2027-06-30")

@@ -11,7 +11,6 @@ import { X } from "lucide-react"
 
 import { showMe } from "@/components/help/Help"
 import { Button } from "@/components/ui/button"
-import { clientFeatureOn } from "@/lib/features/client"
 import { HELP_TOPICS } from "@/lib/help/topics"
 
 export const CODEX_TOUR_KEY = "codex-tour-v1-done"
@@ -85,7 +84,7 @@ export function CodexTourCard({
 }
 
 export function CodexTour() {
-  const on = clientFeatureOn("codex_onboarding")
+  const on = true
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState(0)
 

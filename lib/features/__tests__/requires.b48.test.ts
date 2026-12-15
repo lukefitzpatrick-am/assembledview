@@ -8,7 +8,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { effectiveFeatureOn, FEATURE_DEFINITIONS, featureDefinition, featureEnvValue, type FeatureRow } from "@/lib/features/registry"
+import { effectiveFeatureOn, FEATURE_DEFINITIONS, featureDefinition, type FeatureRow } from "@/lib/features/registry"
 import { isFeatureOn, readClientFeatureSnapshot, setFeatureRowReaderForTests } from "@/lib/features/server"
 import { clientFeatureOn, setClientFeatureSnapshot } from "@/lib/features/client"
 
@@ -16,27 +16,7 @@ type On = Record<string, boolean>
 
 /** The getters before B48 (lib/codex/flag.ts, trueUp/flag.ts, deliveryFlags combine*, fromDate combine, the folds). */
 const BEFORE: Record<string, (on: On) => boolean> = {
-  codex_roster_aliases: (r) => r.codex_v2 && r.codex_roster_aliases,
-  codex_search: (r) => r.codex_v2 && r.codex_search,
-  codex_saved_views: (r) => r.codex_v2 && r.codex_saved_views,
-  codex_links: (r) => r.codex_v2 && r.codex_links,
-  codex_triage: (r) => r.codex_v2 && r.codex_triage,
-  codex_inbox_v2: (r) => r.codex_v2 && r.codex_inbox_v2,
-  codex_work_views: (r) => r.codex_v2 && r.codex_work_views,
-  codex_m365: (r) => r.codex_v2 && r.codex_links && r.codex_m365,
-  codex_notes: (r) => r.codex_v2 && r.codex_links && r.codex_work_views && r.codex_notes,
-  // Codex phase 4 (30 Nov 2026): new switches, born with their requires.
-  codex_search_all: (r) => r.codex_v2 && r.codex_search && r.codex_links && r.codex_work_views && r.codex_notes && r.codex_search_all,
-  codex_ava_memory: (r) => r.codex_v2 && r.codex_links && r.codex_work_views && r.codex_notes && r.codex_ava_memory,
-  codex_ava_drafts: (r) => r.codex_v2 && r.codex_ava_drafts,
-  codex_onboarding: (r) => r.codex_v2 && r.codex_onboarding,
-  codex_phone_layout: (r) => r.codex_v2 && r.codex_phone_layout,
-  codex_routines: (r) => r.codex_v2 && r.codex_links && r.codex_work_views && r.codex_notes && r.codex_projects && r.codex_notifications && r.codex_routines,
-  codex_projects: (r) => r.codex_v2 && r.codex_projects,
-  codex_contained_writes: (r) => r.codex_v2 && r.codex_contained_writes,
-  codex_notifications: (r) => r.codex_v2 && r.codex_projects && r.codex_notifications,
-  codex_progress_field: (r) => r.codex_v2 && r.codex_projects && r.codex_progress_field,
-  codex_my_work: (r) => r.codex_v2 && r.codex_projects && r.codex_my_work,
+  codex_routines: (r) => r.codex_notifications && r.codex_routines,
   // S5: the queue's age, note and digest count sit on the unmapped delivery list.
   unmatched_delivery_queue: (r) => r.unmapped_delivery && r.unmatched_delivery_queue,
   // S5c: the alias tick rides on the unmatched delivery queue.
@@ -100,14 +80,3 @@ for (const def of SWITCHES) {
     }
   })
 }
-
-test("a requirement read from its env var counts the same as a row (codex_v2 before its row exists)", async () => {
-  try {
-    setFeatureRowReaderForTests(async () => new Map([["codex_projects", row("codex_projects", true)]]))
-    assert.equal(await isFeatureOn("codex_projects", { CODEX_V2: "on" }), true)
-    assert.equal(await isFeatureOn("codex_projects", {}), false)
-    assert.equal(await isFeatureOn("codex_notifications", { CODEX_V2: "on" }), false, "its own switch is still off")
-  } finally {
-    setFeatureRowReaderForTests(null)
-  }
-})

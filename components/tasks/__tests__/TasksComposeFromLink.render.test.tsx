@@ -261,10 +261,10 @@ describe("TasksComposeFromLink (B44)", () => {
   })
 })
 
-describe("Tasks page reads the compose link only with the switch on (source)", () => {
+describe("Tasks page reads the compose link (source)", () => {
   const src = fs.readFileSync(path.join(process.cwd(), "app/tasks/TasksPageClient.tsx"), "utf8")
-  it("builds the compose params only when codex_contained_writes is on and renders the component only then", () => {
-    expect(src).toMatch(/clientFeatureOn\("codex_contained_writes"\) && seededSearchParams\.get\("compose"\)/)
+  it("builds the compose params from ?compose= and renders the component only then", () => {
+    expect(src).toMatch(/seededSearchParams\.get\("compose"\)\s*\?/)
     expect(src).toMatch(/\{composeParams \? \(\s*<TasksComposeFromLink/)
     expect(src.match(/<TasksComposeFromLink/g)).toHaveLength(1)
   })

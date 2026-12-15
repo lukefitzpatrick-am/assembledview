@@ -10,7 +10,7 @@ type RouteContext = { params: Promise<{ id: string }> }
 
 /**
  * GET /api/codex/briefs/[id] (Codex phase 4): one Monday client brief, where
- * the bell and digest link lands. Gates: codex_v2 off 404, codex_routines off
+ * the bell and digest link lands. Gates: codex_routines off
  * 404, no session 401, not staff 403. Any Codex user may read a brief: it
  * holds no task from a private project.
  */

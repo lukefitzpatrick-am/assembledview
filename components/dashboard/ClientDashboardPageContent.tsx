@@ -36,7 +36,7 @@ import {
 } from "@/components/dashboard/ClientOverdueNotice"
 import { ClientFinanceSlideOver } from "@/components/dashboard/modals/ClientFinanceSlideOver"
 import { ClientKpiSlideOver } from "@/components/dashboard/modals/ClientKpiSlideOver"
-import { CampaignCardSkeleton, ChartSkeleton } from "@/components/dashboard/skeletons"
+import { ChartSkeleton } from "@/components/dashboard/skeletons"
 import {
   computePlannedSpendTotals,
   dashboardCardSpentAmount,
@@ -752,7 +752,7 @@ export function ClientDashboardPageContent({
         ) : null}
 
         {/* Codex work view (P1-7), read only; renders nothing unless codex_work_views is on and Codex lets this admin in. */}
-        {isClientHub && isAdmin && clientIdForInsights != null && clientFeatureOn("codex_work_views") && onTab("work") ? (
+        {isClientHub && isAdmin && clientIdForInsights != null && onTab("work") ? (
           <motion.section variants={sectionVariants} className="mt-8 w-full lg:mt-10">
             <CodexWorkPanel kind="client" refValue={String(clientIdForInsights)} label="Work in Tasks" showMeetings={false} />
           </motion.section>

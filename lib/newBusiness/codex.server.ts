@@ -8,12 +8,11 @@ import "server-only"
 
 import { getDb } from "@/db"
 import { createProject, createTasksInSection } from "@/lib/codex/projectsRepo"
-import { isFeatureOn } from "@/lib/features/server"
 import { PITCH_TASKS } from "@/lib/newBusiness/opportunity"
 import { setOpportunityTeams } from "@/lib/newBusiness/store.server"
 
 export async function codexPitchOn(): Promise<boolean> {
-  return (await isFeatureOn("codex_v2")) && (await isFeatureOn("codex_projects"))
+  return true
 }
 
 /** Returns an error message, or null when the project was made (or Codex is off). */

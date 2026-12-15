@@ -64,11 +64,6 @@ const one = async () => import("../../../app/api/codex/notes/[id]/route.js")
 
 test("gates, author from the session, templates, stale save, delete and 500", { skip }, async () => {
   session = null
-  for (const off of ["codex_v2", "codex_notes"]) {
-    await withSwitches({ ...ON, [off]: false }, async () => {
-      assert.equal((await (await list()).GET(req("/api/codex/notes?kind=mba&ref=golf025"))).status, 404, off)
-    })
-  }
   await withSwitches(ON, async () => {
     const { GET, POST } = await list()
     assert.equal((await GET(req("/api/codex/notes?kind=mba&ref=golf025"))).status, 401)

@@ -194,7 +194,7 @@ test("a scope not granted yet asks for consent; an unopenable or refused token a
   assert.doesNotMatch(state.logs[0], /SECRET|refresh-|expired/)
 })
 
-test("every route: 404 with codex_v2 or codex_m365 off, 401 without a session, 403 for a client role", { skip }, async () => {
+test("every route: 401 without a session, 403 for a client role", { skip }, async () => {
   const { connect, callback, status, disconnect } = await mods()
   const runs = [
     () => connect.GET(req("http://x/api/codex/m365/connect")),
@@ -203,11 +203,6 @@ test("every route: 404 with codex_v2 or codex_m365 off, 401 without a session, 4
     () => disconnect.POST(req("http://x/api/codex/m365/disconnect", { method: "POST" })),
   ]
   for (const run of runs) {
-    for (const off of ["codex_v2", "codex_m365"]) {
-      reset()
-      state.on.delete(off)
-      assert.equal((await run()).status, 404, `${off} off`)
-    }
     reset()
     state.session = null
     assert.equal((await run()).status, 401)
@@ -305,10 +300,6 @@ test("status shows the account and scopes, never the token; disconnect deletes o
 
 test("mail search: gated, asks for mail consent first, then searches with the session person's own token", { skip }, async () => {
   const { mail, token } = await mods()
-  reset()
-  state.on.delete("codex_m365")
-  assert.equal((await mail.GET(req("http://x/api/codex/m365/mail?q=io"))).status, 404)
-
   reset()
   await seedRow("luke@am.example", "r-luke")
   token.forgetGraphAccessTokens("luke@am.example")

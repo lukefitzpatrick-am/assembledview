@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server"
 
 import { AVA_DRAFT_KINDS, draftTaskUpdate, type AvaDraftKind } from "@/lib/codex/avaDraft"
-import { isFeatureOn } from "@/lib/features/server"
 import { getUserClientSlugs, getUserMbaNumbers } from "@/lib/rbac"
 import { codexFlagGuard, hiddenTaskGuard, jsonError, requireCodexInternalAccess, sessionEmail, writeFailureResponse } from "../../../_shared"
 
@@ -19,14 +18,12 @@ const REFUSAL = {
 
 /**
  * POST /api/codex/tasks/[id]/ava-draft { kind?: update|summary|recommendation }
- * (Codex phase 4, P4-D2). Gates: codex_v2 off 404, codex_ava_drafts off 404,
- * no session 401, not staff 403, a task the person can't see 404. The draft
+ * (Codex phase 4, P4-D2). Gates: * no session 401, not staff 403, a task the person can't see 404. The draft
  * comes back to the caller only; nothing is saved but the call's cost.
  */
 export async function POST(request: Request, context: RouteContext) {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_ava_drafts"))) return jsonError(404, "not_found")
 
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return auth.error

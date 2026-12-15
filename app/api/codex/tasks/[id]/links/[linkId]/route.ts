@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server"
 import { removeTaskLink } from "@/lib/codex/linksRepo"
-import { isFeatureOn } from "@/lib/features/server"
 import {
   codexFlagGuard,
   hiddenTaskGuard,
@@ -19,7 +18,6 @@ type RouteContext = { params: Promise<{ id: string; linkId: string }> }
 export async function DELETE(request: Request, context: RouteContext) {
   const flag = await codexFlagGuard()
   if (flag) return flag
-  if (!(await isFeatureOn("codex_links"))) return jsonError(404, "not_found")
   const auth = await requireCodexInternalAccess(request)
   if ("error" in auth) return auth.error
   const hidden = await hiddenTaskGuard(context, auth.session)

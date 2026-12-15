@@ -110,16 +110,7 @@ const json = (method: string, url: string, body: unknown) =>
   new Request(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
 const ctx = { params: Promise.resolve({ id: "7" }) }
 
-test("PATCH: switch off, the plain update even with a status", { skip }, async () => {
-  const route = await import("../../../app/api/codex/tasks/[id]/route.js")
-  calls.length = 0
-  mode = "ok"
-  const res = await withProjects(false, () => route.PATCH(json("PATCH", "http://l/api/codex/tasks/7", { status: "backlog" }), ctx))
-  assert.equal(res.status, 200)
-  assert.deepEqual(calls.map((c) => c.fn), ["updateTask"])
-})
-
-test("PATCH: switch on with a status goes through the sections; without a status the plain update", { skip }, async () => {
+test("PATCH: a status goes through the sections; without a status the plain update", { skip }, async () => {
   const route = await import("../../../app/api/codex/tasks/[id]/route.js")
   calls.length = 0
   mode = "ok"
@@ -148,14 +139,13 @@ test("PATCH: a refused move is 409 with the reason; a missing task 404", { skip 
   mode = "ok"
 })
 
-test("bulk: switch off or no status, the plain bulk; on, through the sections; a refusal is 409 naming the task", { skip }, async () => {
+test("bulk: no status, the plain bulk; a status goes through the sections; a refusal is 409 naming the task", { skip }, async () => {
   const route = await import("../../../app/api/codex/tasks/bulk/route.js")
   const url = "http://l/api/codex/tasks/bulk"
   calls.length = 0
   mode = "ok"
-  await withProjects(false, () => route.POST(json("POST", url, { ids: [7], patch: { status: "done" } })))
   await withProjects(true, () => route.POST(json("POST", url, { ids: [7], patch: { priority: "high" } })))
-  assert.deepEqual(calls.map((c) => c.fn), ["bulkUpdateTasks", "bulkUpdateTasks"])
+  assert.deepEqual(calls.map((c) => c.fn), ["bulkUpdateTasks"])
   calls.length = 0
   const res = await withProjects(true, () => route.POST(json("POST", url, { ids: [7, 8], patch: { status: "done" } })))
   assert.equal(res.status, 200)
@@ -179,21 +169,10 @@ test("bulk: switch off or no status, the plain bulk; on, through the sections; a
 // B40: the detail keys, asap and assigned by on PATCH, bulk and create
 // ---------------------------------------------------------------------------
 
-test("PATCH B40 keys: off, ignored and asap refused (400); on, parsed and passed to the store", { skip }, async () => {
+test("PATCH B40 keys: parsed and passed to the store", { skip }, async () => {
   const route = await import("../../../app/api/codex/tasks/[id]/route.js")
   calls.length = 0
   mode = "ok"
-  const offDetails = await withProjects(false, () =>
-    route.PATCH(json("PATCH", "http://l/api/codex/tasks/7", { title: "T", start_on: "2026-11-02", custom_values: { "3": "o1" } }), ctx)
-  )
-  assert.equal(offDetails.status, 200)
-  assert.deepEqual(calls.map((c) => c.fn), ["updateTask"])
-  assert.deepEqual(calls[0].args[1], { title: "T" }, "off: no detail keys and no assigned-by tracking")
-  const offBad = await withProjects(false, () => route.PATCH(json("PATCH", "http://l/api/codex/tasks/7", { title: "T", start_on: "someday" }), ctx))
-  assert.equal(offBad.status, 200, "off: detail keys are not even read")
-  const offAsap = await withProjects(false, () => route.PATCH(json("PATCH", "http://l/api/codex/tasks/7", { priority: "asap" }), ctx))
-  assert.equal(offAsap.status, 400)
-  calls.length = 0
   const on = await withProjects(true, () =>
     route.PATCH(
       json("PATCH", "http://l/api/codex/tasks/7", { priority: "asap", start_on: "2026-11-02", due_on: "2026-11-05", task_type: "milestone", custom_values: { "3": ["o1"] } }),
@@ -253,51 +232,39 @@ test("PATCH B40: store refusals map to statuses; asap goes to the store", { skip
   assert.deepEqual(calls.map((c) => c.fn), ["updateTaskThroughSections"], "the store was asked; the plain update did not run")
 })
 
-test("bulk and create: assigned by is tracked only with the switch on", { skip }, async () => {
+test("bulk and create: assigned by is tracked", { skip }, async () => {
   const bulk = await import("../../../app/api/codex/tasks/bulk/route.js")
   const url = "http://l/api/codex/tasks/bulk"
   mode = "ok"
   calls.length = 0
-  await withProjects(false, () => bulk.POST(json("POST", url, { ids: [7], patch: { assignee_email: "mia@x.au" } })))
   await withProjects(true, () => bulk.POST(json("POST", url, { ids: [7], patch: { assignee_email: "mia@x.au" } })))
-  assert.deepEqual(calls.map((c) => c.fn), ["bulkUpdateTasks", "bulkUpdateTasks"])
-  assert.equal((calls[0].args[1] as { trackAssignedBy?: boolean }).trackAssignedBy, undefined)
-  assert.equal((calls[1].args[1] as { trackAssignedBy?: boolean }).trackAssignedBy, true)
+  assert.deepEqual(calls.map((c) => c.fn), ["bulkUpdateTasks"])
+  assert.equal((calls[0].args[1] as { trackAssignedBy?: boolean }).trackAssignedBy, true)
   calls.length = 0
   await withProjects(true, () => bulk.POST(json("POST", url, { ids: [7], patch: { due_date: "2026-11-21" } })))
   assert.deepEqual(calls.map((c) => c.fn), ["bulkUpdateTasksThroughSections"], "a due date change is checked against start dates")
   const create = await import("../../../app/api/codex/tasks/route.js")
   calls.length = 0
-  await withProjects(false, () => create.POST(json("POST", "http://l/api/codex/tasks", { title: "x", client_id: 4, assignee_email: "mia@x.au" })))
   await withProjects(true, () => create.POST(json("POST", "http://l/api/codex/tasks", { title: "x", client_id: 4, assignee_email: "mia@x.au" })))
-  assert.deepEqual(calls.map((c) => c.fn), ["createTask", "createTask"])
-  assert.equal((calls[0].args[0] as { trackAssignedBy?: boolean }).trackAssignedBy, false)
-  assert.equal((calls[1].args[0] as { trackAssignedBy?: boolean }).trackAssignedBy, true)
+  assert.deepEqual(calls.map((c) => c.fn), ["createTask"])
+  assert.equal((calls[0].args[0] as { trackAssignedBy?: boolean }).trackAssignedBy, true)
 })
 
-test("GET list: rows carry the B40 fields only with the switch on", { skip }, async () => {
+test("GET list: rows carry the B40 fields", { skip }, async () => {
   const list = await import("../../../app/api/codex/tasks/route.js")
   calls.length = 0
-  const off = await withProjects(false, () => list.GET(new Request("http://l/api/codex/tasks")))
-  const offBody = (await off.json()) as { items: unknown[] }
-  assert.deepEqual(offBody.items, [TASK])
   const on = await withProjects(true, () => list.GET(new Request("http://l/api/codex/tasks")))
   const onBody = (await on.json()) as { items: Array<{ task_type?: string }> }
   assert.deepEqual(onBody.items[0].task_type, "subtask")
-  assert.deepEqual(calls.map((c) => c.fn), ["listTasks", "listTasks", "attachTaskS1Fields"])
+  assert.deepEqual(calls.map((c) => c.fn), ["listTasks", "attachTaskS1Fields"])
 })
 
-test("B41: PATCH, bulk and create record follows and notifications after the write, only with the switch on and only when it saved", { skip }, async () => {
+test("B41: PATCH, bulk and create record follows and notifications after the write, only when it saved", { skip }, async () => {
   const patch = await import("../../../app/api/codex/tasks/[id]/route.js")
   const bulk = await import("../../../app/api/codex/tasks/bulk/route.js")
   const create = await import("../../../app/api/codex/tasks/route.js")
   mode = "ok"
   hooks.length = 0
-  await withProjects(false, () => patch.PATCH(json("PATCH", "http://l/api/codex/tasks/7", { assignee_email: "mia@x.au" }), ctx))
-  await withProjects(false, () => bulk.POST(json("POST", "http://l/api/codex/tasks/bulk", { ids: [7], patch: { status: "done" } })))
-  await withProjects(false, () => create.POST(json("POST", "http://l/api/codex/tasks", { title: "x", client_id: 4, assignee_email: "mia@x.au" })))
-  assert.equal(hooks.length, 0, "switch off: nothing read or written")
-
   await withProjects(true, () => patch.PATCH(json("PATCH", "http://l/api/codex/tasks/7", { assignee_email: "mia@x.au" }), ctx))
   assert.deepEqual(hooks.map((h) => h.fn), ["beforeTaskWrite", "afterTaskWrite"])
   assert.deepEqual(hooks[0]!.args, [[7]])

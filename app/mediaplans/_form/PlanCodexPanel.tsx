@@ -8,13 +8,12 @@
  */
 import dynamic from "next/dynamic"
 
-import { clientFeatureOn } from "@/lib/features/client"
 
 const CodexWorkPanel = dynamic(() => import("@/components/codex-read/CodexWorkPanel"), { ssr: false })
 
 export function PlanCodexPanel({ mbaNumber }: { mbaNumber: string | null | undefined }) {
   const mba = (mbaNumber ?? "").trim()
-  if (!mba || !clientFeatureOn("codex_work_views")) return null
+  if (!mba) return null
   return (
     <div className="mt-4">
       <CodexWorkPanel kind="mba" refValue={mba} label="Work in Tasks" showMeetings={false} compact />

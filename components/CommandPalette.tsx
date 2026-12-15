@@ -156,8 +156,8 @@ export function CommandPalette() {
   const router = useRouter()
   const pathname = usePathname()
   const { isAdmin, userClient, isLoading } = useAuthContext()
-  // Capture needs the compose link (codex_contained_writes, which needs codex_v2).
-  const captureOn = isAdmin && clientFeatureOn("codex_contained_writes")
+  // Capture uses the Tasks compose link.
+  const captureOn = isAdmin
   const pageMba = captureOn ? mbaFromPath(pathname) : null
   const [taskContext, setTaskContext] = React.useState<PageTaskContext | null>(null)
   const [open, setOpen] = React.useState(false)

@@ -8,7 +8,6 @@ import {
 } from "@/lib/codex/repo"
 import { validateTaskInput } from "@/lib/codex/types"
 import { resolveAssigneeForWrite } from "@/lib/codex/assigneeWrite"
-import { isFeatureOn } from "@/lib/features/server"
 import {
   codexFlagGuard,
   requireCodexInternalAccess,
@@ -189,7 +188,6 @@ export async function POST(request: Request) {
     if (!parsed.ok) return parsed.error
     const patch = parsed.patch
     if (patch.mbaNumber !== undefined) {
-      if (!(await isFeatureOn("codex_triage"))) return badRequest("mba_number can't be set in bulk.")
       const check = await (await import("@/lib/codex/triageRepo")).checkBulkMba(ids, patch.mbaNumber as string)
       if (!check.ok) {
         return NextResponse.json(
@@ -207,7 +205,7 @@ export async function POST(request: Request) {
       if (assignee.resolved) patch.assigneeName = assignee.name
     }
     // codex_projects (B40): assignee changes record who assigned (server side).
-    const projectsOn = await isFeatureOn("codex_projects")
+    const projectsOn = true
     if (projectsOn) patch.trackAssignedBy = true
     // codex_projects (B41): the states before the write, for follows and
     // (codex_notifications) notifications after it. Loaded only with the switch on.
@@ -217,7 +215,7 @@ export async function POST(request: Request) {
     // refused task is 409 and the whole batch is rolled back.
     // The projects store loads only with the switch on.
     const throughSections =
-      (patch.status !== undefined || patch.dueDate !== undefined) && (await isFeatureOn("codex_projects"))
+      (patch.status !== undefined || patch.dueDate !== undefined)
         ? await (await import("@/lib/codex/projectsRepo")).bulkUpdateTasksThroughSections(ids, patch, actor)
         : null
     const tasks = throughSections ?? (await bulkUpdateTasks(ids, patch, actor))

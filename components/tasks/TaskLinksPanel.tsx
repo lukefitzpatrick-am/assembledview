@@ -17,7 +17,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/components/ui/use-toast"
-import { clientFeatureOn } from "@/lib/features/client"
 import { displayNameFromEmail } from "@/lib/email/address"
 import {
   KIND_NOUN,
@@ -311,7 +310,7 @@ export function TaskLinksPanelView({ links, busy, onAdd, onRemove, m365, onOpen,
 /** Loads the task's links; hidden when they can't load (switch off or migration not run). */
 export function TaskLinksPanel({ taskId, reloadKey }: { taskId: number; reloadKey?: unknown }) {
   const { toast } = useToast()
-  const m365 = clientFeatureOn("codex_m365")
+  const m365 = true
   const [links, setLinks] = useState<CodexLink[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [tick, setTick] = useState(0)
