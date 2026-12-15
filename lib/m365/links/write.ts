@@ -42,6 +42,18 @@ export type GraphWriter = {
   /** Archives a channel: read only, posts kept, can be unarchived. The library's permissions are left alone. */
   archiveChannel(teamId: string, channelId: string): Promise<void>
   unarchiveChannel(teamId: string, channelId: string): Promise<void>
+  /**
+   * Makes a private Microsoft 365 group (Group.Create) whose site will be
+   * /sites/<mailNickname>. Owners and members are set here: Microsoft locks a
+   * group an app makes with no owner. Returns the group id (the Team id later).
+   */
+  createGroup(input: { displayName: string; mailNickname: string; description: string; owners: string[]; members: string[]; isPublic: boolean }): Promise<string>
+  /** Turns a group into a Team (Team.Create). Already a Team counts as done. Microsoft finishes it in the background. */
+  teamFromGroup(groupId: string): Promise<void>
+  /** The id of a site's document library (a copy into it names the drive). */
+  driveId(siteId: string): Promise<string>
+  /** Starts a copy of a file or folder into another folder, maybe on another site. Microsoft copies in the background. Fails (409) if the name is taken. */
+  copyItem(siteId: string, itemId: string, to: { driveId: string; folderId: string }, name: string): Promise<void>
   /** The id of the library's top folder (root). */
   rootId(siteId: string): Promise<string>
   /** An item's name, address and the id of the folder it sits in. */
@@ -162,6 +174,51 @@ export function createGraphWriter(input: {
       const c = json as { id?: string; webUrl?: string }
       if (!c?.id) throw new GraphReadError(502, "Microsoft made the channel but gave no id.")
       return { id: c.id, webUrl: c.webUrl ?? null }
+    },
+    async createGroup(g) {
+      const bind = (emails: string[]) => emails.map((e) => `${base}/users/${e}`)
+      const { json } = await call("POST", "/groups", `a new group "${g.displayName}"`, {
+        displayName: g.displayName,
+        mailNickname: g.mailNickname,
+        description: g.description,
+        groupTypes: ["Unified"],
+        mailEnabled: true,
+        securityEnabled: false,
+        visibility: g.isPublic ? "Public" : "Private",
+        "owners@odata.bind": bind(g.owners),
+        "members@odata.bind": bind([...new Set([...g.owners, ...g.members])]),
+      })
+      const id = (json as { id?: string } | null)?.id
+      if (!id) throw new GraphReadError(502, "Microsoft made the group but gave no id.")
+      return id
+    },
+    async teamFromGroup(groupId) {
+      const made = await call(
+        "POST",
+        "/teams",
+        "making the Team",
+        {
+          "template@odata.bind": `${base}/teamsTemplates('standard')`,
+          "group@odata.bind": `${base}/groups('${encodeURIComponent(groupId)}')`,
+        },
+        [409],
+      )
+      // 409 is only fine when the group really is a Team already.
+      if (made.status === 409) await call("GET", `/teams/${encodeURIComponent(groupId)}?$select=id`, "the Team")
+    },
+    async driveId(siteId) {
+      const { json } = await call("GET", `/sites/${encodeURIComponent(siteId)}/drive?$select=id`, "the site's library")
+      const id = (json as { id?: string } | null)?.id
+      if (!id) throw new GraphReadError(502, "Microsoft gave no id for the site's library.")
+      return id
+    },
+    async copyItem(siteId, itemId, to, name) {
+      await call(
+        "POST",
+        `/sites/${encodeURIComponent(siteId)}/drive/items/${encodeURIComponent(itemId)}/copy?@microsoft.graph.conflictBehavior=fail`,
+        `copying "${name}"`,
+        { parentReference: { driveId: to.driveId, id: to.folderId }, name },
+      )
     },
     async siteId(sitePath) {
       if (!/^\/sites\/[A-Za-z0-9._-]+$/.test(sitePath)) throw new GraphReadError(400, "Not a site address.")

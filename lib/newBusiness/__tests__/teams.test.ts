@@ -8,6 +8,16 @@ function deps(channels: { id: string; displayName: string; webUrl: string | null
   const made: string[] = []
   const saved: ProspectTeamsState[] = []
   const writer: GraphWriter = {
+    createGroup: async () => {
+      throw new Error("never makes groups")
+    },
+    teamFromGroup: async () => {
+      throw new Error("never makes Teams")
+    },
+    driveId: async () => "drive-1",
+    copyItem: async () => {
+      throw new Error("never copies")
+    },
     createChannel: async (_t, name, _d, opts) => {
       made.push(`channel:${name}:${opts?.privateMembers ? `private(${opts.privateMembers.join(",")})` : "standard"}`)
       return { id: "c1", webUrl: "https://teams.microsoft.com/l/channel/c1" }
