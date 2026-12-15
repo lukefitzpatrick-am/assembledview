@@ -257,7 +257,7 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
       [
         "publish.burst_end_before_start PUB001 pub001-2 pub@am.test /mediaplans/mba/PUB001/edit",
         "publish.no_publisher PUB001 pub001-1 pub@am.test /mediaplans/mba/PUB001/edit",
-        "relabel.drift OK0001 ok0001-1 fin@am.test /pacing/admin/relabels?tab=log&mba=OK0001&id=4",
+        "relabel.drift OK0001 ok0001-1 fin@am.test /data-quality/relabel?tab=log&mba=OK0001&id=4",
       ],
     )
     // A failed drift check (null) leaves relabel items; a fixed line is resolved.
@@ -416,9 +416,9 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
       assert.deepEqual(w.calls, ["unmapped_delivery", "unmapped_delivery_lookup"])
       assert.equal(result!.unmatchedDelivery!.written, 3)
       assert.deepEqual(await openDelivery(), [
-        "No plan|Campaign: bic-generic-prospecting|ops@am.test|/pacing/admin/relabels?tab=unmapped",
-        "pgaa001|Campaign: Brand AU|fin@am.test|/pacing/admin/relabels?tab=unmapped&mba=pgaa001",
-        "pgaa001|pgaa001sm1|fin@am.test|/pacing/admin/relabels?mba=pgaa001&line=pgaa001sm1&channel=Social+-+Meta&entity=1",
+        "No plan|Campaign: bic-generic-prospecting|ops@am.test|/data-quality/relabel?tab=unmapped",
+        "pgaa001|Campaign: Brand AU|fin@am.test|/data-quality/relabel?tab=unmapped&mba=pgaa001",
+        "pgaa001|pgaa001sm1|fin@am.test|/data-quality/relabel?mba=pgaa001&line=pgaa001sm1&channel=Social+-+Meta&entity=1",
       ])
       const noPlan = (await listOpenDataQualityItems(db)).find((i) => i.mbaNumber === "No plan")!
       assert.match(noPlan.message, /Generic one.*Generic two/)

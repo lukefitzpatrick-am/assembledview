@@ -6,7 +6,7 @@ import { relabelsHref } from "@/lib/pacing/relabel/shared/relabelPageUrl"
 export default async function PacingAdminUnmappedPlacementsPage() {
   const session = await auth0.getSession()
   if (!session?.user) {
-    redirect("/auth/login?returnTo=/pacing/admin/relabels?tab=unmapped")
+    redirect("/auth/login?returnTo=/data-quality/relabel?tab=unmapped")
   }
   const roles = getUserRoles(session.user)
   // Staff only: admin, and never a client (C-455).

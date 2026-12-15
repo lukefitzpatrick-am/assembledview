@@ -28,7 +28,7 @@ test("APP_BASE_URL set: the link is absolute, trailing slash trimmed; unset: no 
     process.env.APP_BASE_URL = " https://app.example/ "
     const on = await loadDigestUnmatched("2026-11-23")
     assert.equal(on?.status, "ok")
-    assert.equal(on?.status === "ok" && on.href, "https://app.example/pacing/admin/relabels?tab=unmapped")
+    assert.equal(on?.status === "ok" && on.href, "https://app.example/data-quality/relabel?tab=unmapped")
     assert.ok(queries.length > 0, "the queue read ran through querySnowflake")
     delete process.env.APP_BASE_URL
     const unset = await loadDigestUnmatched("2026-11-23")

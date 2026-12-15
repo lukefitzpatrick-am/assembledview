@@ -183,7 +183,7 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
       "Pacing opens on Mine: every campaign for your clients (the clients of campaigns you follow or own). Switch to All to see everyone's for this visit.",
     ],
   },
-  "/pacing/admin/relabels": {
+  "/data-quality/relabel": {
     title: "Relabels",
     summary: "Attach platform delivery that has not matched a plan line, and undo a relabel if it was wrong.",
     steps: [

@@ -150,9 +150,9 @@ test("apply writes the relabel row, the apply log, a Codex task, and emails once
   assert.equal(store.relabels.length, 1)
   assert.equal(store.relabels[0]?.status, "applied")
   assert.ok(store.logs.some((row) => row.action === "apply"))
-  assert.equal(store.tasks.length, 1)
-  assert.match(String(store.tasks[0]?.title), /Relabel applied: bicau002 BICAU002 SM2 → bicau002sm2/)
-  assert.equal(store.emails.length, 1)
+  // Q467: no task or email for an apply.
+  assert.equal(store.tasks.length, 0)
+  assert.equal(store.emails.length, 0)
 })
 
 test("revert older than 30 days returns 409", async () => {
@@ -200,7 +200,7 @@ test("revert flips status and logs", async () => {
   assert.equal(res.status, 200)
   assert.equal(store.relabels[0]?.status, "reverted")
   assert.ok(store.logs.some((row) => row.action === "revert"))
-  assert.equal(store.emails.length, 1)
+  assert.equal(store.emails.length, 0, "Q467: no email for a revert")
   assert.match(relabelNotifyTitle({
     kind: "reverted",
     relabelId: 7,

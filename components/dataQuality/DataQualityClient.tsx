@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
+import { DataQualityTabs } from "@/components/dataQuality/DataQualityTabs"
 import { HelpTip } from "@/components/help/Help"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
@@ -143,6 +144,7 @@ export function DataQualityClient({
         title="Data quality"
         lede="Problems the app's checks found, assigned to the plan owner. Fix each one from its link, then resolve it."
       />
+      <DataQualityTabs current="/data-quality" />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" role="group" aria-label="Filters">
         <div className="space-y-1">

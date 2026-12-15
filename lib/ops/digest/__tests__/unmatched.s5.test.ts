@@ -23,7 +23,7 @@ function row(firstDate: string, spend: number): UnmappedDeliveryRow {
   }
 }
 
-const HREF = "https://app.example/pacing/admin/relabels?tab=unmapped"
+const HREF = "https://app.example/data-quality/relabel?tab=unmapped"
 const deps = (over: Partial<Parameters<typeof loadDigestUnmatchedDelivery>[0]> = {}) => ({
   isOn: async () => true,
   load: async () => ({ windowDays: 30, rows: [row("2026-11-20", 10.1), row("2026-11-21", 20.2), row("2026-11-01", 0.05)] }),

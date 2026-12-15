@@ -54,7 +54,7 @@ import { SidebarProvider } from "@/components/ui/sidebar"
 
 function relabelLink(container: HTMLElement): HTMLAnchorElement | undefined {
   return [...container.querySelectorAll("a")].find(
-    (el) => el.getAttribute("href") === "/pacing/admin/relabels",
+    (el) => /relabel/.test(el.getAttribute("href") ?? ""),
   )
 }
 
@@ -110,36 +110,20 @@ describe("AppSidebar relabels entry", () => {
     })
   }
 
-  it("renders Relabels for a staff session last in the Work group (H5) and lights prefix paths", async () => {
-    nav.pathname = "/pacing/admin/relabels"
+  it("has no Relabels entry in Work (Q454: it moved into Data quality)", async () => {
+    nav.pathname = "/data-quality/relabel"
     renderNav()
     await settle()
 
-    const link = relabelLink(container)
-    expect(link).toBeTruthy()
-    expect(link?.textContent).toContain("Relabels")
-    expect(link?.getAttribute("data-active")).toBe("true")
-
+    expect(relabelLink(container)).toBeUndefined()
     const hrefs = [...container.querySelectorAll("a")].map((el) => el.getAttribute("href"))
     const publishers = hrefs.indexOf("/publishers")
     const roz = hrefs.indexOf("/site-watch")
-    const relabels = hrefs.indexOf("/pacing/admin/relabels")
     const insights = hrefs.indexOf("/insights")
     expect(publishers).toBeGreaterThan(-1)
     // Data quality is switched off here; Roz (Site Watch) shows whatever its switch says.
     expect(roz).toBe(publishers + 1)
-    expect(relabels).toBe(roz + 1)
-    expect(insights).toBe(relabels + 1)
-
-    nav.pathname = "/pacing/admin/relabels/extra"
-    renderNav()
-    await settle()
-    expect(relabelLink(container)?.getAttribute("data-active")).toBe("true")
-
-    nav.pathname = "/pacing"
-    renderNav()
-    await settle()
-    expect(relabelLink(container)?.getAttribute("data-active")).toBe("false")
+    expect(insights).toBe(roz + 1)
 
     const card = [...container.querySelectorAll("button")].find((el) =>
       el.textContent?.includes("Staff User"),

@@ -59,7 +59,7 @@ export function PacingMoreMenu({ canRelabel }: { canRelabel: boolean }) {
                 {unmatched ? `${unmatched} not on a line` : "Not on a line, orphans"}
               </span>
             </Link>
-            <Link href={pacingHref("/pacing/admin/relabels", filters)} className={ITEM}>
+            <Link href="/data-quality/relabel" className={ITEM}>
               Relabels
             </Link>
           </nav>

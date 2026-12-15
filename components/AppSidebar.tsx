@@ -39,7 +39,6 @@ const CLIENT_MENU_ICONS: Record<ClientMenuKind, typeof BookOpen> = {
   knowledge: BookOpen,
 }
 import {
-  canSeeRelabelNav,
   getAdminBottomNav,
   getAdminSidebarGroups,
   getRouteByExactPath,
@@ -194,7 +193,6 @@ export function AppSidebar({
       ...group,
       items: group.items.filter(
         (item) =>
-          (item.path !== "/pacing/admin/relabels" || canSeeRelabelNav(userRoles)) &&
           // The page is not found with the switch off, so no link to it then.
           (item.path !== "/data-quality" || clientFeatureOn("data_quality_queue")) &&
           (!item.path.startsWith("/new-business") || clientFeatureOn("new_business")),

@@ -388,14 +388,14 @@ test("relabelsHref and mbaStem encode the admin page entry points", async () => 
   assert.equal(mbaStem("BICAU002"), "BICAU")
   assert.equal(
     relabelsHref({ tab: "unmapped", mba: "BICAU" }),
-    "/pacing/admin/relabels?tab=unmapped&mba=BICAU",
+    "/data-quality/relabel?tab=unmapped&mba=BICAU",
   )
   assert.equal(
     relabelsHref({ tab: "new", mba: "BICAU002", line: "bicau002sm2", channel: "Social - Meta" }),
-    "/pacing/admin/relabels?mba=BICAU002&line=bicau002sm2&channel=Social+-+Meta",
+    "/data-quality/relabel?mba=BICAU002&line=bicau002sm2&channel=Social+-+Meta",
   )
-  assert.equal(relabelsHref({ tab: "new" }), "/pacing/admin/relabels?tab=new")
-  assert.equal(relabelsHref({ tab: "match", mba: "hartm001" }), "/pacing/admin/relabels?mba=hartm001")
+  assert.equal(relabelsHref({ tab: "new" }), "/data-quality/relabel?tab=new")
+  assert.equal(relabelsHref({ tab: "match", mba: "hartm001" }), "/data-quality/relabel?mba=hartm001")
   assert.equal(canRevertRelabel("2026-09-01T00:00:00.000Z", new Date("2026-09-21T00:00:00.000Z")), true)
   assert.equal(canRevertRelabel("2026-08-01T00:00:00.000Z", new Date("2026-09-21T00:00:00.000Z")), false)
 })

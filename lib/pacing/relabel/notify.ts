@@ -5,7 +5,6 @@ import { BRAND, EMAIL_FONT_STACK } from "@/lib/brand"
 import { formatMoney } from "@/lib/format/money"
 import type { RelabelPreview } from "./shared/types"
 import type { DeliveryRelabelRow } from "./repo"
-import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { addDaysISO } from "@/lib/dates/civil"
 
 export const DEFAULT_RELABEL_NOTIFY_EMAIL = "luke.fitzpatrick@assembledmedia.com.au"
@@ -57,7 +56,7 @@ export function getRelabelNotifyEmail(): string {
 }
 
 export function relabelAdminUrl(relabelId: number): string {
-  return `/pacing/admin/relabels?id=${relabelId}`
+  return `/data-quality/relabel?id=${relabelId}`
 }
 
 export function relabelNotifyTitle(input: RelabelNotifyInput): string {
@@ -145,21 +144,20 @@ export function relabelAvaAutoKey(kind: RelabelNotifyKind, relabelId: number): s
 }
 
 export async function notifyRelabel(input: RelabelNotifyInput, deps: RelabelNotifyDeps): Promise<void> {
+  // Q467 (Luke, 15 Dec 2026): no task or email per apply or revert; the relabel log keeps the record.
+  // A blocked relabel saved as a request still makes one, because someone must act on it.
+  if (input.kind !== "blocked") return
   const to = getRelabelNotifyEmail()
   const title = relabelNotifyTitle(input)
   const body = relabelNotifyBody(input)
-  const now = deps.now ?? new Date()
-  const dueDate =
-    input.kind === "applied"
-      ? addDaysISO(getMelbourneTodayISO(now), RELABEL_APPLIED_AUTO_CLOSE_DAYS)
-      : null
+  const dueDate = null
 
   await deps.createTask({
     title,
     clientId: deps.clientId ?? 0,
     description: body,
     status: "todo",
-    priority: input.kind === "blocked" ? "high" : "normal",
+    priority: "high",
     assigneeEmail: to,
     dueDate,
     mbaNumber: input.mbaNumber,

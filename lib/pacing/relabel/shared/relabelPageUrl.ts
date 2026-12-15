@@ -81,7 +81,7 @@ export function relabelsHref(opts: {
   if (opts.entity) p.set("entity", opts.entity)
   if (opts.id != null && String(opts.id).trim()) p.set("id", String(opts.id))
   const q = p.toString()
-  return q ? `/pacing/admin/relabels?${q}` : "/pacing/admin/relabels"
+  return q ? `/data-quality/relabel?${q}` : "/data-quality/relabel"
 }
 
 export function canRevertRelabel(

@@ -29,7 +29,7 @@ test("UX2 D4 A: a one-entity relabel item opens Relabels > New with everything f
   assert.equal(f!.fixLabel, "Relabel to this line")
   assert.equal(
     f!.fixHref,
-    "/pacing/admin/relabels?mba=pgaa001&line=pgaa001sm1&channel=Social+-+Meta&entity=1",
+    "/data-quality/relabel?mba=pgaa001&line=pgaa001sm1&channel=Social+-+Meta&entity=1",
   )
 })
 
@@ -37,7 +37,7 @@ test("UX2 D4 A: two entities on one line share an item that opens the plan's que
   const found = unmatchedDeliveryFindings([row("1", relabel("pgaa001sm1")), row("2", relabel("pgaa001sm1"))], null, NONE)
   assert.equal(found.length, 1)
   assert.equal(found[0]!.fixLabel, "Open the unmatched queue")
-  assert.equal(found[0]!.fixHref, "/pacing/admin/relabels?tab=unmapped&mba=pgaa001")
+  assert.equal(found[0]!.fixHref, "/data-quality/relabel?tab=unmapped&mba=pgaa001")
   assert.match(found[0]!.message, /Ad set 1.*Ad set 2/)
 })
 
@@ -52,9 +52,9 @@ test("UX2 D4 A: other suggestions keep the queue link; no plan goes to the ops o
     new Set(["pgaa001x"]),
   )
   const byPlan = Object.fromEntries(found.map((f) => [`${f.mbaNumber}|${f.lineItemId}`, f]))
-  assert.equal(byPlan["pgaa001|pgaa001sm9"]!.fixHref, "/pacing/admin/relabels?tab=unmapped&mba=pgaa001")
+  assert.equal(byPlan["pgaa001|pgaa001sm9"]!.fixHref, "/data-quality/relabel?tab=unmapped&mba=pgaa001")
   assert.equal(byPlan["No plan|Campaign: bic-generic"]!.ownerEmail, "ops@am.test")
-  assert.equal(byPlan["No plan|Campaign: bic-generic"]!.fixHref, "/pacing/admin/relabels?tab=unmapped")
+  assert.equal(byPlan["No plan|Campaign: bic-generic"]!.fixHref, "/data-quality/relabel?tab=unmapped")
 
   const skipped = unmatchedDeliveryFindings([row("6", relabel("pgaa001sm1"))], null, new Set(["pgaa001"]))
   assert.deepEqual(skipped, [])

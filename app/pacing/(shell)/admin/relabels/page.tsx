@@ -1,38 +1,14 @@
 import { redirect } from "next/navigation"
-import { auth0 } from "@/lib/auth0"
-import { getUserRoles } from "@/lib/rbac"
-import { RelabelsClient, type RelabelsQuery } from "@/components/pacing/relabel/RelabelsClient"
 
-function first(value: string | string[] | undefined): string | undefined {
-  if (Array.isArray(value)) return value[0]
-  return value
-}
-
+/** Relabels moved to Data quality (Q454). Old links keep their query. */
 export default async function PacingAdminRelabelsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const session = await auth0.getSession()
-  if (!session?.user) {
-    redirect("/auth/login?returnTo=/pacing/admin/relabels")
-  }
-  const roles = getUserRoles(session.user)
-  // Staff only: admin, and never a client (C-455).
-  if (!roles.includes("admin") || roles.includes("client")) {
-    redirect("/unauthorized")
-  }
-
   const sp = await searchParams
-  const initial: RelabelsQuery = {
-    tab: first(sp.tab),
-    client: first(sp.client),
-    mba: first(sp.mba),
-    line: first(sp.line),
-    channel: first(sp.channel),
-    entity: first(sp.entity),
-    id: first(sp.id),
-  }
-
-  return <RelabelsClient initial={initial} />
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(sp)) for (const one of [v].flat()) if (one != null) q.append(k, one)
+  const s = q.toString()
+  redirect(s ? `/data-quality/relabel?${s}` : "/data-quality/relabel")
 }

@@ -124,7 +124,7 @@ describe("UnmappedDeliveryTab (S5)", () => {
     })
     await settle()
     const link = container.querySelector("tbody a") as HTMLAnchorElement
-    expect(link.getAttribute("href")).toBe("/pacing/admin/relabels?mba=hartm001")
+    expect(link.getAttribute("href")).toBe("/data-quality/relabel?mba=hartm001")
     expect(link.getAttribute("aria-label")).toBe("Open Match for hartm001")
     expect(container.textContent).toContain("Check on Match")
     expect(container.textContent).not.toContain("Not on plan")

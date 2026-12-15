@@ -81,6 +81,10 @@ export const ROUTE_MANIFEST_EXCLUSIONS: ReadonlyArray<{
     reason: "API route handlers — not user-facing UI (out of scope for this manifest)",
   },
   {
+    path: "/pacing/admin/relabels",
+    reason: "Redirect only: Relabels moved to /data-quality/relabel (Q454); old links keep their query",
+  },
+  {
     path: "/screen/**",
     reason: "Office wall screen opened by a signed device link on a kiosk, no sign-in and no navigation (wall screen D6)",
   },
@@ -181,9 +185,9 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
     // H5 A: day-to-day work tools out of Admin; Admin keeps only admin tools.
     id: "work",
     label: "Work",
-    // UX1 D4 A: Data quality is the one inbox for delivery that matches no line; Relabels stays last (H5).
+    // Data quality holds Sources, the queue and Relabel (Q454: Relabels left Work).
     // Roz (Site Watch) sits after Data quality: both are daily checks staff work through.
-    paths: ["/tasks", "/publishers", "/data-quality", "/site-watch", "/pacing/admin/relabels"],
+    paths: ["/tasks", "/publishers", "/data-quality", "/site-watch"],
   },
   {
     id: "admin",
@@ -803,15 +807,13 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     searchTerms: "orphan line items unmatched delivery not on a line",
   },
   {
-    path: "/pacing/admin/relabels",
-    label: "Relabels",
-    title: "Pacing · Relabels",
+    path: "/data-quality/relabel",
+    label: "Relabel",
+    title: "Data quality · Relabel",
     icon: "Link2",
     inPalette: true,
-    inSidebar: true,
     roles: ["admin"],
-    group: "pacing",
-    searchTerms: "relabel delivery unmapped cm360",
+    searchTerms: "relabel delivery unmapped cm360 relabels",
   },
   {
     path: "/data-quality",
@@ -1363,7 +1365,7 @@ export function resolveDocumentTitle(pathname: string): string {
 }
 
 /**
- * Sidebar visibility for `/pacing/admin/relabels`.
+ * Visibility for the relabel page and its links (`/data-quality/relabel`).
  * Staff rule for the relabel page and nav: admin, and not a client (the page
  * fence sends any client-role session elsewhere). No role sees nothing (C-455).
  */
