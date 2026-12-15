@@ -3,17 +3,18 @@ import Link from "next/link"
 import { getDb } from "@/db"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
-import { MetricCard } from "@/components/ui/MetricCard"
+import { StatTile } from "@/components/finance/sections/StatTile"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { STAGE_LABEL, OPEN_STAGES, financialYearStart, isOpen, money } from "@/lib/newBusiness/opportunity"
-import { listClientOptions, listOpportunities } from "@/lib/newBusiness/store.server"
+import { formatDateShort } from "@/lib/format/date"
+import { listClientOptions, listOpportunities, listStaff } from "@/lib/newBusiness/store.server"
 import { listUnlinkedChannels } from "@/lib/newBusiness/teams.server"
 import { addDaysISO } from "@/lib/dates/civil"
 import { getMelbourneTodayISO, toMelbourneDateString } from "@/lib/dates/melbourne"
 import { pageMetadata } from "@/lib/nav/routeManifest"
 
 import { newBusinessPageGate } from "./_components/gate"
-import { LinkChannelButton, NewOpportunityButton, OpportunitiesView } from "./_components/opportunity-ui"
+import { ChannelLinkButton, NewOpportunityButton, OpportunitiesView } from "./_components/opportunity-ui"
 
 export const metadata = pageMetadata("/new-business")
 export const dynamic = "force-dynamic"
@@ -23,11 +24,13 @@ export const dynamic = "force-dynamic"
  * opportunities, and a "Needs you" panel: next steps due this week and New Business channels not in AV.
  * Teams being unreadable never stops the page: the panel says so in one line.
  */
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
 export default async function NewBusinessPage() {
   const gate = await newBusinessPageGate("/new-business")
   if ("page" in gate) return gate.page
   const db = getDb()
-  const [rows, clients, channels] = await Promise.all([listOpportunities(db), listClientOptions(db), listUnlinkedChannels()])
+  const [rows, clients, channels, staff] = await Promise.all([listOpportunities(db), listClientOptions(db), listUnlinkedChannels(), listStaff()])
 
   const today = getMelbourneTodayISO()
   const fyStart = financialYearStart(today)
@@ -46,20 +49,20 @@ export default async function NewBusinessPage() {
       <PageHeader
         title="New business"
         lede="Pitches and prospects, from first lead to won or lost. Values are expected total billing, ex GST."
-        actions={<NewOpportunityButton clients={clients} me={gate.me} channels={freeChannels.map((c) => c.displayName)} />}
+        actions={<NewOpportunityButton clients={clients} me={gate.me} staff={staff} channels={freeChannels.map((c) => c.displayName)} />}
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard label="Open pipeline" value={money(sum(open))} unit={`${open.length} open`} />
+        <StatTile label="Open pipeline" state={{ status: "ready", cents: sum(open) }} figure={money(sum(open))} basisCaption={count(open.length, "open opportunity", "open opportunities")} />
         {OPEN_STAGES.slice(1).map((s) => {
           const list = open.filter((o) => o.stage === s)
-          return <MetricCard key={s} label={`In ${STAGE_LABEL[s]}`} value={money(sum(list))} unit={`${list.length}`} />
+          return <StatTile key={s} label={`In ${STAGE_LABEL[s]}`} state={{ status: "ready", cents: sum(list) }} figure={money(sum(list))} basisCaption={count(list.length, "opportunity", "opportunities")} />
         })}
-        <MetricCard label="Won this financial year" value={money(sum(wonFy))} unit={`${wonFy.length} won, ${lostFy.length} lost`} />
+        <StatTile label="Won this financial year" state={{ status: "ready", cents: sum(wonFy) }} figure={money(sum(wonFy))} basisCaption={`${wonFy.length} won, ${lostFy.length} lost since ${formatDateShort(fyStart)}`} />
       </div>
 
       <div className={`mt-8 grid gap-6 ${showPanel ? "lg:grid-cols-4" : ""}`}>
         <div className={showPanel ? "lg:col-span-3" : undefined}>
-          <OpportunitiesView rows={rows} me={gate.me} />
+          <OpportunitiesView rows={rows} me={gate.me} staff={staff} />
         </div>
         {showPanel ? (
           <aside aria-labelledby="nb-needs">
@@ -77,7 +80,7 @@ export default async function NewBusinessPage() {
                           <Link href={`/new-business/opportunities/${o.id}`} className="font-medium hover:underline">{o.name}</Link>
                           <span className="block text-xs">{o.nextStep}</span>
                           <span className={`block text-xs ${o.nextStepDue! < today ? "font-medium text-destructive" : "text-muted-foreground"}`}>
-                            {o.nextStepDue! < today ? `Overdue (${o.nextStepDue})` : `Due ${o.nextStepDue}`}
+                            {o.nextStepDue! < today ? `Overdue (${formatDateShort(o.nextStepDue)})` : `Due ${formatDateShort(o.nextStepDue)}`}
                           </span>
                         </li>
                       ))}
@@ -93,9 +96,9 @@ export default async function NewBusinessPage() {
                   ) : (
                     <ul className="space-y-2">
                       {freeChannels.map((c) => (
-                        <li key={c.id} className="flex items-center justify-between gap-2">
+                        <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
                           {c.webUrl ? <a href={c.webUrl} target="_blank" rel="noreferrer" className="min-w-0 truncate hover:underline">{c.displayName}</a> : <span className="min-w-0 truncate">{c.displayName}</span>}
-                          <LinkChannelButton channelId={c.id} name={c.displayName} />
+                          <ChannelLinkButton channel={{ id: c.id, name: c.displayName, webUrl: c.webUrl }} opportunities={rows} />
                         </li>
                       ))}
                     </ul>

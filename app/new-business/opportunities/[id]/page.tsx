@@ -9,11 +9,12 @@ import { StatusPill } from "@/components/ui/status-pill"
 import { formatDateShort } from "@/lib/format/date"
 import { money, STAGE_LABEL, STAGE_TONE, STAGES, type Stage } from "@/lib/newBusiness/opportunity"
 import { codexPitchOn } from "@/lib/newBusiness/codex.server"
-import { getOpportunity, listClientOptions } from "@/lib/newBusiness/store.server"
+import { getOpportunity, listClientOptions, listStaff } from "@/lib/newBusiness/store.server"
+import { listChannelFiles, listUnlinkedChannels, type ChannelFiles } from "@/lib/newBusiness/teams.server"
 import { pageMetadata } from "@/lib/nav/routeManifest"
 
 import { newBusinessPageGate } from "../../_components/gate"
-import { EditOpportunity, RetryButton } from "../../_components/opportunity-ui"
+import { EditOpportunity, LinkExistingChannel, RetryButton } from "../../_components/opportunity-ui"
 
 export const metadata = pageMetadata("/new-business/opportunities/[id]")
 export const dynamic = "force-dynamic"
@@ -35,13 +36,22 @@ export default async function OpportunityPage({ params, searchParams }: { params
   const found = Number.isSafeInteger(id) && id > 0 ? await getOpportunity(db, id) : null
   if (!found) notFound()
   const { row: o, events } = found
-  const [clients, codexOn, sp] = await Promise.all([listClientOptions(db), codexPitchOn(), searchParams])
+  const noChannel = o.teamsStatus === "none" || o.teamsStatus === "failed"
+  const [clients, codexOn, sp, staff, files, free] = await Promise.all([
+    listClientOptions(db),
+    codexPitchOn(),
+    searchParams,
+    listStaff(),
+    o.folderItemId ? listChannelFiles(o.folderItemId) : Promise.resolve(null),
+    noChannel ? listUnlinkedChannels() : Promise.resolve(null),
+  ])
+  const owner = staff.find((p) => p.email === o.ownerEmail)?.name ?? o.ownerEmail
   const current = STAGES.indexOf(o.stage as Stage)
 
   return (
     <PageShell>
       <p className="mb-2 text-sm"><Link href="/new-business" className="hover:underline">New business</Link></p>
-      <PageHeader title={o.name} lede={`${o.clientName ? `${o.clientName}, ` : ""}${money(o.valueCents)} total billing (ex GST). Owner ${o.ownerEmail}.`} />
+      <PageHeader title={o.name} lede={`${o.clientName ? `${o.clientName}, ` : ""}${money(o.valueCents)} total billing (ex GST). Owner ${owner}.`} />
       {sp.note ? <p role="status" className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">{sp.note}</p> : null}
       {sp.lost ? <p role="status" className="mb-4 rounded-md border p-3 text-sm">To mark it Lost, pick Lost as the stage below and say why.</p> : null}
 
@@ -64,16 +74,18 @@ export default async function OpportunityPage({ params, searchParams }: { params
           {o.teamsStatus === "none" || o.teamsStatus === "pending" || o.teamsStatus === "failed" ? (
             <div className="flex flex-wrap gap-2">
               <RetryButton id={o.id} what="teams" label={o.teamsStatus === "none" ? "Make the channel" : "Retry"} />
-              {o.teamsStatus !== "pending" ? <RetryButton id={o.id} what="link" label="Link the existing channel" /> : null}
+              {free?.ok ? <LinkExistingChannel o={o} channels={free.channels.map((c) => ({ id: c.id, name: c.displayName, webUrl: c.webUrl }))} /> : null}
             </div>
           ) : null}
+          {free && !free.ok ? <p className="text-muted-foreground">Could not list the New Business channels: {free.error}</p> : null}
+          {files ? <FolderContents files={files} /> : o.teamsStatus === "linked" && !o.nda ? <p className="text-muted-foreground">No folder with this channel&apos;s name was found in the New Business files.</p> : null}
         </CardContent>
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>Details</CardTitle></CardHeader>
-          <CardContent><EditOpportunity o={o} clients={clients} me={gate.me} /></CardContent>
+          <CardContent><EditOpportunity o={o} clients={clients} me={gate.me} staff={staff} /></CardContent>
         </Card>
         <div className="space-y-6">
           {codexOn ? (
@@ -90,7 +102,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
               <ul className="space-y-1 text-sm">
                 {events.map((e) => (
                   <li key={e.id}>
-                    {formatDateShort(e.changedAt)}: {e.fromStage ? `${STAGE_LABEL[e.fromStage as Stage] ?? e.fromStage} to ` : "Made as "}{STAGE_LABEL[e.toStage as Stage] ?? e.toStage}, {e.changedBy}
+                    {formatDateShort(e.changedAt)}: {e.fromStage ? `${STAGE_LABEL[e.fromStage as Stage] ?? e.fromStage} to ` : "Made as "}{STAGE_LABEL[e.toStage as Stage] ?? e.toStage}, {staff.find((p) => p.email === e.changedBy)?.name ?? e.changedBy}
                   </li>
                 ))}
               </ul>
@@ -99,5 +111,40 @@ export default async function OpportunityPage({ params, searchParams }: { params
         </div>
       </div>
     </PageShell>
+  )
+}
+
+/** The pitch folder in SharePoint: what is in it, and one level into each subfolder. Links open SharePoint. */
+function FolderContents({ files }: { files: ChannelFiles }) {
+  if (!files.ok) return <p className="text-muted-foreground">Could not read the folder: {files.error}</p>
+  if (files.items.length === 0) return <p className="text-muted-foreground">The folder is empty.</p>
+  const fileRow = (f: { id: string; name: string; webUrl: string; modified: string | null }) => (
+    <li key={f.id} className="flex justify-between gap-3">
+      <a href={f.webUrl} target="_blank" rel="noreferrer" className="min-w-0 truncate hover:underline">{f.name}</a>
+      <span className="shrink-0 text-xs text-muted-foreground">{f.modified ? formatDateShort(f.modified) : ""}</span>
+    </li>
+  )
+  return (
+    <section aria-labelledby="nb-files" className="space-y-3 border-t pt-4">
+      <h3 id="nb-files" className="font-medium">Files</h3>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {files.items.filter((f) => f.isFolder).map((f) => (
+          <div key={f.id} className="rounded-md border p-3">
+            <a href={f.webUrl} target="_blank" rel="noreferrer" className="font-medium hover:underline">{f.name}</a>
+            {f.children === null ? (
+              <p className="mt-1 text-xs text-muted-foreground">Open it in SharePoint to see inside.</p>
+            ) : f.children.length === 0 ? (
+              <p className="mt-1 text-xs text-muted-foreground">Empty</p>
+            ) : (
+              <ul className="mt-2 space-y-1">
+                {f.children.slice(0, 8).map((c) => fileRow({ ...c, name: c.isFolder ? `${c.name}/` : c.name }))}
+                {f.children.length > 8 ? <li className="text-xs text-muted-foreground">and {f.children.length - 8} more</li> : null}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+      {files.items.some((f) => !f.isFolder) ? <ul className="space-y-1">{files.items.filter((f) => !f.isFolder).map(fileRow)}</ul> : null}
+    </section>
   )
 }

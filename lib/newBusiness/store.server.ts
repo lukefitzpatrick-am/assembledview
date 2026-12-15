@@ -8,6 +8,8 @@ import "server-only"
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm"
 
 import { schema, type Db } from "@/db"
+import { loadRosterPeople } from "@/lib/codex/rosterRead"
+import { isStaffEmail } from "@/lib/m365/links/write"
 import { isOpen, type OpportunityInput, type Stage } from "@/lib/newBusiness/opportunity"
 
 const { opportunities, opportunityStageEvents, clients } = schema
@@ -121,4 +123,16 @@ export async function linkedChannelIds(db: Db): Promise<Set<string>> {
 export async function listClientOptions(db: Db): Promise<{ id: number; name: string }[]> {
   const rows = await db.select({ id: clients.id, name: clients.mpClientName }).from(clients).orderBy(asc(clients.mpClientName))
   return rows.filter((r) => r.name?.trim()).map((r) => ({ id: r.id, name: r.name!.trim() }))
+}
+
+/** Active Assembled Media staff on the Codex roster, for owner names and the owner picker. A failed read is an empty list: emails show instead. */
+export async function listStaff(): Promise<{ email: string; name: string }[]> {
+  return loadRosterPeople()
+    .then((rows) =>
+      rows
+        .filter((m) => m.active !== false && isStaffEmail(m.email))
+        .map((m) => ({ email: m.email.toLowerCase(), name: m.name?.trim() || m.email }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    )
+    .catch(() => [])
 }

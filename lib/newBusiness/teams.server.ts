@@ -12,7 +12,8 @@ import { isUniqueViolation } from "@/lib/db/pgError"
 import { missingWriteEnv, provisioningClients } from "@/lib/m365/links/create.server"
 import { GraphReadError } from "@/lib/m365/links/graph"
 import type { GraphChannel } from "@/lib/m365/links/match"
-import { prospectChannelName } from "@/lib/newBusiness/opportunity"
+import type { DriveChild } from "@/lib/m365/links/write"
+import { prospectChannelName, sameNameKey } from "@/lib/newBusiness/opportunity"
 import { claimTeamsRun, createOpportunity, finishTeamsRun, getOpportunity, linkedChannelIds, setOpportunityTeams } from "@/lib/newBusiness/store.server"
 import { ProspectChannelClashError, provisionProspect, type ProspectTeamsState } from "@/lib/newBusiness/teams"
 
@@ -94,10 +95,11 @@ export async function setUpProspectInTeams(id: number, people: string[]): Promis
 }
 
 /**
- * After a name clash: link the New Business channel that already has this opportunity's
- * name, and its folder if there is one. Reads Microsoft 365 only.
+ * Links a New Business channel that is already there to this opportunity, and its folder if
+ * there is one: the picked channel, or (no channelId) the one with the opportunity's name.
+ * Reads Microsoft 365 only.
  */
-export async function linkSameNamedChannel(id: number): Promise<{ ok: true; name: string } | Fail> {
+export async function linkChannel(id: number, channelId?: string): Promise<{ ok: true; name: string } | Fail> {
   const db = getDb()
   const found = await getOpportunity(db, id)
   if (!found) return { ok: false, status: 404, error: "Opportunity not found." }
@@ -105,9 +107,13 @@ export async function linkSameNamedChannel(id: number): Promise<{ ok: true; name
   if (o.teamsStatus === "ready" || o.teamsStatus === "linked") return { ok: false, status: 409, error: "This opportunity already has its channel." }
   const list = await listUnlinkedChannels()
   if (!list.ok) return list
-  const want = (prospectChannelName(o.name) || o.name).trim().replace(/\s+/g, " ").toLowerCase()
-  const ch = list.channels.find((c) => c.displayName.trim().replace(/\s+/g, " ").toLowerCase() === want)
-  if (!ch) return { ok: false, status: 404, error: `No channel called "${o.name}" in the New Business Team is free to link.` }
+  const want = sameNameKey(prospectChannelName(o.name) || o.name)
+  const ch = channelId ? list.channels.find((c) => c.id === channelId) : list.channels.find((c) => sameNameKey(c.displayName) === want)
+  if (!ch) {
+    return channelId
+      ? { ok: false, status: 404, error: "That channel is not free to link any more. Refresh the page." }
+      : { ok: false, status: 404, error: `No channel called "${o.name}" in the New Business Team is free to link.` }
+  }
   if (!(await claimTeamsRun(db, id))) return { ok: false, status: 409, error: "The channel is being set up already. Refresh in a minute." }
   try {
     const { reader } = provisioningClients()
@@ -117,7 +123,7 @@ export async function linkSameNamedChannel(id: number): Promise<{ ok: true; name
       return team
     }
     const { folders } = await reader.listRootFolders(NB_SITE_PATH)
-    const folder = folders.find((f) => f.name.trim().toLowerCase() === ch.displayName.trim().toLowerCase())
+    const folder = folders.find((f) => sameNameKey(f.name) === sameNameKey(ch.displayName))
     await finishTeamsRun(db, id, {
       teamsStatus: "linked",
       teamsError: null,
@@ -134,6 +140,27 @@ export async function linkSameNamedChannel(id: number): Promise<{ ok: true; name
       : graphFail(err, "Could not link the channel.")
     await finishTeamsRun(db, id, { teamsStatus: o.teamsStatus, teamsError: fail.error.slice(0, 1000) })
     return fail
+  }
+}
+
+export type ChannelFiles =
+  | { ok: true; items: { id: string; name: string; isFolder: boolean; webUrl: string; modified: string | null; children: DriveChild[] | null }[] }
+  | Fail
+
+/** The opportunity's folder: what is in it, and one level into each subfolder (up to 12). Reads only. */
+export async function listChannelFiles(folderItemId: string): Promise<ChannelFiles> {
+  const bad = envFail()
+  if (bad) return bad
+  try {
+    const { writer } = provisioningClients()
+    const siteId = await writer.siteId(NB_SITE_PATH)
+    const top = (await writer.listChildren(siteId, folderItemId)).sort((a, b) => Number(b.isFolder) - Number(a.isFolder) || a.name.localeCompare(b.name))
+    const inside = await Promise.all(
+      top.map((c, i) => (c.isFolder && i < 12 ? writer.listChildren(siteId, c.id).then((k) => k.sort((a, b) => a.name.localeCompare(b.name))) : Promise.resolve(null))),
+    )
+    return { ok: true, items: top.map((c, i) => ({ id: c.id, name: c.name, isFolder: c.isFolder, webUrl: c.webUrl, modified: c.modified, children: inside[i] })) }
+  } catch (err) {
+    return graphFail(err, "Could not read the folder.")
   }
 }
 
@@ -168,7 +195,7 @@ export async function createFromChannel(channelId: string, actor: string): Promi
     const team = await nbTeam(reader)
     if ("ok" in team) return team
     const { folders } = await reader.listRootFolders(NB_SITE_PATH)
-    const folder = folders.find((f) => f.name.trim().toLowerCase() === ch.displayName.trim().toLowerCase())
+    const folder = folders.find((f) => sameNameKey(f.name) === sameNameKey(ch.displayName))
     const name = ch.displayName.trim().slice(0, 120)
     const saved = await createOpportunity(getDb(), { name }, actor, {
       teamsStatus: "linked",

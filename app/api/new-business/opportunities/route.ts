@@ -6,7 +6,7 @@ import { getDb } from "@/db"
 import { startPitchProject } from "@/lib/newBusiness/codex.server"
 import { parseOpportunityInput } from "@/lib/newBusiness/opportunity"
 import { createOpportunity } from "@/lib/newBusiness/store.server"
-import { linkSameNamedChannel, setUpProspectInTeams } from "@/lib/newBusiness/teams.server"
+import { linkChannel, setUpProspectInTeams } from "@/lib/newBusiness/teams.server"
 
 import { channelPeople, newBusinessGate, ownerRefusal } from "../_gate"
 
@@ -35,7 +35,7 @@ async function handlePOST(request: NextRequest) {
 
   // Q385: the form found a channel with this name already in the New Business Team, so link it instead.
   const linkExisting = (body as { linkExisting?: unknown } | null)?.linkExisting === true
-  const teams = linkExisting ? await linkSameNamedChannel(saved.id) : await setUpProspectInTeams(saved.id, channelPeople(input.ownerEmail, gate.actor))
+  const teams = linkExisting ? await linkChannel(saved.id) : await setUpProspectInTeams(saved.id, channelPeople(input.ownerEmail, gate.actor))
   const codexError = await startPitchProject({ id: saved.id, name: input.name!, clientId: input.clientId ?? null, ownerEmail: input.ownerEmail, nda: input.nda ?? false }, gate.actor)
   return NextResponse.json({ ok: true, id: saved.id, teams: teams.ok ? teams : { error: teams.error }, codexError }, { status: 201 })
 }

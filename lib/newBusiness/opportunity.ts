@@ -135,6 +135,11 @@ export function parseOpportunityInput(body: unknown, mode: "create" | "update"):
 const TEAMS_BAD = /[~#%&*{}+/\\:<>?|'",]/g
 
 /** Teams channel name for a prospect: its name without the characters Teams refuses, at most 50 characters. */
+/** Names compared the way people read them: case, spacing and ends ignored. */
+export function sameNameKey(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase()
+}
+
 export function prospectChannelName(name: string): string {
   const clean = name.replace(TEAMS_BAD, " ").replace(/\s+/g, " ").trim().replace(/^[._\s]+/, "")
   return clean.slice(0, 50).trim().replace(/\.+$/, "")

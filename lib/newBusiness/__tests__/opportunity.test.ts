@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { financialYearStart, isOpen, parseOpportunityInput, prospectChannelName } from "../opportunity"
+import { financialYearStart, isOpen, parseOpportunityInput, prospectChannelName, sameNameKey } from "../opportunity"
 
 test("create needs a name; value is dollars in, cents out; bad input is refused", () => {
   assert.deepEqual(parseOpportunityInput({}, "create"), { ok: false, error: "Give the opportunity a name." })
@@ -23,6 +23,7 @@ test("open stages, channel names and the financial year", () => {
   assert.equal(isOpen("won"), false)
   assert.equal(prospectChannelName("Chum Bucket: Pitch #2 / NDA"), "Chum Bucket Pitch 2 NDA")
   assert.equal(prospectChannelName("x".repeat(80)).length, 50)
+  assert.equal(sameNameKey("  Chum   BUCKET "), sameNameKey("chum bucket"))
   assert.equal(financialYearStart("2026-12-14"), "2026-07-01")
   assert.equal(financialYearStart("2027-03-01"), "2026-07-01")
   assert.equal(financialYearStart("2026-07-01"), "2026-07-01")
