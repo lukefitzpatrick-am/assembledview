@@ -282,14 +282,17 @@
   },
   "overrides": {
     "@google-cloud/storage": {
-      "fast-xml-parser": "5.10.1"
+      "fast-xml-parser": "5.12.1"
     },
     "snowflake-sdk": {
-      "fast-xml-parser": "5.10.1",
+      "fast-xml-parser": "5.12.1",
       "toml": "5.0.1"
     },
     "tsx": {
       "esbuild": "0.28.1"
+    },
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
     },
     "@tootallnate/once": "3.0.1",
     "@humanfs/node": "0.16.8",
@@ -301,8 +304,8 @@
     "brace-expansion@2": "2.1.7",
     "brace-expansion@5": "5.0.12",
     "browserslist": "4.28.7",
-    "dompurify": "3.4.17",
-    "fast-xml-parser": "5.10.1",
+    "dompurify": "3.5.1",
+    "fast-xml-parser": "5.12.1",
     "fflate": "0.8.3",
     "js-yaml": "4.3.2",
     "moment": "2.31.0",
