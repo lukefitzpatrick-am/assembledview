@@ -3,13 +3,14 @@ import Link from "next/link"
 import { navChipClass } from "@/components/layout/navChip"
 
 const TABS = [
+  { href: "/data-quality/sources", label: "Sources" },
   { href: "/data-quality", label: "Queue" },
   { href: "/data-quality/relabel", label: "Relabel" },
 ] as const
 
 export type DataQualityTab = (typeof TABS)[number]["href"]
 
-/** The Data quality views: the problem queue and relabelling (Q454). */
+/** The three Data quality views (Q453/454): arrival by source, the problem queue, and relabelling. */
 export function DataQualityTabs({ current }: { current: DataQualityTab }) {
   return (
     <nav aria-label="Data quality views" className="flex flex-wrap gap-2">

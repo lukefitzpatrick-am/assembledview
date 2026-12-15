@@ -1,0 +1,358 @@
+"use client"
+
+import Link from "next/link"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { AlertTriangle, CheckCircle2, CircleAlert, List, Tag, type LucideIcon } from "lucide-react"
+
+import { DataQualityTabs } from "@/components/dataQuality/DataQualityTabs"
+import { PageHeader } from "@/components/layout/PageHeader"
+import { PageShell } from "@/components/layout/PageShell"
+import { announce } from "@/components/ui/announcer"
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
+import {
+  ARRIVAL_LABEL,
+  SOURCES,
+  arrivalState,
+  dayCell,
+  sourceKeyOf,
+  type ArrivalState,
+  type DayCell,
+  type SourceArrivalRead,
+  type SourceDef,
+  type SourceKey,
+} from "@/lib/dataQuality/sourceArrival"
+import { addDaysISO } from "@/lib/dates/civil"
+import type { MelbourneParts } from "@/lib/dates/melbourne"
+import { formatMoney } from "@/lib/format/money"
+import type { UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
+import { relabelsHref } from "@/lib/pacing/relabel/shared/relabelPageUrl"
+import { cn } from "@/lib/utils"
+
+type Payload = {
+  now: MelbourneParts
+  sources: SourceArrivalRead[]
+  unmatched: UnmappedDeliveryRow[]
+  unmatchedError: boolean
+}
+
+type Filter = "all" | "missing" | "look" | "unmatched" | "fine"
+
+type Row = {
+  def: SourceDef
+  read: SourceArrivalRead
+  state: ArrivalState
+  rowsYesterday: number
+  matchedShare: number | null
+  /** Rows on no plan line over the 14 days (counts uncoded Channel Factory file rows too). */
+  unmatchedRows: number
+  names: UnmappedDeliveryRow[]
+}
+
+const numberFmt = new Intl.NumberFormat("en-AU")
+/** Q469: the match rate is not final until the source is in. */
+const NOT_FINAL: ReadonlySet<ArrivalState> = new Set(["waiting", "missing", "late", "partial"])
+const DAYS = 14
+
+const STATE_FILTER: Record<ArrivalState, Exclude<Filter, "all" | "unmatched">> = {
+  missing: "missing",
+  late: "missing",
+  partial: "look",
+  no_rows: "look",
+  on_time: "fine",
+  quiet: "fine",
+  waiting: "fine",
+  not_expected: "fine",
+}
+
+/** Letter on the square so colour is never the only signal. */
+const STATE_CELL: Record<ArrivalState, { cls: string; letter: string }> = {
+  on_time: { cls: "bg-tone-action text-white", letter: "" },
+  late: { cls: "bg-tone-attention text-tone-ink", letter: "L" },
+  partial: { cls: "bg-tone-attention-bg text-tone-attention-fg ring-1 ring-tone-attention", letter: "P" },
+  no_rows: { cls: "bg-tone-attention-bg text-tone-attention-fg ring-1 ring-tone-attention", letter: "0" },
+  missing: { cls: "bg-tone-critical text-white", letter: "!" },
+  waiting: { cls: "bg-tone-neutral-bg text-tone-neutral-fg", letter: "…" },
+  quiet: { cls: "bg-tone-neutral-bg text-tone-neutral-fg", letter: "–" },
+  not_expected: { cls: "bg-tone-neutral-bg text-tone-neutral-fg", letter: "" },
+}
+
+const DAY_CELL: Record<DayCell, { cls: string; letter: string; label: string }> = {
+  delivered: { cls: "bg-tone-action", letter: "", label: "rows in" },
+  partial: { cls: "bg-tone-attention-bg ring-1 ring-tone-attention text-tone-attention-fg", letter: "P", label: "fewer rows than usual" },
+  none: { cls: "bg-tone-neutral-bg", letter: "", label: "no rows" },
+}
+
+function dayLabel(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" })
+}
+
+function buildRows(data: Payload): Row[] {
+  const yesterday = addDaysISO(data.now.ymd, -1)
+  return SOURCES.map((def) => {
+    const read = data.sources.find((s) => s.key === def.key) ?? { key: def.key, days: [], syncedAt: null, liveLines: 0, lastFile: null }
+    const y = read.days.find((d) => d.date === yesterday)
+    const before = read.days.filter((d) => d.date < yesterday && d.date >= addDaysISO(yesterday, -7))
+    const avg7 = before.reduce((n, d) => n + d.rows, 0) / 7
+    const rows = read.days.reduce((n, d) => n + d.rows, 0)
+    const matched = read.days.reduce((n, d) => n + d.matchedRows, 0)
+    return {
+      def,
+      read,
+      state: arrivalState(def, read, y?.rows ?? 0, avg7, data.now),
+      rowsYesterday: y?.rows ?? 0,
+      matchedShare: rows > 0 ? matched / rows : null,
+      unmatchedRows: rows - matched,
+      names: data.unmatched.filter((u) => sourceKeyOf(u.channel, u.platformEntityId) === def.key),
+    }
+  })
+}
+
+function Counter({
+  label, count, note, pressed, onClick, tone, icon: Icon,
+}: {
+  label: string; count: number; note: string; pressed: boolean; onClick: () => void
+  tone?: "attention" | "critical"; icon: LucideIcon
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        "min-h-11 rounded-card border bg-card p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        pressed ? "border-foreground ring-1 ring-foreground" : "border-border",
+      )}
+    >
+      <span className={cn("flex items-center gap-1 text-xs font-medium", tone === "attention" && "text-tone-attention-fg", tone === "critical" && "text-tone-critical-fg")}>
+        <Icon aria-hidden className="h-3.5 w-3.5" />
+        {label}
+      </span>
+      <span className="block text-2xl font-semibold tabular-nums">{count}</span>
+      <span className="block text-xs text-muted-foreground">{note}</span>
+    </button>
+  )
+}
+
+export function SourcesClient() {
+  const [data, setData] = useState<Payload | null>(null)
+  const [error, setError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [filter, setFilter] = useState<Filter>("all")
+  const [chosen, setChosen] = useState<SourceKey | null>(null)
+  const panelRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    let live = true
+    setError(false)
+    fetch("/api/data-quality/sources", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((json: Payload) => live && setData(json))
+      .catch(() => live && setError(true))
+    return () => {
+      live = false
+    }
+  }, [reloadKey])
+
+  const rows = useMemo(() => (data ? buildRows(data) : []), [data])
+  const days = useMemo(
+    () => (data ? Array.from({ length: DAYS }, (_, i) => addDaysISO(data.now.ymd, i - DAYS)) : []),
+    [data],
+  )
+  const shown = rows.filter((r) =>
+    filter === "all" ? true : filter === "unmatched" ? r.unmatchedRows > 0 : STATE_FILTER[r.state] === filter,
+  )
+  const count = (f: Filter) => rows.filter((r) => (f === "unmatched" ? r.unmatchedRows > 0 : STATE_FILTER[r.state] === f)).length
+  const picked = rows.find((r) => r.def.key === chosen) ?? null
+
+  useEffect(() => {
+    if (picked) panelRef.current?.focus()
+  }, [picked])
+
+  function pick(f: Filter) {
+    const next = filter === f ? "all" : f
+    setFilter(next)
+    announce(next === "all" ? "Showing all sources" : `Showing ${rows.filter((r) => next === "unmatched" ? r.unmatchedRows > 0 : STATE_FILTER[r.state] === next).length} sources`)
+  }
+
+  const yesterday = data ? addDaysISO(data.now.ymd, -1) : ""
+  const missingNames = rows.filter((r) => r.state === "missing").map((r) => r.def.label)
+
+  return (
+    <PageShell>
+      <PageHeader
+        title="Data quality"
+        lede={
+          data
+            ? `Incoming delivery by source for ${dayLabel(yesterday)}. Checked at ${String(data.now.hour).padStart(2, "0")}:${String(data.now.minute).padStart(2, "0")}.`
+            : "Incoming delivery by source."
+        }
+      />
+      <DataQualityTabs current="/data-quality/sources" />
+
+      {error ? (
+        <ErrorState title="Couldn't read the sources from Snowflake" onRetry={() => setReloadKey((k) => k + 1)} />
+      ) : !data ? (
+        <LoadingState rows={8} />
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" role="group" aria-label="Filter sources">
+            <Counter icon={List} label="All sources" count={rows.length} note="delivery sources" pressed={filter === "all"} onClick={() => pick("all")} />
+            <Counter icon={CircleAlert} tone="critical" label="Missing or late" count={count("missing")} note={missingNames.join(", ") || "none"} pressed={filter === "missing"} onClick={() => pick("missing")} />
+            <Counter icon={AlertTriangle} tone="attention" label="Partial or no delivery" count={count("look")} note="synced, fewer rows than usual" pressed={filter === "look"} onClick={() => pick("look")} />
+            <Counter icon={Tag} tone="attention" label="Unmatched" count={count("unmatched")} note="sources with rows on no plan line" pressed={filter === "unmatched"} onClick={() => pick("unmatched")} />
+            <Counter icon={CheckCircle2} label="All fine" count={count("fine")} note="on time, quiet or not due" pressed={filter === "fine"} onClick={() => pick("fine")} />
+          </div>
+
+          <div className="overflow-x-auto rounded-card border border-border bg-card">
+            <table className="w-full min-w-[1100px] text-sm">
+              <caption className="sr-only">{`Delivery by source, last ${DAYS} days, today's state and match rate`}</caption>
+              <thead className="text-xs uppercase text-muted-foreground">
+                <tr className="border-b border-border">
+                  <th scope="col" className="px-3 py-2 text-left font-medium">Source</th>
+                  {days.map((d) => (
+                    <th key={d} scope="col" className="w-8 px-0.5 py-2 text-center font-medium">
+                      <abbr title={dayLabel(d)} className="no-underline">{Number(d.slice(8))}</abbr>
+                    </th>
+                  ))}
+                  <th scope="col" className="px-3 py-2 text-left font-medium">Today</th>
+                  <th scope="col" className="px-3 py-2 text-left font-medium">Matched</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">Unmatched</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => {
+                  const cells = new Map(r.read.days.map((d) => [d.date, d]))
+                  const avg = r.read.days.length ? r.read.days.reduce((n, d) => n + d.rows, 0) / DAYS : 0
+                  const today = STATE_CELL[r.state]
+                  return (
+                    <tr key={r.def.key} className={cn("border-b border-border last:border-0", chosen === r.def.key && "bg-muted/40")}>
+                      <th scope="row" className="px-3 py-2 text-left font-normal">
+                        <button
+                          type="button"
+                          onClick={() => setChosen(r.def.key)}
+                          aria-expanded={chosen === r.def.key}
+                          className="flex items-center gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span aria-hidden className="inline-flex h-7 w-7 items-center justify-center rounded bg-tone-ink text-[11px] font-semibold text-tone-ink-fg">{r.def.short}</span>
+                          <span>
+                            <span className="block font-medium underline-offset-2 hover:underline">{r.def.label}</span>
+                            <span className="block text-xs text-muted-foreground">{r.def.via}</span>
+                          </span>
+                        </button>
+                      </th>
+                      {days.map((d) => {
+                        if (d === yesterday) {
+                          return (
+                            <td key={d} className="px-0.5 py-2 text-center">
+                              <span className={cn("inline-flex h-6 w-6 items-center justify-center rounded text-[11px] font-bold", today.cls)} title={ARRIVAL_LABEL[r.state]}>
+                                {today.letter}
+                                <span className="sr-only">{`${dayLabel(d)}: ${ARRIVAL_LABEL[r.state]}`}</span>
+                              </span>
+                            </td>
+                          )
+                        }
+                        const c = DAY_CELL[dayCell(cells.get(d)?.rows ?? 0, avg)]
+                        return (
+                          <td key={d} className="px-0.5 py-2 text-center">
+                            <span className={cn("inline-flex h-6 w-6 items-center justify-center rounded text-[11px] font-bold", c.cls)} title={`${dayLabel(d)}: ${c.label}`}>
+                              {c.letter}
+                              <span className="sr-only">{`${dayLabel(d)}: ${c.label}`}</span>
+                            </span>
+                          </td>
+                        )
+                      })}
+                      <td className="px-3 py-2">
+                        <span className={cn("block font-medium", r.state === "missing" && "text-tone-critical-fg", (r.state === "late" || r.state === "partial" || r.state === "no_rows") && "text-tone-attention-fg")}>
+                          {ARRIVAL_LABEL[r.state]}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {r.read.syncedAt ? `Synced ${r.read.syncedAt.slice(0, 10) === data.now.ymd ? r.read.syncedAt.slice(11) : dayLabel(r.read.syncedAt.slice(0, 10))}` : "No sync seen"}
+                          {` · ${r.read.liveLines} live line${r.read.liveLines === 1 ? "" : "s"}`}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {r.matchedShare == null ? <span className="text-muted-foreground">no rows</span> : `${(r.matchedShare * 100).toFixed(1)}%`}
+                        {NOT_FINAL.has(r.state) ? <span className="block text-xs text-muted-foreground">not final</span> : null}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {r.names.length > 0 ? `${r.names.length} name${r.names.length === 1 ? "" : "s"}` : r.unmatchedRows > 0 ? `${numberFmt.format(r.unmatchedRows)} rows` : "0"}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            <p className="flex flex-wrap gap-4 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+              <span>Past days: dark green rows in, P fewer than usual, sand no rows.</span>
+              <span>Yesterday: ! missing, L late, P partial, 0 synced with no delivery, – synced with nothing running, … not due yet.</span>
+            </p>
+          </div>
+
+          {picked ? <SourcePanel row={picked} unmatchedError={data.unmatchedError} panelRef={panelRef} /> : null}
+        </>
+      )}
+    </PageShell>
+  )
+}
+
+function SourcePanel({
+  row, unmatchedError, panelRef,
+}: {
+  row: Row; unmatchedError: boolean; panelRef: React.RefObject<HTMLElement | null>
+}) {
+  const settling = NOT_FINAL.has(row.state)
+  const uncoded = row.def.key === "channel_factory" ? row.unmatchedRows : 0
+  return (
+    <section ref={panelRef} tabIndex={-1} aria-labelledby="dq-source-panel" className="space-y-3 rounded-card border border-border bg-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <h2 id="dq-source-panel" className="text-base font-semibold">
+        {row.def.label}: {row.names.length} unmatched name{row.names.length === 1 ? "" : "s"}
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        {ARRIVAL_LABEL[row.state]}.{" "}
+        {row.read.lastFile ? `Newest file ${row.read.lastFile.name} (${row.read.lastFile.status}). ` : ""}
+        {row.rowsYesterday} rows for yesterday, {row.read.liveLines} plan line{row.read.liveLines === 1 ? "" : "s"} live.
+      </p>
+      {settling ? (
+        <p role="note" className="rounded-input bg-tone-attention-bg px-3 py-2 text-sm text-tone-attention-fg">
+          Today&apos;s data from this source has not fully landed. Relabel after it arrives, so later rows are not missed.
+        </p>
+      ) : null}
+      {uncoded > 0 && row.names.length === 0 ? (
+        <p role="note" className="text-sm text-muted-foreground">
+          {numberFmt.format(uncoded)} file rows carry no plan line code. They can be relabelled once the partner view change in this release is run in Snowflake.
+        </p>
+      ) : null}
+      {unmatchedError ? <ErrorState title="Couldn't read the unmatched names" /> : null}
+      {row.names.length === 0 && !unmatchedError ? (
+        <EmptyState title="Every name from this source matches a plan line" />
+      ) : (
+        <ul className="divide-y divide-border">
+          {row.names.map((n) => (
+            <li key={`${n.channel}|${n.platformEntityId}`} className="grid gap-3 py-3 md:grid-cols-[1fr_auto_1fr_auto] md:items-center">
+              <div>
+                <p className="text-xs font-medium uppercase text-muted-foreground">What arrived</p>
+                <p className="break-all font-mono text-sm">{n.name || n.platformEntityId}</p>
+                <p className="text-xs text-muted-foreground">
+                  {n.campaignName} · {n.firstDate} to {n.lastDate} · {numberFmt.format(n.impressions)} imps
+                  {n.spend ? ` · ${formatMoney(n.spend)}` : ""}
+                </p>
+              </div>
+              <span aria-hidden className="hidden text-muted-foreground md:block">→</span>
+              <div>
+                <p className="text-xs font-medium uppercase text-muted-foreground">Plan line</p>
+                <p className="font-mono text-sm">{n.suggestion.lineItemId ?? n.suggestion.mba ?? "No suggestion"}</p>
+                <p className="text-xs text-muted-foreground">{n.suggestion.action}</p>
+              </div>
+              <Link
+                href={relabelsHref({ mba: n.suggestion.mba, line: n.suggestion.kind === "relabel" ? n.suggestion.lineItemId : null, channel: n.channel, entity: n.platformEntityId })}
+                className="inline-flex min-h-10 items-center justify-center rounded-input bg-primary px-3 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Relabel<span className="sr-only">{` ${n.name || n.platformEntityId}`}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}

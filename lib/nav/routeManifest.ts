@@ -816,6 +816,15 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     searchTerms: "relabel delivery unmapped cm360 relabels",
   },
   {
+    path: "/data-quality/sources",
+    label: "Data sources",
+    title: "Data quality · Sources",
+    icon: "Shield",
+    inPalette: true,
+    roles: ["admin"],
+    searchTerms: "data sources arrival fivetran snowflake missing late unmatched google meta channel factory",
+  },
+  {
     path: "/data-quality",
     label: "Data quality",
     title: "Data quality",

@@ -1,0 +1,80 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+
+import { arrivalState, dayCell, SOURCES, sourceKeyOf } from "../sourceArrival"
+import { DAILY_SQL, foldArrival, SYNC_SQL } from "../sourceArrival.server"
+
+const fivetran = SOURCES.find((s) => s.key === "reddit")!
+const file = SOURCES.find((s) => s.key === "channel_factory")!
+// Tuesday 15 Dec 2026, Melbourne.
+const at = (hour: number, minute = 0, weekday = 2) => ({ ymd: "2026-12-15", hour, minute, weekday })
+
+test("quiet source: synced with nothing live is never missing (Luke: Reddit quiet for 13 days)", () => {
+  assert.equal(arrivalState(fivetran, { syncedAt: "2026-12-15 06:10", liveLines: 0 }, 0, 12, at(9)), "quiet")
+  // No sync seen either, but nothing live: still quiet, so no notice and no email.
+  assert.equal(arrivalState(fivetran, { syncedAt: "2026-12-02 06:10", liveLines: 0 }, 0, 12, at(11)), "quiet")
+})
+
+test("missing only past the deadline (expected + 1 hour, Q457) with live lines", () => {
+  const read = { syncedAt: "2026-12-14 06:10", liveLines: 3 }
+  assert.equal(arrivalState(fivetran, read, 0, 12, at(7, 0)), "waiting")
+  assert.equal(arrivalState(fivetran, read, 0, 12, at(7, 1)), "missing")
+})
+
+test("synced today: on time, late, partial, no delivery", () => {
+  assert.equal(arrivalState(fivetran, { syncedAt: "2026-12-15 06:40", liveLines: 3 }, 12, 12, at(9)), "on_time")
+  assert.equal(arrivalState(fivetran, { syncedAt: "2026-12-15 07:30", liveLines: 3 }, 12, 12, at(9)), "late")
+  assert.equal(arrivalState(fivetran, { syncedAt: "2026-12-15 06:40", liveLines: 3 }, 5, 12, at(9)), "partial")
+  assert.equal(arrivalState(fivetran, { syncedAt: "2026-12-15 06:40", liveLines: 3 }, 0, 12, at(9)), "no_rows")
+})
+
+test("email files are not expected at the weekend and are due at 10am", () => {
+  const read = { syncedAt: null, liveLines: 2 }
+  assert.equal(arrivalState(file, read, 0, 3, at(12, 0, 6)), "not_expected")
+  assert.equal(arrivalState(file, read, 0, 3, at(10, 59)), "waiting")
+  assert.equal(arrivalState(file, read, 0, 3, at(11, 1)), "missing")
+})
+
+test("sourceKeyOf splits programmatic channels by platform key shape", () => {
+  assert.equal(sourceKeyOf("Programmatic - Display", "0123456789abcdef0123456789abcdef"), "dv360")
+  assert.equal(sourceKeyOf("Programmatic - Video", "0123456789ABCDEF0123456789ABCDEF"), "dv360")
+  assert.equal(sourceKeyOf("Programmatic - Display", "45678123"), "taboola")
+  assert.equal(sourceKeyOf("Programmatic - Video", "trwico002_anything goes_rwico002pv1"), "channel_factory")
+  assert.equal(sourceKeyOf("PMax - Google Ads", "1"), "google_ads")
+  assert.equal(sourceKeyOf("Ad Serving - CM360", "1"), "cm360")
+  assert.equal(sourceKeyOf("Something else", "1"), null)
+})
+
+test("dayCell", () => {
+  assert.equal(dayCell(0, 10), "none")
+  assert.equal(dayCell(4, 10), "partial")
+  assert.equal(dayCell(9, 10), "delivered")
+})
+
+test("foldArrival takes the newest stamp from rows, schema and files", () => {
+  const out = foldArrival(
+    [
+      { KIND: "day", SRC: "reddit", D: "2026-12-14", N: 3, MATCHED: 2, IM: 10, SP: 1.5 },
+      { KIND: "day", SRC: "reddit", D: "2026-12-13", N: 4, MATCHED: 4, IM: 10, SP: 1.5 },
+      { KIND: "live", SRC: "reddit", D: null, N: 2 },
+      { KIND: "day", SRC: "nope", D: "2026-12-14", N: 1 },
+    ],
+    [
+      { KIND: "row", SRC: "reddit", T: "2026-12-02 06:30" },
+      { KIND: "schema", SRC: "REDDIT_ADS", T: "2026-12-15 06:05" },
+      { KIND: "file", SRC: "channel-factory", T: "2026-12-15 09:31", NAME: "Report.xlsx", STATUS: "loaded" },
+    ],
+  )
+  assert.equal(out.length, SOURCES.length)
+  const reddit = out.find((s) => s.key === "reddit")!
+  assert.deepEqual(reddit.days.map((d) => d.date), ["2026-12-13", "2026-12-14"])
+  assert.equal(reddit.liveLines, 2)
+  assert.equal(reddit.syncedAt, "2026-12-15 06:05")
+  const cf = out.find((s) => s.key === "channel_factory")!
+  assert.deepEqual(cf.lastFile, { name: "Report.xlsx", status: "loaded" })
+  assert.equal(cf.syncedAt, "2026-12-15 09:31")
+})
+
+test("the reads are SELECT only", () => {
+  for (const q of [DAILY_SQL, SYNC_SQL]) assert.doesNotMatch(q, /\b(INSERT|UPDATE|DELETE|MERGE|CREATE|DROP|ALTER)\b/i)
+})

@@ -49,9 +49,21 @@ Both run once a day from `/api/cron/relabel-drift` (`15 21 * * *` UTC, 07:15 Mel
 - The B34 Snowflake checks (CM360 drift, label map duplicates) are not sources: they read a 10-row sample and group out the plan. Stage 2.
 - Rule labels and the overdue rule live in `lib/dataQuality/rules.ts` (pure). A new check adds its keys there.
 
+## Sources tab (Q452-469, Luke 15 Dec 2026)
+
+`/data-quality/sources` (`components/dataQuality/SourcesClient.tsx`, Option 5 arrival grid): one row per delivery source (`SOURCES` in `lib/dataQuality/sourceArrival.ts`: Google Ads, Microsoft Ads, Meta, TikTok, Pinterest, Reddit, DV360, Taboola, CM360, Channel Factory, Vistar), 14 days across, then today's state, match rate and unmatched names. Counters filter the rows. Choosing a source opens a panel: each unmatched name beside its suggested plan line, with Relabel (opens `/data-quality/relabel` filled in). Any admin (Q465), switch `data_quality_queue`.
+
+- Read: `GET /api/data-quality/sources` (`requireRole(["admin"])`, then the switch) runs `readSourceArrival` (`sourceArrival.server.ts`, two SELECTs) and `getUnmappedDelivery` side by side. A failed unmatched read still returns the grid (`unmatchedError`).
+- Source of a row: `sourceKeyOf` / `SOURCE_KEY_SQL` (keep the two in step). Programmatic rows split by platform key shape: md5 = DV360 (FX1), digits = Taboola, anything else on video = Channel Factory. CM360 hand rows count under CM360 (C-687).
+- Channel Factory counts come from `RAW.PARTNER_DELIVERY_DAILY` (uncoded rows included), not the fact (C-685).
+- Two questions judged apart (Luke: Reddit can be quiet for 13 days). Sync: the newest of the fact row stamps, the platform schema's `INFORMATION_SCHEMA.TABLES.LAST_ALTERED` (moves on quiet days; checked 15 Dec) and, for email sources, `RAW.PARTNER_FILE_INGEST_LOG.RECEIVED_AT`. Rows expected: plan lines live yesterday (burst covers it) that the source delivered on in the last 30 days (plan `PLATFORM` is free text, so it is not used).
+- `arrivalState` (pure, tested): not synced today and past the deadline (expected time plus 1 hour, Q457) is `missing` only with live lines, else `quiet` ("Synced, nothing running"). Synced: no rows is `no_rows` with live lines, else `quiet`; under half the 7-day average is `partial`; synced after the deadline is `late`. Email files (10:00) are not expected at weekends. Only `missing` will drive the home notice and the late email (phase 2).
+- Stamps leave Snowflake as Melbourne text. `PACING_FACT.MAX_FIVETRAN_SYNCED_AT` holds a UTC wall clock in a TIMESTAMP_TZ; SOCIAL and SEARCH hold UTC in NTZ; `RECEIVED_AT` is UTC.
+- Past days show rows only (in, fewer than usual, none). Arrival times per day need the daily record (phase 2).
+
 ## Screen and routes
 
-- Tabs (`DataQualityTabs`): Queue (`/data-quality`), Relabel (`/data-quality/relabel`, the Relabels page moved from Work, Q454; `/pacing/admin/relabels` redirects with its query).
+- Tabs (`DataQualityTabs`): Sources (`/data-quality/sources`), Queue (`/data-quality`), Relabel (`/data-quality/relabel`, the Relabels page moved from Work, Q454; `/pacing/admin/relabels` redirects with its query).
 - `/data-quality` (`app/data-quality/page.tsx`, `components/dataQuality/DataQualityClient.tsx`). Admin only (the one staff role, and the one unscoped role); a client, or an admin viewing as a client, is sent to `/unauthorized`. In the sidebar's Work group and Ctrl K; the sidebar hides it while `data_quality_queue` is off (the switch is browser-visible for that).
 - Filters: owner (all, Mine, unassigned, each person), rule, client, Overdue only. The ops list (`getOpsEmailRecipients`, Luke by default) opens on every owner's overdue items; everyone else opens on their own (Mine). Overdue items come first, oldest first within each group.
 - Each row: plan and client, line, rule and message, owner, days open with Overdue, the fix link, Resolve (asks first in the shared `Dialog`), Dismiss (the shared `Dialog`, reason on the field through `useFieldErrors`). Results go through `announce()`.
