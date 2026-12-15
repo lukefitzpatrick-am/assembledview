@@ -19,6 +19,8 @@ if (typeof mock.module === "function") {
   await mock.module("@/lib/dataQuality/sourceArrival.server", { namedExports: { readSourceArrival: arrivalMock } })
   await mock.module("@/lib/pacing/admin/unmappedDelivery", { namedExports: { getUnmappedDelivery: unmatchedMock } })
   await mock.module("@/lib/dataQuality/arrivalRecord.server", { namedExports: { readFirstSyncs: async () => new Map([["reddit", "2026-12-15 04:00"]]) } })
+  await mock.module("@/lib/dataQuality/ignoredNames.server", { namedExports: { listIgnoredNames: async () => [], ignoredKey: (c: string, e: string) => `${c}|${e}` } })
+  await mock.module("@/lib/dataQuality/clientNames.server", { namedExports: { clientNamesFor: async () => ({}) } })
   await mock.module("@/lib/snowflake/query", { namedExports: { querySnowflake: async () => [] } })
 }
 

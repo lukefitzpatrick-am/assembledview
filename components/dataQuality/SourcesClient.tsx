@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { AlertTriangle, CheckCircle2, CircleAlert, List, Tag, type LucideIcon } from "lucide-react"
+import { AlertTriangle, CheckCircle2, ChevronRight, CircleAlert, List, Tag, type LucideIcon } from "lucide-react"
 
 import { DataQualityTabs } from "@/components/dataQuality/DataQualityTabs"
 import { PageHeader } from "@/components/layout/PageHeader"
@@ -30,6 +30,7 @@ import {
 import { addDaysISO } from "@/lib/dates/civil"
 import { toMelbourneDateString, type MelbourneParts } from "@/lib/dates/melbourne"
 import { formatMoney } from "@/lib/format/money"
+import { groupNames } from "@/lib/dataQuality/nameGroups"
 import type { UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
 import { relabelsHref } from "@/lib/pacing/relabel/shared/relabelPageUrl"
 import { cn } from "@/lib/utils"
@@ -41,6 +42,8 @@ type Payload = {
   unmatchedError: boolean
   /** Q464: names marked "Not ours", live first, then restored ones as history. */
   ignored: IgnoredName[]
+  /** Suggested plan or stem (lower case) → client name, for grouping the names. */
+  clientNames?: Record<string, string>
 }
 
 type Filter = "all" | "missing" | "look" | "unmatched" | "fine"
@@ -92,6 +95,18 @@ const DAY_CELL: Record<DayCell, { cls: string; letter: string; label: string }> 
 
 function dayLabel(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" })
+}
+
+/** Month spans for the grid header, so the day numbers read with their month (Luke 15 Dec). */
+function monthSpans(days: readonly string[]): { key: string; label: string; span: number }[] {
+  const out: { key: string; label: string; span: number }[] = []
+  for (const d of days) {
+    const key = d.slice(0, 7)
+    const last = out.at(-1)
+    if (last?.key === key) last.span++
+    else out.push({ key, label: new Date(`${d}T00:00:00Z`).toLocaleDateString("en-AU", { month: "long", year: "numeric", timeZone: "UTC" }), span: 1 })
+  }
+  return out
 }
 
 function buildRows(data: Payload): Row[] {
@@ -243,7 +258,12 @@ export function SourcesClient() {
             : "Incoming delivery by source."
         }
       />
-      <DataQualityTabs current="/data-quality/sources" />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <DataQualityTabs current="/data-quality/sources" />
+        <Link href="/data-quality/relabel?tab=log" className="text-sm font-medium underline underline-offset-2">
+          Past relabels and undo
+        </Link>
+      </div>
 
       {error ? (
         <ErrorState title="Couldn't read the sources from Snowflake" onRetry={() => setReloadKey((k) => k + 1)} />
@@ -263,16 +283,30 @@ export function SourcesClient() {
             <table className="w-full min-w-[1100px] text-sm">
               <caption className="sr-only">{`Delivery by source, last ${DAYS} days, today's state and match rate`}</caption>
               <thead className="text-xs uppercase text-muted-foreground">
-                <tr className="border-b border-border">
-                  <th scope="col" className="px-3 py-2 text-left font-medium">Source</th>
-                  {days.map((d) => (
-                    <th key={d} scope="col" className="w-8 px-0.5 py-2 text-center font-medium">
-                      <abbr title={dayLabel(d)} className="no-underline">{Number(d.slice(8))}</abbr>
+                <tr>
+                  <th scope="col" rowSpan={2} className="border-b border-border px-3 py-2 text-left align-bottom font-medium">Source</th>
+                  {monthSpans(days).map((m, i) => (
+                    <th key={m.key} scope="colgroup" colSpan={m.span} className={cn("px-1 pt-2 text-left font-semibold normal-case text-foreground", i > 0 && "border-l border-border")}>
+                      {m.label}
                     </th>
                   ))}
-                  <th scope="col" className="px-3 py-2 text-left font-medium">Today</th>
-                  <th scope="col" className="px-3 py-2 text-left font-medium">Matched</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Unmatched</th>
+                  <th scope="col" rowSpan={2} className="border-b border-border px-3 py-2 text-left align-bottom font-medium">Today</th>
+                  <th scope="col" rowSpan={2} className="border-b border-border px-3 py-2 text-left align-bottom font-medium">Matched</th>
+                  <th scope="col" rowSpan={2} className="border-b border-border px-3 py-2 text-right align-bottom font-medium">Unmatched</th>
+                </tr>
+                <tr className="border-b border-border">
+                  {days.map((d) => (
+                    <th
+                      key={d}
+                      scope="col"
+                      className={cn("w-8 px-0.5 pb-2 text-center font-medium normal-case", d.endsWith("-01") && "border-l border-border", d === yesterday && "text-foreground")}
+                    >
+                      <abbr title={dayLabel(d)} className="block no-underline">
+                        <span className="block text-[10px]">{new Date(`${d}T00:00:00Z`).toLocaleDateString("en-AU", { weekday: "narrow", timeZone: "UTC" })}</span>
+                        <span className={cn("block", d === yesterday && "rounded bg-tone-ink px-0.5 text-tone-ink-fg")}>{Number(d.slice(8))}</span>
+                      </abbr>
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -340,11 +374,11 @@ export function SourcesClient() {
             </table>
             <p className="flex flex-wrap gap-4 border-t border-border px-3 py-2 text-xs text-muted-foreground">
               <span>Past days: dark green rows in, P fewer than usual, sand no rows.</span>
-              <span>Yesterday: ! missing, L late, P partial, 0 synced with no delivery, – synced with nothing running, … not due yet.</span>
+              <span>Yesterday (dark date): ! missing, L late, P partial, 0 synced with no delivery, – synced with nothing running, … not due yet.</span>
             </p>
           </div>
 
-          {picked ? <SourcePanel row={picked} unmatchedError={data.unmatchedError} panelRef={panelRef} onIgnore={openIgnore} /> : null}
+          {picked ? <SourcePanel row={picked} clientNames={data.clientNames ?? {}} unmatchedError={data.unmatchedError} panelRef={panelRef} onIgnore={openIgnore} /> : null}
 
           {data.ignored?.length ? <IgnoredList items={data.ignored} busy={busy} onRestore={(i) => void restore(i)} /> : null}
         </>
@@ -393,10 +427,11 @@ export function SourcesClient() {
 }
 
 function SourcePanel({
-  row, unmatchedError, panelRef, onIgnore,
+  row, clientNames, unmatchedError, panelRef, onIgnore,
 }: {
-  row: Row; unmatchedError: boolean; panelRef: React.RefObject<HTMLElement | null>; onIgnore: (n: UnmappedDeliveryRow) => void
+  row: Row; clientNames: Record<string, string>; unmatchedError: boolean; panelRef: React.RefObject<HTMLElement | null>; onIgnore: (n: UnmappedDeliveryRow) => void
 }) {
+  const groups = groupNames(row.names, clientNames)
   const settling = NOT_FINAL.has(row.state)
   const uncoded = row.def.key === "channel_factory" ? row.unmatchedRows : 0
   return (
@@ -423,35 +458,49 @@ function SourcePanel({
       {row.names.length === 0 && !unmatchedError ? (
         <EmptyState title="Every name from this source matches a plan line" />
       ) : (
-        <ul className="divide-y divide-border">
-          {row.names.map((n) => (
-            <li key={`${n.channel}|${n.platformEntityId}`} className="grid gap-3 py-3 md:grid-cols-[1fr_auto_1fr_auto_auto] md:items-center">
-              <div>
-                <p className="text-xs font-medium uppercase text-muted-foreground">What arrived</p>
-                <p className="break-all font-mono text-sm">{n.name || n.platformEntityId}</p>
-                <p className="text-xs text-muted-foreground">
-                  {n.campaignName} · {n.firstDate} to {n.lastDate} · {numberFmt.format(n.impressions)} imps
-                  {n.spend ? ` · ${formatMoney(n.spend)}` : ""}
-                </p>
-              </div>
-              <span aria-hidden className="hidden text-muted-foreground md:block">→</span>
-              <div>
-                <p className="text-xs font-medium uppercase text-muted-foreground">Plan line</p>
-                <p className="font-mono text-sm">{n.suggestion.lineItemId ?? n.suggestion.mba ?? "No suggestion"}</p>
-                <p className="text-xs text-muted-foreground">{n.suggestion.action}</p>
-              </div>
-              <Link
-                href={relabelsHref({ mba: n.suggestion.mba, line: n.suggestion.kind === "relabel" ? n.suggestion.lineItemId : null, channel: n.channel, entity: n.platformEntityId })}
-                className="inline-flex min-h-10 items-center justify-center rounded-input bg-primary px-3 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Relabel<span className="sr-only">{` ${n.name || n.platformEntityId}`}</span>
-              </Link>
-              <Button type="button" variant="outline" className="min-h-10" onClick={() => onIgnore(n)}>
-                Not ours, ignore<span className="sr-only">{` ${n.name || n.platformEntityId}`}</span>
-              </Button>
-            </li>
+        <div className="space-y-2">
+          {groups.map((g) => (
+            // Collapsed when there is more than one group, so the list scans by client (Luke 15 Dec).
+            <details key={g.label} open={groups.length === 1} className="group rounded-input border border-border">
+              <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <ChevronRight aria-hidden className="h-4 w-4 transition-transform group-open:rotate-90" />
+                <span className="font-medium">{g.label}</span>
+                <span className="text-sm text-muted-foreground">
+                  {g.names.length} name{g.names.length === 1 ? "" : "s"} · {numberFmt.format(g.impressions)} imps{g.spend ? ` · ${formatMoney(g.spend)}` : ""}
+                </span>
+              </summary>
+              <ul className="divide-y divide-border border-t border-border px-3">
+                {g.names.map((n) => (
+                  <li key={`${n.channel}|${n.platformEntityId}`} className="grid gap-3 py-3 md:grid-cols-[1fr_auto_1fr_auto_auto] md:items-center">
+                    <div>
+                      <p className="text-xs font-medium uppercase text-muted-foreground">What arrived</p>
+                      <p className="break-all font-mono text-sm">{n.name || n.platformEntityId}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {n.campaignName} · {n.firstDate} to {n.lastDate} · {numberFmt.format(n.impressions)} imps
+                        {n.spend ? ` · ${formatMoney(n.spend)}` : ""}
+                      </p>
+                    </div>
+                    <span aria-hidden className="hidden text-muted-foreground md:block">→</span>
+                    <div>
+                      <p className="text-xs font-medium uppercase text-muted-foreground">Plan line</p>
+                      <p className="font-mono text-sm">{n.suggestion.lineItemId ?? n.suggestion.mba ?? "No suggestion"}</p>
+                      <p className="text-xs text-muted-foreground">{n.suggestion.action}</p>
+                    </div>
+                    <Link
+                      href={relabelsHref({ mba: n.suggestion.mba, line: n.suggestion.kind === "relabel" ? n.suggestion.lineItemId : null, channel: n.channel, entity: n.platformEntityId })}
+                      className="inline-flex min-h-10 items-center justify-center rounded-input bg-primary px-3 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Relabel<span className="sr-only">{` ${n.name || n.platformEntityId}`}</span>
+                    </Link>
+                    <Button type="button" variant="outline" className="min-h-10" onClick={() => onIgnore(n)}>
+                      Not ours, ignore<span className="sr-only">{` ${n.name || n.platformEntityId}`}</span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </details>
           ))}
-        </ul>
+        </div>
       )}
     </section>
   )

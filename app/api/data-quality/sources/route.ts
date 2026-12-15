@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { readFirstSyncs } from "@/lib/dataQuality/arrivalRecord.server"
+import { clientNamesFor } from "@/lib/dataQuality/clientNames.server"
 import { ignoredKey, listIgnoredNames } from "@/lib/dataQuality/ignoredNames.server"
 import { readSourceArrival } from "@/lib/dataQuality/sourceArrival.server"
 import { melbourneParts } from "@/lib/dates/melbourne"
@@ -44,10 +45,17 @@ export async function GET(request: NextRequest) {
   if (ignoredRead.status === "rejected") console.error("[api/data-quality/sources] ignored names read failed", ignoredRead.reason)
   const ignored = ignoredRead.status === "fulfilled" ? ignoredRead.value : []
   const hidden = new Set(ignored.filter((i) => !i.restoredAt).map((i) => ignoredKey(i.channel, i.platformEntityId)))
+  const unmatchedRows = unmatched.status === "fulfilled" ? unmatched.value.rows.filter((u) => !hidden.has(ignoredKey(u.channel, u.platformEntityId))) : []
+  // Group labels for the names (Luke 15 Dec); a failed lookup only loses the names, never the page.
+  const clientNames = await clientNamesFor(unmatchedRows.flatMap((u) => (u.suggestion.mba ? [u.suggestion.mba] : []))).catch((err) => {
+    console.error("[api/data-quality/sources] client names read failed", err)
+    return {}
+  })
   return NextResponse.json({
     now,
     sources: arrival.value.map((s) => ({ ...s, firstSyncedAt: firstSyncs.get(s.key) ?? null })),
-    unmatched: unmatched.status === "fulfilled" ? unmatched.value.rows.filter((u) => !hidden.has(ignoredKey(u.channel, u.platformEntityId))) : [],
+    unmatched: unmatchedRows,
+    clientNames,
     ignored,
     unmatchedError: unmatched.status === "rejected",
   })

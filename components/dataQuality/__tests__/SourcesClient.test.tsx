@@ -34,6 +34,7 @@ const PAYLOAD = {
     },
   ],
   unmatchedError: false,
+  clientNames: { they001: "The Y" },
   ignored: [
     {
       id: 7, channel: "Search", platformEntityId: "999", name: "old brand test", reason: "Client's own account",
@@ -85,6 +86,13 @@ describe("SourcesClient", () => {
     expect(rowOf("Google Ads")?.textContent).toContain("On time")
   })
 
+  it("puts the month over the day numbers and links past relabels", async () => {
+    await render()
+    const months = [...container.querySelectorAll("thead th[scope='colgroup']")].map((th) => th.textContent)
+    expect(months).toEqual(["December 2026"])
+    expect(container.querySelector("a[href='/data-quality/relabel?tab=log']")?.textContent).toBe("Past relabels and undo")
+  })
+
   it("counters filter the rows", async () => {
     await render()
     const missing = [...container.querySelectorAll("button[aria-pressed]")].find((b) => b.textContent?.includes("Missing or late"))!
@@ -99,6 +107,11 @@ describe("SourcesClient", () => {
     const meta = rowOf("Meta")!.querySelector("button")!
     await act(async () => meta.click())
     const panel = container.querySelector("section[aria-labelledby='dq-source-panel']")!
+    // One group (The Y), open by default, with its count on the header.
+    const group = panel.querySelector("details")!
+    expect(group.open).toBe(true)
+    expect(group.querySelector("summary")!.textContent).toContain("The Y")
+    expect(group.querySelector("summary")!.textContent).toContain("1 name")
     expect(panel.textContent).toContain("socia")
     expect(panel.textContent).toContain("they001sm1")
     expect(panel.textContent).toContain("has not fully landed")
