@@ -4,6 +4,7 @@ import test from "node:test"
 import {
   behindSummary,
   hubTabHref,
+  hubTabsFor,
   paceByMba,
   parseHubTab,
   rowMatchesCounter,
@@ -24,6 +25,14 @@ test("hubTabHref keeps the date range and drops other params", () => {
   assert.equal(hubTabHref("krusty krab", "campaigns", sp), "/client/krusty%20krab?fy=2026&startDate=2026-07-01&tab=campaigns")
   assert.equal(hubTabHref("krusty-krab", "overview", sp), "/client/krusty-krab?fy=2026&startDate=2026-07-01")
   assert.equal(hubTabHref("krusty-krab", "overview"), "/client/krusty-krab")
+})
+
+test("while setting up, Onboarding comes first, opens by default and Overview keeps its ?tab=", () => {
+  assert.equal(hubTabsFor(true)[0].id, "onboarding")
+  assert.equal(hubTabsFor(false).some((t) => t.id === "onboarding"), false)
+  assert.equal(parseHubTab(undefined, true), "onboarding")
+  assert.equal(parseHubTab("overview", true), "overview")
+  assert.equal(hubTabHref("krusty-krab", "overview", null, true), "/client/krusty-krab?tab=overview")
 })
 
 function line(mba: string, budget: number, spend: number, expectedToDate: number, extra: Partial<PacingLine> = {}): PacingLine {

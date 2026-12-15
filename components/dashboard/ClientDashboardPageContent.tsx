@@ -61,6 +61,7 @@ import { HubMediaResults } from "@/components/client-hub/HubMediaResults"
 import { ClientBrainPanel } from "@/components/dashboard/ClientBrainPanel"
 import { ClientCreativePicker, type ClientCampaignOption } from "@/components/creative/ClientCreativePicker"
 import { hubTabHref, parseHubTab, type HubTab } from "@/lib/clients/hubTabs"
+import type { SetupStatus } from "@/lib/clientOnboarding/rules"
 import { HubOnboardingTab } from "@/components/client-hub/HubOnboardingTab"
 
 /** Codex work view (P1-7), read only; loaded only when shown. */
@@ -103,6 +104,8 @@ export interface ClientDashboardPageContentProps {
   hubTab?: HubTab
   /** Client hub Creative tab: the client's Meta page id, resolved server-side. */
   creativeMetaPageId?: string
+  /** Client set-up status (CC1); null when there is none or before SQL 0168. Drives the Onboarding tab (Q640). */
+  setupStatus?: SetupStatus | null
 }
 
 /** `/api/dashboard/[slug]/delivered` response shape — see `getDeliveredTotalsForClient`. */
@@ -202,24 +205,26 @@ export function ClientDashboardPageContent({
   identityRows = null,
   hubTab,
   creativeMetaPageId = "",
+  setupStatus = null,
 }: ClientDashboardPageContentProps) {
+  const settingUp = setupStatus === "setting_up"
   const isAdmin = campaignLinkMode === "adminHub"
   /** Tabs only on the staff hub with a tab given (Q374: clients unchanged). */
   const tabbed = isAdmin && hubTab !== undefined
   const [tab, setTab] = useState<HubTab>(hubTab ?? "overview")
   useEffect(() => {
     if (!tabbed) return
-    const onPop = () => setTab(parseHubTab(new URLSearchParams(window.location.search).get("tab")))
+    const onPop = () => setTab(parseHubTab(new URLSearchParams(window.location.search).get("tab"), settingUp))
     window.addEventListener("popstate", onPop)
     return () => window.removeEventListener("popstate", onPop)
-  }, [tabbed])
+  }, [tabbed, settingUp])
   const openTab = useCallback(
     (next: HubTab) => {
-      window.history.pushState(null, "", hubTabHref(slug, next, new URLSearchParams(window.location.search)))
+      window.history.pushState(null, "", hubTabHref(slug, next, new URLSearchParams(window.location.search), settingUp))
       setTab(next)
       document.getElementById("client-hub-tabs")?.scrollIntoView({ block: "start" })
     },
-    [slug],
+    [slug, settingUp],
   )
   /** Is a section on the current tab? Every section shows when the page is not tabbed. */
   const onTab = (id: HubTab) => !tabbed || tab === id
@@ -515,7 +520,7 @@ export function ClientDashboardPageContent({
 
         {tabbed ? (
           <div id="client-hub-tabs" className="mt-6 w-full scroll-mt-24 lg:mt-8">
-            <HubTabBar slug={slug} tab={tab} onChange={setTab} campaignCount={allCampaigns.length} />
+            <HubTabBar slug={slug} tab={tab} onChange={setTab} campaignCount={allCampaigns.length} settingUp={settingUp} />
           </div>
         ) : null}
 
@@ -585,6 +590,11 @@ export function ClientDashboardPageContent({
               <Button type="button" variant="outline" asChild>
                 <Link href={`/dashboard/${encodeURIComponent(slug)}/web/builder`}>Edit Web & search report</Link>
               </Button>
+              {!settingUp ? (
+                <Button type="button" variant="outline" onClick={() => openTab("onboarding")}>
+                  {setupStatus ? "Onboarding history" : "Onboarding"}
+                </Button>
+              ) : null}
             </div>
             {identityRows && identityRows.length > 0 ? <ClientIdentitySection rows={identityRows} /> : null}
           </section>

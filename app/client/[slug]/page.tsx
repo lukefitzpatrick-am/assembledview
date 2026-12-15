@@ -17,6 +17,8 @@ import { isFeatureOn } from '@/lib/features/server'
 import Link from 'next/link'
 import { parseHubTab } from '@/lib/clients/hubTabs'
 import { resolveMetaPageIdForClient } from '@/lib/clients/metaPageIdServer'
+import { readOnboarding, setupStatusesByClientId } from '@/lib/clientOnboarding/store.server'
+import { StatusPill } from '@/components/ui/status-pill'
 
 export const dynamic = 'force-dynamic'
 
@@ -68,7 +70,7 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
   const hasClientId = Number.isFinite(slugClientId) && slugClientId > 0
   const clientCode =
     typeof clientRecord?.mbaidentifier === 'string' ? clientRecord.mbaidentifier.trim().toLowerCase() : ''
-  const [webStatus, identity, m365, wipOn, metaPageId] = await Promise.all([
+  const [webStatus, identity, m365, wipOn, metaPageId, setupStatuses] = await Promise.all([
     hasClientId ? loadWebReportStatusForClientId(slugClientId) : null,
     // UX1 item 8: a failed read hides the Identity section, never the hub.
     hasClientId
@@ -88,7 +90,24 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
     isFeatureOn('client_wip_view'),
     // Creative tab (Q370): same Meta page id as /dashboard/[slug]/creative. A failed read leaves it blank.
     resolveMetaPageIdForClient(hasClientId ? slugClientId : null, slugRow?.idmeta).catch(() => ''),
+    // Q640: set-up status orders the tabs. A failed read shows the usual tabs.
+    hasClientId
+      ? setupStatusesByClientId().catch((err) => {
+          console.error('[client-hub] set-up status read failed', err)
+          return null
+        })
+      : null,
   ])
+  const setupStatus = (hasClientId && setupStatuses?.[slugClientId]) || null
+  // Header progress while setting up (Q640). A failed read shows the pill alone.
+  const onboarding =
+    setupStatus === 'setting_up'
+      ? await readOnboarding(slugClientId).catch((err) => {
+          console.error('[client-hub] onboarding read failed', err)
+          return null
+        })
+      : null
+  const progress = onboarding?.view
   const m365Client = m365?.find((l) => l.recordType === 'client') ?? null
 
   const clientLogo =
@@ -113,6 +132,12 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
       webReportStatus={webStatus?.ok ? webStatus.status : null}
       extraHubActions={
         <>
+          {setupStatus === 'setting_up' ? (
+            <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+              <StatusPill tone="attention" size="sm" label="Setting up" />
+              {progress ? `Day ${progress.day} of ${progress.totalDays}, ${progress.done} of ${progress.total} done` : null}
+            </span>
+          ) : null}
           <ViewAsStartButton slug={slug} clientName={clientData.clientName} />
           <M365OpenLinks link={m365Client} />
           {/* Shared picker (switch m365_link_picker): only when the client has no Team link and the links read worked. */}
@@ -127,7 +152,8 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
         </>
       }
       identityRows={identity}
-      hubTab={parseHubTab(sp?.tab)}
+      hubTab={parseHubTab(sp?.tab, setupStatus === 'setting_up')}
+      setupStatus={setupStatus}
       creativeMetaPageId={metaPageId}
     />
   )

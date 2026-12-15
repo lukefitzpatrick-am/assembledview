@@ -21,20 +21,36 @@ export const HUB_TABS = [
 
 export type HubTab = (typeof HUB_TABS)[number]["id"]
 
-/** An unknown or missing ?tab= opens Overview. */
-export function parseHubTab(value: string | string[] | null | undefined): HubTab {
-  const raw = Array.isArray(value) ? value[0] : value
-  return HUB_TABS.find((tab) => tab.id === raw)?.id ?? "overview"
+/** Tabs after the client-facing ones, shown after a "Staff only" divider (Q638). */
+export const STAFF_ONLY_FROM: HubTab = "work"
+
+/**
+ * The tab bar for a client (Q640): Onboarding comes first while the client is
+ * setting up, and leaves the bar once onboarding closes (Setup links to it as
+ * Onboarding history; ?tab=onboarding still opens it).
+ */
+export function hubTabsFor(settingUp: boolean): (typeof HUB_TABS)[number][] {
+  const rest = HUB_TABS.filter((t) => t.id !== "onboarding")
+  return settingUp ? [HUB_TABS.find((t) => t.id === "onboarding")!, ...rest] : rest
 }
 
-/** The hub URL for a tab. Keeps the date range (fy, startDate, endDate); drops everything else. Overview has no ?tab=. */
-export function hubTabHref(slug: string, tab: HubTab, current?: URLSearchParams | null): string {
+/** An unknown or missing ?tab= opens the first tab: Overview, or Onboarding while setting up (Q640). */
+export function parseHubTab(value: string | string[] | null | undefined, settingUp = false): HubTab {
+  const raw = Array.isArray(value) ? value[0] : value
+  return HUB_TABS.find((tab) => tab.id === raw)?.id ?? (settingUp ? "onboarding" : "overview")
+}
+
+/**
+ * The hub URL for a tab. Keeps the date range (fy, startDate, endDate); drops everything else.
+ * Overview has no ?tab=, except while setting up, when a bare URL opens Onboarding.
+ */
+export function hubTabHref(slug: string, tab: HubTab, current?: URLSearchParams | null, settingUp = false): string {
   const next = new URLSearchParams()
   for (const key of ["fy", "startDate", "endDate"]) {
     const value = current?.get(key)
     if (value) next.set(key, value)
   }
-  if (tab !== "overview") next.set("tab", tab)
+  if (tab !== "overview" || settingUp) next.set("tab", tab)
   const query = next.toString()
   return `/client/${encodeURIComponent(slug)}${query ? `?${query}` : ""}`
 }
