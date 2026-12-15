@@ -56,7 +56,8 @@ export const SOURCES: readonly SourceDef[] = [
   FIVETRAN("microsoft_ads", "Microsoft Ads", "MS", "BINGADS"),
   FIVETRAN("meta", "Meta", "M", "FACEBOOK_ADS"),
   FIVETRAN("tiktok", "TikTok", "TT", "TIKTOK_ADS"),
-  FIVETRAN("pinterest", "Pinterest", "P", "PINTEREST_ADS"),
+  // Pinterest syncs about 07:07 (Luke, Q470): due 07:00, late after 08:00.
+  FIVETRAN("pinterest", "Pinterest", "P", "PINTEREST_ADS", 7 * 60),
   FIVETRAN("reddit", "Reddit", "R", "REDDIT_ADS"),
   FIVETRAN("dv360", "DV360", "DV", "GOOGLE_DISPLAY_AND_VIDEO_360", 6 * 60 + 30),
   FIVETRAN("taboola", "Taboola", "TB", "TABOOLA", 6 * 60 + 30),
