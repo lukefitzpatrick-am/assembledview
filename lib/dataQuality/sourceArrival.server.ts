@@ -12,8 +12,13 @@
  * stamp leaves here as Melbourne `YYYY-MM-DD HH24:MI` text, so the driver
  * never reinterprets it.
  *
- * Channel Factory counts come from RAW.PARTNER_DELIVERY_DAILY, not the fact:
- * the partner view drops uncoded rows (C-685) and files reach the fact a day late.
+ * Channel Factory and Vistar counts come from RAW.PARTNER_DELIVERY_DAILY, not
+ * the fact: files reach the fact a day late, and the Channel Factory view drops
+ * uncoded rows (C-685). Vistar rows resolve as VW_PACING_PARTNER_OOH does
+ * (plan code in the contract number, else the active PARTNER_LINE_MAP row).
+ *
+ * A file's sync time is the first loaded file received today (so a second
+ * file later in the day does not make it late), else the newest loaded file.
  */
 import "server-only"
 
@@ -64,8 +69,20 @@ export const DAILY_SQL = `
       FROM facts f
       ${labelMapJoinSql("f", "m")}
     ),
+    vistar_map AS (
+      SELECT LOWER(TRIM(PARTNER_INSERTION_ORDER_ID)) AS io_key, MAX(NULLIF(TRIM(AV_LINE_ITEM_ID), '')) AS id
+      FROM ASSEMBLEDVIEW.RAW.PARTNER_LINE_MAP
+      WHERE SOURCE_SLUG = 'vistar' AND IS_ACTIVE AND NULLIF(TRIM(PARTNER_INSERTION_ORDER_ID), '') IS NOT NULL
+      GROUP BY 1
+    ),
     rows_all AS (
-      SELECT SRC, D, IM, SP, RID FROM keyed WHERE SRC IS NOT NULL AND SRC <> 'channel_factory'
+      SELECT SRC, D, IM, SP, RID FROM keyed WHERE SRC IS NOT NULL AND SRC NOT IN ('channel_factory', 'vistar')
+      UNION ALL
+      SELECT 'vistar', CAST(r.REPORT_DATE AS DATE), COALESCE(r.IMPRESSIONS, 0), COALESCE(r.AMOUNT_SPENT, 0),
+             LOWER(TRIM(COALESCE(REGEXP_SUBSTR(r.AV_LINE_ITEM_ID, '[A-Za-z]{3,}[0-9]{3}P[VO][0-9]+', 1, 1, 'i'), vm.id)))
+      FROM ASSEMBLEDVIEW.RAW.PARTNER_DELIVERY_DAILY r
+      LEFT JOIN vistar_map vm ON vm.io_key = LOWER(TRIM(r.PARTNER_INSERTION_ORDER_ID))
+      WHERE r.SOURCE IN ('Vistar', 'Vistar manual') AND CAST(r.REPORT_DATE AS DATE) >= DATEADD(day, -30, CURRENT_DATE())
       UNION ALL
       SELECT 'channel_factory', CAST(r.REPORT_DATE AS DATE), COALESCE(r.IMPRESSIONS, 0), 0,
              NULLIF(LOWER(TRIM(r.AV_LINE_ITEM_ID)), '')
@@ -77,7 +94,7 @@ export const DAILY_SQL = `
            SUM(a.IM) AS IM, SUM(a.SP) AS SP
     FROM rows_all a
     LEFT JOIN published p ON p.id = a.RID
-    WHERE a.D >= DATEADD(day, -${ARRIVAL_WINDOW_DAYS}, CURRENT_DATE())
+    WHERE a.D BETWEEN DATEADD(day, -${ARRIVAL_WINDOW_DAYS}, CURRENT_DATE()) AND DATEADD(day, -1, CURRENT_DATE())
     GROUP BY a.SRC, a.D
     UNION ALL
     SELECT 'live', a.SRC, NULL, COUNT(DISTINCT a.RID), 0, 0, 0
@@ -115,11 +132,13 @@ export const SYNC_SQL = `
     GROUP BY TABLE_SCHEMA
     UNION ALL
     SELECT 'file', SOURCE_SLUG,
-           ${MELB("CONVERT_TIMEZONE('UTC', 'Australia/Melbourne', MAX(RECEIVED_AT))")},
-           MAX_BY(ATTACHMENT_NAME, RECEIVED_AT), MAX_BY(STATUS, RECEIVED_AT)
-    FROM ASSEMBLEDVIEW.RAW.PARTNER_FILE_INGEST_LOG
-    WHERE SOURCE_SLUG IN (${SOURCES.filter((s) => s.ingestSlug).map((s) => `'${s.ingestSlug}'`).join(", ")})
-      AND RECEIVED_AT >= DATEADD(day, -30, CURRENT_DATE())
+           ${MELB("COALESCE(MIN(IFF(STATUS = 'loaded' AND R::date = CURRENT_DATE(), R, NULL)), MAX(IFF(STATUS = 'loaded', R, NULL)))")},
+           MAX_BY(ATTACHMENT_NAME, R), MAX_BY(STATUS, R)
+    FROM (SELECT SOURCE_SLUG, STATUS, ATTACHMENT_NAME,
+                 CONVERT_TIMEZONE('UTC', 'Australia/Melbourne', RECEIVED_AT) AS R
+          FROM ASSEMBLEDVIEW.RAW.PARTNER_FILE_INGEST_LOG
+          WHERE SOURCE_SLUG IN (${SOURCES.filter((s) => s.ingestSlug).map((s) => `'${s.ingestSlug}'`).join(", ")})
+            AND RECEIVED_AT >= DATEADD(day, -30, CURRENT_DATE()))
     GROUP BY SOURCE_SLUG
   `
 

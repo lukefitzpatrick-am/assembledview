@@ -118,6 +118,7 @@ export const SOURCE_KEY_SQL = `CASE
       WHEN f.CHANNEL = 'Social - Reddit' THEN 'reddit'
       WHEN f.CHANNEL = '${CM360_PACING_CHANNEL}' THEN 'cm360'
       WHEN f.CHANNEL = 'Programmatic - OOH' THEN 'vistar'
+      WHEN f.CHANNEL = 'Channel Factory' THEN 'channel_factory'
       WHEN f.CHANNEL = 'Programmatic - DV360' THEN 'dv360'
       WHEN f.CHANNEL IN ('Programmatic - Display', 'Programmatic - Video')
            AND RLIKE(TRIM(CAST(f.PLATFORM_LINE_ITEM_ID AS VARCHAR)), '^[0-9a-fA-F]{32}$') THEN 'dv360'
@@ -199,7 +200,10 @@ export function arrivalState(
   }
   if (rowsYesterday === 0) return read.liveLines > 0 ? "no_rows" : "quiet"
   if (avg7 > 0 && rowsYesterday < avg7 * PARTIAL_SHARE) return "partial"
-  return minutesOf(read.syncedAt!) > deadline ? "late" : "on_time"
+  // shortcut: a Fivetran schema stamp is its newest change, so a second sync later in the
+  // day would read late; only email files (first file today) are judged late until the
+  // daily arrival record keeps the first sync (phase 2).
+  return def.weekdaysOnly && minutesOf(read.syncedAt!) > deadline ? "late" : "on_time"
 }
 
 /** States that count as a problem on the page counters. */

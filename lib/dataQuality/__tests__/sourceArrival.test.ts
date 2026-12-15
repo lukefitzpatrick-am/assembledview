@@ -23,7 +23,10 @@ test("missing only past the deadline (expected + 1 hour, Q457) with live lines",
 
 test("synced today: on time, late, partial, no delivery", () => {
   assert.equal(arrivalState(fivetran, { syncedAt: "2026-12-15 06:40", liveLines: 3 }, 12, 12, at(9)), "on_time")
-  assert.equal(arrivalState(fivetran, { syncedAt: "2026-12-15 07:30", liveLines: 3 }, 12, 12, at(9)), "late")
+  // A schema stamp is the newest change, so a later second sync is not late (until the daily record, phase 2).
+  assert.equal(arrivalState(fivetran, { syncedAt: "2026-12-15 12:30", liveLines: 3 }, 12, 12, at(13)), "on_time")
+  // A file's stamp is the first loaded file today: after 11:00 is late.
+  assert.equal(arrivalState(file, { syncedAt: "2026-12-15 11:30", liveLines: 3 }, 3, 3, at(12)), "late")
   assert.equal(arrivalState(fivetran, { syncedAt: "2026-12-15 06:40", liveLines: 3 }, 5, 12, at(9)), "partial")
   assert.equal(arrivalState(fivetran, { syncedAt: "2026-12-15 06:40", liveLines: 3 }, 0, 12, at(9)), "no_rows")
 })

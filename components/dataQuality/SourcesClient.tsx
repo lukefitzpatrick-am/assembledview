@@ -175,7 +175,7 @@ export function SourcesClient() {
   }
 
   const yesterday = data ? addDaysISO(data.now.ymd, -1) : ""
-  const missingNames = rows.filter((r) => r.state === "missing").map((r) => r.def.label)
+  const missingNames = rows.filter((r) => r.state === "missing" || r.state === "late").map((r) => r.def.label)
 
   return (
     <PageShell>
