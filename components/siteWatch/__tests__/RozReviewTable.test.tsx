@@ -12,6 +12,7 @@ import type { RozChangeRow } from "@/lib/siteWatch/store"
 import { RozReviewTable } from "../RozReviewTable"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+Element.prototype.scrollIntoView ??= () => {}
 
 const row = (over: Partial<RozChangeRow>): RozChangeRow => ({
   key: "0".repeat(32),
@@ -42,6 +43,7 @@ describe("RozReviewTable (Q417 option 1)", () => {
     el = document.createElement("div")
     document.body.appendChild(el)
     root = createRoot(el)
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ids: [7, 8] }), { status: 200 })))
   })
   afterEach(() => {
@@ -87,6 +89,14 @@ describe("RozReviewTable (Q417 option 1)", () => {
     await act(async () => openKrusty.click())
     expect(el.textContent).toContain('changed from "A" to "B"')
     expect(el.textContent).not.toContain("main address given")
+    const picker = [...el.querySelectorAll<HTMLButtonElement>("button[role='combobox']")].find((b) => b.textContent?.includes("All clients"))!
+    expect(picker.textContent).toContain("All clients")
+    await act(async () => picker.click())
+    const item = [...document.querySelectorAll<HTMLElement>("[cmdk-item]")].find((i) => i.textContent === "Krusty Krab (1)")!
+    expect(item).toBeTruthy()
+    await act(async () => item.click())
+    expect(el.textContent).not.toContain("Malaysia Airlines2 changes")
+    expect(el.textContent).toContain('changed from "A" to "B"')
   })
 
   it("Ctrl+S does not mark seen, and the Seen tab shows who marked it instead of the button", async () => {

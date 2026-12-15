@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation"
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Combobox } from "@/components/ui/combobox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { StatusPill } from "@/components/ui/status-pill"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -144,16 +144,25 @@ export function RozReviewTable({
   const [open, setOpen] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [busy, setBusy] = useState<string | null>(null)
-  const [query, setQuery] = useState("")
+  const [client, setClient] = useState("all")
   const [kind, setKind] = useState<ChangeKind | "all">("all")
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>())
 
   useEffect(() => setHidden(new Set()), [rows])
 
-  const live = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return rows.filter((c) => !hidden.has(rowKey(c)) && (!q || (siteNames[c.siteId] ?? c.site).toLowerCase().includes(q)))
-  }, [rows, hidden, query, siteNames])
+  const clientOptions = useMemo(() => {
+    const n = new Map<string, number>()
+    for (const c of rows) if (!hidden.has(rowKey(c))) n.set(siteNames[c.siteId] ?? c.site, (n.get(siteNames[c.siteId] ?? c.site) ?? 0) + 1)
+    const names = [...n.keys()].sort((a, b) => a.localeCompare(b))
+    return [{ value: "all", label: "All clients" }, ...names.map((name) => ({ value: name, label: `${name} (${n.get(name)})` }))]
+  }, [rows, hidden, siteNames])
+  useEffect(() => {
+    if (!clientOptions.some((o) => o.value === client)) setClient("all")
+  }, [clientOptions, client])
+  const live = useMemo(
+    () => rows.filter((c) => !hidden.has(rowKey(c)) && (client === "all" || (siteNames[c.siteId] ?? c.site) === client)),
+    [rows, hidden, client, siteNames],
+  )
   const kindCounts = useMemo(() => {
     const n: Record<string, number> = {}
     for (const c of live) n[changeKind(c.field)] = (n[changeKind(c.field)] ?? 0) + 1
@@ -306,14 +315,17 @@ export function RozReviewTable({
             ))}
           </SelectContent>
         </Select>
-        <Input
-          className="h-9 w-[220px] bg-card"
-          type="search"
-          placeholder="Search clients"
-          aria-label="Search clients"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <div className="w-[260px]">
+          <Combobox
+            options={clientOptions}
+            value={client}
+            onValueChange={setClient}
+            preserveOrder
+            searchPlaceholder="Type a client name"
+            emptyText="No client with changes here."
+            buttonClassName="h-9 bg-card"
+          />
+        </div>
         <Button
           type="button"
           size="sm"
@@ -332,8 +344,8 @@ export function RozReviewTable({
       </p>
       {groups.length === 0 ? (
         <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-          {query || kind !== "all"
-            ? "Nothing matches that search or kind."
+          {client !== "all" || kind !== "all"
+            ? "Nothing matches that client or kind."
             : mode === "review"
               ? "Nothing to review. Roz found nothing new in this period."
               : "Nothing marked seen in this period."}
