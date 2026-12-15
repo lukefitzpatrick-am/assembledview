@@ -234,7 +234,7 @@ export function HubOnboardingTab({ clientId }: { clientId: number | null }) {
       ) : null}
 
       {clientId ? (
-        <OnboardingTeamsCard clientId={clientId} onChanged={() => void refresh()} />
+        <OnboardingTeamsCard clientId={clientId} staff={load.staff} onChanged={() => void refresh()} />
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-3">

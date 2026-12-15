@@ -29,10 +29,11 @@ test("the seed has 47 full items and 24 light ones, keys unique per checklist", 
   assert.ok(light.every((i) => i.dueDay <= 14))
 })
 
-/** Auto rules 0169 added to seeded rows; 0168 seeded them as NULL. */
+/** Auto rules 0169 and 0174 added to seeded rows; 0168 seeded them as NULL. */
 const ADDED_BY_0169: Record<string, string> = { "1.10": "contract_made", "1.11": "contract_signed" }
+const ADDED_BY_0174: Record<string, string> = { "1.16": "pitch" }
 
-test("SQL 0168 seeds exactly the TS checklist, with 0169's two auto rules on top", () => {
+test("SQL 0168 seeds exactly the TS checklist, with the auto rules 0169 and 0174 add on top", () => {
   const sqlText = readFileSync("db/migrations/0168_client_onboarding.sql", "utf8")
   const rows = [...sqlText.matchAll(/^\s+\('(full|light)', '([0-9.]+)', (\d), '((?:[^']|'')*)', '((?:[^']|'')*)', '((?:[^']|'')*)', (\d+), '(R|D30)', (NULL|'[a-z]+'), (\d+)\)/gm)]
   assert.equal(rows.length, DEFAULT_TEMPLATE_ITEMS.length)
@@ -40,7 +41,7 @@ test("SQL 0168 seeds exactly the TS checklist, with 0169's two auto rules on top
     const t = DEFAULT_TEMPLATE_ITEMS[i]
     assert.deepEqual(
       [m[1], m[2], Number(m[3]), m[4].replace(/''/g, "'"), Number(m[7]), m[8], m[9] === "NULL" ? null : m[9].slice(1, -1), Number(m[10])],
-      [t.template, t.key, t.phase, t.label, t.dueDay, t.required, ADDED_BY_0169[t.key] ? null : t.auto, t.sort],
+      [t.template, t.key, t.phase, t.label, t.dueDay, t.required, ADDED_BY_0169[t.key] || ADDED_BY_0174[t.key] ? null : t.auto, t.sort],
     )
   })
   assert.equal(readFileSync("sql/supabase/2026-12-15_0168_client_onboarding_SUPABASE.sql", "utf8").includes(sqlText.slice(sqlText.indexOf("DO $$"))), true)
@@ -50,6 +51,14 @@ test("SQL 0168 seeds exactly the TS checklist, with 0169's two auto rules on top
     assert.match(m0169, new RegExp(`SET auto_rule = '${rule}'\\s+WHERE item_key = '${key.replace(".", "\\.")}'`))
   }
   assert.equal(readFileSync("sql/supabase/2026-12-15_0169_client_contracts_SUPABASE.sql", "utf8").includes(m0169.slice(m0169.indexOf("DO $$"))), true)
+  const m0174 = readFileSync("db/migrations/0174_client_pitch_auto.sql", "utf8")
+  const run0174 = readFileSync("sql/supabase/2026-12-16_0174_client_pitch_auto_SUPABASE.sql", "utf8")
+  for (const [key, rule] of Object.entries(ADDED_BY_0174)) {
+    assert.equal(DEFAULT_TEMPLATE_ITEMS.filter((t) => t.key === key).every((t) => t.auto === rule), true)
+    const set = new RegExp(`SET auto_rule = '${rule}'\\s+WHERE item_key = '${key.replace(".", "\\.")}' AND auto_rule IS NULL`)
+    assert.match(m0174, set)
+    assert.match(run0174, set)
+  }
 })
 
 test("lateness: amber at 3 business days, red at 10", () => {

@@ -17,6 +17,7 @@ import {
   clients,
   clientSetups,
   m365Links,
+  m365ProvisioningLog,
   mediaPlanMasters,
   siteWatchSites,
 } from "@/db/schema"
@@ -141,6 +142,14 @@ async function evidenceFor(clientId: number, startDate: string): Promise<Set<Aut
         if (c.signed) seen.add("contract_signed")
       })
       .catch((err) => console.error("[client-onboarding] evidence contract read failed", err)),
+    check("pitch", async () =>
+      code !== "" &&
+      (await db
+        .select({ id: m365ProvisioningLog.id })
+        .from(m365ProvisioningLog)
+        .where(and(eq(m365ProvisioningLog.entityType, "client"), eq(m365ProvisioningLog.entityId, code), eq(m365ProvisioningLog.action, "pitch_files_copied"), eq(m365ProvisioningLog.outcome, "success")))
+        .limit(1)).length > 0,
+    ),
     check("campaign", async () => (await db.select({ id: mediaPlanMasters.id }).from(mediaPlanMasters).where(eq(mediaPlanMasters.clientId, clientId)).limit(1)).length > 0),
     check("roz", async () =>
       (await db.select({ id: siteWatchSites.id }).from(siteWatchSites).where(and(eq(siteWatchSites.clientId, clientId), eq(siteWatchSites.enabled, true))).limit(1)).length > 0,

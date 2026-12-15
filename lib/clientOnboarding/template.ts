@@ -29,7 +29,7 @@ export type Required = "R" | "D30"
  * evidence is there (lib/clientOnboarding/evidence.server.ts).
  */
 // contract_made and contract_signed were added by 0169 (CC4), which sets them on items 1.10 and 1.11.
-const AUTO_RULES = ["start", "details", "fees", "retainer", "team", "meeting", "brain", "campaign", "roz", "owners", "contract_made", "contract_signed"] as const
+const AUTO_RULES = ["start", "details", "fees", "retainer", "team", "meeting", "brain", "campaign", "roz", "owners", "contract_made", "contract_signed", "pitch"] as const
 export type AutoRule = (typeof AUTO_RULES)[number]
 
 export type TemplateItem = {
@@ -63,7 +63,7 @@ const ROWS: Row[] = [
   ["1.13", 1, "Xero contact made for each billing entity; payment terms match the signed agreement, never the Xero default", "Finance", "Auto when AV matches it, finance confirms terms", 5, "R", null, null],
   ["1.14", 1, "Our supplier details sent to the client's accounts payable (if they need a supplier form)", "Finance", "Tick", 5, "D30", null, null],
   ["1.15", 1, "Client Team \"Name-code\", 8 General folders, owners and members, no client users on the internal site", "AV, one grant line by an admin", "Auto", 5, "R", "team", 3],
-  ["1.16", 1, "Pitch files copied to 02. Pitch (from a won opportunity)", "AV", "Auto", 5, "D30", null, null],
+  ["1.16", 1, "Pitch files copied to 02. Pitch (from a won opportunity)", "AV", "Auto", 5, "D30", "pitch", null],
   ["1.17", 1, "MyHours client and projects with budget hours", "Finance", "Tick", 5, "D30", null, null],
   ["1.18", 1, "Onboarding tasks made with owners and dates", "AV", "Auto at Start", 5, "R", "start", 3],
   ["1.19", 1, "Welcome email and information request sent, each request with a needed-by date", "Account lead", "Tick", 5, "D30", null, 3],
