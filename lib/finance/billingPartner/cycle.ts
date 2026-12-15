@@ -1,7 +1,8 @@
 /**
- * Advertising Associates billing cycle. Before the 17th Sydney, the cycle is
- * the current month. From the 17th, it is the next month. The page shows that
- * month's 17th, 24th, 26th and 28th.
+ * Advertising Associates billing cycle. Up to the 28th Sydney, the cycle is
+ * the current month, so the pack built on the 17th stays on screen through the
+ * 24th, 26th and 28th. From the 29th, it is the next month. The page shows
+ * that month's 17th, 24th, 26th and 28th.
  */
 import { BillingPartnerPackError } from "@/lib/finance/billingPartner/errors"
 import { getMelbourneTodayISO, melbourneParts } from "@/lib/dates/melbourne"
@@ -59,7 +60,7 @@ export function normalizeBillingMonth(raw: string): string {
 /** First of the billing month for the cycle that is open on `now`. */
 export function defaultBillingMonth(now: Date = new Date()): string {
   const { year, month, day } = melbourneParts(now)
-  if (day < 17) return `${year}-${pad2(month)}-01`
+  if (day < 29) return `${year}-${pad2(month)}-01`
   const nextMonth = month === 12 ? 1 : month + 1
   const nextYear = month === 12 ? year + 1 : year
   return `${nextYear}-${pad2(nextMonth)}-01`

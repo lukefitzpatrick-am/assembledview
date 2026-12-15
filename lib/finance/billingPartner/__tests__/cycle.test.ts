@@ -1,6 +1,6 @@
 /**
- * Billing-partner month: before the 17th Sydney, the current month; from the
- * 17th, the next month. The pack shows that month's 17th, 24th, 26th and 28th.
+ * Billing-partner month: up to the 28th Sydney, the current month; from the
+ * 29th, the next month. The pack shows that month's 17th, 24th, 26th and 28th.
  */
 import assert from "node:assert/strict"
 import test from "node:test"
@@ -14,18 +14,20 @@ import {
   packZipFileName,
 } from "@/lib/finance/billingPartner/cycle"
 
-test("before the 17th the cycle is the current Sydney month", () => {
+test("up to the 28th the cycle is the current Sydney month", () => {
   // 16 Oct 2026 23:00 Sydney (AEDT, UTC+11).
   assert.equal(defaultBillingMonth(new Date("2026-10-16T12:00:00.000Z")), "2026-10-01")
+  // 17 Oct 2026 00:00 Sydney: the pack day keeps the same month.
+  assert.equal(defaultBillingMonth(new Date("2026-10-16T13:00:00.000Z")), "2026-10-01")
+  // 28 Oct 2026 23:00 Sydney.
+  assert.equal(defaultBillingMonth(new Date("2026-10-28T12:00:00.000Z")), "2026-10-01")
 })
 
-test("from the 17th the cycle is the next month, including a year rollover", () => {
-  // 17 Oct 2026 00:00 Sydney.
-  assert.equal(defaultBillingMonth(new Date("2026-10-16T13:00:00.000Z")), "2026-11-01")
-  // 19 Oct 2026, the day this page was built.
-  assert.equal(defaultBillingMonth(new Date("2026-10-19T07:00:00.000Z")), "2026-11-01")
-  // 17 Dec 2026 00:00 Sydney (AEDT).
-  assert.equal(defaultBillingMonth(new Date("2026-12-16T13:00:00.000Z")), "2027-01-01")
+test("from the 29th the cycle is the next month, including a year rollover", () => {
+  // 29 Oct 2026 00:00 Sydney.
+  assert.equal(defaultBillingMonth(new Date("2026-10-28T13:00:00.000Z")), "2026-11-01")
+  // 29 Dec 2026 00:00 Sydney (AEDT).
+  assert.equal(defaultBillingMonth(new Date("2026-12-28T13:00:00.000Z")), "2027-01-01")
 })
 
 test("a month shows the four Advertising Associates dates", () => {
