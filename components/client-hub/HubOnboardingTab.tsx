@@ -50,6 +50,7 @@ type Load =
       ready: boolean;
       setup: Setup | null;
       view: OnboardingView | null;
+      opportunity: { id: number; name: string } | null;
       staff: Staff[];
     };
 
@@ -175,6 +176,17 @@ export function HubOnboardingTab({ clientId }: { clientId: number | null }) {
               ? ` · ${setup.status === "active" ? "closed" : "archived"} ${formatDateShort(setup.closedAt)} by ${staffName(setup.closedBy)}`
               : ""}
           </p>
+          {load.opportunity ? (
+            <p className="text-sm">
+              From won opportunity{" "}
+              <Link
+                className="underline"
+                href={`/new-business/opportunities/${load.opportunity.id}`}
+              >
+                {load.opportunity.name}
+              </Link>
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {open ? (

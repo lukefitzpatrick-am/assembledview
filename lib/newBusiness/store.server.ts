@@ -86,6 +86,26 @@ export async function updateOpportunity(db: Db, id: number, input: OpportunityIn
   })
 }
 
+/** CC2: name of an opportunity still in use, for the client set-up's link back. */
+export async function opportunityLink(db: Db, id: number): Promise<{ id: number; name: string } | null> {
+  const [r] = await db
+    .select({ id: opportunities.id, name: opportunities.name })
+    .from(opportunities)
+    .where(and(eq(opportunities.id, id), isNull(opportunities.archivedAt)))
+    .limit(1)
+  return r ?? null
+}
+
+/** CC2: the client set up from a won opportunity. Never replaces a client someone set meanwhile; false if it did not link. */
+export async function linkOpportunityClient(db: Db, id: number, clientId: number): Promise<boolean> {
+  const rows = await db
+    .update(opportunities)
+    .set({ clientId, updatedAt: sql`now()` })
+    .where(and(eq(opportunities.id, id), isNull(opportunities.clientId)))
+    .returning({ id: opportunities.id })
+  return rows.length > 0
+}
+
 export async function setOpportunityTeams(db: Db, id: number, values: Partial<typeof opportunities.$inferInsert>): Promise<void> {
   await db.update(opportunities).set({ ...values, updatedAt: sql`now()` }).where(eq(opportunities.id, id))
 }

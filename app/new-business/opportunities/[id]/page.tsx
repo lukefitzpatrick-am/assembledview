@@ -4,8 +4,10 @@ import { notFound } from "next/navigation"
 import { getDb } from "@/db"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
+import { StartSetupDialog } from "@/components/client-hub/StartSetupDialog"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { StatusPill } from "@/components/ui/status-pill"
+import { setupForOpportunity } from "@/lib/clientOnboarding/store.server"
 import { formatDateShort } from "@/lib/format/date"
 import { money, STAGE_LABEL, STAGE_TONE, STAGES, type Stage } from "@/lib/newBusiness/opportunity"
 import { codexPitchOn } from "@/lib/newBusiness/codex.server"
@@ -37,13 +39,15 @@ export default async function OpportunityPage({ params, searchParams }: { params
   if (!found) notFound()
   const { row: o, events } = found
   const noChannel = o.teamsStatus === "none" || o.teamsStatus === "failed"
-  const [clients, codexOn, sp, staff, files, free] = await Promise.all([
+  const won = o.stage === "won"
+  const [clients, codexOn, sp, staff, files, free, setup] = await Promise.all([
     listClientOptions(db),
     codexPitchOn(),
     searchParams,
     listStaff(),
     o.folderItemId ? listChannelFiles(o.folderItemId) : Promise.resolve(null),
     noChannel ? listUnlinkedChannels() : Promise.resolve(null),
+    won ? setupForOpportunity(o.id).catch(() => null) : Promise.resolve(null),
   ])
   const owner = staff.find((p) => p.email === o.ownerEmail)?.name ?? o.ownerEmail
   const current = STAGES.indexOf(o.stage as Stage)
@@ -81,6 +85,29 @@ export default async function OpportunityPage({ params, searchParams }: { params
           {files ? <FolderContents files={files} /> : o.teamsStatus === "linked" && !o.nda ? <p className="text-muted-foreground">No folder with this channel&apos;s name was found in the New Business files.</p> : null}
         </CardContent>
       </Card>
+
+      {/* CC2 won handover: a won prospect becomes a client being set up, linked both ways. */}
+      {won ? (
+        <Card className="mb-6">
+          <CardHeader><CardTitle>Client</CardTitle></CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            {setup ? (
+              <p>
+                {setup.status === "setting_up" ? "Being set up as " : "Set up as "}
+                {setup.slug ? <Link className="underline" href={`/client/${encodeURIComponent(setup.slug)}?tab=onboarding`}>{setup.name}</Link> : setup.name}
+                {setup.status === "setting_up" ? ". Its Onboarding tab has the checklist." : "."}
+              </p>
+            ) : o.clientId ? (
+              <p>Won for {o.clientName ?? "an existing client"}. Start its campaign from the client page.</p>
+            ) : (
+              <>
+                <p>Won. Start the client set-up: AV saves the client with status Setting up and opens its onboarding checklist.</p>
+                <StartSetupDialog endpoint={`/api/new-business/opportunities/${o.id}/client`} triggerLabel="Start client set-up" defaultName={o.name} defaultLead={o.ownerEmail} />
+              </>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">

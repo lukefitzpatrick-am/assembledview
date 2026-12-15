@@ -21,6 +21,8 @@ import {
   siteWatchSites,
 } from "@/db/schema"
 import { isMarkerApplied } from "@/lib/db/markers"
+import { isFeatureOn } from "@/lib/features/server"
+import { getOpportunity, linkOpportunityClient, opportunityLink } from "@/lib/newBusiness/store.server"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { createClientPostgresFirst } from "@/lib/data/writeClients"
 
@@ -141,17 +143,23 @@ async function evidenceFor(clientId: number, startDate: string): Promise<Set<Aut
   return seen
 }
 
-export type OnboardingRead = { setup: ClientSetup | null; view: OnboardingView | null }
+export type OnboardingRead = {
+  setup: ClientSetup | null
+  view: OnboardingView | null
+  /** CC2: the won opportunity the set-up came from, for the link back. */
+  opportunity: { id: number; name: string } | null
+}
 
 /** The client's set-up and its checklist view. Null before 0168. */
 export async function readOnboarding(clientId: number, today = getMelbourneTodayISO()): Promise<OnboardingRead | null> {
   if (!(await ready())) return null
   const setup = await readSetup(clientId)
-  if (!setup) return { setup: null, view: null }
-  const [items, stored, evidence] = await Promise.all([
+  if (!setup) return { setup: null, view: null, opportunity: null }
+  const [items, stored, evidence, opportunity] = await Promise.all([
     templateItems(setup.template),
     getDb().select().from(clientOnboardingItems).where(eq(clientOnboardingItems.clientId, clientId)),
     evidenceFor(clientId, setup.startDate),
+    setup.opportunityId && (await isFeatureOn("new_business")) ? opportunityLink(getDb(), setup.opportunityId) : null,
   ])
   const view = buildOnboardingView({
     template: setup.template,
@@ -172,7 +180,7 @@ export async function readOnboarding(clientId: number, today = getMelbourneToday
     evidence,
     today,
   })
-  return { setup, view }
+  return { setup, view, opportunity }
 }
 
 /** Start onboarding for a client that exists. One set-up per client, ever (archive keeps the row). */
@@ -216,11 +224,18 @@ export async function createClientAndStart(input: {
   template: OnboardingTemplate
   leadEmail: string | null
   actor: string
+  opportunityId?: number | null
 }): Promise<{ ok: true; clientId: number; slug: string | null } | Fail> {
   if (!(await ready())) return fail(503, NOT_READY)
   const { row } = await createClientPostgresFirst({ mp_client_name: input.name, mbaidentifier: input.code })
   const clientId = Number(row.id)
-  const started = await startSetup({ clientId, template: input.template, leadEmail: input.leadEmail, actor: input.actor })
+  const started = await startSetup({
+    clientId,
+    template: input.template,
+    leadEmail: input.leadEmail,
+    actor: input.actor,
+    opportunityId: input.opportunityId ?? null,
+  })
   if (!started.ok) return started
   return { ok: true, clientId, slug: typeof row.slug === "string" ? row.slug : null }
 }
@@ -342,4 +357,51 @@ export async function saveTemplateItem(input: TemplateItemInput, actor: string, 
       },
     })
   return { ok: true }
+}
+
+/** CC2: the client set up from this won opportunity, or null (also null before 0168). */
+export async function setupForOpportunity(
+  opportunityId: number,
+): Promise<{ clientId: number; name: string; slug: string | null; status: SetupStatus } | null> {
+  if (!(await ready())) return null
+  const [r] = await getDb()
+    .select({ clientId: clientSetups.clientId, status: clientSetups.status, name: clients.mpClientName, slug: clients.slug })
+    .from(clientSetups)
+    .innerJoin(clients, eq(clients.id, clientSetups.clientId))
+    .where(eq(clientSetups.opportunityId, opportunityId))
+    .limit(1)
+  return r ? { clientId: r.clientId, name: r.name ?? "", slug: r.slug, status: r.status as SetupStatus } : null
+}
+
+/**
+ * CC2 (Q530, Q534): a won opportunity for a prospect becomes a client being set
+ * up. The set-up keeps the opportunity id and the opportunity gets the client,
+ * so each links to the other. Only a won, unarchived opportunity with no client
+ * and no set-up yet.
+ */
+export async function setupFromOpportunity(input: {
+  opportunityId: number
+  name: string
+  code: string
+  template: OnboardingTemplate
+  leadEmail: string | null
+  actor: string
+}): Promise<{ ok: true; clientId: number; slug: string | null } | Fail> {
+  if (!(await ready())) return fail(503, NOT_READY)
+  const db = getDb()
+  // One press per opportunity at a time: the lock is held until this transaction ends, while the client is saved on other connections.
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('cc2-opportunity-client'), ${input.opportunityId}::int)`)
+    const found = await getOpportunity(db, input.opportunityId)
+    if (!found) return fail(404, "Opportunity not found.")
+    if (found.row.stage !== "won") return fail(409, "Mark the opportunity Won first.")
+    if (found.row.clientId) return fail(409, "This opportunity is already for a client.")
+    if (await setupForOpportunity(input.opportunityId)) return fail(409, "A client is already being set up from this opportunity.")
+    const out = await createClientAndStart({ ...input, opportunityId: input.opportunityId })
+    if (!out.ok) return out
+    // A third write (C-709): if it does not link, the set-up still links back through client_setups.opportunity_id.
+    if (!(await linkOpportunityClient(db, input.opportunityId, out.clientId)))
+      console.error("[clientOnboarding] opportunity not linked to its client", input.opportunityId)
+    return out
+  })
 }

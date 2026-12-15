@@ -32,15 +32,26 @@ type Staff = { email: string; name: string };
 /**
  * Start set-up (CC1, Q530): the client is saved at once with its name and code,
  * status Setting up, and its Onboarding tab opens. Everything else is filled in
- * from there, in any order.
+ * from there, in any order. CC2: a won opportunity posts to its own endpoint,
+ * with the opportunity's name and owner filled in.
  */
-export function ClientHubStartSetupButton() {
+export function StartSetupDialog({
+  endpoint = "/api/clients/setup",
+  triggerLabel = "Start set-up",
+  defaultName = "",
+  defaultLead = "",
+}: {
+  endpoint?: string;
+  triggerLabel?: string;
+  defaultName?: string;
+  defaultLead?: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [staff, setStaff] = useState<Staff[]>([]);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(defaultName);
   const [code, setCode] = useState("");
-  const [lead, setLead] = useState("");
+  const [lead, setLead] = useState(defaultLead);
   const [template, setTemplate] = useState<OnboardingTemplate>("full");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +68,7 @@ export function ClientHubStartSetupButton() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/clients/setup", {
+      const res = await fetch(endpoint, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -82,7 +93,7 @@ export function ClientHubStartSetupButton() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline">Start set-up</Button>
+        <Button variant="outline">{triggerLabel}</Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg">
         <DialogHeader>

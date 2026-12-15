@@ -11,7 +11,7 @@ import { useListGridLayoutPreference } from "@/lib/hooks/useListGridLayoutPrefer
 import { ListGridToggle } from "@/components/ui/list-grid-toggle"
 import type { ClientHubSummary } from "@/lib/types/dashboard"
 import { ClientHubAddClientButton } from "./ClientHubAddClientButton"
-import { ClientHubStartSetupButton } from "./ClientHubStartSetupButton"
+import { StartSetupDialog } from "@/components/client-hub/StartSetupDialog"
 import { StatusPill } from "@/components/ui/status-pill"
 import { ClientHubCard } from "./ClientHubCard"
 import { Button } from "@/components/ui/button"
@@ -107,7 +107,7 @@ export function ClientHubPageClient({
                 Setting up ({settingUp.size})
               </Button>
             ) : null}
-            <ClientHubStartSetupButton />
+            <StartSetupDialog />
             <ClientHubAddClientButton />
           </div>
         }
