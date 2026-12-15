@@ -25,6 +25,7 @@ import "server-only"
 import { labelMapJoinSql, labelMapOneCteSql, resolvedLineIdSql } from "@/lib/pacing/admin/unmappedPlacements"
 import { querySnowflake } from "@/lib/snowflake/query"
 
+import { liveIgnoredKeys } from "./ignoredNames.server"
 import { SOURCES, SOURCE_KEY_SQL, type SourceArrivalRead, type SourceKey } from "./sourceArrival"
 
 export const ARRIVAL_WINDOW_DAYS = 14
@@ -63,11 +64,14 @@ export const DAILY_SQL = `
       UNION ALL${factRows("ASSEMBLEDVIEW.MART.SOCIAL_PACING_FACT")}
       UNION ALL${factRows("ASSEMBLEDVIEW.MART.SEARCH_PACING_FACT")}
     ),
+    ignored AS (SELECT value::string AS K FROM TABLE(FLATTEN(input => PARSE_JSON(?)))),
     keyed AS (
       SELECT ${SOURCE_KEY_SQL} AS SRC, f.D, f.IM, f.SP,
-             LOWER(TRIM(CAST(${resolvedLineIdSql("f", "m")} AS VARCHAR))) AS RID
+             LOWER(TRIM(CAST(${resolvedLineIdSql("f", "m")} AS VARCHAR))) AS RID,
+             i.K IS NOT NULL AS IGN
       FROM facts f
       ${labelMapJoinSql("f", "m")}
+      LEFT JOIN ignored i ON i.K = f.CHANNEL || '|' || TRIM(CAST(f.PLATFORM_LINE_ITEM_ID AS VARCHAR))
     ),
     vistar_map AS (
       SELECT LOWER(TRIM(PARTNER_INSERTION_ORDER_ID)) AS io_key, MAX(NULLIF(TRIM(AV_LINE_ITEM_ID), '')) AS id
@@ -76,21 +80,24 @@ export const DAILY_SQL = `
       GROUP BY 1
     ),
     rows_all AS (
-      SELECT SRC, D, IM, SP, RID FROM keyed WHERE SRC IS NOT NULL AND SRC NOT IN ('channel_factory', 'vistar')
+      SELECT SRC, D, IM, SP, RID, IGN FROM keyed WHERE SRC IS NOT NULL AND SRC NOT IN ('channel_factory', 'vistar')
       UNION ALL
       SELECT 'vistar', CAST(r.REPORT_DATE AS DATE), COALESCE(r.IMPRESSIONS, 0), COALESCE(r.AMOUNT_SPENT, 0),
-             LOWER(TRIM(COALESCE(REGEXP_SUBSTR(r.AV_LINE_ITEM_ID, '[A-Za-z]{3,}[0-9]{3}P[VO][0-9]+', 1, 1, 'i'), vm.id)))
+             LOWER(TRIM(COALESCE(REGEXP_SUBSTR(r.AV_LINE_ITEM_ID, '[A-Za-z]{3,}[0-9]{3}P[VO][0-9]+', 1, 1, 'i'), vm.id))), FALSE
       FROM ASSEMBLEDVIEW.RAW.PARTNER_DELIVERY_DAILY r
       LEFT JOIN vistar_map vm ON vm.io_key = LOWER(TRIM(r.PARTNER_INSERTION_ORDER_ID))
       WHERE r.SOURCE IN ('Vistar', 'Vistar manual') AND CAST(r.REPORT_DATE AS DATE) >= DATEADD(day, -30, CURRENT_DATE())
       UNION ALL
       SELECT 'channel_factory', CAST(r.REPORT_DATE AS DATE), COALESCE(r.IMPRESSIONS, 0), 0,
-             NULLIF(LOWER(TRIM(r.AV_LINE_ITEM_ID)), '')
+             NULLIF(LOWER(TRIM(r.AV_LINE_ITEM_ID)), ''), FALSE
       FROM ASSEMBLEDVIEW.RAW.PARTNER_DELIVERY_DAILY r
       WHERE r.SOURCE = 'Channel Factory' AND CAST(r.REPORT_DATE AS DATE) >= DATEADD(day, -30, CURRENT_DATE())
     )
     SELECT 'day' AS KIND, a.SRC, TO_VARCHAR(a.D, 'YYYY-MM-DD') AS D,
-           COUNT(*) AS N, COUNT_IF(p.id IS NOT NULL) AS MATCHED,
+           -- Matched: on a published line, or nothing to match (Luke 15 Dec, C-690):
+           -- a name marked "Not ours", or a row with no impressions and no spend
+           -- (the unmatched names list leaves those out too).
+           COUNT(*) AS N, COUNT_IF(p.id IS NOT NULL OR a.IGN OR (a.IM = 0 AND a.SP = 0)) AS MATCHED,
            SUM(a.IM) AS IM, SUM(a.SP) AS SP
     FROM rows_all a
     LEFT JOIN published p ON p.id = a.RID
@@ -172,9 +179,18 @@ export function foldArrival(daily: Row[], sync: Row[]): SourceArrivalRead[] {
   return [...byKey.values()]
 }
 
+/** One bind: the ignored names' keys (`channel|platform id`) as a JSON array. */
 export async function readSourceArrival(): Promise<SourceArrivalRead[]> {
+  // A failed or slow (5 s) ignored read only counts those names as unmatched again.
+  const ignored = await Promise.race([
+    liveIgnoredKeys(),
+    new Promise<Set<string>>((resolve) => setTimeout(() => resolve(new Set()), 5_000).unref?.()),
+  ]).catch((err) => {
+    console.error("[dataQuality] ignored names read failed", err)
+    return new Set<string>()
+  })
   const [daily, sync] = await Promise.all([
-    querySnowflake<Row>(DAILY_SQL, [], { label: "dq-sources-daily", timeoutMs: 60_000 }),
+    querySnowflake<Row>(DAILY_SQL, [JSON.stringify([...ignored])], { label: "dq-sources-daily", timeoutMs: 60_000 }),
     querySnowflake<Row>(SYNC_SQL, [], { label: "dq-sources-sync", timeoutMs: 60_000 }),
   ])
   return foldArrival(daily, sync)

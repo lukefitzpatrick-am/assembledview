@@ -90,3 +90,9 @@ test("Pinterest is due 07:00 (Q470: it syncs about 07:07), other Fivetran source
   assert.equal(SOURCES.find((s) => s.key === "pinterest")!.expectedMinutes, 7 * 60)
   assert.equal(SOURCES.find((s) => s.key === "meta")!.expectedMinutes, 6 * 60)
 })
+
+test("the daily read takes the ignored names as its one bind and counts them, and rows with no delivery, as matched (C-690)", () => {
+  assert.equal(DAILY_SQL.split("?").length - 1, 1)
+  assert.match(DAILY_SQL, /LEFT JOIN ignored i ON i\.K = f\.CHANNEL \|\| '\|' \|\| TRIM\(CAST\(f\.PLATFORM_LINE_ITEM_ID AS VARCHAR\)\)/)
+  assert.match(DAILY_SQL, /COUNT_IF\(p\.id IS NOT NULL OR a\.IGN OR \(a\.IM = 0 AND a\.SP = 0\)\) AS MATCHED/)
+})
