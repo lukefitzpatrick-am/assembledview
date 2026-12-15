@@ -7,7 +7,7 @@
  */
 import "server-only"
 
-import { and, desc, eq, isNull } from "drizzle-orm"
+import { and, desc, eq, isNull, sql } from "drizzle-orm"
 
 import { getDb } from "@/db"
 import { clients, m365Links, m365ProvisioningLog, opportunities } from "@/db/schema"
@@ -46,7 +46,7 @@ export async function createClientTeam(input: ClientTeamInput): Promise<ClientTe
   if (pre) return pre
   const code = input.code.trim().toLowerCase()
   const db = getDb()
-  const [client] = await db.select({ id: clients.id }).from(clients).where(eq(clients.mbaidentifier, code)).limit(1)
+  const [client] = await db.select({ id: clients.id }).from(clients).where(sql`lower(btrim(${clients.mbaidentifier})) = ${code}`).limit(1)
   if (!client) return fail(404, "Unknown client code.")
   const { writer } = provisioningClients()
   try {
