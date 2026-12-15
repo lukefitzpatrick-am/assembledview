@@ -8,13 +8,12 @@
 const PHONE_TASK_COLUMNS = ["title", "status", "due_date", "actions"] as const
 
 /** Task list columns shown by default on a wider screen (Q620); the rest come back from Columns. */
-const DEFAULT_TASK_COLUMNS = ["select", "title", "client", "status", "assignee", "due_date", "actions"] as const
+const DEFAULT_TASK_COLUMNS = ["select", "title", "client", "status", "assignee", "estimate", "due_date", "actions"] as const
 
 /** Columns a person can add back from the Columns menu, with their labels. */
 export const OPTIONAL_TASK_COLUMNS = [
   { id: "category", label: "Category" },
   { id: "priority", label: "Priority" },
-  { id: "estimate", label: "Estimate" },
   { id: "updated_at", label: "Updated" },
 ] as const
 

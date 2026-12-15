@@ -18,9 +18,9 @@ test("a heading goes before each new group with its row count", () => {
   const rows = ["a", "b", "c"]
   const groups: Record<string, "overdue" | "today"> = { a: "overdue", b: "today", c: "today" }
   assert.deepEqual(withDueHeadings(rows, (r) => groups[r]), [
-    { heading: "overdue", count: 1 },
+    { heading: "overdue", count: 1, minutes: 0 },
     { row: "a" },
-    { heading: "today", count: 2 },
+    { heading: "today", count: 2, minutes: 0 },
     { row: "b" },
     { row: "c" },
   ])

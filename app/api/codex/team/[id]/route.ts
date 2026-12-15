@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { parseTaskHoursPerWeek } from "@/lib/codex/estimateDefaults"
 import { safeErrorMessage } from "@/lib/db/pgError"
 import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import { updateTeamMember } from "@/lib/codex/repo"
@@ -67,6 +68,9 @@ export async function PATCH(request: Request, context: RouteContext) {
               ? raw.capacity_notes
               : null
             : undefined,
+        ...(parseTaskHoursPerWeek(raw.task_hours_per_week) !== undefined
+          ? { taskHoursPerWeek: parseTaskHoursPerWeek(raw.task_hours_per_week) }
+          : {}),
         workingStyle:
           "working_style" in raw
             ? typeof raw.working_style === "string"

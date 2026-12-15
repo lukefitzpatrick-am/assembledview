@@ -51,6 +51,8 @@ import { FocusTiles } from "@/components/tasks/FocusTiles"
 import { activeTile, focusDefaults, hasTaskFilterParams, isOpenStatusSet, OPEN_STATUSES, tileFilters, type FocusTile } from "@/lib/codex/focusTiles"
 import { taskSourceHint, taskSourceLabel } from "@/lib/codex/sourceLabel"
 import { DUE_GROUP_LABELS, dueGroupFor, withDueHeadings } from "@/lib/codex/dueGroups"
+import { effectiveEstimate } from "@/lib/codex/estimateDefaults"
+import { formatMinutesAsEstimate } from "@/lib/codex/estimateParse"
 import { BOARD_DONE_DAYS, foldsStaleMeetings } from "@/lib/codex/queryHelpers"
 import { addDaysISO } from "@/lib/dates/civil"
 
@@ -669,6 +671,8 @@ export function TasksPageClient({
   const [accessDenied, setAccessDenied] = useState(false)
   const [boardColumns, setBoardColumns] = useState<BoardColumns>(emptyBoardColumns)
   const [statusCounts, setStatusCounts] = useState(emptyStatusCounts)
+  /** Estimated minutes per board column (Q673). */
+  const [statusMinutes, setStatusMinutes] = useState<Record<TaskStatus, number> | undefined>(undefined)
   const [boardPages, setBoardPages] = useState<Record<TaskStatus, number>>({
     backlog: 1,
     todo: 1,
@@ -1454,7 +1458,7 @@ export function TasksPageClient({
     void (async () => {
       try {
         const [countsRes, columns] = await Promise.all([
-          fetch(`/api/codex/tasks/status-counts?${boardFilterKey}`, {
+          fetch(`/api/codex/tasks/status-counts?${boardFilterKey}&with_minutes=1`, {
             signal: controller.signal,
           }),
           Promise.all(
@@ -1493,9 +1497,11 @@ export function TasksPageClient({
         // A counts failure must not blank the board: show the loaded columns
         // with their own sizes and keep going.
         let nextCounts: Record<TaskStatus, number>
+        let nextMinutes: Record<TaskStatus, number> | undefined
         if (countsRes.ok) {
           const countsBody: unknown = await countsRes.json()
           nextCounts = readStatusCounts(countsBody)
+          nextMinutes = readStatusCounts((countsBody as { minutes?: unknown } | null)?.minutes)
         } else {
           console.warn("Task counts unavailable; using loaded column sizes", countsRes.status)
           nextCounts = statusCountsFromColumns(nextColumns)
@@ -1503,6 +1509,7 @@ export function TasksPageClient({
         if (controller.signal.aborted || gen !== boardGen.current) return
         setBoardColumns(nextColumns)
         setStatusCounts(nextCounts)
+        setStatusMinutes(nextMinutes)
         setBoardPages({
           backlog: 1,
           todo: 1,
@@ -2773,7 +2780,7 @@ export function TasksPageClient({
         id: "estimate",
         header: "Estimate",
         cell: ({ row }) => (
-          <TaskEstimateChip minutes={row.original.estimated_minutes} />
+          <TaskEstimateChip minutes={row.original.estimated_minutes} category={row.original.category} withDefault />
         ),
       },
       {
@@ -2902,6 +2909,13 @@ export function TasksPageClient({
         header: "Est. open (h)",
         cell: ({ row }) => (
           <span className="num">{row.original.estimated_open_hours}</span>
+        ),
+      },
+      {
+        id: "task_hours_per_week",
+        header: "Task hours a week",
+        cell: ({ row }) => (
+          <span className="num">{row.original.task_hours_per_week ?? 30}</span>
         ),
       },
       {
@@ -3427,6 +3441,7 @@ export function TasksPageClient({
                   meEmail={meEmail}
                   onHelpAsked={() => setBoardReload((n) => n + 1)}
                   byClient={boardByClient}
+                  minutes={statusMinutes}
                 />
               ) : (
               <div className="space-y-2">
@@ -3478,8 +3493,10 @@ export function TasksPageClient({
                     </TableHeader>
                     <TableBody className="[&_tr:nth-child(even)]:bg-muted/5">
                       {(sort === "due_asc"
-                        ? withDueHeadings(table.getRowModel().rows, (row) =>
-                            dueGroupFor(row.original.due_date, row.original.status, todayYmd)
+                        ? withDueHeadings(
+                            table.getRowModel().rows,
+                            (row) => dueGroupFor(row.original.due_date, row.original.status, todayYmd),
+                            (row) => effectiveEstimate(row.original).minutes
                           )
                         : table.getRowModel().rows.map((row) => ({ row }))
                       ).map((item, i) =>
@@ -3494,7 +3511,10 @@ export function TasksPageClient({
                               )}
                             >
                               {DUE_GROUP_LABELS[item.heading]}
-                              <span className="num ml-2 font-normal text-muted-foreground">{item.count}</span>
+                              <span className="num ml-2 font-normal text-muted-foreground">
+                                {item.count}
+                                {item.minutes > 0 ? ` · ${formatMinutesAsEstimate(item.minutes)}` : ""}
+                              </span>
                             </TableHead>
                           </TableRow>
                         ) : (

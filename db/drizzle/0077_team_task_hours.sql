@@ -1,0 +1,1 @@
+ALTER TABLE "team_members" ADD COLUMN "task_hours_per_week" numeric(4, 1) DEFAULT 30 NOT NULL;

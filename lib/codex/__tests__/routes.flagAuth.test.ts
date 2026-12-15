@@ -131,6 +131,7 @@ if (supportsMockModule()) {
         statusCountsCapture.last = filters
         return countsFor(filters)
       },
+      estimatedMinutesByStatus: async () => ({ backlog: 0, todo: 0, in_progress: 0, waiting: 0, done: 0 }),
       parseStatusFilter: (raw: string | null) => {
         if (raw == null || raw.trim() === "") return undefined
         const parts = raw

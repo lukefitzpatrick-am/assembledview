@@ -183,6 +183,8 @@ export type TeamMember = {
   role_title: string | null
   active: boolean
   capacity_notes: string | null
+  /** Q675 (0173): hours a week for tasks, default 30. */
+  task_hours_per_week?: number
   working_style: string | null
   default_client_ids: number[]
   created_at: string

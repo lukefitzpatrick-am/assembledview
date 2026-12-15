@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { parseTaskHoursPerWeek } from "@/lib/codex/estimateDefaults"
 import { safeErrorMessage } from "@/lib/db/pgError"
 import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import {
@@ -117,6 +118,9 @@ export async function POST(request: Request) {
         active: typeof raw.active === "boolean" ? raw.active : true,
         capacityNotes:
           typeof raw.capacity_notes === "string" ? raw.capacity_notes : null,
+        ...(parseTaskHoursPerWeek(raw.task_hours_per_week) !== undefined
+          ? { taskHoursPerWeek: parseTaskHoursPerWeek(raw.task_hours_per_week) }
+          : {}),
         workingStyle:
           typeof raw.working_style === "string" ? raw.working_style : null,
         defaultClientIds: Array.isArray(raw.default_client_ids)

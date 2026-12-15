@@ -107,6 +107,7 @@ if (supportsMockModule()) {
       bulkSoftDeleteTasks: rec("bulkSoftDeleteTasks", []),
       listTasks: rec("listTasks", { items: [], itemsTotal: 0 }),
       countTasksByStatus: rec("countTasksByStatus", {}),
+      estimatedMinutesByStatus: rec("estimatedMinutesByStatus", {}),
       countTasksByMba: rec("countTasksByMba", []),
       createTask: rec("createTask", TASK),
       parseStatusFilter: () => undefined,

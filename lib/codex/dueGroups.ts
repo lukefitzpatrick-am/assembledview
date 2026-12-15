@@ -28,16 +28,19 @@ export function dueGroupFor(due: string | null | undefined, status: string | nul
 export function withDueHeadings<T>(
   rows: readonly T[],
   groupOf: (row: T) => DueGroup,
-): Array<{ heading: DueGroup; count: number } | { row: T }> {
-  const out: Array<{ heading: DueGroup; count: number } | { row: T }> = []
-  let current: { heading: DueGroup; count: number } | null = null
+  /** Minutes a row counts for (Q673), summed per heading. */
+  minutesOf: (row: T) => number = () => 0,
+): Array<{ heading: DueGroup; count: number; minutes: number } | { row: T }> {
+  const out: Array<{ heading: DueGroup; count: number; minutes: number } | { row: T }> = []
+  let current: { heading: DueGroup; count: number; minutes: number } | null = null
   for (const row of rows) {
     const group = groupOf(row)
     if (!current || current.heading !== group) {
-      current = { heading: group, count: 0 }
+      current = { heading: group, count: 0, minutes: 0 }
       out.push(current)
     }
     current.count += 1
+    current.minutes += minutesOf(row)
     out.push({ row })
   }
   return out

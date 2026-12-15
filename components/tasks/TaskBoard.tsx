@@ -33,6 +33,8 @@ import {
 } from "@/lib/codex/projectBoard"
 import { TaskAskHelpButton } from "@/components/tasks/TaskAskHelpDialog"
 import { TaskEstimateChip } from "@/components/tasks/TaskEstimateChip"
+import { sumEstimates } from "@/lib/codex/estimateDefaults"
+import { formatMinutesAsEstimate } from "@/lib/codex/estimateParse"
 import { parentLinkLabel } from "@/lib/codex/taskDetail"
 import { clientLanes } from "@/lib/codex/clientLanes"
 import {
@@ -190,9 +192,7 @@ function TaskBoardCardFace({
             {attachments}
           </span>
         ) : null}
-        {task.estimated_minutes != null && task.estimated_minutes > 0 ? (
-          <TaskEstimateChip minutes={task.estimated_minutes} />
-        ) : null}
+        <TaskEstimateChip minutes={task.estimated_minutes} category={task.category} withDefault={task.status !== "done"} />
       </div>
     </>
   )
@@ -275,6 +275,7 @@ function BoardColumn({
   collapsed,
   tasks,
   count,
+  minutes,
   loadingMore,
   onLoadMore,
   clientNameFor,
@@ -292,6 +293,8 @@ function BoardColumn({
   collapsed: boolean
   tasks: CodexTask[]
   count: number
+  /** Estimated minutes in the column (Q673); undefined hides the hours. */
+  minutes?: number
   loadingMore: boolean
   onLoadMore: (key: string) => void
   clientNameFor: (task: CodexTask) => string | null
@@ -351,7 +354,10 @@ function BoardColumn({
           )}
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="num text-xs text-muted-foreground">{count}</span>
+          <span className="num text-xs text-muted-foreground">
+            {count}
+            {minutes ? ` · ${formatMinutesAsEstimate(minutes)}` : ""}
+          </span>
           {renderColumnMenu ? renderColumnMenu(column) : null}
         </span>
       </div>
@@ -408,6 +414,8 @@ export type GenericTaskBoardProps = ColumnRenderers & {
   /** A drop that changes something (planBoardDrop). */
   onMove: (task: CodexTask, move: BoardMove) => void | Promise<void>
   collapsedKeys?: ReadonlySet<string>
+  /** Estimated minutes per column key (Q673). */
+  minutes?: Record<string, number>
   /** Undefined hides Ask for help on the cards. */
   teamMembers?: TeamMember[]
   meEmail: string | null
@@ -427,6 +435,7 @@ export function GenericTaskBoard({
   onOpenTask,
   onMove,
   collapsedKeys,
+  minutes,
   teamMembers,
   meEmail,
   onHelpAsked,
@@ -513,6 +522,7 @@ export function GenericTaskBoard({
             collapsed={collapsedKeys?.has(def.key) ?? false}
             tasks={byKey[def.key] ?? []}
             count={counts[def.key] ?? 0}
+            minutes={minutes?.[def.key]}
             loadingMore={loadingMoreKey === def.key}
             onLoadMore={onLoadMore}
             clientNameFor={clientNameFor}
@@ -563,6 +573,8 @@ type Props = {
   onHelpAsked?: () => void
   /** Board by client (Q615 option 3): one lane of status columns per client. */
   byClient?: boolean
+  /** Estimated minutes per status from the server (Q673). */
+  minutes?: Record<string, number>
 }
 
 /** Q664: an empty status column shrinks to a thin strip (still a drop target). */
@@ -585,6 +597,7 @@ export function TaskBoard({
   meEmail,
   onHelpAsked,
   byClient = false,
+  minutes,
 }: Props) {
   const source = useMemo<BoardColumnSource>(() => ({ kind: "status", statusFilter }), [statusFilter])
   const lanes = useMemo(
@@ -617,6 +630,7 @@ export function TaskBoard({
               columns={lane.columns}
               counts={Object.fromEntries(statuses.map((s) => [s, lane.columns[s].length]))}
               collapsedKeys={emptyKeys(statuses, (s) => lane.columns[s].length)}
+              minutes={Object.fromEntries(statuses.map((s) => [s, sumEstimates(lane.columns[s])]))}
               onLoadMore={() => undefined}
               sort={sort}
               clientNameFor={() => null}
@@ -655,6 +669,7 @@ export function TaskBoard({
       columns={columns}
       counts={counts}
       collapsedKeys={emptyKeys(visibleBoardStatuses(statusFilter), (s) => counts[s] ?? 0)}
+      minutes={minutes}
       onLoadMore={(key) => {
         if (isTaskStatus(key)) onLoadMore(key)
       }}

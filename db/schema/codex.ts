@@ -284,6 +284,8 @@ export const teamMembers = pgTable(
     roleTitle: text("role_title"),
     active: boolean("active").notNull().default(true),
     capacityNotes: text("capacity_notes"),
+    /** Q675 (0173): hours a week this person has for tasks; workload shows against it. */
+    taskHoursPerWeek: numeric("task_hours_per_week", { precision: 4, scale: 1, mode: "number" }).notNull().default(30),
     workingStyle: text("working_style"),
     defaultClientIds: bigint("default_client_ids", { mode: "number" })
       .array()

@@ -505,6 +505,13 @@
       "when": 1797326143178,
       "tag": "0076_client_contracts",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797372469571,
+      "tag": "0077_team_task_hours",
+      "breakpoints": true
     }
   ]
 }

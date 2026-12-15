@@ -28,6 +28,7 @@ import {
   executeRows,
   tasksHasEstimatedMinutesColumn,
 } from "@/lib/codex/estimatedMinutesColumn"
+import { DEFAULT_ESTIMATE_MINUTES, UNTYPED_ESTIMATE_MINUTES } from "@/lib/codex/estimateDefaults"
 import {
   clampPage,
   clampPerPage,
@@ -351,6 +352,7 @@ export type CreateTeamMemberInput = {
   roleTitle?: string | null
   active?: boolean
   capacityNotes?: string | null
+  taskHoursPerWeek?: number
   workingStyle?: string | null
   defaultClientIds?: number[]
   emailAliases?: string[]
@@ -361,6 +363,7 @@ export type UpdateTeamMemberInput = {
   roleTitle?: string | null
   active?: boolean
   capacityNotes?: string | null
+  taskHoursPerWeek?: number
   workingStyle?: string | null
   defaultClientIds?: number[]
   email?: string
@@ -937,6 +940,38 @@ export async function countTasksByStatus(
     counts[key] += Number(row.c ?? 0)
   }
   return counts
+}
+
+/** Q673: a task's minutes in SQL, the set estimate or the default for its type. */
+async function effectiveMinutesSql(database: Db): Promise<SQL> {
+  const byType = sql.join(
+    Object.entries(DEFAULT_ESTIMATE_MINUTES).map(([type, minutes]) => sql`when ${type} then ${minutes}`),
+    sql` `
+  )
+  const fallback = sql`(case ${tasks.category} ${byType} else ${UNTYPED_ESTIMATE_MINUTES} end)`
+  return (await tasksHasEstimatedMinutesColumn(database))
+    ? sql`coalesce(nullif("tasks"."estimated_minutes", 0), ${fallback})`
+    : fallback
+}
+
+/** Estimated minutes per status over the same WHERE as `listTasks` (board column hours, Q673). */
+export async function estimatedMinutesByStatus(
+  filters: ListTasksFilters = {},
+  database: Db = db
+): Promise<TaskStatusCounts> {
+  const where = await taskListWhereVisible(database, filters)
+  const minutes = await effectiveMinutesSql(database)
+  const rows = await database
+    .select({ status: tasks.status, m: sql<number>`coalesce(sum(${minutes}), 0)::int` })
+    .from(tasks)
+    .where(where)
+    .groupBy(tasks.status)
+  const out = emptyStatusCounts()
+  for (const row of rows) {
+    const raw = String(row.status ?? "")
+    out[isTaskStatus(raw) ? raw : "todo"] += Number(row.m ?? 0)
+  }
+  return out
 }
 
 export type MbaTaskCounts = {
@@ -1844,6 +1879,7 @@ function teamRowToApi(row: typeof teamMembers.$inferSelect): TeamMember {
     role_title: row.roleTitle,
     active: row.active,
     capacity_notes: row.capacityNotes,
+    task_hours_per_week: Number(row.taskHoursPerWeek ?? 30),
     working_style: row.workingStyle,
     default_client_ids: (row.defaultClientIds ?? []).map(Number),
     created_at: row.createdAt,
@@ -1964,6 +2000,7 @@ export async function createTeamMember(
         roleTitle: input.roleTitle ?? null,
         active: input.active ?? true,
         capacityNotes: input.capacityNotes ?? null,
+        ...(input.taskHoursPerWeek !== undefined ? { taskHoursPerWeek: input.taskHoursPerWeek } : {}),
         workingStyle: input.workingStyle ?? null,
         defaultClientIds: input.defaultClientIds ?? [],
         emailAliases: aliases,
@@ -2006,6 +2043,7 @@ export async function updateTeamMember(
     if (patch.roleTitle !== undefined) values.roleTitle = patch.roleTitle
     if (patch.active !== undefined) values.active = patch.active
     if (patch.capacityNotes !== undefined) values.capacityNotes = patch.capacityNotes
+    if (patch.taskHoursPerWeek !== undefined) values.taskHoursPerWeek = patch.taskHoursPerWeek
     if (patch.workingStyle !== undefined) values.workingStyle = patch.workingStyle
     if (patch.defaultClientIds !== undefined) {
       values.defaultClientIds = patch.defaultClientIds

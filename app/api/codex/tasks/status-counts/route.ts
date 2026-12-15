@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { countTasksByStatus } from "@/lib/codex/repo"
+import { countTasksByStatus, estimatedMinutesByStatus } from "@/lib/codex/repo"
 import {
   codexFlagGuard,
   requireCodexInternalAccess,
@@ -24,7 +24,12 @@ export async function GET(request: Request) {
     const parsed = await parseTaskListFilters(request)
     if (!parsed.ok) return parsed.error
 
-    const counts = await countTasksByStatus({ ...parsed.filters, viewerEmail: sessionEmail(auth.session) })
+    const filters = { ...parsed.filters, viewerEmail: sessionEmail(auth.session) }
+    const counts = await countTasksByStatus(filters)
+    // Board column hours (Q673), only when asked.
+    if (new URL(request.url).searchParams.get("with_minutes") === "1") {
+      return NextResponse.json({ ...counts, minutes: await estimatedMinutesByStatus(filters) })
+    }
     return NextResponse.json(counts)
   } catch (error) {
     console.error("Failed to count tasks by status:", error)

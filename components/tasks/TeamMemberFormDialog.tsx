@@ -41,6 +41,7 @@ const teamMemberFormSchema = z.object({
   role_title: z.string().optional(),
   active: z.boolean(),
   capacity_notes: z.string().optional(),
+  task_hours_per_week: z.coerce.number().min(0, "0 or more").max(80, "80 or fewer"),
   working_style: z.string().optional(),
   email_aliases: z.string().optional(),
 })
@@ -77,6 +78,7 @@ export function TeamMemberFormDialog({
       role_title: "",
       active: true,
       capacity_notes: "",
+      task_hours_per_week: 30,
       working_style: "",
       email_aliases: "",
     },
@@ -91,6 +93,7 @@ export function TeamMemberFormDialog({
         role_title: member.role_title ?? "",
         active: Boolean(member.active),
         capacity_notes: member.capacity_notes ?? "",
+        task_hours_per_week: member.task_hours_per_week ?? 30,
         working_style: member.working_style ?? "",
         email_aliases: (member.email_aliases ?? []).join("\n"),
       })
@@ -101,6 +104,7 @@ export function TeamMemberFormDialog({
         role_title: "",
         active: true,
         capacity_notes: "",
+        task_hours_per_week: 30,
         working_style: "",
         email_aliases: "",
       })
@@ -119,6 +123,7 @@ export function TeamMemberFormDialog({
         if (dirty.active) patch.active = values.active
         if (dirty.capacity_notes)
           patch.capacity_notes = values.capacity_notes || null
+        if (dirty.task_hours_per_week) patch.task_hours_per_week = values.task_hours_per_week
         if (dirty.working_style)
           patch.working_style = values.working_style || null
         if (aliasesOn && dirty.email_aliases) patch.email_aliases = aliasList(values.email_aliases)
@@ -152,6 +157,7 @@ export function TeamMemberFormDialog({
           role_title: values.role_title || null,
           active: values.active,
           capacity_notes: values.capacity_notes || null,
+          task_hours_per_week: values.task_hours_per_week,
           working_style: values.working_style || null,
           ...(aliasesOn ? { email_aliases: aliasList(values.email_aliases) } : {}),
         }
@@ -282,6 +288,23 @@ export function TeamMemberFormDialog({
                       {...field}
                     />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="task_hours_per_week"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Task hours a week</FormLabel>
+                  <FormControl>
+                    <Input type="number" inputMode="decimal" min={0} max={80} step={0.5} className="w-28" {...field} />
+                  </FormControl>
+                  <p className="text-xs text-muted-foreground">
+                    Time this person has for tasks each week. The agency summary shows their estimated hours against it.
+                  </p>
                   <FormMessage />
                 </FormItem>
               )}

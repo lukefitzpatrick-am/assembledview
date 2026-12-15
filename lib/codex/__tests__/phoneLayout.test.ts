@@ -5,11 +5,11 @@ import { taskColumnVisibility, taskPanelStyle } from "../phoneLayout.js"
 
 const IDS = ["select", "title", "client", "category", "status", "assignee", "priority", "due_date", "estimate", "updated_at", "actions"]
 
-test("a phone keeps title, status, due date and the menu; a wider screen keeps the five main columns plus picks", () => {
+test("a phone keeps title, status, due date and the menu; a wider screen keeps the main columns (with the estimate, Q673) plus picks", () => {
   const wide = taskColumnVisibility(false, IDS)
   assert.deepEqual(
     IDS.filter((id) => wide[id]),
-    ["select", "title", "client", "status", "assignee", "due_date", "actions"],
+    ["select", "title", "client", "status", "assignee", "due_date", "estimate", "actions"],
   )
   const withPriority = taskColumnVisibility(false, IDS, ["priority"])
   assert.equal(withPriority.priority, true)
