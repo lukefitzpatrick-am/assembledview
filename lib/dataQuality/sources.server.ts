@@ -48,6 +48,7 @@ import { formatDateShort } from "@/lib/format/date"
 import { rowsOf } from "@/lib/xero/dbRows"
 
 import { recordFindings, type DataQualityFinding, type RecordResult } from "./items.server"
+import { ignoredKey, liveIgnoredKeys } from "./ignoredNames.server"
 import { unmatchedDeliveryFindings } from "./unmatchedFindings"
 import { PUBLISH_RULES, type DataQualityRuleKey } from "./rules"
 
@@ -176,6 +177,11 @@ async function testClientMbas(db: Exec): Promise<Set<string>> {
   return new Set(rows.map((r) => r.mba))
 }
 
+async function withoutIgnored(rows: UnmappedDeliveryRow[], db: Exec): Promise<UnmappedDeliveryRow[]> {
+  const ignored = await liveIgnoredKeys(db)
+  return ignored.size ? rows.filter((r) => !ignored.has(ignoredKey(r.channel, r.platformEntityId))) : rows
+}
+
 /** S5b: the whole unmatched read stops here, as the digest's does, so the cron keeps its 300 s. */
 const UNMATCHED_READ_DEADLINE_MS = 60_000
 
@@ -241,8 +247,8 @@ export async function runDataQualitySweep(
     const delivery = unmatched
       ? await recordFindings(
           ["delivery.unmatched"],
-          // Q468: no plan means no owner; Unassigned is the admins' shared list.
-          unmatchedDeliveryFindings(unmatched, null, await testClientMbas(tx)),
+          // Q468: no plan means no owner; Unassigned is the admins' shared list. Q464: ignored names drop out (their items resolve).
+          unmatchedDeliveryFindings(await withoutIgnored(unmatched, tx), null, await testClientMbas(tx)),
           tx,
         )
       : null

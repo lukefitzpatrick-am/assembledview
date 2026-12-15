@@ -1,6 +1,6 @@
 /**
- * Daily arrival record (Q458), the 10:00 email (Q466) and the home list
- * (Q452) against a real Postgres: migration 0165 (twice), the upsert that
+ * Daily arrival record (Q458), the 10:00 email (Q466), the home list (Q452)
+ * and "Not ours, ignore" (Q464, 0166) against a real Postgres: migration 0165 (twice), the upsert that
  * keeps the first sync, the once-a-day email claim and the missing list.
  * The Snowflake read and the email send are injected.
  *
@@ -20,6 +20,7 @@ import * as schema from "@/db/schema"
 import type { Db } from "@/db"
 import { classifyTestDatabaseUrl } from "@/lib/testing/testDatabaseGuard"
 
+import { ignoreName, liveIgnoredKeys, listIgnoredNames, restoreIgnoredName } from "../ignoredNames.server.js"
 import { buildLateEmail, listMissingToday, recordArrivals, withFirstSyncs, type ArrivalRow } from "../arrivalRecord.server.js"
 import type { SourceArrivalRead } from "../sourceArrival.js"
 
@@ -35,6 +36,7 @@ const URL_ = (() => {
 const skip = URL_ ? false : "set DATA_QUALITY_TEST_DATABASE_URL to a local database named *_dq_test"
 
 const MIGRATION = fs.readFileSync(path.join(process.cwd(), "db/migrations/0165_data_source_arrivals.sql"), "utf8")
+const MIGRATION_0166 = fs.readFileSync(path.join(process.cwd(), "db/migrations/0166_data_source_ignored_names.sql"), "utf8")
 const BASE_SQL = `
 DROP SCHEMA IF EXISTS public CASCADE;
 CREATE SCHEMA public;
@@ -106,6 +108,7 @@ describe("Daily arrival record on Postgres (0165)", { skip }, () => {
   beforeEach(async () => {
     await client.unsafe(BASE_SQL)
     await client.unsafe(MIGRATION)
+    await client.unsafe(MIGRATION_0166)
     send.mock.resetCalls()
   })
   after(async () => {
@@ -170,4 +173,34 @@ describe("Daily arrival record on Postgres (0165)", { skip }, () => {
     assert.deepEqual(claim!.recipients, [])
   })
 
+  it("ignore needs no duplicate, restore keeps the row as history, and a name can be ignored again (0166)", async () => {
+    await client.unsafe(MIGRATION_0166)
+    const [m] = await client`SELECT count(*)::int AS n FROM public.migration_markers WHERE key = '0166_data_source_ignored_names'`
+    assert.equal(m!.n, 1)
+    const input = { channel: "Social - Meta", platformEntityId: "123", name: "socia", reason: "Not our client" }
+    const first = await ignoreName(input, "a@am.test", db)
+    assert.equal(typeof first, "object")
+    assert.equal(await ignoreName(input, "b@am.test", db), "already ignored")
+    assert.deepEqual([...(await liveIgnoredKeys(db))], ["Social - Meta|123"])
+    await assert.rejects(ignoreName({ ...input, platformEntityId: "456", reason: "  " }, "a@am.test", db))
+
+    const id = (first as { id: number }).id
+    assert.equal(await restoreIgnoredName(id, "b@am.test", db), true)
+    assert.equal(await restoreIgnoredName(id, "b@am.test", db), false)
+    assert.equal((await liveIgnoredKeys(db)).size, 0)
+    const again = await ignoreName(input, "c@am.test", db)
+    const list = await listIgnoredNames(db)
+    assert.deepEqual(
+      list.map((i) => [i.id, i.ignoredBy, i.restoredBy]),
+      [[(again as { id: number }).id, "c@am.test", null], [id, "a@am.test", "b@am.test"]],
+    )
+  })
+
+  it("before 0166 the reads are empty and a write says no table", async () => {
+    await client.unsafe("DROP TABLE public.data_source_ignored_names")
+    assert.deepEqual(await listIgnoredNames(db), [])
+    assert.equal((await liveIgnoredKeys(db)).size, 0)
+    assert.equal(await ignoreName({ channel: "c", platformEntityId: "e", name: null, reason: "r" }, "a@am.test", db), "no table")
+    assert.equal(await restoreIgnoredName(1, "a@am.test", db), false)
+  })
 })

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { readFirstSyncs } from "@/lib/dataQuality/arrivalRecord.server"
+import { ignoredKey, listIgnoredNames } from "@/lib/dataQuality/ignoredNames.server"
 import { readSourceArrival } from "@/lib/dataQuality/sourceArrival.server"
 import { melbourneParts } from "@/lib/dates/melbourne"
 import { isFeatureOn } from "@/lib/features/server"
@@ -14,7 +15,9 @@ export const maxDuration = 60
 /**
  * Data quality > Sources (Q452-469): read only. Arrival by source for 14 days
  * and the unmatched names behind it (the Relabel tab's 30-day read), with the
- * first sync today from the daily arrival record. Admins
+ * first sync today from the daily arrival record. Names marked "Not ours"
+ * (Q464) leave `unmatched` and come back as `ignored`, with restored ones as
+ * history. Admins
  * only, any admin (Q465). Switch `data_quality_queue` off: 404. A failed
  * unmatched read still returns the grid, with `unmatchedError`.
  */
@@ -25,10 +28,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "not_found" }, { status: 404 })
   }
   const now = melbourneParts()
-  const [arrival, unmatched, first] = await Promise.allSettled([
+  const [arrival, unmatched, first, ignoredRead] = await Promise.allSettled([
     readSourceArrival(),
     getUnmappedDelivery(querySnowflake),
     readFirstSyncs(now.ymd),
+    listIgnoredNames(),
   ])
   if (arrival.status === "rejected") {
     console.error("[api/data-quality/sources] arrival read failed", arrival.reason)
@@ -37,10 +41,14 @@ export async function GET(request: NextRequest) {
   if (unmatched.status === "rejected") console.error("[api/data-quality/sources] unmatched read failed", unmatched.reason)
   // The daily record's first sync today decides "late" (Q458); without one, a file's first file does.
   const firstSyncs = first.status === "fulfilled" ? first.value : new Map()
+  if (ignoredRead.status === "rejected") console.error("[api/data-quality/sources] ignored names read failed", ignoredRead.reason)
+  const ignored = ignoredRead.status === "fulfilled" ? ignoredRead.value : []
+  const hidden = new Set(ignored.filter((i) => !i.restoredAt).map((i) => ignoredKey(i.channel, i.platformEntityId)))
   return NextResponse.json({
     now,
     sources: arrival.value.map((s) => ({ ...s, firstSyncedAt: firstSyncs.get(s.key) ?? null })),
-    unmatched: unmatched.status === "fulfilled" ? unmatched.value.rows : [],
+    unmatched: unmatched.status === "fulfilled" ? unmatched.value.rows.filter((u) => !hidden.has(ignoredKey(u.channel, u.platformEntityId))) : [],
+    ignored,
     unmatchedError: unmatched.status === "rejected",
   })
 }

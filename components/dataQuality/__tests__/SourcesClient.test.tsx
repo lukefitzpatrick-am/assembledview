@@ -34,6 +34,12 @@ const PAYLOAD = {
     },
   ],
   unmatchedError: false,
+  ignored: [
+    {
+      id: 7, channel: "Search", platformEntityId: "999", name: "old brand test", reason: "Client's own account",
+      ignoredBy: "a@am.test", ignoredAt: "2026-12-10 09:00:00+00", restoredBy: null, restoredAt: null,
+    },
+  ],
 }
 
 describe("SourcesClient", () => {
@@ -98,5 +104,35 @@ describe("SourcesClient", () => {
     expect(panel.textContent).toContain("has not fully landed")
     const link = panel.querySelector("a")!
     expect(link.getAttribute("href")).toBe("/data-quality/relabel?mba=they001&line=they001sm1&channel=Social+-+Meta&entity=123")
+  })
+
+  it("Not ours, ignore: needs a reason, hides the name and lists it with Restore (Q464)", async () => {
+    await render()
+    await act(async () => rowOf("Meta")!.querySelector("button")!.click())
+    const ignore = [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Not ours, ignore"))!
+    await act(async () => ignore.click())
+    const form = document.body.querySelector("[role='dialog'] form") as HTMLFormElement
+    await act(async () => form.requestSubmit())
+    expect(document.body.querySelector("[role='dialog']")!.textContent).toContain("Say why this name is not ours")
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true, status: 200,
+      json: async () => ({ ignored: { ...PAYLOAD.ignored[0], id: 8, channel: "Social - Meta", platformEntityId: "123", name: "socia", reason: "Not our client" } }),
+    }))
+    vi.stubGlobal("fetch", fetchMock)
+    const area = form.querySelector("textarea")!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Not our client")
+      area.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    await act(async () => form.requestSubmit())
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe("/api/data-quality/ignored")
+    expect(JSON.parse(String(init.body))).toEqual({ channel: "Social - Meta", platformEntityId: "123", name: "socia", reason: "Not our client" })
+    expect(container.querySelector("section[aria-labelledby='dq-source-panel']")!.textContent).not.toContain("socia")
+    const list = container.querySelector("section[aria-labelledby='dq-ignored']")!
+    expect(list.textContent).toContain("socia")
+    expect(list.textContent).toContain("old brand test")
+    expect([...list.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Restore socia", "Restore old brand test"])
   })
 })

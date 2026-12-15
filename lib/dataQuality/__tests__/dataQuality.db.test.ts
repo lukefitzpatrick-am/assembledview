@@ -455,6 +455,18 @@ describe("Data quality queue on Postgres (S17, 0123)", { skip }, () => {
     assert.deepEqual((await openDelivery()).map((k) => k.split("|")[0]), ["pgaa001"])
   })
 
+  it("unmatched delivery: a name marked Not ours (Q464) gets no item, and its open item resolves", async () => {
+    both(true)
+    await plan(client, "pgaa001", 1, null, [{ id: "pgaa001sm1", publisher: "Meta" }])
+    await runDataQualitySweep(null, db, warehouse(ROWS).query)
+    assert.equal((await openDelivery()).length, 3)
+    await client.unsafe(fs.readFileSync(path.join(process.cwd(), "db/migrations/0166_data_source_ignored_names.sql"), "utf8"))
+    await client`INSERT INTO public.data_source_ignored_names (channel, platform_entity_id, reason, ignored_by)
+      VALUES ('Social - Meta', '2', 'Not ours', 'a@am.test'), ('Social - Meta', '3', 'Not ours', 'a@am.test'), ('Social - Meta', '4', 'Not ours', 'a@am.test')`
+    await runDataQualitySweep(null, db, warehouse(ROWS).query)
+    assert.deepEqual((await openDelivery()).map((k) => k.split("|").slice(0, 2).join("|")), ["pgaa001|pgaa001sm1"])
+  })
+
   it("unmatched delivery: a read past its deadline counts as failed and resolves nothing", async () => {
     both(true)
     await plan(client, "pgaa001", 1, null, [{ id: "pgaa001sm1", publisher: "Meta" }])

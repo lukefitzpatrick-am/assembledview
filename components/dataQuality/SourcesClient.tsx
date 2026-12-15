@@ -8,7 +8,13 @@ import { DataQualityTabs } from "@/components/dataQuality/DataQualityTabs"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
 import { announce } from "@/components/ui/announcer"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
+import { Textarea } from "@/components/ui/textarea"
+import { useFieldErrors } from "@/hooks/use-field-errors"
+import type { IgnoredName } from "@/lib/dataQuality/ignoredNames.server"
 import {
   ARRIVAL_LABEL,
   SOURCES,
@@ -33,6 +39,8 @@ type Payload = {
   sources: SourceArrivalRead[]
   unmatched: UnmappedDeliveryRow[]
   unmatchedError: boolean
+  /** Q464: names marked "Not ours", live first, then restored ones as history. */
+  ignored: IgnoredName[]
 }
 
 type Filter = "all" | "missing" | "look" | "unmatched" | "fine"
@@ -137,6 +145,10 @@ export function SourcesClient() {
   const [filter, setFilter] = useState<Filter>("all")
   const [chosen, setChosen] = useState<SourceKey | null>(null)
   const panelRef = useRef<HTMLElement>(null)
+  const [ignoring, setIgnoring] = useState<UnmappedDeliveryRow | null>(null)
+  const [reason, setReason] = useState("")
+  const [busy, setBusy] = useState(false)
+  const reasonErrors = useFieldErrors({ reason: "Reason" })
 
   useEffect(() => {
     let live = true
@@ -173,6 +185,53 @@ export function SourcesClient() {
 
   const yesterday = data ? addDaysISO(data.now.ymd, -1) : ""
   const missingNames = rows.filter((r) => r.state === "missing" || r.state === "late").map((r) => r.def.label)
+
+  const nameOf = (n: { name: string | null; platformEntityId: string }) => n.name || n.platformEntityId
+
+  const openIgnore = (n: UnmappedDeliveryRow) => {
+    setReason("")
+    reasonErrors.clear("reason")
+    setIgnoring(n)
+  }
+
+  const saveIgnore = async () => {
+    if (!ignoring) return
+    const text = reason.trim()
+    if (!reasonErrors.check({ reason: text ? undefined : "Say why this name is not ours" })) return
+    setBusy(true)
+    try {
+      const res = await fetch("/api/data-quality/ignored", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ channel: ignoring.channel, platformEntityId: ignoring.platformEntityId, name: ignoring.name || null, reason: text }),
+      })
+      if (!res.ok) throw new Error(`status ${res.status}`)
+      const { ignored } = (await res.json()) as { ignored: IgnoredName | null }
+      const same = (u: UnmappedDeliveryRow) => u.channel === ignoring.channel && u.platformEntityId === ignoring.platformEntityId
+      setData((prev) => prev && { ...prev, unmatched: prev.unmatched.filter((u) => !same(u)), ignored: ignored ? [ignored, ...prev.ignored] : prev.ignored })
+      announce(`Ignored ${nameOf(ignoring)}.`)
+      setIgnoring(null)
+    } catch {
+      announce(`Could not ignore ${nameOf(ignoring)}. Try again.`, "assertive")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const restore = async (item: IgnoredName) => {
+    setBusy(true)
+    try {
+      const res = await fetch(`/api/data-quality/ignored?id=${item.id}`, { method: "DELETE" })
+      // 404: someone already restored it.
+      if (!res.ok && res.status !== 404) throw new Error(`status ${res.status}`)
+      setData((prev) => prev && { ...prev, ignored: prev.ignored.map((i) => (i.id === item.id ? { ...i, restoredAt: new Date().toISOString(), restoredBy: "you" } : i)) })
+      announce(`Restored ${nameOf(item)}. It shows again when the page next loads.`)
+    } catch {
+      announce(`Could not restore ${nameOf(item)}. Try again.`, "assertive")
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <PageShell>
@@ -285,17 +344,58 @@ export function SourcesClient() {
             </p>
           </div>
 
-          {picked ? <SourcePanel row={picked} unmatchedError={data.unmatchedError} panelRef={panelRef} /> : null}
+          {picked ? <SourcePanel row={picked} unmatchedError={data.unmatchedError} panelRef={panelRef} onIgnore={openIgnore} /> : null}
+
+          {data.ignored?.length ? <IgnoredList items={data.ignored} busy={busy} onRestore={(i) => void restore(i)} /> : null}
         </>
       )}
+
+      <Dialog open={ignoring != null} onOpenChange={(open) => (open ? null : setIgnoring(null))}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Not ours, ignore</DialogTitle>
+            <DialogDescription>
+              {ignoring ? `${nameOf(ignoring)} (${ignoring.channel}). ` : ""}It is hidden here and from the Data quality queue until someone restores it.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void saveIgnore()
+            }}
+            noValidate
+            className="space-y-2"
+          >
+            <Label htmlFor={reasonErrors.control("reason").id}>Reason</Label>
+            <Textarea
+              {...reasonErrors.control("reason")}
+              value={reason}
+              maxLength={1000}
+              onChange={(e) => {
+                reasonErrors.clear("reason")
+                setReason(e.target.value)
+              }}
+            />
+            {reasonErrors.message("reason")}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIgnoring(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="action" disabled={busy}>
+                Ignore
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </PageShell>
   )
 }
 
 function SourcePanel({
-  row, unmatchedError, panelRef,
+  row, unmatchedError, panelRef, onIgnore,
 }: {
-  row: Row; unmatchedError: boolean; panelRef: React.RefObject<HTMLElement | null>
+  row: Row; unmatchedError: boolean; panelRef: React.RefObject<HTMLElement | null>; onIgnore: (n: UnmappedDeliveryRow) => void
 }) {
   const settling = NOT_FINAL.has(row.state)
   const uncoded = row.def.key === "channel_factory" ? row.unmatchedRows : 0
@@ -325,7 +425,7 @@ function SourcePanel({
       ) : (
         <ul className="divide-y divide-border">
           {row.names.map((n) => (
-            <li key={`${n.channel}|${n.platformEntityId}`} className="grid gap-3 py-3 md:grid-cols-[1fr_auto_1fr_auto] md:items-center">
+            <li key={`${n.channel}|${n.platformEntityId}`} className="grid gap-3 py-3 md:grid-cols-[1fr_auto_1fr_auto_auto] md:items-center">
               <div>
                 <p className="text-xs font-medium uppercase text-muted-foreground">What arrived</p>
                 <p className="break-all font-mono text-sm">{n.name || n.platformEntityId}</p>
@@ -346,10 +446,41 @@ function SourcePanel({
               >
                 Relabel<span className="sr-only">{` ${n.name || n.platformEntityId}`}</span>
               </Link>
+              <Button type="button" variant="outline" className="min-h-10" onClick={() => onIgnore(n)}>
+                Not ours, ignore<span className="sr-only">{` ${n.name || n.platformEntityId}`}</span>
+              </Button>
             </li>
           ))}
         </ul>
       )}
+    </section>
+  )
+}
+
+/** Q464: ignored names with Restore, then restored ones as history. */
+function IgnoredList({ items, busy, onRestore }: { items: IgnoredName[]; busy: boolean; onRestore: (i: IgnoredName) => void }) {
+  const day = (iso: string) => iso.slice(0, 10)
+  return (
+    <section aria-labelledby="dq-ignored" className="space-y-2 rounded-card border border-border bg-card p-4">
+      <h2 id="dq-ignored" className="text-base font-semibold">Ignored names</h2>
+      <ul className="divide-y divide-border">
+        {items.map((i) => (
+          <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <p className="break-all font-mono text-sm">{i.name || i.platformEntityId}</p>
+              <p className="text-xs text-muted-foreground">
+                {i.channel} · {i.reason} · ignored by {i.ignoredBy} on {day(i.ignoredAt)}
+                {i.restoredAt ? ` · restored by ${i.restoredBy ?? "someone"} on ${day(i.restoredAt)}` : ""}
+              </p>
+            </div>
+            {i.restoredAt ? null : (
+              <Button type="button" variant="outline" className="min-h-10" disabled={busy} onClick={() => onRestore(i)}>
+                Restore<span className="sr-only">{` ${i.name || i.platformEntityId}`}</span>
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

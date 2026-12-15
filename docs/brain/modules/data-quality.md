@@ -64,6 +64,7 @@ Both run once a day from `/api/cron/relabel-drift` (`15 21 * * *` UTC, 07:15 Mel
 - 10:00 email (Q466): the first run from 10:00 claims `report_digest_sends` kind `data_source_late` for the day, even when all is fine, then emails `getOpsEmailRecipients` only when a source is `missing` or `late`. One email a day at most.
 - Home notice (Q452, missing only): `GET /api/data-quality/missing` (admin, switch off = empty list, Postgres only) reads today's `missing` rows; `AdminHome` shows "Missing data today: ..." with a link to Sources.
 - Ops health (Q463): the "Data sources" check replaces "Warehouse freshness" and "Row-volume anomaly". Same sources and rules (`sourcesHealth` in `lib/ops/health/status.ts`): missing or no rows red, late or partial amber.
+- Not ours, ignore (Q464): `data_source_ignored_names` (0166). `POST /api/data-quality/ignored` (reason required) hides a name (channel and platform entity id); `DELETE ?id=` restores it (the row stays, `restored_at` set). Both admin, switch, `withAdminAudit`. The Sources route drops live ignores from `unmatched` and returns every ignore as `ignored` (the page's Ignored names list, restored ones as history). The sweep drops them before `unmatchedDeliveryFindings`, so their open items resolve. `liveIgnoredKeys` checks the table with `to_regclass` first because it runs inside the sweep's transaction.
 
 ## Screen and routes
 
