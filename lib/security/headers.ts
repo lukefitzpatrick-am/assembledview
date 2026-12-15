@@ -17,20 +17,15 @@
  */
 import { NextResponse, type NextRequest } from "next/server"
 
-import {
-  CLARITY_CONNECT_SOURCES,
-  GTM_ORIGIN,
-  GTM_PREVIEW_FONT_SOURCE,
-  GTM_PREVIEW_STYLE_SOURCES,
-  VERCEL_BLOB_API_URL,
-} from "@/lib/config/endpoints"
+import { VERCEL_BLOB_API_URL } from "@/lib/config/endpoints"
 import { featureEnvValue } from "@/lib/features/registry"
 import { CSP_REPORT_PATH } from "@/lib/security/cspReport"
 
 const CSP_REPORT_GROUP = "csp"
 
-// Google Tag Manager and Microsoft Clarity (lib/analytics/gtm.ts). Their scripts need no host:
-// gtm.js carries the nonce and 'strict-dynamic' trusts what it adds. Images are covered by https:.
+// Google Tag Manager (lib/analytics/gtm.ts) runs any tag set in GTM, as on any site: gtm.js carries
+// the nonce, 'strict-dynamic' trusts what it adds, and https: lets its tags fetch, frame, style and
+// load fonts from anywhere. 'unsafe-eval': GTM's Custom JavaScript variables.
 
 const CSP_HEADER = "Content-Security-Policy"
 const CSP_REPORT_ONLY_HEADER = "Content-Security-Policy-Report-Only"
@@ -49,20 +44,21 @@ export const BASELINE_SECURITY_HEADERS: Readonly<Record<string, string>> = {
 }
 
 /** The policy for one page response. `reportUrl` is absolute (Reporting-Endpoints needs it). */
-export function buildContentSecurityPolicy({ nonce, reportUrl, dev }: { nonce: string; reportUrl: string; dev: boolean }): string {
+export function buildContentSecurityPolicy({ nonce, reportUrl }: { nonce: string; reportUrl: string }): string {
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
-    // React dev tooling evals; production never gets 'unsafe-eval'.
-    ["script-src", ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])]],
-    // React style props, Recharts and next/font write inline styles. Google hosts: GTM preview (Tag Assistant).
-    ["style-src", ["'self'", "'unsafe-inline'", ...GTM_PREVIEW_STYLE_SOURCES]],
+    // 'unsafe-eval': React dev tooling and GTM's Custom JavaScript variables.
+    ["script-src", ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", "'unsafe-eval'"]],
+    // React style props, Recharts and next/font write inline styles. https: GTM tags.
+    ["style-src", ["'self'", "'unsafe-inline'", "https:"]],
     // Platform thumbnails (Meta, TikTok, CM360), client logos and Blob images come from many hosts.
     ["img-src", ["'self'", "data:", "blob:", "https:"]],
     ["media-src", ["'self'", "data:", "blob:", "https:"]],
-    ["font-src", ["'self'", "data:", GTM_PREVIEW_FONT_SOURCE]],
-    // data: chart and Gantt PNG export fetches a canvas data URL. Blob API: creative uploads. Then GTM and Clarity.
-    ["connect-src", ["'self'", "data:", new URL(VERCEL_BLOB_API_URL).origin, GTM_ORIGIN, ...CLARITY_CONNECT_SOURCES]],
-    ["frame-src", ["'self'"]],
+    ["font-src", ["'self'", "data:", "https:"]],
+    // data: chart and Gantt PNG export fetches a canvas data URL. Blob API: creative uploads. https: GTM tags.
+    ["connect-src", ["'self'", "data:", new URL(VERCEL_BLOB_API_URL).origin, "https:"]],
+    // HTML5 creative previews, and GTM tags that frame (ads, Floodlight).
+    ["frame-src", ["'self'", "https:"]],
     ["worker-src", ["'self'", "blob:"]],
     ["object-src", ["'none'"]],
     ["base-uri", ["'self'"]],
@@ -103,7 +99,7 @@ export function applySecurityHeaders(
   if (request.nextUrl.pathname.startsWith("/api") || response.headers.get("x-middleware-next") !== "1") return response
 
   const reportUrl = new URL(CSP_REPORT_PATH, request.url).href
-  const policy = buildContentSecurityPolicy({ nonce: newNonce(), reportUrl, dev: env.NODE_ENV === "development" })
+  const policy = buildContentSecurityPolicy({ nonce: newNonce(), reportUrl })
   const header = featureEnvValue("csp_enforce", env) ? CSP_HEADER : CSP_REPORT_ONLY_HEADER
   response.headers.set(header, policy)
   response.headers.set("Reporting-Endpoints", `${CSP_REPORT_GROUP}="${reportUrl}"`)

@@ -69,8 +69,8 @@ export const SERVICE_PROVIDERS: readonly ServiceProvider[] = [
     location: "Australia (australia-southeast1) and the United States",
   },
   {
-    name: "Microsoft Clarity, through Google Tag Manager",
-    purpose: "how Assembled Media staff use the app (staff pages only, text masked)",
+    name: "Google Tag Manager and Microsoft Clarity",
+    purpose: "how people use the app (analytics)",
     location: "United States",
   },
   {

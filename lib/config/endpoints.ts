@@ -150,10 +150,5 @@ export function resolvePublicOrigin(): string {
 /** Placeholder Blob store origin that creative pathnames resolve against (never fetched; not env-overridable). */
 export const BLOB_PATH_RESOLVE_BASE = "https://store.private.blob.vercel-storage.com/"
 
-/** Google Tag Manager (lib/analytics/gtm.ts) and the browser origins it and Clarity need (lib/security/headers.ts). */
+/** Google Tag Manager (lib/analytics/gtm.ts). */
 export const GTM_ORIGIN = "https://www.googletagmanager.com"
-/** Clarity's collect hosts, as its CSP page lists them ([a-z].clarity.ms and c.bing.com). */
-export const CLARITY_CONNECT_SOURCES = ["https://*.clarity.ms", "https://c.bing.com"]
-/** GTM preview mode (Tag Assistant) stylesheets and fonts. */
-export const GTM_PREVIEW_STYLE_SOURCES = [GTM_ORIGIN, "https://tagmanager.google.com", "https://fonts.googleapis.com"]
-export const GTM_PREVIEW_FONT_SOURCE = "https://fonts.gstatic.com"

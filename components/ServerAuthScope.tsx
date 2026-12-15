@@ -49,7 +49,7 @@ export default async function ServerAuthScope({ children }: { children: React.Re
   }
   // The CSP nonce middleware set for this page (S27); undefined while security_headers is off.
   const nonce = readNonce(await headers())
-  const gtmId = gtmContainerFor({ roles: serverRoles, inClientView: viewAs !== null })
+  const gtmId = gtmContainerFor()
   return (
     <>
       {gtmId ? <GoogleTagManager containerId={gtmId} nonce={nonce} /> : null}

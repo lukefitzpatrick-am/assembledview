@@ -35,8 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
       className={`${jakarta.variable} ${instrumentSerif.variable} ${GeistMono.variable}`}
     >
-      {/* Clarity (through GTM) masks every word and input on screen; see lib/analytics/gtm.ts. */}
-      <body className={`${jakarta.className} antialiased`} data-clarity-mask="True">
+      <body className={`${jakarta.className} antialiased`}>
         <WebVitals />
         <ServerAuthScope>{children}</ServerAuthScope>
       </body>

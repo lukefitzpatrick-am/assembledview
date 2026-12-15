@@ -37,16 +37,16 @@ afterEach(() => {
 
 describe("the policy string", () => {
   it("is pinned: a new origin is a reviewed change", () => {
-    expect(buildContentSecurityPolicy({ nonce: "abc", reportUrl: "https://av.example/api/csp-report", dev: false })).toBe(
+    expect(buildContentSecurityPolicy({ nonce: "abc", reportUrl: "https://av.example/api/csp-report" })).toBe(
       [
         "default-src 'self'",
-        "script-src 'self' 'nonce-abc' 'strict-dynamic'",
-        "style-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://tagmanager.google.com https://fonts.googleapis.com",
+        "script-src 'self' 'nonce-abc' 'strict-dynamic' 'unsafe-eval'",
+        "style-src 'self' 'unsafe-inline' https:",
         "img-src 'self' data: blob: https:",
         "media-src 'self' data: blob: https:",
-        "font-src 'self' data: https://fonts.gstatic.com",
-        "connect-src 'self' data: https://vercel.com https://www.googletagmanager.com https://*.clarity.ms https://c.bing.com",
-        "frame-src 'self'",
+        "font-src 'self' data: https:",
+        "connect-src 'self' data: https://vercel.com https:",
+        "frame-src 'self' https:",
         "worker-src 'self' blob:",
         "object-src 'none'",
         "base-uri 'self'",
@@ -66,11 +66,6 @@ describe("the policy string", () => {
       "X-Frame-Options": "SAMEORIGIN",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     })
-  })
-
-  it("adds 'unsafe-eval' in dev only", () => {
-    const dev = buildContentSecurityPolicy({ nonce: "n", reportUrl: "https://x.example/r", dev: true })
-    expect(dev).toContain("script-src 'self' 'nonce-n' 'strict-dynamic' 'unsafe-eval';")
   })
 
   it("readNonce reads either header and nothing else", () => {
@@ -108,7 +103,7 @@ describe("middleware with security_headers on", () => {
     expect(res.headers.get("x-middleware-next")).toBe("1")
     hasBaseline(res)
     const policy = res.headers.get(RO)!
-    expect(policy).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]{24}' 'strict-dynamic';/)
+    expect(policy).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]{24}' 'strict-dynamic' 'unsafe-eval';/)
     expect(policy).toContain("report-uri https://av.example/api/csp-report")
     expect(res.headers.get(ENFORCED)).toBeNull()
     expect(res.headers.get("reporting-endpoints")).toBe('csp="https://av.example/api/csp-report"')

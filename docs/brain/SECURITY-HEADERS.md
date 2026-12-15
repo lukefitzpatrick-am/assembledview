@@ -72,13 +72,13 @@ Scripts use a per-request nonce with `'strict-dynamic'`:
 | Directive | Sources | What needs it |
 |---|---|---|
 | `default-src` | `'self'` | Everything not listed below. |
-| `script-src` | `'self'` nonce `'strict-dynamic'` (+ `'unsafe-eval'` in `next dev` only) | Next scripts and chunks; next-themes. Google Tag Manager (`gtm.js` carries the nonce) and the Clarity scripts it adds, for admins on production only (see below). No host is listed: `'strict-dynamic'` ignores host lists. |
-| `style-src` | `'self' 'unsafe-inline' https://www.googletagmanager.com https://tagmanager.google.com https://fonts.googleapis.com` | React style props, Recharts, next/font and the chart `<style>` (`components/ui/chart.tsx`). Google hosts: GTM preview mode (Tag Assistant) only. |
+| `script-src` | `'self'` nonce `'strict-dynamic'` `'unsafe-eval'` | Next scripts and chunks; next-themes. Google Tag Manager (`gtm.js` carries the nonce) and the tags it adds. No host is listed: `'strict-dynamic'` ignores host lists. `'unsafe-eval'`: React dev tooling and GTM Custom JavaScript variables. |
+| `style-src` | `'self' 'unsafe-inline' https:` | React style props, Recharts, next/font and the chart `<style>` (`components/ui/chart.tsx`). `https:`: GTM tags and preview mode. |
 | `img-src` | `'self' data: blob: https:` | Meta, TikTok and CM360 creative thumbnails (`*.fbcdn.net`, `graph.facebook.com`, `*.tiktokcdn.com`, `*.2mdn.net`), client and publisher logos, Vercel Blob public images (`*.public.blob.vercel-storage.com`), data URLs from mockups, object URLs. Too many CDN hosts to list without breaking thumbnails. |
 | `media-src` | `'self' data: blob: https:` | Creative videos (same origin through `/api/creative-assets/[id]/download`, platform preview URLs), object URLs for video frames. |
-| `font-src` | `'self' data: https://fonts.gstatic.com` | next/font (Plus Jakarta Sans, Instrument Serif) and Geist are self-hosted. `fonts.gstatic.com`: GTM preview mode only. |
-| `connect-src` | `'self' data: https://vercel.com https://www.googletagmanager.com https://*.clarity.ms https://c.bing.com` | Same-origin API calls. `data:`: chart and Gantt PNG export fetches a canvas data URL. `vercel.com`: creative uploads go from the browser to the Vercel Blob API (`lib/config/endpoints.ts` `VERCEL_BLOB_API_URL`). GTM, and Clarity's collect hosts (`[a-z].clarity.ms`, `c.bing.com`, as Clarity's CSP page lists). |
-| `frame-src` | `'self'` | HTML5 creative previews. |
+| `font-src` | `'self' data: https:` | next/font (Plus Jakarta Sans, Instrument Serif) and Geist are self-hosted. `https:`: GTM tags and preview mode. |
+| `connect-src` | `'self' data: https://vercel.com https:` | Same-origin API calls. `data:`: chart and Gantt PNG export fetches a canvas data URL. `vercel.com`: creative uploads go from the browser to the Vercel Blob API (`lib/config/endpoints.ts` `VERCEL_BLOB_API_URL`). `https:`: GTM and its tags (Clarity and any other). |
+| `frame-src` | `'self' https:` | HTML5 creative previews; GTM tags that frame. |
 | `worker-src` | `'self' blob:` | Room for library workers; none found today. |
 | `object-src` | `'none'` | No plugins. |
 | `base-uri` | `'self'` | No `<base>` hijack. |
@@ -86,16 +86,16 @@ Scripts use a per-request nonce with `'strict-dynamic'`:
 | `frame-ancestors` | `'self'` | Same as `X-Frame-Options`. |
 | `report-uri` / `report-to` | `/api/csp-report` (absolute) | Violation reports. `Reporting-Endpoints: csp="…"` goes with it. |
 
-Not loaded from the browser (server only, so not in the policy): Auth0 (redirects), Supabase, Snowflake, Xero, Fireflies, Microsoft Graph, My Hours, ScreenshotOne, Anthropic, Google APIs. Canva and Google Analytics are not used in the app. Vercel Analytics is not installed. A GTM tag that needs another origin (Google Analytics, Ads) is a policy change first, or it is blocked once `csp_enforce` is on.
+Not loaded from the browser (server only, so not in the policy): Auth0 (redirects), Supabase, Snowflake, Xero, Fireflies, Microsoft Graph, My Hours, ScreenshotOne, Anthropic, Google APIs. Canva and Google Analytics are not used in the app. Vercel Analytics is not installed.
 
 The policy goes on page responses only. API routes set their own when they need one (the HTML5 preview sends `sandbox allow-scripts`). Redirects and JSON responses get the baseline only.
 
-## Google Tag Manager and Microsoft Clarity
+## Google Tag Manager
 
 - Container `GTM-MXWKBM78`, a constant in `lib/analytics/gtm.ts` (public, so not an env var). Loaded by `components/analytics/GoogleTagManager.tsx` from `ServerAuthScope`: Google's standard snippet as one nonce'd inline script (push the `gtm.js` event, then add `gtm.js?id=` with the same nonce). Keep it one inline script: a separate `<script async src>` is hoisted into `<head>` by React 19 and can run before the push. No `<noscript>` iframe, the app needs JavaScript.
-- Who gets it (`gtmContainerFor`): an `admin` session, not in a client view, on `VERCEL_ENV=production`. Clients, client views, anyone with no session (the login flow included), previews and localhost never load it. A signed-in admin on `/privacy` or an error page does load it. Test: `lib/analytics/__tests__/gtm.test.ts`, `nonceRender.test.tsx`.
-- Clarity is a tag inside GTM (template "Microsoft Clarity - Official"), not app code. `<body data-clarity-mask="True">` (`app/layout.tsx`) masks every word and input whatever the Clarity project's masking mode says. Page URLs are still recorded (C-660).
-- Whoever can publish the GTM container can run script in an admin's session. Keep publish rights to Luke.
+- It loads on every page for everyone (staff, clients, client views, signed out) on `VERCEL_ENV=production`, like on any site. Previews and localhost don't load it. What runs inside it (Microsoft Clarity and any other tag) is set in GTM, not in the app. Tests: `lib/analytics/__tests__/gtm.test.ts`, `nonceRender.test.tsx`.
+- The policy lets GTM tags work as on any site: scripts through the nonce and `'strict-dynamic'`, `'unsafe-eval'` for Custom JavaScript variables, and `https:` for fetch, frames, styles, fonts and images. No masking in the app; Clarity's masking mode is set in Clarity.
+- Whoever can publish the GTM container can run script in any signed-in session.
 
 ## Reading the reports
 
@@ -110,7 +110,7 @@ A report from our own code means the policy or the code needs a change before en
 
 ## Enforcing
 
-- After two weeks of `security_headers` on with no report from our own code, set `CSP_ENFORCE` on in Vercel and redeploy. zod no longer reports `eval` (it runs jitless in the browser), so an `eval` report from our own chunk is a real finding.
+- After two weeks of `security_headers` on with no report from our own code, set `CSP_ENFORCE` on in Vercel and redeploy. `eval` is allowed (GTM Custom JavaScript variables), so it never reports.
 - Run `curl.exe -sI https://assembledview.com.au/privacy`: the policy is now `content-security-policy`.
 - Smoke the main pages once (dashboard, a campaign dashboard, plan edit, pacing, finance, creative mockup, AVA chat with a file download).
 - To back out: turn `CSP_ENFORCE` off and redeploy. Reports keep flowing in report-only mode.

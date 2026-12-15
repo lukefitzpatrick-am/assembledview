@@ -621,9 +621,9 @@ pct === 100 → fee = 0 (division guard)
 
 - `lib/security/headers.ts` is the one place the security headers and the content security policy are built. `middleware.ts` applies them. No page or config adds its own copy. An API route may send its own policy (the HTML5 preview's `sandbox allow-scripts`); middleware puts the page policy on pages only.
 - A new external origin the browser loads (script, fetch, frame, font, worker) is a change to `buildContentSecurityPolicy` and its pinned test in the same commit. Server-side calls need no change.
-- Google Tag Manager (and Clarity inside it) loads only for admins outside a client view on production (`lib/analytics/gtm.ts`). Never for a client, with no session, on a preview or on localhost. The whole page stays Clarity-masked (`data-clarity-mask` on `<body>`).
+- Google Tag Manager loads on every page for everyone on production, like on any site (`lib/analytics/gtm.ts`); the policy allows its tags. What runs in it is set in GTM.
 - `script-src` never takes `'unsafe-inline'`. An inline script the app adds carries the page nonce (`readNonce`).
-- Browser code never needs `'unsafe-eval'`. zod runs jitless in the browser (`instrumentation-client.ts`); a library that calls `eval` or `new Function` in the browser needs its own off switch or a replacement.
+- The app's own browser code never needs `'unsafe-eval'` (the policy has it only for GTM Custom JavaScript variables). zod runs jitless in the browser (`instrumentation-client.ts`); a library that calls `eval` or `new Function` in the browser needs its own off switch or a replacement.
 - Every page renders per request. No page sets `dynamic = "force-static"`, exports `revalidate` or `generateStaticParams`: a prerendered page has no nonce, so its scripts are blocked once the policy is enforced. Lint refuses each in `app/**/page.tsx` and `layout.tsx` (`eslint.config.mjs`, self-test `scripts/__tests__/eslint-prerender.test.mjs`), a page with its own C-200 block included (`c200SyntaxFor`); API routes keep their `revalidate`.
 - Only the app frames its pages (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`).
 - Middleware lets `GET /api/creative-assets/<id>/frame` with both `exp` and `sig` through with no session, and nothing else under `creative-assets`. The route verifies the HMAC and expiry before any read (C-310).
