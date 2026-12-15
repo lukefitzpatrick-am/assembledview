@@ -25,7 +25,8 @@ const GENERAL = "General"
 
 export type GeneralCheck = { ok: true; total: number; have: number; missing: string[]; webUrl: string } | Fail
 
-async function generalFolder(codeInput: string): Promise<{ ok: true; siteId: string; folderId: string; webUrl: string; template: string[] } | Fail> {
+/** The client's General folder (CC5 files contract documents under it). */
+export async function generalFolder(codeInput: string): Promise<{ ok: true; siteId: string; folderId: string; webUrl: string; template: string[] } | Fail> {
   const missing = missingWriteEnv()
   if (missing.length) return fail(503, `Microsoft 365 writes need the provisioning certificate. Missing: ${missing.join(", ")}.`)
   const template = await latestTemplate("client_general")
@@ -53,7 +54,9 @@ export async function clientGeneralCheck(code: string): Promise<GeneralCheck> {
     const missing = missingTemplateFolders(g.template, have)
     return { ok: true, total: g.template.length, have: g.template.length - missing.length, missing, webUrl: g.webUrl }
   } catch (err) {
-    return fail(err instanceof GraphReadError && err.status === 429 ? 429 : 502, err instanceof Error ? err.message : "Could not read the General folder.")
+    // 403 and 404 from Microsoft mean AV has no grant on the site yet (CC5a shows the grant line for 403).
+    const status = err instanceof GraphReadError ? (err.status === 429 ? 429 : err.status === 403 || err.status === 404 ? 403 : 502) : 502
+    return fail(status, err instanceof Error ? err.message : "Could not read the General folder.")
   }
 }
 

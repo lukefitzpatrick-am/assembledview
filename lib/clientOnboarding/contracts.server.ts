@@ -234,3 +234,16 @@ export async function contractDownload(clientId: number, id: number): Promise<{ 
   if (!blob || blob.statusCode !== 200 || !blob.stream) return null
   return { name: row.fileName, type: row.kind === "signed" ? "application/pdf" : DOCX, body: blob.stream }
 }
+
+/** CC5: every live draft and signed file with its bytes, for filing in the client's 03. Contracts. Empty before 0169. */
+export async function contractFilesForFiling(clientId: number): Promise<{ name: string; bytes: Uint8Array }[]> {
+  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return []
+  const out: { name: string; bytes: Uint8Array }[] = []
+  for (const row of await liveFiles(clientId)) {
+    if (!row.blobPathname || !row.fileName) continue
+    const blob = await getPrivateBlob(row.blobPathname)
+    if (!blob || blob.statusCode !== 200 || !blob.stream) throw new Error(`Could not read ${row.fileName} from storage.`)
+    out.push({ name: row.fileName, bytes: new Uint8Array(await new Response(blob.stream).arrayBuffer()) })
+  }
+  return out
+}
