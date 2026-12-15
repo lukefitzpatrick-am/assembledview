@@ -32,7 +32,8 @@ import {
   readRozOverview,
   requeueRun,
   scanStore,
-  setSiteEnabled,
+  keyUrlsFor,
+  updateSite,
   undoSeen,
   syncSitesFromClients,
 } from "../store"
@@ -156,6 +157,9 @@ describe("site watch store (0122)", { skip }, () => {
     await add(runIds[0]!, "https://golf.com.au/", "canonical", "technical", "critical", "https://a.example/", "https://b.example/")
     await add(runIds[1]!, "https://golf.com.au/", "canonical", "technical", "critical", "https://b.example/", "https://a.example/")
     await add(runIds[2]!, "https://golf.com.au/", "canonical", "technical", "critical", "https://a.example/", "https://b.example/")
+    // Other pages pointing at the other domain, each with its own address, join the same group (Luke 15 Dec).
+    await add(runIds[2]!, "https://golf.com.au/p", "canonical", "technical", "critical", "https://www.a.example/p", "https://b.example/p")
+    await add(runIds[2]!, "https://golf.com.au/q", "canonical", "technical", "critical", "https://b.example/q", "https://a.example/q")
     await add(runIds[0]!, "https://golf.com.au/x", "page_text", "content", "medium", "one", "two")
     await add(runIds[2]!, "https://golf.com.au/y", "page_text", "content", "medium", "three", "four")
     await add(runIds[1]!, "https://golf.com.au/", "title", "technical", "high", "Old", "New")
@@ -164,7 +168,8 @@ describe("site watch store (0122)", { skip }, () => {
     const canon = changes.filter((c) => c.field === "canonical")
     assert.equal(canon.length, 1, "a flip back and forth is one row")
     assert.equal(canon[0]!.scans, 3)
-    assert.equal(canon[0]!.after, "https://b.example/", "the newest values show")
+    assert.equal(canon[0]!.pages, 3)
+    assert.equal(canon[0]!.after, "https://a.example/q", "the newest values show")
     const copy = changes.filter((c) => c.field === "page_text")
     assert.deepEqual([copy.length, copy[0]!.pages, copy[0]!.url], [1, 2, "https://golf.com.au/y"])
     assert.equal(changes.filter((c) => c.field === "title").length, 2, "a different value is another row")
@@ -174,7 +179,7 @@ describe("site watch store (0122)", { skip }, () => {
     const heat = await readRozHeat(db, "2026-12-02")
     assert.deepEqual(
       heat.filter((h) => h.siteId === Number(site!.id)).sort((a, b) => a.day.localeCompare(b.day)).map((h) => [h.day, h.worst, h.changes]),
-      [["2026-12-02", "critical", 2], ["2026-12-03", "critical", 3]],
+      [["2026-12-02", "critical", 2], ["2026-12-03", "critical", 5]],
     )
 
     const square = await readRozOverview(db, { includeLow: true, includeSeen: true, days: null, siteId: Number(site!.id), day: "2026-12-01" })
@@ -183,11 +188,11 @@ describe("site watch store (0122)", { skip }, () => {
     const c0 = canon[0]!
     const g = { siteId: c0.siteId, category: c0.category, field: c0.field, severity: c0.severity, key: c0.key, upTo: c0.lastSeen }
     const ids = await markGroupSeen(db, g, { email: "a@x", name: "Sandy C" })
-    assert.equal(ids.length, 3)
+    assert.equal(ids.length, 5)
     assert.equal(await undoSeen(db, ids, "someone@else"), 0, "only the person who marked it can undo")
-    assert.equal(await undoSeen(db, ids, "a@x"), 3)
+    assert.equal(await undoSeen(db, ids, "a@x"), 5)
     assert.equal((await readRozOverview(db, { includeLow: false, includeSeen: false, days: 30 })).changes.filter((c) => c.field === "canonical").length, 1, "undo brings it back")
-    assert.equal((await markGroupSeen(db, g, { email: "a@x", name: "Sandy C" })).length, 3)
+    assert.equal((await markGroupSeen(db, g, { email: "a@x", name: "Sandy C" })).length, 5)
     const after1 = await readRozOverview(db, { includeLow: false, includeSeen: false, days: 30 })
     assert.equal(after1.changes.filter((c) => c.field === "canonical").length, 0, "seen groups hide")
     assert.equal(after1.counts.critical ?? 0, 0)
@@ -208,8 +213,8 @@ describe("site watch store (0122)", { skip }, () => {
 
   it("a site switched off is not queued and keeps its history; a site can be added by hand", async () => {
     const [golf] = await sqlc`SELECT id FROM site_watch_sites WHERE client_id = 4`
-    assert.equal(await setSiteEnabled(db, Number(golf!.id), false), true)
-    assert.equal(await setSiteEnabled(db, 999_999, false), false)
+    assert.equal(await updateSite(db, Number(golf!.id), { enabled: false }), true)
+    assert.equal(await updateSite(db, 999_999, { enabled: false }), false)
     assert.equal(await enqueueRuns(db, "2030-01-02"), 0)
     assert.ok((await sqlc`SELECT count(*)::int AS n FROM site_watch_changes WHERE site_id = ${golf!.id}`)[0]!.n > 0)
     assert.equal(await syncSitesFromClients(db), 0, "the daily sync never turns it back on or adds it again")
@@ -223,6 +228,15 @@ describe("site watch store (0122)", { skip }, () => {
     assert.deepEqual(await addSite(db, 9, "https://GOLF.com.au/"), { error: "duplicate" })
     assert.deepEqual(await addSite(db, 8, "https://test.example/x"), { error: "no_client" }, "never a test client")
     assert.deepEqual(await addSite(db, 7, "ftp://jayco.com.au/"), { error: "bad_url" })
+    const jayco = (await sqlc`SELECT id FROM site_watch_sites WHERE client_id = 7 AND base_url = 'https://www.jayco.com.au/'`)[0]!
+    const keys = keyUrlsFor("https://www.jayco.com.au/", ["/caravans", " https://jayco.com.au/about#x ", "/caravans"])
+    assert.deepEqual(keys, ["https://www.jayco.com.au/caravans", "https://jayco.com.au/about"])
+    assert.equal(keyUrlsFor("https://www.jayco.com.au/", ["https://evil.example/"]), null, "never another site")
+    assert.equal(await updateSite(db, Number(jayco.id), { keyUrls: keys!, pageLimit: 20, watchText: false, watchVisual: false }), true)
+    const [j] = await sqlc`SELECT key_urls, page_limit, watch_text, watch_visual FROM site_watch_sites WHERE id = ${jayco.id}`
+    assert.deepEqual([j!.key_urls, j!.page_limit, j!.watch_text, j!.watch_visual], [keys, 20, false, false])
+    const read = await readRozOverview(db, { includeLow: true, includeSeen: true, days: null })
+    assert.deepEqual(read.sites.find((x) => x.id === Number(jayco.id))!.keyUrls, keys)
     assert.deepEqual((await readRozClients(db)).map((c) => c.name), ["Golf Australia", "Jayco", "No site", "PGA Australia"])
   })
 })

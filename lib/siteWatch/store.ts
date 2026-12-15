@@ -5,7 +5,7 @@
  */
 import "server-only"
 
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm"
 
 import { schema, type Db } from "@/db"
 import { rowsOf } from "@/lib/xero/dbRows"
@@ -286,6 +286,10 @@ export type RozSiteRow = {
   label: string
   baseUrl: string
   enabled: boolean
+  keyUrls: string[]
+  pageLimit: number
+  watchText: boolean
+  watchVisual: boolean
   clientName: string | null
   scanDate: string | null
   status: string | null
@@ -329,12 +333,20 @@ export type RozPeriod = (typeof ROZ_PERIODS)[number]
 const ROZ_CHANGE_LIMIT = 500
 
 /**
- * One group per site, category, field and severity, plus for a technical or
- * tracking field the value pair taken either way round, so a value that
- * flips back and forth is one group (Q414). Copy and visual fields group per
- * site and field whatever the value. Alias `ch` = site_watch_changes.
+ * One group per site, category, field and severity, plus a value key:
+ * - copy and visual fields: none, so all of a site's copy changes are one group;
+ * - canonical and final URL: the two hosts (without www.) taken either way
+ *   round, so a site whose pages point at another domain is one group, not
+ *   one per page (Luke 15 Dec: 345 Malaysia Airlines rows);
+ * - every other field: the before/after pair taken either way round, so a
+ *   value that flips back and forth is one group (Q414).
+ * Alias `ch` = site_watch_changes. Mark seen uses the same key.
  */
+const HOST = (v: SQL) => sql`regexp_replace(lower(coalesce(substring(${v} from '^https?://([^/:?#]+)'), '')), '^www[.]', '')`
 const VALUE_KEY = sql`CASE WHEN ch.field = 'page_text' OR ch.category = 'visual' THEN ''
+  WHEN ch.field IN ('canonical', 'final_url') THEN
+    least(${HOST(sql`ch.before #>> '{}'`)}, ${HOST(sql`ch.after #>> '{}'`)})
+    || '|' || greatest(${HOST(sql`ch.before #>> '{}'`)}, ${HOST(sql`ch.after #>> '{}'`)})
   ELSE least(coalesce(ch.before::text, ''), coalesce(ch.after::text, ''))
        || '|' || greatest(coalesce(ch.before::text, ''), coalesce(ch.after::text, '')) END`
 
@@ -368,7 +380,8 @@ export async function readRozOverview(
   const square = f.siteId && f.day ? sql`AND ch.run_id IN (SELECT id FROM site_watch_runs WHERE site_id = ${f.siteId} AND scan_date = ${f.day}::date)` : sql``
   const [siteRows, changeRows] = await Promise.all([
     db.execute(sql`
-      SELECT s.id, s.label, s.base_url AS "baseUrl", s.enabled, c.mp_client_name AS "clientName",
+      SELECT s.id::int AS id, s.label, s.base_url AS "baseUrl", s.enabled, c.mp_client_name AS "clientName",
+             s.key_urls AS "keyUrls", s.page_limit AS "pageLimit", s.watch_text AS "watchText", s.watch_visual AS "watchVisual",
              r.scan_date::text AS "scanDate", r.status, r.pages_checked AS "pagesChecked",
              r.pages_changed AS "pagesChanged", r.pages_failed AS "pagesFailed", r.flags, r.error
       FROM site_watch_sites s
@@ -470,14 +483,44 @@ export async function undoSeen(db: Db, ids: readonly number[], email: string): P
   return rowsOf(result).length
 }
 
-/** Tracked switch (Q415: a site switched off keeps its history and is not queued). False when no such site. */
-export async function setSiteEnabled(db: Db, id: number, enabled: boolean): Promise<boolean> {
+export type SitePatch = { enabled?: boolean; keyUrls?: string[]; pageLimit?: number; watchText?: boolean; watchVisual?: boolean }
+
+/**
+ * What Roz tracks on a site (Q415, Luke 15 Dec): the Tracked switch (a site
+ * switched off keeps its history and is not queued), key pages (checked
+ * every scan, and rated higher), the page limit and whether copy and look
+ * are checked. Takes effect from the next scan. False when no such site.
+ */
+export async function updateSite(db: Db, id: number, patch: SitePatch): Promise<boolean> {
   const rows = await db
     .update(sites)
-    .set({ enabled, updatedAt: sql`now()` })
+    .set({ ...patch, updatedAt: sql`now()` })
     .where(eq(sites.id, id))
     .returning({ id: sites.id })
   return rows.length > 0
+}
+
+/**
+ * Key pages typed by a person: full addresses or paths, one per entry,
+ * resolved against the site and kept only on its own host (www. or not).
+ * Null when any entry is not such an address; at most 20.
+ */
+export function keyUrlsFor(baseUrl: string, entries: readonly string[]): string[] | null {
+  const base = new URL(baseUrl)
+  const host = (h: string) => h.toLowerCase().replace(/^www\./, "")
+  const out: string[] = []
+  for (const raw of entries.map((e) => e.trim()).filter(Boolean)) {
+    let u: URL
+    try {
+      u = new URL(raw, base)
+    } catch {
+      return null
+    }
+    if ((u.protocol !== "http:" && u.protocol !== "https:") || host(u.host) !== host(base.host)) return null
+    u.hash = ""
+    if (!out.includes(u.toString())) out.push(u.toString())
+  }
+  return out.length <= 20 ? out : null
 }
 
 /**

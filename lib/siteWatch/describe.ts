@@ -10,6 +10,62 @@ export type DescribeInput = {
   before?: unknown
   after?: unknown
   diff?: { lines?: string[]; total?: number } | null
+  /** Pages in the group; a grouped address change is told by site, not page. */
+  pages?: number
+}
+
+/** Kinds of change people filter by (Luke 15 Dec), in the order the filter lists them. */
+export const CHANGE_KINDS = [
+  { id: "search", label: "Search engine settings", checks: "The main address the page gives Google (canonical), noindex, robots.txt, language versions and structured data." },
+  { id: "titles", label: "Titles and headings", checks: "The page title, description, main heading, and the title and image used when the page is shared." },
+  { id: "tracking", label: "Tracking tags", checks: "Google Tag Manager, Google Analytics, Google Ads, Meta, TikTok, LinkedIn, Hotjar and Klaviyo tags, and scripts from other companies." },
+  { id: "errors", label: "Errors and redirects", checks: "Pages that fail to load, return an error, or send visitors somewhere else." },
+  { id: "sitemap", label: "Sitemap", checks: "Pages added to or taken out of the site's page list for Google." },
+  { id: "copy", label: "Page copy", checks: "The words on the page (can be switched off per site)." },
+  { id: "look", label: "Look and layout", checks: "Sections, images and styling (can be switched off per site)." },
+] as const
+
+export type ChangeKind = (typeof CHANGE_KINDS)[number]["id"]
+
+export function changeKind(field: string): ChangeKind {
+  if (field.startsWith("tracking:") || field === "script_hosts") return "tracking"
+  switch (field) {
+    case "canonical":
+    case "robots_meta":
+    case "x_robots":
+    case "robots_txt":
+    case "hreflang":
+    case "schema_types":
+      return "search"
+    case "title":
+    case "h1":
+    case "meta_description":
+    case "og_title":
+    case "og_image":
+      return "titles"
+    case "status":
+    case "page_failed":
+    case "page_recovered":
+    case "final_url":
+      return "errors"
+    case "sitemap_added":
+    case "sitemap_removed":
+      return "sitemap"
+    case "page_text":
+      return "copy"
+    default:
+      return "look"
+  }
+}
+
+/** The host of an address, without www., or null. */
+function hostOf(v: unknown): string | null {
+  if (typeof v !== "string" || !v) return null
+  try {
+    return new URL(v).host.toLowerCase().replace(/^www\./, "")
+  } catch {
+    return null
+  }
 }
 
 const TRACKING_NAMES: Record<string, string> = {
@@ -74,8 +130,17 @@ export function describeChange(c: DescribeInput): string {
       return `The short description Google can show under the link changed to ${q(after)}.`
     case "h1":
       return `The main heading on the page changed from ${q(list(before).join(" / ") || null)} to ${q(list(after).join(" / ") || null)}.`
-    case "canonical":
-      return `The page now tells Google its main address is ${q(after)}, not ${q(before)}. If that points at another site, this page can drop out of search.`
+    case "canonical": {
+      const on = (c.pages ?? 1) > 1 ? `On ${c.pages} pages, the` : "The"
+      const a = hostOf(after)
+      const b = hostOf(before)
+      if (a && b && a !== b) {
+        return `${on} main address given to Google now points to ${a} instead of ${b}. Pages that point at another site can drop out of search.`
+      }
+      return (c.pages ?? 1) > 1
+        ? `${on} main address given to Google changed, on the same site.`
+        : `The main address the page gives Google changed from ${q(before)} to ${q(after)}.`
+    }
     case "robots_meta":
     case "x_robots":
       return has(after, /noindex/i) && !has(before, /noindex/i)
@@ -89,8 +154,12 @@ export function describeChange(c: DescribeInput): string {
       return typeof after === "number" && after >= 400
         ? `The page now answers with error ${after}${after === 404 ? " (not found)" : ""}, so visitors and ads land on an error.`
         : `The page's response code changed from ${q(before)} to ${q(after)}.`
-    case "final_url":
-      return `The page now sends visitors on to ${q(after)}.`
+    case "final_url": {
+      const a = hostOf(after)
+      return (c.pages ?? 1) > 1
+        ? `${c.pages} pages now send visitors on somewhere else${a ? `, to ${a}` : ""}.`
+        : `The page now sends visitors on to ${q(after)}.`
+    }
     case "page_failed":
       return `Roz could not load the page (${typeof after === "string" ? after : "no answer"}). Visitors may be seeing an error too.`
     case "page_recovered":

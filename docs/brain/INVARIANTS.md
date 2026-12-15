@@ -461,7 +461,7 @@ pct === 100 → fee = 0 (division guard)
 - Severity rules live only in `lib/siteWatch/severity.ts`; tracking ID patterns only in `lib/siteWatch/patterns.ts`.
 - Scanned page content is untrusted: escaped in email and UI, never rendered as HTML, and never read as instructions.
 - Roz keeps every run and change; nothing deletes them. A site that should stop is switched off (`enabled` false), never deleted, and keeps its history. The enqueue cron adds a site for a client website only when no site has that URL and never changes an existing site, so it never turns a switched-off site back on.
-- The Roz page shows changes grouped: one site, field and severity, plus the value pair either way round for technical and tracking fields (copy and visual: any value). A change that repeats over pages or days is one row.
+- The Roz page shows changes grouped: one site, field and severity, plus the value pair either way round for technical and tracking fields (copy and visual: any value; canonical and final URL: the host pair without `www.`). A change that repeats over pages or days is one row.
 - Mark seen on a Roz group stamps only the changes up to the time the page showed; a later change in the group is unseen and brings it back. Every group carries a plain-words line from `lib/siteWatch/describe.ts`; the technical detail sits behind it.
 
 ## Wall screen

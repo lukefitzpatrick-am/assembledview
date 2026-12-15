@@ -136,7 +136,7 @@ export default async function SiteWatchPage({ searchParams }: { searchParams: Pr
   const tabs: { id: Tab; text: string; count: number }[] = [
     { id: "review", text: "To review", count: toReview.length },
     { id: "seen", text: "Seen", count: seen.length },
-    { id: "sites", text: "Sites", count: tracked },
+    { id: "sites", text: "What Roz tracks", count: tracked },
   ]
 
   return (

@@ -58,7 +58,7 @@ describe("RozReviewTable (Q417 option 1)", () => {
 
   it("shows each change in plain words with Mark seen in the last column", () => {
     render()
-    expect(el.textContent).toContain("The page now tells Google its main address is")
+    expect(el.textContent).toContain("main address given to Google now points to malaysiaaviationgroup.com.my instead of malaysiaairlines.com")
     expect([...el.querySelectorAll("button")].filter((b) => b.textContent === "Mark seen")).toHaveLength(2)
   })
 
@@ -72,9 +72,21 @@ describe("RozReviewTable (Q417 option 1)", () => {
     const call = (fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0]!
     expect(call[0]).toBe("/api/site-watch/changes/seen")
     expect(JSON.parse(String(call[1].body))).toMatchObject({ siteId: 1, field: "canonical", severity: "critical", upTo: "2026-12-14T19:10:00Z" })
-    expect(el.textContent).not.toContain("main address")
+    expect(el.textContent).not.toContain("main address given")
     expect(toast.mock.calls[0]![0]).toMatchObject({ title: "Marked seen" })
     expect(refresh).toHaveBeenCalled()
+  })
+
+  it("collapses clients: with two clients both start closed, with counts and Mark all seen; opening one shows its rows", async () => {
+    const two = [...rows, row({ key: "2".repeat(32), siteId: 2, site: "Krusty Krab", field: "title", severity: "medium", before: "A", after: "B" })]
+    act(() => root.render(<RozReviewTable rows={two} siteNames={{ 1: "Malaysia Airlines", 2: "Krusty Krab" }} strips={{}} mode="review" />))
+    expect(el.textContent).toContain("Malaysia Airlines2 changes")
+    expect(el.textContent).not.toContain("main address given")
+    expect([...el.querySelectorAll("button")].filter((b) => b.textContent === "Mark all seen")).toHaveLength(2)
+    const openKrusty = el.querySelector<HTMLButtonElement>("button[aria-label='Open Krusty Krab']")!
+    await act(async () => openKrusty.click())
+    expect(el.textContent).toContain('changed from "A" to "B"')
+    expect(el.textContent).not.toContain("main address given")
   })
 
   it("Ctrl+S does not mark seen, and the Seen tab shows who marked it instead of the button", async () => {
