@@ -72,7 +72,7 @@ test("save REPLACE-SET: a full reset (payload line without its override) is refu
 
 test("message: tells the user to undo the true-up first, Australian English, no em dashes", () => {
   const msg = trueUpLockMessage([{ component: "fee", month: "2026-07" }, { component: "fee", month: "2026-08" }])
-  assert.match(msg, /Undo the true-up first on Finance > Reports > True-up/)
+  assert.match(msg, /Undo the true-up first on Finance > Report > Checks > True-up/)
   assert.match(msg, /fee, Jul 2026, Aug 2026/)
   assert.equal(/—/.test(msg), false)
 })

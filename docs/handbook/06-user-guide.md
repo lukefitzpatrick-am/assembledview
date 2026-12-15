@@ -67,11 +67,11 @@ Trafficking builds the platform names from the published plan lines. The names c
 
 ## Finance month
 
-Finance works on a month and scope set in the bar at the top of every section. Set it once. Money is ex GST unless a page says otherwise. Owed shows Xero amounts, which include GST.
+Finance has four parts in the sidebar: **Month-end** (where Finance opens: the board, Periods and Finance owners), **Bill**, **Pay** and **Report**. Each part has one row of tabs. Finance works on a month and scope set in the bar at the top of every section. Set it once. Money is ex GST unless a page says otherwise. Owed shows Xero amounts, which include GST.
 
 Work the month in this order.
 
-1. **To bill** (Clients billing). Each client card shows what to invoice this month from the published plans' billing schedules. If an amount is wrong, fix the plan (republish or a billing revision), not the invoice.
+1. **To bill** (Bill). Each client card shows what to invoice this month from the published plans' billing schedules. If an amount is wrong, fix the plan (republish or a billing revision), not the invoice.
 2. **Approve.** Approve each row that is right. **Approve ready** approves every row with no blocker, after you confirm the count and total.
 3. **Send to accounts** sends the approved month to the accounts team as a pack. **Send clearance** emails the check of Xero drafts against what the app expects.
 4. **In Xero.** Each Xero draft sits beside the approved amount. Match the pair, adopt the Xero figure, or mark the difference disputed. The nightly sync matches most invoices on its own.
@@ -79,10 +79,10 @@ Work the month in this order.
 
 Other sections:
 
-- **Billing partner.** Advertising Associates packs for the month.
-- **Publishers.** Publisher invoices, accruals, client-pays lines and fixed cost margin.
-- **Forecasting** and **Investment.** Booked against targets, and spend and margin.
-- **Invoiced vs expected** and **Plan reconciliation.** Checks of the app's figures against Xero and against the billing schedule.
+- **Billing partner** (Bill). Advertising Associates packs for the month.
+- **Pay.** Supplier invoices, accruals, client-pays lines and fixed cost margin.
+- **Report.** **Spend and margin** (was Investment), **Forecasting** (booked against targets) and **Checks**.
+- **Checks** (Report): **Invoiced vs expected** and **Plan reconciliation**. Checks of the app's figures against Xero and against the billing schedule.
 - **True-up.** Every published plan's invoices against its billing schedule. Only invoices approved and sent in Xero count. A gap under $1 counts as a match. Open a row to fix the schedule or explain the difference.
 
 For invoices to match their plan, put the MBA in the Xero Reference: see [Xero reference convention](./xero-reference-convention.md).

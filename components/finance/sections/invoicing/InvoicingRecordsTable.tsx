@@ -168,7 +168,7 @@ export function InvoicingRecordsTable({
         row.record.invoice_key ||
         `${row.record.billing_type}:${row.record.id}:${row.record.billing_month}`
       }
-      caption="Clients billing"
+      caption="To bill"
     />
   )
 }

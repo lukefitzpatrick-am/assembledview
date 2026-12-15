@@ -101,12 +101,12 @@ function build(to: string, differs: DiffersInvoice[], unlinked: UnlinkedRow[], b
   const sections: Array<{ title: string; note: string; lines: string[] }> = [
     {
       title: `${differs.length} Xero ${differs.length === 1 ? "invoice differs" : "invoices differ"} from what the app expected`,
-      note: "Each was keyed in Xero at a different amount from the approved billing. Fix the Xero invoice, or adopt the Xero figure or dispute it in Clients billing > In Xero.",
+      note: "Each was keyed in Xero at a different amount from the approved billing. Fix the Xero invoice, or adopt the Xero figure or dispute it in Finance > Bill > In Xero.",
       lines: differs.map(differsLine),
     },
     {
       title: `${unlinked.length} recent Xero ${unlinked.length === 1 ? "invoice matches" : "invoices match"} no app billing`,
-      note: "Issued in the last 60 days. Check the MBA in the reference, or assign it in Clients billing > In Xero.",
+      note: "Issued in the last 60 days. Check the MBA in the reference, or assign it in Finance > Bill > In Xero.",
       lines: unlinked.map(unlinkedLine),
     },
   ].filter((s) => s.lines.length > 0)
@@ -120,7 +120,7 @@ function build(to: string, differs: DiffersInvoice[], unlinked: UnlinkedRow[], b
       ...s.lines.map((l) => `<li>${escapeHtml(l)}</li>`),
       "</ul>",
     ]),
-    link ? `<p><a href="${escapeHtml(link)}">Open Clients billing &gt; In Xero</a></p>` : "",
+    link ? `<p><a href="${escapeHtml(link)}">Open Finance &gt; Bill &gt; In Xero</a></p>` : "",
   ].join("\n")
   const text = [intro, ...sections.flatMap((s) => ["", s.title, s.note, ...s.lines.map((l) => `- ${l}`)]), link ? `\n${link}` : ""].join("\n")
   const parts = [differs.length ? `${differs.length} differ` : "", unlinked.length ? `${unlinked.length} unmatched` : ""].filter(Boolean)

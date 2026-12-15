@@ -85,7 +85,7 @@ export function buildIdentityRows(reads: ClientIdentityReads): ClientIdentityRow
       "Xero",
       map(reads.xeroContacts, (c) => c.name ?? c.contactId),
       "No Xero contact linked, so this client's Xero invoices can't be matched to it.",
-      "Link in Finance > Xero",
+      "Link in Finance > Bill > Exceptions",
       "/finance/xero",
     ),
     row(
@@ -134,7 +134,7 @@ export function buildIdentityRows(reads: ClientIdentityReads): ClientIdentityRow
       "Finance owner",
       map(reads.financeOwner, (o) => o.name ?? o.email ?? ""),
       "No finance owner, so the weekly Xero check goes to the ops list only.",
-      "Set in Finance > Owners",
+      "Set in Finance > Month-end > Finance owners",
       "/finance/owners",
     ),
   ]

@@ -46,7 +46,7 @@ import {
 } from "@/lib/nav/routeManifest"
 import { withCodexNav } from "@/lib/nav/codexNav"
 import { TasksUnreadBadge } from "@/components/codex-read/TasksUnreadBadge"
-import { isClientsBillingPath } from "@/lib/finance/sections/nav"
+import { financeSectionForPath } from "@/lib/finance/sections/nav"
 import { financeHref } from "@/lib/finance/sections/financeHref"
 import { useFinanceScopeApplied } from "@/lib/finance/sections/useFinanceScope"
 import type { FinanceScopeValues } from "@/lib/finance/sections/defaultScope"
@@ -239,8 +239,8 @@ export function AppSidebar({
       if (item.path === "/mediaplans") return isCampaignsNavActive()
       // Clients stays lit on a client's own page too.
       if (item.path === "/client") return pathMatchesHref(pathname, "/client")
-      // Clients billing owns Periods + Xero tabs (FIN-1).
-      if (item.path === "/finance/invoicing") return isClientsBillingPath(pathname)
+      // Each Finance item stays lit on every tab of its section (Q645).
+      if (item.path.startsWith("/finance/")) return financeSectionForPath(pathname)?.path === item.path
       return pathMatchesHref(pathname, item.path, item.exact)
     },
     [isCampaignsNavActive, pathname]

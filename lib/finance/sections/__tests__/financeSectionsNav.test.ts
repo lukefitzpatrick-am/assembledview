@@ -5,15 +5,19 @@ import test from "node:test"
 
 import {
   CLIENTS_BILLING_TAB_ITEMS,
+  FINANCE_CHECK_ITEMS,
   FINANCE_LEGACY_PATH_REDIRECTS,
   FINANCE_SECTION_PAGE_PATHS,
+  FINANCE_SECTIONS,
   FINANCE_SECTION_SIDEBAR_ITEMS,
   FINANCE_TAB_TO_SECTION_PATH,
+  financeSectionForPath,
   financeSectionPillsForPath,
+  financeTabActive,
   getFinanceSidebarSnapshot,
   sectionPathForFinanceTab,
 } from "../nav.js"
-import { getRouteByExactPath } from "../../../nav/routeManifest.js"
+import { ADMIN_SIDEBAR_GROUPS, getRouteByExactPath } from "../../../nav/routeManifest.js"
 
 test("every finance sections page path is in the route manifest as admin-gated", () => {
   for (const path of FINANCE_SECTION_PAGE_PATHS) {
@@ -48,78 +52,86 @@ test("legacy path redirects land on sections (no ?tab= hop)", () => {
   assert.equal(bySource["/finance/forecast"], "/finance/forecasting")
 })
 
-test("sidebar snapshot is the Finance group", () => {
+test("sidebar snapshot is the four Finance sections (Q645-647)", () => {
   const snap = getFinanceSidebarSnapshot()
   assert.deepEqual(snap, {
     mode: "expandable",
     label: "Finance",
-    landingPath: "/finance/invoicing",
+    landingPath: "/finance/month-end",
     items: [
-      { path: "/finance/invoicing", label: "Clients billing" },
-      { path: "/finance/billing-partner", label: "Billing partner" },
-      { path: "/finance/costs", label: "Publishers" },
-      { path: "/finance/forecasting", label: "Forecasting" },
-      { path: "/finance/investment", label: "Investment" },
-      { path: "/finance/reports/invoiced-vs-expected", label: "Invoiced vs expected" },
-      { path: "/finance/reports/plan-reconciliation", label: "Plan reconciliation" },
+      { path: "/finance/month-end", label: "Month-end" },
+      { path: "/finance/invoicing", label: "Bill" },
+      { path: "/finance/costs", label: "Pay" },
+      { path: "/finance/investment", label: "Report" },
     ],
   })
-  assert.equal(FINANCE_SECTION_SIDEBAR_ITEMS.length, 7)
-  assert.equal(getFinanceSidebarSnapshot(false).mode, "expandable")
-})
-
-test("Clients billing tabs; Forecasting/Investment/Publishers have no shell pills", () => {
+  assert.equal(FINANCE_SECTION_SIDEBAR_ITEMS.length, 4)
   assert.deepEqual(
-    CLIENTS_BILLING_TAB_ITEMS.map((i) => i.label),
-    ["To bill", "In Xero", "Owed", "Exceptions", "Periods", "Owners"]
+    FINANCE_SECTIONS.map((s) => s.path),
+    FINANCE_SECTION_SIDEBAR_ITEMS.map((i) => i.path)
   )
   assert.deepEqual(
-    CLIENTS_BILLING_TAB_ITEMS.map((i) => i.path),
-    [
-      "/finance/invoicing",
-      "/finance/in-xero",
-      "/finance/owed",
-      "/finance/xero",
-      "/finance/periods",
-      "/finance/owners",
-    ]
-  )
-  assert.equal(financeSectionPillsForPath("/finance/invoicing").length, 6)
-  assert.equal(financeSectionPillsForPath("/finance/owed").length, 6)
-  assert.equal(financeSectionPillsForPath("/finance/in-xero").length, 6)
-  assert.equal(financeSectionPillsForPath("/finance/periods").length, 6)
-  assert.equal(financeSectionPillsForPath("/finance/xero/matches").length, 6)
-  assert.equal(financeSectionPillsForPath("/finance/owners").length, 6)
-  assert.equal(financeSectionPillsForPath("/finance/costs").length, 0)
-  assert.equal(financeSectionPillsForPath("/finance/forecasting").length, 0)
-  assert.equal(financeSectionPillsForPath("/finance/investment").length, 0)
-})
-
-test("Clients billing hides Periods tab when FINANCE_PERIODS is off (FIN-8)", () => {
-  const pills = financeSectionPillsForPath("/finance/invoicing", { periodsEnabled: false })
-  assert.deepEqual(
-    pills.map((i) => i.label),
-    ["To bill", "In Xero", "Owed", "Exceptions", "Owners"]
-  )
-  assert.deepEqual(
-    pills.map((i) => i.path),
-    ["/finance/invoicing", "/finance/in-xero", "/finance/owed", "/finance/xero", "/finance/owners"]
-  )
-  assert.equal(
-    financeSectionPillsForPath("/finance/xero", { periodsEnabled: false }).length,
-    5
-  )
-  assert.equal(
-    financeSectionPillsForPath("/finance/invoicing", { periodsEnabled: true }).length,
-    6
+    ADMIN_SIDEBAR_GROUPS.find((g) => g.id === "finance")?.paths,
+    FINANCE_SECTIONS.map((s) => s.path),
+    "sidebar Finance group and FINANCE_SECTIONS must list the same sections"
   )
 })
 
-test("Month-end leads the Clients billing tabs only when finance_month_end is on (FIN2)", () => {
-  assert.equal(financeSectionPillsForPath("/finance/invoicing").some((i) => i.label === "Month-end"), false)
-  const on = financeSectionPillsForPath("/finance/month-end", { monthEndEnabled: true })
-  assert.deepEqual(on.map((i) => i.label), ["Month-end", "To bill", "In Xero", "Owed", "Exceptions", "Periods", "Owners"])
-  assert.equal(financeSectionPillsForPath("/finance/owed", { monthEndEnabled: true, periodsEnabled: false }).length, 6)
+test("each section has one tab row (Q645, Q649, Q650)", () => {
+  const labels = (pathname: string) => financeSectionPillsForPath(pathname).map((i) => i.label)
+  assert.deepEqual(labels("/finance/month-end"), ["Board", "Periods", "Finance owners"])
+  assert.deepEqual(labels("/finance/owners"), ["Board", "Periods", "Finance owners"])
+  assert.deepEqual(labels("/finance/invoicing"), ["To bill", "Billing partner", "In Xero", "Owed", "Exceptions"])
+  assert.deepEqual(labels("/finance/xero/matches"), labels("/finance/invoicing"))
+  assert.deepEqual(labels("/finance/costs"), ["Overview", "Supplier invoices", "Accruals", "Client-pays", "Fixed cost margin"])
+  assert.deepEqual(labels("/finance/costs/accruals"), labels("/finance/costs"))
+  assert.deepEqual(labels("/finance/investment"), ["Spend and margin", "Forecasting", "Checks"])
+  assert.deepEqual(labels("/finance/reports/true-up"), labels("/finance/investment"))
+  assert.deepEqual(CLIENTS_BILLING_TAB_ITEMS.map((i) => i.path), [
+    "/finance/invoicing",
+    "/finance/billing-partner",
+    "/finance/in-xero",
+    "/finance/owed",
+    "/finance/xero",
+  ])
+  assert.equal(financeSectionPillsForPath("/finance/forecast/snapshots").length, 0)
+  assert.equal(financeSectionPillsForPath("/admin").length, 0)
+})
+
+test("section and tab matching", () => {
+  assert.equal(financeSectionForPath("/finance/periods")?.label, "Month-end")
+  assert.equal(financeSectionForPath("/finance/billing-partner")?.label, "Bill")
+  assert.equal(financeSectionForPath("/finance/costs/invoices")?.label, "Pay")
+  assert.equal(financeSectionForPath("/finance/reports/plan-reconciliation")?.label, "Report")
+  assert.equal(financeSectionForPath("/finance/forecast"), null)
+  // Pay Overview lights only on its own page, not on every Pay page.
+  assert.equal(financeTabActive("/finance/costs", "/finance/costs"), true)
+  assert.equal(financeTabActive("/finance/costs/accruals", "/finance/costs"), false)
+  assert.equal(financeTabActive("/finance/costs/accruals", "/finance/costs/accruals"), true)
+  assert.equal(financeTabActive("/finance/xero/matches", "/finance/xero"), true)
+  assert.equal(financeTabActive("/finance/reports/true-up", "/finance/reports"), true)
+  assert.equal(financeTabActive("/finance/reports/", "/finance/reports"), true)
+})
+
+test("Periods hides when FINANCE_PERIODS is off (FIN-8); Board hides when finance_month_end is off", () => {
+  assert.deepEqual(
+    financeSectionPillsForPath("/finance/owners", { periodsEnabled: false }).map((i) => i.label),
+    ["Board", "Finance owners"]
+  )
+  assert.deepEqual(
+    financeSectionPillsForPath("/finance/periods", { monthEndEnabled: false }).map((i) => i.label),
+    ["Periods", "Finance owners"]
+  )
+  assert.equal(financeSectionPillsForPath("/finance/invoicing", { periodsEnabled: false, monthEndEnabled: false }).length, 5)
+})
+
+test("Checks lists the three checks, each a manifest page", () => {
+  assert.deepEqual(FINANCE_CHECK_ITEMS.map((i) => i.path), [
+    "/finance/reports/true-up",
+    "/finance/reports/invoiced-vs-expected",
+    "/finance/reports/plan-reconciliation",
+  ])
+  for (const item of FINANCE_CHECK_ITEMS) assert.ok(getRouteByExactPath(item.path), item.path)
 })
 
 test("old tab labels were never URLs and do not redirect", () => {
@@ -176,7 +188,7 @@ test("next.config permanent redirects cover FN1 legacy paths + tab query map", (
   }
   assert.match(
     cfg,
-    /source:\s*"\/finance",\s*destination:\s*"\/finance\/invoicing"/,
-    "next.config missing bare /finance → /finance/invoicing"
+    /source:\s*"\/finance",\s*destination:\s*"\/finance\/month-end"/,
+    "next.config missing bare /finance → /finance/month-end (Q646)"
   )
 })

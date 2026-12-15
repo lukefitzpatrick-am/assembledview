@@ -194,7 +194,7 @@ export function shapeTrueUpForModel(
     truncated: picked.length > MAX_ROWS,
     rows,
     signs: "Plus is a credit due to the client, minus is a charge. Ex GST. Gaps under $1 count as matching.",
-    next: "Answer from these rows. For a fix, send the user to Finance > Reports > True-up; AVA does not change schedules here.",
+    next: "Answer from these rows. For a fix, send the user to Finance > Report > Checks > True-up; AVA does not change schedules here.",
   }
 }
 
@@ -279,8 +279,8 @@ export const queryTrueUpTool: AvaTool = {
             ok: true,
             rows: [],
             message: parsed.data.asOf
-              ? `No saved true-up run to the end of ${parsed.data.asOf}. Run it from Finance > Reports > True-up.`
-              : "No saved true-up run yet. Run it from Finance > Reports > True-up.",
+              ? `No saved true-up run to the end of ${parsed.data.asOf}. Run it from Finance > Report > Checks > True-up.`
+              : "No saved true-up run yet. Run it from Finance > Report > Checks > True-up.",
           }),
         }
       }

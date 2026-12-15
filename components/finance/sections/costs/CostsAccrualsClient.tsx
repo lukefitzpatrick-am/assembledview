@@ -10,7 +10,6 @@ import { useCallback, useMemo, useState } from "react"
 import Link from "next/link"
 import type { ColumnDef } from "@tanstack/react-table"
 import { Download, ExternalLink } from "lucide-react"
-import { CostsSubNav } from "@/components/finance/sections/costs/CostsSubNav"
 import { EmptyState } from "@/components/finance/sections/EmptyState"
 import { ErrorState } from "@/components/finance/sections/ErrorState"
 import { LoadingState } from "@/components/finance/sections/LoadingState"
@@ -430,7 +429,6 @@ export function CostsAccrualsClient() {
       scopeBar={<SectionScopeBar showingLabel={showingLabel} />}
     >
       <div className="space-y-4">
-        <CostsSubNav />
 
         <p className="rounded-card border border-border bg-surface-panel px-3 py-2 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">Basis: </span>
@@ -535,7 +533,7 @@ export function CostsAccrualsClient() {
                       )}
                       className="inline-flex items-center gap-1 text-sm font-medium text-foreground underline-offset-2 hover:underline"
                     >
-                      Open in Investment (client + month)
+                      Open in Spend and margin (client + month)
                       <ExternalLink className="size-3.5" aria-hidden />
                     </Link>
                   </div>

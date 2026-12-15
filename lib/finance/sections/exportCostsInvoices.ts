@@ -15,7 +15,7 @@ export async function exportCostsInvoicesExcel(
 ): Promise<void> {
   const ExcelJS = (await import("exceljs")).default
   const workbook = new ExcelJS.Workbook()
-  const sheet = workbook.addWorksheet("Publisher invoices")
+  const sheet = workbook.addWorksheet("Supplier invoices")
 
   sheet.columns = [
     { header: "Publisher", key: "publisher", width: 28 },

@@ -5,7 +5,6 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { ChevronDown, ChevronRight, Download, ExternalLink } from "lucide-react"
 import { CostsLocalFilters } from "@/components/finance/sections/costs/CostsLocalFilters"
-import { CostsSubNav } from "@/components/finance/sections/costs/CostsSubNav"
 import { EmptyState } from "@/components/finance/sections/EmptyState"
 import { ErrorState } from "@/components/finance/sections/ErrorState"
 import { LoadingState } from "@/components/finance/sections/LoadingState"
@@ -119,11 +118,10 @@ export function CostsInvoicesClient() {
 
   return (
     <FinanceSectionsShell
-      title="Publisher invoices"
+      title="Supplier invoices"
       scopeBar={<SectionScopeBar showingLabel={showingLabel} />}
     >
       <div className="space-y-4">
-        <CostsSubNav />
         <p className="text-sm text-muted-foreground">
           Booked, AP billed and Delta are ex-GST. AP billed = Xero AP, ex-GST.
         </p>

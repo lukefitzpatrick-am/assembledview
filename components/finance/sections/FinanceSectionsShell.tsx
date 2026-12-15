@@ -6,23 +6,9 @@ import { PageHeader } from "@/components/layout/PageHeader"
 import { navChipClass } from "@/components/layout/navChip"
 import { useFinancePeriodsFlag } from "@/components/finance/sections/FinancePeriodsFlagContext"
 import { clientFeatureOn } from "@/lib/features/client"
-import { financeSectionPillsForPath } from "@/lib/finance/sections/nav"
+import { financeSectionForPath, financeSectionPillsForPath, financeTabActive } from "@/lib/finance/sections/nav"
 import { financeHref } from "@/lib/finance/sections/financeHref"
 import { useFinanceScopeApplied } from "@/lib/finance/sections/useFinanceScope"
-
-function normalizePath(pathname: string): string {
-  if (pathname.length > 1 && pathname.endsWith("/")) return pathname.slice(0, -1)
-  return pathname
-}
-
-function pillActive(pathname: string, href: string): boolean {
-  const p = normalizePath(pathname)
-  const h = normalizePath(href)
-  if (h === "/finance/xero") {
-    return p === "/finance/xero" || p.startsWith("/finance/xero/")
-  }
-  return p === h || p.startsWith(`${h}/`)
-}
 
 export function FinanceSectionsShell({
   title,
@@ -45,6 +31,7 @@ export function FinanceSectionsShell({
   const pathname = usePathname() ?? ""
   const periodsEnabled = useFinancePeriodsFlag()
   const applied = useFinanceScopeApplied()
+  const section = financeSectionForPath(pathname)
   const pills = financeSectionPillsForPath(pathname, { periodsEnabled, monthEndEnabled: clientFeatureOn("finance_month_end") })
 
   return (
@@ -52,13 +39,14 @@ export function FinanceSectionsShell({
       <div className="mb-4 space-y-3">
         <PageHeader title={title} accent={accent} lede={headerNote} />
         {pills.length > 0 ? (
-          <nav aria-label="Clients billing sections" className="flex flex-wrap gap-2">
+          <nav aria-label={`${section?.label ?? "Finance"} sections`} className="flex flex-wrap gap-2">
             {pills.map((item) => {
-              const active = pillActive(pathname, item.path)
+              const active = financeTabActive(pathname, item.path)
               return (
                 <Link
                   key={item.path}
                   href={financeHref(item.path, applied)}
+                  aria-current={active ? "page" : undefined}
                   className={navChipClass(active)}
                 >
                   {item.label}

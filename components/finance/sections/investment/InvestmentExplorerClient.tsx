@@ -353,7 +353,7 @@ export function InvestmentExplorerClient() {
         : "Actuals grain unsupported"
 
   return (
-    <FinanceSectionsShell title="Investment" scopeBar={<SectionScopeBar />}>
+    <FinanceSectionsShell title="Spend and margin" scopeBar={<SectionScopeBar />}>
       <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside className="space-y-4 rounded-card border border-border bg-card p-4 shadow-e1">
           <div>

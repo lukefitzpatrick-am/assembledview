@@ -7,7 +7,7 @@ import { financeHref } from "@/lib/finance/sections/financeHref"
 import { useFinanceScopeApplied } from "@/lib/finance/sections/useFinanceScope"
 
 const ITEMS = [
-  { href: "/finance/xero", label: "Exceptions", match: (p: string) => p === "/finance/xero" },
+  { href: "/finance/xero", label: "Exceptions", match: (p: string) => p.replace(/\/+$/, "") === "/finance/xero" },
   {
     href: "/finance/xero/matches",
     label: "Matches",

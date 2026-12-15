@@ -242,7 +242,7 @@ async function authGate(request: NextRequest, event?: NextFetchEvent): Promise<N
   }
 
   // Finance sections IA (FN7 / FIN-1). Tab deep-links → section paths;
-  // bare /finance → Clients billing (/finance/invoicing). Overview home retired.
+  // bare /finance → Month-end (/finance/month-end, Q646). Overview home retired.
   if (isAdmin && pathname === '/finance') {
     const tab = request.nextUrl.searchParams.get('tab');
     if (tab) {
@@ -257,7 +257,7 @@ async function authGate(request: NextRequest, event?: NextFetchEvent): Promise<N
         return NextResponse.redirect(url);
       }
     }
-    const url = new URL('/finance/invoicing', request.url);
+    const url = new URL('/finance/month-end', request.url);
     for (const [k, v] of request.nextUrl.searchParams.entries()) {
       if (k === 'tab') continue;
       url.searchParams.set(k, v);

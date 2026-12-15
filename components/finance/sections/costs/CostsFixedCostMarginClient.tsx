@@ -8,7 +8,6 @@ import {
   deleteManualMatch,
   ManualMatchForm,
 } from "@/components/finance/sections/costs/BillLineManualMatch"
-import { CostsSubNav } from "@/components/finance/sections/costs/CostsSubNav"
 import { EmptyState } from "@/components/finance/sections/EmptyState"
 import { ErrorState } from "@/components/finance/sections/ErrorState"
 import { LoadingState } from "@/components/finance/sections/LoadingState"
@@ -707,7 +706,6 @@ export function CostsFixedCostMarginClient() {
       scopeBar={<SectionScopeBar showingLabel={showingLabel} />}
     >
       <div className="space-y-6">
-        <CostsSubNav />
         <p className="text-sm text-muted-foreground">
           {ready?.caption ??
             "Fixed-cost lines billed at plan, against what the platform actually charged."}

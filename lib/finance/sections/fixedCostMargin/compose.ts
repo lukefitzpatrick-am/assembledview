@@ -1,5 +1,5 @@
 /**
- * Fixed cost margin (Finance > Publishers > Fixed cost margin).
+ * Fixed cost margin (Finance > Pay > Fixed cost margin).
  *
  * A fixed-cost line is billed to the client at its plan amount, split by month
  * on the published billing schedule (`schedule_months` media, basis billing).

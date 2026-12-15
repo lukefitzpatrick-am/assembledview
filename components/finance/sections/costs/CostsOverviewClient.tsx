@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { BaseChartCard, GroupedBarChart, TreemapChart } from "@/components/charts/system"
-import { CostsSubNav } from "@/components/finance/sections/costs/CostsSubNav"
 import { EmptyState } from "@/components/finance/sections/EmptyState"
 import { ErrorState } from "@/components/finance/sections/ErrorState"
 import { LoadingState } from "@/components/finance/sections/LoadingState"
@@ -107,9 +106,8 @@ export function CostsOverviewClient() {
       : []
 
   return (
-    <FinanceSectionsShell title="Publishers" scopeBar={<SectionScopeBar showingLabel={showingLabel} />}>
+    <FinanceSectionsShell title="Pay" scopeBar={<SectionScopeBar showingLabel={showingLabel} />}>
       <div className="space-y-6">
-        <CostsSubNav />
         <p className="text-sm text-muted-foreground">
           Booked publisher cost (delivery media) vs Xero AP bills, both ex-GST.
         </p>

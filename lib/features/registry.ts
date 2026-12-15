@@ -80,7 +80,7 @@ export const FEATURE_DEFINITIONS = [
     key: "finance_month_end",
     label: "Month-end and reconciliation",
     description:
-      "Finance > Clients billing > Month-end: one row per client with the month's steps (PO, flags, approved, sent, in Xero), the reconciliation from July to date, and the owner and finance lead sign-offs. Sign-offs need migration 0164.",
+      "Finance > Month-end: one row per client with the month's steps (PO, flags, approved, sent, in Xero), the reconciliation from July to date, and the owner and finance lead sign-offs. Sign-offs need migration 0164.",
     area: "finance",
     defaultOn: false,
     envName: "FINANCE_MONTH_END",

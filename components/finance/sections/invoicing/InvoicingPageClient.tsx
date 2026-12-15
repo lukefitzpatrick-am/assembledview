@@ -397,7 +397,7 @@ export function InvoicingPageClient() {
 
   return (
     <FinanceSectionsShell
-      title="Clients billing,"
+      title="To bill,"
       accent={billingMonthAccent(applied.monthRange.from, applied.monthRange.to) || undefined}
       headerNote="Expected billing from AssembledView matched against Xero. All figures ex GST."
       scopeBarFramed={false}

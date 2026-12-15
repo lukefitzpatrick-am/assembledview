@@ -190,7 +190,7 @@ export function PublisherDetailClient({ initialPublisher, analytics }: Publisher
                 KPIs and targets
               </Button>
               <Link href="/finance/costs/invoices" className="text-sm text-primary underline-offset-4 hover:underline">
-                Publisher invoices in Finance
+                Supplier invoices in Finance (Pay)
               </Link>
             </div>
           </section>

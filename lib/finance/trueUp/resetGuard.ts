@@ -2,7 +2,7 @@
  * True-up reset guard (Luke, 29 Oct 2026: "build the hard block"). A billing
  * reset, or any override write, is refused when it would change a month an
  * applied true-up schedule fix set to what Xero invoiced. Undo the true-up
- * first (Finance > Reports > True-up).
+ * first (Finance > Report > Checks > True-up).
  *
  * A lock is one applied true_up_actions row (action schedule, status applied):
  * its component and the months it set. Pure and client-safe: the editors call
@@ -207,5 +207,5 @@ export function trueUpLockMessage(conflicts: readonly Pick<TrueUpLockConflict, "
   const months = [...new Set(conflicts.map((c) => c.month))].sort().map(monthLabel)
   const comps = [...new Set(conflicts.map((c) => COMPONENT_LABEL[c.component]))]
   const span = months.length > 3 ? `${months[0]} to ${months[months.length - 1]}` : months.join(", ")
-  return `This plan has a true-up applied to what Xero invoiced (${comps.join(", ")}, ${span}). This change would undo it. Undo the true-up first on Finance > Reports > True-up, then reset or change billing.`
+  return `This plan has a true-up applied to what Xero invoiced (${comps.join(", ")}, ${span}). This change would undo it. Undo the true-up first on Finance > Report > Checks > True-up, then reset or change billing.`
 }

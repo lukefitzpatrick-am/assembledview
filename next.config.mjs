@@ -83,8 +83,8 @@ const nextConfig = {
         destination: "/finance/invoicing",
         permanent: true,
       },
-      // FIN-1 — Overview retired; bare /finance → Clients billing
-      { source: "/finance", destination: "/finance/invoicing", permanent: true },
+      // Q646: Finance opens Month-end. Not permanent, so a browser never caches a landing that may change.
+      { source: "/finance", destination: "/finance/month-end", permanent: false },
       { source: "/learning", destination: "/knowledge", permanent: true },
       { source: "/learning/:path*", destination: "/knowledge/:path*", permanent: true },
     ]

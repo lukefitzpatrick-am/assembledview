@@ -2,7 +2,6 @@
 
 import { Fragment, useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { CostsSubNav } from "@/components/finance/sections/costs/CostsSubNav"
 import { EmptyState } from "@/components/finance/sections/EmptyState"
 import { ErrorState } from "@/components/finance/sections/ErrorState"
 import { LoadingState } from "@/components/finance/sections/LoadingState"
@@ -151,7 +150,6 @@ export function CostsClientPaysClient() {
       scopeBar={<SectionScopeBar showingLabel={showingLabel} />}
     >
       <div className="space-y-6">
-        <CostsSubNav />
         <p className="text-sm text-muted-foreground">{CLIENT_PAYS_PAGE_CAPTION}</p>
         <p className="text-xs text-muted-foreground">{CLIENT_PAYS_LINE_DETAIL_NOTE}</p>
 

@@ -43,7 +43,7 @@ test("ADMIN_SIDEBAR_PATHS labels come from the manifest (sidebar SoT)", () => {
     const pathKey = ADMIN_SIDEBAR_PATHS[i]!
     const entry = getRouteByExactPath(pathKey)
     assert.ok(entry, `missing manifest entry for ${pathKey}`)
-    assert.equal(nav[i]!.label, entry!.label)
+    assert.equal(nav[i]!.label, entry!.sidebarLabel ?? entry!.label)
     assert.equal(nav[i]!.path, pathKey)
   }
 })
@@ -143,13 +143,10 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
         id: "finance",
         label: "Finance",
         paths: [
+          "/finance/month-end",
           "/finance/invoicing",
-          "/finance/billing-partner",
           "/finance/costs",
-          "/finance/forecasting",
           "/finance/investment",
-          "/finance/reports/invoiced-vs-expected",
-          "/finance/reports/plan-reconciliation",
         ],
       },
       { id: "work", label: "Work", paths: ["/tasks", "/publishers", "/data-quality", "/site-watch"] },
@@ -176,7 +173,7 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
   const finance = groups.find((g) => g.id === "finance")
   assert.deepEqual(
     finance?.items.map((i) => i.label),
-    ["Clients billing", "Billing partner", "Publishers", "Forecasting", "Investment", "Invoiced vs expected", "Plan reconciliation"]
+    ["Month-end", "Bill", "Pay", "Report"]
   )
 })
 

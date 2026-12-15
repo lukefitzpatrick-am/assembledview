@@ -4,7 +4,7 @@ import { createContext, useContext } from "react"
 
 const FinancePeriodsFlagContext = createContext(false)
 
-/** Server layout injects `FINANCE_PERIODS` so Clients billing can hide the Periods tab. */
+/** Server layout injects `FINANCE_PERIODS` so Month-end can hide the Periods tab. */
 export function FinancePeriodsFlagProvider({
   enabled,
   children,

@@ -126,14 +126,15 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
   },
   "/finance": {
     title: "Finance",
-    summary: "Billing, publisher costs, forecasting and reconciliation. Money here is ex GST unless a page says otherwise.",
+    summary: "Four parts: Month-end, Bill, Pay and Report. Money here is ex GST unless a page says otherwise.",
     steps: [
+      { text: "Finance opens on Month-end. Each part in the sidebar has one row of tabs." },
       { text: "Pick the month and scope in the bar at the top. Every section uses it." },
       { text: "Work the month in order: To bill, then In Xero, then Owed." },
     ],
   },
   "/finance/invoicing": {
-    title: "Clients billing: to bill",
+    title: "Bill: to bill",
     summary: "What each client should be invoiced this month, from the published plans' billing schedules.",
     steps: [
       { text: "Check each client card against its plans. Fix a wrong amount in the plan, not on the invoice." },
@@ -171,8 +172,8 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     ],
   },
   "/finance/costs": {
-    title: "Publishers",
-    summary: "Publisher invoices, accruals and client-pays lines for the month.",
+    title: "Pay",
+    summary: "What we owe suppliers: supplier invoices, accruals, client-pays lines and fixed cost margin.",
   },
   "/pacing": {
     title: "Pacing",

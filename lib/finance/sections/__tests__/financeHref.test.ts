@@ -106,7 +106,6 @@ test("in-section nav sources call financeHref (not a bare path)", () => {
   const root = process.cwd()
   const files = [
     "components/finance/sections/FinanceSectionsShell.tsx",
-    "components/finance/sections/costs/CostsSubNav.tsx",
     "components/finance/sections/xero/XeroSubNav.tsx",
     "components/finance/sections/costs/CostsInvoicesClient.tsx",
     "components/finance/sections/costs/CostsOverviewClient.tsx",

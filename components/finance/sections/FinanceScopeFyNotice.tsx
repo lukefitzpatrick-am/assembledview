@@ -19,7 +19,7 @@ export function FinanceScopeFyNotice() {
         href={financeHref("/finance/invoicing", applied)}
         className="underline underline-offset-2 hover:text-foreground"
       >
-        change it on Clients billing
+        change it on To bill
       </Link>
       .
     </p>

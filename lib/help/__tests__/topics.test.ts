@@ -10,7 +10,7 @@ test("every topic is keyed by a real route", () => {
 
 test("a page uses its own topic, else its nearest parent's", () => {
   assert.equal(helpTopicFor("/mediaplans/mba/ABC001/edit")?.title, "Edit a campaign")
-  assert.equal(helpTopicFor("/finance/invoicing")?.title, "Clients billing: to bill")
+  assert.equal(helpTopicFor("/finance/invoicing")?.title, "Bill: to bill")
   assert.equal(helpTopicFor("/finance/forecasting")?.title, "Finance")
   assert.equal(helpTopicFor("/pacing/social")?.title, "Pacing")
   assert.equal(helpTopicFor("/dashboard/acme/ACME001")?.title, "Campaign dashboard")

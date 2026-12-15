@@ -40,6 +40,8 @@ export type RouteManifestEntry = {
   path: string
   /** Sidebar / palette short name. */
   label: string
+  /** Admin sidebar name when it differs from `label` (a section named after its job, e.g. Finance "Bill"). */
+  sidebarLabel?: string
   /** Document `<title>` (may be longer than label). */
   title: string
   group?: string
@@ -171,15 +173,8 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
   {
     id: "finance",
     label: "Finance",
-    paths: [
-      "/finance/invoicing",
-      "/finance/billing-partner",
-      "/finance/costs",
-      "/finance/forecasting",
-      "/finance/investment",
-      "/finance/reports/invoiced-vs-expected",
-      "/finance/reports/plan-reconciliation",
-    ],
+    // Q645: Month-end (front door), then three jobs. Each owns a tab row (lib/finance/sections/nav.ts).
+    paths: ["/finance/month-end", "/finance/invoicing", "/finance/costs", "/finance/investment"],
   },
   {
     // H5 A: day-to-day work tools out of Admin; Admin keeps only admin tools.
@@ -374,7 +369,7 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     inBottomNav: false,
     roles: ["admin"],
     group: "core",
-    // FIN-1: bare /finance redirects to Clients billing (/finance/invoicing)
+    // Q646: bare /finance redirects to Month-end (/finance/month-end)
   },
   {
     path: "/knowledge",
@@ -898,7 +893,7 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     group: "finance",
     // FN7 permanent redirect → /finance/invoicing
   },
-  // Finance sections IA (FN7 + FIN-1). Staff-only; sidebar = four FINANCE items.
+  // Finance sections IA (Q645). Staff-only; sidebar = Month-end, Bill, Pay, Report.
   {
     path: "/finance/home",
     label: "Finance home",
@@ -910,8 +905,9 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   },
   {
     path: "/finance/invoicing",
-    label: "Clients billing",
-    title: "Finance · Clients billing",
+    label: "To bill",
+    sidebarLabel: "Bill",
+    title: "Finance · To bill",
     icon: "DollarSign",
     inPalette: true,
     inSidebar: true,
@@ -926,7 +922,6 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     title: "Finance · Billing partner",
     icon: "FileText",
     inPalette: true,
-    inSidebar: true,
     roles: ["admin"],
     group: "finance",
     searchTerms: "billing partner advertising associates aa pack",
@@ -962,7 +957,9 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     path: "/finance/month-end",
     label: "Month-end",
     title: "Finance · Month-end",
+    icon: "Clock",
     inPalette: true,
+    inSidebar: true,
     roles: ["admin"],
     group: "finance",
     searchTerms: "month end reconciliation sign off close billing steps po locked approved sent xero drafts",
@@ -996,8 +993,9 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   },
   {
     path: "/finance/costs",
-    label: "Publishers",
-    title: "Finance · Publishers",
+    label: "Pay",
+    breadcrumbLabel: "Pay",
+    title: "Finance · Pay",
     icon: "Building2",
     inPalette: true,
     inSidebar: true,
@@ -1007,8 +1005,8 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   },
   {
     path: "/finance/costs/invoices",
-    label: "Publisher invoices",
-    title: "Finance · Publisher invoices",
+    label: "Supplier invoices",
+    title: "Finance · Supplier invoices",
     inPalette: true,
     roles: ["admin"],
     group: "finance",
@@ -1041,14 +1039,15 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   },
   {
     path: "/finance/investment",
-    label: "Investment",
-    title: "Finance · Investment",
+    label: "Spend and margin",
+    sidebarLabel: "Report",
+    title: "Finance · Spend and margin",
     icon: "Calculator",
     inPalette: true,
     inSidebar: true,
     roles: ["admin"],
     group: "finance",
-    searchTerms: "report spend margin finance",
+    searchTerms: "report spend margin investment finance",
   },
   {
     path: "/finance/forecasting",
@@ -1056,7 +1055,6 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     title: "Finance · Forecasting",
     icon: "TrendingUp",
     inPalette: true,
-    inSidebar: true,
     roles: ["admin"],
     group: "finance",
     searchTerms: "forecast booked targets variance finance",
@@ -1067,7 +1065,6 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     title: "Finance · Invoiced vs expected",
     icon: "FileText",
     inPalette: true,
-    inSidebar: true,
     roles: ["admin"],
     group: "finance",
     searchTerms: "invoiced vs expected xero subtotal delta finance report",
@@ -1078,10 +1075,18 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     title: "Finance · Plan reconciliation",
     icon: "FileText",
     inPalette: true,
-    inSidebar: true,
     roles: ["admin"],
     group: "finance",
     searchTerms: "plan reconciliation schedule months billing gap export finance check",
+  },
+  {
+    path: "/finance/reports",
+    label: "Checks",
+    title: "Finance · Checks",
+    inPalette: true,
+    roles: ["admin"],
+    group: "finance",
+    searchTerms: "checks reconciliation true-up invoiced vs expected plan against billing finance report",
   },
   {
     path: "/finance/reports/true-up",
@@ -1441,7 +1446,7 @@ export function getAdminSidebarNav(): NavLink[] {
     if (!entry) throw new Error(`ADMIN_SIDEBAR_PATHS missing manifest entry: ${path}`)
     return {
       path: entry.path,
-      label: entry.label,
+      label: entry.sidebarLabel ?? entry.label,
       icon: entry.icon,
       exact: entry.sidebarExact,
       searchTerms: entry.searchTerms,
@@ -1459,7 +1464,7 @@ export function getAdminSidebarGroups(): Array<
       if (!entry) throw new Error(`ADMIN_SIDEBAR_GROUPS missing manifest entry: ${path}`)
       return {
         path: entry.path,
-        label: entry.label,
+        label: entry.sidebarLabel ?? entry.label,
         icon: entry.icon,
         exact: entry.sidebarExact,
         searchTerms: entry.searchTerms,
@@ -1487,7 +1492,7 @@ export function getAdminBottomNav(): NavLink[] {
     if (!entry) throw new Error(`ADMIN_BOTTOM_NAV_PATHS missing manifest entry: ${path}`)
     return {
       path: entry.path,
-      label: entry.label,
+      label: entry.sidebarLabel ?? entry.label,
       icon: entry.icon,
       exact: entry.sidebarExact,
     }

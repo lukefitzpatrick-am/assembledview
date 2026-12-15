@@ -69,7 +69,7 @@ export function shapeMonthEndStatus(
       why: "Billed plus this invoice is over the plan by more than $1, this month or in total, and no finance reason covers the amount above plan.",
       // The reason text is left out: staff free text on /finance, where write tools are offered (C-372).
       latestReason: h.reason ? { covers: dollars(h.reason.coversCents), by: h.reason.byName, at: h.reason.at } : null,
-      fix: "A finance admin records a reason covering the amount on Clients billing, or the plan is changed.",
+      fix: "A finance admin records a reason covering the amount on Finance > Bill > To bill, or the plan is changed.",
     })),
     moreHeld: Math.max(0, held.length - MAX_LIST),
     alreadyInXero: inXero.slice(0, MAX_LIST).map((x) => ({ mba: x.mbaNumber, client: x.clientName, xeroInvoice: x.xeroInvoiceNumber })),
@@ -81,7 +81,7 @@ export const getMonthEndStatusTool: AvaTool = {
   definition: {
     name: "get_month_end_status",
     description:
-      "Month end, read only: what Send to accounts would send for a month (count and total ex GST by type, rows with blockers), which media invoices are held above plan and why (plan, billed, amount above plan, how much the latest reason covers and who gave it; the reason text itself is on Clients billing), and which are already in Xero. Filter by MBA or client to answer \"why is this invoice held?\". Never sends, never records a reason.",
+      "Month end, read only: what Send to accounts would send for a month (count and total ex GST by type, rows with blockers), which media invoices are held above plan and why (plan, billed, amount above plan, how much the latest reason covers and who gave it; the reason text itself is on Finance > Bill > To bill), and which are already in Xero. Filter by MBA or client to answer \"why is this invoice held?\". Never sends, never records a reason.",
     input_schema: {
       type: "object",
       properties: {
