@@ -1,5 +1,4 @@
-import { cn } from "@/lib/utils"
-import { KpiTile, type KpiTileProps } from "./KpiTile"
+import type { KpiTileProps } from "./KpiTile"
 
 export interface KpiBandProps {
   tiles: KpiTileProps[]
@@ -10,21 +9,20 @@ export interface KpiBandProps {
   className?: string
 }
 
-export function KpiBand({ tiles, title, subtitle, className }: KpiBandProps) {
-  if (!tiles.length) return null
-  return (
-    <div className={cn("rounded-xl border border-border/60 bg-card/50 p-4", className)}>
-      {title || subtitle ? (
-        <div className="mb-3">
-          {title ? <p className="text-sm font-medium">{title}</p> : null}
-          {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}
-        </div>
-      ) : null}
-      <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-        {tiles.map((t) => (
-          <KpiTile key={t.label} {...t} />
-        ))}
-      </div>
-    </div>
-  )
+/** "0.00%" and the like: a figure that reads as zero. */
+function readsZero(value: string): boolean {
+  const n = Number(value.replace(/[^0-9.-]/g, ""))
+  return value.trim() !== "" && Number.isFinite(n) && n === 0
+}
+
+/**
+ * Q488: tiles with nothing to show stay off the page. A tile with no value
+ * (not tracked, none recorded) and a conversion rate with no conversions.
+ */
+export function visibleKpiTiles(tiles: readonly KpiTileProps[]): KpiTileProps[] {
+  return tiles.filter((tile) => {
+    if (tile.value == null) return false
+    if (/^(CVR|conversion rate)$/i.test(tile.label) && readsZero(tile.value)) return false
+    return true
+  })
 }

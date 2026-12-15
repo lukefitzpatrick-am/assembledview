@@ -121,7 +121,7 @@ describe("CampaignStatusStrip", () => {
     )
     expect(html).toContain("No delivery reported yet.")
     expect(html).not.toContain("behind the plan by")
-    expect(html).not.toContain("Behind plan on spend")
+    expect(html).not.toContain(">Behind<")
   })
 
   it("uses N of M channels copy when spend is unknown but coverage is partial", () => {
@@ -176,7 +176,7 @@ describe("CampaignStatusStrip", () => {
     )
     expect(html).toContain('data-pacing-status="on-track"')
     expect(html).toContain("On track")
-    expect(html).not.toContain("Behind plan on spend")
+    expect(html).not.toContain(">Behind<")
     expect(html).toContain("Delivery is on track against the plan.")
     expect(html).toContain("93% of expected")
   })
@@ -186,7 +186,7 @@ describe("CampaignStatusStrip", () => {
       <CampaignStatusStrip {...FULL} actualSpend={85_000} expectedSpend={100_000} />,
     )
     expect(html).toContain('data-pacing-status="behind"')
-    expect(html).toContain("Behind plan on spend")
+    expect(html).toContain("Behind")
     expect(html).toContain("Spend is behind the plan by")
     expect(html).not.toContain('data-pacing-status="on-track"')
   })
@@ -209,7 +209,7 @@ describe("CampaignStatusStrip", () => {
     expect(portfolioBand).toBe("on-track")
     expect(html).toContain('data-pacing-status="on-track"')
     expect(html).toContain("On track")
-    expect(html).not.toContain("Behind plan on spend")
+    expect(html).not.toContain(">Behind<")
   })
 
   it("shows conversion cells only when passed (client switch on)", () => {

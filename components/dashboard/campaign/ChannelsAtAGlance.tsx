@@ -1,12 +1,22 @@
 "use client"
 
-import { Badge, type BadgeProps } from "@/components/ui/badge"
-import { ProgressBar } from "@/components/ui/ProgressBar"
+import { useState } from "react"
+import { ChevronRight } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { BAND_TEXT, BulletBar, PaceBandBadge, SpendSourceNote } from "@/components/dashboard/delivery/shared/PaceBandBadge"
 import { formatDateShort } from "@/lib/format/date"
 import { formatMoneyCompact } from "@/lib/format/money"
 import type { ChannelCoverageEntry } from "@/lib/delivery/channelCoverage"
-import type { DeliveryStatus } from "@/components/dashboard/delivery/shared/statusColours"
-import { paceVsExpected } from "@/lib/pacing/expectedForWindow"
+import {
+  channelPace,
+  glanceChildLabel,
+  groupGlanceFamilies,
+  pctOfExpected,
+  spendRollup,
+  worstBand,
+  type ChannelPace,
+  type GlanceFamilyGroup,
+} from "@/lib/delivery/clientPace"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { cn } from "@/lib/utils"
 
@@ -18,177 +28,204 @@ export type ChannelsAtAGlanceProps = {
   periodLabel?: "to date" | "in period"
 }
 
-type PillMeta = { label: string; variant: NonNullable<BadgeProps["variant"]> }
-
-function reportingPill(status: DeliveryStatus | null): PillMeta {
-  if (status === "ahead") return { label: "Ahead", variant: "ahead" }
-  if (status === "behind") return { label: "Behind", variant: "behind" }
-  if (status === "on-track") return { label: "On track", variant: "on-track" }
-  return { label: "No data", variant: "secondary" }
+/** A row that has not started, is connecting or has no source shows a plain word, not a pace. */
+function waitingWord(entry: ChannelCoverageEntry, todayISO: string): { pill: string; caption?: string } | null {
+  const expected = entry.expectedToDate ?? 0
+  const notStarted =
+    entry.status === "not_started" ||
+    (expected === 0 && !(entry.deliveredSpend ?? 0) && entry.startsOn != null && entry.startsOn > todayISO)
+  if (notStarted) return { pill: "Not started", ...(entry.startsOn ? { caption: `Starts ${formatDateShort(entry.startsOn)}` } : {}) }
+  if (entry.status === "connecting") return { pill: "Connecting", caption: "Awaiting first report" }
+  if (entry.status === "no_source" && entry.spendAssumed !== true) return { pill: "No source" }
+  return null
 }
 
-function formatImpressions(value: number): string {
-  if (!Number.isFinite(value)) return "—"
+function formatCount(value: number | null | undefined): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—"
   return Math.round(value).toLocaleString("en-AU")
 }
 
-function progressTone(status: DeliveryStatus | null): "success" | "info" | "warning" | "default" {
-  if (status === "ahead") return "success"
-  if (status === "behind") return "warning"
-  if (status === "on-track") return "info"
-  return "default"
+function pctText(pct: number | null): string {
+  return pct == null ? "—" : `${Math.round(pct)}%`
 }
 
-function MetricPair({
-  label,
-  delivered,
-  expected,
-  planned,
-  periodLabel,
-}: {
-  label: string
-  delivered: string
-  /** Null when no expected figure exists: falls back to the planned total. */
-  expected: string | null
-  planned: string
-  periodLabel: string
-}) {
+function SpendCell({ entry, pace }: { entry: ChannelCoverageEntry; pace: ChannelPace }) {
+  if (pace.source === "not-reported") return <SpendSourceNote source="not-reported" />
+  if (entry.deliveredSpend == null || !Number.isFinite(entry.deliveredSpend)) return <span className="text-muted-foreground">—</span>
   return (
-    <div className="min-w-0 space-y-0.5">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="num text-lg font-semibold tabular-nums text-foreground">{delivered}</p>
-      {expected != null ? (
-        <p className="text-xs text-muted-foreground">
-          of {expected} expected {periodLabel} · {planned} planned in total
-        </p>
-      ) : (
-        <p className="text-xs text-muted-foreground">of planned {planned}</p>
-      )}
-    </div>
+    <span className="inline-flex flex-col items-end">
+      <span className="whitespace-nowrap">
+        <span className="font-semibold text-foreground">{formatMoneyCompact(entry.deliveredSpend)}</span>{" "}
+        <span className="text-muted-foreground">of {formatMoneyCompact(entry.expectedToDate ?? 0)}</span>
+      </span>
+      {pace.source === "estimated" || pace.source === "as-booked" ? <SpendSourceNote source={pace.source} /> : null}
+    </span>
   )
 }
 
-function GlanceCard({
+/** Bar on the figure the status is judged on: spend, or delivery when spend is estimated or not reported. */
+function ChannelBullet({ entry, pace }: { entry: ChannelCoverageEntry; pace: ChannelPace }) {
+  const onDelivery = pace.basis === "delivery"
+  const delivered = onDelivery ? entry.deliveredImpressions : entry.deliveredSpend
+  const expected = onDelivery ? (entry.expectedImpressions ?? 0) : (entry.expectedToDate ?? 0)
+  const planned = onDelivery ? entry.plannedImpressions : entry.plannedSpend
+  const noun = onDelivery ? entry.deliverableLabel.toLowerCase() : "spend"
+  return (
+    <BulletBar
+      delivered={delivered}
+      expected={expected}
+      planned={planned}
+      colour={entry.colour}
+      label={`${glanceChildLabel(entry)}: ${noun} ${pctText(pace.pct)} of expected.`}
+    />
+  )
+}
+
+function ChannelRow({
   entry,
   todayISO,
-  periodLabel,
+  nested,
+  name,
+  sub,
 }: {
   entry: ChannelCoverageEntry
   todayISO: string
-  periodLabel: string
+  nested: boolean
+  name: string
+  sub?: string
 }) {
-  const expected = entry.expectedToDate ?? 0
-  const deliveredSpend = entry.deliveredSpend
-  const notStarted =
-    expected === 0 &&
-    (deliveredSpend === 0 || deliveredSpend == null) &&
-    entry.startsOn != null &&
-    entry.startsOn > todayISO
-  const noSource = entry.status === "no_source" && entry.spendAssumed !== true
-  const reporting = entry.status === "reporting" || (expected > 0 && entry.deliveredSpend != null)
-  // A spend that is not a number is No data (NaN sentinel), never a zero.
-  const pace = deliveredSpend != null && Number.isFinite(deliveredSpend) ? paceVsExpected(deliveredSpend, expected) : null
-  const paceStatus: DeliveryStatus | null =
-    expected > 0 && deliveredSpend != null ? (pace?.status ?? "no-data") : entry.deliveryStatus
-  const pill: PillMeta | null = notStarted
-    ? { label: "Not started", variant: "secondary" }
-    : noSource
-      ? null
-      : entry.status === "connecting"
-        ? { label: "Connecting", variant: "secondary" }
-        : entry.status === "not_started"
-          ? {
-              label: `Starts ${formatDateShort(entry.startsOn)}`,
-              variant: "secondary",
-            }
-          : reportingPill(paceStatus)
-
-  const spendDelivered =
-    deliveredSpend === null ? "—" : formatMoneyCompact(deliveredSpend)
-  // Delivered against what was expected for the window, never the whole plan.
-  const barValue = pace ? pace.progress * 100 : 0
-  const caption =
-    noSource
-      ? null
-      : notStarted || entry.status === "not_started"
-        ? `Starts ${formatDateShort(entry.startsOn)}`
-        : entry.status === "connecting"
-          ? "Awaiting first report"
-          : null
-  const showBar = reporting && entry.plannedSpend > 0 && !noSource && !notStarted
-
+  const waiting = waitingWord(entry, todayISO)
+  const pace = channelPace(entry)
   return (
-    <article
-      className="rounded-card border border-border bg-card p-4 shadow-e1"
+    <tr
+      className="border-t border-border"
       data-coverage-key={entry.key}
       data-coverage-status={entry.status}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full"
-            style={{ backgroundColor: entry.colour }}
-            aria-hidden
-          />
-          <h3 className="truncate text-sm font-semibold text-foreground">{entry.label}</h3>
-        </div>
-        {pill ? (
-          <Badge variant={pill.variant} size="sm">
-            {pill.label}
+      <th scope="row" className={cn("px-3 py-2.5 text-left font-normal", nested ? "pl-9" : "font-semibold")}>
+        <span className="inline-flex items-center gap-2">
+          {nested ? (
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: entry.colour }} aria-hidden />
+          ) : null}
+          <span className="text-foreground">{name}</span>
+          {sub ? <span className="text-xs font-normal text-muted-foreground">{sub}</span> : null}
+        </span>
+      </th>
+      <td className="px-3 py-2.5">
+        {waiting ? (
+          <Badge variant="secondary" size="sm">
+            {waiting.pill}
           </Badge>
         ) : (
-          <p className="text-xs text-muted-foreground">No source</p>
+          <PaceBandBadge band={pace.band} />
         )}
-      </div>
+      </td>
+      <td className="px-3 py-2.5 text-right tabular-nums">
+        {waiting ? (
+          <span className="inline-flex flex-col items-end text-muted-foreground">
+            {waiting.caption ?? "—"}
+            {entry.spendAssumed ? <SpendSourceNote source="as-booked" /> : null}
+          </span>
+        ) : (
+          <SpendCell entry={entry} pace={pace} />
+        )}
+      </td>
+      <td className="px-3 py-2.5" data-progress={waiting ? undefined : "true"}>
+        {waiting ? null : <ChannelBullet entry={entry} pace={pace} />}
+      </td>
+      <td className="px-3 py-2.5 text-right">
+        {waiting ? null : (
+          <span className="inline-flex flex-col items-end">
+            <span className={cn("text-lg font-semibold tabular-nums", BAND_TEXT[pace.band])}>{pctText(pace.pct)}</span>
+            {pace.basis === "delivery" && pace.pct != null ? (
+              <span className="text-[11px] text-muted-foreground">
+                {formatCount(entry.deliveredImpressions)} {entry.deliverableLabel.toLowerCase()}
+              </span>
+            ) : null}
+          </span>
+        )}
+      </td>
+      <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{formatMoneyCompact(entry.plannedSpend)}</td>
+    </tr>
+  )
+}
 
-      <div className="mt-4 space-y-1">
-        <p className="num text-lg font-semibold tabular-nums text-foreground">
-          {spendDelivered} of {formatMoneyCompact(expected)} expected {periodLabel}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {formatMoneyCompact(entry.plannedSpend)} planned in total
-        </p>
-        {entry.spendEstimated === true ? (
-          <p className="text-[11px] text-muted-foreground">Estimated</p>
-        ) : null}
-        {entry.spendAssumed === true ? (
-          <p className="text-[11px] text-muted-foreground">Assumed spend</p>
-        ) : null}
-        {entry.spendModelled && entry.spendEstimated !== true ? (
-          <p className="text-[11px] text-muted-foreground">modelled</p>
-        ) : null}
-      </div>
-
-      {entry.plannedImpressions > 0 || entry.deliveredImpressions > 0 ? (
-        <div className="mt-3">
-          <MetricPair
-            label={entry.deliverableLabel}
-            delivered={formatImpressions(entry.deliveredImpressions)}
-            expected={
-              typeof entry.expectedImpressions === "number"
-                ? formatImpressions(entry.expectedImpressions)
-                : null
-            }
-            planned={formatImpressions(entry.plannedImpressions)}
-            periodLabel={periodLabel}
-          />
-        </div>
-      ) : null}
-
-      {showBar ? (
-        <div className="mt-4" data-progress="true">
-          <ProgressBar
-            value={barValue}
-            max={100}
-            size="pacing"
-            color={progressTone(paceStatus)}
-            animated={false}
-          />
-        </div>
-      ) : (
-        <p className="mt-4 text-xs text-muted-foreground">{caption}</p>
-      )}
-    </article>
+function FamilyRows({ group, todayISO }: { group: GlanceFamilyGroup; todayISO: string }) {
+  const [open, setOpen] = useState(false)
+  if (group.entries.length === 1) {
+    const entry = group.entries[0]!
+    const child = glanceChildLabel(entry)
+    return (
+      <tbody>
+        <ChannelRow entry={entry} todayISO={todayISO} nested={false} name={group.label} sub={child !== group.label ? child : undefined} />
+      </tbody>
+    )
+  }
+  const live = group.entries.filter((entry) => waitingWord(entry, todayISO) == null)
+  const worst = worstBand(live.map((entry) => channelPace(entry).band))
+  const money = spendRollup(live)
+  const pct = pctOfExpected(money.delivered, money.expected)
+  const planned = group.entries.reduce((sum, entry) => sum + entry.plannedSpend, 0)
+  const showCount = live.length > 1 && worst.band !== "on-track" && worst.band !== "no-data"
+  return (
+    <tbody>
+      <tr className="border-t border-border bg-muted/40" data-glance-family={group.family}>
+        <th scope="row" className="px-3 py-2.5 text-left">
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 font-semibold text-foreground"
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <ChevronRight aria-hidden className={cn("h-4 w-4 transition-transform", open && "rotate-90")} />
+            {group.label}
+            <span className="text-xs font-normal text-muted-foreground">{group.entries.length} channels</span>
+          </button>
+        </th>
+        <td className="px-3 py-2.5">
+          {live.length > 0 ? (
+            <span className="inline-flex items-center gap-1.5">
+              <PaceBandBadge band={worst.band} />
+              {showCount ? (
+                <span className="text-xs text-muted-foreground">
+                  {worst.count} of {live.length}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+        </td>
+        <td className="px-3 py-2.5 text-right tabular-nums">
+          {money.delivered == null ? (
+            <span className="text-muted-foreground">—</span>
+          ) : (
+            <span className="whitespace-nowrap">
+              <span className="font-semibold text-foreground">{formatMoneyCompact(money.delivered)}</span>{" "}
+              <span className="text-muted-foreground">of {formatMoneyCompact(money.expected)}</span>
+            </span>
+          )}
+        </td>
+        <td className="px-3 py-2.5">
+          {money.delivered == null ? null : (
+            <BulletBar
+              delivered={money.delivered}
+              expected={money.expected}
+              planned={money.planned}
+              colour={group.entries[0]?.colour ?? "hsl(var(--foreground))"}
+              label={`${group.label}: spend ${pctText(pct)} of expected.`}
+            />
+          )}
+        </td>
+        <td className="px-3 py-2.5 text-right text-lg font-semibold tabular-nums text-foreground">
+          {money.delivered == null ? null : pctText(pct)}
+        </td>
+        <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{formatMoneyCompact(planned)}</td>
+      </tr>
+      {open
+        ? group.entries.map((entry) => (
+            <ChannelRow key={entry.key} entry={entry} todayISO={todayISO} nested name={glanceChildLabel(entry)} />
+          ))
+        : null}
+    </tbody>
   )
 }
 
@@ -200,21 +237,37 @@ export function ChannelsAtAGlance({
 }: ChannelsAtAGlanceProps) {
   if (entries.length === 0) return null
   const today = todayISO ?? getMelbourneTodayISO()
-  const ordered = [...entries].sort(
-    (a, b) => (b.expectedToDate ?? 0) - (a.expectedToDate ?? 0) || b.plannedSpend - a.plannedSpend,
-  )
+  const groups = groupGlanceFamilies(entries)
 
   return (
     <section aria-label="Channels at a glance" className={cn("space-y-3", className)}>
       <div>
         <h2 className="text-base font-semibold text-foreground">Channels at a glance</h2>
-        <p className="text-sm text-muted-foreground">Delivered vs expected {periodLabel}</p>
+        <p className="text-sm text-muted-foreground">
+          {entries.length} {entries.length === 1 ? "channel" : "channels"}. Delivered vs expected {periodLabel}.
+        </p>
       </div>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {ordered.map((entry) => (
-          <GlanceCard key={entry.key} entry={entry} todayISO={today} periodLabel={periodLabel} />
-        ))}
+      <div className="overflow-x-auto rounded-card border border-border bg-card">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className="text-xs text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-3 py-2 text-left font-medium">Channel</th>
+              <th scope="col" className="px-3 py-2 text-left font-medium">Status</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">Spend {periodLabel}</th>
+              <th scope="col" className="px-3 py-2 text-left font-medium">Against plan</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">% of expected</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">Planned total</th>
+            </tr>
+          </thead>
+          {groups.map((group) => (
+            <FamilyRows key={group.family} group={group} todayISO={today} />
+          ))}
+        </table>
       </div>
+      <p className="text-xs text-muted-foreground">
+        100% of expected is on track for today. The on track zone is 90 to 110% of expected, ahead is 110 to 115% and over
+        pacing is 115% or more. The bar is the planned total and the tick is expected {periodLabel}.
+      </p>
     </section>
   )
 }

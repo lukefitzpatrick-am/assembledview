@@ -931,3 +931,57 @@ test("assumed spend on the glance counts only the pacing window", () => {
   assert.equal(radio.expectedToDate, 300)
   assert.equal(radio.deliveryStatus, "on-track")
 })
+
+test("Q484: a Channel Factory partner file with views and $0 spend reads spend not reported", () => {
+  const buckets = emptyBuckets()
+  buckets.progVideoLineItems = [
+    {
+      line_item_id: "bicau006pv1",
+      publisher: "Channel Factory",
+      platform: "YouTube",
+      buy_type: "cpv",
+      budget: 12_000,
+      bursts: [{ startDate: "2026-01-01", endDate: "2026-04-01", budget: 12_000 }],
+    },
+  ]
+  const entries = channelCoverage({
+    buckets,
+    sections: [
+      section({
+        key: "programmatic-video",
+        lineIds: ["bicau006pv1"],
+        spendValue: "$0.00",
+        spendStatus: "behind",
+        impressionsTitle: "Views delivery",
+        impressionsValue: "702,770",
+        impressionsStatus: "ahead",
+      }),
+    ],
+    todayISO: TODAY,
+  })
+  const video = entries.find((e) => e.key === "programmatic-video:channel factory")
+  assert.ok(video)
+  assert.equal(video.spendNotReported, true)
+  assert.equal(video.deliveredSpend, null)
+  assert.equal(video.deliveryStatus, "ahead")
+})
+
+test("Q483: views stay out of the strip's expected and planned impressions", () => {
+  const base = {
+    colour: "#000",
+    plannedSpend: 1,
+    deliveredSpend: 1,
+    deliveredImpressions: 1,
+    status: "reporting" as const,
+    spendModelled: false,
+    startsOn: null,
+    deliveryStatus: null,
+    impressionsStatus: null,
+    expectedToDate: 1,
+  }
+  const entries = [
+    { ...base, key: "social-meta", label: "Social · Meta", plannedImpressions: 1_000, expectedImpressions: 100, deliverableLabel: "Impressions" as const },
+    { ...base, key: "programmatic-video:channel factory", label: "CF", plannedImpressions: 900, expectedImpressions: 300, deliverableLabel: "Views" as const },
+  ]
+  assert.equal(sumReportingExpectedImpressions(entries), 100)
+})

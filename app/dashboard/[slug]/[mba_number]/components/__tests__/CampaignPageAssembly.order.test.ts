@@ -44,4 +44,8 @@ describe("CampaignPageAssembly section order", () => {
     expect(source).not.toContain("KpiReview")
     expect(source).not.toContain("onKpiReviewGroups")
   })
+
+  it("sums the strip from the glance rows once they load (Q483)", () => {
+    expect(source).toContain("stripTotalsFromCoverage(coverageCards)")
+  })
 })

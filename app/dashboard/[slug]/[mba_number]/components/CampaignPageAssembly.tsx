@@ -66,6 +66,7 @@ import {
   type ChannelCoverageEntry,
 } from "@/lib/delivery/channelCoverage"
 import { applyCoverageIfChanged } from "@/lib/delivery/coverageEntriesIdentity"
+import { stripTotalsFromCoverage } from "@/lib/delivery/clientPace"
 import { resolvePacingWindow } from "@/lib/pacing/expectedForWindow"
 import { deliveredByLineIdIdentity } from "@/lib/delivery/ganttDeliveredByLineId"
 
@@ -241,12 +242,12 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
     campaign,
     metrics,
     budget,
-    actualSpend,
-    deliveredImpressions,
+    actualSpend: serverActualSpend,
+    deliveredImpressions: serverDeliveredImpressions,
     hasDelivery,
     deliveredAsOf,
     deliveredThroughISO,
-    expectedSpend,
+    expectedSpend: serverExpectedSpend,
     startDate,
     endDate,
     campaignStartISO,
@@ -332,6 +333,17 @@ export default function CampaignPageAssembly(props: CampaignPageAssemblyProps) {
     [coverage, deliveredAsOf],
   )
   const coverageCounts = useMemo(() => coverageReportingCounts(coverage), [coverage])
+  // Q483: once the channels load, the strip is the sum of the glance rows,
+  // delivered and expected over the same channels. Before that, the server totals.
+  const stripFromCoverage = useMemo(
+    () => (coverageCards.length > 0 ? stripTotalsFromCoverage(coverageCards) : null),
+    [coverageCards],
+  )
+  const actualSpend = stripFromCoverage ? (stripFromCoverage.deliveredSpend ?? undefined) : serverActualSpend
+  const expectedSpend = stripFromCoverage?.expectedSpend ?? serverExpectedSpend
+  const deliveredImpressions = stripFromCoverage
+    ? (stripFromCoverage.deliveredImpressions ?? undefined)
+    : serverDeliveredImpressions
   const plannedImpressions =
     coverageCards.length > 0 ? sumReportingPlannedImpressions(coverage) : plannedImpressionsAll
   // Strip impressions read against expected for the pacing window (Melbourne

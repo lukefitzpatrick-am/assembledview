@@ -1,19 +1,16 @@
 "use client"
 
-import { Copy, FileSpreadsheet, ImageDown, RefreshCw } from "lucide-react"
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion"
-import { Badge } from "@/components/ui/badge"
+import { Fragment, useId, useState } from "react"
+import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getMediaBadgeStyle } from "@/lib/charts/registry"
-import { ProgressCard } from "./shared/ProgressCard"
-import { KpiBand } from "./shared/KpiBand"
+import { cardPct, cardsPace } from "@/lib/delivery/clientPace"
+import { formatMoneyCompact } from "@/lib/format/money"
+import { cn } from "@/lib/utils"
+import { BAND_TEXT, BulletBar, PaceBandBadge, SpendSourceNote } from "./shared/PaceBandBadge"
+import { ChipsRow, NumbersRow } from "./shared/NumbersRow"
 import { LineItemBlock } from "./shared/LineItemBlock"
-import { DeliveryDailyChart } from "./common/DeliveryDailyChart"
+import { ChannelDailyChart } from "./common/ChannelDailyChart"
 import { channelMediaRegistryKey } from "./channels/channelMediaTypeColour"
 import { getChannelIcon } from "./channels/getChannelIcon"
 import type { ChannelSectionData } from "./channels/types"
@@ -23,13 +20,13 @@ import {
 } from "./shouldShowChannelAggregate"
 
 function formatLastSynced(d: Date | null): string {
-  if (!d) return "Not yet synced"
-  return new Intl.DateTimeFormat("en-AU", {
-    day: "2-digit",
+  if (!d) return "not yet synced"
+  return `updated ${new Intl.DateTimeFormat("en-AU", {
+    day: "numeric",
     month: "short",
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
-  }).format(d)
+  }).format(d)}`
 }
 
 function formatDateRange(startISO: string, endISO: string): string {
@@ -37,16 +34,16 @@ function formatDateRange(startISO: string, endISO: string): string {
     const d = new Date(iso)
     return Number.isNaN(d.getTime())
       ? iso
-      : new Intl.DateTimeFormat("en-AU", { day: "2-digit", month: "short", year: "numeric" }).format(d)
+      : new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric" }).format(d)
   }
-  return `${fmt(startISO)} - ${fmt(endISO)}`
+  return `${fmt(startISO)} to ${fmt(endISO)}`
 }
 
 export interface ChannelSectionProps {
   data: ChannelSectionData
   /** MBA number for the delivery chart PNG and CSV file name. */
   mbaNumber?: string
-  /** When true, the accordion item is open by default. */
+  /** When true, the panel is open by default. */
   defaultOpen?: boolean
   onRefresh?: () => void
 }
@@ -56,193 +53,244 @@ export {
   shouldShowChannelSectionSummary,
 } from "./shouldShowChannelAggregate"
 
-export function ChannelSection({ data, mbaNumber, defaultOpen = false, onRefresh }: ChannelSectionProps) {
-  const Icon = getChannelIcon(data.key)
-  const accordionDefault = defaultOpen ? [data.key] : []
-  const badge = getMediaBadgeStyle(channelMediaRegistryKey(data.key))
-  // Adapters still compute `aggregate` on ChannelSectionData; this only gates render.
-  const showAggregate = shouldShowChannelAggregate(data.key, data.lineItems.length)
-  const showSummary = shouldShowChannelSectionSummary(data.key, data.lineItems.length)
-  const flatSingleLine =
-    !showSummary && data.lineItems.length === 1 ? data.lineItems[0] : null
-  const exportName = mbaNumber ? { mba: mbaNumber, channel: data.key } : undefined
+type LineRow = ChannelSectionData["lineItems"][number]
 
-  const actionButtons = (
-    <div className="flex items-center gap-1">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label="Refresh"
-        onClick={onRefresh}
-        disabled={!onRefresh}
-        title={onRefresh ? "Refresh channel delivery" : "Refresh is not available for this channel yet"}
-      >
-        <RefreshCw className="h-4 w-4" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label="Export image"
-        disabled
-        title="Image export is not wired yet"
-      >
-        <ImageDown className="h-4 w-4" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label="Export CSV"
-        disabled
-        title="CSV export is not wired yet"
-      >
-        <FileSpreadsheet className="h-4 w-4" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label="Copy link"
-        disabled
-        title="Copy link is not wired yet"
-      >
-        <Copy className="h-4 w-4" />
-      </Button>
+function LineItemsTable({
+  data,
+  partnerFile,
+  exportName,
+}: {
+  data: ChannelSectionData
+  partnerFile: boolean
+  exportName?: { mba: string; channel: string }
+}) {
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
+  const toggle = (id: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-semibold text-foreground">Line items ({data.lineItems.length})</p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className="text-xs text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-2 py-2 text-left font-medium">Line item</th>
+              <th scope="col" className="px-2 py-2 text-left font-medium">Status</th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">Spend to date</th>
+              <th scope="col" className="px-2 py-2 text-left font-medium">Against plan</th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">Delivery</th>
+              <th scope="col" className="w-8 px-2 py-2"><span className="sr-only">Details</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.lineItems.map((li: LineRow) => {
+              const [spend, deliverable] = li.block.progressCards
+              const pace = cardsPace(li.block.progressCards, { partnerFile })
+              const spendPct = cardPct(spend)
+              const deliveryPct = cardPct(deliverable)
+              const isOpen = open.has(li.id)
+              return (
+                <Fragment key={li.id}>
+                  <tr className="border-t border-border" data-line-row={li.id}>
+                    <th scope="row" className="max-w-[320px] px-2 py-2.5 text-left font-medium">
+                      <span className="block truncate" title={li.block.fullName ?? li.block.name}>
+                        {li.block.name}
+                      </span>
+                    </th>
+                    <td className="px-2 py-2.5">
+                      {pace.pct == null ? null : <PaceBandBadge band={pace.band} />}
+                    </td>
+                    <td className="px-2 py-2.5 text-right tabular-nums">
+                      {pace.source === "not-reported" ? (
+                        <SpendSourceNote source="not-reported" />
+                      ) : (
+                        <span className="whitespace-nowrap">
+                          <span className="font-semibold">{spend.value}</span>
+                          {typeof spend.expected === "number" ? (
+                            <span className="text-muted-foreground"> of {formatMoneyCompact(spend.expected)}</span>
+                          ) : null}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-2.5">
+                      {pace.source === "not-reported" ? null : (
+                        <BulletBar
+                          delivered={spendPct == null ? null : ((spend.expected ?? 0) * spendPct) / 100}
+                          expected={spend.expected ?? 0}
+                          planned={spend.plannedTotal ?? spend.expected ?? 0}
+                          colour={data.mediaTypeColour}
+                          label={`${li.block.name}: spend ${spendPct == null ? "no expected figure" : `${Math.round(spendPct)}% of expected`}.`}
+                        />
+                      )}
+                    </td>
+                    <td className="px-2 py-2.5 text-right tabular-nums">
+                      <span className="whitespace-nowrap">
+                        {deliverable.value}{" "}
+                        <span className={cn(pace.statusIndex === 1 ? BAND_TEXT[pace.band] : "text-muted-foreground")}>
+                          {deliveryPct == null ? "" : `${Math.round(deliveryPct)}%`}
+                        </span>
+                      </span>
+                    </td>
+                    <td className="px-2 py-2.5 text-right">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        aria-expanded={isOpen}
+                        aria-label={`${isOpen ? "Hide" : "Show"} details for ${li.block.name}`}
+                        onClick={() => toggle(li.id)}
+                      >
+                        <ChevronRight aria-hidden className={cn("h-4 w-4 transition-transform", isOpen && "rotate-90")} />
+                      </Button>
+                    </td>
+                  </tr>
+                  {isOpen ? (
+                    <tr className="bg-muted/30">
+                      <td colSpan={6} className="px-2 py-3">
+                        <LineItemBlock
+                          {...li.block}
+                          lineItemId={li.id}
+                          startsOn={data.dateRange.startISO}
+                          exportName={exportName}
+                          colour={data.mediaTypeColour}
+                          partnerFile={partnerFile}
+                          showName={false}
+                          flight={data.dateRange}
+                        />
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
+}
+
+/**
+ * Q481 option 1: one flat panel per channel. Header, one row of numbers,
+ * the daily chart, then line items as table rows. No card inside a card.
+ */
+export function ChannelSection({ data, mbaNumber, defaultOpen = false, onRefresh }: ChannelSectionProps) {
+  const [open, setOpen] = useState(defaultOpen)
+  const bodyId = useId()
+  const Icon = getChannelIcon(data.key)
+  const badge = getMediaBadgeStyle(channelMediaRegistryKey(data.key))
+  const showAggregate = shouldShowChannelAggregate(data.key, data.lineItems.length)
+  const showSummary = shouldShowChannelSectionSummary(data.key, data.lineItems.length)
+  const flatSingleLine = !showSummary && data.lineItems.length === 1 ? data.lineItems[0] : null
+  const exportName = mbaNumber ? { mba: mbaNumber, channel: data.key } : undefined
+  const partnerFile = data.connections.some((c) => c.tone === "partner-file")
+  const headerCards = flatSingleLine ? flatSingleLine.block.progressCards : data.aggregate.progressCards
+  const pace = cardsPace(headerCards, { partnerFile })
+  const sources = data.connections.map((c) => c.label).join(", ")
+  const [spendCard, deliverableCard] = data.aggregate.progressCards
 
   return (
-    <Accordion type="multiple" defaultValue={accordionDefault} className="w-full">
-      <AccordionItem value={data.key} className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-        <AccordionTrigger className="px-4 py-3 hover:no-underline">
-          <div className="flex w-full items-center gap-3">
-            <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
-              style={{
-                backgroundColor: badge.backgroundColor,
-                borderColor: badge.borderColor,
-                color: badge.color,
-              }}
-              aria-hidden
-            >
-              <Icon className="h-4 w-4" />
-            </span>
-            <div className="min-w-0 flex-1 text-left">
-              <p className="text-sm font-semibold text-foreground">{data.title}</p>
-              <p className="text-xs text-muted-foreground">
-                {formatDateRange(data.dateRange.startISO, data.dateRange.endISO)}
-              </p>
-            </div>
-            <div className="hidden flex-wrap items-center gap-1 sm:flex">
-              {data.connections.map((c) => (
-                <Badge
-                  key={c.label}
-                  variant="secondary"
-                  className="rounded-full px-2 py-0.5 text-[10px]"
-                >
-                  {c.label}
-                </Badge>
-              ))}
-              <Badge variant="outline" className="rounded-full px-2 py-0.5 text-[10px]">
-                Last synced {formatLastSynced(data.lastSyncedAt)}
-              </Badge>
-            </div>
-          </div>
-        </AccordionTrigger>
-        <AccordionContent className="space-y-4 p-4 pt-0">
-          {/* Actions always render; chips only with the aggregate roll-up. */}
-          <div
-            className={
-              showSummary
-                ? "flex flex-wrap items-center justify-between gap-3 border-t border-border/40 pt-4"
-                : "flex flex-wrap items-center justify-end gap-3 border-t border-border/40 pt-4"
-            }
+    <section
+      className="overflow-hidden rounded-2xl border border-border bg-card"
+      aria-label={data.title}
+      data-channel-key={data.key}
+    >
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+            style={{ backgroundColor: badge.backgroundColor, color: badge.color }}
+            aria-hidden
           >
-            {showSummary ? (
-              <div className="flex flex-wrap gap-2">
-                {data.aggregate.summaryChips.map((c) => (
-                  <div
-                    key={c.label}
-                    className="rounded-lg bg-muted/40 px-3 py-1.5"
-                  >
-                    <p className="text-[11px] text-muted-foreground">{c.label}</p>
-                    <p className="num text-sm font-semibold">{c.value}</p>
-                    {c.caption ? (
-                      <p className="text-[10px] text-muted-foreground">{c.caption}</p>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            ) : null}
-            {actionButtons}
-          </div>
+            <Icon className="h-4 w-4" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-foreground">{data.title}</span>
+            <span className="block text-xs text-muted-foreground">
+              {formatDateRange(data.dateRange.startISO, data.dateRange.endISO)}
+            </span>
+          </span>
+        </button>
+        <div className="flex items-center gap-2">
+          {pace.pct == null ? null : <PaceBandBadge band={pace.band} />}
+          <span className="hidden text-xs text-muted-foreground sm:inline">
+            {sources ? `${sources}, ` : ""}
+            {formatLastSynced(data.lastSyncedAt)}
+          </span>
+          {onRefresh ? (
+            <Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label="Refresh" title="Refresh channel delivery" onClick={onRefresh}>
+              <RefreshCw className="h-3.5 w-3.5" />
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            aria-label={open ? `Close ${data.title}` : `Open ${data.title}`}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <ChevronDown aria-hidden className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+          </Button>
+        </div>
+      </div>
 
+      {open ? (
+        <div id={bodyId} className="space-y-5 px-4 pb-4">
           {showAggregate ? (
-            <>
-              <div className="grid gap-3 md:grid-cols-2">
-                {data.aggregate.progressCards.map((card, index) => (
-                  <ProgressCard key={index} {...card} />
-                ))}
-              </div>
-
-              <KpiBand {...data.aggregate.kpiBand} />
-            </>
+            <NumbersRow
+              cards={data.aggregate.progressCards}
+              tiles={data.aggregate.kpiBand.tiles}
+              colour={data.mediaTypeColour}
+              partnerFile={partnerFile}
+            />
+          ) : showSummary ? (
+            <ChipsRow chips={data.aggregate.summaryChips} />
           ) : null}
 
           {showSummary ? (
-            <DeliveryDailyChart
+            <ChannelDailyChart
               daily={data.aggregate.chart.daily}
-              series={data.aggregate.chart.series}
+              colour={data.mediaTypeColour}
+              startISO={data.dateRange.startISO}
+              endISO={data.dateRange.endISO}
+              // Mixed units across programmatic lines have no one planned deliverable.
+              planned={{ spend: spendCard.plannedTotal, ...(showAggregate ? { deliverable: deliverableCard.plannedTotal } : {}) }}
               asAtDate={data.aggregate.chart.asAtDate}
-              brandColour={data.aggregate.chart.brandColour}
               startsOn={data.aggregate.chart.startsOn ?? data.dateRange.startISO}
               exportName={exportName}
-              title="Daily delivery"
-              subtitle={data.aggregate.chart.series.map((s) => s.label).join(" + ")}
             />
           ) : null}
 
           {flatSingleLine ? (
-            <div className="overflow-hidden rounded-xl border border-border/40 bg-card p-3">
-              <LineItemBlock
-                {...flatSingleLine.block}
-                lineItemId={flatSingleLine.id}
-                startsOn={data.dateRange.startISO}
-                exportName={exportName}
-              />
-            </div>
+            <LineItemBlock
+              {...flatSingleLine.block}
+              lineItemId={flatSingleLine.id}
+              startsOn={data.dateRange.startISO}
+              exportName={exportName}
+              colour={data.mediaTypeColour}
+              partnerFile={partnerFile}
+              flight={data.dateRange}
+            />
           ) : data.lineItems.length > 0 ? (
-            <div className="space-y-2 pt-2">
-              <p className="text-xs font-medium text-muted-foreground">
-                Line items ({data.lineItems.length})
-              </p>
-              <Accordion type="multiple" className="space-y-2">
-                {data.lineItems.map((li) => (
-                  <AccordionItem
-                    key={li.id}
-                    value={li.id}
-                    className="overflow-hidden rounded-xl border border-border/40 bg-card"
-                  >
-                    <AccordionTrigger className="px-3 py-2 hover:no-underline">
-                      <span className="text-sm font-medium">{li.block.name}</span>
-                    </AccordionTrigger>
-                    <AccordionContent className="border-t border-border/40 p-3">
-                      <LineItemBlock
-                        {...li.block}
-                        lineItemId={li.id}
-                        startsOn={data.dateRange.startISO}
-                        exportName={exportName}
-                      />
-                    </AccordionContent>
-                  </AccordionItem>
-                ))}
-              </Accordion>
-            </div>
+            <LineItemsTable data={data} partnerFile={partnerFile} exportName={exportName} />
           ) : null}
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
+        </div>
+      ) : null}
+    </section>
   )
 }

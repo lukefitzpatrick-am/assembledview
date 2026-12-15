@@ -57,6 +57,11 @@ export type ChannelCoverageEntry = {
   expectedToDate?: number
   /** True when the channel's dollars include assumed spend. */
   spendAssumed?: boolean
+  /**
+   * Q484: a partner file (Channel Factory) reports delivery and no spend.
+   * `deliveredSpend` is null and the channel is judged on delivery.
+   */
+  spendNotReported?: boolean
 }
 
 export type ChannelCoverageBuckets = {
@@ -615,7 +620,7 @@ export function sumReportingExpectedImpressionsToDate(entries: ChannelCoverageEn
   let total = 0
   let seen = false
   for (const entry of visibleCoverageCards(entries)) {
-    if (entry.status !== "reporting") continue
+    if (entry.status !== "reporting" || entry.deliverableLabel === "Views") continue
     const value = entry.expectedImpressionsToDate
     if (typeof value !== "number" || !Number.isFinite(value)) continue
     seen = true
@@ -634,7 +639,8 @@ export function sumReportingExpectedImpressions(entries: ChannelCoverageEntry[])
   let total = 0
   let seen = false
   for (const entry of visibleCoverageCards(entries)) {
-    if (entry.status !== "reporting") continue
+    // Q483: views are not impressions. The strip leaves them out of both sides.
+    if (entry.status !== "reporting" || entry.deliverableLabel === "Views") continue
     const value = entry.expectedImpressions
     if (typeof value !== "number" || !Number.isFinite(value)) continue
     seen = true
@@ -646,7 +652,7 @@ export function sumReportingExpectedImpressions(entries: ChannelCoverageEntry[])
 export function sumReportingPlannedImpressions(entries: ChannelCoverageEntry[]): number {
   let total = 0
   for (const entry of visibleCoverageCards(entries)) {
-    if (entry.status !== "reporting") continue
+    if (entry.status !== "reporting" || entry.deliverableLabel === "Views") continue
     if (Number.isFinite(entry.plannedImpressions) && entry.plannedImpressions > 0) {
       total += entry.plannedImpressions
     }
@@ -747,6 +753,13 @@ function entriesFromGroups(groups: Map<string, Acc>, input: ChannelCoverageInput
     const plannedFromSection = plannedDeliverablesFromCards(acc, section)
     const expectedImpressions = expectedDeliverablesFromCards(acc, section, "expected")
     const expectedImpressionsToDate = expectedDeliverablesFromCards(acc, section, "expectedToDate")
+    // Q484: a partner file sends delivery with no spend. $0 would read as Behind.
+    const spendNotReported =
+      acc.mapRow?.delivery_source === "partner_file" &&
+      !spendEstimated &&
+      !hideSpend &&
+      delivered.spend === 0 &&
+      delivered.impressions > 0
     entries.push({
       key: acc.key,
       label: groupLabel(acc.family, acc.publisherKey),
@@ -756,13 +769,15 @@ function entriesFromGroups(groups: Map<string, Acc>, input: ChannelCoverageInput
       expectedImpressions,
       expectedImpressionsToDate,
       deliverableLabel: deliverableLabelFromCards(acc, section),
-      deliveredSpend: hideSpend ? null : delivered.spend,
+      deliveredSpend: hideSpend || spendNotReported ? null : delivered.spend,
       deliveredImpressions: delivered.impressions,
       status,
       spendModelled: modelled,
       ...(spendEstimated ? { spendEstimated: true } : {}),
+      ...(spendNotReported ? { spendNotReported: true } : {}),
       startsOn: acc.earliestPaidStart ?? acc.earliestStart,
-      deliveryStatus: status === "reporting" ? delivered.deliveryStatus : null,
+      deliveryStatus:
+        status !== "reporting" ? null : spendNotReported ? delivered.impressionsStatus : delivered.deliveryStatus,
       impressionsStatus: status === "reporting" ? delivered.impressionsStatus : null,
     })
     if (spendFromAssumedCards(acc, section)) assumedInSpend.add(entries[entries.length - 1]!)

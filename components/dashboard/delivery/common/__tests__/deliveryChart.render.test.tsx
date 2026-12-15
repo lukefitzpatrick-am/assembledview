@@ -305,7 +305,7 @@ function channelSection(input: {
 }
 
 describe("delivery containers", () => {
-  it.each(CONTAINERS)("$title uses the shared chart chrome", (container) => {
+  it.each(CONTAINERS)("$title draws one measure at a time in the media type colour (Q481, Q489)", (container) => {
     const daily = [
       {
         date: "2026-04-01",
@@ -326,14 +326,12 @@ describe("delivery containers", () => {
     )
 
     expect(html).toContain(DELIVERY_CHART_CHANNEL_HEIGHT_CLASS)
-    expect(html).toContain('data-legend-position="under-title"')
-    expect(html).toContain('data-axis-domain="0"')
-    expect(html).toContain(`data-series-colour="${DELIVERY_CHART_COLOUR.delivered}"`)
-    expect(html).toContain(`data-series-format="${container.leftFormat}"`)
-    expect(html).toContain(`data-series-format="${container.rightFormat}"`)
-    expect(html).not.toContain('data-series-key="planned"')
-    expect(html).not.toContain('data-series-key="cumulativePace"')
-    expect(html).not.toContain("var(--channel-sentinel)")
+    // Spend first; direct digital has no spend series and opens on impressions.
+    expect(html).toMatch(container.leftFormat === "currency-compact" ? /data-chart-measure="spend"/ : /data-chart-measure="(deliverable|clicks)"/)
+    // A switch only when there is more than one measure (direct video has impressions only).
+    if (container.key !== "digital-video") expect(html).toContain('aria-label="Measure"')
+    // The dual-axis legend of the old chart is gone.
+    expect(html).not.toContain('data-legend-position="under-title"')
   })
 
   it("renders a line chart with the same component at the small size", () => {
@@ -353,10 +351,7 @@ describe("delivery containers", () => {
     )
     expect(html).toContain(DELIVERY_CHART_LINE_HEIGHT_CLASS)
     expect(html).not.toContain("sm:h-[240px]")
-    expect(html).toContain('data-legend-position="under-title"')
-    expect(html).toContain(`data-series-colour="${DELIVERY_CHART_COLOUR.delivered}"`)
-    expect(html).toContain('data-series-format="currency-compact"')
-    expect(html).not.toContain('data-series-key="planned"')
+    expect(html).toContain('data-chart-measure="spend"')
   })
 
   it.each([

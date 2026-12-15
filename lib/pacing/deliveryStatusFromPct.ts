@@ -9,8 +9,8 @@
  *   status pills, KPI tiles, search / social / programmatic / direct-digital adapters)
  * - `lib/reports/campaignReport/buildCampaignReportDeck.ts` pace colour
  *   (Ahead is coral; every other band is ink)
- * `CampaignStatusStrip` has an Over-pacing pill, but it calls this helper,
- * so ≥115 still reads Ahead of plan on the strip.
+ * The client campaign page (strip, glance, channel panels) reads the full
+ * band through `lib/delivery/clientPace.ts`, so it shows Over pacing.
  */
 
 import {

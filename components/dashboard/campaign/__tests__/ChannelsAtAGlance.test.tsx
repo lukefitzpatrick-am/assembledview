@@ -25,41 +25,119 @@ function entry(partial: Partial<ChannelCoverageEntry> & Pick<ChannelCoverageEntr
   }
 }
 
-describe("ChannelsAtAGlance", () => {
-  it("renders heading, caption, and a reporting progress card", () => {
+describe("ChannelsAtAGlance (Q480 by family, closed by default)", () => {
+  it("groups by family in Pacing's order with every family closed", () => {
     const html = renderToStaticMarkup(
       <ChannelsAtAGlance
+        todayISO="2026-10-12"
         entries={[
-          entry({
-            key: "social-meta",
-            label: "Social · Meta",
-            status: "reporting",
-            deliveryStatus: "ahead",
-          }),
+          entry({ key: "programmatic-display:dv360", label: "Prog Display · DV360", status: "reporting", deliveredSpend: 90, expectedToDate: 100 }),
+          entry({ key: "social-meta", label: "Social · Meta", status: "reporting", deliveredSpend: 99, expectedToDate: 100 }),
+          entry({ key: "social-tiktok", label: "Social · TikTok", status: "reporting", deliveredSpend: 54, expectedToDate: 100 }),
+          entry({ key: "search", label: "Search", status: "reporting", deliveredSpend: 103, expectedToDate: 100 }),
         ]}
       />,
     )
     expect(html).toContain("Channels at a glance")
-    expect(html).toContain("Delivered vs expected to date")
-    expect(html).toContain("Social · Meta")
-    expect(html).toContain("Ahead")
-    expect(html).toContain("of planned")
-    expect(html).not.toContain("Awaiting first report")
+    expect(html).toContain("4 channels. Delivered vs expected to date.")
+    const search = html.indexOf(">Search<")
+    const social = html.indexOf('data-glance-family="social"')
+    const prog = html.indexOf(">Programmatic<")
+    expect(search).toBeGreaterThan(-1)
+    expect(social).toBeGreaterThan(search)
+    expect(prog).toBeGreaterThan(social)
+    // Closed: the family row only, with its worst channel and a count.
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).not.toContain('data-coverage-key="social-meta"')
+    expect(html).toContain("2 channels")
+    expect(html).toContain('data-pace-band="behind"')
+    expect(html).toContain("1 of 2")
+    // Single channel families show their one row.
+    expect(html).toContain('data-coverage-key="search"')
+    expect(html).toContain('data-coverage-key="programmatic-display:dv360"')
+    expect(html).toContain("Display · DV360")
   })
 
-  it("shows Connecting and Awaiting first report without a progress bar", () => {
+  it("uses Pacing's words and bands: On track at 98%, Behind at 44%, Over pacing at 139%", () => {
+    const at = (delivered: number) =>
+      renderToStaticMarkup(
+        <ChannelsAtAGlance
+          todayISO="2026-10-12"
+          entries={[entry({ key: "social-meta", label: "Social · Meta", status: "reporting", deliveredSpend: delivered, expectedToDate: 100, plannedSpend: 300 })]}
+        />,
+      )
+    expect(at(98)).toContain('data-pace-band="on-track"')
+    expect(at(98)).toContain("98%")
+    expect(at(44)).toContain('data-pace-band="behind"')
+    expect(at(112)).toContain('data-pace-band="ahead"')
+    expect(at(139)).toContain('data-pace-band="over-pacing"')
+    expect(at(139)).toContain("Over pacing")
+    expect(at(44)).not.toContain("Off pace")
+  })
+
+  it("colours the bar with the channel's media type colour (Q481)", () => {
     const html = renderToStaticMarkup(
       <ChannelsAtAGlance
+        entries={[entry({ key: "search", label: "Search", status: "reporting", colour: "rgb(181, 211, 55)", deliveredSpend: 50, expectedToDate: 100 })]}
+      />,
+    )
+    expect(html).toContain("fill:rgb(181, 211, 55)")
+  })
+
+  it("judges estimated spend on delivery and labels it Estimated (Q485, Q487)", () => {
+    const html = renderToStaticMarkup(
+      <ChannelsAtAGlance
+        todayISO="2026-10-12"
         entries={[
           entry({
-            key: "social-reddit",
-            label: "Social · Reddit",
-            status: "connecting",
-            deliveredSpend: 0,
-            deliveredImpressions: 0,
-            deliveryStatus: null,
+            key: "digital-display",
+            label: "Digital Display",
+            status: "reporting",
+            deliveredSpend: 102,
+            expectedToDate: 100,
+            spendEstimated: true,
+            deliveredImpressions: 311,
+            expectedImpressions: 100,
           }),
         ]}
+      />,
+    )
+    expect(html).toContain('data-spend-source="estimated"')
+    expect(html).toContain("Estimated")
+    expect(html).toContain('data-pace-band="over-pacing"')
+    expect(html).toContain("311%")
+    expect(html).not.toContain("modelled")
+  })
+
+  it("shows Spend not reported for a partner file and judges it on views (Q484)", () => {
+    const html = renderToStaticMarkup(
+      <ChannelsAtAGlance
+        todayISO="2026-10-12"
+        entries={[
+          entry({
+            key: "programmatic-video:channel factory",
+            label: "Prog Video · Channel Factory",
+            status: "reporting",
+            deliveredSpend: null,
+            spendNotReported: true,
+            expectedToDate: 30_000,
+            deliveredImpressions: 702_770,
+            expectedImpressions: 300_000,
+            deliverableLabel: "Views",
+          }),
+        ]}
+      />,
+    )
+    expect(html).toContain("Spend not reported")
+    expect(html).toContain("234%")
+    expect(html).toContain("702,770 views")
+    expect(html).not.toContain('data-pace-band="behind"')
+  })
+
+  it("shows Connecting and Awaiting first report without a bar", () => {
+    const html = renderToStaticMarkup(
+      <ChannelsAtAGlance
+        entries={[entry({ key: "social-reddit", label: "Social · Reddit", status: "connecting", deliveredSpend: 0, deliveredImpressions: 0 })]}
       />,
     )
     expect(html).toContain("Connecting")
@@ -67,215 +145,40 @@ describe("ChannelsAtAGlance", () => {
     expect(html).not.toContain('data-progress="true"')
   })
 
-  it("shows Starts {date} for not_started groups", () => {
+  it("shows Newspaper with no source and no pace pill", () => {
     const html = renderToStaticMarkup(
-      <ChannelsAtAGlance
-        entries={[
-          entry({
-            key: "programmatic-video:channel factory",
-            label: "Prog Video · Channel Factory",
-            status: "not_started",
-            startsOn: "2026-06-01",
-            deliveredSpend: 0,
-            deliveredImpressions: 0,
-            deliveryStatus: null,
-          }),
-        ]}
-      />,
-    )
-    expect(html).toContain("Starts")
-    expect(html).toMatch(/Starts 1 Jun(?:e)? 2026/)
-  })
-
-  it("renders an em dash for zero-$ spend and a modelled label when flagged", () => {
-    const hidden = renderToStaticMarkup(
-      <ChannelsAtAGlance
-        entries={[
-          entry({
-            key: "digital-display",
-            label: "Digital Display",
-            status: "reporting",
-            deliveredSpend: null,
-            spendModelled: false,
-            deliveryStatus: "on-track",
-          }),
-        ]}
-      />,
-    )
-    expect(hidden).toContain("—")
-    expect(hidden).not.toContain("modelled")
-
-    const modelled = renderToStaticMarkup(
-      <ChannelsAtAGlance
-        entries={[
-          entry({
-            key: "programmatic-video:twitch",
-            label: "Prog Video · Twitch",
-            status: "reporting",
-            deliveredSpend: 1_500,
-            spendModelled: true,
-            deliveryStatus: "behind",
-          }),
-        ]}
-      />,
-    )
-    expect(modelled).toContain("modelled")
-    expect(modelled).toContain("Behind")
-  })
-
-  it("labels the deliverable Views when the whole group is CPV", () => {
-    const html = renderToStaticMarkup(
-      <ChannelsAtAGlance
-        entries={[
-          entry({
-            key: "programmatic-video:channel factory",
-            label: "Prog Video · Channel Factory",
-            status: "reporting",
-            deliverableLabel: "Views",
-            plannedImpressions: 885_173,
-            deliveredImpressions: 86_956,
-            deliveryStatus: "behind",
-          }),
-        ]}
-      />,
-    )
-    expect(html).toContain("Views")
-    expect(html).not.toMatch(/>Impressions</)
-  })
-
-  it("reads On track at 98% of expected and Behind at 44%", () => {
-    const social = renderToStaticMarkup(
       <ChannelsAtAGlance
         todayISO="2026-10-12"
         entries={[
-          entry({
-            key: "social-meta",
-            label: "Social · Meta",
-            status: "reporting",
-            deliveredSpend: 98,
-            expectedToDate: 100,
-            plannedSpend: 200,
-            deliveryStatus: "behind",
-          }),
+          entry({ key: "newspaper", label: "Newspaper", status: "no_source", deliveredSpend: null, expectedToDate: 12_952, plannedSpend: 30_000, spendAssumed: false }),
         ]}
       />,
     )
-    expect(social).toContain("On track")
-    expect(social).toContain("expected to date")
-    expect(social).toContain("planned in total")
-
-    const display = renderToStaticMarkup(
-      <ChannelsAtAGlance
-        todayISO="2026-10-12"
-        entries={[
-          entry({
-            key: "digital-display",
-            label: "Digital Display",
-            status: "reporting",
-            deliveredSpend: 44,
-            expectedToDate: 100,
-            plannedSpend: 200,
-            deliveryStatus: "on-track",
-            spendEstimated: true,
-          }),
-        ]}
-      />,
-    )
-    expect(display).toContain("Behind")
-    expect(display).toContain("Estimated")
-    // The bar is delivered ÷ expected (44 of 100), not ÷ planned, and has no marker.
-    expect(display).not.toContain('data-expected-marker="true"')
-    expect(display).toContain("width:44%")
-  })
-
-  it("shows impressions against expected with the planned total as information", () => {
-    const html = renderToStaticMarkup(
-      <ChannelsAtAGlance
-        todayISO="2026-10-20"
-        entries={[
-          entry({
-            key: "digital-display",
-            label: "Digital Display",
-            status: "reporting",
-            deliveredImpressions: 372_723,
-            expectedImpressions: 335_613,
-            plannedImpressions: 2_862_402,
-            deliveredSpend: 6_392.2,
-            expectedToDate: 5_755.77,
-            plannedSpend: 20_145.18,
-          }),
-        ]}
-      />,
-    )
-    expect(html).toContain("of 335,613 expected to date")
-    expect(html).toContain("2,862,402 planned in total")
-    expect(html).not.toContain("of planned")
+    expect(html).toContain("Newspaper")
+    expect(html).toContain("No source")
+    expect(html).not.toContain("data-pace-band")
   })
 
   it("says in period when a date filter narrows the window", () => {
     const html = renderToStaticMarkup(
       <ChannelsAtAGlance
         periodLabel="in period"
-        entries={[
-          entry({
-            key: "social-meta",
-            label: "Social · Meta",
-            status: "reporting",
-            deliveredSpend: 50,
-            expectedToDate: 100,
-            expectedImpressions: 1_000,
-          }),
-        ]}
+        entries={[entry({ key: "social-meta", label: "Social · Meta", status: "reporting", deliveredSpend: 50, expectedToDate: 100 })]}
       />,
     )
     expect(html).toContain("Delivered vs expected in period")
-    expect(html).toContain("expected in period")
     expect(html).not.toContain("expected to date")
   })
 
-  it("shows Newspaper with no source and no pace pill", () => {
+  it("a delivered spend that is not a number is no data, never Behind", () => {
     const html = renderToStaticMarkup(
       <ChannelsAtAGlance
         todayISO="2026-10-12"
-        entries={[
-          entry({
-            key: "newspaper",
-            label: "Newspaper",
-            status: "no_source",
-            deliveredSpend: null,
-            expectedToDate: 12_952.09,
-            plannedSpend: 30_000,
-            deliveryStatus: null,
-            spendAssumed: false,
-          }),
-        ]}
+        entries={[entry({ key: "social-meta", label: "Social · Meta", status: "reporting", deliveredSpend: Number.NaN, expectedToDate: 100 })]}
       />,
     )
-    expect(html).toContain("Newspaper")
-    expect(html).toContain("No source")
-    expect(html).not.toContain("On track")
-    expect(html).not.toContain("Behind")
-    expect(html).not.toContain("Ahead")
-  })
-
-  it("labels Not started when expected is 0 and the start is still ahead", () => {
-    const html = renderToStaticMarkup(
-      <ChannelsAtAGlance
-        todayISO="2026-10-12"
-        entries={[
-          entry({
-            key: "cinema",
-            label: "Cinema",
-            status: "no_source",
-            startsOn: "2026-11-01",
-            expectedToDate: 0,
-            deliveredSpend: null,
-            deliveryStatus: null,
-          }),
-        ]}
-      />,
-    )
-    expect(html).toContain("Not started")
+    expect(html).toContain('data-pace-band="no-data"')
+    expect(html).not.toContain('data-pace-band="behind"')
   })
 
   const golfToday = "2026-10-14"
@@ -332,10 +235,8 @@ describe("ChannelsAtAGlance", () => {
     )
     expect(html).toContain("Not started")
     expect(html).toContain("Starts 16 Nov 2026")
-    expect(html).toContain("Assumed spend")
+    expect(html).toContain("As booked")
     expect(html).not.toContain("On track")
-    expect(html).not.toContain("Impressions")
-    expect(html).not.toContain("of planned")
   })
 
   it("shows the paid OOH package start, not the $0 inclusion", () => {
@@ -417,97 +318,4 @@ describe("ChannelsAtAGlance", () => {
     expect(html).not.toContain("Not started")
   })
 
-  it("hides a zero impressions block and keeps it when either count is above 0", () => {
-    const hidden = renderToStaticMarkup(
-      <ChannelsAtAGlance
-        todayISO={golfToday}
-        entries={[
-          entry({
-            key: "television",
-            label: "Television",
-            status: "reporting",
-            spendAssumed: true,
-            plannedImpressions: 0,
-            deliveredImpressions: 0,
-            deliveredSpend: 100,
-            expectedToDate: 100,
-          }),
-        ]}
-      />,
-    )
-    expect(hidden).not.toContain("Impressions")
-    expect(hidden).not.toContain("of planned")
-
-    const deliveredOnly = renderToStaticMarkup(
-      <ChannelsAtAGlance
-        todayISO={golfToday}
-        entries={[
-          entry({
-            key: "television",
-            label: "Television",
-            status: "reporting",
-            plannedImpressions: 0,
-            deliveredImpressions: 12,
-            deliveredSpend: 100,
-            expectedToDate: 100,
-          }),
-        ]}
-      />,
-    )
-    expect(deliveredOnly).toContain("Impressions")
-    expect(deliveredOnly).toContain("of planned")
-
-    const plannedOnly = renderToStaticMarkup(
-      <ChannelsAtAGlance
-        todayISO={golfToday}
-        entries={[
-          entry({
-            key: "television",
-            label: "Television",
-            status: "reporting",
-            plannedImpressions: 8,
-            deliveredImpressions: 0,
-            deliveredSpend: 100,
-            expectedToDate: 100,
-          }),
-        ]}
-      />,
-    )
-    expect(plannedOnly).toContain("Impressions")
-    expect(plannedOnly).toContain("of planned")
-  })
-
-  it("a delivered spend that is not a number is no data, never Behind with an empty bar", () => {
-    const html = renderToStaticMarkup(
-      <ChannelsAtAGlance
-        entries={[
-          entry({
-            key: "social-meta",
-            label: "Social · Meta",
-            status: "reporting",
-            deliveredSpend: Number.NaN,
-            expectedToDate: 1_000,
-            deliveryStatus: "behind",
-          }),
-        ]}
-      />,
-    )
-    expect(html).not.toContain("Behind")
-    expect(html).not.toContain("On track")
-    expect(html).toContain("No data")
-    expect(html).toContain("width:0%")
-  })
-
-  it("a reporting channel with no pace status says No data, never On track", () => {
-    const html = renderToStaticMarkup(
-      <ChannelsAtAGlance
-        entries={[
-          entry({ key: "social-meta", label: "Social · Meta", status: "reporting", deliveryStatus: null }),
-          entry({ key: "search", label: "Search", status: "reporting", deliveryStatus: "no-data" }),
-        ]}
-      />,
-    )
-    expect(html).not.toContain("On track")
-    expect(html.match(/No data/g)?.length).toBe(2)
-  })
 })

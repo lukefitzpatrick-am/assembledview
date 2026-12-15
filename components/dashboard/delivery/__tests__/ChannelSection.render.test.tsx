@@ -108,13 +108,90 @@ describe("ChannelSection programmatic summary", () => {
     expect(html).toContain("$50.00")
     expect(html).toContain("includes modelled spend")
     expect(html).toContain("Daily delivery")
-    expect(html).toContain("Spend + Impressions")
+    expect(html).toContain('data-chart-measure="spend"')
     expect(html).toContain("Line items (2)")
     expect(html).toContain("LI-Alpha-Unique")
     expect(html).toContain("LI-Bravo-Unique")
     expect(html).not.toContain("AGGREGATE-SPEND-CARD")
     expect(html).not.toContain("AGGREGATE-DELIVERABLE-CARD")
     expect(html).not.toContain("AGGREGATE-KPI-BAND")
+  })
+})
+
+describe("ChannelSection flat panel (Q481 to Q488)", () => {
+  function socialChannel(): ChannelSectionData {
+    return {
+      key: "social-meta",
+      title: "Social · Meta",
+      dateRange: { startISO: "2026-03-01", endISO: "2026-03-31" },
+      lastSyncedAt: null,
+      connections: [{ label: "Meta", tone: "meta" }],
+      mediaTypeColour: "#49C7EB",
+      aggregate: {
+        summaryChips: [],
+        progressCards: [
+          { ...PROGRESS, title: "Spend delivery", value: "$29,046", pct: 99.7, expected: 29_143, plannedTotal: 93_689 },
+          { ...PROGRESS, title: "Impressions delivery", value: "6,085,722", pct: 168, expected: 3_620_000, plannedTotal: 11_600_000 },
+        ],
+        kpiBand: {
+          tiles: [
+            { label: "CPM", value: "$4.77" },
+            { label: "CVR", value: "0.00%" },
+            { label: "CPA", value: null, emptyHint: "not-tracked" },
+          ],
+        },
+        chart: { daily: [{ date: "2026-03-01", amount_spent: 10, impressions: 100 }], series: [], asAtDate: "2026-03-15" },
+      },
+      lineItems: ["LI-A", "LI-B"].map((name) => ({ id: name, block: lineBlock(name) })),
+    }
+  }
+
+  it("shows a large percent of expected, Pacing words and no dead buttons", () => {
+    const html = renderToStaticMarkup(<ChannelSection data={socialChannel()} defaultOpen />)
+    expect(html).toContain("100%")
+    expect(html).toContain("of expected to date")
+    expect(html).toContain('data-pace-band="on-track"')
+    expect(html).toContain("On track")
+    expect(html).not.toContain("Off pace")
+    expect(html).not.toContain("Export image")
+    expect(html).not.toContain("Copy link")
+    expect(html).toContain("Meta, not yet synced")
+    // Bars take the media type colour.
+    expect(html).toContain("fill:#49C7EB")
+  })
+
+  it("hides KPI tiles with nothing to show (Q488)", () => {
+    const html = renderToStaticMarkup(<ChannelSection data={socialChannel()} defaultOpen />)
+    expect(html).toContain('data-kpi-cell="CPM"')
+    expect(html).not.toContain('data-kpi-cell="CVR"')
+    expect(html).not.toContain('data-kpi-cell="CPA"')
+  })
+
+  it("reads a partner file with views and $0 as Spend not reported, judged on views (Q484)", () => {
+    const data = socialChannel()
+    data.key = "programmatic-video"
+    data.connections = [{ label: "Channel Factory (partner file)", tone: "partner-file" }]
+    data.aggregate.progressCards = [
+      { ...PROGRESS, title: "Spend delivery", value: "$0", pct: 0, expected: 30_000 },
+      { ...PROGRESS, title: "Views delivery", value: "702,770", pct: 234, expected: 300_000 },
+    ]
+    data.lineItems = []
+    const html = renderToStaticMarkup(<ChannelSection data={data} defaultOpen />)
+    expect(html).toContain("Spend not reported")
+    expect(html).toContain('data-pace-band="over-pacing"')
+    expect(html).not.toContain('data-pace-band="behind"')
+  })
+
+  it("judges estimated spend on delivery and labels it Estimated (Q485, Q487)", () => {
+    const data = socialChannel()
+    data.key = "digital-display"
+    data.aggregate.progressCards = [
+      { ...PROGRESS, title: "Estimated spend", value: "$50,300", pct: 102, expected: 49_400 },
+      { ...PROGRESS, title: "Impressions delivery", value: "3,110,000", pct: 311, expected: 1_000_000 },
+    ]
+    const html = renderToStaticMarkup(<ChannelSection data={data} defaultOpen />)
+    expect(html).toContain('data-spend-source="estimated"')
+    expect(html).toContain('data-pace-band="over-pacing"')
   })
 })
 

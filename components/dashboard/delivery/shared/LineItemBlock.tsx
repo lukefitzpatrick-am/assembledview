@@ -1,8 +1,10 @@
 import { DeliveryPacingChart } from "@/components/dashboard/delivery/common/DeliveryPacingChart"
 import type { TargetCurvePoint } from "@/lib/kpi/deliveryTargetCurve"
-import { ProgressCard, type ProgressCardProps } from "./ProgressCard"
-import { KpiBand, type KpiBandProps } from "./KpiBand"
-import { DeliveryDailyChart, type DeliveryDailyChartSeries } from "@/components/dashboard/delivery/common/DeliveryDailyChart"
+import type { ProgressCardProps } from "./ProgressCard"
+import type { KpiBandProps } from "./KpiBand"
+import { NumbersRow } from "./NumbersRow"
+import type { DeliveryDailyChartSeries } from "@/components/dashboard/delivery/common/DeliveryDailyChart"
+import { ChannelDailyChart } from "@/components/dashboard/delivery/common/ChannelDailyChart"
 import { LineCreativeBesideChart } from "@/components/dashboard/campaign/LineCreativePanel"
 import {
   LineEntityBreakdownTable,
@@ -73,25 +75,38 @@ export function LineItemBlock({
   lineItemId,
   exportName,
   entityBreakdown,
-}: LineItemBlockProps) {
+  colour = "var(--av-chart-1)",
+  partnerFile,
+  showName = true,
+  flight,
+}: LineItemBlockProps & {
+  /** Media type colour for bars (Q481). */
+  colour?: string
+  /** The channel reads a partner file: $0 spend with delivery is "not reported" (Q484). */
+  partnerFile?: boolean
+  /** Off inside a line items table, where the row already names the line. */
+  showName?: boolean
+  /** Fallback flight for the planned daily line when the chart has no line dates. */
+  flight?: { startISO: string; endISO: string }
+}) {
   const pill = clientLinePillText(platform)
+  const startISO = (chart.kind === "daily-delivery" ? chart.lineDates?.startISO : null) ?? flight?.startISO ?? startsOn ?? ""
+  const endISO = (chart.kind === "daily-delivery" ? chart.lineDates?.endISO : null) ?? flight?.endISO ?? ""
   return (
-    <div className="rounded-xl border border-border/40 bg-muted/10 p-4 space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h4 className="text-sm font-semibold" title={fullName ?? name}>
-          {name}
-        </h4>
-        {pill ? (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-            {pill}
-          </span>
-        ) : null}
-      </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        <ProgressCard {...progressCards[0]} dense />
-        <ProgressCard {...progressCards[1]} dense />
-      </div>
-      <KpiBand {...kpiBand} />
+    <div className="space-y-4">
+      {showName ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="text-sm font-semibold" title={fullName ?? name}>
+            {name}
+          </h4>
+          {pill ? (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+              {pill}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      <NumbersRow cards={progressCards} tiles={kpiBand.tiles} colour={colour} partnerFile={partnerFile} />
       <LineCreativeBesideChart lineItemId={lineItemId}>
         {chart.kind === "cumulative-vs-target" ? (
           <DeliveryPacingChart
@@ -102,16 +117,16 @@ export function LineItemBlock({
             brandColour={chart.brandColour}
           />
         ) : (
-          <DeliveryDailyChart
+          <ChannelDailyChart
             daily={chart.daily}
-            series={chart.series}
+            colour={colour}
+            startISO={startISO}
+            endISO={endISO}
+            planned={{ spend: progressCards[0].plannedTotal, deliverable: progressCards[1].plannedTotal }}
             asAtDate={chart.asAtDate}
-            brandColour={chart.brandColour}
-            size="line"
             startsOn={chart.startsOn ?? startsOn}
+            size="line"
             exportName={exportName}
-            title="Daily delivery"
-            subtitle={chart.series.map((s) => s.label).join(" + ")}
           />
         )}
       </LineCreativeBesideChart>

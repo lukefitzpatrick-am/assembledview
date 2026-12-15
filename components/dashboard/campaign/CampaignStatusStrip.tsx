@@ -1,9 +1,10 @@
-import { Badge, type BadgeProps } from "@/components/ui/badge"
+import { PaceBandBadge } from "@/components/dashboard/delivery/shared/PaceBandBadge"
 import { statusSentence } from "@/lib/dashboard/statusSentence"
 import { formatDateShort } from "@/lib/format/date"
 import { formatMoneyCompact } from "@/lib/format/money"
 import { paceVsExpected } from "@/lib/pacing/expectedForWindow"
 import type { SpendPacingBand } from "@/lib/pacing/status"
+import { bandFromPct } from "@/lib/delivery/clientPace"
 import { cn } from "@/lib/utils"
 
 export type CampaignStatusStripProps = {
@@ -43,17 +44,6 @@ export type CampaignStatusStripProps = {
    */
   conversionCells?: ReadonlyArray<{ key: string; label: string; value: string }>
   className?: string
-}
-
-type PillMeta = { label: string; variant: NonNullable<BadgeProps["variant"]> }
-
-/** Delivery band → existing Where-we-are labels. `deliveryStatusFromPct` does not emit over-pacing. */
-const PILL_BY_BAND: Record<SpendPacingBand, PillMeta> = {
-  ahead: { label: "Ahead of plan", variant: "ahead" },
-  "on-track": { label: "On track", variant: "on-track" },
-  behind: { label: "Behind plan on spend", variant: "behind" },
-  "over-pacing": { label: "Critical", variant: "critical" },
-  "no-data": { label: "No data", variant: "secondary" },
 }
 
 function clamp01(n: number): number {
@@ -176,8 +166,8 @@ export function CampaignStatusStrip({
       : null
   const impressionsPct = impressionsPace ? impressionsPace.progress : ratio(deliveredImpressions, plannedImpressions)
 
-  const band: SpendPacingBand | null = spendPace ? spendPace.status : null
-  const pill = band ? PILL_BY_BAND[band] : null
+  // Q486: Pacing's words and bands, Over pacing included.
+  const band: SpendPacingBand | null = spendPace ? bandFromPct(spendPace.pct ?? null) : null
 
   const sentence = statusSentence({
     pacingStatus: band ?? "no-data",
@@ -218,10 +208,10 @@ export function CampaignStatusStrip({
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Day {dayCurrent} of {dayTotal}
           </p>
-          {pill ? (
-            <Badge variant={pill.variant} size="md" data-pacing-status={band}>
-              {pill.label}
-            </Badge>
+          {band ? (
+            <span data-pacing-status={band}>
+              <PaceBandBadge band={band} />
+            </span>
           ) : null}
           <p className="text-sm text-foreground">{sentence}</p>
           {deliveredAsOf ? (
