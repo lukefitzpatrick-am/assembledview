@@ -37,6 +37,10 @@ export interface ClientHubSummary {
   brandColour?: string
   /** True when Xano has a non-empty `client_brain` (blob never sent to the grid). */
   hasClientBrain?: boolean
+  /** Client code (`mbaidentifier`), lower case; matches Microsoft 365 links. */
+  clientCode?: string
+  /** Earliest start (YYYY-MM-DD) of a campaign in this FY that has not started yet, drafts left out (cancelled plans are not in the list). */
+  nextStart?: string | null
 }
 
 /** Matches `ClientFinanceSlideOver` `finance` prop when the dashboard supplies a pre-built summary. */

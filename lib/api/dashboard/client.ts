@@ -1,4 +1,5 @@
 import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
+import { getMelbourneTodayISO } from '@/lib/dates/melbourne'
 import {
   ClientDashboardData,
   Campaign,
@@ -890,6 +891,7 @@ export async function getClientHubSummaries(rawClients: any[]): Promise<ClientHu
   const ytdMap = buildYtdCountBySlugFromMaster(masterPlans, fyWindow)
 
   const summaries: ClientHubSummary[] = []
+  const todayYmd = getMelbourneTodayISO()
   for (const raw of rawClients) {
     const fallback = rawClientToFallbackClient(raw)
     if (!fallback) continue
@@ -919,8 +921,16 @@ export async function getClientHubSummaries(rawClients: any[]): Promise<ClientHu
         : typeof raw.brandColour === 'string' && raw.brandColour.trim()
           ? raw.brandColour.trim()
           : undefined
+    let nextStart: string | null = null
+    for (const c of dashboard.planningCampaignsList) {
+      const start = String(c.startDate ?? '').slice(0, 10)
+      if (c.status === 'draft' || !start || start <= todayYmd) continue
+      if (!nextStart || start < nextStart) nextStart = start
+    }
     summaries.push({
       id: Number.isFinite(idNum) ? idNum : 0,
+      clientCode: typeof raw.mbaidentifier === 'string' ? raw.mbaidentifier.trim().toLowerCase() : undefined,
+      nextStart,
       slug: slugUrl,
       clientName: dashboard.clientName,
       liveCampaigns: dashboard.liveCampaigns,
