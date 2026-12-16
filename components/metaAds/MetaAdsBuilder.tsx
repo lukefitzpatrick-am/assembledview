@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, Copy, Download, Plus, Save, Trash2 } from "lucide-react"
 
@@ -97,6 +97,8 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
+  // Bumped on every edit, so a save only clears dirty if nothing changed while it ran.
+  const revision = useRef(0)
   const [profileDraft, setProfileDraft] = useState<MetaSettings | null>(null)
 
   const load = useCallback(async () => {
@@ -121,7 +123,10 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
   const lines = useMemo(() => data?.plan.lines ?? [], [data])
   const names = useMemo(() => (spec && data ? buildNames(spec, data.plan.globals, lines) : null), [spec, data, lines])
   const issues = useMemo(() => (spec && names ? checkBuild(spec, lines, names) : []), [spec, names, lines])
-  const drift = useMemo(() => (spec ? planDrift(spec, lines) : []), [spec, lines])
+  const drift = useMemo(
+    () => (spec && data ? planDrift(spec, lines, data.build?.versionNumber, data.plan.versionNumber) : []),
+    [spec, lines, data],
+  )
   const errorCount = issues.filter((i) => i.level === "error").length
 
   if (error) return <ErrorState title="Could not open the Meta ads builder" message={error} onRetry={() => void load()} />
@@ -131,6 +136,7 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
   const update = (next: BuildSpec) => {
     setSpec(next)
     setDirty(true)
+    revision.current += 1
     setNotice(null)
   }
   const patchCampaign = (key: string, p: Partial<BuildCampaign>) =>
@@ -167,6 +173,7 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
     })
 
   async function save() {
+    const startedAt = revision.current
     setSaving(true)
     setNotice(null)
     try {
@@ -178,7 +185,8 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
       })
       if (r.status === 503) throw new Error("Saving needs SQL 0180 to be run in Supabase first.")
       if (!r.ok) throw new Error(`Save failed (HTTP ${r.status})`)
-      setDirty(false)
+      if (revision.current === startedAt) setDirty(false)
+      setData((d) => (d ? { ...d, build: { spec: spec!, versionNumber: d.plan.versionNumber, updatedBy: "you", updatedAt: new Date().toISOString() } } : d))
       setNotice("Saved in AV. Nothing has been sent to Meta.")
     } catch (e) {
       setNotice(e instanceof Error ? e.message : String(e))
@@ -194,7 +202,8 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ settings: profileDraft }),
-    })
+    }).catch(() => null)
+    if (!r) return setNotice("Could not reach AV to save the defaults. Try again.")
     if (!r.ok) {
       setNotice(r.status === 503 ? "Saving the defaults needs SQL 0180 to be run in Supabase first." : `Could not save the defaults (HTTP ${r.status})`)
       return
@@ -229,13 +238,15 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
           <Button onClick={() => void save()} disabled={saving || !data.tablesReady} aria-busy={saving}>
             <Save className="mr-1.5 h-4 w-4" aria-hidden /> {dirty ? "Save build" : "Saved"}
           </Button>
-          <a
-            href={`/api/mediaplans/mba/${encodeURIComponent(mbaNumber)}/meta-ads/bulk-sheet`}
-            aria-disabled={dirty || errorCount > 0 || !data.build}
-            className={buttonVariants({ variant: "outline" }) + (dirty || errorCount > 0 || !data.build ? " pointer-events-none opacity-50" : "")}
-          >
-            <Download className="mr-1.5 h-4 w-4" aria-hidden /> Download bulk sheet
-          </a>
+          {dirty || errorCount > 0 || !data.build || !data.tablesReady ? (
+            <Button variant="outline" disabled title={errorCount > 0 ? "Fix the errors under Checks first" : "Save the build first"}>
+              <Download className="mr-1.5 h-4 w-4" aria-hidden /> Download bulk sheet
+            </Button>
+          ) : (
+            <a href={`/api/mediaplans/mba/${encodeURIComponent(mbaNumber)}/meta-ads/bulk-sheet`} className={buttonVariants({ variant: "outline" })}>
+              <Download className="mr-1.5 h-4 w-4" aria-hidden /> Download bulk sheet
+            </a>
+          )}
         </div>
       </div>
 
@@ -284,7 +295,15 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
                   size="sm"
                   variant="ghost"
                   aria-label="Remove campaign"
-                  onClick={() => update({ ...spec, campaigns: spec.campaigns.filter((x) => x.key !== c.key), adSets: spec.adSets.filter((s) => s.campaignKey !== c.key) })}
+                  onClick={() => {
+                    const gone = new Set(spec.adSets.filter((s) => s.campaignKey === c.key).map((s) => s.key))
+                    update({
+                      ...spec,
+                      campaigns: spec.campaigns.filter((x) => x.key !== c.key),
+                      adSets: spec.adSets.filter((s) => !gone.has(s.key)),
+                      ads: spec.ads.map((a) => ({ ...a, adSetKeys: a.adSetKeys.filter((k) => !gone.has(k)) })),
+                    })
+                  }}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </Button>
@@ -323,7 +342,11 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
                           onClick={() => {
                             const half = Math.floor(s.budgetCents / 2)
                             const copy = { ...s, key: newKey("s"), budgetCents: s.budgetCents - half }
-                            update({ ...spec, adSets: spec.adSets.flatMap((x) => (x.key === s.key ? [{ ...x, budgetCents: half }, copy] : [x])) })
+                            update({
+                              ...spec,
+                              adSets: spec.adSets.flatMap((x) => (x.key === s.key ? [{ ...x, budgetCents: half }, copy] : [x])),
+                              ads: spec.ads.map((a) => (a.adSetKeys.includes(s.key) ? { ...a, adSetKeys: [...a.adSetKeys, copy.key] } : a)),
+                            })
                           }}
                         >
                           <Copy className="h-4 w-4" aria-hidden />
@@ -351,6 +374,7 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
                     </p>
                     <details className="text-xs">
                       <summary className="cursor-pointer text-muted-foreground">Settings for this ad set</summary>
+                      <p className="mt-1 text-muted-foreground">Kept with the build for the push. The bulk sheet carries URL tags only: set these in Ads Manager after import (C-776).</p>
                       <div className="mt-2 grid gap-2 sm:grid-cols-3">
                         <label className="flex items-center gap-2">
                           <Checkbox

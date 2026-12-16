@@ -99,6 +99,7 @@ export async function readMetaBuild(mbaNumber: string): Promise<SavedBuild | nul
     const [row] = await getDb().select().from(schema.metaAdBuilds).where(eq(schema.metaAdBuilds.mbaNumber, mbaNumber)).limit(1)
     if (!row) return null
     const spec = parseBuildSpec(row.spec)
+    if (!spec) console.warn("[meta-ad-builder] saved build no longer parses; starting from the plan", mbaNumber)
     return spec ? { spec, versionNumber: row.versionNumber, updatedBy: row.updatedBy, updatedAt: row.updatedAt } : null
   } catch (err) {
     if (isMissingRelation(err)) return undefined

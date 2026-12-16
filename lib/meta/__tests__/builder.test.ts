@@ -116,3 +116,27 @@ test("parse refuses wrong shapes, unknown settings and bad values at the trust b
   assert.deepEqual(parseMetaSettings(ASSEMBLED_DEFAULTS), ASSEMBLED_DEFAULTS)
   assert.equal(parseMetaSettings({ ...ASSEMBLED_DEFAULTS, placements: ["everywhere"] }), null)
 })
+
+test("formula-looking text is an error, and a republished plan is flagged", () => {
+  const spec = built()
+  spec.ads[0]!.headline = "=HYPERLINK(1)"
+  const issues = checkBuild(spec, lines, buildNames(spec, globals, lines))
+  assert.ok(issues.some((i) => i.level === "error" && /formula/.test(i.message)))
+  assert.match(planDrift(built(), lines, 2, 3)[0]!.message, /saved against version 2; version 3 is now published/)
+  assert.equal(parseMetaSettings({ ...ASSEMBLED_DEFAULTS, urlTags: "=cmd" }), null)
+})
+
+test("parse stores known fields only and refuses duplicates, bad dates, CTAs and null rows", () => {
+  const spec = built()
+  const withJunk = JSON.parse(JSON.stringify(spec))
+  withJunk.ads[0].evil = "x"
+  withJunk.adSets[0].settings = { advantageAudience: true }
+  const parsed = parseBuildSpec(withJunk)!
+  assert.equal("evil" in parsed.ads[0]!, false)
+  assert.deepEqual(parsed.adSets[0]!.settings, { advantageAudience: true })
+  assert.equal(parseBuildSpec({ ...spec, ads: [spec.ads[0], spec.ads[0]] }), null)
+  assert.equal(parseBuildSpec({ ...spec, adSets: [{ ...spec.adSets[0]!, start: "tomorrow" }] }), null)
+  assert.equal(parseBuildSpec({ ...spec, ads: [{ ...spec.ads[0]!, cta: "=X" }] }), null)
+  assert.equal(parseBuildSpec({ ...spec, ads: [null] }), null)
+  assert.equal(parseBuildSpec({ ...spec, adSets: [{ ...spec.adSets[0]!, settings: { constructor: 1 } }] }), null)
+})

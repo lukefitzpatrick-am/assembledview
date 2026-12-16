@@ -161,6 +161,11 @@ export function buildNames(spec: BuildSpec, globals: PlanGlobalsLite, lines: Pla
   return out
 }
 
+/** A spreadsheet reads a cell starting like this as a formula (CSV injection). */
+export function startsLikeFormula(s: string): boolean {
+  return /^[=+@\t\r]/.test(s)
+}
+
 export type BuildIssue = { level: "error" | "warning"; key: string; message: string }
 
 const LIMITS = { primaryText: 125, headline: 40, description: 30 } as const
@@ -197,6 +202,9 @@ export function checkBuild(spec: BuildSpec, lines: PlanMetaLine[], names: BuildN
     }
   }
   for (const a of spec.ads) {
+    if ([a.primaryText, a.headline, a.description, a.content].some(startsLikeFormula)) {
+      err(a.key, "Text can't start with =, +, @ or a tab (spreadsheets read it as a formula)")
+    }
     if (!a.adSetKeys.some((k) => spec.adSets.some((s) => s.key === k))) err(a.key, "Tick at least one ad set")
     if (!a.primaryText.trim()) err(a.key, "Primary text is empty")
     if (!a.headline.trim()) err(a.key, "Headline is empty")
@@ -212,8 +220,16 @@ export function checkBuild(spec: BuildSpec, lines: PlanMetaLine[], names: BuildN
  * Plan changes after a build was saved (Q756): ad sets whose line's dates moved
  * or whose line is gone. Flagged only; the person accepts the new figures.
  */
-export function planDrift(spec: BuildSpec, lines: PlanMetaLine[]): { key: string; message: string }[] {
+export function planDrift(
+  spec: BuildSpec,
+  lines: PlanMetaLine[],
+  savedVersion?: number | null,
+  currentVersion?: number,
+): { key: string; message: string }[] {
   const out: { key: string; message: string }[] = []
+  if (savedVersion != null && currentVersion != null && savedVersion !== currentVersion) {
+    out.push({ key: "version", message: `The build was saved against version ${savedVersion}; version ${currentVersion} is now published. Check budgets against the plan` })
+  }
   for (const s of spec.adSets) {
     const line = lines.find((l) => l.lineItemId === s.lineItemId)
     if (!line) out.push({ key: s.key, message: `Line ${s.lineItemId} is no longer on the published plan` })
@@ -268,23 +284,43 @@ export function bulkSheetCsv(spec: BuildSpec, names: BuildNames, profile: MetaSe
 export function parseBuildSpec(raw: unknown): BuildSpec | null {
   const o = raw as BuildSpec | null
   if (!o || !Array.isArray(o.campaigns) || !Array.isArray(o.adSets) || !Array.isArray(o.ads)) return null
-  const str = (v: unknown, max = 2000) => typeof v === "string" && v.length <= max
+  const isObj = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v)
+  if (![...o.campaigns, ...o.adSets, ...o.ads].every(isObj)) return null
+  const str = (v: unknown, max = 1000) => typeof v === "string" && v.length <= max
+  const date = (v: unknown) => typeof v === "string" && (v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v))
   const okCampaign = (c: BuildCampaign) => str(c.key, 64) && str(c.platformCode, 10) && str(c.objective, 40) && str(c.timing, 20) && str(c.custom, 80)
   const okAdSet = (s: BuildAdSet) =>
     str(s.key, 64) && str(s.campaignKey, 64) && str(s.lineItemId, 64) && str(s.geo, 40) && str(s.custom, 80) &&
-    Number.isSafeInteger(s.budgetCents) && s.budgetCents >= 0 && str(s.start, 10) && str(s.end, 10) &&
+    Number.isSafeInteger(s.budgetCents) && s.budgetCents >= 0 && date(s.start) && date(s.end) &&
     (s.settings === undefined ||
-      (typeof s.settings === "object" && s.settings !== null &&
-        Object.keys(s.settings).every((k) => k in ASSEMBLED_DEFAULTS) &&
+      (isObj(s.settings) &&
+        Object.keys(s.settings).every((k) => Object.hasOwn(ASSEMBLED_DEFAULTS, k)) &&
         parseMetaSettings({ ...ASSEMBLED_DEFAULTS, ...s.settings }) !== null)) &&
     (s.overrideReason === undefined || str(s.overrideReason, 500))
   const okAd = (a: BuildAd) =>
     str(a.key, 64) && str(a.adType, 40) && str(a.content, 80) && str(a.date, 20) && str(a.primaryText) &&
-    str(a.headline, 255) && str(a.description, 255) && str(a.cta, 40) && str(a.url, 2000) &&
-    Array.isArray(a.adSetKeys) && a.adSetKeys.every((k) => str(k, 64))
+    str(a.headline, 255) && str(a.description, 255) && (CTA_OPTIONS as readonly string[]).includes(a.cta) && str(a.url, 2000) &&
+    Array.isArray(a.adSetKeys) && a.adSetKeys.length <= 200 && a.adSetKeys.every((k) => str(k, 64))
   const ok = o.campaigns.length <= 50 && o.adSets.length <= 200 && o.ads.length <= 500 &&
     o.campaigns.every(okCampaign) && o.adSets.every(okAdSet) && o.ads.every(okAd)
-  return ok ? { campaigns: o.campaigns, adSets: o.adSets, ads: o.ads } : null
+  const keys = [...o.campaigns, ...o.adSets, ...o.ads].map((x) => x.key)
+  if (!ok || new Set(keys).size !== keys.length) return null
+  // Rebuild from known fields only: nothing else the browser sent is stored.
+  return {
+    campaigns: o.campaigns.map((c) => ({ key: c.key, platformCode: c.platformCode, objective: c.objective, timing: c.timing, custom: c.custom })),
+    adSets: o.adSets.map((s) => ({
+      key: s.key, campaignKey: s.campaignKey, lineItemId: s.lineItemId, geo: s.geo, custom: s.custom,
+      budgetCents: s.budgetCents, start: s.start, end: s.end,
+      ...(s.settings && Object.keys(s.settings).length
+        ? { settings: { ...s.settings } } // keys and values checked above
+        : {}),
+      ...(s.overrideReason !== undefined ? { overrideReason: s.overrideReason } : {}),
+    })),
+    ads: o.ads.map((a) => ({
+      key: a.key, adType: a.adType, content: a.content, date: a.date, primaryText: a.primaryText, headline: a.headline,
+      description: a.description, cta: a.cta, url: a.url, adSetKeys: [...new Set(a.adSetKeys)],
+    })),
+  }
 }
 
 /** Trust boundary for the profile. */
@@ -297,7 +333,7 @@ export function parseMetaSettings(raw: unknown): MetaSettings | null {
     ["7d_click_1d_view", "7d_click", "1d_click", "1d_click_1d_view"].includes(o.attribution) &&
     ["home_recent", "home"].includes(o.locationTypes) &&
     ["LOWEST_COST_WITHOUT_CAP", "COST_CAP"].includes(o.bidStrategy) &&
-    typeof o.urlTags === "string" && o.urlTags.length <= 500
+    typeof o.urlTags === "string" && o.urlTags.length <= 500 && !startsLikeFormula(o.urlTags)
   return ok
     ? { placements: o.placements, advantageAudience: o.advantageAudience, attribution: o.attribution, locationTypes: o.locationTypes, bidStrategy: o.bidStrategy, urlTags: o.urlTags }
     : null
