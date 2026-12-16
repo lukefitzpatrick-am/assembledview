@@ -18,7 +18,6 @@ import { formatDateShort } from "@/lib/format/date"
 import { formatAUD } from "@/lib/format/money"
 import {
   BILLING_TIMING_LABEL,
-  INVOICE_GROUPING_LABEL,
   purchaseOrderFlag,
   type FinanceOwnerRow,
   type FinanceOwnersPayload,
@@ -143,7 +142,7 @@ export function FinanceOwnersPageClient() {
   return (
     <FinanceSectionsShell
       title="Billing profiles"
-      headerNote="Each client's finance owner and backup, whether invoices need a PO, how invoices are grouped in the Xero import file, and the client's POs. A missing PO is a flag only; a missing legal name or ABN blocks Approve. Any admin can change it."
+      headerNote="Each client's finance owner and backup, whether invoices need a PO, and the client's POs. A missing PO is a flag only; a missing legal name or ABN blocks Approve. Any admin can change it."
       scopeBarFramed
       scopeBar={
         <div className="flex flex-wrap items-end gap-3">
@@ -194,7 +193,6 @@ export function FinanceOwnersPageClient() {
                   <>
                     <TableHead>Backup</TableHead>
                     <TableHead>Needs PO</TableHead>
-                    <TableHead>Invoices</TableHead>
                     <TableHead>Needs attention</TableHead>
                     <TableHead>
                       <span className="sr-only">POs and billing timing</span>
@@ -253,23 +251,6 @@ export function FinanceOwnersPageClient() {
                               }
                             />
                           </TableCell>
-                          <TableCell>
-                            <select
-                              aria-label={`Invoice grouping for ${row.clientName}`}
-                              className={selectClass}
-                              value={row.invoiceGrouping}
-                              disabled={busy}
-                              onChange={(event) =>
-                                void save(row, { invoice_grouping: event.target.value }, "Invoice grouping saved")
-                              }
-                            >
-                              {Object.entries(INVOICE_GROUPING_LABEL).map(([value, label]) => (
-                                <option key={value} value={value}>
-                                  {label}
-                                </option>
-                              ))}
-                            </select>
-                          </TableCell>
                           <TableCell className="text-xs">
                             {flags.length ? (
                               <ul className="space-y-0.5 text-status-critical-fg">
@@ -303,7 +284,7 @@ export function FinanceOwnersPageClient() {
                     </TableRow>
                     {profileReady && open ? (
                       <TableRow>
-                        <TableCell colSpan={8} id={`billing-profile-${row.clientId}`} className="bg-surface-panel">
+                        <TableCell colSpan={7} id={`billing-profile-${row.clientId}`} className="bg-surface-panel">
                           <ProfileDetail
                             row={row}
                             today={today}

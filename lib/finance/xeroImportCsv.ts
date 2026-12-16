@@ -42,8 +42,6 @@ export type XeroImportContext = {
   mediaOptions: ReadonlySet<string>
   /** Highest INV-number Xero has, from the last sync. Numbering continues after it. */
   lastInvoiceNumber: number
-  /** FIN4: clients whose invoices group as one per client per month (default one per campaign). */
-  clientMonthGrouping?: ReadonlySet<number>
 }
 
 export type XeroImportLeftOut = { clientName: string; mbaNumber: string; reason: string }
@@ -82,11 +80,6 @@ export function monthEndIso(month: string): string {
   return new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10)
 }
 
-function monthLabel(month: string): string {
-  const [y, m] = month.split("-").map(Number)
-  return new Date(Date.UTC(y!, m! - 1, 1)).toLocaleString("en-AU", { month: "long", year: "numeric", timeZone: "UTC" })
-}
-
 export function invoiceNumber(n: number): string {
   return `INV-${String(n).padStart(4, "0")}`
 }
@@ -113,21 +106,9 @@ export function buildXeroImportCsv(
   let next = ctx.lastInvoiceNumber
   let first: string | null = null
   let invoices = 0
-  const groupHeads = new Map<string, { number: string; reference: string; date: string; due: string }>()
 
   for (const [clientId, clientRecords] of byClient) {
-    const campaigns = billingRecordsToFinanceCampaigns(clientRecords)
-    const grouped = ctx.clientMonthGrouping?.has(clientId) === true
-    // A grouped invoice's reference carries every PO of that month's campaigns.
-    const posByMonth = new Map<string, Set<string>>()
-    if (grouped) {
-      for (const c of campaigns) {
-        const po = c.poNumber?.trim()
-        const m = (c.billingMonth ?? "").slice(0, 7)
-        if (po && m) posByMonth.set(m, (posByMonth.get(m) ?? new Set()).add(po))
-      }
-    }
-    for (const c of campaigns) {
+    for (const c of billingRecordsToFinanceCampaigns(clientRecords)) {
       const who = { clientName: c.clientName.trim(), mbaNumber: c.mbaNumber.trim() }
       const contact = ctx.contactByClientId.get(clientId)?.trim()
       if (c.billingType === "credit") {
@@ -166,33 +147,17 @@ export function buildXeroImportCsv(
         continue
       }
 
+      next += 1
+      invoices += 1
+      const number = invoiceNumber(next)
+      first ??= number
       const days = Number(c.paymentDays) > 0 ? Number(c.paymentDays) : DEFAULT_PAYMENT_DAYS
-      // FIN4: a client on "one per client per month" gets one invoice number for the month;
-      // every row of it repeats the first campaign's header so Xero reads one invoice.
-      const groupKey = grouped && /^\d{4}-\d{2}/.test(month) ? `${clientId}|${month.slice(0, 7)}` : null
-      let invoiceHead = groupKey ? groupHeads.get(groupKey) : undefined
-      if (!invoiceHead) {
-        next += 1
-        invoices += 1
-        invoiceHead = {
-          number: invoiceNumber(next),
-          reference: groupKey
-            ? xeroImportReference(
-                who.clientName,
-                `${monthLabel(month)} invoice`,
-                "",
-                [...(posByMonth.get(month.slice(0, 7)) ?? [])].join(", ") || undefined,
-              )
-            : xeroImportReference(who.clientName, c.campaignName, who.mbaNumber, c.poNumber),
-          date: xeroDate(issued),
-          due: xeroDate(addDays(issued, days)),
-        }
-        if (groupKey) groupHeads.set(groupKey, invoiceHead)
-      }
-      first ??= invoiceHead.number
       const head = {
         contact,
-        ...invoiceHead,
+        number,
+        reference: xeroImportReference(who.clientName, c.campaignName, who.mbaNumber, c.poNumber),
+        date: xeroDate(issued),
+        due: xeroDate(addDays(issued, days)),
         campaignOption: ctx.campaignTrackingByMba.get(who.mbaNumber.toLowerCase()) ?? "",
       }
       for (const l of lines) {
@@ -203,7 +168,7 @@ export function buildXeroImportCsv(
         const row = [
           head.contact, "", "", "", "", "", "", "", "", "",
           head.number, head.reference, head.date, head.due,
-          code, groupKey ? `${c.campaignName.trim() || who.mbaNumber}: ${l.description || code || "Media"}` : l.description || code || "Media", "1", (l.cents / 100).toFixed(2), "", account, XERO_IMPORT_TAX_TYPE,
+          code, l.description || code || "Media", "1", (l.cents / 100).toFixed(2), "", account, XERO_IMPORT_TAX_TYPE,
           head.campaignOption ? TRACKING_CAMPAIGN : "", head.campaignOption,
           media ? TRACKING_MEDIA : "", media ? code : "",
           "", "",

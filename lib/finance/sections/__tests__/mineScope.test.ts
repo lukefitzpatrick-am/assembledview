@@ -8,7 +8,6 @@ const PROFILE = {
   backupTeamMemberId: null,
   backupName: null,
   poRequired: false,
-  invoiceGrouping: "campaign" as const,
   billingTiming: null,
   missingDetails: [],
   purchaseOrders: [],

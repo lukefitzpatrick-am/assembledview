@@ -16,7 +16,6 @@ const PROFILE = {
   backupTeamMemberId: null,
   backupName: null,
   poRequired: false,
-  invoiceGrouping: "campaign" as const,
   billingTiming: null,
   missingDetails: [],
   purchaseOrders: [],
@@ -101,9 +100,9 @@ test("missing table detection reads the code and nested causes", () => {
 })
 
 test("FIN4 parse: profile fields change only when sent", () => {
-  assert.deepEqual(parseFinanceOwnerUpdate({ client_id: 4, po_required: true, invoice_grouping: "client_month" }), {
+  assert.deepEqual(parseFinanceOwnerUpdate({ client_id: 4, po_required: true }), {
     ok: true,
-    value: { clientId: 4, poRequired: true, invoiceGrouping: "client_month" },
+    value: { clientId: 4, poRequired: true },
   })
   assert.deepEqual(parseFinanceOwnerUpdate({ client_id: 4, backup_team_member_id: null, billing_timing: "" }), {
     ok: true,
@@ -111,7 +110,7 @@ test("FIN4 parse: profile fields change only when sent", () => {
   })
   for (const body of [
     { client_id: 4, po_required: "yes" },
-    { client_id: 4, invoice_grouping: "weekly" },
+    { client_id: 4, invoice_grouping: "client_month" },
     { client_id: 4, billing_timing: "later" },
     { client_id: 4, backup_team_member_id: -1 },
   ]) {

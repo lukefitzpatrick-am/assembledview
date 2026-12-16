@@ -18,7 +18,6 @@ import {
   touchesBillingProfile,
   type BillingTiming,
   type FinanceOwnerUpdate,
-  type InvoiceGrouping,
 } from "@/lib/finance/financeOwners"
 import { billingProfileReady, loadClientBillingDetails, readPurchaseOrders } from "@/lib/finance/billingProfileStore.server"
 import { rowsOf } from "@/lib/xero/dbRows"
@@ -72,7 +71,6 @@ type OwnerSql = {
   backup_team_member_id?: number | string | null
   backup_name?: string | null
   po_required?: boolean | null
-  invoice_grouping?: string | null
   billing_timing?: string | null
 }
 
@@ -104,7 +102,7 @@ export async function readFinanceOwners(): Promise<FinanceOwnersPayload> {
               SELECT o.client_id, o.team_member_id, t.name AS owner_name,
                      o.updated_at::text AS updated_at, o.updated_by_name,
                      o.backup_team_member_id, b.name AS backup_name, o.po_required,
-                     o.invoice_grouping, o.billing_timing
+                     o.billing_timing
               FROM client_finance_owners o
               LEFT JOIN team_members t ON t.id = o.team_member_id
               LEFT JOIN team_members b ON b.id = o.backup_team_member_id
@@ -136,7 +134,6 @@ export async function readFinanceOwners(): Promise<FinanceOwnersPayload> {
             backupTeamMemberId: intOrNull(row.backup_team_member_id),
             backupName: row.backup_name ?? null,
             poRequired: row.po_required === true,
-            invoiceGrouping: (row.invoice_grouping === "client_month" ? "client_month" : "campaign") as InvoiceGrouping,
             billingTiming: (row.billing_timing ?? null) as BillingTiming | null,
           },
         ]
@@ -237,9 +234,6 @@ export async function saveFinanceOwner(
         ...(update.teamMemberId !== undefined ? { teamMemberId: update.teamMemberId } : {}),
         ...(update.backupTeamMemberId !== undefined ? { backupTeamMemberId: update.backupTeamMemberId } : {}),
         ...(update.poRequired !== undefined ? { poRequired: update.poRequired } : {}),
-        ...(update.invoiceGrouping !== undefined
-          ? { invoiceGrouping: update.invoiceGrouping === "client_month" ? "client_month" : null }
-          : {}),
         // Same as the true-up: same month is stored as null.
         ...(update.billingTiming !== undefined
           ? { billingTiming: update.billingTiming === "same_month" ? null : update.billingTiming }

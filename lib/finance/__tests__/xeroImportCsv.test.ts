@@ -121,19 +121,3 @@ test("dates", () => {
   assert.equal(monthEndIso("2026-02"), "2026-02-28")
   assert.equal(monthEndIso("2028-02"), "2028-02-29")
 })
-
-test("FIN4: a client on one invoice per month gets one number across its campaigns", () => {
-  const records = [
-    record({ line_items: [line({ amount: 100 })] }),
-    record({ mba_number: "hema008", campaign_name: "Summer", po_number: "PO-9", line_items: [line({ amount: 50 })] }),
-    record({ clients_id: 2, client_name: "Jayco", mba_number: "jayco023", line_items: [line({ amount: 20 })] }),
-  ]
-  const out = buildXeroImportCsv(records, { ...ctx, clientMonthGrouping: new Set([1]) })
-  const r = rows(out.csv)
-  assert.equal(out.invoices, 2)
-  const hema = r.filter((x) => x[col("*ContactName")] === "Hema Maps")
-  assert.deepEqual(hema.map((x) => x[col("*InvoiceNumber")]), ["INV-1678", "INV-1678"])
-  assert.deepEqual(new Set(hema.map((x) => x[col("Reference")])), new Set(["Hema - December 2026 invoice PO PO-9"]))
-  assert.deepEqual(hema.map((x) => x[col("*Description")]), ["Always On: Meta - Social", "Summer: Meta - Social"])
-  assert.equal(r.find((x) => x[col("*ContactName")] === "Jayco Corporation Pty Ltd")![col("*InvoiceNumber")], "INV-1679")
-})

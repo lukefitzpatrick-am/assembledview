@@ -11,13 +11,8 @@ export function missingClientDetails(client: { legalName?: string | null; abn?: 
   return missing
 }
 
-export type InvoiceGrouping = "campaign" | "client_month"
 export type BillingTiming = "same_month" | "month_ahead" | "in_arrears"
 
-export const INVOICE_GROUPING_LABEL: Record<InvoiceGrouping, string> = {
-  campaign: "One per campaign",
-  client_month: "One per client per month",
-}
 export const BILLING_TIMING_LABEL: Record<BillingTiming, string> = {
   same_month: "Same month",
   month_ahead: "Month ahead",
@@ -51,7 +46,6 @@ export type FinanceOwnerRow = {
   backupTeamMemberId: number | null
   backupName: string | null
   poRequired: boolean
-  invoiceGrouping: InvoiceGrouping
   billingTiming: BillingTiming | null
   missingDetails: string[]
   purchaseOrders: PurchaseOrderRow[]
@@ -88,7 +82,6 @@ export type FinanceOwnerUpdate = {
   teamMemberId?: number | null
   backupTeamMemberId?: number | null
   poRequired?: boolean
-  invoiceGrouping?: InvoiceGrouping
   billingTiming?: BillingTiming | null
 }
 
@@ -97,7 +90,6 @@ export function touchesBillingProfile(update: FinanceOwnerUpdate): boolean {
   return (
     update.backupTeamMemberId !== undefined ||
     update.poRequired !== undefined ||
-    update.invoiceGrouping !== undefined ||
     update.billingTiming !== undefined
   )
 }
@@ -113,7 +105,7 @@ function positiveInt(value: unknown): number | null {
 
 /**
  * PUT body: `{ client_id }` plus any of `team_member_id`, `backup_team_member_id`
- * (null clears), `po_required`, `invoice_grouping`, `billing_timing` (null clears).
+ * (null clears), `po_required`, `billing_timing` (null clears).
  * Only the fields sent change. Returns a problem string when the body is not usable.
  */
 export function parseFinanceOwnerUpdate(
@@ -142,12 +134,6 @@ export function parseFinanceOwnerUpdate(
   if ("po_required" in row) {
     if (typeof row.po_required !== "boolean") return { ok: false, message: "po_required must be true or false." }
     value.poRequired = row.po_required
-  }
-  if ("invoice_grouping" in row) {
-    if (row.invoice_grouping !== "campaign" && row.invoice_grouping !== "client_month") {
-      return { ok: false, message: "invoice_grouping must be campaign or client_month." }
-    }
-    value.invoiceGrouping = row.invoice_grouping
   }
   if ("billing_timing" in row) {
     const t = row.billing_timing
@@ -260,8 +246,7 @@ export function mergeFinanceOwnerRows(input: {
     backupTeamMemberId?: number | null
     backupName?: string | null
     poRequired?: boolean
-    invoiceGrouping?: InvoiceGrouping
-    billingTiming?: BillingTiming | null
+      billingTiming?: BillingTiming | null
   }>
   details?: ReadonlyMap<number, { legalName?: string | null; abn?: string | null }>
   purchaseOrders?: ReadonlyMap<number, PurchaseOrderRow[]>
@@ -280,7 +265,6 @@ export function mergeFinanceOwnerRows(input: {
         backupTeamMemberId: owner?.backupTeamMemberId ?? null,
         backupName: owner?.backupTeamMemberId != null ? (owner.backupName ?? null) : null,
         poRequired: owner?.poRequired ?? false,
-        invoiceGrouping: owner?.invoiceGrouping ?? "campaign",
         billingTiming: owner?.billingTiming ?? null,
         missingDetails: input.details ? missingClientDetails(input.details.get(client.id)) : [],
         purchaseOrders: input.purchaseOrders?.get(client.id) ?? [],

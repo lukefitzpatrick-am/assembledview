@@ -35,15 +35,6 @@ export async function loadClientBillingDetails(
   return new Map(rows.map((r) => [Number(r.id), { legalName: r.legalbusinessname, abn: r.abn }]))
 }
 
-/** Clients whose invoices group as one per client per month (the Xero import file). */
-export async function loadClientMonthGroupingIds(): Promise<Set<number>> {
-  if (!(await billingProfileReady())) return new Set()
-  const rows = rowsOf<{ client_id: unknown }>(
-    await getDb().execute(sql`SELECT client_id FROM client_finance_owners WHERE invoice_grouping = 'client_month'`),
-  )
-  return new Set(rows.map((r) => Number(r.client_id)))
-}
-
 type PoSql = {
   id: unknown
   client_id: unknown

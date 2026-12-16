@@ -36,7 +36,7 @@ export const clientFinanceOwners = pgTable(
     }),
     /** 0183: the client needs a PO on its invoices. A missing PO is a flag, never a block (Q438). */
     poRequired: boolean("po_required").notNull().default(false),
-    /** 0183: null = one invoice per campaign; client_month = one invoice per client per month. */
+    /** 0183: unused. Every campaign keeps its own invoice (Luke, Q769/Q775): no app code reads or writes it. */
     invoiceGrouping: text("invoice_grouping"),
   },
   (table) => [
