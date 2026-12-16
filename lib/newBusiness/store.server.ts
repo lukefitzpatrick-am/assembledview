@@ -5,7 +5,7 @@
  */
 import "server-only"
 
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm"
+import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm"
 
 import { schema, type Db } from "@/db"
 import { loadRosterPeople } from "@/lib/codex/rosterRead"
@@ -139,9 +139,13 @@ export async function linkedChannelIds(db: Db): Promise<Set<string>> {
   return new Set(rows.map((r) => r.c!))
 }
 
-/** Clients for the "Existing client" picker, by name. */
-export async function listClientOptions(db: Db): Promise<{ id: number; name: string }[]> {
-  const rows = await db.select({ id: clients.id, name: clients.mpClientName }).from(clients).orderBy(asc(clients.mpClientName))
+/** Clients for the "Existing client" picker, by name. Archived clients left out, except `keepId` (the one already linked). */
+export async function listClientOptions(db: Db, keepId?: number | null): Promise<{ id: number; name: string }[]> {
+  const rows = await db
+    .select({ id: clients.id, name: clients.mpClientName })
+    .from(clients)
+    .where(keepId ? or(isNull(clients.archivedAt), eq(clients.id, keepId)) : isNull(clients.archivedAt))
+    .orderBy(asc(clients.mpClientName))
   return rows.filter((r) => r.name?.trim()).map((r) => ({ id: r.id, name: r.name!.trim() }))
 }
 

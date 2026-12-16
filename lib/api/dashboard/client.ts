@@ -931,6 +931,7 @@ export async function getClientHubSummaries(rawClients: any[]): Promise<ClientHu
       id: Number.isFinite(idNum) ? idNum : 0,
       clientCode: typeof raw.mbaidentifier === 'string' ? raw.mbaidentifier.trim().toLowerCase() : undefined,
       nextStart,
+      archivedAt: typeof raw.archived_at === 'string' ? raw.archived_at : null,
       slug: slugUrl,
       clientName: dashboard.clientName,
       liveCampaigns: dashboard.liveCampaigns,

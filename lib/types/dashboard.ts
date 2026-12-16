@@ -41,6 +41,8 @@ export interface ClientHubSummary {
   clientCode?: string
   /** Earliest start (YYYY-MM-DD) of a campaign in this FY that has not started yet, drafts left out (cancelled plans are not in the list). */
   nextStart?: string | null
+  /** Set when the client is archived (0175); archived clients leave the list counters. */
+  archivedAt?: string | null
 }
 
 /** Matches `ClientFinanceSlideOver` `finance` prop when the dashboard supplies a pre-built summary. */

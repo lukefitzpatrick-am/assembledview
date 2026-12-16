@@ -4,7 +4,7 @@
  */
 import type { ClientHubSummary } from "@/lib/types/dashboard"
 
-export type ClientListStatus = "setting_up" | "live" | "between" | "quiet"
+export type ClientListStatus = "setting_up" | "live" | "between" | "quiet" | "archived"
 
 export type ClientListRow = ClientHubSummary & {
   status: ClientListStatus
@@ -15,7 +15,7 @@ export type ClientListRow = ClientHubSummary & {
   following: boolean
 }
 
-export type ClientCounterId = "all" | "following" | "live" | "setting_up" | "starting" | "overdue" | "no_team"
+export type ClientCounterId = "all" | "following" | "live" | "setting_up" | "starting" | "overdue" | "no_team" | "archived"
 
 export const STARTING_WITHIN_DAYS = 14
 
@@ -24,10 +24,12 @@ export const CLIENT_STATUS_LABEL: Record<ClientListStatus, string> = {
   live: "Live",
   between: "Between campaigns",
   quiet: "No campaign this FY",
+  archived: "Archived",
 }
 
-/** Setting up wins; then live; then anything booked this FY or ahead; else quiet. */
+/** Archived wins; then setting up; then live; then anything booked this FY or ahead; else quiet. */
 export function clientListStatus(row: ClientHubSummary, settingUp: boolean): ClientListStatus {
+  if (row.archivedAt) return "archived"
   if (settingUp) return "setting_up"
   if (row.liveCampaigns > 0) return "live"
   if (row.nextStart || row.totalSpend > 0) return "between"
@@ -44,7 +46,10 @@ export function startsSoon(row: Pick<ClientHubSummary, "nextStart">, today: stri
   return Boolean(row.nextStart && row.nextStart > today && row.nextStart <= addDays(today, STARTING_WITHIN_DAYS))
 }
 
+/** Archived clients show only under the Archived counter (Q710). */
 export function rowMatchesClientCounter(row: ClientListRow, counter: ClientCounterId, today: string): boolean {
+  if (counter === "archived") return row.status === "archived"
+  if (row.status === "archived") return false
   switch (counter) {
     case "all":
       return true

@@ -1,5 +1,6 @@
 "use client"
 
+import { activeClients } from "@/lib/clients/archive"
 import { useEffect, useMemo, useState } from "react"
 import { Loader2 } from "lucide-react"
 
@@ -155,7 +156,7 @@ export function UploadAudienceDialog({
         if (!res.ok) return
         const data = (await res.json()) as unknown
         if (cancelled) return
-        setClients(Array.isArray(data) ? (data as ClientRow[]) : [])
+        setClients(Array.isArray(data) ? activeClients(data as ClientRow[]) : [])
       } catch {
         if (!cancelled) setClients([])
       }

@@ -46,7 +46,7 @@ const BASE_SQL = `
 DROP SCHEMA IF EXISTS public CASCADE;
 CREATE SCHEMA public;
 DO $$ BEGIN CREATE ROLE ava_readonly; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-CREATE TABLE public.clients (id bigint primary key, mp_client_name text, website text, is_test_client boolean not null default false);
+CREATE TABLE public.clients (id bigint primary key, mp_client_name text, website text, is_test_client boolean not null default false, archived_at timestamptz);
 INSERT INTO public.clients VALUES
   (4, 'Golf Australia', 'https://golf.com.au/', false),
   (9, 'PGA Australia', 'https://golf.com.au/', false),

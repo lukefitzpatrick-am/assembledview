@@ -20,6 +20,7 @@ import { normaliseEmail } from "@/lib/email/address"
 import { isFeatureOn } from "@/lib/features/server"
 import { END_BEFORE_START_MESSAGE } from "@/lib/mediaplan/dateOrder"
 import { requireAdmin } from "@/lib/requireRole"
+import { ClientArchivedError } from "@/lib/clients/archive.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -97,6 +98,7 @@ async function handlePOST(request: NextRequest) {
     const v = out.value
     return NextResponse.json({ ok: true, mba: v.mba, replayed: v.replayed, tasksMade: v.tasksMade, warnings: v.warnings, campaignPageUrl: `/mediaplans/mba/${encodeURIComponent(v.mba)}` })
   } catch (err) {
+    if (err instanceof ClientArchivedError) return NextResponse.json({ error: err.message }, { status: 409 })
     console.error("[api/campaigns/setup POST]", err)
     return NextResponse.json({ error: safeErrorMessage(err) }, { status: 500 })
   }
@@ -118,6 +120,7 @@ async function createFromChannel(raw: Record<string, unknown>, actor: string) {
     const v = out.value
     return NextResponse.json({ ok: true, mba: v.mba, linked: out.linked ?? false, replayed: v.replayed, warnings: v.warnings, campaignPageUrl: `/mediaplans/mba/${encodeURIComponent(v.mba)}` })
   } catch (err) {
+    if (err instanceof ClientArchivedError) return NextResponse.json({ error: err.message }, { status: 409 })
     console.error("[api/campaigns/setup POST fromChannel]", err)
     return NextResponse.json({ error: safeErrorMessage(err) }, { status: 500 })
   }

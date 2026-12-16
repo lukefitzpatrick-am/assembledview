@@ -1,5 +1,6 @@
 "use client"
 
+import { isClientArchived } from "@/lib/clients/archive"
 import React, { useState, useEffect, useMemo, useCallback } from "react"
 import { BookOpen, Globe, Images, LayoutDashboard } from "lucide-react"
 import { UserMenu } from "@/components/UserMenu"
@@ -218,7 +219,7 @@ export function AppSidebar({
     if (myClientIds.length === 0) return []
     const mine = new Set(myClientIds)
     return clients
-      .filter((c) => mine.has(Number(c.id)))
+      .filter((c) => mine.has(Number(c.id)) && !isClientArchived(c))
       .map((c) => ({ client: c, label: getClientDisplayName(c) }))
       .filter(({ label }) => label !== "")
       .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base", numeric: true }))

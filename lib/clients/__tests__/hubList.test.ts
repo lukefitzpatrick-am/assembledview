@@ -30,3 +30,12 @@ test("counters filter rows; an unknown Team link or overdue count never matches"
   assert.equal(rowMatchesClientCounter(row({ status: "setting_up" }), "setting_up", "2026-12-15"), true)
   assert.equal(rowMatchesClientCounter(row({}), "all", "2026-12-15"), true)
 })
+
+test("archived wins and shows only under the Archived counter (Q710)", () => {
+  assert.equal(clientListStatus({ ...base, liveCampaigns: 2, archivedAt: "2026-12-16T00:00:00Z" }, true), "archived")
+  const row: ClientListRow = { ...base, status: "archived", overdue: 2, teamLinked: false, following: true }
+  for (const c of ["all", "following", "overdue", "no_team", "live"] as const) {
+    assert.equal(rowMatchesClientCounter(row, c, "2026-12-15"), false, c)
+  }
+  assert.equal(rowMatchesClientCounter(row, "archived", "2026-12-15"), true)
+})

@@ -22,6 +22,7 @@ import { codexOpenHref } from '@/lib/codex/composeLink'
 import { resolveMetaPageIdForClient } from '@/lib/clients/metaPageIdServer'
 import { readOnboarding, setupStatusesByClientId } from '@/lib/clientOnboarding/store.server'
 import { StatusPill } from '@/components/ui/status-pill'
+import { ClientArchiveButton } from '@/components/client-hub/ClientArchiveButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -114,6 +115,7 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
       : null
   const progress = onboarding?.view
   const m365Client = m365?.find((l) => l.recordType === 'client') ?? null
+  const archivedAt = typeof clientRecord?.archived_at === 'string' ? clientRecord.archived_at : null
 
   const clientLogo =
     typeof clientRecord?.logo === 'string' && clientRecord.logo.trim()
@@ -135,7 +137,26 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
       defaultRangeEndISO={defaultRange.rangeEndISO}
       accountsContactEmail={process.env.ACCOUNTS_CONTACT_EMAIL?.trim() || null}
       webReportStatus={webStatus?.ok ? webStatus.status : null}
-      hubToolbar={<ViewAsStartButton slug={slug} clientName={clientData.clientName} primary />}
+      hubToolbar={
+        <>
+          <ViewAsStartButton slug={slug} clientName={clientData.clientName} primary />
+          {hasClientId ? (
+            <ClientArchiveButton
+              clientId={slugClientId}
+              clientName={clientData.clientName}
+              archived={
+                archivedAt
+                  ? {
+                      at: archivedAt,
+                      by: typeof clientRecord?.archived_by === 'string' ? clientRecord.archived_by : null,
+                      reason: typeof clientRecord?.archived_reason === 'string' ? clientRecord.archived_reason : null,
+                    }
+                  : null
+              }
+            />
+          ) : null}
+        </>
+      }
       hubFacts={
         // Q715 option 3: one row per system, each with its own fix-it link. Q718: Teams is a status with its link.
         <HeaderFacts

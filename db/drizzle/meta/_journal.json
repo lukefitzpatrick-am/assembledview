@@ -519,6 +519,13 @@
       "when": 1797379416886,
       "tag": "0079_client_follows",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797381107226,
+      "tag": "0080_client_archive",
+      "breakpoints": true
     }
   ]
 }

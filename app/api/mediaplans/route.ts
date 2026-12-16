@@ -8,6 +8,7 @@ import {
 } from "@/lib/api/mediaPlansListCache"
 import { classifySaveUniqueViolation } from "@/lib/data/classifySaveUniqueViolation"
 import { createMediaPlanMasterPostgresFirst } from "@/lib/data/writeMediaPlanMasters"
+import { ClientArchivedError } from "@/lib/clients/archive.server"
 import { readPlanMasters } from "@/lib/data/readMediaPlans"
 import { nextMbaNumberAfterTaken } from "@/lib/mediaplan/mbaNumberTaken"
 import { isUniqueViolation } from "@/lib/db/pgError"
@@ -99,6 +100,9 @@ async function handlePOST(request: NextRequest) {
       if (classified.code === "MBA_NUMBER_TAKEN") {
         return mbaNumberTakenResponse(mbaNumber)
       }
+    }
+    if (error instanceof ClientArchivedError) {
+      return NextResponse.json({ error: error.message, code: "CLIENT_ARCHIVED" }, { status: 409 })
     }
     if (error instanceof Error && error.message) {
       errorMessage = error.message

@@ -1,5 +1,6 @@
 "use client"
 
+import { activeClients, isClientArchived } from "@/lib/clients/archive"
 import { rosterDisplayName } from "@/lib/codex/rosterResolve"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
@@ -1021,7 +1022,10 @@ export function TasksPageClient({
   }, [clients])
 
   const editClientOptions = useMemo(() => {
-    const options = clients.map((c) => ({
+    // Archived clients leave the picker (Q710); the task's own client stays.
+    const options = clients
+      .filter((c) => !isClientArchived(c) || String(c.id) === editClientId)
+      .map((c) => ({
       value: String(c.id),
       label: getClientDisplayName(c) || String(c.id),
       keywords: `${getClientDisplayName(c) ?? ""} ${c.id}`,
@@ -4100,7 +4104,7 @@ export function TasksPageClient({
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         task={null}
-        clients={clients}
+        clients={activeClients(clients)}
         teamMembers={teamMembers}
         templates={templates}
         createPrefill={{

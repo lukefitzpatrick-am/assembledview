@@ -44,7 +44,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
   const noChannel = o.teamsStatus === "none" || o.teamsStatus === "failed"
   const won = o.stage === "won"
   const [clients, codexOn, sp, staff, files, free, setup] = await Promise.all([
-    listClientOptions(db),
+    listClientOptions(db, o.clientId),
     codexPitchOn(),
     searchParams,
     listStaff(),

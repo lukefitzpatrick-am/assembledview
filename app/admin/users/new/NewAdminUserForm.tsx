@@ -1,5 +1,6 @@
 "use client"
 
+import { activeClients } from "@/lib/clients/archive"
 import { FormEvent, useEffect, useMemo, useState } from "react"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { X } from "lucide-react"
@@ -90,7 +91,7 @@ export function NewAdminUserForm({ canGrantAdminRole }: NewAdminUserFormProps) {
         const ui = applyClientsFetchResult(result)
         setClientsError(ui.clientsError)
         if (!ui.clientsError) {
-          const normalized = ui.clients
+          const normalized = activeClients(ui.clients)
             .map((raw: Record<string, unknown>) => {
               const name = getClientDisplayName(raw)
               const slug = String(raw.slug ?? "").trim().toLowerCase()

@@ -38,6 +38,7 @@ const STATUS_TONE: Record<ClientListStatus, Tone> = {
   live: "action",
   between: "neutral",
   quiet: "cancelled",
+  archived: "cancelled",
 }
 
 const hubHref = (slug: string) => `/client/${encodeURIComponent(slug)}`
@@ -112,7 +113,10 @@ export function ClientHubPageClient({
 
   const counts = useMemo(() => {
     const count = (id: ClientCounterId) => allRows.filter((r) => rowMatchesClientCounter(r, id, today)).length
+    const active = allRows.filter((r) => r.status !== "archived")
     return {
+      all: active.length,
+      archived: allRows.length - active.length,
       following: count("following"),
       live: count("live"),
       settingUp: count("setting_up"),
@@ -121,7 +125,7 @@ export function ClientHubPageClient({
       overdueInvoices: allRows.reduce((n, r) => n + (r.overdue ?? 0), 0),
       noTeam: count("no_team"),
       liveCampaigns: allRows.reduce((n, r) => n + r.liveCampaigns, 0),
-      spend: allRows.reduce((n, r) => n + r.totalSpend, 0),
+      spend: active.reduce((n, r) => n + r.totalSpend, 0),
     }
   }, [allRows, today])
 
@@ -130,7 +134,8 @@ export function ClientHubPageClient({
   const rows = useMemo(() => {
     const q = search.trim()
     const out = allRows.filter(
-      (r) => rowMatchesClientCounter(r, counter, today) && (!q || matchTextAny([r.clientName, r.slug, r.clientCode ?? ""], q)),
+      // A search on All also finds archived clients (Q710).
+      (r) => (rowMatchesClientCounter(r, counter, today) || (q !== "" && counter === "all")) && (!q || matchTextAny([r.clientName, r.slug, r.clientCode ?? ""], q)),
     )
     const mult = sortDir === "asc" ? 1 : -1
     const byName = (a: ClientListRow, b: ClientListRow) => a.clientName.localeCompare(b.clientName, undefined, { sensitivity: "base" })
@@ -198,8 +203,8 @@ export function ClientHubPageClient({
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7" role="group" aria-label="Filter clients">
-        <CounterTile label="All clients" count={allRows.length} detail={`${formatMoneyCompact(counts.spend)} this FY`} pressed={counter === "all"} onClick={() => setCounter("all")} />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8" role="group" aria-label="Filter clients">
+        <CounterTile label="All clients" count={counts.all} detail={`${formatMoneyCompact(counts.spend)} this FY`} pressed={counter === "all"} onClick={() => setCounter("all")} />
         <CounterTile
           label="Following"
           count={followingIds || starredIds ? counts.following : null}
@@ -236,6 +241,7 @@ export function ClientHubPageClient({
           pressed={counter === "no_team"}
           onClick={() => pickCounter("no_team")}
         />
+        <CounterTile label="Archived" count={counts.archived} detail="out of the lists" pressed={counter === "archived"} onClick={() => pickCounter("archived")} />
       </div>
 
       <section className="space-y-3 rounded-card border border-border bg-card p-4" aria-label="Clients">
@@ -245,7 +251,7 @@ export function ClientHubPageClient({
             <Input className="h-9 pl-8" placeholder="Search clients" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search clients by name, slug or code" />
           </div>
           <p className="text-sm text-muted-foreground" aria-live="polite">
-            {rows.length.toLocaleString("en-AU")} of {allRows.length.toLocaleString("en-AU")} clients
+            {rows.length.toLocaleString("en-AU")} of {counts.all.toLocaleString("en-AU")} clients
           </p>
           {starError ? (
             <p role="alert" className="text-sm text-tone-critical-fg">

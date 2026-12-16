@@ -1,5 +1,6 @@
 "use client"
 
+import { activeClients } from "@/lib/clients/archive"
 import { useState, useEffect } from "react"
 import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -143,7 +144,7 @@ export default function CreateScopePage() {
         setIsLoading(true)
         const result = await fetchClientsList<Client>()
         const ui = applyClientsFetchResult(result)
-        setClients(ui.clients)
+        setClients(activeClients(ui.clients))
         setClientsError(ui.clientsError)
         if (ui.clientsError) {
           toast({

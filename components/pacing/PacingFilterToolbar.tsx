@@ -1,5 +1,6 @@
 "use client"
 
+import { activeClients } from "@/lib/clients/archive"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { format, parseISO } from "date-fns"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -125,7 +126,7 @@ export function PacingFilterToolbar({ showStatus = true }: { showStatus?: boolea
         const res = await fetch("/api/clients")
         if (!res.ok) return
         const data = await res.json()
-        let options = (Array.isArray(data) ? data : [])
+        let options = activeClients(Array.isArray(data) ? data : [])
           .map((c: Record<string, unknown>) => ({
             value: String(c.id),
             label: String(c.mp_client_name || c.clientname_input || c.name || `Client ${c.id}`),

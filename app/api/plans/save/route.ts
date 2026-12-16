@@ -178,6 +178,8 @@ async function handlePOST(request: NextRequest) {
           clientId: body.ensureMaster.clientId ?? null,
           mpClientName: body.ensureMaster.mpClientName ?? null,
         })
+        const { assertClientNotArchived } = await import("@/lib/clients/archive.server")
+        await assertClientNotArchived(resolvedClientId)
         await db.insert(schema.mediaPlanMasters).values({
           id: body.masterId,
           mbaNumber: body.ensureMaster.mbaNumber,

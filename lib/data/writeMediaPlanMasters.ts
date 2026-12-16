@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm"
 import { getDb, schema } from "@/db"
 import { mapPlanMasterFromPostgres } from "@/lib/data/readMediaPlans"
 import { resolveClientIdForMaster } from "@/lib/data/writeClients"
+import { assertClientNotArchived } from "@/lib/clients/archive.server"
 import { dollarsToCampaignBudgetCents } from "@/lib/mediaplan/buildPostgresSavePayload"
 import { campaignStatusForWrite } from "@/lib/mediaplan/campaignStatusGuard"
 import { toMelbourneDateString } from "@/lib/dates/melbourne"
@@ -106,6 +107,7 @@ export async function createMediaPlanMasterPostgresFirst(
     clientId: input.clientId ?? null,
     mpClientName,
   })
+  await assertClientNotArchived(clientId)
 
   const db = getDb()
   const [inserted] = await db

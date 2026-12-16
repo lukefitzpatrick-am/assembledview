@@ -11,6 +11,7 @@
  * media is added later with Add media on the campaign page. This is the one
  * way to start a campaign while the switch is on.
  */
+import { activeClients } from "@/lib/clients/archive"
 import { upload } from "@vercel/blob/client"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -105,7 +106,7 @@ export function CreateCampaignScreen(props: {
   // Everyone on the Codex roster, for the people pickers (type-ahead, like tagging in Tasks).
   const [staff, setStaff] = useState<{ email: string; name: string }[]>([])
   useEffect(() => {
-    void fetchClientsList<ClientRow>().then((r) => setClients(r.ok ? r.data : []))
+    void fetchClientsList<ClientRow>().then((r) => setClients(r.ok ? activeClients(r.data) : []))
     fetch("/api/campaigns/setup?staff=1")
       .then((r) => (r.ok ? r.json() : null))
       .then((b: { staff?: { email: string; name: string }[] } | null) => setStaff(b?.staff ?? []))

@@ -5,7 +5,7 @@
  */
 import "server-only"
 
-import { and, eq, inArray, sql, type SQL } from "drizzle-orm"
+import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm"
 
 import { schema, type Db } from "@/db"
 import { rowsOf } from "@/lib/xero/dbRows"
@@ -26,7 +26,7 @@ export async function syncSitesFromClients(db: Db): Promise<number> {
   const rows = await db
     .select({ id: schema.clients.id, name: schema.clients.mpClientName, website: schema.clients.website })
     .from(schema.clients)
-    .where(eq(schema.clients.isTestClient, false))
+    .where(and(eq(schema.clients.isTestClient, false), isNull(schema.clients.archivedAt)))
   const fresh = sitesFromClients(rows)
   if (!fresh.length) return 0
   const inserted = await db.insert(sites).values(fresh).onConflictDoNothing().returning({ id: sites.id })
@@ -48,11 +48,13 @@ export async function expireOldQueuedRuns(db: Db, scanDate: string): Promise<num
   return rowsOf(result).length
 }
 
-/** One queued run per enabled site for the Melbourne date; a second call adds none. */
+/** One queued run per enabled site for the Melbourne date; a second call adds none. Archived clients' sites are skipped (Q711). */
 export async function enqueueRuns(db: Db, scanDate: string): Promise<number> {
   const result = await db.execute(sql`
     INSERT INTO site_watch_runs (site_id, scan_date)
-    SELECT id, ${scanDate}::date FROM site_watch_sites WHERE enabled
+    SELECT s.id, ${scanDate}::date FROM site_watch_sites s
+    LEFT JOIN clients c ON c.id = s.client_id
+    WHERE s.enabled AND c.archived_at IS NULL
     ON CONFLICT (site_id, scan_date) DO NOTHING
     RETURNING id
   `)

@@ -1,5 +1,6 @@
 "use client"
 
+import { activeClients } from "@/lib/clients/archive"
 import { trueUpLockMessage } from "@/lib/finance/trueUp/resetGuard"
 import { fetchTrueUpLocks } from "@/lib/finance/trueUp/resetGuardClient"
 import {
@@ -2346,7 +2347,7 @@ function CreateMediaPlan() {
       setIsLoading(true)
       const result = await fetchClientsList<Client>()
       const ui = applyClientsFetchResult(result)
-      setClients(ui.clients)
+      setClients(activeClients(ui.clients))
       setClientsError(ui.clientsError)
     } catch (error) {
       console.error("Failed to load clients:", error)

@@ -1,5 +1,6 @@
 "use client"
 
+import { activeClients } from "@/lib/clients/archive"
 import { useEffect, useMemo, useState } from "react"
 import { ChevronsUpDown, Loader2 } from "lucide-react"
 
@@ -77,7 +78,7 @@ export function StageBrief({ brief, onPatch, onObjective, onContinue }: StageBri
         if (!res.ok) throw new Error("Failed to load clients")
         const data = (await res.json()) as unknown
         if (cancelled) return
-        setClients(Array.isArray(data) ? (data as ClientRow[]) : [])
+        setClients(Array.isArray(data) ? activeClients(data as ClientRow[]) : [])
       } catch (err) {
         if (cancelled) return
         setClients([])

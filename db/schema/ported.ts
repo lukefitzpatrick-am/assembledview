@@ -205,6 +205,14 @@ export const clients = pgTable(
    */
   isTestClient: boolean("is_test_client").notNull().default(false),
   /**
+   * Archived client (0175): out of pickers, the sidebar and the Clients list
+   * counters; no new plans or campaigns. History stays. Null = active.
+   * Apply 0175 before deploying this mirror. Rules: lib/clients/archive.ts.
+   */
+  archivedAt: timestamp("archived_at", { withTimezone: true, mode: "string" }),
+  archivedBy: text("archived_by"),
+  archivedReason: text("archived_reason"),
+  /**
    * Channel client fees (0113, B22), whole percents like the 8 above. All
    * nullable, no default. Null is 0% on the 11 channels; feeinfluencers null
    * uses feecontentcreator. 0113 was live before this mirror (any deploy order).
