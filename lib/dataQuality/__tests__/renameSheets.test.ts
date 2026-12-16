@@ -105,16 +105,20 @@ test("account names: one platform's failed read keeps the others' names; blank n
     if (sql.includes("FACEBOOK_ADS")) throw new Error("not granted")
     if (sql.includes("BINGADS.ACCOUNT_HISTORY")) return [{ SRC: "microsoft_ads", ID: "180001", NAME: "Abc Bing" }]
     if (sql.includes("TIKTOK_ADS.ADVERTISER")) return [{ SRC: "tiktok", ID: "7001", NAME: "Abc TT" }]
+    if (sql.includes("PINTEREST_ADS.ADVERTISER_HISTORY")) return [{ SRC: "pinterest", ID: "549", NAME: "Abc Pins" }]
+    if (sql.includes("REDDIT_ADS.BUSINESS_ACCOUNT")) return [{ SRC: "reddit", ID: "a2_abc", NAME: "Abc Reddit" }]
     return [{ SRC: "google_ads", ID: "1234567890", NAME: "Abc Search" }, { SRC: "google_ads", ID: "2", NAME: " " }, { SRC: "bogus", ID: "3", NAME: "x" }]
   })
-  assert.equal(sqls.length, 4)
-  assert.ok(!sqls.some((q) => q.includes("PINTEREST_ADS") || q.includes("REDDIT_ADS")))
-  for (const q of sqls.filter((q) => !q.includes("GOOGLE_ADS"))) assert.match(q, /MAX_BY\(NAME, _FIVETRAN_SYNCED\)/)
+  assert.equal(sqls.length, 6)
+  assert.match(sqls.find((q) => q.includes("PINTEREST_ADS"))!, /MAX_BY\(NAME, UPDATED_TIME\)/)
+  for (const q of sqls.filter((q) => !q.includes("GOOGLE_ADS") && !q.includes("PINTEREST_ADS"))) assert.match(q, /MAX_BY\(NAME, _FIVETRAN_SYNCED\)/)
   assert.deepEqual(names, {
     google_ads: { "1234567890": "Abc Search" },
     microsoft_ads: { "180001": "Abc Bing" },
     meta: {},
     tiktok: { "7001": "Abc TT" },
+    pinterest: { "549": "Abc Pins" },
+    reddit: { a2_abc: "Abc Reddit" },
   })
 })
 

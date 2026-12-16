@@ -69,7 +69,7 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
     tips: [
       "Not matched to a plan means data is arriving from that account but matches no published plan line. Link it on Sources.",
       "Up to date means rows in for yesterday (the last weekday for Vistar).",
-      "Account shows the ad account name with its id beside it (DV360 and CM360 show the advertiser name; Pinterest and Reddit show the id only). Channel Factory and Vistar show Partner file: each is one partner file. CM360 rows loaded by hand have no advertiser, and Taboola carries no account.",
+      "Account shows the ad account name with its id beside it (DV360 and CM360 show the advertiser name). Channel Factory and Vistar show Partner file: each is one partner file. CM360 rows loaded by hand have no advertiser, and Taboola carries no account.",
     ],
   },
   "/data-quality/queue": {
