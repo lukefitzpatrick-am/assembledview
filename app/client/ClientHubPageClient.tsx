@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
+import { cn } from "@/lib/utils"
 import { Search, Star } from "lucide-react"
 import { ClientMark } from "@/components/brand/EntityMark"
 import { CounterTile } from "@/components/layout/CounterTile"
@@ -29,7 +30,6 @@ import {
 import { matchTextAny } from "@/lib/search/matchText"
 import type { ClientHubSummary } from "@/lib/types/dashboard"
 import type { WebReportAdminStatus } from "@/lib/webReport/admin/status"
-import { ClientHubAddClientButton } from "./ClientHubAddClientButton"
 
 type ClientSortKey = "clientName" | "liveCampaigns" | "nextStart" | "totalSpend" | "overdue"
 
@@ -49,6 +49,7 @@ export function ClientHubPageClient({
   overdueByClientId = null,
   teamClientCodes = null,
   followingIds = null,
+  starredIds = null,
   today,
 }: {
   summaries: ClientHubSummary[]
@@ -62,6 +63,8 @@ export function ClientHubPageClient({
   teamClientCodes?: string[] | null
   /** Client ids the viewer follows or owns campaigns for; null when the read failed. */
   followingIds?: number[] | null
+  /** Clients the viewer starred (0176); null before the table exists, when stars cannot be pressed. */
+  starredIds?: number[] | null
   /** Melbourne today, YYYY-MM-DD. */
   today: string
 }) {
@@ -70,19 +73,42 @@ export function ClientHubPageClient({
   const [counter, setCounter] = useState<ClientCounterId>("all")
   const [sortKey, setSortKey] = useState<ClientSortKey>("clientName")
   const [sortDir, setSortDir] = useState<Exclude<SortDirection, null>>("asc")
+  const [starred, setStarred] = useState(() => new Set(starredIds ?? []))
+  const [starError, setStarError] = useState<string | null>(null)
+  const viaCampaigns = useMemo(() => new Set(followingIds ?? []), [followingIds])
+
+  /** Star or unstar at once; put it back and say so if the save fails. */
+  const toggleStar = async (id: number, name: string) => {
+    const on = !starred.has(id)
+    const flip = (value: boolean) =>
+      setStarred((prev) => {
+        const next = new Set(prev)
+        if (value) next.add(id)
+        else next.delete(id)
+        return next
+      })
+    flip(on)
+    setStarError(null)
+    try {
+      const res = await fetch(`/api/clients/${id}/follow`, { method: on ? "PUT" : "DELETE" })
+      if (!res.ok) throw new Error(String(res.status))
+    } catch {
+      flip(!on)
+      setStarError(`Could not ${on ? "star" : "unstar"} ${name}. Try again.`)
+    }
+  }
 
   const allRows = useMemo<ClientListRow[]>(() => {
     const settingUp = new Set(settingUpIds)
     const teams = teamClientCodes ? new Set(teamClientCodes) : null
-    const following = new Set(followingIds ?? [])
     return summaries.map((s) => ({
       ...s,
       status: clientListStatus(s, settingUp.has(s.id)),
       overdue: overdueByClientId ? (overdueByClientId[s.id] ?? 0) : null,
       teamLinked: teams && s.clientCode ? teams.has(s.clientCode) : null,
-      following: following.has(s.id),
+      following: viaCampaigns.has(s.id) || starred.has(s.id),
     }))
-  }, [summaries, settingUpIds, overdueByClientId, teamClientCodes, followingIds])
+  }, [summaries, settingUpIds, overdueByClientId, teamClientCodes, viaCampaigns, starred])
 
   const counts = useMemo(() => {
     const count = (id: ClientCounterId) => allRows.filter((r) => rowMatchesClientCounter(r, id, today)).length
@@ -167,8 +193,7 @@ export function ClientHubPageClient({
         lede="Who we work for, what is live and what needs a hand. Media this financial year comes from published plans, ex GST."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <StartSetupDialog />
-            <ClientHubAddClientButton />
+            <StartSetupDialog triggerLabel="Start client set-up" />
           </div>
         }
       />
@@ -177,8 +202,8 @@ export function ClientHubPageClient({
         <CounterTile label="All clients" count={allRows.length} detail={`${formatMoneyCompact(counts.spend)} this FY`} pressed={counter === "all"} onClick={() => setCounter("all")} />
         <CounterTile
           label="Following"
-          count={followingIds ? counts.following : null}
-          detail={followingIds ? "yours and followed" : "not available"}
+          count={followingIds || starredIds ? counts.following : null}
+          detail={followingIds || starredIds ? "starred or your campaigns" : "not available"}
           pressed={counter === "following"}
           onClick={() => pickCounter("following")}
         />
@@ -222,6 +247,11 @@ export function ClientHubPageClient({
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {rows.length.toLocaleString("en-AU")} of {allRows.length.toLocaleString("en-AU")} clients
           </p>
+          {starError ? (
+            <p role="alert" className="text-sm text-tone-critical-fg">
+              {starError}
+            </p>
+          ) : null}
           <div className="ml-auto">
             <CSVExportButton data={csvData} filename="clients.csv" headers={csvHeaders} buttonText="Download CSV" />
           </div>
@@ -257,11 +287,29 @@ export function ClientHubPageClient({
               ) : (
                 rows.map((row) => (
                   <TableRow key={`${row.id}-${row.slug}`} className="cursor-pointer" onClick={(e) => {
-                      if ((e.target as HTMLElement).closest("a")) return
+                      if ((e.target as HTMLElement).closest("a, button")) return
                       router.push(hubHref(row.slug))
                     }}>
                     <TableCell className="px-2">
-                      {row.following ? <Star className="h-4 w-4 fill-current text-tone-attention-fg" aria-label="Following" /> : null}
+                      {starredIds === null || (viaCampaigns.has(row.id) && !starred.has(row.id)) ? (
+                        // Before 0176, or a client that is yours through its campaigns: shown, not pressable.
+                        row.following ? (
+                          <span title={starredIds === null ? "Following" : "Yours through your campaigns"}>
+                            <Star className="h-4 w-4 fill-current text-tone-attention-fg" aria-label={`Following ${row.clientName}, through your campaigns`} />
+                          </span>
+                        ) : null
+                      ) : (
+                        <button
+                          type="button"
+                          aria-pressed={starred.has(row.id)}
+                          aria-label={`Star ${row.clientName}`}
+                          title={starred.has(row.id) ? "Unstar" : "Star a client you work on"}
+                          onClick={() => void toggleStar(row.id, row.clientName)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Star className={cn("h-4 w-4", starred.has(row.id) ? "fill-current text-tone-attention-fg" : "text-muted-foreground")} aria-hidden />
+                        </button>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">

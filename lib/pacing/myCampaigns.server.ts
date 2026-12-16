@@ -11,6 +11,7 @@ import { sql } from "drizzle-orm"
 
 import { getDb } from "@/db"
 import { followIdentity, listFollowedMbas } from "@/lib/campaignFollows/store.server"
+import { listStarredClientIds } from "@/lib/clientFollows/store.server"
 import { PLAN_OWNER_EMAIL_SQL } from "@/lib/dataQuality/items.server"
 import { normaliseEmail } from "@/lib/email/address"
 import { rowsOf } from "@/lib/xero/dbRows"
@@ -66,10 +67,10 @@ export async function listMyCampaigns(login: string): Promise<MyCampaigns> {
 }
 
 /**
- * Client ids of the person's campaigns (Q372, 14 Dec 2026): the sidebar lists
- * these clients under Clients. The same clients as My campaigns.
+ * Client ids of the person's campaigns (Q372, 14 Dec 2026): the clients of
+ * My campaigns. Stars are not included: see `listMyClientIds`.
  */
-export async function listMyClientIds(login: string): Promise<number[]> {
+export async function listCampaignClientIds(login: string): Promise<number[]> {
   const { mbas } = await listMyCampaigns(login)
   if (mbas.length === 0) return []
   const rows = await getDb().execute(sql`
@@ -82,4 +83,14 @@ export async function listMyClientIds(login: string): Promise<number[]> {
     .map((r) => Number(r.id))
     .filter((id) => Number.isSafeInteger(id) && id > 0)
     .sort((a, b) => a - b)
+}
+
+/**
+ * The person's clients (Q372): the clients of My campaigns plus the clients
+ * they starred on the Clients list (0176, Luke 16 Dec 2026). The sidebar lists
+ * these under Clients and the Clients list counts them as Following.
+ */
+export async function listMyClientIds(login: string): Promise<number[]> {
+  const [fromCampaigns, starred] = await Promise.all([listCampaignClientIds(login), listStarredClientIds(login)])
+  return [...new Set([...fromCampaigns, ...(starred ?? [])])].sort((a, b) => a - b)
 }

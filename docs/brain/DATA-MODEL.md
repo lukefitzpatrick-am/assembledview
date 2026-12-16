@@ -60,6 +60,7 @@ erDiagram
     media_plan_masters ||--o{ plan_working_drafts : "master_id (cascade)"
     media_plan_masters ||--o{ plan_presence : "master_id (cascade)"
     media_plan_masters ||--o{ campaign_follows : "mba_number (cascade)"
+    clients ||--o{ client_follows : "client_id (cascade)"
     media_plan_masters ||--o{ pacing_line_actions : "mba_number (cascade)"
     line_item_panels ||--o{ line_item_panel_flights : "panel_id (cascade)"
 ```
@@ -77,6 +78,7 @@ erDiagram
 | `plan_working_drafts` | 10 | UNIQUE(`master_id`,`user_id`), `base_version_id` | Autosave, one row per editor. Identity is email else `sub` — never `"unknown"`. Flag `NEXT_PUBLIC_PLAN_DRAFTS`; off does not delete rows. Callers use raw `sql`. **Interim `savePublishesImmediately()`:** save no longer writes these as the save path; Edit offers a matching-base row and applies it only on Restore (Create still auto-restores); the row still clears on save. **0071 AUTHOR ONLY** deletes eight of these at go-live (no `campaign_status` change) and keeps STRMEA001 (267) and glenda009 (10012553); recovery `exports/working-drafts/plan_working_drafts-2026-09-14T005310965Z.json` |
 | `plan_presence` | 0 (0064 not applied) | PK(`master_id`,`user_id`), `page` (`edit`\|`create`), `last_seen_at` | Who else has the campaign open. Identity from `draftIdentity` (email else `sub`) — never `"unknown"`. GET returns others with `last_seen_at` within 90s. Not a lock. RLS on; no `ava_readonly`. Callers use raw `sql` and fail-soft. Do not SELECT until applied (C-76) |
 | `campaign_follows` | 0 (0138, applied 8 Dec 2026) | PK(`mba_number`,`email`), FK `mba_number` → `media_plan_masters.mba_number` (cascade on delete and update), `email` lower case 3 to 320, `created_at` | Staff who follow a campaign (Luke 8 Dec 2026): ranks it first for them. Unfollow deletes the row. Index on `email`. Read and written only by `lib/campaignFollows/store.server.ts`, staff routes only; null or 503 while missing. RLS on, no policies, no ava grant |
+| `client_follows` | 0 (0176, not yet applied) | PK(`client_id`,`email`), FK `client_id` → `clients.id` (cascade on delete), `email` lower case 3 to 320 (the follow identity), `created_at` | Clients a staff member starred on the Clients list (Luke 16 Dec 2026); they join Following and sidebar Clients (`listMyClientIds`). Unstar deletes the row. Index on `email`. Read and written only by `lib/clientFollows/store.server.ts`, staff routes only; null or 503 while missing. RLS on, no policies, no ava grant |
 
 **Channel enum** (`line_channel`, 20 values): `television radio cinema newspaper magazines ooh prog_display prog_video prog_audio prog_bvod prog_ooh digi_display digi_video digi_audio digi_bvod social search influencers integrations production`
 

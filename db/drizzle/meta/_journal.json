@@ -512,6 +512,13 @@
       "when": 1797372469571,
       "tag": "0077_team_task_hours",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797379416886,
+      "tag": "0079_client_follows",
+      "breakpoints": true
     }
   ]
 }

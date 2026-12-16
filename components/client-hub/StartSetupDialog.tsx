@@ -93,7 +93,7 @@ export function StartSetupDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline">{triggerLabel}</Button>
+        <Button>{triggerLabel}</Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg">
         <DialogHeader>

@@ -7,7 +7,8 @@ import { hasRole } from '@/lib/rbac'
 import { getMelbourneTodayISO } from '@/lib/dates/melbourne'
 import { loadOverdueDigestSources } from '@/lib/finance/overdueDigest'
 import { listActiveLinks } from '@/lib/m365/links/store.server'
-import { listMyClientIds } from '@/lib/pacing/myCampaigns.server'
+import { listCampaignClientIds } from '@/lib/pacing/myCampaigns.server'
+import { listStarredClientIds } from '@/lib/clientFollows/store.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,14 +34,16 @@ export default async function ClientHubPage() {
   const isAdmin = Boolean(session?.user && hasRole(session.user, ['admin']))
   const email = typeof session?.user?.email === 'string' ? session.user.email : ''
   const today = getMelbourneTodayISO()
-  const [summaries, webStatuses, setups, overdue, links, myClientIds] = await Promise.all([
+  const [summaries, webStatuses, setups, overdue, links, campaignClientIds, starredIds] = await Promise.all([
     getClientHubSummariesForAdminHub(),
     loadWebReportStatusesBySlug(),
     // CC1: a failed read hides the Setting up chips, never the hub.
     soft('set-up statuses', setupStatusesByClientId()),
     isAdmin ? soft('overdue invoices', overdueCounts(today)) : null,
     isAdmin ? soft('Teams links', listActiveLinks()) : null,
-    email ? soft('followed clients', listMyClientIds(email)) : null,
+    email ? soft('followed clients', listCampaignClientIds(email)) : null,
+    // Before 0176 this is null: stars show, but cannot be pressed.
+    email ? soft('starred clients', listStarredClientIds(email)) : null,
   ])
   const settingUpIds = Object.entries(setups ?? {})
     .filter(([, status]) => status === 'setting_up')
@@ -55,7 +58,8 @@ export default async function ClientHubPage() {
       settingUpIds={settingUpIds}
       overdueByClientId={overdue}
       teamClientCodes={teamCodes}
-      followingIds={myClientIds}
+      followingIds={campaignClientIds}
+      starredIds={starredIds}
       today={today}
     />
   )
