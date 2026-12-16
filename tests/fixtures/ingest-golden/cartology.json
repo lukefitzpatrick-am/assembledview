@@ -1,0 +1,67 @@
+{
+  "id": "cartology",
+  "publisher": "Cartology",
+  "file": "cartology_penfolds_h1-fy27.xlsx",
+  "line_item_count": 3,
+  "file_stated_total": 30525,
+  "total_media_amount": 30525,
+  "dates": [
+    "2026-08-31",
+    "2026-09-06",
+    "2026-09-30",
+    "2026-10-06"
+  ],
+  "lines": [
+    {
+      "source_row_ref": "Collections Release!r17",
+      "money": 30525,
+      "dates": [
+        {
+          "from": "2026-08-31",
+          "to": "2026-09-06"
+        },
+        {
+          "from": "2026-09-30",
+          "to": "2026-10-06"
+        }
+      ],
+      "format": "small_format",
+      "placement": null,
+      "buy_type": "fixed_cost"
+    },
+    {
+      "source_row_ref": "Collections Release!r18",
+      "money": 0,
+      "dates": [
+        {
+          "from": "2026-08-31",
+          "to": "2026-09-06"
+        },
+        {
+          "from": "2026-09-30",
+          "to": "2026-10-06"
+        }
+      ],
+      "format": "unresolved:SMALL FORMAT GTD BONUS",
+      "placement": null,
+      "buy_type": "bonus"
+    },
+    {
+      "source_row_ref": "Collections Release!r19",
+      "money": 0,
+      "dates": [
+        {
+          "from": "2026-08-31",
+          "to": "2026-09-06"
+        },
+        {
+          "from": "2026-09-30",
+          "to": "2026-10-06"
+        }
+      ],
+      "format": "unresolved:SMALL FORMAT STA BONUS",
+      "placement": null,
+      "buy_type": "bonus"
+    }
+  ]
+}

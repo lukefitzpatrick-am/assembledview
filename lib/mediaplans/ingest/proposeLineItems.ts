@@ -187,11 +187,29 @@ function readRowMoney(
   return out
 }
 
+/** `money_rules.bonus_row_labels`: a descriptor cell (not the grid) names the row as bonus. */
+function isBonusRow(
+  profile: PublisherProfileConfig,
+  shape: DetectedSheetShape,
+  row: number,
+): boolean {
+  const labels = profile.money_rules.bonus_row_labels
+  if (!labels?.length) return false
+  const gridCols = new Set(shape.grid_columns.map((g) => g.col))
+  const cells = shape.matrix[row] ?? []
+  return cells.some(
+    (cell, col) =>
+      !gridCols.has(col) &&
+      labels.some((l) => String(cell ?? "").toLowerCase().includes(l.toLowerCase())),
+  )
+}
+
 function countPaidWeeks(
   profile: PublisherProfileConfig,
   shape: DetectedSheetShape,
   row: number,
 ): number {
+  if (isBonusRow(profile, shape, row)) return 0
   let n = 0
   for (const g of shape.grid_columns) {
     const raw = shape.matrix[row]?.[g.col] ?? ""
@@ -375,6 +393,11 @@ function buildStatusRunsForRow(
   row: number,
 ): StatusRun[] {
   if (shape.grid_columns.length === 0) return []
+  if (isBonusRow(profile, shape, row)) {
+    return buildStatusRunsForRow({ ...profile, money_rules: {} }, shape, row).map((r) =>
+      r.status === "paid" ? { ...r, status: "bonus" as const } : r,
+    )
+  }
 
   if (profile.grid_semantics === "count") {
     const runs: StatusRun[] = []
@@ -736,6 +759,7 @@ export function proposeLineItemsFromSheet(
     ),
   ]
 
+  let unlabelledTotal: number | null = null
   for (const row of rowOrder) {
     if (groupingSet.has(row)) {
       ctx = applyGroupingRow(profile, shape, row, ctx, stackFields)
@@ -745,6 +769,14 @@ export function proposeLineItemsFromSheet(
 
     const money = readRowMoney(profile, shape, row)
     const { panel, descriptors } = rowToPanel(profile, shape, row, ctx)
+    if (
+      profile.money_rules.unlabelled_total_row &&
+      Object.values(descriptors).every((v) => !String(v ?? "").trim())
+    ) {
+      const v = money.boughtRate ?? money.stated
+      if (v != null && v > 0 && unlabelledTotal == null) unlabelledTotal = roundCents(v)
+      continue
+    }
     panel.flights = buildFlightsForRow(profile, shape, row)
     panel.grid_period_count = shape.grid_columns.length
     const keys =
@@ -866,11 +898,13 @@ export function proposeLineItemsFromSheet(
             ? null
             : `No "${pkgRule!.label_includes}" row found on this sheet.`,
       }
-    : resolveFileStatedTotal({
-        profile,
-        shape,
-        lineColumnSum,
-      })
+    : unlabelledTotal != null
+      ? { file_stated_total: unlabelledTotal, file_stated_source: "stated_cell" as const, warning: null }
+      : resolveFileStatedTotal({
+          profile,
+          shape,
+          lineColumnSum,
+        })
   if (statedResolved.warning) warnings.push(statedResolved.warning)
   const file_stated_total = statedResolved.file_stated_total
 

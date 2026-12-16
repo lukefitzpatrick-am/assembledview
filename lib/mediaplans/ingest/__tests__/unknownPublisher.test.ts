@@ -79,5 +79,5 @@ test("seed profiles stay addressable by short name after overlay", () => {
   const names = profilesWithRemapOverlay(loadSeedPublisherProfiles()).map(
     (p) => p.publisher_name,
   )
-  assert.deepEqual(names.sort(), ["JCDecaux", "QMS", "SCA", "SEN"])
+  assert.deepEqual(names.sort(), ["Cartology", "JCDecaux", "Jolt", "QMS", "SCA", "SEN"])
 })

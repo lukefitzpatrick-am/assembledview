@@ -22,13 +22,15 @@ export const INGEST_EVAL_STAMP_MBA = "INGESTEVAL"
 export const AVA_PLANS_FIX = path.join(process.cwd(), "tests/fixtures/ava-plans")
 export const GOLDEN_DIR = path.join(process.cwd(), "tests/fixtures/ingest-golden")
 
-export type GoldenFixtureId = "jcd" | "qms" | "sca-v1" | "sca-v2" | "sen"
+export type GoldenFixtureId = "jcd" | "qms" | "sca-v1" | "sca-v2" | "sen" | "cartology" | "jolt"
 
 export type GoldenFixtureMeta = {
   id: GoldenFixtureId
   /** Short profile name (publisher_profiles.publisher_name). */
-  publisher: "JCDecaux" | "QMS" | "SCA" | "SEN"
+  publisher: "JCDecaux" | "QMS" | "SCA" | "SEN" | "Cartology" | "Jolt"
   file: string
+  /** Multi-tab file: the campaign tab this golden reads (Q759). */
+  sheet?: string
   expectedLineCount: number | null
   expectedStatedTotal: number | null
 }
@@ -69,6 +71,24 @@ export const GOLDEN_FIXTURES: readonly GoldenFixtureMeta[] = [
     file: "sen_boss-engineering_fy26.xlsx",
     expectedLineCount: null,
     expectedStatedTotal: 120000,
+  },
+  {
+    id: "cartology",
+    publisher: "Cartology",
+    file: "cartology_penfolds_h1-fy27.xlsx",
+    sheet: "Collections Release",
+    expectedLineCount: 3,
+    // Matches published PENFOLD015 Cartology $30,525.
+    expectedStatedTotal: 30525,
+  },
+  {
+    id: "jolt",
+    publisher: "Jolt",
+    file: "jolt_penfolds_h1-fy27.xlsx",
+    sheet: "Penfolds - Holiday by Troye",
+    expectedLineCount: 3,
+    // Matches published PENFOLD020 Jolt $25,200.
+    expectedStatedTotal: 25200,
   },
 ]
 
@@ -194,7 +214,7 @@ export async function parseFixtureToGolden(
   const review = await buildIngestReviewFromFile(
     path.join(AVA_PLANS_FIX, meta.file),
     profiles,
-    { skipAva: true, sourceFileName: meta.file },
+    { skipAva: true, sourceFileName: meta.file, pinnedSheetName: meta.sheet ?? null },
   )
   const proposal = review.proposal
   if (!proposal) {

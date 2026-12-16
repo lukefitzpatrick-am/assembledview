@@ -17,7 +17,7 @@ export async function pickStagedIngestTab(
 ): Promise<{ ok: true; review: IngestReviewPackage } | { ok: false; status: number; error: string; code?: string }> {
   const looked = await lookupIngestStage(stageId)
   if (!looked.ok) return { ok: false, status: 404, error: "Staged ingest not found" }
-  const tab = (looked.staged.review.campaign_tabs ?? []).find((t) => t.sheet_name === sheetName.trim())
+  const tab = (looked.staged.review.campaign_tabs ?? []).find((t) => t.sheet_name.trim() === sheetName.trim())
   if (!tab) return { ok: false, status: 400, error: `"${sheetName}" is not a campaign tab in this file.` }
   const { profiles } = await listPublisherProfiles()
   const auditOff = process.env.INGEST_AUDIT === "off"

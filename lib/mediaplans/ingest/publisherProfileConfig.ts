@@ -90,6 +90,17 @@ export type MoneyRules = {
    * stay rate card only.
    */
   package_investment?: { label_includes: string } | null
+  /**
+   * Rows with no grid letters to say paid or bonus (count grids, e.g.
+   * Cartology "SMALL FORMAT GTD BONUS", JOLT Media Type "Bonus"): a row whose
+   * descriptor text contains one of these is bonus, $0 (Q758).
+   */
+  bonus_row_labels?: string[] | null
+  /**
+   * The file's total is a row with money but no descriptor text and no label
+   * (JOLT). That row is the stated total, never a buy line.
+   */
+  unlabelled_total_row?: boolean | null
 }
 
 export type PublisherProfileConfig = {
@@ -218,6 +229,14 @@ function parseMoneyRules(v: unknown): MoneyRules {
     }
     out.package_investment = { label_includes }
   }
+  if (v.bonus_row_labels != null) {
+    if (!Array.isArray(v.bonus_row_labels)) {
+      throw new Error("money_rules.bonus_row_labels must be an array")
+    }
+    const labels = v.bonus_row_labels.map((x) => String(x ?? "").trim()).filter(Boolean)
+    if (labels.length > 0) out.bonus_row_labels = labels
+  }
+  if (v.unlabelled_total_row === true) out.unlabelled_total_row = true
   return out
 }
 

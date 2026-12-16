@@ -431,8 +431,8 @@ export async function buildIngestReviewWithPrimary(
   const pickedShape = pinnedSheet
     ? allShapes.find(
         (s) =>
-          s.sheet_name === pinnedSheet &&
-          campaign_tabs.some((t) => t.sheet_name === pinnedSheet),
+          s.sheet_name.trim() === pinnedSheet &&
+          campaign_tabs.some((t) => t.sheet_name.trim() === pinnedSheet),
       )
     : undefined
   if (best && pickedShape) best = { ...best, shape: pickedShape }

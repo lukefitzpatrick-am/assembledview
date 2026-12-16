@@ -204,5 +204,156 @@
     ],
     "money_rules": {},
     "notes": "Radio spot-count grid (OPTION 2). State grouping rows stack into market. CS–DP 1900-date junk band is not part of the detected flight grid. No per-line money column — gate uses the scraped campaign total."
+  },
+  {
+    "publisher_name": "Cartology",
+    "media_type": "ooh",
+    "active": true,
+    "detect_signature": {
+      "header_text_includes": [
+        "FORMAT",
+        "MARKET",
+        "TIMING",
+        "PROXIMITY",
+        "INVESTMENT"
+      ],
+      "grouping_keys": [
+        "format",
+        "market"
+      ]
+    },
+    "grouping_keys": [
+      "format",
+      "market"
+    ],
+    "line_granularity": "per_row",
+    "column_map": {
+      "FORMAT": "format",
+      "MARKET": "market",
+      "TIMING": "reference:ignore",
+      "TARGETING": "placement",
+      "PROXIMITY": "reference:ignore",
+      "DURATION": "rotation_seconds",
+      "MEDIA VALUE": "reference:ignore",
+      "INVESTMENT": "media_rate:bought"
+    },
+    "grid_semantics": "count",
+    "legend_map": {},
+    "sheet_rules": [
+      {
+        "match": {
+          "name_includes": "Site"
+        },
+        "role": "ignore"
+      },
+      {
+        "match": {
+          "name_includes": "Specs"
+        },
+        "role": "ignore"
+      },
+      {
+        "match": {
+          "name_includes": "INDEX"
+        },
+        "role": "ignore"
+      },
+      {
+        "match": {
+          "name_includes": "Move ID"
+        },
+        "role": "ignore"
+      },
+      {
+        "match": {
+          "name_includes": "Rate Card"
+        },
+        "role": "ignore"
+      },
+      {
+        "match": {
+          "name_includes": "ADvendio"
+        },
+        "role": "ignore"
+      },
+      {
+        "match": {
+          "any_line_item_sheet": true
+        },
+        "role": "line_items",
+        "default_booking_status": "paid"
+      }
+    ],
+    "money_rules": {
+      "media_amount_basis": "line_total",
+      "stated_total": {
+        "label": "Total SF Investment"
+      },
+      "bonus_row_labels": [
+        "BONUS"
+      ]
+    },
+    "notes": "Woolworths in-store screens. One campaign per tab. Week grid holds panel counts. INVESTMENT is the line price (MEDIA VALUE is rate card). GTD and STA bonus rows are bonus at $0. Stated total is Total SF Investment."
+  },
+  {
+    "publisher_name": "Jolt",
+    "media_type": "ooh",
+    "active": true,
+    "detect_signature": {
+      "header_text_includes": [
+        "Gross Media Cost",
+        "Adslot Duration",
+        "Media Type",
+        "Screens"
+      ],
+      "grouping_keys": [
+        "market",
+        "format"
+      ]
+    },
+    "grouping_keys": [
+      "market",
+      "format"
+    ],
+    "line_granularity": "per_row",
+    "column_map": {
+      "Market": "market",
+      "Format": "format",
+      "Size": "size",
+      "Days": "reference:ignore",
+      "Adslot Duration": "rotation_seconds",
+      "Share of Time": "advertiser_share",
+      "Media Type": "reference:ignore",
+      "Gross Media Cost": "media_rate:bought",
+      "Rate": "reference:ignore",
+      "Value": "reference:ignore",
+      "Rate Card": "reference:ignore",
+      "Screens": "reference:ignore"
+    },
+    "grid_semantics": "count",
+    "legend_map": {},
+    "sheet_rules": [
+      {
+        "match": {
+          "name_includes": "Site List"
+        },
+        "role": "ignore"
+      },
+      {
+        "match": {
+          "any_line_item_sheet": true
+        },
+        "role": "line_items",
+        "default_booking_status": "paid"
+      }
+    ],
+    "money_rules": {
+      "media_amount_basis": "line_total",
+      "bonus_row_labels": [
+        "Bonus"
+      ],
+      "unlabelled_total_row": true
+    },
+    "notes": "Dan Murphy's screens. One campaign per tab. Week grid holds screen counts. Gross Media Cost is the line price; Value and Rate Card are rate card. Media Type Bonus rows are bonus at $0. The unlabelled row under the lines is the stated total."
   }
 ]
