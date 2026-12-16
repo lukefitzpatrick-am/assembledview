@@ -55,9 +55,12 @@ export function UpcomingBillingSection({
   enabled: boolean
 }) {
   const monthKeys = useMemo(() => threeMonthKeysFromNow(), [])
-  // Primitives, so the effect does not rerun when the record object changes identity.
-  const retainerAmount = readNumberField(clientRecord, "monthlyretainer")
-  const retainerEnd = clientRecord?.retainer_end_month == null ? null : String(clientRecord.retainer_end_month)
+  // A string, so the effect does not rerun when the record object changes identity.
+  const retainerSource = JSON.stringify({
+    monthlyretainer: readNumberField(clientRecord, "monthlyretainer"),
+    retainer_end_month: clientRecord?.retainer_end_month ?? null,
+    retainers: clientRecord?.retainers,
+  })
 
   const [blocks, setBlocks] = useState<MonthBlock[]>(() =>
     monthKeys.map((key) => ({
@@ -156,10 +159,7 @@ export function UpcomingBillingSection({
           for (const f of fees) {
             rows.push({ label: f.service, amount: f.amount })
           }
-          const retainer = clientRetainerForMonth(
-            { monthlyretainer: retainerAmount, retainer_end_month: retainerEnd },
-            r.ym
-          )
+          const retainer = clientRetainerForMonth(JSON.parse(retainerSource), r.ym)
           if (retainer > 0) {
             rows.push({ label: "Media retainer", amount: retainer })
           }
@@ -181,7 +181,7 @@ export function UpcomingBillingSection({
     return () => {
       cancelled = true
     }
-  }, [enabled, clientName, monthKeys, retainerAmount, retainerEnd])
+  }, [enabled, clientName, monthKeys, retainerSource])
 
   const anyLoading = enabled && blocks.some((b) => b.loading)
 

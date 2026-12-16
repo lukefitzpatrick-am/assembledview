@@ -4,8 +4,6 @@
  * SOW/PRIP stays zeros (forecast placeholder).
  */
 
-import { sql } from "drizzle-orm"
-import { getDb } from "@/db"
 import {
   AGENCY_FOR_CLIENT_LEVEL_REVENUE,
   composeAgencyRevenueCents,
@@ -20,22 +18,7 @@ import {
 } from "./agencyEconomics"
 import type { InvestmentCutNormalized, InvestmentCutRow } from "./cutTypes"
 import { clientRetainerForMonth } from "@/lib/finance/deriveRetainerReceivables"
-
-function asNumber(v: unknown): number {
-  if (typeof v === "number" && Number.isFinite(v)) return v
-  if (typeof v === "bigint") return Number(v)
-  if (typeof v === "string" && v.trim() !== "") {
-    const n = Number(v)
-    if (Number.isFinite(n)) return n
-  }
-  return 0
-}
-
-function executeRows(result: unknown): Record<string, unknown>[] {
-  if (Array.isArray(result)) return result as Record<string, unknown>[]
-  const r = result as { rows?: Record<string, unknown>[] }
-  return Array.isArray(r.rows) ? r.rows : []
-}
+import { fetchClientsFromPostgres } from "@/lib/data/readClients"
 
 function normalizeClientName(name: string): string {
   return name.trim().toLowerCase()
@@ -52,20 +35,12 @@ export async function loadRetainerCentsByClientName(
 ): Promise<
   Map<string, RetainerInfo>
 > {
-  const db = getDb()
-  const result = await db.execute(sql`
-    SELECT
-      COALESCE(NULLIF(BTRIM(mp_client_name), ''), 'Unknown') AS client_name,
-      COALESCE(monthlyretainer, 0) AS monthlyretainer,
-      retainer_end_month::text AS retainer_end_month
-    FROM clients
-    WHERE COALESCE(monthlyretainer, 0) > 0
-  `)
+  // R1: the client rows carry their retainers (start, end, frequency, dated amounts) once 0178 is applied.
+  const clients = await fetchClientsFromPostgres()
   const months = monthsInRange(from, to)
   const map = new Map<string, RetainerInfo>()
-  for (const r of executeRows(result)) {
-    const displayName = String(r.client_name ?? "Unknown")
-    const client = { monthlyretainer: asNumber(r.monthlyretainer), retainer_end_month: r.retainer_end_month }
+  for (const client of clients) {
+    const displayName = String(client.mp_client_name ?? "").trim() || "Unknown"
     const centsForMonth = (month: string) => Math.round(clientRetainerForMonth(client, month) * 100)
     const rangeCents = months.reduce((sum, m) => sum + centsForMonth(m), 0)
     if (rangeCents <= 0) continue

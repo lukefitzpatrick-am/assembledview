@@ -2,6 +2,7 @@ import type { BillingLineItem, BillingRecord } from "@/lib/types/financeBilling"
 import { formatInvoiceDate } from "@/lib/finance/utils"
 import { retainerInvoiceDescription } from "@/lib/finance/invoiceLineDescription"
 import { isRetainerActiveForPeriod } from "@/lib/finance/periods/retainerEligibility"
+import { retainerBilledCents, type RetainerRecord } from "@/lib/finance/retainers/schedule"
 
 function num(v: unknown, fallback = 0): number {
   const n = Number(v)
@@ -13,14 +14,20 @@ function str(v: unknown): string {
 }
 
 /**
- * A client's monthly media retainer in dollars for one month ("YYYY-MM"), rounded to cents.
- * 0 after `retainer_end_month`, and 0 when the stored figure rounds below one cent.
+ * A client's media retainer billed in one month ("YYYY-MM"), in dollars. From the client's retainers
+ * (`retainers`, attached once 0178 is applied: start, end, frequency, dated amounts). Before that from
+ * the client record: 0 after `retainer_end_month`, and 0 when the figure rounds below one cent.
  * Every retainer reader goes through this (billing, forecast, agency economics, client page).
  */
 export function clientRetainerForMonth(
   client: Record<string, unknown> | null | undefined,
   monthKey: string
 ): number {
+  // R1: once 0178 is applied the client row carries its retainers, and they are the only source (Q739).
+  if (Array.isArray(client?.retainers)) {
+    const cents = (client.retainers as RetainerRecord[]).reduce((sum, r) => sum + retainerBilledCents(r, monthKey), 0)
+    return cents / 100
+  }
   const amount = Math.round(Number(client?.monthlyretainer) * 100) / 100
   if (!(amount > 0)) return 0
   const end = client?.retainer_end_month

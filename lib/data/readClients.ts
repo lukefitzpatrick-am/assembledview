@@ -3,6 +3,7 @@ import "server-only"
 import { eq } from "drizzle-orm"
 import { getDb, schema } from "@/db"
 import { coerceNumericStringsToNumbers, toApiRow } from "@/lib/data/toApiRow"
+import { attachRetainers } from "@/lib/finance/retainers/store.server"
 
 const ABN_AS_TEXT = new Set(["abn"])
 
@@ -16,7 +17,8 @@ export function mapClientRowFromPostgres(
 export async function fetchClientsFromPostgres(): Promise<Record<string, unknown>[]> {
   const db = getDb()
   const rows = await db.select().from(schema.clients)
-  return rows.map((row) => mapClientRowFromPostgres(row as Record<string, unknown>))
+  // R1: each row carries its media retainers once 0178 is applied (clientRetainerForMonth reads them).
+  return attachRetainers(rows.map((row) => mapClientRowFromPostgres(row as Record<string, unknown>)))
 }
 
 /** Clients list. Postgres. Callers apply slug / omitClientBrain. */
@@ -59,7 +61,7 @@ export async function readClientById(id: string | number): Promise<{
   }
   return {
     status: 200,
-    body: mapClientRowFromPostgres(row as Record<string, unknown>),
+    body: (await attachRetainers([mapClientRowFromPostgres(row as Record<string, unknown>)]))[0],
     contentType: "application/json",
   }
 }

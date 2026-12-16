@@ -61,6 +61,8 @@ erDiagram
     media_plan_masters ||--o{ plan_presence : "master_id (cascade)"
     media_plan_masters ||--o{ campaign_follows : "mba_number (cascade)"
     clients ||--o{ client_follows : "client_id (cascade)"
+    clients ||--o{ client_retainers : "client_id"
+    client_retainers ||--o{ client_retainer_amounts : "retainer_id"
     media_plan_masters ||--o{ pacing_line_actions : "mba_number (cascade)"
     line_item_panels ||--o{ line_item_panel_flights : "panel_id (cascade)"
 ```
@@ -79,6 +81,8 @@ erDiagram
 | `plan_presence` | 0 (0064 not applied) | PK(`master_id`,`user_id`), `page` (`edit`\|`create`), `last_seen_at` | Who else has the campaign open. Identity from `draftIdentity` (email else `sub`) — never `"unknown"`. GET returns others with `last_seen_at` within 90s. Not a lock. RLS on; no `ava_readonly`. Callers use raw `sql` and fail-soft. Do not SELECT until applied (C-76) |
 | `campaign_follows` | 0 (0138, applied 8 Dec 2026) | PK(`mba_number`,`email`), FK `mba_number` → `media_plan_masters.mba_number` (cascade on delete and update), `email` lower case 3 to 320, `created_at` | Staff who follow a campaign (Luke 8 Dec 2026): ranks it first for them. Unfollow deletes the row. Index on `email`. Read and written only by `lib/campaignFollows/store.server.ts`, staff routes only; null or 503 while missing. RLS on, no policies, no ava grant |
 | `client_follows` | 0 (0176, not yet applied) | PK(`client_id`,`email`), FK `client_id` → `clients.id` (cascade on delete), `email` lower case 3 to 320 (the follow identity), `created_at` | Clients a staff member starred on the Clients list (Luke 16 Dec 2026); they join Following and sidebar Clients (`listMyClientIds`). Unstar deletes the row. Index on `email`. Read and written only by `lib/clientFollows/store.server.ts`, staff routes only; null or 503 while missing. RLS on, no policies, no ava grant |
+| `client_retainers` | 0 (0178, not yet applied; the run copies Penfolds and Sinch) | `id`, `client_id` FK `clients.id`, `label`, `start_month` and `end_month` (first of month, end inclusive, null = open), `billing_frequency` (monthly, quarterly, annual: bills in the start month and every 3 or 12 months after), `notice_days`, `rolls_over`, `review_every_months`, `next_review_on`, `note`, `created_by`/`created_at`, `archived_by`/`archived_at` | Media retainers (R1, Q240-262, Q736-751). Archived, never deleted. Read only through `lib/finance/retainers/store.server.ts` once marker `0178_media_retainers` exists; then `clients.monthlyretainer` and `retainer_end_month` are no longer read for billing. RLS on, no policies, no ava grant |
+| `client_retainer_amounts` | 0 (0178) | `id`, `retainer_id` FK, `from_month` (first of month), `amount_cents` per billing period (a month, quarter or year), `at_risk_cents` (held for the performance payment, at most the amount), `reason`, `file_pathname`, `created_by`/`created_at` | Dated amounts, added never edited: for a month the latest `from_month` on or before it wins, then the latest made. Billed = amount less at risk. RLS on, no policies, no ava grant |
 
 **Channel enum** (`line_channel`, 20 values): `television radio cinema newspaper magazines ooh prog_display prog_video prog_audio prog_bvod prog_ooh digi_display digi_video digi_audio digi_bvod social search influencers integrations production`
 

@@ -12,6 +12,8 @@ import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { isMarkerApplied } from "@/lib/db/markers"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { CLIENT_FEE_FIELD_BY_MEDIA } from "@/lib/finance/clientFeeChannels"
+import { retainerMonthlyDollars } from "@/lib/finance/retainers/schedule"
+import { loadRetainersByClient } from "@/lib/finance/retainers/store.server"
 
 import { contractTerm, endingDue, type ContractTerm } from "./contracts/ending"
 import { CHANNEL_MIX } from "./contracts/options"
@@ -99,7 +101,11 @@ async function defaultsFor(clientId: number): Promise<ContractDefaults | null> {
   const feeRows: FeeRow[] = withFee.length
     ? withFee
     : CHANNEL_MIX.filter((ch) => ch.key === "search" || ch.key === "socialMedia").map((ch) => ({ channel: ch.label, key: ch.key, feePct: null, commission: false }))
-  const monthly = num(c.monthlyretainer)
+  // Q739: the retainer record holds the amount once 0178 is applied (its first live retainer this month); before that the client record.
+  const today = getMelbourneTodayISO()
+  const retainers = (await loadRetainersByClient())?.get(clientId)
+  const live = retainers?.find((r) => !r.archived && today.slice(0, 7) >= r.startMonth && (!r.endMonth || today.slice(0, 7) <= r.endMonth))
+  const monthly = retainers ? (live ? retainerMonthlyDollars(live, today) : null) : num(c.monthlyretainer)
   const address = [c.streetaddress, c.suburb, [c.stateDropdown, c.postcode].filter(Boolean).join(" ")].filter((s) => s && String(s).trim()).join(", ")
   return {
     clientName: c.mpClientName ?? "",
@@ -107,7 +113,7 @@ async function defaultsFor(clientId: number): Promise<ContractDefaults | null> {
     tradingName: "",
     abn: (c.abn ?? "").replace(/\s/g, ""),
     address,
-    startDate: getMelbourneTodayISO(),
+    startDate: today,
     termYears: 3,
     noticeDays: 90,
     paymentDays: num(c.paymentDays),
