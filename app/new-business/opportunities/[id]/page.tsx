@@ -1,12 +1,15 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { Suspense } from "react"
 
 import { getDb } from "@/db"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
 import { StartSetupDialog } from "@/components/client-hub/StartSetupDialog"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { LoadingState } from "@/components/ui/states"
 import { StatusPill } from "@/components/ui/status-pill"
+import { ProjectBoardClient } from "@/components/tasks/ProjectBoardClient"
 import { setupForOpportunity } from "@/lib/clientOnboarding/store.server"
 import { formatDateShort } from "@/lib/format/date"
 import { money, STAGE_LABEL, STAGE_TONE, STAGES, type Stage } from "@/lib/newBusiness/opportunity"
@@ -109,20 +112,30 @@ export default async function OpportunityPage({ params, searchParams }: { params
         </CardContent>
       </Card>
 
+      {/* Luke, 16 Dec: manage the pitch here. The Codex project board and list, tasks open in the side panel. */}
+      {codexOn ? (
+        o.codexProjectId ? (
+          <Card className="mb-6">
+            <CardContent className="pt-6">
+              <Suspense fallback={<LoadingState rows={4} />}>
+                <ProjectBoardClient projectId={o.codexProjectId} embedded />
+              </Suspense>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="mb-6">
+            <CardHeader><CardTitle>Pitch project</CardTitle></CardHeader>
+            <CardContent className="text-sm"><RetryButton id={o.id} what="codex" label="Make the pitch project" /></CardContent>
+          </Card>
+        )
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>Details</CardTitle></CardHeader>
           <CardContent><EditOpportunity o={o} clients={clients} me={gate.me} staff={staff} /></CardContent>
         </Card>
         <div className="space-y-6">
-          {codexOn ? (
-            <Card>
-              <CardHeader><CardTitle>Codex</CardTitle></CardHeader>
-              <CardContent className="text-sm">
-                {o.codexProjectId ? <Link className="underline" href={`/tasks/projects/${o.codexProjectId}`}>Open the pitch project</Link> : <RetryButton id={o.id} what="codex" label="Make the pitch project" />}
-              </CardContent>
-            </Card>
-          ) : null}
           <Card>
             <CardHeader><CardTitle>Stage history</CardTitle></CardHeader>
             <CardContent>

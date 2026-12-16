@@ -65,6 +65,8 @@ export type ProjectBoardViewProps = SectionMenuHandlers & {
   headerExtra?: ReactNode
   /** B40: the list view, drawn in place of the board under the same header. */
   listBody?: ReactNode
+  /** Shown inside another page (a New business pitch): a section heading and an Open in Codex link, not the page title. */
+  embedded?: boolean
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -241,7 +243,9 @@ export function ProjectBoardView(props: ProjectBoardViewProps) {
     onOpenFields,
     headerExtra,
     listBody,
+    embedded = false,
   } = props
+  const Title = embedded ? "h2" : "h1"
   const sectionFor = (column: BoardColumnDef) => sections.find((s) => s.id === sectionIdFromColumnKey(column.key))
   const hiddenDone = Object.values(completedCounts).reduce((a, b) => a + b, 0)
 
@@ -249,14 +253,20 @@ export function ProjectBoardView(props: ProjectBoardViewProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <Link
-            href="/tasks?tab=projects"
-            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-3 w-3" aria-hidden />
-            Projects
-          </Link>
-          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-extrabold tracking-tight text-foreground">
+          {embedded ? (
+            <Link href={`/tasks/projects/${project.id}`} className="text-xs text-muted-foreground hover:text-foreground">
+              Open in Codex
+            </Link>
+          ) : (
+            <Link
+              href="/tasks?tab=projects"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="h-3 w-3" aria-hidden />
+              Projects
+            </Link>
+          )}
+          <Title className={`flex flex-wrap items-center gap-2 font-extrabold tracking-tight text-foreground ${embedded ? "text-lg" : "text-2xl"}`}>
             {project.name}
             <Badge variant="secondary" size="sm">
               {KIND_LABEL[project.kind] ?? project.kind}
@@ -277,7 +287,7 @@ export function ProjectBoardView(props: ProjectBoardViewProps) {
                 {project.status === "on_hold" ? "On hold" : "Closed"}
               </Badge>
             ) : null}
-          </h1>
+          </Title>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">

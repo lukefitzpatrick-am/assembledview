@@ -124,6 +124,12 @@ export const CODEX_SERVER_WRITERS = [
     why: "a new opportunity gets its Codex pitch project with five starter tasks (Luke, 14 Dec: Q365)",
   },
   {
+    file: "app/new-business/opportunities/[id]/page.tsx",
+    may: { "components/tasks/ProjectBoardClient.tsx": ["ProjectBoardClient"] },
+    callers: {},
+    why: "the pitch's Codex project board and list, managed on its opportunity page through the Codex API (Luke, 16 Dec: Q700)",
+  },
+  {
     file: "lib/ava/actions/mailDraft.ts",
     may: { "lib/codex/m365Token.ts": ["getGraphAccessToken"] },
     callers: { "lib/ava/actions/confirm.ts": ["saveOutlookDraft", "MailDraftResult"] },

@@ -14,6 +14,7 @@ import { BulkPasteDialog, SectionDialog, type SectionDialogState } from "@/compo
 import { ProjectBoardView } from "@/components/tasks/ProjectBoardView"
 import { ProjectFieldsDialog } from "@/components/tasks/ProjectFieldsDialog"
 import { ProjectListView } from "@/components/tasks/ProjectListView"
+import { TaskDetailSlideOver } from "@/components/tasks/TaskDetailSlideOver"
 import { SavedViewsMenu } from "@/components/tasks/SavedViewsMenu"
 import { useUser } from "@/components/AuthWrapper"
 import { Button } from "@/components/ui/button"
@@ -181,7 +182,8 @@ function toBoardState(data: BoardResponse): BoardState {
   return { columns, counts }
 }
 
-export function ProjectBoardClient({ projectId }: { projectId: number }) {
+/** embedded: inside another page (a New business pitch). Tasks open in the side panel there, so the page stays put. */
+export function ProjectBoardClient({ projectId, embedded = false }: { projectId: number; embedded?: boolean }) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -211,6 +213,7 @@ export function ProjectBoardClient({ projectId }: { projectId: number }) {
   const [deleteSection, setDeleteSection] = useState<CodexSection | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
   const [fieldsOpen, setFieldsOpen] = useState(false)
+  const [panelTaskId, setPanelTaskId] = useState<number | null>(null)
 
   const base = `/api/codex/projects/${projectId}`
   const reload = useCallback(() => setReloadTick((n) => n + 1), [])
@@ -283,6 +286,8 @@ export function ProjectBoardClient({ projectId }: { projectId: number }) {
   }, [activeView, listState, go])
 
   const data = load.kind === "ready" ? load.data : null
+  const openTask = (task: CodexTask) =>
+    embedded ? setPanelTaskId(Number(task.id)) : router.push(`/tasks/${encodeURIComponent(String(task.id))}`)
   const sections = useMemo(() => data?.sections ?? [], [data])
 
   const liveCounts = useMemo(() => {
@@ -485,6 +490,7 @@ export function ProjectBoardClient({ projectId }: { projectId: number }) {
   return (
     <>
       <ProjectBoardView
+        embedded={embedded}
         project={data.project}
         sections={sections}
         board={board}
@@ -496,7 +502,7 @@ export function ProjectBoardClient({ projectId }: { projectId: number }) {
         collapsedKeys={collapsed}
         loadingMoreKey={loadingMoreKey}
         onLoadMore={(key) => void onLoadMore(key)}
-        onOpenTask={(task) => router.push(`/tasks/${encodeURIComponent(String(task.id))}`)}
+        onOpenTask={openTask}
         onCardMove={(task, move) => void onCardMove(task, move)}
         onAddSection={() => setSectionDialog({ mode: "create" })}
         onInlineAdd={(section, title) =>
@@ -549,7 +555,7 @@ export function ProjectBoardClient({ projectId }: { projectId: number }) {
               state={listState}
               // Changing a filter or sort leaves a saved view (the view stays as saved).
               onStateChange={(next) => go("list", next)}
-              onOpenTask={(task) => router.push(`/tasks/${encodeURIComponent(String(task.id))}`)}
+              onOpenTask={openTask}
               onLoadMore={(sectionId) => void onLoadMore(sectionColumnKey(sectionId))}
               loadingMoreId={loadingMoreKey ? sectionIdFromColumnKey(loadingMoreKey) : null}
               meEmail={meEmail}
@@ -557,6 +563,17 @@ export function ProjectBoardClient({ projectId }: { projectId: number }) {
           ) : undefined
         }
       />
+
+      {embedded ? (
+        <TaskDetailSlideOver
+          open={panelTaskId != null}
+          taskId={panelTaskId}
+          onClose={() => {
+            setPanelTaskId(null)
+            reload()
+          }}
+        />
+      ) : null}
 
       <ProjectFieldsDialog
         open={fieldsOpen}
