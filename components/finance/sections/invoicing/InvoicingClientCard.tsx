@@ -29,6 +29,8 @@ type InvoicingClientCardProps = {
   clientMeta?: InvoicingClientBlockerMeta | null
   /** FP-6 finance owner name. Null shows nothing (no owner, or 0105 not applied). */
   financeOwnerName?: string | null
+  /** FIN4 PO flag ("No PO on file", "PO expired", "PO used up"). A flag, never a block (Q438). */
+  poFlag?: string | null
 }
 
 export function InvoicingClientCard({
@@ -39,6 +41,7 @@ export function InvoicingClientCard({
   onLineAmountCommitted,
   clientMeta,
   financeOwnerName = null,
+  poFlag = null,
 }: InvoicingClientCardProps) {
   const invCount =
     client.mediaPlans.reduce((n, mp) => n + mp.records.length, 0) +
@@ -62,6 +65,11 @@ export function InvoicingClientCard({
           {financeOwnerName ? (
             <p data-finance-owner="" className="truncate text-xs text-muted-foreground">
               Finance owner: {financeOwnerName}
+            </p>
+          ) : null}
+          {poFlag ? (
+            <p data-po-flag="" className="truncate text-xs text-status-critical-fg">
+              {poFlag}: chase the PO, the invoice still goes
             </p>
           ) : null}
         </div>

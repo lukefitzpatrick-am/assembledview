@@ -7,6 +7,7 @@
 import { parseSingleBillingMonthParam } from "@/lib/finance/billingApiParams"
 import { grainFromBillingRecord, type BillingApproveGrain } from "@/lib/finance/billingApproveGrain"
 import { composeInvoiceKey } from "@/lib/finance/overlayFinanceStatus"
+import { missingClientDetails } from "@/lib/finance/financeOwners"
 import type { BillingRecord } from "@/lib/types/financeBilling"
 
 export type ApproveRequestParseOk = {
@@ -21,10 +22,38 @@ export type ApproveRequestParseErr = {
   message: string
 }
 
-export type ApproveKeyError = {
-  invoice_key: string
-  error: "not_found" | "already_approved" | "already_exported"
-  status: 404 | 409
+export type ApproveKeyError =
+  | {
+      invoice_key: string
+      error: "not_found" | "already_approved" | "already_exported"
+      status: 404 | 409
+    }
+  | { invoice_key: string; error: "client_details_missing"; status: 422; message: string }
+
+/**
+ * FIN4 (Q438): no invoice is approved for a client with no legal name or ABN.
+ * Returns the grains that may go ahead and one error per grain held back.
+ */
+export function splitClientDetailsMissing<G extends { invoice_key: string; clients_id: number; client_name?: string | null }>(
+  grains: G[],
+  detailsByClientId: ReadonlyMap<number, { legalName?: string | null; abn?: string | null }>,
+): { grains: G[]; errors: ApproveKeyError[] } {
+  const ok: G[] = []
+  const errors: ApproveKeyError[] = []
+  for (const grain of grains) {
+    const missing = missingClientDetails(detailsByClientId.get(grain.clients_id))
+    if (missing.length === 0) {
+      ok.push(grain)
+      continue
+    }
+    errors.push({
+      invoice_key: grain.invoice_key,
+      error: "client_details_missing",
+      status: 422,
+      message: `${grain.client_name?.trim() || "This client"} has no ${missing.join(" or ")} yet. Add it on the client before approving.`,
+    })
+  }
+  return { grains: ok, errors }
 }
 
 export function parseInvoiceKeys(raw: unknown): string[] | null {

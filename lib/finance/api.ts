@@ -1,5 +1,6 @@
 import { parseXanoListPayload } from "@/lib/api/xano"
 import { expandMonthRange } from "@/lib/finance/monthRange"
+import type { ApproveKeyError } from "@/lib/finance/resolveApproveGrains"
 import type {
   BillingLineItem,
   BillingRecord,
@@ -386,11 +387,7 @@ export async function approveBillingRecords(params: {
     approved_amount: number | null
     approved_lines_hash: string | null
   }>
-  errors: Array<{
-    invoice_key: string
-    error: "not_found" | "already_approved" | "already_exported"
-    status: 404 | 409
-  }>
+  errors: ApproveKeyError[]
 }> {
   const path = "/api/finance/billing/approve"
   const response = await fetch(path, {
@@ -398,7 +395,23 @@ export async function approveBillingRecords(params: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),
   })
-  return jsonOrThrow(response, path)
+  const body = await jsonOrThrow<{ ok: true; records: ApprovedRecordEcho[]; errors: ApproveKeyError[] }>(response, path)
+  // FIN4 (Q438): nothing approved because the client has no legal name or ABN. Say so.
+  const held = [
+    ...new Set((body.errors ?? []).flatMap((e) => (e.error === "client_details_missing" ? [e.message] : []))),
+  ]
+  if (body.records.length === 0 && held.length > 0) throw new Error(held.join(" "))
+  return body
+}
+
+type ApprovedRecordEcho = {
+  invoice_key: string
+  persisted_record_id: number
+  approved_at: string | null
+  approved_by: number | null
+  approved_by_name: string | null
+  approved_amount: number | null
+  approved_lines_hash: string | null
 }
 
 export async function unapproveBillingRecords(params: { invoice_keys: string[] }): Promise<{

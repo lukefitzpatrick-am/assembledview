@@ -9,6 +9,7 @@ import "server-only"
 import { sql } from "drizzle-orm"
 
 import { getDb } from "@/db"
+import { loadClientMonthGroupingIds } from "@/lib/finance/billingProfileStore.server"
 import { rowsOf } from "@/lib/xero/dbRows"
 
 import type { XeroImportContext } from "./xeroImportCsv"
@@ -59,6 +60,7 @@ export async function loadXeroImportContext(): Promise<XeroImportContext> {
     `),
   ])
 
+  const clientMonthGrouping = await loadClientMonthGroupingIds()
   const trackingRows = rowsOf<{ kind: string; key: string; option: string }>(tracking)
   return {
     contactByClientId: new Map(rowsOf<{ client_id: unknown; name: string }>(contacts).map((r) => [Number(r.client_id), r.name])),
@@ -66,5 +68,6 @@ export async function loadXeroImportContext(): Promise<XeroImportContext> {
     campaignTrackingByMba: new Map(trackingRows.filter((r) => r.kind === "Client/Campaign").map((r) => [r.key, r.option])),
     mediaOptions: new Set(trackingRows.filter((r) => r.kind === "Media").map((r) => r.option)),
     lastInvoiceNumber: Number(rowsOf<{ n: unknown }>(last)[0]?.n ?? 0) || 0,
+    clientMonthGrouping,
   }
 }

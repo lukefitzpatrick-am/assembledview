@@ -39,7 +39,8 @@ import {
   type InvoicingClientBlockerMeta,
 } from "@/lib/finance/sections/invoicingRowPresentation"
 import { loadInvoicingClientBlockerMeta } from "@/lib/finance/sections/invoicingClientBlockerMeta"
-import { loadFinanceOwnerNames } from "@/lib/finance/financeOwners"
+import { loadFinanceOwnerCardInfo, type FinanceOwnerCardInfo } from "@/lib/finance/financeOwners"
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import type { BillingRecord } from "@/lib/types/financeBilling"
 import type { MonthGroup } from "@/lib/finance/useReceivablesData"
 import {
@@ -100,7 +101,7 @@ function InvoicingMonthSections({
   onNotesSaved,
   onLineAmountCommitted,
   clientMetaById,
-  ownerNameByClientId,
+  ownerInfo,
   approveBusy,
   fy,
   onApproveReady,
@@ -121,8 +122,8 @@ function InvoicingMonthSections({
     ctx: import("@/lib/finance/commitInlineScheduleAmountEdit").InlineScheduleEditContext
   ) => void
   clientMetaById: Map<number, InvoicingClientBlockerMeta>
-  /** FP-6: finance owner per client. Empty until migration 0105 is applied. */
-  ownerNameByClientId: Map<number, string>
+  /** FP-6 finance owner and FIN4 PO flag per client. Empty until migrations 0105 / 0183 are applied. */
+  ownerInfo: FinanceOwnerCardInfo
   approveBusy?: boolean
   fy: number
   onApproveReady?: (monthIso: string) => void
@@ -190,7 +191,8 @@ function InvoicingMonthSections({
                   onNotesSaved={onNotesSaved}
                   onLineAmountCommitted={onLineAmountCommitted}
                   clientMeta={clientMetaById.get(client.clientsId) ?? null}
-                  financeOwnerName={ownerNameByClientId.get(client.clientsId) ?? null}
+                  financeOwnerName={ownerInfo.names.get(client.clientsId) ?? null}
+                  poFlag={ownerInfo.poFlags.get(client.clientsId) ?? null}
                 />
               ))}
             </div>
@@ -234,13 +236,14 @@ export function InvoicingPageClient() {
     }
   }, [])
 
-  const [ownerNameByClientId, setOwnerNameByClientId] = useState<Map<number, string>>(
-    () => new Map()
-  )
+  const [ownerInfo, setOwnerInfo] = useState<FinanceOwnerCardInfo>(() => ({
+    names: new Map(),
+    poFlags: new Map(),
+  }))
   useEffect(() => {
     let cancelled = false
-    void loadFinanceOwnerNames().then((map) => {
-      if (!cancelled) setOwnerNameByClientId(map)
+    void loadFinanceOwnerCardInfo(getMelbourneTodayISO()).then((info) => {
+      if (!cancelled) setOwnerInfo(info)
     })
     return () => {
       cancelled = true
@@ -370,12 +373,16 @@ export function InvoicingPageClient() {
         const notFoundKeys = (res.errors ?? [])
           .filter((err) => err.error === "not_found")
           .map((err) => err.invoice_key)
+        const heldCount = (res.errors ?? []).filter((err) => err.error === "client_details_missing").length
+        const notes = [
+          notFoundKeys.length > 0 ? `${notFoundKeys.length} could not be derived on the server.` : "",
+          heldCount > 0
+            ? `${heldCount} not approved: the client has no legal name or ABN yet.`
+            : "",
+        ].filter(Boolean)
         toast({
           title: `Approved ${res.records.length} invoice${res.records.length === 1 ? "" : "s"}`,
-          description:
-            notFoundKeys.length > 0
-              ? `${notFoundKeys.length} could not be derived on the server.`
-              : undefined,
+          description: notes.length ? notes.join(" ") : undefined,
         })
         bumpFetch()
       } catch (e) {
@@ -501,7 +508,7 @@ export function InvoicingPageClient() {
                 onNotesSaved={handleNotesSaved}
                 onLineAmountCommitted={handleLineAmountCommitted}
                 clientMetaById={clientMetaById}
-                ownerNameByClientId={ownerNameByClientId}
+                ownerInfo={ownerInfo}
                 approveBusy={approveBusy || isUpdating}
                 fy={applied.fy}
                 onSent={() => {

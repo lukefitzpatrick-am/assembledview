@@ -13,7 +13,9 @@ import {
   parseApproveRequestBody,
   persistedApproveErrors,
   resolveApproveGrains,
+  splitClientDetailsMissing,
 } from "@/lib/finance/resolveApproveGrains"
+import { loadClientBillingDetails } from "@/lib/finance/billingProfileStore.server"
 import { writeStatusChangeEdit } from "@/lib/finance/writeFinanceAuditEdits"
 import {
   FinanceBillingWriteError,
@@ -100,7 +102,15 @@ async function handlePOST(request: NextRequest) {
       reapprove
     )
     const actionable = new Set(classified.actionable)
-    const grains = resolvedGrains.filter((g) => actionable.has(g.invoice_key))
+    const detailsByClientId = await loadClientBillingDetails(
+      resolvedGrains.filter((g) => actionable.has(g.invoice_key)).map((g) => g.clients_id)
+    )
+    const held = splitClientDetailsMissing(
+      resolvedGrains.filter((g) => actionable.has(g.invoice_key)),
+      detailsByClientId
+    )
+    const grains = held.grains
+    errors.push(...held.errors)
     errors.push(
       ...persistedApproveErrors(
         classified.errors.flatMap((e) =>

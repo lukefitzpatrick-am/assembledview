@@ -986,12 +986,12 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   },
   {
     path: "/finance/owners",
-    label: "Finance owners",
-    title: "Finance · Owners",
+    label: "Billing profiles",
+    title: "Finance · Billing profiles",
     inPalette: true,
     roles: ["admin"],
     group: "finance",
-    searchTerms: "finance owner responsibilities clients billing who does this client",
+    searchTerms: "finance owner backup responsibilities clients billing profile purchase order po invoice grouping who does this client",
   },
   {
     path: "/finance/xero",

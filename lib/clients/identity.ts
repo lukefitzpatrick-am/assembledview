@@ -134,7 +134,7 @@ export function buildIdentityRows(reads: ClientIdentityReads): ClientIdentityRow
       "Finance owner",
       map(reads.financeOwner, (o) => o.name ?? o.email ?? ""),
       "No finance owner, so the weekly Xero check goes to the ops list only.",
-      "Set in Finance > Month-end > Finance owners",
+      "Set in Finance > Month-end > Billing profiles",
       "/finance/owners",
     ),
   ]

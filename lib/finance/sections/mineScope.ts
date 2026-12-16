@@ -1,6 +1,7 @@
 /**
- * Q652: "Mine" on the finance scope bar = the clients whose finance owner is
- * the signed-in person (matched on the team member's email). Pure, no I/O.
+ * Q652: "Mine" on the finance scope bar = the clients whose finance owner, or
+ * backup finance owner (FIN4), is the signed-in person (matched on the team
+ * member's email). Pure, no I/O.
  */
 
 import type { FinanceOwnersPayload } from "@/lib/finance/financeOwners"
@@ -16,6 +17,7 @@ export function myFinanceClientIds(payload: FinanceOwnersPayload | null | undefi
   const out = new Set<number>()
   for (const row of payload.rows) {
     if (row.teamMemberId != null && myMemberIds.has(row.teamMemberId)) out.add(row.clientId)
+    if (row.backupTeamMemberId != null && myMemberIds.has(row.backupTeamMemberId)) out.add(row.clientId)
   }
   return [...out].sort((a, b) => a - b)
 }

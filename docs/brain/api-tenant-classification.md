@@ -381,6 +381,8 @@ Existing `/api/admin/*` handlers in this recount: **40** methods across **34** f
 | GET | `/api/finance/invoices/[xeroInvoiceId]/pdf` | tenant-scoped | checkClientMbaAccess | `app/api/finance/invoices/[xeroInvoiceId]/pdf/route.ts` |
 | GET | `/api/finance/owners` | admin-only | requireRole | `app/api/finance/owners/route.ts` |
 | PUT | `/api/finance/owners` | admin-only | requireRole | `app/api/finance/owners/route.ts` |
+| POST | `/api/finance/owners/purchase-orders` | admin-only | requireRole | `app/api/finance/owners/purchase-orders/route.ts` |
+| PATCH | `/api/finance/owners/purchase-orders` | admin-only | requireRole | `app/api/finance/owners/purchase-orders/route.ts` |
 | GET | `/api/finance/payables` | admin-only | requireRole | `app/api/finance/payables/route.ts` |
 | GET | `/api/finance/periods` | admin-only | requireRole | `app/api/finance/periods/route.ts` |
 | POST | `/api/finance/periods` | admin-only | requireRole | `app/api/finance/periods/route.ts` |

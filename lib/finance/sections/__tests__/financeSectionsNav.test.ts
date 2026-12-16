@@ -79,8 +79,8 @@ test("sidebar snapshot is the four Finance sections (Q645-647)", () => {
 
 test("each section has one tab row (Q645, Q649, Q650)", () => {
   const labels = (pathname: string) => financeSectionPillsForPath(pathname).map((i) => i.label)
-  assert.deepEqual(labels("/finance/month-end"), ["Board", "Periods", "Finance owners"])
-  assert.deepEqual(labels("/finance/owners"), ["Board", "Periods", "Finance owners"])
+  assert.deepEqual(labels("/finance/month-end"), ["Board", "Periods", "Billing profiles"])
+  assert.deepEqual(labels("/finance/owners"), ["Board", "Periods", "Billing profiles"])
   assert.deepEqual(labels("/finance/invoicing"), ["To bill", "Billing partner", "In Xero", "Owed", "Exceptions"])
   assert.deepEqual(labels("/finance/xero/matches"), labels("/finance/invoicing"))
   assert.deepEqual(labels("/finance/costs"), ["Overview", "Supplier invoices", "Accruals", "Client-pays", "Fixed cost margin"])
@@ -116,11 +116,11 @@ test("section and tab matching", () => {
 test("Periods hides when FINANCE_PERIODS is off (FIN-8); Board hides when finance_month_end is off", () => {
   assert.deepEqual(
     financeSectionPillsForPath("/finance/owners", { periodsEnabled: false }).map((i) => i.label),
-    ["Board", "Finance owners"]
+    ["Board", "Billing profiles"]
   )
   assert.deepEqual(
     financeSectionPillsForPath("/finance/periods", { monthEndEnabled: false }).map((i) => i.label),
-    ["Periods", "Finance owners"]
+    ["Periods", "Billing profiles"]
   )
   assert.equal(financeSectionPillsForPath("/finance/invoicing", { periodsEnabled: false, monthEndEnabled: false }).length, 5)
 })

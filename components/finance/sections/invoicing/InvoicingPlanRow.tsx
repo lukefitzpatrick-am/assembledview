@@ -143,6 +143,8 @@ export function InvoicingPlanRow({
   })
   const blockerReasons = invoicingBlockerReasons(blockers)
   const blocked = blockerReasons.length > 0
+  // FIN4 (Q438): the server refuses Approve for a client with no legal name or ABN.
+  const detailsBlocked = blockers.some((b) => b.kind === "missing_abn" || b.kind === "missing_legal_name")
   // B35 (MB-37, switch billing_ghost_row_finance_guard, set by the server): lines this
   // draft counts twice. Flagged, never dropped.
   const aliasDuplicates = record.billing_alias_duplicates ?? []
@@ -231,7 +233,8 @@ export function InvoicingPlanRow({
         type="button"
         size="sm"
         variant={primaryVariant}
-        disabled={busy}
+        disabled={busy || detailsBlocked}
+        title={detailsBlocked ? "Add the client's legal name and ABN before approving" : undefined}
         onClick={() => void run("approve")}
       >
         {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden /> : null}

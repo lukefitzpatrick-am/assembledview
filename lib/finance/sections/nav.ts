@@ -38,9 +38,9 @@ export const MONTH_END_TAB_ITEMS: readonly FinanceSectionNavItem[] = [
   },
   {
     path: "/finance/owners",
-    label: "Finance owners",
+    label: "Billing profiles",
     legacyTab: "owners",
-    description: "Finance owner per client",
+    description: "Finance owner, backup, POs and invoice grouping per client",
   },
 ] as const
 
