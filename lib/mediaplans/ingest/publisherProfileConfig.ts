@@ -83,6 +83,13 @@ export type MoneyRules = {
   section_subtotal?: { label: string } | null
   /** Rate-card column — informational total + discount, never the Accept gate. */
   rate_card?: { column: string } | null
+  /**
+   * Package price rows (e.g. QMS "LARGE FORMAT MEDIA INVESTMENT (ex. P&I):").
+   * When set, each found row's value is the line money for the first paid
+   * row above it (rest $0), and their sum is the stated total. Row rates
+   * stay rate card only.
+   */
+  package_investment?: { label_includes: string } | null
 }
 
 export type PublisherProfileConfig = {
@@ -200,6 +207,16 @@ function parseMoneyRules(v: unknown): MoneyRules {
     const column = String(v.rate_card.column ?? "").trim()
     if (!column) throw new Error("money_rules.rate_card.column required")
     out.rate_card = { column }
+  }
+  if (v.package_investment != null && v.package_investment !== "") {
+    if (!isObject(v.package_investment)) {
+      throw new Error("money_rules.package_investment must be an object")
+    }
+    const label_includes = String(v.package_investment.label_includes ?? "").trim()
+    if (!label_includes) {
+      throw new Error("money_rules.package_investment.label_includes required")
+    }
+    out.package_investment = { label_includes }
   }
   return out
 }

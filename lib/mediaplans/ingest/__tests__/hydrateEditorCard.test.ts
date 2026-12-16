@@ -66,6 +66,7 @@ function assertPopulatedOohCard(
   line: SavePlanLineItem,
   mba: string,
   label: string,
+  buyType = "fixed_cost",
 ) {
   const assembled = assembleStamped(line, mba)
   const card = hydrateOohEditorLine(assembled, {
@@ -74,7 +75,7 @@ function assertPopulatedOohCard(
     feePct: 0,
   })
   assert.ok(card.network.trim(), `${label}: Network empty`)
-  assert.equal(card.buyType, "fixed_cost", `${label}: buyType ${card.buyType}`)
+  assert.equal(card.buyType, buyType, `${label}: buyType ${card.buyType}`)
   assert.ok(card.market.trim(), `${label}: Market empty`)
   assert.ok(card.bursts.length > 0, `${label}: no bursts`)
   const money = card.bursts.reduce((s, b) => s + parseBurstMoney(b.budget), 0)
@@ -226,7 +227,8 @@ test("QMS accept→editor: 41 lines (supersedes grouped 3-of-41), each card from
   assert.equal(stamped.lineItems.length, 41)
   assert.equal(stamped.panels.length, 41)
   assert.equal(review.proposal!.reconciliation.line_item_count, 41)
-  assertPopulatedOohCard(stamped.lineItems[0]!, "qmsround01", "QMS[0]")
+  // Q757: the first paid QMS site carries the package price as buy type package.
+  assertPopulatedOohCard(stamped.lineItems[0]!, "qmsround01", "QMS[0]", "package")
   for (const line of stamped.lineItems) {
     const assembled = assembleStamped(line, "qmsround01")
     const card = hydrateOohEditorLine(assembled, {

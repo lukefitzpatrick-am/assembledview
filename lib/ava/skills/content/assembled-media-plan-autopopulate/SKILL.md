@@ -20,7 +20,7 @@ Import a media-owner xlsx into the Assembled View form for **human review**. Nev
 
 ## Money rule
 
-Prefer investment / media value / total cells. Only fall back to rate × spots when both are explicit cells and no usable total exists.
+Prefer investment / total cells. Media value and market value are rate card, never the price. Only fall back to rate × spots when both are explicit cells and no usable total exists.
 
 ## Clarify (90% rule)
 

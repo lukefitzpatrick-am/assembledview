@@ -46,7 +46,8 @@ export const GOLDEN_FIXTURES: readonly GoldenFixtureMeta[] = [
     publisher: "QMS",
     file: "qms_strength-meals_esb-ooh.xlsx",
     expectedLineCount: 41,
-    expectedStatedTotal: null,
+    // Package price (Q757), matches published STRMEA001 v25 QMS $87,500.
+    expectedStatedTotal: 87500,
   },
   {
     id: "sca-v1",

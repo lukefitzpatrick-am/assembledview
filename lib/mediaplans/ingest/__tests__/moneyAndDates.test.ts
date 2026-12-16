@@ -16,6 +16,7 @@ import {
   parsePublisherProfile,
   type PublisherProfileConfig,
 } from "../publisherProfileConfig"
+import { placePackageInvestments } from "../moneyRules"
 import { proposeLineItemsFromSheet } from "../proposeLineItems"
 
 const SEED_PATH = path.join(
@@ -50,9 +51,12 @@ test("reconciliation gate blocks when delta > 0.5%", () => {
   assert.ok(bad.reason)
 })
 
-test("QMS Paid: weekly_rate × PAID weeks reconciles to scrape within 0.5%", async () => {
+test("QMS Paid: package price $87,500 is the money and the stated total, never the $2.35m rate card (Q757)", async () => {
   const qms = loadProfile("QMS")
-  assert.equal(qms.money_rules.media_amount_basis, "weekly_rate")
+  assert.equal(
+    qms.money_rules.package_investment?.label_includes,
+    "MEDIA INVESTMENT (ex. P&I)",
+  )
   const shapes = await detectWorkbookShapesFromFile(
     path.join(FIX, "qms_strength-meals_esb-ooh.xlsx"),
   )
@@ -60,15 +64,40 @@ test("QMS Paid: weekly_rate × PAID weeks reconciles to scrape within 0.5%", asy
   assert.ok(sheet)
   const proposal = proposeLineItemsFromSheet(sheet!, qms)
   const r = proposal.reconciliation
-  assert.equal(r.file_stated_source, "scrape")
-  assert.ok(r.file_stated_total != null && r.file_stated_total > 0)
-  assert.ok(r.total_media_amount > 0)
+  assert.equal(r.file_stated_source, "stated_cell")
+  assert.equal(r.file_stated_total, 87500)
+  assert.equal(r.total_media_amount, 87500)
   assert.equal(r.accept_ok, true)
-  assert.ok(
-    (r.delta_pct ?? 1) <= RECONCILIATION_BLOCK_PCT,
-    `delta_pct ${r.delta_pct}`,
+  const roles = proposal.line_items.map((li) => li.package_role ?? "none")
+  assert.equal(roles.filter((x) => x === "package").length, 1)
+  assert.equal(roles[0], "package")
+  const pkgLine = proposal.line_items[0]!
+  assert.equal(
+    pkgLine.bursts.reduce((s, b) => s + b.media_amount, 0),
+    87500,
   )
-  console.log("QMS Paid reconciliation", JSON.stringify(r))
+  for (const li of proposal.line_items.slice(1)) {
+    assert.equal(li.bursts.reduce((s, b) => s + b.media_amount, 0), 0)
+  }
+})
+
+test("placePackageInvestments: each price on the first paid site after the previous package row; none above = unplaced", () => {
+  const qms = loadProfile("QMS")
+  const none = placePackageInvestments([{ row: 5, value: 100 }], [7, 8])
+  assert.equal(none.byRow.size, 0)
+  assert.equal(none.unplaced.length, 1)
+  const two = placePackageInvestments(
+    [
+      { row: 10, value: 100 },
+      { row: 20, value: 50 },
+    ],
+    [3, 4, 12, 15],
+  )
+  assert.deepEqual([...two.byRow.entries()], [
+    [3, 100],
+    [12, 50],
+  ])
+  assert.ok(qms)
 })
 
 test("SCA: Client Total line_total; column-sum fallback with a visible warning", async () => {

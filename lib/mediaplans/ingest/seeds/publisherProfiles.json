@@ -57,9 +57,12 @@
       }
     ],
     "money_rules": {
-      "media_amount_basis": "weekly_rate"
+      "media_amount_basis": "weekly_rate",
+      "package_investment": {
+        "label_includes": "MEDIA INVESTMENT (ex. P&I)"
+      }
     },
-    "notes": "OOH status letters in the flight grid. Paid and Bonus are separate sheets. Weekly market rate × PAID weeks only."
+    "notes": "OOH status letters in the flight grid. Paid and Bonus are separate sheets. Weekly market rate is rate card only: the price is each MEDIA INVESTMENT (ex. P&I) package row, placed whole on the first paid site above it, $0 on the rest."
   },
   {
     "publisher_name": "SCA",

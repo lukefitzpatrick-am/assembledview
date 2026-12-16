@@ -3,8 +3,8 @@
   "publisher": "QMS",
   "file": "qms_strength-meals_esb-ooh.xlsx",
   "line_item_count": 41,
-  "file_stated_total": 2348750,
-  "total_media_amount": 2348750,
+  "file_stated_total": 87500,
+  "total_media_amount": 87500,
   "dates": [
     "2026-09-07",
     "2026-09-14",
@@ -38,7 +38,7 @@
   "lines": [
     {
       "source_row_ref": "QMS_2026_Paid!r13",
-      "money": 125000,
+      "money": 87500,
       "dates": [
         {
           "from": "2026-09-07",
@@ -47,11 +47,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r14",
-      "money": 115000,
+      "money": 0,
       "dates": [
         {
           "from": "2026-09-21",
@@ -60,11 +60,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r15",
-      "money": 92000,
+      "money": 0,
       "dates": [
         {
           "from": "2026-10-19",
@@ -73,11 +73,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r16",
-      "money": 92000,
+      "money": 0,
       "dates": [
         {
           "from": "2027-01-11",
@@ -86,11 +86,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r17",
-      "money": 75000,
+      "money": 0,
       "dates": [
         {
           "from": "2026-10-05",
@@ -99,11 +99,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r18",
-      "money": 75000,
+      "money": 0,
       "dates": [
         {
           "from": "2027-02-01",
@@ -112,11 +112,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r19",
-      "money": 68250,
+      "money": 0,
       "dates": [
         {
           "from": "2027-02-22",
@@ -125,11 +125,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r20",
-      "money": 63000,
+      "money": 0,
       "dates": [
         {
           "from": "2026-11-30",
@@ -138,11 +138,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r21",
-      "money": 60500,
+      "money": 0,
       "dates": [
         {
           "from": "2027-01-18",
@@ -151,11 +151,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r22",
-      "money": 50000,
+      "money": 0,
       "dates": [
         {
           "from": "2027-05-10",
@@ -164,11 +164,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r23",
-      "money": 50000,
+      "money": 0,
       "dates": [
         {
           "from": "2027-03-08",
@@ -177,11 +177,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r24",
-      "money": 26250,
+      "money": 0,
       "dates": [
         {
           "from": "2026-09-28",
@@ -190,11 +190,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r26",
-      "money": 95000,
+      "money": 0,
       "dates": [
         {
           "from": "2026-09-14",
@@ -203,11 +203,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r27",
-      "money": 86750,
+      "money": 0,
       "dates": [
         {
           "from": "2026-09-07",
@@ -216,11 +216,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r28",
-      "money": 85500,
+      "money": 0,
       "dates": [
         {
           "from": "2026-10-12",
@@ -229,11 +229,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r29",
-      "money": 85500,
+      "money": 0,
       "dates": [
         {
           "from": "2027-02-01",
@@ -242,11 +242,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r30",
-      "money": 75000,
+      "money": 0,
       "dates": [
         {
           "from": "2026-10-26",
@@ -255,11 +255,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r31",
-      "money": 72250,
+      "money": 0,
       "dates": [
         {
           "from": "2027-03-01",
@@ -268,11 +268,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r32",
-      "money": 68250,
+      "money": 0,
       "dates": [
         {
           "from": "2026-09-21",
@@ -281,11 +281,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r33",
-      "money": 68250,
+      "money": 0,
       "dates": [
         {
           "from": "2027-02-15",
@@ -294,11 +294,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r34",
-      "money": 59000,
+      "money": 0,
       "dates": [
         {
           "from": "2027-01-25",
@@ -307,11 +307,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r35",
-      "money": 56500,
+      "money": 0,
       "dates": [
         {
           "from": "2027-01-11",
@@ -320,11 +320,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r36",
-      "money": 52500,
+      "money": 0,
       "dates": [
         {
           "from": "2027-04-19",
@@ -333,11 +333,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r37",
-      "money": 51250,
+      "money": 0,
       "dates": [
         {
           "from": "2027-06-07",
@@ -346,11 +346,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r38",
-      "money": 47250,
+      "money": 0,
       "dates": [
         {
           "from": "2026-11-09",
@@ -359,11 +359,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r39",
-      "money": 42000,
+      "money": 0,
       "dates": [
         {
           "from": "2027-04-12",
@@ -372,11 +372,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r40",
-      "money": 39500,
+      "money": 0,
       "dates": [
         {
           "from": "2026-10-05",
@@ -385,11 +385,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r41",
-      "money": 35500,
+      "money": 0,
       "dates": [
         {
           "from": "2027-01-18",
@@ -398,11 +398,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r42",
-      "money": 29000,
+      "money": 0,
       "dates": [
         {
           "from": "2027-03-15",
@@ -411,11 +411,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r44",
-      "money": 48750,
+      "money": 0,
       "dates": [
         {
           "from": "2026-09-28",
@@ -424,11 +424,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r45",
-      "money": 48750,
+      "money": 0,
       "dates": [
         {
           "from": "2026-09-14",
@@ -437,11 +437,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r46",
-      "money": 46000,
+      "money": 0,
       "dates": [
         {
           "from": "2027-03-01",
@@ -450,11 +450,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r47",
-      "money": 42000,
+      "money": 0,
       "dates": [
         {
           "from": "2027-01-04",
@@ -463,11 +463,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r48",
-      "money": 38000,
+      "money": 0,
       "dates": [
         {
           "from": "2026-11-30",
@@ -476,11 +476,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r49",
-      "money": 35500,
+      "money": 0,
       "dates": [
         {
           "from": "2027-06-21",
@@ -489,11 +489,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r50",
-      "money": 30250,
+      "money": 0,
       "dates": [
         {
           "from": "2026-10-19",
@@ -502,11 +502,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r51",
-      "money": 30250,
+      "money": 0,
       "dates": [
         {
           "from": "2027-02-08",
@@ -515,11 +515,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r52",
-      "money": 29000,
+      "money": 0,
       "dates": [
         {
           "from": "2027-01-18",
@@ -528,11 +528,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r53",
-      "money": 23750,
+      "money": 0,
       "dates": [
         {
           "from": "2026-09-21",
@@ -541,11 +541,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r54",
-      "money": 18500,
+      "money": 0,
       "dates": [
         {
           "from": "2026-11-23",
@@ -554,11 +554,11 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     },
     {
       "source_row_ref": "QMS_2026_Paid!r55",
-      "money": 17000,
+      "money": 0,
       "dates": [
         {
           "from": "2027-05-17",
@@ -567,7 +567,7 @@
       ],
       "format": "unresolved:Digital",
       "placement": null,
-      "buy_type": "fixed_cost"
+      "buy_type": "package_inclusions"
     }
   ]
 }

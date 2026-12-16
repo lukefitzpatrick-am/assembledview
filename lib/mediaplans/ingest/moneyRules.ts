@@ -126,6 +126,52 @@ export function findSectionSubtotalRows(
   return out
 }
 
+/**
+ * Package price rows: one per row whose label cell contains `labelIncludes`,
+ * value = first positive money cell to its right. Never sums a column.
+ */
+export function findPackageInvestmentCells(
+  matrix: string[][],
+  labelIncludes: string,
+): { row: number; value: number }[] {
+  const want = headerKey(labelIncludes)
+  const out: { row: number; value: number }[] = []
+  for (let r = 1; r < matrix.length; r++) {
+    const row = matrix[r] ?? []
+    for (let c = 1; c < row.length; c++) {
+      if (!headerKey(row[c] ?? "").includes(want)) continue
+      let value: number | null = null
+      for (let k = c + 1; k < row.length && value == null; k++) {
+        const n = parseMoneyCell(row[k] ?? "")
+        if (n != null && n > 0) value = n
+      }
+      if (value != null) out.push({ row: r, value: roundCents(value) })
+      break
+    }
+  }
+  return out
+}
+
+/**
+ * Each package price goes whole on the first paid row after the previous
+ * package row (Q757); unplaced prices are returned so the gate can block.
+ */
+export function placePackageInvestments(
+  cells: { row: number; value: number }[],
+  paidRows: number[],
+): { byRow: Map<number, number>; unplaced: { row: number; value: number }[] } {
+  const byRow = new Map<number, number>()
+  const unplaced: { row: number; value: number }[] = []
+  let prev = 0
+  for (const cell of cells) {
+    const target = paidRows.find((r) => r > prev && r < cell.row)
+    if (target == null) unplaced.push(cell)
+    else byRow.set(target, roundCents((byRow.get(target) ?? 0) + cell.value))
+    prev = cell.row
+  }
+  return { byRow, unplaced }
+}
+
 export type RowMoneyInput = {
   stated: number | null
   weeklyRate: number | null

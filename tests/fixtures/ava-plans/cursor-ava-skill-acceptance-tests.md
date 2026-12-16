@@ -47,7 +47,7 @@ Key `detect.golden.json` by the fixture filename column.
 Notes the mapper must honour (locked decisions):
 - **Prefer investment totals** as the authoritative cost cell (over derived rate×qty) where the
   plan gives an investment/total column — ARN Total Cost/Value, SCA Client/Market Total &
-  Investment, SEN Total Investment, QMS Media Value.
+  Investment, SEN Total Investment, QMS MEDIA INVESTMENT (ex. P&I) package row (QMS Media Value is rate card).
 - **Confirm-before-apply** — summary → user confirms → lines land in the form, never Xano.
 - Numbers copied from cells only; anything <80% confident → `needs_review`, not a guess.
 

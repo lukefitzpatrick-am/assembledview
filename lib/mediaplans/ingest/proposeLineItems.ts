@@ -6,8 +6,10 @@
 import type { DetectedSheetShape } from "@/lib/mediaplans/ingest/detectShape"
 import {
   columnIndexForHeader,
+  findPackageInvestmentCells,
   inferMediaAmountBasis,
   lineMediaForRow,
+  placePackageInvestments,
   reconcileSections,
   resolveFileStatedTotal,
   roundCents,
@@ -70,6 +72,12 @@ export type ProposedLineItem = {
    * is `line_total`.
    */
   bought_rate?: number | null
+  /**
+   * Package files (money_rules.package_investment, Q757): the paid site that
+   * carries the package price is `package`; the other paid sites in that
+   * package are `package_inclusions` ($0). Bonus-only sites stay bonus.
+   */
+  package_role?: "package" | "package_inclusions"
   /** One-off charges seen on source rows — not imported into media. */
   charges_detected?: {
     production: number
@@ -548,8 +556,13 @@ function buildBurstsForRow(
     installation: null,
   },
   warnings: string[] = [],
+  /** Package price placed on this row (undefined = profile has no package rule). */
+  packageMedia?: number,
 ): ProposedBurst[] {
   const runs = buildStatusRunsForRow(profile, shape, row)
+  if (packageMedia !== undefined) {
+    return allocateMediaToBursts(runs, profile, shape, packageMedia)
+  }
   const paidWeeks = countPaidWeeks(profile, shape, row)
   const lineColName = profile.money_rules.stated_total?.column
   const lineCol =
@@ -619,6 +632,7 @@ type Acc = {
   production: number
   installation: number
   bought_rate: number | null
+  package_role?: ProposedLineItem["package_role"]
 }
 
 function groupingFromDescriptors(
@@ -667,6 +681,7 @@ function accToLineItem(g: Acc): ProposedLineItem {
     bursts: g.bursts,
   }
   if (g.bought_rate != null) item.bought_rate = g.bought_rate
+  if (g.package_role) item.package_role = g.package_role
   if (g.production > 0 || g.installation > 0) {
     item.charges_detected = {
       production: g.production,
@@ -703,6 +718,17 @@ export function proposeLineItemsFromSheet(
   const grouped = profile.line_granularity === "grouped"
   const groups = new Map<string, Acc>()
   const perRow: Acc[] = []
+
+  const pkgRule = profile.money_rules.package_investment
+  const pkgCells = pkgRule
+    ? findPackageInvestmentCells(shape.matrix, pkgRule.label_includes)
+    : []
+  const pkgPaidRows = pkgRule
+    ? [...shape.data_rows]
+        .sort((a, b) => a - b)
+        .filter((r) => countPaidWeeks(profile, shape, r) > 0)
+    : []
+  const pkg = pkgRule ? placePackageInvestments(pkgCells, pkgPaidRows) : null
 
   const rowOrder = [
     ...new Set(
@@ -748,6 +774,9 @@ export function proposeLineItemsFromSheet(
     }
 
     const paidWeeks = countPaidWeeks(profile, shape, row)
+    if (pkg && paidWeeks > 0) {
+      rowAcc.package_role = pkg.byRow.has(row) ? "package" : "package_inclusions"
+    }
     const lineColName = profile.money_rules.stated_total?.column
     const lineCol =
       lineColName != null ? columnIndexForHeader(shape, lineColName) : null
@@ -765,7 +794,14 @@ export function proposeLineItemsFromSheet(
       lineColumnSum += lineColumnValue
     }
 
-    const rowBursts = buildBurstsForRow(profile, shape, row, money, warnings)
+    const rowBursts = buildBurstsForRow(
+      profile,
+      shape,
+      row,
+      money,
+      warnings,
+      pkg ? (pkg.byRow.get(row) ?? 0) : undefined,
+    )
     const rowMedia = roundCents(
       rowBursts.reduce((s, b) => s + b.media_amount, 0),
     )
@@ -817,11 +853,24 @@ export function proposeLineItemsFromSheet(
       ) * 100,
     ) / 100
 
-  const statedResolved = resolveFileStatedTotal({
-    profile,
-    shape,
-    lineColumnSum,
-  })
+  const statedResolved = pkg
+    ? {
+        file_stated_total:
+          pkgCells.length > 0
+            ? roundCents(pkgCells.reduce((n, c) => n + c.value, 0))
+            : null,
+        file_stated_source:
+          pkgCells.length > 0 ? ("stated_cell" as const) : null,
+        warning:
+          pkgCells.length > 0
+            ? null
+            : `No "${pkgRule!.label_includes}" row found on this sheet.`,
+      }
+    : resolveFileStatedTotal({
+        profile,
+        shape,
+        lineColumnSum,
+      })
   if (statedResolved.warning) warnings.push(statedResolved.warning)
   const file_stated_total = statedResolved.file_stated_total
 
@@ -854,12 +903,19 @@ export function proposeLineItemsFromSheet(
     total_media_amount,
     file_stated_total,
   })
-  const accept_ok = gate.ok && section.ok
+  // Rate card is never the price: paid sites with no placed package price block.
+  const pkgReason =
+    pkg && pkgPaidRows.length > 0 && pkgCells.length === 0
+      ? `Paid sites but no "${pkgRule!.label_includes}" row: the site rates are rate card, not the price. Enter the money by hand.`
+      : pkg && pkg.unplaced.length > 0
+        ? `Package price $${pkg.unplaced[0]!.value.toFixed(2)} (row ${pkg.unplaced[0]!.row}) has no paid site above it.`
+        : null
+  const accept_ok = gate.ok && section.ok && pkgReason == null
   const block_reason = !gate.ok
     ? gate.reason
     : !section.ok
       ? section.reason
-      : null
+      : pkgReason
 
   const proposal: IngestProposal = {
     publisher_name: profile.publisher_name,

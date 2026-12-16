@@ -21,7 +21,7 @@ You receive: the target channel (${channel}), a DetectedSheet (metadata, headerR
 ${fieldList}
 
 Money / burst budget (authoritative copy rule):
-- Prefer an investment / media value / market value / total / client rate investment cell when present on the row (or prorated across populated flight columns when the sheet only has a row total).
+- Prefer an investment / total / client rate investment cell (media value and market value are rate card, never the price) when present on the row (or prorated across populated flight columns when the sheet only has a row total).
 - Only fall back to rate × spots when both values are explicit cells AND no investment/total cell is usable.
 - Never invent a budget figure.
 

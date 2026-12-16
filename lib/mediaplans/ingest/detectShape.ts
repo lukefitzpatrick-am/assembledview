@@ -379,12 +379,10 @@ function resolveGridColumn(
 
 function scrapeLabelScore(label: string): number {
   const t = label.replace(/\s+/g, " ").trim()
-  // Section subtotals (JCD paid-block "MEDIA VALUE") — never authoritative
-  if (/^media value$/i.test(t)) return 0
-  if (/client total|large format media value|campaign total/i.test(t)) return 100
+  // Media value is rate card (QMS "LARGE FORMAT MEDIA VALUE" is ~27× the price) — never the stated total
+  if (/media value/i.test(t)) return 0
+  if (/client total|campaign total/i.test(t)) return 100
   if (/^total investment$/i.test(t) || /total investment/i.test(t)) return 90
-  if (/total media value/i.test(t)) return 50
-  if (/media value/i.test(t)) return 40
   // Weekly investment strips are not campaign totals
   if (/media investment/i.test(t)) return 10
   if (/nett|net media/i.test(t)) return 70

@@ -143,6 +143,7 @@ export function stampedBuyTypeForProposalLine(
   mediaType: "radio" | "ooh",
   resolvedControlled?: ResolvedControlledValue[],
 ): string {
+  if (item.package_role) return item.package_role
   const sourcedBuyType = firstDescriptor(item, ["buy_type", "buyType"])
   const { buyType: resolvedBuyType } = resolveLineBuyType(
     item,

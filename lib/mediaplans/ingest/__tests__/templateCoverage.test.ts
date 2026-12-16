@@ -624,7 +624,7 @@ test("sourced unresolvable buy type raises a value card and IG-3's gate refuses 
   assert.equal(stamped.lineItems[0]!.attrs?.buyType_unresolved_raw, raw)
 })
 
-test("stamp: QMS fixture with no buy-type column stamps fixed_cost except all-bonus lines", async () => {
+test("stamp: QMS package file stamps package, then package_inclusions, all-bonus lines bonus (Q757/Q758)", async () => {
   const review = await buildIngestReviewFromFile(
     path.join(FIX, "qms_strength-meals_esb-ooh.xlsx"),
     loadSeedPublisherProfiles(),
@@ -649,7 +649,7 @@ test("stamp: QMS fixture with no buy-type column stamps fixed_cost except all-bo
       )
     assert.equal(
       stamped.lineItems[i]!.buyType,
-      allBonus ? "bonus" : "fixed_cost",
+      allBonus ? "bonus" : i === 0 ? "package" : "package_inclusions",
     )
   }
 })
