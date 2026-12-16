@@ -219,7 +219,7 @@ export const FEATURE_DEFINITIONS = [
     requiresMarker: "0149_m365_links_status",
     label: "Campaign path: file each published plan into Teams",
     description:
-      "Campaign path phase E (Luke decided 10 Dec 2026). On: after each publish, AV copies that version's stored media plan workbook to the top of the campaign's Teams folder (outside the numbered folders) and its MBA PDF into 07. MBA & PO, as new files (never over a file), then moves any older published plan at the top into 06. Media Plan Archive (Luke, 15 Dec). A plan SharePoint refuses to move stays at the top and the log says so. Best effort after the save: it never slows or fails a publish, and each run is logged. A campaign not linked to Teams is skipped. Off: nothing is copied.",
+      "Campaign path phase E (Luke decided 10 Dec 2026). On: after each publish, AV copies that version's stored media plan workbook to the top of the campaign's Teams folder (outside the numbered folders) and its MBA PDF into 07. MBA & PO, as new files (never over a file), then moves any older published plan at the top into 06. Media Plan Archive (Luke, 15 Dec). The AA media plan, when the plan has one, does the same, and the naming conventions workbook goes into 12. Creative with older ones moved into its zz Old naming conventions (Luke, 16 Dec). A plan SharePoint refuses to move stays at the top and the log says so. Best effort after the save: it never slows or fails a publish, and each run is logged. A campaign not linked to Teams is skipped. Off: nothing is copied.",
     area: "platform",
     defaultOn: false,
     clientVisible: true,

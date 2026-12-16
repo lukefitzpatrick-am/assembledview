@@ -2,10 +2,11 @@
  * Campaign path phase E: the review step's reads and writes.
  *   - publish notes (plan_publish_notes, Q318, switch plan_publish_note);
  *   - client approvals into 07. MBA & PO (campaign_approvals, Q305, switch campaign_approval_upload);
- *   - the published plan to the top of the campaign folder, older plans into 06, MBA PDF into 07 (switch campaign_publish_files_to_teams);
+ *   - the published plan and AA plan to the top of the campaign folder, older ones into 06, MBA PDF into 07, naming workbook into 12 (switch campaign_publish_files_to_teams);
  *   - booking before approval (Q319, switch campaign_booking_warning).
- * Staff only. Adds new files (numbered names, never over a file). The one move:
- * an older published plan at the top of the campaign folder goes into 06
+ * Staff only. Adds new files (numbered names, never over a file). The only moves:
+ * an older published plan or AA plan at the top of the campaign folder goes
+ * into 06, an older naming workbook in 12 into its zz Old naming conventions
  * (given " (2)" if its name is taken there). Never deletes anything in Microsoft 365.
  */
 import "server-only"
@@ -32,6 +33,7 @@ import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { storedPlanFileTarget } from "@/lib/docs/servePlanFile"
 import { isUniqueViolation } from "@/lib/db/pgError"
 import { isFeatureOn } from "@/lib/features/server"
+import { buildSavedNamingWorkbook } from "@/lib/naming/savedNamingWorkbook"
 import { GraphReadError } from "@/lib/m365/links/graph"
 import { numberedName, type DriveChild } from "@/lib/m365/links/write"
 
@@ -235,12 +237,22 @@ export async function bookingWarning(mba: string): Promise<string | null> {
   return bookingBeforeApproval({ status: m.status, startDate: m.start, endDate: m.end, filesIn08: files })
 }
 
+/** Where older naming workbooks go inside 12. Creative (Q791). */
+export const OLD_NAMING_FOLDER = "zz Old naming conventions"
+
 /**
- * After a publish (switch campaign_publish_files_to_teams): copy the version's
- * stored media plan to the top of the campaign folder and its MBA PDF into
- * 07. MBA & PO, then move any older published plan at the top into
- * 06. Media Plan Archive (Luke, 15 Dec). Best effort, never fails the
- * publish; logged either way. A plan SharePoint refuses to move stays where it is.
+ * After a publish (switch campaign_publish_files_to_teams), into the campaign's
+ * Teams folder:
+ *   - the stored media plan and AA media plan (when the plan has one) to the
+ *     top of the folder; older ones there move into 06. Media Plan Archive
+ *     (Luke 15 and 16 Dec, Q790);
+ *   - the MBA PDF into 07. MBA & PO;
+ *   - the naming conventions workbook, built from the saved version as the AVA
+ *     tool builds it, into 12. Creative; older ones there move into its
+ *     "zz Old naming conventions" (Q791, Q792).
+ * Best effort, never fails the publish; each file on its own, so one failure
+ * never stops the rest; logged either way. A file SharePoint refuses to move
+ * stays where it is.
  */
 export async function filePublishedDocuments(input: { mba: string; versionId: number; actor: string }): Promise<void> {
   if (!(await isFeatureOn("campaign_publish_files_to_teams"))) return
@@ -249,48 +261,99 @@ export async function filePublishedDocuments(input: { mba: string; versionId: nu
   if (!m) return
   const mba = m.mba
   const [v] = await getDb()
-    .select({ mediaPlanFile: mediaPlanVersions.mediaPlanFile, mbaPdfFile: mediaPlanVersions.mbaPdfFile, publishedAt: mediaPlanVersions.publishedAt })
+    .select({
+      mediaPlanFile: mediaPlanVersions.mediaPlanFile,
+      aaMediaPlanFile: mediaPlanVersions.aaMediaPlanFile,
+      mbaPdfFile: mediaPlanVersions.mbaPdfFile,
+      versionNumber: mediaPlanVersions.versionNumber,
+      publishedAt: mediaPlanVersions.publishedAt,
+    })
     .from(mediaPlanVersions)
     .where(eq(mediaPlanVersions.id, input.versionId))
     .limit(1)
   if (!v?.publishedAt) return
   const done: string[] = []
   const problems: string[] = []
+  const why = (err: unknown) => (err instanceof Error ? err.message : String(err))
+  let folder: CampaignFolder
   try {
-    const folder = await openCampaignFolder(mba)
-    if (!folder.ok) return // not linked to Teams: nothing to file, nothing to log
-    let planName: string | null = null
-    for (const [file, n] of [
-      [v.mediaPlanFile, 0],
-      [v.mbaPdfFile, 7],
-    ] as const) {
-      const stored = storedPlanFileTarget(file, mba)
-      const target = n === 0 ? { id: folder.folderId, name: "top of the folder" } : numberedFolder(folder.children, n)
-      if (!stored || !target) continue
-      const blob = await getPrivateBlob(stored.target)
-      if (!blob || blob.statusCode !== 200 || !blob.stream) continue
-      const bytes = new Uint8Array(await new Response(blob.stream).arrayBuffer())
-      const saved = await folder.writer.uploadNewFile(folder.siteId, target.id, stored.filename, bytes, { adoptSameSize: true })
-      done.push(`${target.name}/${saved.name}`)
-      if (n === 0) planName = saved.name
-    }
-    const older = planName ? olderPlansAtTop(folder.children, planName) : []
-    const f06 = numberedFolder(folder.children, 6)
-    if (older.length && !f06) problems.push("no 06. Media Plan Archive folder, older plans left at the top")
-    for (const old of older) {
-      if (!f06) break
-      try {
-        await moveIntoFolder(folder, old, f06.id)
-        done.push(`moved ${old.name} into ${f06.name}`)
-      } catch (err) {
-        problems.push(`${old.name} not moved: ${err instanceof Error ? err.message : String(err)}`)
-      }
-    }
-    await log(mba, input.actor, "publish_files_filed", problems.length ? "failure" : "success", [...done, ...problems].join("; ") || "no stored files to file")
+    const opened = await openCampaignFolder(mba)
+    if (!opened.ok) return // not linked to Teams: nothing to file, nothing to log
+    folder = opened
   } catch (err) {
-    console.warn("[publish files] filing to Teams failed", err)
-    await log(mba, input.actor, "publish_files_filed", "failure", `${err instanceof Error ? err.message : String(err)}; filed: ${done.join("; ")}`)
+    console.warn("[publish files] opening the Teams folder failed", err)
+    await log(mba, input.actor, "publish_files_filed", "failure", why(err))
+    return
   }
+  const top = { id: folder.folderId, name: "top of the folder", children: folder.children }
+  const f06 = numberedFolder(folder.children, 6)
+  const f07 = numberedFolder(folder.children, 7)
+  const f12 = numberedFolder(folder.children, 12)
+
+  /** Saves one file, then moves the older ones of its kind out of the same folder. */
+  const fileOne = async (
+    what: string,
+    bytes: () => Promise<{ name: string; bytes: Uint8Array } | null>,
+    target: { id: string; name: string; children?: DriveChild[] } | null,
+    archive?: () => Promise<{ id: string; name: string } | null>,
+  ) => {
+    if (!target) {
+      problems.push(`${what}: no folder to put it in`)
+      return
+    }
+    try {
+      const file = await bytes()
+      if (!file) return // nothing stored for this version (or no naming lines): nothing to file
+      const saved = await folder.writer.uploadNewFile(folder.siteId, target.id, file.name, file.bytes, { adoptSameSize: true })
+      done.push(`${target.name}/${saved.name}`)
+      if (!archive) return
+      const siblings = target.children ?? (await folder.writer.listChildren(folder.siteId, target.id))
+      const older = olderPlansAtTop(siblings, saved.name)
+      if (!older.length) return
+      const to = await archive()
+      if (!to) {
+        problems.push(`${what}: no archive folder, older copies left in ${target.name}`)
+        return
+      }
+      for (const old of older) {
+        try {
+          await moveIntoFolder(folder, old, to.id)
+          done.push(`moved ${old.name} into ${to.name}`)
+        } catch (err) {
+          problems.push(`${old.name} not moved: ${why(err)}`)
+        }
+      }
+    } catch (err) {
+      console.warn(`[publish files] ${what} failed`, err)
+      problems.push(`${what} not filed: ${why(err)}`)
+    }
+  }
+  const stored = (file: unknown) => async () => {
+    const t = storedPlanFileTarget(file, mba)
+    if (!t) return null
+    const blob = await getPrivateBlob(t.target)
+    if (!blob || blob.statusCode !== 200 || !blob.stream) return null
+    return { name: t.filename, bytes: new Uint8Array(await new Response(blob.stream).arrayBuffer()) }
+  }
+  const in06 = async () => f06
+
+  await fileOne("media plan", stored(v.mediaPlanFile), top, in06)
+  if (v.aaMediaPlanFile) await fileOne("AA media plan", stored(v.aaMediaPlanFile), top, in06)
+  await fileOne("MBA PDF", stored(v.mbaPdfFile), f07)
+  // Logged before the naming workbook: its AVA call is the slow part, and the save route's time limit could cut it off.
+  await log(mba, input.actor, "publish_files_filed", problems.length ? "failure" : "success", [...done, ...problems].join("; ") || "no stored files to file")
+  done.length = 0
+  problems.length = 0
+  await fileOne(
+    "naming conventions",
+    async () => {
+      const built = await buildSavedNamingWorkbook({ mba, versionNumber: v.versionNumber, useAva: true })
+      return built ? { name: built.filename, bytes: new Uint8Array(built.buffer) } : null
+    },
+    f12,
+    async () => (f12 ? folder.writer.ensureFolder(folder.siteId, f12.id, OLD_NAMING_FOLDER) : null),
+  )
+  if (done.length || problems.length) await log(mba, input.actor, "publish_naming_filed", problems.length ? "failure" : "success", [...done, ...problems].join("; "))
 }
 
 /** Moves a file into a folder; a name already there gets " (2)", " (3)" and so on, never over a file. */

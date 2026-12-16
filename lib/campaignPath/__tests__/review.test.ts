@@ -71,3 +71,17 @@ test("olderPlansAtTop picks older published plans at the top, never the new one,
   // A name with no version moves nothing.
   assert.deepEqual(olderPlansAtTop(kids, "plan.xlsx"), [])
 })
+
+test("olderPlansAtTop keeps AA plans and naming workbooks to their own kind", () => {
+  const kids = [
+    { id: "p3", name: "Boss - Summer - Media Plan - v3.xlsx", isFolder: false },
+    { id: "a3", name: "Boss - Summer - Media Plan (AA) - v3.xlsx", isFolder: false },
+    { id: "a5", name: "Boss - Summer - Media Plan (AA) - v5.xlsx", isFolder: false },
+    { id: "n3", name: "naming-boss009-v3-20261201.xlsx", isFolder: false },
+    { id: "n4", name: "naming-boss009-v4-20261210 (2).xlsx", isFolder: false },
+    { id: "n4b", name: "naming-boss009-v4-20261216.xlsx", isFolder: false },
+  ]
+  assert.deepEqual(olderPlansAtTop(kids, "Boss - Summer - Media Plan (AA) - v4.xlsx").map((c) => c.id), ["a3"])
+  assert.deepEqual(olderPlansAtTop(kids, "naming-boss009-v4-20261216.xlsx").map((c) => c.id), ["n3"])
+  assert.deepEqual(olderPlansAtTop(kids, "Boss - Summer - Media Plan - v4.xlsx").map((c) => c.id), ["p3"])
+})

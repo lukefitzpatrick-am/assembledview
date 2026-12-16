@@ -83,18 +83,28 @@ export function bookingBeforeApproval(input: {
   return `${input.filesIn08} file${input.filesIn08 === 1 ? " is" : "s are"} in 08. Confirms & IOs but the campaign isn't Approved yet. Check the client approval is in before booking.`
 }
 
-/** A published media plan workbook's name ("<client> - <campaign> - Media Plan - v<n>.xlsx", maybe " (2)"). Not AA, not a draft. */
-const PUBLISHED_PLAN_NAME = /^(?!DRAFT - ).+ - Media Plan - v(\d+)( partial)?( \(\d+\))?\.xlsx$/i
-const planVersion = (name: string) => Number(PUBLISHED_PLAN_NAME.exec(name)?.[1] ?? NaN)
+/**
+ * The filed workbooks, each with its version: the published media plan, the
+ * AA media plan ("... - Media Plan (AA) - v<n>.xlsx") and the naming
+ * conventions workbook ("naming-<mba>-v<n>-<yyyymmdd>.xlsx"). Drafts never match.
+ */
+const FILED_NAMES = [
+  /^(?!DRAFT - ).+ - Media Plan - v(\d+)( partial)?( \(\d+\))?\.xlsx$/i,
+  /^(?!DRAFT - ).+ - Media Plan \(AA\) - v(\d+)( partial)?( \(\d+\))?\.xlsx$/i,
+  /^naming-[a-z0-9_-]+-v(\d+)-\d{8}( \(\d+\))?\.xlsx$/i,
+]
+const versionOf = (name: string, kind: RegExp) => Number(kind.exec(name)?.[1] ?? NaN)
 
 /**
- * Luke 15 Dec: the newest published plan sits at the top of the campaign
- * folder; older ones go into 06. Media Plan Archive. These are the top-level
- * files to move once `keep` (the file just saved) is there: lower versions
- * only, so two publishes close together never archive the newer plan.
+ * Luke 15 and 16 Dec: the newest published plan (and AA plan) sits at the top
+ * of the campaign folder, the newest naming workbook in 12. Creative; older
+ * ones move out. These are the files of the same kind as `keep` (the file
+ * just saved) with a lower version, so two publishes close together never
+ * archive the newer one.
  */
 export function olderPlansAtTop<T extends { name: string; isFolder: boolean }>(children: T[], keep: string): T[] {
-  const kept = planVersion(keep)
-  if (!Number.isFinite(kept)) return []
-  return children.filter((c) => !c.isFolder && planVersion(c.name) < kept)
+  const kind = FILED_NAMES.find((k) => k.test(keep))
+  const kept = kind ? versionOf(keep, kind) : NaN
+  if (!kind || !Number.isFinite(kept)) return []
+  return children.filter((c) => !c.isFolder && versionOf(c.name, kind) < kept)
 }

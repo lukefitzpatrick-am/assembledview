@@ -1,7 +1,5 @@
 import type AvaTool from "./types"
-import type { PageContext } from "@/lib/ava/types"
 import { toChatFileAttachment } from "@/lib/ava/chatFileAttachment"
-import { extractPlanGlobals, type PlanGlobals } from "@/lib/naming/fromPlan"
 import {
   asNumber,
   asRecord,
@@ -18,49 +16,7 @@ export const NAMING_WORKBOOK_SAVED_PLAN_CAVEAT =
 const XLSX_CONTENT_TYPE =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : ""
-}
-
-/** Build PlanGlobals from saved containers + optional page entities. */
-export function globalsFromSavedNamingPlan(
-  mba: string,
-  lineItems: Record<string, unknown[]>,
-  pageContext?: PageContext,
-): PlanGlobals {
-  const first = Object.values(lineItems)
-    .flat()
-    .find(
-      (item): item is Record<string, unknown> =>
-        Boolean(item && typeof item === "object" && !Array.isArray(item)),
-    )
-  const entities = pageContext?.entities
-  return extractPlanGlobals(
-    {
-      mp_client_name:
-        text(entities?.clientName) ||
-        text(first?.client_name) ||
-        text(first?.client) ||
-        text(first?.mp_client_name) ||
-        text(first?.mp_clientname),
-      mp_brand: text(first?.brand) || text(first?.mp_brand) || text(entities?.clientName),
-      mp_campaignname:
-        text(entities?.campaignName) ||
-        text(first?.campaign_name) ||
-        text(first?.mp_campaignname) ||
-        mba,
-      campaign_start_date:
-        text(first?.campaign_start_date) ||
-        text(first?.mp_campaigndates_start) ||
-        text(first?.start_date),
-      mp_campaigndates_start:
-        text(first?.mp_campaigndates_start) ||
-        text(first?.campaign_start_date) ||
-        text(first?.start_date),
-    },
-    mba,
-  )
-}
+export { globalsFromSavedNamingPlan } from "@/lib/naming/savedNamingWorkbook"
 
 export const generateNamingWorkbookTool: AvaTool = {
   definition: {
@@ -118,20 +74,7 @@ export const generateNamingWorkbookTool: AvaTool = {
     }
 
     try {
-      const { fetchAllMediaContainerLineItems } = await import(
-        "@/lib/api/media-containers"
-      )
-      const { buildNamingWorkbook, namingWorkbookFilename } = await import(
-        "@/lib/naming/exportNamingWorkbook"
-      )
-      const {
-        collectTokenSources,
-        normalizeNamingLineItems,
-        summariseTargetingTokens,
-      } = await import("@/lib/naming/summariseTargetingTokens")
-      const { suggestAvaNamingTokensWithTimeout } = await import(
-        "@/lib/naming/suggestAvaNamingTokens"
-      )
+      const { buildSavedNamingWorkbook } = await import("@/lib/naming/savedNamingWorkbook")
       const { storeNamingWorkbookBuffer } = await import(
         "@/lib/naming/storeNamingExport"
       )
@@ -139,19 +82,14 @@ export const generateNamingWorkbookTool: AvaTool = {
       const { mediaTypeFilter } = resolveMediaContainerScope(context)
       const versionNumber =
         asNumber(args.versionNumber) ?? context.versionNumber ?? undefined
-      const rawLineItems = await fetchAllMediaContainerLineItems(
-        scopedMba.mba,
+      const built = await buildSavedNamingWorkbook({
+        mba: scopedMba.mba,
         versionNumber,
         mediaTypeFilter,
-      )
-      const lineItems = normalizeNamingLineItems(
-        rawLineItems as Record<string, unknown[] | undefined>,
-      )
-
-      const hasRows = Object.values(lineItems).some(
-        (rows) => Array.isArray(rows) && rows.length > 0,
-      )
-      if (!hasRows) {
+        pageContext: context.pageContext,
+        useAva: args.useAva !== false,
+      })
+      if (!built) {
         return {
           content: jsonContent({
             error: "no_naming_channels",
@@ -162,43 +100,7 @@ export const generateNamingWorkbookTool: AvaTool = {
           isError: true,
         }
       }
-
-      const globals = globalsFromSavedNamingPlan(
-        scopedMba.mba,
-        lineItems,
-        context.pageContext,
-      )
-      const version = String(versionNumber ?? context.versionNumber ?? "1")
-      const useAva = args.useAva !== false
-
-      let tokenPath: "ai" | "slug" = "slug"
-      let appliedCount = 0
-      let tokenOverrides = {} as Awaited<
-        ReturnType<typeof summariseTargetingTokens>
-      >["overrides"]
-
-      if (useAva) {
-        const sources = collectTokenSources(lineItems, {
-          globals: { brand: globals.brand, campaign: globals.campaign },
-        })
-        if (sources.length > 0) {
-          const summarised = await summariseTargetingTokens(sources, {
-            suggest: (items) => suggestAvaNamingTokensWithTimeout(items),
-          })
-          tokenOverrides = summarised.overrides
-          appliedCount = summarised.appliedCount
-          tokenPath = summarised.usedAva ? "ai" : "slug"
-        }
-      }
-
-      const workbook = await buildNamingWorkbook({
-        globals,
-        lineItems,
-        version,
-        tokenOverrides,
-      })
-      const buffer = await workbook.xlsx.writeBuffer()
-      const filename = namingWorkbookFilename(globals.mba || scopedMba.mba, version)
+      const { buffer, filename, tokenPath, appliedCount, version } = built
       const exportResult = await storeNamingWorkbookBuffer(
         scopedMba.mba,
         filename,
