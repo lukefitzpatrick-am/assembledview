@@ -98,10 +98,32 @@ test("plan lines offered for a warehouse channel follow the relabel card channel
   assert.deepEqual(planChannelsFor("Programmatic - Display"), ["prog_display", "prog_video", "prog_audio", "prog_bvod", "prog_ooh"])
 })
 
-test("account names: one platform's failed read keeps the other's names; blank names drop", async () => {
+test("account names: one platform's failed read keeps the others' names; blank names drop", async () => {
+  const sqls: string[] = []
   const names = await readAccountNames(async (sql) => {
+    sqls.push(sql)
     if (sql.includes("FACEBOOK_ADS")) throw new Error("not granted")
-    return [{ SRC: "google_ads", ID: "1234567890", NAME: "Abc Search" }, { SRC: "google_ads", ID: "2", NAME: " " }]
+    if (sql.includes("BINGADS.ACCOUNT_HISTORY")) return [{ SRC: "microsoft_ads", ID: "180001", NAME: "Abc Bing" }]
+    if (sql.includes("TIKTOK_ADS.ADVERTISER")) return [{ SRC: "tiktok", ID: "7001", NAME: "Abc TT" }]
+    if (sql.includes("PINTEREST_ADS.AD_ACCOUNT_HISTORY")) return [{ SRC: "pinterest", ID: "549", NAME: "Abc Pins" }]
+    if (sql.includes("REDDIT_ADS.ACCOUNT")) return [{ SRC: "reddit", ID: "t2_abc", NAME: "Abc Reddit" }]
+    return [{ SRC: "google_ads", ID: "1234567890", NAME: "Abc Search" }, { SRC: "google_ads", ID: "2", NAME: " " }, { SRC: "bogus", ID: "3", NAME: "x" }]
   })
-  assert.deepEqual(names, { google_ads: { "1234567890": "Abc Search" }, meta: {} })
+  assert.equal(sqls.length, 6)
+  for (const q of sqls.filter((q) => !q.includes("GOOGLE_ADS"))) assert.match(q, /MAX_BY\(NAME, _FIVETRAN_SYNCED\)/)
+  assert.deepEqual(names, {
+    google_ads: { "1234567890": "Abc Search" },
+    microsoft_ads: { "180001": "Abc Bing" },
+    meta: {},
+    tiktok: { "7001": "Abc TT" },
+    pinterest: { "549": "Abc Pins" },
+    reddit: { t2_abc: "Abc Reddit" },
+  })
+})
+
+test("account names: a platform list reads only those tables", async () => {
+  const sqls: string[] = []
+  await readAccountNames(async (sql) => (sqls.push(sql), []), ["google_ads", "microsoft_ads"])
+  assert.equal(sqls.length, 2)
+  assert.ok(sqls[0].includes("GOOGLE_ADS.ACCOUNT_HISTORY") && sqls[1].includes("BINGADS.ACCOUNT_HISTORY"))
 })

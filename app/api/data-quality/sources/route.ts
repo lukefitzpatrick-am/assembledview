@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     getUnmappedDelivery(querySnowflake),
     readFirstSyncs(now.ymd),
     listIgnoredNames(),
-    readAccountNames(querySnowflake),
+    readAccountNames(querySnowflake, ["google_ads", "microsoft_ads"]),
     readStartedStillPlanned(),
   ])
   if (arrival.status === "rejected") {
@@ -58,8 +58,9 @@ export async function GET(request: NextRequest) {
     sources: arrival.value.map((s) => ({ ...s, firstSyncedAt: firstSyncs.get(s.key) ?? null })),
     unmatched: unmatchedRows,
     clientNames,
-    // Search account id -> Google Ads account name, for the group labels (Luke 15 Dec).
-    accountNames: accounts.status === "fulfilled" ? accounts.value.google_ads : {},
+    // Search account id -> Google Ads or Microsoft Ads account name, for the group labels (Luke 15 and 16 Dec).
+    // The ids do not collide in practice; Google's wins if one ever did.
+    accountNames: accounts.status === "fulfilled" ? { ...accounts.value.microsoft_ads, ...accounts.value.google_ads } : {},
     ignored,
     unmatchedError: unmatched.status === "rejected",
     startedPlanned: startedRead.status === "fulfilled" ? startedRead.value : [],

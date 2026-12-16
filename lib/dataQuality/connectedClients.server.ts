@@ -1,12 +1,14 @@
 /**
  * The reads behind Data quality > Connected clients (Luke 16 Dec 2026). Read only.
  *
- *   CONNECTED_SQL     Snowflake: 30 days of delivery per source, account and
- *                     plan (the Sources read's rows, `deliveryRowsCtes`),
+ *   CONNECTED_SQL     Snowflake: 30 days of delivery per source, account key
+ *                     and plan (the Sources read's rows, `deliveryRowsCtes`),
  *                     names marked "Not ours" left out. One bind: the ignored keys.
- *   META_ACCOUNTS_SQL Snowflake: Meta ad set id → ad account
- *                     (`FACEBOOK_ADS.AD_SET_HISTORY`, newest row). Its own query
- *                     so a Fivetran schema change only loses Meta's accounts.
+ *   ENTITY_LOOKUP_SQL Snowflake, one small query per source: Meta ad set,
+ *                     TikTok, Pinterest and Reddit ad group id → ad account id,
+ *                     CM360 placement → advertiser name. Each its own query so
+ *                     a Fivetran schema or grant change only loses that
+ *                     source's accounts.
  *   readLivePlanLines Postgres: published plan lines with a burst covering
  *                     yesterday, mapped to a source by `sourceForPlanLine`.
  *                     Test clients are left out.
@@ -19,7 +21,7 @@ import { getDb, type Db } from "@/db"
 import { querySnowflake } from "@/lib/snowflake/query"
 import { rowsOf } from "@/lib/xero/dbRows"
 
-import { sourceForPlanLine, type LivePlanLine } from "./connectedClients"
+import { ENTITY_LOOKUP_SOURCES, sourceForPlanLine, type EntityAccounts, type EntityLookupSource, type LivePlanLine } from "./connectedClients"
 import { deliveryRowsCtes, ignoredKeysSoon } from "./sourceArrival.server"
 
 /** Lower case MBA of each published line id (one per id, so a row never counts twice). */
@@ -32,7 +34,12 @@ export const CONNECTED_SQL = `
         AND NULLIF(TRIM(CAST(MBA_NUMBER AS VARCHAR)), '') IS NOT NULL
       GROUP BY 1
     )
-    SELECT a.SRC, a.ACCT, IFF(a.SRC = 'meta', a.PID, NULL) AS PID, lm.mba AS MBA,
+    SELECT a.SRC,
+           -- Search: the customer id. DV360: the campaign name, which is the advertiser name.
+           IFF(a.SRC = 'dv360', a.CN, a.ACCT) AS ACCT,
+           -- The ad set, ad group or placement the account lookups key on.
+           IFF(a.SRC IN (${ENTITY_LOOKUP_SOURCES.map((s) => `'${s}'`).join(", ")}), a.EID, NULL) AS EID,
+           lm.mba AS MBA,
            TO_VARCHAR(MAX(a.D), 'YYYY-MM-DD') AS LAST_DAY, COUNT(*) AS N, SUM(a.SP) AS SP
     FROM rows_all a
     LEFT JOIN line_mba lm ON lm.id = a.RID
@@ -40,13 +47,33 @@ export const CONNECTED_SQL = `
     GROUP BY 1, 2, 3, 4
   `
 
-/** One bind: the ad set ids as a JSON array. */
-export const META_ACCOUNTS_SQL = `
-    SELECT CAST(ID AS VARCHAR) AS ID, CAST(ACCOUNT_ID AS VARCHAR) AS ACCOUNT_ID
-    FROM ASSEMBLEDVIEW.FACEBOOK_ADS.AD_SET_HISTORY
-    WHERE CAST(ID AS VARCHAR) IN (SELECT value::string FROM TABLE(FLATTEN(input => PARSE_JSON(?))))
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY ID ORDER BY UPDATED_TIME DESC NULLS LAST) = 1
+const IN_BOUND_IDS = "IN (SELECT value::string FROM TABLE(FLATTEN(input => PARSE_JSON(?))))"
+
+/** Newest value per id in a Fivetran history table, for the bound ids (lower case, trimmed, as the facts' ENTITY_ID). */
+const newestBy = (table: string, id: string, value: string) => `
+    SELECT LOWER(TRIM(CAST(${id} AS VARCHAR))) AS EID, CAST(MAX_BY(${value}, _FIVETRAN_SYNCED) AS VARCHAR) AS V
+    FROM ASSEMBLEDVIEW.${table}
+    WHERE LOWER(TRIM(CAST(${id} AS VARCHAR))) ${IN_BOUND_IDS}
+    GROUP BY 1
   `
+
+/**
+ * One bind each: the EIDs as a JSON array. Social: the fact's ENTITY_ID is the
+ * ad set (Meta) or ad group id. CM360: ENTITY_ID is the placement name, and a
+ * name seen under more than one advertiser takes the newest day's.
+ */
+export const ENTITY_LOOKUP_SQL: Record<EntityLookupSource, string> = {
+  meta: newestBy("FACEBOOK_ADS.AD_SET_HISTORY", "ID", "ACCOUNT_ID"),
+  tiktok: newestBy("TIKTOK_ADS.ADGROUP_HISTORY", "ADGROUP_ID", "ADVERTISER_ID"),
+  pinterest: newestBy("PINTEREST_ADS.AD_GROUP_HISTORY", "ID", "AD_ACCOUNT_ID"),
+  reddit: newestBy("REDDIT_ADS.AD_GROUP", "ID", "ACCOUNT_ID"),
+  cm360: `
+    SELECT LOWER(TRIM(PLACEMENT)) AS EID, MAX_BY(TRIM(ADVERTISER), DATE) AS V
+    FROM ASSEMBLEDVIEW.DOUBLE_CLICK_CAMPAIGN_MANAGER.CM_360_PACING
+    WHERE DATE >= DATEADD(day, -60, CURRENT_DATE()) AND LOWER(TRIM(PLACEMENT)) ${IN_BOUND_IDS}
+    GROUP BY 1
+  `,
+}
 
 type Row = Record<string, unknown>
 
@@ -55,16 +82,34 @@ export async function readConnectedDelivery(): Promise<Row[]> {
   return querySnowflake<Row>(CONNECTED_SQL, [JSON.stringify([...ignored])], { label: "dq-connected", timeoutMs: 40_000 })
 }
 
-/** Ad set id → ad account id. Throws on a failed read; the route falls back to no accounts. */
-export async function readMetaAccounts(adSetIds: readonly string[]): Promise<Map<string, string>> {
-  if (!adSetIds.length) return new Map()
-  const rows = await querySnowflake<Row>(META_ACCOUNTS_SQL, [JSON.stringify(adSetIds)], { label: "dq-connected-meta", timeoutMs: 10_000 })
-  const out = new Map<string, string>()
-  for (const r of rows) {
-    const id = String(r.ID ?? "").trim()
-    const account = String(r.ACCOUNT_ID ?? "").trim()
-    if (id && account) out.set(id, account)
-  }
+/**
+ * Every source's lookup at once, 10 s each. A failed one is logged and left
+ * out, so only that source's rows lose their account; a source with no ids
+ * reads nothing.
+ */
+export async function readEntityAccounts(
+  idsBySource: Readonly<Record<EntityLookupSource, readonly string[]>>,
+  query: (sql: string, binds: unknown[], options: { label: string; timeoutMs: number }) => Promise<Row[]> = querySnowflake,
+): Promise<EntityAccounts> {
+  const sources = ENTITY_LOOKUP_SOURCES.filter((s) => idsBySource[s].length)
+  const reads = await Promise.allSettled(
+    sources.map((s) => query(ENTITY_LOOKUP_SQL[s], [JSON.stringify(idsBySource[s])], { label: `dq-connected-${s}`, timeoutMs: 10_000 })),
+  )
+  const out: EntityAccounts = {}
+  reads.forEach((r, i) => {
+    const src = sources[i]!
+    if (r.status === "rejected") {
+      console.error(`[dataQuality] ${src} account lookup failed`, r.reason)
+      return
+    }
+    const map = new Map<string, string>()
+    for (const row of r.value) {
+      const eid = String(row.EID ?? "").trim().toLowerCase()
+      const v = String(row.V ?? "").trim()
+      if (eid && v) map.set(eid, v)
+    }
+    out[src] = map
+  })
   return out
 }
 

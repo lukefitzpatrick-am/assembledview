@@ -180,7 +180,7 @@ export async function readRenameItems(source: RenameSource, query: UnmappedPlace
   const named = source === "google_ads" || source === "meta"
   const [rows, names] = await Promise.all([
     query(buildRenameSql(source), [RENAME_WINDOW_DAYS], { label: `rename-sheet-${source}` }),
-    named ? readAccountNames(query) : null,
+    named ? readAccountNames(query, [source]) : null,
   ])
   const items = renameItemsFromRows(rows)
   // Luke 15 Dec: the account's name, not its id, on the download buttons.

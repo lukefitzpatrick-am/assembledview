@@ -43,11 +43,13 @@ export function sourceForPlanLine(channel: string | null | undefined, platform: 
   return null
 }
 
-/** One CONNECTED_SQL row after Meta's ad set ids became ad accounts. */
+/** One CONNECTED_SQL row after its ad set, ad group or placement became an account. */
 export type ConnectedRead = {
   src: string
-  /** Search customer id or Meta ad account id; null for sources whose facts carry no account. */
-  account: string | null
+  /** The ad account id (search customer id; Meta, TikTok, Pinterest or Reddit account); null when none. */
+  accountId: string | null
+  /** An account known only by name: the DV360 or CM360 advertiser. Null otherwise. */
+  accountName: string | null
   /** Lower case MBA of the published line the row matched; null when it matched none. */
   mba: string | null
   /** YYYY-MM-DD */
@@ -59,7 +61,8 @@ export type ConnectedRead = {
 /** A published plan line live yesterday, on a source. */
 export type LivePlanLine = { source: SourceKey; mba: string; clientName: string | null; lineItemId: string }
 
-type ConnectedAccount = { id: string; name: string | null }
+/** Name, id or both; DV360 and CM360 advertisers have a name and no id. */
+type ConnectedAccount = { id: string | null; name: string | null }
 
 export type ConnectedRow = {
   /** Null with plans: the plan's client has no name. Null with no plans: not matched to a plan. */
@@ -84,7 +87,8 @@ export type ConnectedSource = {
   notComing: NotComing[]
 }
 
-export type AccountNameMaps = { google_ads: Record<string, string>; meta: Record<string, string> }
+/** Source → account id → account name (readAccountNames); a source left out shows ids. */
+export type AccountNameMaps = Partial<Record<SourceKey, Readonly<Record<string, string>>>>
 
 /** The day a source's newest rows must reach to be up to date: yesterday, or the last weekday on or before it. */
 export function freshFrom(def: Pick<SourceDef, "weekdaysOnly">, todayYmd: string): string {
@@ -98,11 +102,13 @@ export function freshFrom(def: Pick<SourceDef, "weekdaysOnly">, todayYmd: string
 }
 
 const sortText = (a: string, b: string) => a.localeCompare(b, "en-AU", { sensitivity: "base" })
+const accountLabel = (a: ConnectedAccount | undefined) => a?.name ?? a?.id ?? ""
 
 /**
  * Per source in SOURCES order: delivery grouped by client (all of a client's
  * plans on one row; delivery on no published line is one row per account,
- * or one row for the source when it carries no account), then the clients
+ * or one row for the source when it carries no account), each account its
+ * name beside its id, then the clients
  * with a live line on the source and no delivery from it matched to any of
  * their plans.
  */
@@ -118,40 +124,41 @@ export function shapeConnected(input: {
   const { reads, liveLines, clientNames, accountNames, todayYmd } = input
   return SOURCES.map((def) => {
     const from = freshFrom(def, todayYmd)
-    const names = def.key === "google_ads" ? accountNames.google_ads : def.key === "meta" ? accountNames.meta : {}
-    type Acc = ConnectedRow & { accountIds: Set<string> }
+    const names = accountNames[def.key] ?? {}
+    type Acc = ConnectedRow & { accountKeys: Set<string> }
     const groups = new Map<string, Acc>()
     for (const r of reads) {
       if (r.src !== def.key) continue
       const mba = r.mba?.trim().toLowerCase() || null
       const client = mba ? clientNames[mba]?.trim() || null : null
-      const key = mba ? (client ? `c:${client.toLowerCase()}` : `m:${mba}`) : `u:${r.account ?? ""}`
+      const accountKey = r.accountId ? `i:${r.accountId}` : r.accountName ? `n:${r.accountName.toLowerCase()}` : null
+      const key = mba ? (client ? `c:${client.toLowerCase()}` : `m:${mba}`) : `u:${accountKey ?? ""}`
       let g = groups.get(key)
       if (!g) {
-        g = { clientName: client, mbas: [], accounts: [], accountIds: new Set(), lastDay: "", rows: 0, spend: 0, fresh: false }
+        g = { clientName: client, mbas: [], accounts: [], accountKeys: new Set(), lastDay: "", rows: 0, spend: 0, fresh: false }
         groups.set(key, g)
       }
       if (mba && !g.mbas.includes(mba)) g.mbas.push(mba)
-      if (r.account && !g.accountIds.has(r.account)) {
-        g.accountIds.add(r.account)
-        g.accounts.push({ id: r.account, name: names[r.account] ?? null })
+      if (accountKey && !g.accountKeys.has(accountKey)) {
+        g.accountKeys.add(accountKey)
+        g.accounts.push(r.accountId ? { id: r.accountId, name: names[r.accountId] ?? null } : { id: null, name: r.accountName })
       }
       if (r.lastDay > g.lastDay) g.lastDay = r.lastDay
       g.rows += r.rows
       g.spend += r.spend
     }
     const rows: ConnectedRow[] = [...groups.values()]
-      .map(({ accountIds: _ids, ...g }) => ({
+      .map(({ accountKeys: _keys, ...g }) => ({
         ...g,
         mbas: [...g.mbas].sort(),
-        accounts: [...g.accounts].sort((a, b) => sortText(a.name ?? a.id, b.name ?? b.id)),
+        accounts: [...g.accounts].sort((a, b) => sortText(accountLabel(a), accountLabel(b))),
         spend: roundMoney2(g.spend),
         fresh: g.lastDay >= from,
       }))
       // Clients A to Z, then delivery on no plan.
       .sort((a, b) =>
         Number(a.mbas.length === 0) - Number(b.mbas.length === 0) ||
-        sortText(a.clientName ?? a.mbas[0] ?? a.accounts[0]?.id ?? "", b.clientName ?? b.mbas[0] ?? b.accounts[0]?.id ?? ""),
+        sortText(a.clientName ?? a.mbas[0] ?? accountLabel(a.accounts[0]), b.clientName ?? b.mbas[0] ?? accountLabel(b.accounts[0])),
       )
 
     const deliveredMbas = new Set(rows.flatMap((r) => r.mbas))
@@ -184,23 +191,42 @@ const text = (v: unknown): string | null => {
   return s ? s : null
 }
 
+/** Sources whose account comes from the row's EID (ad set, ad group or placement) by a lookup. */
+export const ENTITY_LOOKUP_SOURCES = ["meta", "tiktok", "pinterest", "reddit", "cm360"] as const
+export type EntityLookupSource = (typeof ENTITY_LOOKUP_SOURCES)[number]
+/** Per source: EID → ad account id (social) or advertiser name (CM360). A source left out: its lookup failed. */
+export type EntityAccounts = Partial<Record<EntityLookupSource, ReadonlyMap<string, string>>>
+
+const isLookupSource = (src: string): src is EntityLookupSource => (ENTITY_LOOKUP_SOURCES as readonly string[]).includes(src)
+
 /**
- * CONNECTED_SQL rows to reads. Meta rows carry the ad set id (PID); its ad
- * account comes from `metaAccounts` (ad set id → account id). Without it (the
- * lookup failed) Meta rows have no account.
+ * CONNECTED_SQL rows to reads. Google and Microsoft Ads: ACCT is the customer
+ * id. DV360: ACCT is the fact's campaign name, which is the advertiser name.
+ * Meta, TikTok, Pinterest and Reddit: the account id from `entityAccounts` by
+ * the ad set or ad group id (EID). CM360: the advertiser name by placement
+ * (EID); manual rows have none. A failed lookup leaves that source's rows
+ * with no account. Partner files and Taboola carry none.
  */
-export function connectedReadsFromRows(rows: readonly Record<string, unknown>[], metaAccounts: ReadonlyMap<string, string> | null): ConnectedRead[] {
+export function connectedReadsFromRows(rows: readonly Record<string, unknown>[], entityAccounts: EntityAccounts): ConnectedRead[] {
   return rows.flatMap((r) => {
     const src = text(r.SRC)
     const lastDay = r.LAST_DAY instanceof Date ? r.LAST_DAY.toISOString().slice(0, 10) : text(r.LAST_DAY)?.slice(0, 10)
     if (!src || !lastDay) return []
-    const pid = text(r.PID)
-    const account = src === "meta" ? (pid && metaAccounts?.get(pid)) || null : text(r.ACCT)
-    return [{ src, account, mba: text(r.MBA)?.toLowerCase() ?? null, lastDay, rows: Number(r.N) || 0, spend: Number(r.SP) || 0 }]
+    const eid = text(r.EID)?.toLowerCase()
+    const looked = isLookupSource(src) && eid ? (entityAccounts[src]?.get(eid) ?? null) : null
+    const accountId = src === "google_ads" || src === "microsoft_ads" ? text(r.ACCT) : src === "cm360" ? null : looked
+    const accountName = src === "dv360" ? text(r.ACCT) : src === "cm360" ? looked : null
+    return [{ src, accountId, accountName, mba: text(r.MBA)?.toLowerCase() ?? null, lastDay, rows: Number(r.N) || 0, spend: Number(r.SP) || 0 }]
   })
 }
 
-/** Ad set ids on the Meta rows, for the account lookup. */
-export function metaAdSetIds(rows: readonly Record<string, unknown>[]): string[] {
-  return [...new Set(rows.flatMap((r) => (r.SRC === "meta" && text(r.PID) ? [text(r.PID)!] : [])))]
+/** The EIDs on each lookup source's rows, for the account lookups. */
+export function entityIdsBySource(rows: readonly Record<string, unknown>[]): Record<EntityLookupSource, string[]> {
+  const out = Object.fromEntries(ENTITY_LOOKUP_SOURCES.map((s) => [s, new Set<string>()])) as Record<EntityLookupSource, Set<string>>
+  for (const r of rows) {
+    const src = text(r.SRC)
+    const eid = text(r.EID)?.toLowerCase()
+    if (src && eid && isLookupSource(src)) out[src].add(eid)
+  }
+  return Object.fromEntries(ENTITY_LOOKUP_SOURCES.map((s) => [s, [...out[s]]])) as Record<EntityLookupSource, string[]>
 }

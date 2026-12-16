@@ -5,13 +5,13 @@ import test from "node:test"
 import {
   connectedReadsFromRows,
   freshFrom,
-  metaAdSetIds,
+  entityIdsBySource,
   shapeConnected,
   sourceForPlanLine,
   type ConnectedRead,
   type LivePlanLine,
 } from "../connectedClients"
-import { CONNECTED_SQL, META_ACCOUNTS_SQL } from "../connectedClients.server"
+import { CONNECTED_SQL, ENTITY_LOOKUP_SQL, readEntityAccounts } from "../connectedClients.server"
 import { SOURCES } from "../sourceArrival"
 
 test("sourceForPlanLine maps the live platform values, and leaves the rest out", () => {
@@ -46,21 +46,21 @@ test("freshFrom: yesterday, or the last weekday for weekday-only sources", () =>
   assert.equal(freshFrom(vistar, "2026-12-16"), "2026-12-15")
 })
 
-const read = (r: Partial<ConnectedRead>): ConnectedRead => ({ src: "google_ads", account: null, mba: null, lastDay: "2026-12-15", rows: 1, spend: 1, ...r })
+const read = (r: Partial<ConnectedRead>): ConnectedRead => ({ src: "google_ads", accountId: null, accountName: null, mba: null, lastDay: "2026-12-15", rows: 1, spend: 1, ...r })
 
 test("shapeConnected groups by client, names accounts and puts delivery on no plan last", () => {
   const out = shapeConnected({
     reads: [
-      read({ account: "2503623959", mba: "boss007", rows: 10, spend: 5.5 }),
-      read({ account: "2503623959", mba: "boss008", lastDay: "2026-12-10", rows: 2, spend: 1.25 }),
-      read({ account: "111", mba: null, rows: 3 }),
-      read({ account: "222", mba: "they001", lastDay: "2026-12-12" }),
+      read({ accountId: "2503623959", mba: "boss007", rows: 10, spend: 5.5 }),
+      read({ accountId: "2503623959", mba: "boss008", lastDay: "2026-12-10", rows: 2, spend: 1.25 }),
+      read({ accountId: "111", mba: null, rows: 3 }),
+      read({ accountId: "222", mba: "they001", lastDay: "2026-12-12" }),
       read({ src: "vistar", mba: null, lastDay: "2026-12-11", rows: 4 }),
       read({ src: "vistar", mba: null, lastDay: "2026-12-09", rows: 1 }),
     ],
     liveLines: [],
     clientNames: { boss007: "Boss Engineering", boss008: "Boss Engineering", they001: "The Y" },
-    accountNames: { google_ads: { "2503623959": "Boss AU" }, meta: {} },
+    accountNames: { google_ads: { "2503623959": "Boss AU" } },
     todayYmd: "2026-12-16",
   })
   assert.deepEqual(out.map((s) => s.key), SOURCES.map((s) => s.key))
@@ -86,7 +86,7 @@ test("shapeConnected groups by client, names accounts and puts delivery on no pl
 test("a client with a live line and no delivery from that source is listed, once, with its line count", () => {
   const live = (source: LivePlanLine["source"], mba: string, clientName: string | null, lineItemId: string): LivePlanLine => ({ source, mba, clientName, lineItemId })
   const out = shapeConnected({
-    reads: [read({ src: "meta", account: "act1", mba: "they002" })],
+    reads: [read({ src: "meta", accountId: "act1", mba: "they002" })],
     liveLines: [
       live("meta", "they001", "The Y", "they001sm1"),
       live("meta", "boss007", "Boss Engineering", "boss007sm1"),
@@ -95,7 +95,7 @@ test("a client with a live line and no delivery from that source is listed, once
       live("tiktok", "nobody1", null, "nobody1st1"),
     ],
     clientNames: { they002: "The Y" },
-    accountNames: { google_ads: {}, meta: { act1: "The Y AU" } },
+    accountNames: { meta: { act1: "The Y AU" } },
     todayYmd: "2026-12-16",
   })
   const meta = out.find((s) => s.key === "meta")!
@@ -105,28 +105,140 @@ test("a client with a live line and no delivery from that source is listed, once
   assert.deepEqual(out.find((s) => s.key === "tiktok")!.notComing, [{ clientName: null, mbas: ["nobody1"], lines: 1 }])
 })
 
-test("connectedReadsFromRows turns Meta ad sets into ad accounts, none when the lookup failed", () => {
+test("shapeConnected: every source's account by name beside its id; advertisers by name only; no name keeps the id", () => {
+  const out = shapeConnected({
+    reads: [
+      read({ src: "microsoft_ads", accountId: "180001", mba: "boss007" }),
+      read({ src: "tiktok", accountId: "7001", mba: "boss007" }),
+      read({ src: "tiktok", accountId: "7002", mba: "boss007" }),
+      read({ src: "pinterest", accountId: "549", mba: null }),
+      read({ src: "reddit", accountId: "t2_abc", mba: "boss007" }),
+      read({ src: "dv360", accountName: "Boss Engineering AU", mba: "boss007" }),
+      read({ src: "dv360", accountName: "boss engineering au", mba: "boss007" }),
+      read({ src: "cm360", accountName: "Boss (CM)", mba: null }),
+      read({ src: "cm360", accountName: "Other (CM)", mba: null }),
+    ],
+    liveLines: [],
+    clientNames: { boss007: "Boss Engineering" },
+    accountNames: { microsoft_ads: { "180001": "Boss Bing" }, tiktok: { "7001": "Boss TT" }, pinterest: { "549": "Boss Pins" }, reddit: { t2_abc: "Boss Reddit" } },
+    todayYmd: "2026-12-16",
+  })
+  const accounts = (key: string) => out.find((s) => s.key === key)!.rows.map((r) => r.accounts)
+  assert.deepEqual(accounts("microsoft_ads"), [[{ id: "180001", name: "Boss Bing" }]])
+  // Sorted by name, then id when there is no name.
+  assert.deepEqual(accounts("tiktok"), [[{ id: "7002", name: null }, { id: "7001", name: "Boss TT" }]])
+  assert.deepEqual(accounts("pinterest"), [[{ id: "549", name: "Boss Pins" }]])
+  assert.deepEqual(accounts("reddit"), [[{ id: "t2_abc", name: "Boss Reddit" }]])
+  // DV360 advertiser by name, once whatever its case.
+  assert.deepEqual(accounts("dv360"), [[{ id: null, name: "Boss Engineering AU" }]])
+  // Not matched to a plan: one row per advertiser.
+  assert.deepEqual(accounts("cm360"), [[{ id: null, name: "Boss (CM)" }], [{ id: null, name: "Other (CM)" }]])
+})
+
+test("connectedReadsFromRows: search by customer id, social by ad set or ad group, DV360 by campaign name, CM360 by placement", () => {
   const rows = [
-    { SRC: "meta", ACCT: null, PID: "9001", MBA: "THEY001", LAST_DAY: "2026-12-15", N: 3, SP: 2 },
-    { SRC: "google_ads", ACCT: "2503623959", PID: null, MBA: null, LAST_DAY: "2026-12-14", N: 1, SP: 0 },
+    { SRC: "meta", ACCT: null, EID: "9001", MBA: "THEY001", LAST_DAY: "2026-12-15", N: 3, SP: 2 },
+    { SRC: "google_ads", ACCT: "2503623959", EID: null, MBA: null, LAST_DAY: "2026-12-14", N: 1, SP: 0 },
+    { SRC: "microsoft_ads", ACCT: "180001", EID: null, MBA: null, LAST_DAY: "2026-12-14", N: 1, SP: 0 },
+    { SRC: "tiktok", ACCT: null, EID: "1700", MBA: null, LAST_DAY: "2026-12-14", N: 1, SP: 0 },
+    { SRC: "pinterest", ACCT: null, EID: "2680", MBA: null, LAST_DAY: "2026-12-14", N: 1, SP: 0 },
+    { SRC: "reddit", ACCT: null, EID: "T2_AG", MBA: null, LAST_DAY: "2026-12-14", N: 1, SP: 0 },
+    { SRC: "dv360", ACCT: "Boss Engineering AU", EID: null, MBA: null, LAST_DAY: "2026-12-14", N: 1, SP: 0 },
+    { SRC: "cm360", ACCT: null, EID: "boss007dd1_300x250", MBA: null, LAST_DAY: "2026-12-14", N: 1, SP: 0 },
+    { SRC: "cm360", ACCT: null, EID: "manual placement", MBA: null, LAST_DAY: "2026-12-14", N: 1, SP: 0 },
+    { SRC: "vistar", ACCT: null, EID: null, MBA: null, LAST_DAY: "2026-12-14", N: 1, SP: 0 },
     { SRC: null, LAST_DAY: "2026-12-14" },
   ]
-  assert.deepEqual(metaAdSetIds(rows), ["9001"])
-  const ok = connectedReadsFromRows(rows, new Map([["9001", "555"]]))
-  assert.deepEqual(ok, [
-    { src: "meta", account: "555", mba: "they001", lastDay: "2026-12-15", rows: 3, spend: 2 },
-    { src: "google_ads", account: "2503623959", mba: null, lastDay: "2026-12-14", rows: 1, spend: 0 },
-  ])
-  assert.equal(connectedReadsFromRows(rows, null)[0]!.account, null)
+  assert.deepEqual(entityIdsBySource(rows), {
+    meta: ["9001"], tiktok: ["1700"], pinterest: ["2680"], reddit: ["t2_ag"], cm360: ["boss007dd1_300x250", "manual placement"],
+  })
+  const ok = connectedReadsFromRows(rows, {
+    meta: new Map([["9001", "555"]]),
+    tiktok: new Map([["1700", "7001"]]),
+    pinterest: new Map([["2680", "549"]]),
+    reddit: new Map([["t2_ag", "t2_acct"]]),
+    cm360: new Map([["boss007dd1_300x250", "Boss (CM)"]]),
+  })
+  assert.deepEqual(ok[0], { src: "meta", accountId: "555", accountName: null, mba: "they001", lastDay: "2026-12-15", rows: 3, spend: 2 })
+  assert.deepEqual(
+    ok.map((r) => [r.src, r.accountId, r.accountName]),
+    [
+      ["meta", "555", null],
+      ["google_ads", "2503623959", null],
+      ["microsoft_ads", "180001", null],
+      ["tiktok", "7001", null],
+      ["pinterest", "549", null],
+      ["reddit", "t2_acct", null],
+      // DV360's campaign name is the advertiser name: no id, no lookup.
+      ["dv360", null, "Boss Engineering AU"],
+      ["cm360", null, "Boss (CM)"],
+      // A manual CM360 row has no advertiser.
+      ["cm360", null, null],
+      ["vistar", null, null],
+    ],
+  )
+  // A failed lookup (left out) only loses that source's accounts.
+  const noMeta = connectedReadsFromRows(rows, { tiktok: new Map([["1700", "7001"]]) })
+  assert.equal(noMeta[0]!.accountId, null)
+  assert.equal(noMeta[3]!.accountId, "7001")
+  assert.equal(noMeta[1]!.accountId, "2503623959")
 })
 
 test("the connected read: SELECT only, one bind, ignored names out, no new raw schema", () => {
-  for (const q of [CONNECTED_SQL, META_ACCOUNTS_SQL]) assert.doesNotMatch(q, /\b(INSERT|UPDATE|DELETE|MERGE|CREATE|DROP|ALTER)\b/i)
+  for (const q of [CONNECTED_SQL, ...Object.values(ENTITY_LOOKUP_SQL)]) assert.doesNotMatch(q, /\b(INSERT|UPDATE|DELETE|MERGE|CREATE|DROP|ALTER)\b/i)
   assert.equal(CONNECTED_SQL.split("?").length - 1, 1)
-  assert.equal(META_ACCOUNTS_SQL.split("?").length - 1, 1)
   assert.match(CONNECTED_SQL, /WHERE NOT a\.IGN/)
   assert.match(CONNECTED_SQL, /CUSTOMER_ID/)
-  // Meta's ad account comes from its own query, so a Fivetran schema change never takes the page down.
-  assert.doesNotMatch(CONNECTED_SQL, /FACEBOOK_ADS|GOOGLE_ADS\.|AD_SET_HISTORY/)
-  assert.match(META_ACCOUNTS_SQL, /FACEBOOK_ADS\.AD_SET_HISTORY/)
+  assert.match(CONNECTED_SQL, /IFF\(a\.SRC = 'dv360', a\.CN, a\.ACCT\) AS ACCT/)
+  assert.match(CONNECTED_SQL, /f\.ENTITY_ID/)
+  // The accounts come from their own queries, so a Fivetran schema change never takes the page down.
+  assert.doesNotMatch(CONNECTED_SQL, /FACEBOOK_ADS|GOOGLE_ADS\.|AD_SET_HISTORY|TIKTOK_ADS|PINTEREST_ADS|REDDIT_ADS|CM_360_PACING/)
+})
+
+test("each account lookup: one bind of the ids through FLATTEN, its own table", () => {
+  const tables = {
+    meta: /ASSEMBLEDVIEW\.FACEBOOK_ADS\.AD_SET_HISTORY/,
+    tiktok: /ASSEMBLEDVIEW\.TIKTOK_ADS\.ADGROUP_HISTORY/,
+    pinterest: /ASSEMBLEDVIEW\.PINTEREST_ADS\.AD_GROUP_HISTORY/,
+    reddit: /ASSEMBLEDVIEW\.REDDIT_ADS\.AD_GROUP\b/,
+    cm360: /ASSEMBLEDVIEW\.DOUBLE_CLICK_CAMPAIGN_MANAGER\.CM_360_PACING/,
+  } as const
+  for (const [src, table] of Object.entries(tables) as [keyof typeof tables, RegExp][]) {
+    const q = ENTITY_LOOKUP_SQL[src]
+    assert.equal(q.split("?").length - 1, 1, src)
+    assert.match(q, /FLATTEN\(input => PARSE_JSON\(\?\)\)/, src)
+    assert.match(q, table, src)
+    assert.match(q, /GROUP BY 1/, src)
+  }
+  for (const src of ["meta", "tiktok", "pinterest", "reddit"] as const) assert.match(ENTITY_LOOKUP_SQL[src], /MAX_BY\(\w+, _FIVETRAN_SYNCED\)/)
+  assert.match(ENTITY_LOOKUP_SQL.meta, /MAX_BY\(ACCOUNT_ID,/)
+  assert.match(ENTITY_LOOKUP_SQL.tiktok, /LOWER\(TRIM\(CAST\(ADGROUP_ID AS VARCHAR\)\)\)/)
+  assert.match(ENTITY_LOOKUP_SQL.tiktok, /MAX_BY\(ADVERTISER_ID,/)
+  assert.match(ENTITY_LOOKUP_SQL.pinterest, /MAX_BY\(AD_ACCOUNT_ID,/)
+  assert.match(ENTITY_LOOKUP_SQL.cm360, /MAX_BY\(TRIM\(ADVERTISER\), DATE\)/)
+  assert.match(ENTITY_LOOKUP_SQL.cm360, /DATEADD\(day, -60, CURRENT_DATE\(\)\)/)
+})
+
+test("readEntityAccounts: one read per source with ids, 10 s each; a failed one only loses that source", async () => {
+  const calls: { sql: string; binds: unknown[]; timeoutMs: number }[] = []
+  const errors: unknown[] = []
+  const origError = console.error
+  console.error = (...args: unknown[]) => void errors.push(args)
+  try {
+    const out = await readEntityAccounts({ meta: ["9001"], tiktok: ["1700"], pinterest: [], reddit: [], cm360: ["boss007dd1_300x250"] }, async (sql, binds, options) => {
+      calls.push({ sql, binds, timeoutMs: options.timeoutMs })
+      if (sql === ENTITY_LOOKUP_SQL.tiktok) throw new Error("not granted")
+      if (sql === ENTITY_LOOKUP_SQL.cm360) return [{ EID: "BOSS007DD1_300x250", V: " Boss (CM) " }, { EID: "x", V: null }]
+      return [{ EID: "9001", V: "555" }]
+    })
+    assert.equal(calls.length, 3)
+    assert.ok(calls.every((c) => c.timeoutMs === 10_000))
+    assert.deepEqual(calls[0]!.binds, [JSON.stringify(["9001"])])
+    assert.deepEqual(out.meta, new Map([["9001", "555"]]))
+    assert.equal(out.tiktok, undefined)
+    assert.deepEqual(out.cm360, new Map([["boss007dd1_300x250", "Boss (CM)"]]))
+    assert.equal(errors.length, 1)
+  } finally {
+    console.error = origError
+  }
 })

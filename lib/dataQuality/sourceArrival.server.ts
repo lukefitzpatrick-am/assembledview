@@ -48,9 +48,17 @@ const LIVE_CTE = `live AS (
                 AND TRY_TO_DATE(LEFT(TO_VARCHAR(b.value:endDate), 10))
     )`
 
-/** `account`: the fact's account column (search only), or null for the facts that carry none. */
-function factRows(table: string, where = "", account?: string | null): string {
-  const acct = account === undefined ? "" : `, ${account ?? "CAST(NULL AS VARCHAR)"} AS ACCT`
+/**
+ * `account`: the fact's account column (search only), or null for the facts
+ * that carry none; with it the row also carries EID (the fact's ENTITY_ID, or
+ * NULL where the fact has none) and CN (CAMPAIGN_NAME).
+ */
+function factRows(table: string, where = "", account?: string | null, entity = true): string {
+  const eid = entity ? "NULLIF(LOWER(TRIM(CAST(f.ENTITY_ID AS VARCHAR))), '')" : "CAST(NULL AS VARCHAR)"
+  const acct =
+    account === undefined
+      ? ""
+      : `, ${account ?? "CAST(NULL AS VARCHAR)"} AS ACCT, ${eid} AS EID, NULLIF(TRIM(CAST(f.CAMPAIGN_NAME AS VARCHAR)), '') AS CN`
   return `
       SELECT f.CHANNEL, f.PLATFORM_LINE_ITEM_ID, f.LINE_ITEM_ID, CAST(f.DATE_DAY AS DATE) AS D,
              COALESCE(f.IMPRESSIONS, 0) AS IM, COALESCE(f.AMOUNT_SPENT, 0) AS SP${acct}
@@ -63,24 +71,27 @@ function factRows(table: string, where = "", account?: string | null): string {
  * (SRC, D, IM, SP, RID, IGN): 30 days of the three pacing facts keyed by
  * source, plus the Vistar and Channel Factory partner rows. One bind (the
  * ignored keys). With `accounts`, rows also carry ACCT (search: the fact's
- * CUSTOMER_ID) and PID (the platform id, for Meta's ad account lookup); the
- * partner rows carry neither. Without, the text is DAILY_SQL's as it was.
+ * CUSTOMER_ID), EID (the fact's ENTITY_ID, lower case: the social ad set or
+ * ad group id, the CM360 placement name; NULL on search, which has none) and
+ * CN (CAMPAIGN_NAME: DV360's is the advertiser name); the partner rows carry
+ * none. Without, the text is DAILY_SQL's as it was.
  */
 export function deliveryRowsCtes(accounts = false): string {
   const acct = (expr: string | null) => (accounts ? expr : undefined)
-  const extra = (a: string, p: string) => (accounts ? `, ${a}, ${p}` : "")
+  const NONE = "CAST(NULL AS VARCHAR)"
+  const extra = (...cols: string[]) => (accounts ? `, ${cols.join(", ")}` : "")
   return `${labelMapOneCteSql()},
     ${PUBLISHED_CTE},
     ${LIVE_CTE},
     facts AS (${factRows("ASSEMBLEDVIEW.MART.PACING_FACT", "\n        AND f.CHANNEL NOT ILIKE 'Social%'", acct(null))}
       UNION ALL${factRows("ASSEMBLEDVIEW.MART.SOCIAL_PACING_FACT", "", acct(null))}
-      UNION ALL${factRows("ASSEMBLEDVIEW.MART.SEARCH_PACING_FACT", "", acct("NULLIF(TRIM(CAST(f.CUSTOMER_ID AS VARCHAR)), '')"))}
+      UNION ALL${factRows("ASSEMBLEDVIEW.MART.SEARCH_PACING_FACT", "", acct("NULLIF(TRIM(CAST(f.CUSTOMER_ID AS VARCHAR)), '')"), false)}
     ),
     ignored AS (SELECT value::string AS K FROM TABLE(FLATTEN(input => PARSE_JSON(?)))),
     keyed AS (
       SELECT ${SOURCE_KEY_SQL} AS SRC, f.D, f.IM, f.SP,
              LOWER(TRIM(CAST(${resolvedLineIdSql("f", "m")} AS VARCHAR))) AS RID,
-             i.K IS NOT NULL AS IGN${extra("f.ACCT", "TRIM(CAST(f.PLATFORM_LINE_ITEM_ID AS VARCHAR)) AS PID")}
+             i.K IS NOT NULL AS IGN${extra("f.ACCT", "f.EID", "f.CN")}
       FROM facts f
       ${labelMapJoinSql("f", "m")}
       LEFT JOIN ignored i ON i.K = f.CHANNEL || '|' || TRIM(CAST(f.PLATFORM_LINE_ITEM_ID AS VARCHAR))
@@ -92,16 +103,16 @@ export function deliveryRowsCtes(accounts = false): string {
       GROUP BY 1
     ),
     rows_all AS (
-      SELECT SRC, D, IM, SP, RID, IGN${extra("ACCT", "PID")} FROM keyed WHERE SRC IS NOT NULL AND SRC NOT IN ('channel_factory', 'vistar')
+      SELECT SRC, D, IM, SP, RID, IGN${extra("ACCT", "EID", "CN")} FROM keyed WHERE SRC IS NOT NULL AND SRC NOT IN ('channel_factory', 'vistar')
       UNION ALL
       SELECT 'vistar', CAST(r.REPORT_DATE AS DATE), COALESCE(r.IMPRESSIONS, 0), COALESCE(r.AMOUNT_SPENT, 0),
-             LOWER(TRIM(COALESCE(REGEXP_SUBSTR(r.AV_LINE_ITEM_ID, '[A-Za-z]{3,}[0-9]{3}P[VO][0-9]+', 1, 1, 'i'), vm.id))), FALSE${extra("CAST(NULL AS VARCHAR)", "CAST(NULL AS VARCHAR)")}
+             LOWER(TRIM(COALESCE(REGEXP_SUBSTR(r.AV_LINE_ITEM_ID, '[A-Za-z]{3,}[0-9]{3}P[VO][0-9]+', 1, 1, 'i'), vm.id))), FALSE${extra(NONE, NONE, NONE)}
       FROM ASSEMBLEDVIEW.RAW.PARTNER_DELIVERY_DAILY r
       LEFT JOIN vistar_map vm ON vm.io_key = LOWER(TRIM(r.PARTNER_INSERTION_ORDER_ID))
       WHERE r.SOURCE IN ('Vistar', 'Vistar manual') AND CAST(r.REPORT_DATE AS DATE) >= DATEADD(day, -30, CURRENT_DATE())
       UNION ALL
       SELECT 'channel_factory', CAST(r.REPORT_DATE AS DATE), COALESCE(r.IMPRESSIONS, 0), 0,
-             NULLIF(LOWER(TRIM(r.AV_LINE_ITEM_ID)), ''), FALSE${extra("CAST(NULL AS VARCHAR)", "CAST(NULL AS VARCHAR)")}
+             NULLIF(LOWER(TRIM(r.AV_LINE_ITEM_ID)), ''), FALSE${extra(NONE, NONE, NONE)}
       FROM ASSEMBLEDVIEW.RAW.PARTNER_DELIVERY_DAILY r
       WHERE r.SOURCE = 'Channel Factory' AND CAST(r.REPORT_DATE AS DATE) >= DATEADD(day, -30, CURRENT_DATE())
     )`

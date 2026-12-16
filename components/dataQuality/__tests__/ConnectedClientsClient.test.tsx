@@ -34,8 +34,18 @@ const PAYLOAD = {
           notComing: [{ clientName: "Jayco", mbas: ["jayco023"], lines: 2 }],
         }
       : s.key === "vistar"
-        ? { ...empty(s.key), notComing: [{ clientName: "Mazda", mbas: ["mazda010"], lines: 1 }] }
-        : empty(s.key),
+        ? {
+            ...empty(s.key),
+            rows: [{ clientName: "Mazda", mbas: ["mazda009"], accounts: [], lastDay: "2026-12-15", rows: 3, spend: 9, fresh: true }],
+            notComing: [{ clientName: "Mazda", mbas: ["mazda010"], lines: 1 }],
+          }
+        : s.key === "dv360"
+          ? { ...empty(s.key), rows: [{ clientName: "Boss Engineering", mbas: ["boss007"], accounts: [{ id: null, name: "Boss Engineering AU" }], lastDay: "2026-12-15", rows: 3, spend: 9, fresh: true }] }
+          : s.key === "microsoft_ads"
+            ? { ...empty(s.key), rows: [{ clientName: "Boss Engineering", mbas: ["boss007"], accounts: [{ id: "180001", name: "Boss Bing" }], lastDay: "2026-12-15", rows: 3, spend: 9, fresh: true }] }
+            : s.key === "taboola"
+              ? { ...empty(s.key), rows: [{ clientName: "Boss Engineering", mbas: ["boss007"], accounts: [], lastDay: "2026-12-15", rows: 3, spend: 9, fresh: true }] }
+              : empty(s.key),
   ),
 }
 
@@ -95,6 +105,19 @@ describe("ConnectedClientsClient", () => {
     expect(rows[2]!.textContent).toContain("Not matched to a plan")
     expect(section("tiktok").textContent).toContain("Nothing in the last 30 days")
     expect(section("vistar").querySelector("h2")?.textContent).toContain("Email file")
+    // The id muted beside the name; with no name, the id alone.
+    expect(rows[0]!.querySelector("td:nth-of-type(2) .text-muted-foreground")?.textContent).toBe("250-362-3959")
+    expect(rows[1]!.querySelector("td:nth-of-type(2)")?.textContent).toBe("111")
+  })
+
+  it("names every source's account: Microsoft beside its id, DV360 by advertiser, partner files and Taboola say so", async () => {
+    await render()
+    const account = (key: string) => section(key).querySelector("tbody tr td:nth-of-type(2)")!
+    expect(account("microsoft_ads").textContent).toBe("Boss Bing 180001")
+    expect(account("microsoft_ads").querySelector(".text-muted-foreground")?.textContent).toBe("180001")
+    expect(account("dv360").textContent).toBe("Boss Engineering AU")
+    expect(account("vistar").textContent).toBe("Partner file")
+    expect(account("taboola").textContent).toBe("–")
   })
 
   it("lists live clients with nothing coming through, with the hint for how the source comes in", async () => {

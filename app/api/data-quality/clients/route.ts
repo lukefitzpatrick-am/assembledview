@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { readAccountNames } from "@/lib/dataQuality/accountNames.server"
 import { clientNamesFor } from "@/lib/dataQuality/clientNames.server"
-import { connectedReadsFromRows, metaAdSetIds, shapeConnected } from "@/lib/dataQuality/connectedClients"
-import { readConnectedDelivery, readLivePlanLines, readMetaAccounts } from "@/lib/dataQuality/connectedClients.server"
+import { connectedReadsFromRows, entityIdsBySource, shapeConnected } from "@/lib/dataQuality/connectedClients"
+import { readConnectedDelivery, readEntityAccounts, readLivePlanLines } from "@/lib/dataQuality/connectedClients.server"
 import { addDaysISO } from "@/lib/dates/civil"
 import { melbourneParts } from "@/lib/dates/melbourne"
 import { requireRole } from "@/lib/requireRole"
@@ -16,8 +16,8 @@ export const maxDuration = 60
  * Data quality > Connected clients (Luke 16 Dec): who is coming through each
  * source in the last 30 days, and clients with a live line on a source but no
  * data from it. Read only. Admins only, as Sources. Only a failed delivery read
- * is an error; the live lines, account names, Meta accounts and client names
- * each fail soft (logged, empty); a failed live lines or client names read
+ * is an error; the live lines, account names, each source's account lookup
+ * and client names each fail soft (logged, empty); a failed live lines or client names read
  * sets `liveLinesError` and the gap lists are left out.
  */
 export async function GET(request: NextRequest) {
@@ -36,24 +36,27 @@ export async function GET(request: NextRequest) {
   if (live.status === "rejected") console.error("[api/data-quality/clients] live plan lines read failed", live.reason)
   if (accounts.status === "rejected") console.error("[api/data-quality/clients] account names read failed", accounts.reason)
   const liveLines = live.status === "fulfilled" ? live.value : []
-  const metaAccounts = await readMetaAccounts(metaAdSetIds(delivery.value)).catch((err) => {
-    console.error("[api/data-quality/clients] Meta ad accounts read failed", err)
-    return null
-  })
-  const reads = connectedReadsFromRows(delivery.value, metaAccounts)
   let namesFailed = false
-  const clientNames = await clientNamesFor(reads.flatMap((r) => (r.mba ? [r.mba] : []))).catch((err) => {
-    console.error("[api/data-quality/clients] client names read failed", err)
-    namesFailed = true
-    return {}
-  })
+  // The account lookups (10 s each, failing soft one by one) and the client names run side by side.
+  const [entityAccounts, clientNames] = await Promise.all([
+    readEntityAccounts(entityIdsBySource(delivery.value)).catch((err) => {
+      console.error("[api/data-quality/clients] account lookups failed", err)
+      return {}
+    }),
+    clientNamesFor(delivery.value.flatMap((r) => (typeof r.MBA === "string" && r.MBA.trim() ? [r.MBA.trim().toLowerCase()] : []))).catch((err) => {
+      console.error("[api/data-quality/clients] client names read failed", err)
+      namesFailed = true
+      return {}
+    }),
+  ])
+  const reads = connectedReadsFromRows(delivery.value, entityAccounts)
   return NextResponse.json({
     now,
     sources: shapeConnected({
       reads,
       liveLines: namesFailed ? [] : liveLines,
       clientNames,
-      accountNames: accounts.status === "fulfilled" ? accounts.value : { google_ads: {}, meta: {} },
+      accountNames: accounts.status === "fulfilled" ? accounts.value : {},
       todayYmd: now.ymd,
     }),
     // Without client names a client delivering on another of its plans would show as a false gap, so the gaps are hidden too.

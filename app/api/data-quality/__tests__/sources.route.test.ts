@@ -21,6 +21,18 @@ if (typeof mock.module === "function") {
   await mock.module("@/lib/dataQuality/ignoredNames.server", { namedExports: { listIgnoredNames: async () => [], ignoredKey: (c: string, e: string) => `${c}|${e}` } })
   await mock.module("@/lib/dataQuality/clientNames.server", { namedExports: { clientNamesFor: async () => ({}) } })
   await mock.module("@/lib/dataQuality/sources.server", { namedExports: { readStartedStillPlanned: startedMock } })
+  await mock.module("@/lib/dataQuality/accountNames.server", {
+    namedExports: {
+      readAccountNames: async () => ({
+        google_ads: { "2503623959": "Boss Engineering AU", "7": "Google wins" },
+        microsoft_ads: { "180001": "Boss Bing", "7": "Bing" },
+        meta: { "555": "The Y AU" },
+        tiktok: {},
+        pinterest: {},
+        reddit: {},
+      }),
+    },
+  })
   await mock.module("@/lib/snowflake/query", { namedExports: { querySnowflake: async () => [] } })
 }
 
@@ -57,4 +69,9 @@ test("Q563: started but still Planned plans come back; a failed read lists none"
   const res = await GET(get())
   assert.equal(res.status, 200)
   assert.deepEqual(((await res.json()) as { startedPlanned: unknown[] }).startedPlanned, [])
+})
+
+test("group labels get Google Ads and Microsoft Ads account names in one map (Luke 16 Dec)", { skip }, async () => {
+  const body = (await (await GET(get())).json()) as { accountNames: Record<string, string> }
+  assert.deepEqual(body.accountNames, { "2503623959": "Boss Engineering AU", "180001": "Boss Bing", "7": "Google wins" })
 })

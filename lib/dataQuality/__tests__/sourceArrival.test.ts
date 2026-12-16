@@ -93,6 +93,8 @@ test("Pinterest is due 07:00 (Q470: it syncs about 07:07), other Fivetran source
 
 test("the daily read takes the ignored names as its one bind and counts them, and rows with no delivery, as matched (C-690)", () => {
   assert.equal(DAILY_SQL.split("?").length - 1, 1)
+  // Connected clients' account columns stay out of the Sources read.
+  assert.doesNotMatch(DAILY_SQL, /\b(ACCT|EID|CN)\b|ENTITY_ID|CAMPAIGN_NAME/)
   assert.match(DAILY_SQL, /LEFT JOIN ignored i ON i\.K = f\.CHANNEL \|\| '\|' \|\| TRIM\(CAST\(f\.PLATFORM_LINE_ITEM_ID AS VARCHAR\)\)/)
   assert.match(DAILY_SQL, /COUNT_IF\(p\.id IS NOT NULL OR a\.IGN OR \(a\.IM = 0 AND a\.SP = 0\)\) AS MATCHED/)
 })

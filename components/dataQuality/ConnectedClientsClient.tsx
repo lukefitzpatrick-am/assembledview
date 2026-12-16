@@ -133,7 +133,7 @@ function SourceSection({ source, rows, notComing, filtered }: { source: Connecte
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={`${r.clientName ?? ""}|${r.mbas.join(",")}|${r.accounts.map((a) => a.id).join(",")}`} className="border-b border-border last:border-0">
+                <tr key={`${r.clientName ?? ""}|${r.mbas.join(",")}|${r.accounts.map((a) => a.id ?? a.name).join(",")}`} className="border-b border-border last:border-0">
                   <th scope="row" className="px-3 py-2 text-left font-medium">
                     {r.mbas.length ? (r.clientName ?? plans(r.mbas)) : <span className="text-muted-foreground">Not matched to a plan</span>}
                   </th>
@@ -142,20 +142,23 @@ function SourceSection({ source, rows, notComing, filtered }: { source: Connecte
                     {r.accounts.length ? (
                       <ul className="space-y-0.5">
                         {r.accounts.map((a) => {
-                          const id = source.key === "google_ads" ? googleCustomerId(a.id) : a.id
+                          const id = a.id && source.key === "google_ads" ? googleCustomerId(a.id) : a.id
                           return (
-                            <li key={a.id}>
-                              {a.name ? (
+                            <li key={a.id ?? `name:${a.name}`}>
+                              {a.name && id ? (
                                 <>
                                   {a.name} <span className="text-xs text-muted-foreground">{id}</span>
                                 </>
                               ) : (
-                                id
+                                (a.name ?? id)
                               )}
                             </li>
                           )
                         })}
                       </ul>
+                    ) : source.via === "Email file" ? (
+                      // One partner file each (Channel Factory, Vistar): the partner is the account.
+                      <span className="text-muted-foreground">Partner file</span>
                     ) : (
                       <span className="text-muted-foreground">–</span>
                     )}
