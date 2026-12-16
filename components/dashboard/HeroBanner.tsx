@@ -1,9 +1,10 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { BarChart3, Brain, DollarSign, FileText } from "lucide-react"
+import { BarChart3, DollarSign, FileText } from "lucide-react"
 
 import { ClientMark } from "@/components/brand/EntityMark"
+import { Button } from "@/components/ui/button"
 import { ClientProfileLinks } from "@/components/dashboard/ClientProfileLinks"
 import { PageHeader, withFullStop } from "@/components/layout/PageHeader"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
@@ -26,7 +27,7 @@ export interface HeroBannerProps {
   onOpenDetails: () => void
   onOpenFinance: () => void
   onOpenKPIs: () => void
-  /** Opens Client Brain slide-over (hub/admin rail — same gate as sibling icons). */
+  /** Opens Client Brain slide-over (client hub toolbar only). */
   onOpenBrain?: () => void
   isAdmin?: boolean
   /** True only for a client-role viewer. Admin and staff see the client name. */
@@ -39,8 +40,12 @@ export interface HeroBannerProps {
   clientRecord?: Record<string, unknown> | null
   /** Header actions. The client hub passes Change range. */
   actions?: ReactNode
-  /** Client hub admin actions (Web & search, View as client). Shown only with `clientHubLayout && isAdmin`. */
-  adminHubActions?: ReactNode
+  /**
+   * Client hub header, option 3 (Q715): the first toolbar item (View as client) before the named
+   * buttons, and the facts card on the right. Shown only with `clientHubLayout && isAdmin`.
+   */
+  hubToolbar?: ReactNode
+  hubFacts?: ReactNode
 }
 
 function formatRoas(value: number): string {
@@ -69,13 +74,14 @@ export function HeroBanner({
   clientHubLayout = false,
   clientRecord = null,
   actions,
-  adminHubActions,
+  hubToolbar,
+  hubFacts,
 }: HeroBannerProps) {
   const showBenchmarkLine = !clientHubLayout
   const showProfileLinks = clientHubLayout && isAdmin
-  const showBrainIcon = Boolean(isAdmin && onOpenBrain && clientHubLayout)
-  const showAdminRail = isAdmin
-  const hubActions = clientHubLayout && isAdmin ? adminHubActions : null
+  const hubHeader = clientHubLayout && isAdmin
+  // Outside the hub, admins keep the icon rail (Q717 names them only on the hub).
+  const showAdminRail = isAdmin && !hubHeader
 
   const detail = (
     <>
@@ -115,6 +121,26 @@ export function HeroBanner({
           </>
         ) : null}
       </div>
+      {hubHeader ? (
+        // Q715 option 3, Q717: named buttons, not bare icons.
+        <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Client actions">
+          {hubToolbar}
+          <Button type="button" size="sm" variant="outline" onClick={onOpenDetails}>
+            Client details
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={onOpenFinance}>
+            Finance
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={onOpenKPIs}>
+            KPIs and targets
+          </Button>
+          {onOpenBrain ? (
+            <Button type="button" size="sm" variant="outline" onClick={onOpenBrain}>
+              Client Brain
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </>
   )
 
@@ -132,10 +158,10 @@ export function HeroBanner({
       lede={detail}
       meta={showProfileLinks ? <ClientProfileLinks record={clientRecord} /> : undefined}
       actions={
-        actions || showAdminRail || hubActions ? (
+        actions || showAdminRail || (hubHeader && hubFacts) ? (
           <>
             {actions}
-            {hubActions}
+            {hubHeader ? hubFacts : null}
             {showAdminRail ? (
           <TooltipProvider delayDuration={100}>
             <div
@@ -188,24 +214,6 @@ export function HeroBanner({
                 <TooltipContent side="left">KPIs & requirements</TooltipContent>
               </Tooltip>
 
-              {showBrainIcon ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={onOpenBrain}
-                      title="Client Brain"
-                      aria-label="Client Brain"
-                      className={heroIconButtonClassName}
-                    >
-                      <Brain className="h-4 w-4" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left">Client Brain</TooltipContent>
-                </Tooltip>
-              ) : (
-                <span className="h-9 w-9" aria-hidden />
-              )}
             </div>
           </TooltipProvider>
             ) : null}

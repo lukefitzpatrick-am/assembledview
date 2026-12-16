@@ -11,7 +11,9 @@ import { ViewAsStartButton } from '@/components/view-as/ViewAsDialog'
 import { loadClientIdentity } from '@/lib/clients/identity.server'
 import { ClientGeneralCheck } from '@/components/m365/ClientGeneralCheck'
 import { ClientTeamPicker } from '@/components/m365/ClientTeamPicker'
-import { M365OpenLinks } from '@/components/m365/M365OpenLinks'
+import { HeaderFacts } from '@/components/layout/HeaderFacts'
+import { WebSearchStatusChip } from '@/components/dashboard/WebSearchHubLink'
+import { webReportViewerHref } from '@/lib/webReport/admin/status'
 import { linksForClient } from '@/lib/m365/links/store.server'
 import { isFeatureOn } from '@/lib/features/server'
 import Link from 'next/link'
@@ -22,6 +24,8 @@ import { readOnboarding, setupStatusesByClientId } from '@/lib/clientOnboarding/
 import { StatusPill } from '@/components/ui/status-pill'
 
 export const dynamic = 'force-dynamic'
+
+const factLink = 'text-sm font-medium underline underline-offset-4'
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -131,31 +135,76 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
       defaultRangeEndISO={defaultRange.rangeEndISO}
       accountsContactEmail={process.env.ACCOUNTS_CONTACT_EMAIL?.trim() || null}
       webReportStatus={webStatus?.ok ? webStatus.status : null}
-      extraHubActions={
-        <>
-          {setupStatus === 'setting_up' ? (
-            <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-              <StatusPill tone="attention" size="sm" label="Setting up" />
-              {progress ? `Day ${progress.day} of ${progress.totalDays}, ${progress.done} of ${progress.total} done` : null}
-            </span>
-          ) : null}
-          <ViewAsStartButton slug={slug} clientName={clientData.clientName} />
-          <M365OpenLinks link={m365Client} />
-          {hasClientId ? (
-            <Link className="text-sm underline underline-offset-4" href={codexOpenHref({ client: slugClientId })}>
-              Open in Codex
-            </Link>
-          ) : null}
-          {/* Shared picker (switch m365_link_picker): only when the client has no Team link and the links read worked. */}
-          {m365 && !m365Client && clientCode ? <ClientTeamPicker code={clientCode} /> : null}
-          {/* Q499 (switch m365_client_general_check): the General channel's folders against the template. */}
-          {m365Client && clientCode ? <ClientGeneralCheck code={clientCode} /> : null}
-          {wipOn ? (
-            <Link className="text-sm underline underline-offset-4" href={`/client/${encodeURIComponent(slug)}/wip`}>
-              WIP view
-            </Link>
-          ) : null}
-        </>
+      hubToolbar={<ViewAsStartButton slug={slug} clientName={clientData.clientName} primary />}
+      hubFacts={
+        // Q715 option 3: one row per system, each with its own fix-it link. Q718: Teams is a status with its link.
+        <HeaderFacts
+          label="Client status"
+          rows={[
+            {
+              label: 'Set-up',
+              value:
+                setupStatus === 'setting_up' ? (
+                  <StatusPill
+                    tone="attention"
+                    size="sm"
+                    label={progress ? `Day ${progress.day} of ${progress.totalDays}, ${progress.done} of ${progress.total} done` : 'Setting up'}
+                  />
+                ) : null,
+            },
+            {
+              label: 'Web & search',
+              value: (
+                <>
+                  {webStatus?.ok ? <WebSearchStatusChip status={webStatus.status} /> : null}
+                  <Link className={factLink} href={webReportViewerHref(slug)}>
+                    Open
+                  </Link>
+                </>
+              ),
+            },
+            {
+              label: 'Microsoft 365',
+              value: m365Client ? (
+                <>
+                  <StatusPill tone="outcome" size="sm" label="Team linked" />
+                  {m365Client.channelWebUrl ? (
+                    <a className={factLink} href={m365Client.channelWebUrl} target="_blank" rel="noreferrer">
+                      Teams
+                    </a>
+                  ) : null}
+                  <a className={factLink} href={m365Client.webUrl} target="_blank" rel="noreferrer">
+                    SharePoint
+                  </a>
+                  {/* Q499 (switch m365_client_general_check): the General channel's folders against the template. */}
+                  {clientCode ? <ClientGeneralCheck code={clientCode} /> : null}
+                </>
+              ) : m365 && clientCode ? (
+                <>
+                  <StatusPill tone="neutral" size="sm" label="No Team" />
+                  {/* Shared picker (switch m365_link_picker): only when the links read worked. */}
+                  <ClientTeamPicker code={clientCode} />
+                </>
+              ) : null,
+            },
+            {
+              label: 'Codex',
+              value: hasClientId ? (
+                <Link className={factLink} href={codexOpenHref({ client: slugClientId })}>
+                  Open in Codex
+                </Link>
+              ) : null,
+            },
+            {
+              label: 'Work in progress',
+              value: wipOn ? (
+                <Link className={factLink} href={`/client/${encodeURIComponent(slug)}/wip`}>
+                  WIP view
+                </Link>
+              ) : null,
+            },
+          ]}
+        />
       }
       identityRows={identity}
       hubTab={parseHubTab(sp?.tab, setupStatus === 'setting_up')}

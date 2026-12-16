@@ -26,7 +26,7 @@ export function HubTabBar({
   // Onboarding history is reached from Setup, so Setup stays marked while it is open.
   const marked = tabs.some((t) => t.id === tab) ? tab : "setup"
   return (
-    <nav aria-label="Client sections" className="-mb-px flex items-end gap-1 overflow-x-auto border-b border-border">
+    <nav aria-label="Client sections" className="-mb-px flex items-end gap-1 overflow-x-auto">
       {tabs.map((item) => {
         const current = item.id === marked
         return (

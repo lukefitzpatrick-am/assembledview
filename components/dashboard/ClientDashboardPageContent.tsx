@@ -11,7 +11,6 @@ import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer
 import { CampaignCardCompact } from "@/components/dashboard/CampaignCardCompact"
 import { CampaignStatusPills, type CampaignStatus } from "@/components/dashboard/CampaignStatusPills"
 import { HeroBanner } from "@/components/dashboard/HeroBanner"
-import { WebSearchHubLink } from "@/components/dashboard/WebSearchHubLink"
 import { HeroKPIBar } from "@/components/dashboard/HeroKPIBar"
 import { SpendingInsightsSection } from "@/components/dashboard/SpendingInsightsSection"
 import { UpcomingCampaignsSection } from "@/components/dashboard/UpcomingCampaignsSection"
@@ -93,8 +92,9 @@ export interface ClientDashboardPageContentProps {
   accountsContactEmail?: string | null
   /** Client hub only: Web & search status for the chip. Null when the read failed. */
   webReportStatus?: WebReportAdminStatus | null
-  /** Client hub only: extra admin actions (View as client). */
-  extraHubActions?: ReactNode
+  /** Client hub only (Q715 option 3): first toolbar item (View as client), and the header facts card. */
+  hubToolbar?: ReactNode
+  hubFacts?: ReactNode
   /** UX1 item 8: the client hub's Identity rows (admin hub only). */
   identityRows?: ClientIdentityRow[] | null
   /**
@@ -201,7 +201,8 @@ export function ClientDashboardPageContent({
   defaultRangeEndISO,
   accountsContactEmail,
   webReportStatus = null,
-  extraHubActions = null,
+  hubToolbar = null,
+  hubFacts = null,
   identityRows = null,
   hubTab,
   creativeMetaPageId = "",
@@ -424,6 +425,17 @@ export function ClientDashboardPageContent({
   const bookedNoPlatform = hubAssumed.bookedNoPlatform ?? undefined
 
   const isClientHub = campaignLinkMode === "adminHub"
+  const rangeSelector = (
+    <Suspense fallback={null}>
+      <DateRangeSelector
+        presetSet="client"
+        campaignStart={defaultRangeStartISO}
+        campaignEnd={defaultRangeEndISO}
+        variant="minimal"
+        showPresets
+      />
+    </Suspense>
+  )
   const deliveryFreshness = formatDeliveryFreshness(deliveredTotals?.asOf)
   const campaignsYtdCount = allCampaigns.length
   const campaignsYtdCaption = "Overlapping the selected range"
@@ -496,31 +508,21 @@ export function ClientDashboardPageContent({
             isAdmin={isAdmin}
             clientHubLayout={isClientHub}
             clientRecord={isClientHub ? clientData.clientRecord : null}
-            adminHubActions={
-              isClientHub ? (
-                <div className="flex flex-col items-end gap-2">
-                  <WebSearchHubLink slug={slug} status={webReportStatus} />
-                  {extraHubActions}
-                </div>
-              ) : null
-            }
-            actions={
-              <Suspense fallback={null}>
-                <DateRangeSelector
-                  presetSet="client"
-                  campaignStart={defaultRangeStartISO}
-                  campaignEnd={defaultRangeEndISO}
-                  variant="minimal"
-                  showPresets
-                />
-              </Suspense>
-            }
+            hubToolbar={isClientHub ? hubToolbar : null}
+            hubFacts={isClientHub ? hubFacts : null}
+            // Q716: on the tabbed hub the range sits on the tab row, since it only changes the tabs.
+            actions={tabbed ? undefined : rangeSelector}
           />
         </motion.section>
 
         {tabbed ? (
           <div id="client-hub-tabs" className="mt-6 w-full scroll-mt-24 lg:mt-8">
-            <HubTabBar slug={slug} tab={tab} onChange={setTab} campaignCount={allCampaigns.length} settingUp={settingUp} />
+            <div className="flex flex-wrap items-end gap-3 border-b border-border">
+              <div className="min-w-0 flex-1">
+                <HubTabBar slug={slug} tab={tab} onChange={setTab} campaignCount={allCampaigns.length} settingUp={settingUp} />
+              </div>
+              <div className="pb-1.5">{rangeSelector}</div>
+            </div>
           </div>
         ) : null}
 

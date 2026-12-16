@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation"
 import { PublisherMark } from "@/components/brand/EntityMark"
 import { MediaChannelTag, mediaChannelTagRowClassName } from "@/components/dashboard/MediaChannelTag"
 import { CounterTile } from "@/components/layout/CounterTile"
+import { HeaderFacts } from "@/components/layout/HeaderFacts"
 import { PageHeader } from "@/components/layout/PageHeader"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PublisherMeetingsSection } from "./PublisherMeetingsSection"
@@ -99,24 +99,34 @@ export function PublisherDetailClient({ initialPublisher, analytics }: Publisher
           leading={<PublisherMark name={name} colour={publisher.publisher_colour} size="lg" />}
           lede={`${formatMoney(summary.bookedFy, { decimals: 0 })} booked this financial year across ${summary.clients} ${summary.clients === 1 ? "client" : "clients"}. ${summary.live} ${summary.live === 1 ? "campaign" : "campaigns"} live now.`}
           meta={
-            <>
-              <Badge variant="outline" className="font-mono normal-case">{publisher.publisherid}</Badge>
-              <Badge variant="outline" className="normal-case">{publisherTypeLabel(publisher.publishertype)}</Badge>
-              <Badge variant="outline" className="normal-case">{billedByLabel(publisher.billingagency)}</Badge>
-              {publisher.financecode ? (
-                <Badge variant="outline" className="normal-case">Finance code {publisher.financecode}</Badge>
-              ) : null}
-            </>
-          }
-          actions={
-            <>
-              <Button type="button" variant="outline" onClick={() => setDetailsOpen(true)}>
+            // Q715 option 3, Q719: the toolbar under the name, Edit details first.
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Publisher actions">
+              <Button type="button" size="sm" onClick={() => setDetailsOpen(true)}>
                 Edit details
               </Button>
-              <Button type="button" variant="outline" onClick={() => setKpisOpen(true)}>
+              <Button type="button" size="sm" variant="outline" onClick={() => setKpisOpen(true)}>
                 KPIs and targets
               </Button>
-            </>
+            </div>
+          }
+          actions={
+            <HeaderFacts
+              label="Publisher facts"
+              rows={[
+                { label: "Publisher ID", value: <span className="font-mono">{publisher.publisherid}</span> },
+                { label: "Type", value: publisherTypeLabel(publisher.publishertype) },
+                { label: "Billed by", value: billedByLabel(publisher.billingagency).replace(/^Billed by /, "") },
+                { label: "Finance code", value: publisher.financecode || null },
+                {
+                  label: "Invoices",
+                  value: (
+                    <Link href="/finance/costs/invoices" className="text-sm font-medium underline underline-offset-4">
+                      Open in Pay
+                    </Link>
+                  ),
+                },
+              ]}
+            />
           }
         />
       </div>
