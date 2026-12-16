@@ -181,7 +181,12 @@ function evalAtom(atom: string, cells: Record<string, string>): string {
   return lookupCell(atom, cells)
 }
 
+const CLEANED_REF = /^SUBSTITUTE\(SUBSTITUTE\(TRIM\((.+)\)," ","_"\),"-","_"\)$/
+
 function lookupCell(ref: string, cells: Record<string, string>): string {
+  // The naming workbook's free words: spaces and dashes become _.
+  const cleaned = ref.match(CLEANED_REF)
+  if (cleaned) return lookupCell(cleaned[1], cells).trim().replace(/[ -]/g, "_")
   if (Object.prototype.hasOwnProperty.call(cells, ref)) {
     return String(cells[ref] ?? "")
   }

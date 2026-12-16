@@ -43,7 +43,7 @@ test("socialPlatformCode: the master file codes, rd for Reddit, Meta otherwise",
   assert.equal(code(""), "fbig")
 })
 
-test("Social tab: one campaign per platform, each ad set under its own platform's campaign", async () => {
+test("Social: a tab per platform, the campaign carries its platform code, ad sets stay on their own tab", async () => {
   const workbook = await buildNamingWorkbook({
     globals,
     version: 1,
@@ -54,18 +54,17 @@ test("Social tab: one campaign per platform, each ad set under its own platform'
       ],
     },
   })
-  const strings = sheetStrings(workbook.getWorksheet("Social")!)
-  const campaigns = strings.filter((s) => /^(fbig|tt)-jayco-jayco001-fy26q1-awareness$/.test(s))
-  assert.deepEqual([...new Set(campaigns)].sort(), [
-    "fbig-jayco-jayco001-fy26q1-awareness",
-    "tt-jayco-jayco001-fy26q1-awareness",
-  ])
-  assert.ok(strings.some((s) => s.startsWith("fbig-") && s.endsWith("-jayco001sm1")))
-  assert.ok(strings.some((s) => s.startsWith("tt-") && s.endsWith("-jayco001sm2")))
-  assert.ok(!strings.some((s) => s.startsWith("fbig-") && s.endsWith("-jayco001sm2")))
+  const meta = sheetStrings(workbook.getWorksheet("Meta")!)
+  const tiktok = sheetStrings(workbook.getWorksheet("TikTok")!)
+  assert.ok(meta.includes("fbig-jayco-jayco001-fy26q1-awareness"))
+  assert.ok(tiktok.includes("tt-jayco-jayco001-fy26q1-awareness"))
+  assert.ok(meta.some((s) => s.endsWith("-jayco001sm1")))
+  assert.ok(tiktok.some((s) => s.endsWith("-jayco001sm2")))
+  assert.ok(!meta.some((s) => s.endsWith("-jayco001sm2")))
+  assert.ok(!tiktok.some((s) => s.endsWith("-jayco001sm1")))
 })
 
-test("DV360: twelve monthly budget insertion orders for each IO, IO name then the month", async () => {
+test("DV360: a plan with no burst dates gets all twelve monthly budget IOs, IO name then the month", async () => {
   const workbook = await buildNamingWorkbook({
     globals,
     version: 1,

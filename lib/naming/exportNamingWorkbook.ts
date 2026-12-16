@@ -1,6 +1,9 @@
 import type ExcelJS from "exceljs"
 
-import { paintSandHeader, stampAptos } from "@/lib/excel/brandSheet"
+import { BRAND } from "@/lib/brand"
+import { excelFont, fillForHex, paintSandHeader, stampAptos } from "@/lib/excel/brandSheet"
+import { coerceBurstDateLocal } from "@/lib/mediaplan/burstDate"
+import { resolveLineItemBursts } from "@/lib/mediaplan/deriveBursts"
 import type { MediaContainerBestPractice, Publisher } from "@/lib/types/publisher"
 
 import { chosenPublishersFor, renderBestPracticeBlock } from "./bestPractice"
@@ -9,25 +12,26 @@ import {
   collectSkippedLineItems,
   deriveChannelTabs,
   type ChannelDetailRow,
+  type ChannelFamily,
   type ChannelTab,
   type TokenOverrides,
 } from "./channelTabs"
+import { slugify } from "./compose"
 import {
   INVALID_NAME_CELL,
   NEEDS_INPUT_CELL,
   emptyRequiredFreeKeysOnly,
-  tryComposeName,
 } from "./exportTraffickingWorkbook"
 import type { PlanGlobals } from "./fromPlan"
 import { levelNeedsLineItemSeed, templatesForPlatform } from "./fromPlan"
-import { composeFormula, evaluateNamingFormula, type FormulaRefs } from "./formula"
-import { checkGeneratedName } from "./nameChecks"
+import { composeFormula, type FormulaRefs } from "./formula"
+import { nameLimit } from "./nameChecks"
 import { PICKLISTS, TEMPLATES } from "./templates"
-import type { NamingTemplate } from "./types"
+import type { NamingTemplate, TemplateElement } from "./types"
 
 export { INVALID_NAME_CELL, NEEDS_INPUT_CELL, emptyRequiredFreeKeysOnly }
 
-/** Stable Input-sheet global addresses (Prompt 2 refs depend on these). */
+/** Stable Input-sheet global addresses (formula refs depend on these). */
 export const INPUT_GLOBAL_CELLS = {
   brand: { row: 1, col: 2 },
   campaign: { row: 2, col: 2 },
@@ -38,7 +42,7 @@ export const INPUT_GLOBAL_CELLS = {
 export const INPUT_TABLE_HEADER_ROW = 6
 export const INPUT_TABLE_DATA_START_ROW = 7
 
-/** Full Prompt 1 column set — order is law for formula column refs. */
+/** Input-sheet columns. Order is law for formula column refs: only append. */
 export const INPUT_COLUMNS = [
   "line_item_id",
   "channelKey",
@@ -53,22 +57,63 @@ export const INPUT_COLUMNS = [
   "geo_token",
   "creative_name",
   "size",
+  "publisher_token",
+  "rows_built",
+  "status",
 ] as const
 
 export type InputColumn = (typeof INPUT_COLUMNS)[number]
 
 const INPUT_SHEET_NAME = "Input sheet"
+const LISTS_SHEET_NAME = "Lists"
+
+/** Blank rows under each level, formulas ready, for the trader's own splits. */
+export const SPARE_ROWS = 10
+
+/** Social lines get one tab per platform (Luke, Q804); fb and ig share Meta. */
+const SOCIAL_TABS: ReadonlyArray<{
+  label: string
+  codes: readonly string[]
+  levelNames?: Record<string, string>
+}> = [
+  { label: "Meta", codes: ["fbig", "fb", "ig"] },
+  { label: "TikTok", codes: ["tt"], levelNames: { ad_set: "Ad group" } },
+  { label: "LinkedIn", codes: ["li"], levelNames: { campaign: "Campaign group", ad_set: "Campaign" } },
+  { label: "Pinterest", codes: ["pi"], levelNames: { ad_set: "Ad group" } },
+  { label: "X", codes: ["tw"], levelNames: { ad_set: "Ad group" } },
+  { label: "Snapchat", codes: ["sc"], levelNames: { ad_set: "Ad squad" } },
+  { label: "Reddit", codes: ["rd"], levelNames: { ad_set: "Ad group" } },
+]
+
+const GLOBAL_KEYS = new Set(["brand", "client", "campaign", "mba", "month_start"])
+const LINE_KEYS: Record<string, InputColumn> = {
+  publisher: "publisher_token",
+  media_type: "media_type",
+  targeting: "targeting_token",
+  buy_type: "buy_type",
+  line_item_id: "line_item_id",
+}
+const PARENT_LEVEL: Record<string, string> = {
+  campaign_name: "campaign",
+  io_name: "insertion_order",
+}
+/** Plan creative text longer than this is a description, not a name: the trader types one. */
+const CREATIVE_NAME_MAX = 40
+
+const PLAN_FILL = fillForHex(BRAND.derived.sandTint)
+const YOURS_FILL = fillForHex(BRAND.colour.lime)
 
 const GLOBAL_RULES = [
-  "Per-channel tabs use the rev-2 family map (digital→cm360, prog→dv360, search, social→meta).",
-  "YouTube / Native tabs are overlays — rows are excluded from their source channel tabs.",
-  "Composed name (formula) cells are Excel formulas; Composed name (value) mirrors AssembledView composeName.",
-  "← add <field> in AV on a value cell means a required free field is blank (buyer input) — not INVALID. Fill the field in AssembledView (or type into the element column) and the formula completes without a trailing -.",
-  "INVALID: fix in AV means a hard validation failure (separator in a value, bad month_start, missing required plan field, etc.).",
-  "line_item_id is ALWAYS the last element at each platform's pacing-grain level.",
-  "Element values use _ internally; - is the separator; slug charset [a-z0-9_+x].",
+  "Plan cells (sand) come from the plan through the Input sheet. Change the plan in AssembledView, not the cell.",
+  "Your cells (green) are yours: pick from the list or type your own words. Spaces and dashes in your words become _.",
+  "Split a plan line: copy its row, or fill a spare row under the level, pick the same line, and add a split word so the names differ.",
+  "Many rows can use one line. One row is for one line only.",
+  "line_item_id is ALWAYS the last element at each platform's pacing level. Pacing reads it back.",
+  "Every level has an optional split word (custom where the level already had one). Empty, it changes nothing.",
+  "Check column: a note means the name needs a look (same name as another row, line not on the plan, empty green cell, too long). The download is never blocked.",
+  "Rows built and Status on the Input sheet count the rows at each line's pacing level.",
+  "Element values use _ internally; - is the separator.",
   "Rows without line_item_id cannot sync — see Skipped rows on the Input sheet.",
-  "Check column: a red note means the name may not match its line (id missing or from another plan) or is too long for the platform. The download is never blocked.",
 ]
 
 export type NamingWorkbookInput = {
@@ -78,6 +123,27 @@ export type NamingWorkbookInput = {
   publishers?: Publisher[]
   containerBestPractice?: MediaContainerBestPractice[]
   tokenOverrides?: TokenOverrides
+}
+
+type LineRow = ChannelDetailRow & { sizes: string[] }
+
+type SheetPlan = {
+  label: string
+  family: ChannelFamily
+  containerKey: string
+  lines: LineRow[]
+  levelNames?: Record<string, string>
+}
+
+type Kind = "literal" | "global" | "line" | "parent" | "pick" | "free"
+
+type Block = { level: string; nameRange: string; names: string[]; byCode: Map<string, string>; cellOf: Map<string, string> }
+
+type Ctx = {
+  globals: PlanGlobals
+  idRange: string
+  lists: Map<string, string>
+  lineItems: Record<string, unknown[]>
 }
 
 function colLetter(col1Based: number): string {
@@ -91,39 +157,22 @@ function colLetter(col1Based: number): string {
   return s
 }
 
-function inputAbsRef(col1Based: number, row: number): string {
-  return `'${INPUT_SHEET_NAME}'!$${colLetter(col1Based)}$${row}`
+function quoteSheet(name: string): string {
+  return `'${name.replace(/'/g, "''")}'`
 }
 
-function localAbsRef(col1Based: number, row: number): string {
-  return `$${colLetter(col1Based)}$${row}`
+function inputAbsRef(col1Based: number, row: number): string {
+  return `${quoteSheet(INPUT_SHEET_NAME)}!$${colLetter(col1Based)}$${row}`
 }
 
 function inputColIndex(key: InputColumn): number {
-  const idx = INPUT_COLUMNS.indexOf(key)
-  if (idx < 0) throw new Error(`Unknown input column: ${key}`)
-  return idx + 1
+  return INPUT_COLUMNS.indexOf(key) + 1
 }
 
-function defaultPicklistValue(picklistKey: string | undefined): string {
-  if (!picklistKey) return ""
-  const list = PICKLISTS[picklistKey]
-  return list?.[0] ?? ""
-}
-
-function levelHeading(level: string): string {
+function levelHeading(level: string, names?: Record<string, string>): string {
+  if (names?.[level]) return names[level]
   const spaced = level.replace(/_/g, " ")
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
-}
-
-function stripLeadingEquals(formula: string): string {
-  return formula.startsWith("=") ? formula.slice(1) : formula
-}
-
-function templateHasIabSize(template: NamingTemplate): boolean {
-  return template.elements.some(
-    (el) => el.key === "size" && el.picklist === "iab_sizes",
-  )
 }
 
 export function namingWorkbookFilename(
@@ -144,22 +193,133 @@ export function namingWorkbookFilename(
   return `naming-${stem || "mba"}-v${ver || "0"}-${y}${m}${d}.xlsx`
 }
 
-function gatherInputRows(
-  tabs: ChannelTab[],
-  lineItems: Record<string, unknown[]>,
-  tokenOverrides?: TokenOverrides,
-): ChannelDetailRow[] {
-  const rows: ChannelDetailRow[] = []
-  const seen = new Set<string>()
-  for (const tab of tabs) {
-    const { rows: tabRows } = channelRows(tab, lineItems, tokenOverrides)
-    for (const row of tabRows) {
-      if (seen.has(row.line_item_id)) continue
-      seen.add(row.line_item_id)
-      rows.push(row)
+/** "300x250, 728x90" or "15s" → distinct size tokens. */
+function splitSizes(raw: string | undefined): string[] {
+  return String(raw ?? "")
+    .split(/[,;\n/|&+]+|\band\b/i)
+    .map((s) => s.trim().toLowerCase().replace(/\s+/g, ""))
+    .filter(Boolean)
+}
+
+/** One row per line id (plans can repeat a line once per burst), sizes merged. */
+function dedupeLines(rows: ChannelDetailRow[]): LineRow[] {
+  const byId = new Map<string, LineRow>()
+  for (const row of rows) {
+    const seen = byId.get(row.line_item_id)
+    if (!seen) {
+      byId.set(row.line_item_id, { ...row, sizes: splitSizes(row.size) })
+      continue
+    }
+    for (const s of splitSizes(row.size)) if (!seen.sizes.includes(s)) seen.sizes.push(s)
+  }
+  return [...byId.values()]
+}
+
+/** The months this tab's lines run, in order; all twelve if none has dates. */
+function campaignMonths(lineItems: Record<string, unknown[]>, ids: Set<string>): string[] {
+  let first: Date | null = null
+  let last: Date | null = null
+  for (const items of Object.values(lineItems)) {
+    if (!Array.isArray(items)) continue
+    for (const item of items) {
+      const raw = item as Record<string, unknown> | null
+      if (!ids.has(String(raw?.line_item_id ?? raw?.lineItemId ?? ""))) continue
+      for (const burst of resolveLineItemBursts(item)) {
+        const s = coerceBurstDateLocal(burst?.startDate ?? burst?.start_date)
+        const e = coerceBurstDateLocal(burst?.endDate ?? burst?.end_date) ?? s
+        if (s && (!first || s < first)) first = s
+        if (e && (!last || e > last)) last = e
+      }
     }
   }
-  return rows
+  const all = PICKLISTS.months
+  if (!first || !last) return [...all]
+  const out: string[] = []
+  const cursor = new Date(first.getFullYear(), first.getMonth(), 1)
+  while (cursor <= last && out.length < 12) {
+    out.push(all[cursor.getMonth()])
+    cursor.setMonth(cursor.getMonth() + 1)
+  }
+  return out
+}
+
+/** Every level gets an optional split word unless it already has an optional free part. */
+function withSplit(template: NamingTemplate): NamingTemplate {
+  if (template.elements.some((el) => el.source === "free" && el.optional)) return template
+  const split: TemplateElement = { key: "split", source: "free", optional: true }
+  const elements = [...template.elements]
+  const idAt = elements.findIndex((el) => el.isLineItemId)
+  elements.splice(idAt < 0 ? elements.length : idAt, 0, split)
+  return { ...template, elements }
+}
+
+function kindOf(el: TemplateElement): Kind {
+  if (el.source === "literal") return "literal"
+  if (el.source === "picklist") return "pick"
+  if (el.source === "free" || el.key === "creative_name") return "free"
+  if (PARENT_LEVEL[el.key]) return "parent"
+  if (GLOBAL_KEYS.has(el.key)) return "global"
+  if (LINE_KEYS[el.key]) return "line"
+  return "free"
+}
+
+function cleanWord(value: string): string {
+  // Same as the sheet: TRIM (collapses spaces), then each space or dash to _.
+  return value.trim().replace(/ +/g, " ").replace(/[ -]/g, "_")
+}
+
+/** JS twin of the name formula: same parts, same skips, used for cached results. */
+function nameFromValues(template: NamingTemplate, values: Record<string, string>): string {
+  const parts: string[] = []
+  for (const el of template.elements) {
+    const kind = kindOf(el)
+    const raw = kind === "literal" ? String(el.literal ?? el.key) : values[el.key] ?? ""
+    const v = kind === "free" || kind === "pick" ? cleanWord(raw) : raw
+    // Same skip rule as composeFormula: only optional and source "free" parts drop out when blank.
+    if (!v && (el.source === "free" || el.optional)) continue
+    parts.push(v)
+  }
+  return parts.join("-").toLowerCase()
+}
+
+function globalValue(key: string, globals: PlanGlobals): string {
+  if (key === "client") return globals.client || globals.brand
+  return String(globals[key as keyof PlanGlobals] ?? "")
+}
+
+function lineValue(key: string, line: LineRow | undefined): string {
+  if (!line) return ""
+  if (key === "publisher") return slugify(line.publisher)
+  if (key === "targeting") return line.targeting_token
+  return String(line[key as keyof LineRow] ?? "")
+}
+
+function seedValues(
+  template: NamingTemplate,
+  ctx: Ctx,
+  seed: { line?: LineRow; size?: string; code?: string; month?: string; parent?: string },
+): Record<string, string> {
+  const values: Record<string, string> = {}
+  for (const el of template.elements) {
+    const kind = kindOf(el)
+    if (kind === "global") values[el.key] = globalValue(el.key, ctx.globals)
+    else if (kind === "line") values[el.key] = lineValue(el.key, seed.line)
+    else if (kind === "parent") values[el.key] = seed.parent ?? ""
+    else if (kind === "pick") {
+      if (el.key === "size") values[el.key] = seed.size ?? ""
+      else if (el.key === "platform_code") values[el.key] = seed.code ?? ""
+      else if (el.key === "month") values[el.key] = seed.month ?? ""
+      else if (el.key === "geo") values[el.key] = seed.line?.geo_token ?? ""
+      else values[el.key] = PICKLISTS[el.picklist ?? ""]?.[0] ?? ""
+    } else if (kind === "free") {
+      if (el.key === "creative_name") {
+        const c = slugify(seed.line?.creative_name ?? "")
+        values[el.key] = c.length <= CREATIVE_NAME_MAX ? c : ""
+      } else if (el.key === "geo") values[el.key] = seed.line?.geo_token ?? ""
+      else values[el.key] = ""
+    }
+  }
+  return values
 }
 
 function writeInputSheet(
@@ -167,7 +327,7 @@ function writeInputSheet(
   globals: PlanGlobals,
   inputRows: ChannelDetailRow[],
   lineItems: Record<string, unknown[]>,
-): Map<string, number> {
+): ExcelJS.Worksheet {
   const sheet = workbook.addWorksheet(INPUT_SHEET_NAME)
   for (let c = 1; c <= INPUT_COLUMNS.length; c++) {
     sheet.getColumn(c).width = c === 1 ? 16 : 18
@@ -192,36 +352,33 @@ function writeInputSheet(
     paintSandHeader(cell)
   })
 
-  sheet.views = [
-    {
-      state: "frozen",
-      ySplit: INPUT_TABLE_HEADER_ROW,
-      activeCell: "A7",
-    },
-  ]
+  sheet.views = [{ state: "frozen", ySplit: INPUT_TABLE_HEADER_ROW, activeCell: "A7" }]
 
-  const rowByLineItemId = new Map<string, number>()
   inputRows.forEach((row, idx) => {
     const r = INPUT_TABLE_DATA_START_ROW + idx
-    rowByLineItemId.set(row.line_item_id, r)
-    sheet.getCell(r, inputColIndex("line_item_id")).value = row.line_item_id
-    sheet.getCell(r, inputColIndex("channelKey")).value = row.channelKey
-    sheet.getCell(r, inputColIndex("tab_label")).value = row.tab_label
-    sheet.getCell(r, inputColIndex("family")).value = row.family
-    sheet.getCell(r, inputColIndex("publisher")).value = row.publisher
-    sheet.getCell(r, inputColIndex("media_type")).value = row.media_type
-    sheet.getCell(r, inputColIndex("buy_type")).value = row.buy_type
-    sheet.getCell(r, inputColIndex("targeting_raw")).value = row.targeting_raw
-    sheet.getCell(r, inputColIndex("targeting_token")).value = row.targeting_token
-    sheet.getCell(r, inputColIndex("geo_raw")).value = row.geo_raw
-    sheet.getCell(r, inputColIndex("geo_token")).value = row.geo_token
-    sheet.getCell(r, inputColIndex("creative_name")).value = row.creative_name
-    sheet.getCell(r, inputColIndex("size")).value = row.size ?? ""
+    const values: Partial<Record<InputColumn, string>> = {
+      line_item_id: row.line_item_id,
+      channelKey: row.channelKey,
+      tab_label: row.tab_label,
+      family: row.family,
+      publisher: row.publisher,
+      media_type: row.media_type,
+      buy_type: row.buy_type,
+      targeting_raw: row.targeting_raw,
+      targeting_token: row.targeting_token,
+      geo_raw: row.geo_raw,
+      geo_token: row.geo_token,
+      creative_name: row.creative_name,
+      size: row.size ?? "",
+      publisher_token: slugify(row.publisher),
+    }
+    for (const [key, value] of Object.entries(values)) {
+      sheet.getCell(r, inputColIndex(key as InputColumn)).value = value
+    }
   })
 
   const skipped = collectSkippedLineItems(lineItems)
-  let noteRow =
-    INPUT_TABLE_DATA_START_ROW + Math.max(inputRows.length, 1) + 2
+  let noteRow = INPUT_TABLE_DATA_START_ROW + Math.max(inputRows.length, 1) + 2
   sheet.getCell(noteRow, 1).value = "Skipped rows (cannot sync)"
   sheet.getCell(noteRow, 1).font = { bold: true }
   noteRow++
@@ -236,12 +393,10 @@ function writeInputSheet(
   if (skipped.length === 0) {
     sheet.getCell(noteRow, 1).value = "(none)"
   } else {
-    sheet.getCell(noteRow, 1).value = "channel"
-    sheet.getCell(noteRow, 2).value = "publisher"
-    sheet.getCell(noteRow, 3).value = "count"
-    paintSandHeader(sheet.getCell(noteRow, 1))
-    paintSandHeader(sheet.getCell(noteRow, 2))
-    paintSandHeader(sheet.getCell(noteRow, 3))
+    ;["channel", "publisher", "count"].forEach((h, i) => {
+      sheet.getCell(noteRow, i + 1).value = h
+      paintSandHeader(sheet.getCell(noteRow, i + 1))
+    })
     noteRow++
     for (const g of skipped) {
       sheet.getCell(noteRow, 1).value = g.channelKey
@@ -250,436 +405,332 @@ function writeInputSheet(
       noteRow++
     }
   }
-
-  stampAptos(sheet)
-  return rowByLineItemId
+  return sheet
 }
 
-function seedElementValues(
+function writeListsSheet(workbook: ExcelJS.Workbook): Map<string, string> {
+  const sheet = workbook.addWorksheet(LISTS_SHEET_NAME)
+  sheet.state = "hidden"
+  const ranges = new Map<string, string>()
+  Object.entries(PICKLISTS).forEach(([key, list], i) => {
+    const col = i + 1
+    sheet.getCell(1, col).value = key
+    list.forEach((v, j) => {
+      sheet.getCell(j + 2, col).value = v
+    })
+    const letter = colLetter(col)
+    ranges.set(key, `${quoteSheet(LISTS_SHEET_NAME)}!$${letter}$2:$${letter}$${list.length + 1}`)
+  })
+  return ranges
+}
+
+function listValidation(range: string): ExcelJS.DataValidation {
+  // Warn-free: a trader may need a value the list does not have yet (a new size).
+  return { type: "list", allowBlank: true, formulae: [range], showErrorMessage: false }
+}
+
+/**
+ * One level block: header, seeded rows, then SPARE_ROWS blank rows whose
+ * formulas fill in once the trader picks a line (or fills the first green cell).
+ */
+function writeBlock(
+  sheet: ExcelJS.Worksheet,
+  startRow: number,
   template: NamingTemplate,
-  globals: PlanGlobals,
-  line: ChannelDetailRow | null,
-  sizeOverride?: string,
-  composites?: { campaign_name?: string; io_name?: string },
-  picks?: { platform_code?: string; month?: string },
-): Record<string, string> {
-  const values: Record<string, string> = {}
-  for (const el of template.elements) {
-    if (el.source === "literal") {
-      values[el.key] = el.literal ?? ""
-      continue
-    }
-    if (el.source === "picklist") {
-      if (el.key === "size" && sizeOverride !== undefined) {
-        values[el.key] = sizeOverride
-      } else if (el.key === "platform_code" && picks?.platform_code) {
-        values[el.key] = picks.platform_code
-      } else if (el.key === "month" && picks?.month) {
-        values[el.key] = picks.month
-      } else if (el.key === "geo" && line?.geo_token) {
-        values[el.key] = line.geo_token
-      } else {
-        values[el.key] = defaultPicklistValue(el.picklist)
-      }
-      continue
-    }
-    if (el.source === "free") {
-      values[el.key] = ""
-      continue
-    }
-    switch (el.key) {
-      case "brand":
-        values[el.key] = globals.brand
-        break
-      case "client":
-        values[el.key] = globals.client || globals.brand
-        break
-      case "campaign":
-        values[el.key] = globals.campaign
-        break
-      case "mba":
-        values[el.key] = globals.mba
-        break
-      case "month_start":
-        values[el.key] = globals.month_start
-        break
-      case "publisher":
-        values[el.key] = line?.publisher ?? ""
-        break
-      case "media_type":
-        values[el.key] = line?.media_type ?? ""
-        break
-      case "line_item_id":
-        values[el.key] = line?.line_item_id ?? ""
-        break
-      case "targeting":
-        values[el.key] = line?.targeting_token ?? ""
-        break
-      case "creative_name":
-        values[el.key] = line?.creative_name ?? ""
-        break
-      case "buy_type":
-        values[el.key] = line?.buy_type ?? ""
-        break
-      case "campaign_name":
-        values[el.key] = composites?.campaign_name ?? ""
-        break
-      case "io_name":
-        values[el.key] = composites?.io_name ?? ""
-        break
-      default:
-        values[el.key] = ""
-    }
-  }
-  return values
-}
+  ctx: Ctx,
+  seeds: Array<Parameters<typeof seedValues>[2]>,
+  parent: Block | undefined,
+  levelNames: Record<string, string> | undefined,
+): { block: Block; nextRow: number; lineRange?: string; rowsPerLine: Map<string, number> } {
+  const aug = withSplit(template)
+  const hasLine = levelNeedsLineItemSeed(template)
+  const keys = [...(hasLine ? ["line"] : []), ...aug.elements.map((el) => el.key)]
+  const colOf = new Map(keys.map((k, i) => [k, i + 1]))
+  const nameCol = keys.length + 1
+  const checkCol = keys.length + 2
+  const limit = nameLimit(template.platform, template.level)
+  const parentEl = aug.elements.find((el) => kindOf(el) === "parent")
 
-function buildRefsForRow(opts: {
-  template: NamingTemplate
-  globals: PlanGlobals
-  line: ChannelDetailRow | null
-  inputRow: number | null
-  elementCols: Map<string, number>
-  excelRow: number
-  compositeRefs?: { campaign_name?: string; io_name?: string }
-}): FormulaRefs {
-  const refs: FormulaRefs = {}
-  const { template, line, inputRow, elementCols, excelRow, compositeRefs } = opts
+  let row = startRow
+  const title = sheet.getCell(row, 1)
+  title.value = levelHeading(template.level, levelNames)
+  title.font = excelFont({ bold: true, size: 12 })
+  row++
+  ;[...keys.map((k) => (k === "split" ? "split (your word)" : k)), "Name", "Check"].forEach(
+    (h, i) => paintSandHeader(Object.assign(sheet.getCell(row, i + 1), { value: h })),
+  )
+  row++
 
-  for (const el of template.elements) {
-    if (el.source === "literal") continue
-
-    if (el.key === "brand") {
-      refs.brand = inputAbsRef(INPUT_GLOBAL_CELLS.brand.col, INPUT_GLOBAL_CELLS.brand.row)
-      continue
-    }
-    if (el.key === "campaign") {
-      refs.campaign = inputAbsRef(
-        INPUT_GLOBAL_CELLS.campaign.col,
-        INPUT_GLOBAL_CELLS.campaign.row,
-      )
-      continue
-    }
-    if (el.key === "mba") {
-      refs.mba = inputAbsRef(INPUT_GLOBAL_CELLS.mba.col, INPUT_GLOBAL_CELLS.mba.row)
-      continue
-    }
-    if (el.key === "month_start") {
-      refs.month_start = inputAbsRef(
-        INPUT_GLOBAL_CELLS.month_start.col,
-        INPUT_GLOBAL_CELLS.month_start.row,
-      )
-      continue
-    }
-    if (el.key === "client") {
-      // B1..B4 only — client shares brand cell (same slug in plan globals)
-      refs.client = inputAbsRef(INPUT_GLOBAL_CELLS.brand.col, INPUT_GLOBAL_CELLS.brand.row)
-      continue
-    }
-    if (el.key === "campaign_name" && compositeRefs?.campaign_name) {
-      refs.campaign_name = compositeRefs.campaign_name
-      continue
-    }
-    if (el.key === "io_name" && compositeRefs?.io_name) {
-      refs.io_name = compositeRefs.io_name
-      continue
-    }
-
-    // Picklists are seeded on the channel tab — prefer local cells so Excel
-    // recalc matches composeName defaults when Input geo_token/etc. is empty.
-    if (el.source === "picklist") {
-      const localCol = elementCols.get(el.key)
-      if (localCol != null) {
-        refs[el.key] = localAbsRef(localCol, excelRow)
-        continue
-      }
-    }
-
-    // Per-row Input columns
-    if (inputRow != null && line) {
-      if (el.key === "publisher") {
-        refs.publisher = inputAbsRef(inputColIndex("publisher"), inputRow)
-        continue
-      }
-      if (el.key === "media_type") {
-        refs.media_type = inputAbsRef(inputColIndex("media_type"), inputRow)
-        continue
-      }
-      if (el.key === "line_item_id") {
-        refs.line_item_id = inputAbsRef(inputColIndex("line_item_id"), inputRow)
-        continue
-      }
-      if (el.key === "targeting") {
-        refs.targeting = inputAbsRef(inputColIndex("targeting_token"), inputRow)
-        continue
-      }
-      if (el.key === "geo") {
-        refs.geo = inputAbsRef(inputColIndex("geo_token"), inputRow)
-        continue
-      }
-      if (el.key === "creative_name") {
-        refs.creative_name = inputAbsRef(inputColIndex("creative_name"), inputRow)
-        continue
-      }
-      if (el.key === "buy_type") {
-        refs.buy_type = inputAbsRef(inputColIndex("buy_type"), inputRow)
-        continue
-      }
-    }
-
-    // Local cells on the channel tab (size, free, picklists, composites written locally)
-    const localCol = elementCols.get(el.key)
-    if (localCol != null) {
-      refs[el.key] = localAbsRef(localCol, excelRow)
-    } else if (el.optional) {
-      // omit — composeFormula skips optional without ref
-    } else {
-      // Required without a mapping — point at local col if we created one
-      const fallbackCol = elementCols.get(el.key)
-      if (fallbackCol != null) refs[el.key] = localAbsRef(fallbackCol, excelRow)
-    }
+  // Seeded rows first, deduped on their name (one package, not one per line).
+  const seeded: Array<{ seed: (typeof seeds)[number]; values: Record<string, string>; name: string }> = []
+  const seenNames = new Set<string>()
+  for (const seed of seeds) {
+    const values = seedValues(aug, ctx, seed)
+    const name = nameFromValues(aug, values)
+    if (seenNames.has(name)) continue
+    seenNames.add(name)
+    seeded.push({ seed, values, name })
   }
 
-  return refs
+  const firstRow = row
+  const lastRow = row + seeded.length + SPARE_ROWS - 1
+  const nameLetter = colLetter(nameCol)
+  const nameRange = `$${nameLetter}$${firstRow}:$${nameLetter}$${lastRow}`
+  const firstYoursKey = keys.find((k) => {
+    if (k === "line") return true
+    const el = aug.elements.find((e) => e.key === k)
+    return el ? ["pick", "free", "parent"].includes(kindOf(el)) : false
+  })
+  const block: Block = { level: template.level, nameRange, names: [], byCode: new Map(), cellOf: new Map() }
+  const rowsPerLine = new Map<string, number>()
+
+  for (let i = 0; i < seeded.length + SPARE_ROWS; i++) {
+    const r = firstRow + i
+    const s = seeded[i]
+    if (!s && !firstYoursKey) break
+    const local = (key: string) => `$${colLetter(colOf.get(key)!)}${r}`
+    const trigger = firstYoursKey ? local(firstYoursKey) : ""
+    // Spare rows stay blank until the trader fills their first green cell.
+    const whenUsed = (expr: string) => (s ? expr : `IF(${trigger}="","",${expr})`)
+    const refs: FormulaRefs = {}
+    const required: string[] = []
+    const fromPlan: string[] = []
+
+    if (hasLine) {
+      const cell = sheet.getCell(r, 1)
+      cell.value = s?.seed.line?.line_item_id ?? ""
+      cell.fill = YOURS_FILL
+      cell.dataValidation = listValidation(ctx.idRange)
+      required.push(local("line"))
+    }
+
+    for (const el of aug.elements) {
+      const kind = kindOf(el)
+      const cell = sheet.getCell(r, colOf.get(el.key)!)
+      const seedValue = s?.values[el.key] ?? ""
+      if (kind === "literal") {
+        const lit = el.literal ?? el.key
+        cell.value = s ? lit : { formula: whenUsed(`"${lit}"`), result: "" }
+        cell.fill = PLAN_FILL
+        continue
+      }
+      if (kind === "global") {
+        const g = INPUT_GLOBAL_CELLS[el.key as keyof typeof INPUT_GLOBAL_CELLS]
+        const value = globalValue(el.key, ctx.globals)
+        cell.value = g
+          ? { formula: whenUsed(inputAbsRef(g.col, g.row)), result: s ? value : "" }
+          : s
+            ? value
+            : { formula: whenUsed(`"${value.replace(/"/g, '""')}"`), result: "" }
+        cell.fill = PLAN_FILL
+        refs[el.key] = local(el.key)
+        if (!el.optional) fromPlan.push(local(el.key))
+        continue
+      }
+      if (kind === "line") {
+        const idCell = `$A${r}`
+        const formula =
+          el.key === "line_item_id"
+            ? `IF(${idCell}="","",${idCell})`
+            : `IF(${idCell}="","",IFERROR(INDEX(${ctx.idRange.replace(/\$A\$/g, `$${colLetter(inputColIndex(LINE_KEYS[el.key]))}$`)},MATCH(${idCell},${ctx.idRange},0))&"",""))`
+        cell.value = { formula, result: seedValue }
+        cell.fill = PLAN_FILL
+        refs[el.key] = local(el.key)
+        if (!el.optional) fromPlan.push(local(el.key))
+        continue
+      }
+      // A seeded parent links to its parent's name cell, so it follows edits there.
+      const parentCell = kind === "parent" && s ? parent?.cellOf.get(seedValue) : undefined
+      cell.value = parentCell ? { formula: parentCell, result: seedValue } : seedValue
+      cell.fill = YOURS_FILL
+      if (!el.optional) required.push(local(el.key))
+      if (kind === "parent" && parent) cell.dataValidation = listValidation(parent.nameRange)
+      if (kind === "pick" && el.picklist && ctx.lists.has(el.picklist)) {
+        cell.dataValidation = listValidation(ctx.lists.get(el.picklist)!)
+      }
+      refs[el.key] =
+        kind === "free" || kind === "pick"
+          ? `SUBSTITUTE(SUBSTITUTE(TRIM(${local(el.key)})," ","_"),"-","_")`
+          : local(el.key)
+    }
+
+    const body = composeFormula(aug, refs).replace(/^=/, "")
+    sheet.getCell(r, nameCol).value = {
+      formula: whenUsed(body),
+      result: s?.name ?? "",
+    }
+
+    // Check: warns, never blocks (Luke, 7 Dec). Excel works it out live.
+    const n = `$${nameLetter}${r}`
+    const parts: string[] = []
+    if (hasLine) {
+      parts.push(`IF(COUNTIF(${ctx.idRange},$A${r})=0,"Line not on this plan. ","")`)
+    }
+    if (required.length) {
+      parts.push(`IF(OR(${required.map((c) => `${c}=""`).join(",")}),"Fill the green cells. ","")`)
+    }
+    if (fromPlan.length) {
+      parts.push(`IF(OR(${fromPlan.map((c) => `${c}=""`).join(",")}),"Plan value missing, fix the plan in AV. ","")`)
+    }
+    // SUMPRODUCT, not COUNTIF: COUNTIF fails past 255 characters and reads * ? ~ as wildcards.
+    if (parentEl && parent) {
+      parts.push(
+        `IF(SUMPRODUCT(--(${parent.nameRange}=${local(parentEl.key)}))=0,"Pick a ${levelHeading(parent.level, levelNames).toLowerCase()} from the list. ","")`,
+      )
+    }
+    parts.push(`IF(SUMPRODUCT(--(${nameRange}=${n}))>1,"Same name as another row, add a split word. ","")`)
+    parts.push(`IF(LEN(${n})>${limit},"Over the ${limit} character limit. ","")`)
+    const emptyYours = aug.elements.some(
+      (el) => !el.optional && ["pick", "free", "parent"].includes(kindOf(el)) && !s?.values[el.key],
+    )
+    const planGap = aug.elements.some(
+      (el) => !el.optional && ["global", "line"].includes(kindOf(el)) && !s?.values[el.key],
+    )
+    const cached = s
+      ? [
+          emptyYours ? "Fill the green cells. " : "",
+          planGap ? "Plan value missing, fix the plan in AV. " : "",
+          parentEl && parent && !parent.names.includes(s.values[parentEl.key] ?? "")
+            ? `Pick a ${levelHeading(parent.level, levelNames).toLowerCase()} from the list. `
+            : "",
+          s.name.length > limit ? `Over the ${limit} character limit. ` : "",
+        ]
+          .join("")
+          .trim()
+      : ""
+    const check = sheet.getCell(r, checkCol)
+    check.value = { formula: `IF(${n}="","",TRIM(${parts.join("&")}))`, result: cached }
+    check.font = excelFont({ bold: true, color: { argb: `FF${BRAND.functional.coralText.slice(1)}` } })
+
+    if (s) {
+      block.names.push(s.name)
+      block.cellOf.set(s.name, `$${nameLetter}$${r}`)
+      if (s.seed.code) block.byCode.set(s.seed.code, s.name)
+      const id = s.seed.line?.line_item_id
+      if (id) rowsPerLine.set(id, (rowsPerLine.get(id) ?? 0) + 1)
+    }
+    row = r + 1
+  }
+
+  return {
+    block,
+    nextRow: row + 1,
+    lineRange: hasLine ? `$A$${firstRow}:$A$${lastRow}` : undefined,
+    rowsPerLine,
+  }
 }
 
 function writeChannelSheet(
   workbook: ExcelJS.Workbook,
-  tab: ChannelTab,
-  globals: PlanGlobals,
-  lineItems: Record<string, unknown[]>,
-  rowByLineItemId: Map<string, number>,
-  publishers: Publisher[],
-  containerBestPractice: MediaContainerBestPractice[],
-  tokenOverrides?: TokenOverrides,
+  plan: SheetPlan,
+  ctx: Ctx,
+  lineTabRange: Map<string, { range: string; count: number }>,
 ): void {
-  const sheet = workbook.addWorksheet(tab.label)
-  const templates = templatesForPlatform(tab.family)
-  const { rows: detailRows } = channelRows(tab, lineItems, tokenOverrides)
-
-  let rowIndex = 1
-  const headerColSpan = 12
-
-  if (tab.containerKey) {
-    const containerNote =
-      containerBestPractice.find(
-        (c) => c.media_container === tab.containerKey && c.is_active,
-      )?.best_practice ?? null
-    rowIndex = renderBestPracticeBlock(
-      sheet,
-      rowIndex,
-      `Best Practice - ${tab.label}`,
-      containerNote,
-      headerColSpan,
-    )
-  }
-
-  for (const publisher of chosenPublishersFor(detailRows, publishers)) {
-    rowIndex = renderBestPracticeBlock(
-      sheet,
-      rowIndex,
-      `Best Practice - ${publisher.publisher_name}`,
-      publisher.best_practice ?? null,
-      headerColSpan,
-    )
-  }
-
-  let campaignNameValue = ""
-  let campaignNameRef = ""
-  // Social: one campaign per platform code on the plan (master file, Q110).
-  const campaignByCode = new Map<string, { value: string; ref: string }>()
-  const socialCodes = [
-    ...new Set(detailRows.map((r) => r.social_code).filter((c): c is string => !!c)),
-  ]
-  let ioNameValue = ""
-  let ioNameRef = ""
-  // Every composed insertion order, so each gets its twelve budget IOs (Q114).
-  const ioByName = new Map<string, string>()
+  const sheet = workbook.addWorksheet(plan.label)
+  const templates = templatesForPlatform(plan.family)
+  const codes = [...new Set(plan.lines.map((l) => l.social_code).filter((c): c is string => !!c))]
+  const blocks = new Map<string, Block>()
+  let row = 1
 
   for (const template of templates) {
-    sheet.getCell(rowIndex, 1).value = levelHeading(template.level)
-    sheet.getCell(rowIndex, 1).font = { bold: true, size: 12 }
-    rowIndex++
-
     const keys = template.elements.map((el) => el.key)
-    const headers = [
-      ...keys,
-      "Composed name (formula)",
-      "Composed name (value)",
-      "Check",
-    ]
-    const elementCols = new Map<string, number>()
-    keys.forEach((key, i) => elementCols.set(key, i + 1))
-    const formulaCol = keys.length + 1
-    const valueCol = keys.length + 2
-    const checkCol = keys.length + 3
+    const parentKey = keys.find((k) => PARENT_LEVEL[k])
+    const parent = parentKey ? blocks.get(PARENT_LEVEL[parentKey]) : undefined
+    const parentFor = (line?: LineRow) =>
+      (line?.social_code && parent?.byCode.get(line.social_code)) || parent?.names[0] || ""
 
-    headers.forEach((h, i) => {
-      const cell = sheet.getCell(rowIndex, i + 1)
-      cell.value = h
-      paintSandHeader(cell)
-    })
-    rowIndex++
-
-    const needsLines = levelNeedsLineItemSeed(template)
-    const hasKey = (key: string) => template.elements.some((el) => el.key === key)
-    const codes = hasKey("platform_code") && socialCodes.length > 0 ? socialCodes : [undefined]
-    const baseLines: Array<ChannelDetailRow | null> = needsLines
-      ? detailRows.length > 0
-        ? detailRows
-        : []
-      : codes.map(() => null)
-
-    const expandSizes = templateHasIabSize(template)
-    const sizes = expandSizes ? [...PICKLISTS.iab_sizes] : [undefined]
-    // Master file lists every month's budget IO.
-    const months = hasKey("month") ? [...PICKLISTS.months] : [undefined]
-
-    const parentIos: Array<{ value: string; ref: string } | undefined> =
-      hasKey("month") && ioByName.size > 0
-        ? [...ioByName].map(([value, ref]) => ({ value, ref }))
-        : [undefined]
-
-    for (const [lineIdx, line] of baseLines.entries()) {
-      const platformCode = needsLines ? undefined : codes[lineIdx]
-      // A social ad set only takes its own platform's campaign, never another's.
-      const parentCampaign = line?.social_code
-        ? (campaignByCode.get(line.social_code) ?? { value: "", ref: "" })
-        : undefined
-      for (const parentIo of parentIos) for (const size of sizes) for (const month of months) {
-        const composites = {
-          campaign_name: parentCampaign ? parentCampaign.value : campaignNameValue,
-          io_name: parentIo?.value ?? ioNameValue,
-        }
-        const values = seedElementValues(
-          template,
-          globals,
+    let seeds: Array<Parameters<typeof seedValues>[2]>
+    if (levelNeedsLineItemSeed(template)) {
+      seeds = plan.lines.flatMap((line) =>
+        (keys.includes("size") && line.sizes.length ? line.sizes : [undefined]).map((size) => ({
           line,
           size,
-          composites,
-          { platform_code: platformCode, month },
-        )
-        const attempt = tryComposeName(template, values)
-        const needsInputKeys = !attempt.ok
-          ? emptyRequiredFreeKeysOnly(template, values)
-          : null
-        const composed = attempt.ok
-          ? attempt.name
-          : needsInputKeys
-            ? NEEDS_INPUT_CELL(needsInputKeys)
-            : INVALID_NAME_CELL
-
-        const excelRow = rowIndex
-        const inputRow =
-          line != null ? (rowByLineItemId.get(line.line_item_id) ?? null) : null
-
-        // Write element display values
-        keys.forEach((key, i) => {
-          const el = template.elements[i]
-          const raw =
-            el?.source === "literal"
-              ? (el.literal ?? values[key] ?? "")
-              : (values[key] ?? "")
-          sheet.getCell(excelRow, i + 1).value = raw
-        })
-
-        const refs = buildRefsForRow({
-          template,
-          globals,
-          line,
-          inputRow,
-          elementCols,
-          excelRow,
-          compositeRefs: {
-            campaign_name: (parentCampaign ? parentCampaign.ref : campaignNameRef) || undefined,
-            io_name: parentIo?.ref || ioNameRef || undefined,
-          },
-        })
-
-        // Ensure local refs exist for free/picklist/size written on this row
-        for (const el of template.elements) {
-          if (el.source === "literal") continue
-          if (refs[el.key]) continue
-          const col = elementCols.get(el.key)
-          if (col != null) {
-            if (el.optional || el.source === "free" || el.source === "picklist") {
-              refs[el.key] = localAbsRef(col, excelRow)
-            }
-          }
-        }
-
-        let formulaStr = ""
-        try {
-          formulaStr = composeFormula(template, refs)
-        } catch {
-          formulaStr = ""
-        }
-
-        const writeLiveFormula = Boolean(formulaStr) && (attempt.ok || Boolean(needsInputKeys))
-        if (writeLiveFormula) {
-          let formulaResult = composed
-          if (needsInputKeys && formulaStr) {
-            // Cached Excel result = evaluated name without blank required frees
-            const evalCells: Record<string, string> = {}
-            for (const el of template.elements) {
-              if (el.source === "literal") continue
-              const ref = refs[el.key]
-              if (!ref) continue
-              evalCells[ref] = values[el.key] ?? ""
-            }
-            try {
-              formulaResult = evaluateNamingFormula(formulaStr, evalCells)
-            } catch {
-              formulaResult = composed
-            }
-          }
-          sheet.getCell(excelRow, formulaCol).value = {
-            formula: stripLeadingEquals(formulaStr),
-            result: formulaResult,
-          }
-        } else {
-          sheet.getCell(excelRow, formulaCol).value = INVALID_NAME_CELL
-        }
-        sheet.getCell(excelRow, valueCol).value = composed
-        // D5 step 2: warn on the row, never block the download.
-        const warnings = attempt.ok
-          ? checkGeneratedName({
-              name: composed,
-              platform: template.platform,
-              level: template.level,
-              isPacingGrain: Boolean(template.isPacingGrain),
-              lineItemId: line?.line_item_id,
-              planMba: globals.mba,
-            })
-          : []
-        if (warnings.length) {
-          const cell = sheet.getCell(excelRow, checkCol)
-          cell.value = warnings.join(" ")
-          cell.font = { color: { argb: "FFC00000" }, bold: true }
-        }
-
-        if (template.level === "campaign" && attempt.ok) {
-          campaignNameValue = composed
-          campaignNameRef = localAbsRef(valueCol, excelRow)
-          if (platformCode) campaignByCode.set(platformCode, { value: composed, ref: campaignNameRef })
-        }
-        if (template.level === "insertion_order" && attempt.ok) {
-          ioNameValue = composed
-          ioNameRef = localAbsRef(valueCol, excelRow)
-          if (!ioByName.has(composed)) ioByName.set(composed, ioNameRef)
-        }
-
-        rowIndex++
-      }
+          parent: parentFor(line),
+        })),
+      )
+    } else if (keys.includes("platform_code")) {
+      seeds = (codes.length ? codes : [""]).map((code) => ({ code }))
+    } else if (keys.includes("month")) {
+      seeds = (parent?.names ?? [""]).flatMap((p) => campaignMonths(ctx.lineItems, new Set(plan.lines.map((l) => l.line_item_id))).map((month) => ({ parent: p, month })))
+    } else if (parentKey) {
+      seeds = (parent?.names.length ? parent.names : [""]).map((p) => ({ parent: p }))
+    } else {
+      seeds = [{}]
     }
 
-    rowIndex++ // spacer between levels
+    const out = writeBlock(sheet, row, template, ctx, seeds, parent, plan.levelNames)
+    blocks.set(template.level, out.block)
+    if (template.isPacingGrain && out.lineRange) {
+      for (const line of plan.lines) {
+        lineTabRange.set(line.line_item_id, {
+          range: `${quoteSheet(plan.label)}!${out.lineRange}`,
+          count: out.rowsPerLine.get(line.line_item_id) ?? 0,
+        })
+      }
+    }
+    row = out.nextRow
   }
 
-  const widest = Math.max(14, ...templates.map((t) => t.elements.length + 3))
-  for (let c = 1; c <= widest; c++) {
-    if (!sheet.getColumn(c).width) sheet.getColumn(c).width = 18
+  const widest = Math.max(14, ...templates.map((t) => t.elements.length + 4))
+  for (let c = 1; c <= widest; c++) sheet.getColumn(c).width = 20
+  stampAptos(sheet)
+}
+
+function writeStartSheet(workbook: ExcelJS.Workbook, globals: PlanGlobals, version: string | number): void {
+  const sheet = workbook.addWorksheet("Start here")
+  sheet.getColumn(1).width = 110
+  const lines = [
+    `Naming conventions: ${globals.campaign} (${globals.mba}), plan version ${version}`,
+    "",
+    "1. Each platform has its own tab. Each tab has its levels top to bottom (campaign, then the levels under it).",
+    "2. AV has made one row for each plan line at each level. Simple campaigns need no more work.",
+    "3. Sand cells come from the plan. Green cells are yours: pick from the list or type.",
+    "4. To split a line into more campaigns, ad sets, ad groups or packages: copy its row (or use a blank row under the level), pick the same line, and add a split word.",
+    "5. Names build themselves. The line id is always last at the pacing level, so delivery matches the plan.",
+    "6. Read the Check column. A note there means the name needs a look. Nothing is blocked.",
+    "7. The Input sheet shows each line's Rows built and Status (Built or Not built).",
+    "8. Best practice notes for each channel and publisher are on the Guide tab.",
+    "9. Add rows inside a level's block (use its blank rows, or insert rows above the last one). Rows below a block are not counted or checked.",
+    "10. A blank row fills in once its first green cell (the line, or the first pick) is filled.",
+  ]
+  lines.forEach((text, i) => {
+    sheet.getCell(i + 1, 1).value = text
+  })
+  sheet.getCell(1, 1).font = excelFont({ bold: true, size: 14 })
+  stampAptos(sheet)
+}
+
+function writeGuideSheet(
+  workbook: ExcelJS.Workbook,
+  plans: SheetPlan[],
+  publishers: Publisher[],
+  containerBestPractice: MediaContainerBestPractice[],
+): void {
+  const sheet = workbook.addWorksheet("Guide")
+  sheet.getColumn(1).width = 120
+  const done = new Set<string>()
+  let row = 1
+  for (const plan of plans) {
+    const containerNote =
+      containerBestPractice.find((c) => c.media_container === plan.containerKey && c.is_active)
+        ?.best_practice ?? null
+    if (plan.containerKey && !done.has(`c:${plan.containerKey}`)) {
+      done.add(`c:${plan.containerKey}`)
+      row = renderBestPracticeBlock(sheet, row, `Best Practice - ${plan.label}`, containerNote, 1)
+    }
+    for (const publisher of chosenPublishersFor(plan.lines, publishers)) {
+      if (done.has(`p:${publisher.id}`)) continue
+      done.add(`p:${publisher.id}`)
+      row = renderBestPracticeBlock(
+        sheet,
+        row,
+        `Best Practice - ${publisher.publisher_name}`,
+        publisher.best_practice ?? null,
+        1,
+      )
+    }
   }
+  if (row === 1) sheet.getCell(1, 1).value = "No best practice notes for these channels yet."
   stampAptos(sheet)
 }
 
@@ -690,18 +741,15 @@ function writeRulesSheet(workbook: ExcelJS.Workbook): void {
   sheet.getColumn(3).width = 72
   sheet.getColumn(4).width = 14
 
-  const headers = ["platform", "level", "element_order", "pacing_grain"]
-  headers.forEach((h, i) => {
-    const cell = sheet.getCell(1, i + 1)
-    cell.value = h
-    paintSandHeader(cell)
+  ;["platform", "level", "element_order", "pacing_grain"].forEach((h, i) => {
+    paintSandHeader(Object.assign(sheet.getCell(1, i + 1), { value: h }))
   })
 
   let rowIndex = 2
   for (const template of TEMPLATES) {
     sheet.getCell(rowIndex, 1).value = template.platform
     sheet.getCell(rowIndex, 2).value = template.level
-    sheet.getCell(rowIndex, 3).value = template.elements.map((el) => el.key).join(" - ")
+    sheet.getCell(rowIndex, 3).value = withSplit(template).elements.map((el) => el.key).join(" - ")
     sheet.getCell(rowIndex, 4).value = template.isPacingGrain ? "yes" : "no"
     rowIndex++
   }
@@ -718,9 +766,34 @@ function writeRulesSheet(workbook: ExcelJS.Workbook): void {
   stampAptos(sheet)
 }
 
+/** Channel tabs as today, with Social split into one tab per platform (Q804). */
+function sheetPlans(tabs: ChannelTab[], lineItems: Record<string, unknown[]>, tokenOverrides?: TokenOverrides): SheetPlan[] {
+  const plans: SheetPlan[] = []
+  for (const tab of tabs) {
+    const lines = dedupeLines(channelRows(tab, lineItems, tokenOverrides).rows)
+    if (tab.channelKey !== "socialMedia") {
+      plans.push({ label: tab.label, family: tab.family, containerKey: tab.containerKey, lines })
+      continue
+    }
+    for (const social of SOCIAL_TABS) {
+      const mine = lines.filter((l) => social.codes.includes(l.social_code ?? "fbig"))
+      if (!mine.length) continue
+      plans.push({
+        label: social.label,
+        family: tab.family,
+        containerKey: tab.containerKey,
+        lines: mine.map((l) => ({ ...l, tab_label: social.label })),
+        levelNames: social.levelNames,
+      })
+    }
+  }
+  return plans
+}
+
 /**
- * Build a per-channel naming workbook: Input → channel tabs → Rules.
- * Formula cells use exceljs `{ formula, result }`; value cells mirror composeName.
+ * Build the naming workbook: Start here → Input sheet → one tab per channel or
+ * social platform → Guide → Rules (+ hidden Lists). Names are live formulas with
+ * cached results; traders add rows under each level (Luke, Q799-805).
  */
 export async function buildNamingWorkbook(
   input: NamingWorkbookInput,
@@ -730,32 +803,49 @@ export async function buildNamingWorkbook(
   workbook.creator = "AssembledView"
   workbook.created = new Date()
 
-  const tabs = deriveChannelTabs(input.lineItems)
-  const inputRows = gatherInputRows(
-    tabs,
-    input.lineItems,
-    input.tokenOverrides,
-  )
-  const rowByLineItemId = writeInputSheet(
-    workbook,
-    input.globals,
-    inputRows,
-    input.lineItems,
-  )
-
-  for (const tab of tabs) {
-    writeChannelSheet(
-      workbook,
-      tab,
-      input.globals,
-      input.lineItems,
-      rowByLineItemId,
-      input.publishers ?? [],
-      input.containerBestPractice ?? [],
-      input.tokenOverrides,
-    )
+  const plans = sheetPlans(deriveChannelTabs(input.lineItems), input.lineItems, input.tokenOverrides)
+  const inputRows: LineRow[] = []
+  const seen = new Set<string>()
+  for (const plan of plans) {
+    for (const line of plan.lines) {
+      if (seen.has(line.line_item_id)) continue
+      seen.add(line.line_item_id)
+      inputRows.push(line)
+    }
   }
 
+  writeStartSheet(workbook, input.globals, input.version)
+  const inputSheet = writeInputSheet(workbook, input.globals, inputRows, input.lineItems)
+  const lists = writeListsSheet(workbook)
+  const idLast = INPUT_TABLE_DATA_START_ROW + Math.max(inputRows.length, 1) - 1
+  const ctx: Ctx = {
+    globals: input.globals,
+    idRange: `${quoteSheet(INPUT_SHEET_NAME)}!$A$${INPUT_TABLE_DATA_START_ROW}:$A$${idLast}`,
+    lists,
+    lineItems: input.lineItems,
+  }
+
+  const lineTabRange = new Map<string, { range: string; count: number }>()
+  for (const plan of plans) writeChannelSheet(workbook, plan, ctx, lineTabRange)
+
+  // Rows built / Status, now that every tab's pacing rows are known.
+  const builtCol = inputColIndex("rows_built")
+  const statusCol = inputColIndex("status")
+  inputRows.forEach((line, idx) => {
+    const r = INPUT_TABLE_DATA_START_ROW + idx
+    const built = lineTabRange.get(line.line_item_id)
+    if (!built) return
+    const builtRef = `${colLetter(builtCol)}${r}`
+    inputSheet.getCell(r, builtCol).value = { formula: `COUNTIF(${built.range},$A${r})`, result: built.count }
+    inputSheet.getCell(r, statusCol).value = {
+      formula: `IF(${builtRef}>0,"Built","Not built")`,
+      result: built.count > 0 ? "Built" : "Not built",
+    }
+  })
+  stampAptos(inputSheet)
+  await inputSheet.protect("", { selectLockedCells: true, selectUnlockedCells: true })
+
+  writeGuideSheet(workbook, plans, input.publishers ?? [], input.containerBestPractice ?? [])
   writeRulesSheet(workbook)
   return workbook
 }
