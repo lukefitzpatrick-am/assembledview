@@ -342,6 +342,7 @@ Existing `/api/admin/*` handlers in this recount: **40** methods across **34** f
 | GET | `/api/dashboard/planned-to-date` | admin-only | requireRole | `app/api/dashboard/planned-to-date/route.ts` |
 | GET | `/api/data-quality` | admin-only | requireRole | `app/api/data-quality/route.ts` |
 | PATCH | `/api/data-quality/[id]` | admin-only | requireRole | `app/api/data-quality/[id]/route.ts` |
+| GET | `/api/data-quality/clients` | admin-only | requireRole | `app/api/data-quality/clients/route.ts` |
 | GET | `/api/finance/billing` | admin-only | requireRole | `app/api/finance/billing/route.ts` |
 | GET | `/api/finance/billing-partner` | admin-only | requireRole | `app/api/finance/billing-partner/route.ts` |
 | POST | `/api/finance/billing-partner/packs` | admin-only | requireRole | `app/api/finance/billing-partner/packs/route.ts` |

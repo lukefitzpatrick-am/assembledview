@@ -58,6 +58,19 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
       "Past relabels and undo opens the relabel log.",
     ],
   },
+  "/data-quality/clients": {
+    title: "Connected clients",
+    summary:
+      "Which clients and accounts are coming through each data source (Fivetran or emailed partner files) in the last 30 days, and clients with a live plan line on a source but no data from it.",
+    steps: [
+      { text: "Find a client by name or plan number. Each source lists its clients, plans, accounts, the last day in, rows and spend." },
+      { text: "Read Live, nothing coming through under a source: a live plan line expects data there and none has arrived. Check the account is connected in Fivetran, or that the partner is still emailing the report." },
+    ],
+    tips: [
+      "Not matched to a plan means data is arriving from that account but matches no published plan line. Link it on Sources.",
+      "Up to date means rows in for yesterday (the last weekday for Vistar).",
+    ],
+  },
   "/data-quality/queue": {
     title: "Data quality queue",
     summary:

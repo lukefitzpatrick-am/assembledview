@@ -847,6 +847,15 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     searchTerms: "data sources arrival fivetran snowflake missing late unmatched google meta channel factory",
   },
   {
+    path: "/data-quality/clients",
+    label: "Connected clients",
+    title: "Data quality · Connected clients",
+    icon: "Shield",
+    inPalette: true,
+    roles: ["admin"],
+    searchTerms: "connected clients accounts fivetran email data sources why is my data not there missing google meta channel factory vistar",
+  },
+  {
     path: "/data-quality/queue",
     label: "Data quality queue",
     title: "Data quality · Queue",

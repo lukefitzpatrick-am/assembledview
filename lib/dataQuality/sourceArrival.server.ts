@@ -48,27 +48,39 @@ const LIVE_CTE = `live AS (
                 AND TRY_TO_DATE(LEFT(TO_VARCHAR(b.value:endDate), 10))
     )`
 
-function factRows(table: string, where = ""): string {
+/** `account`: the fact's account column (search only), or null for the facts that carry none. */
+function factRows(table: string, where = "", account?: string | null): string {
+  const acct = account === undefined ? "" : `, ${account ?? "CAST(NULL AS VARCHAR)"} AS ACCT`
   return `
       SELECT f.CHANNEL, f.PLATFORM_LINE_ITEM_ID, f.LINE_ITEM_ID, CAST(f.DATE_DAY AS DATE) AS D,
-             COALESCE(f.IMPRESSIONS, 0) AS IM, COALESCE(f.AMOUNT_SPENT, 0) AS SP
+             COALESCE(f.IMPRESSIONS, 0) AS IM, COALESCE(f.AMOUNT_SPENT, 0) AS SP${acct}
       FROM ${table} f
       WHERE CAST(f.DATE_DAY AS DATE) >= DATEADD(day, -30, CURRENT_DATE())${where}`
 }
 
-export const DAILY_SQL = `
-    WITH ${labelMapOneCteSql()},
+/**
+ * The WITH body shared by DAILY_SQL and CONNECTED_SQL, ending in `rows_all`
+ * (SRC, D, IM, SP, RID, IGN): 30 days of the three pacing facts keyed by
+ * source, plus the Vistar and Channel Factory partner rows. One bind (the
+ * ignored keys). With `accounts`, rows also carry ACCT (search: the fact's
+ * CUSTOMER_ID) and PID (the platform id, for Meta's ad account lookup); the
+ * partner rows carry neither. Without, the text is DAILY_SQL's as it was.
+ */
+export function deliveryRowsCtes(accounts = false): string {
+  const acct = (expr: string | null) => (accounts ? expr : undefined)
+  const extra = (a: string, p: string) => (accounts ? `, ${a}, ${p}` : "")
+  return `${labelMapOneCteSql()},
     ${PUBLISHED_CTE},
     ${LIVE_CTE},
-    facts AS (${factRows("ASSEMBLEDVIEW.MART.PACING_FACT", "\n        AND f.CHANNEL NOT ILIKE 'Social%'")}
-      UNION ALL${factRows("ASSEMBLEDVIEW.MART.SOCIAL_PACING_FACT")}
-      UNION ALL${factRows("ASSEMBLEDVIEW.MART.SEARCH_PACING_FACT")}
+    facts AS (${factRows("ASSEMBLEDVIEW.MART.PACING_FACT", "\n        AND f.CHANNEL NOT ILIKE 'Social%'", acct(null))}
+      UNION ALL${factRows("ASSEMBLEDVIEW.MART.SOCIAL_PACING_FACT", "", acct(null))}
+      UNION ALL${factRows("ASSEMBLEDVIEW.MART.SEARCH_PACING_FACT", "", acct("NULLIF(TRIM(CAST(f.CUSTOMER_ID AS VARCHAR)), '')"))}
     ),
     ignored AS (SELECT value::string AS K FROM TABLE(FLATTEN(input => PARSE_JSON(?)))),
     keyed AS (
       SELECT ${SOURCE_KEY_SQL} AS SRC, f.D, f.IM, f.SP,
              LOWER(TRIM(CAST(${resolvedLineIdSql("f", "m")} AS VARCHAR))) AS RID,
-             i.K IS NOT NULL AS IGN
+             i.K IS NOT NULL AS IGN${extra("f.ACCT", "TRIM(CAST(f.PLATFORM_LINE_ITEM_ID AS VARCHAR)) AS PID")}
       FROM facts f
       ${labelMapJoinSql("f", "m")}
       LEFT JOIN ignored i ON i.K = f.CHANNEL || '|' || TRIM(CAST(f.PLATFORM_LINE_ITEM_ID AS VARCHAR))
@@ -80,19 +92,23 @@ export const DAILY_SQL = `
       GROUP BY 1
     ),
     rows_all AS (
-      SELECT SRC, D, IM, SP, RID, IGN FROM keyed WHERE SRC IS NOT NULL AND SRC NOT IN ('channel_factory', 'vistar')
+      SELECT SRC, D, IM, SP, RID, IGN${extra("ACCT", "PID")} FROM keyed WHERE SRC IS NOT NULL AND SRC NOT IN ('channel_factory', 'vistar')
       UNION ALL
       SELECT 'vistar', CAST(r.REPORT_DATE AS DATE), COALESCE(r.IMPRESSIONS, 0), COALESCE(r.AMOUNT_SPENT, 0),
-             LOWER(TRIM(COALESCE(REGEXP_SUBSTR(r.AV_LINE_ITEM_ID, '[A-Za-z]{3,}[0-9]{3}P[VO][0-9]+', 1, 1, 'i'), vm.id))), FALSE
+             LOWER(TRIM(COALESCE(REGEXP_SUBSTR(r.AV_LINE_ITEM_ID, '[A-Za-z]{3,}[0-9]{3}P[VO][0-9]+', 1, 1, 'i'), vm.id))), FALSE${extra("CAST(NULL AS VARCHAR)", "CAST(NULL AS VARCHAR)")}
       FROM ASSEMBLEDVIEW.RAW.PARTNER_DELIVERY_DAILY r
       LEFT JOIN vistar_map vm ON vm.io_key = LOWER(TRIM(r.PARTNER_INSERTION_ORDER_ID))
       WHERE r.SOURCE IN ('Vistar', 'Vistar manual') AND CAST(r.REPORT_DATE AS DATE) >= DATEADD(day, -30, CURRENT_DATE())
       UNION ALL
       SELECT 'channel_factory', CAST(r.REPORT_DATE AS DATE), COALESCE(r.IMPRESSIONS, 0), 0,
-             NULLIF(LOWER(TRIM(r.AV_LINE_ITEM_ID)), ''), FALSE
+             NULLIF(LOWER(TRIM(r.AV_LINE_ITEM_ID)), ''), FALSE${extra("CAST(NULL AS VARCHAR)", "CAST(NULL AS VARCHAR)")}
       FROM ASSEMBLEDVIEW.RAW.PARTNER_DELIVERY_DAILY r
       WHERE r.SOURCE = 'Channel Factory' AND CAST(r.REPORT_DATE AS DATE) >= DATEADD(day, -30, CURRENT_DATE())
-    )
+    )`
+}
+
+export const DAILY_SQL = `
+    WITH ${deliveryRowsCtes()}
     SELECT 'day' AS KIND, a.SRC, TO_VARCHAR(a.D, 'YYYY-MM-DD') AS D,
            -- Matched: on a published line, or nothing to match (Luke 15 Dec, C-690):
            -- a name marked "Not ours", or a row with no impressions and no spend
@@ -179,16 +195,20 @@ export function foldArrival(daily: Row[], sync: Row[]): SourceArrivalRead[] {
   return [...byKey.values()]
 }
 
-/** One bind: the ignored names' keys (`channel|platform id`) as a JSON array. */
-export async function readSourceArrival(): Promise<SourceArrivalRead[]> {
-  // A failed or slow (5 s) ignored read only counts those names as unmatched again.
-  const ignored = await Promise.race([
+/** The ignored keys for the one bind. A failed or slow (5 s) read only counts those names as unmatched again. */
+export async function ignoredKeysSoon(): Promise<Set<string>> {
+  return Promise.race([
     liveIgnoredKeys(),
     new Promise<Set<string>>((resolve) => setTimeout(() => resolve(new Set()), 5_000).unref?.()),
   ]).catch((err) => {
     console.error("[dataQuality] ignored names read failed", err)
     return new Set<string>()
   })
+}
+
+/** One bind: the ignored names' keys (`channel|platform id`) as a JSON array. */
+export async function readSourceArrival(): Promise<SourceArrivalRead[]> {
+  const ignored = await ignoredKeysSoon()
   const [daily, sync] = await Promise.all([
     querySnowflake<Row>(DAILY_SQL, [JSON.stringify([...ignored])], { label: "dq-sources-daily", timeoutMs: 60_000 }),
     querySnowflake<Row>(SYNC_SQL, [], { label: "dq-sources-sync", timeoutMs: 60_000 }),
