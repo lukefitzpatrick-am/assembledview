@@ -13,7 +13,7 @@ import {
   type NamingGridRow,
 } from "@/components/trafficking/NamingLevelGrid"
 import { MediaPlanEditorHero } from "@/components/mediaplans/MediaPlanEditorHero"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useToast } from "@/components/ui/use-toast"
 import { setAssistantContext, clearAssistantContext } from "@/lib/assistantBridge"
@@ -822,6 +822,13 @@ export function TraffickingBuilder({ mbaNumber }: TraffickingBuilderProps) {
       />
       <PlanUnmatchedDeliveryPanel mbaNumber={mbaNumber} />
       <MetaSettingsCheckPanel mbaNumber={mbaNumber} />
+      {tabs.some((t) => t.platform === "meta") ? (
+        <div>
+          <Link href={`/mediaplans/mba/${encodeURIComponent(mbaNumber)}/meta-ads`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Build Meta ads
+          </Link>
+        </div>
+      ) : null}
 
       {tabs.length === 0 ? (
         <div className="rounded-card border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground shadow-e1">

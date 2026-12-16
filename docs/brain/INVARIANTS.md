@@ -247,6 +247,7 @@ pct === 100 → fee = 0 (division guard)
 - `line_item_id` is ALWAYS the last element at each platform's pacing-grain level. `_` inside values, `-` as separator, charset `[a-z0-9_+x]`.
 - Search suffix rule: the AV line-item code is the segment after the LAST hyphen in the ad/asset group name; codes are alphanumeric (no internal hyphens). Renaming in Google Ads breaks spend rollup.
 - Trafficking builder is deliberately **non-persistent** (a download generator). Don't add a save; future pushes recompose from plan + templates.
+- The Meta ad builder (`/mediaplans/mba/[mba]/meta-ads`, Luke Q300-313, Q753-756) is a separate, saved build (`meta_ad_builds`). Its names come from the same Meta templates. Each ad set points at exactly one published plan line and ends in its line id; a line can have many campaigns and ad sets (Q305). Nothing is sent to Meta unless a person presses to send it, and AV never changes an ad set because the plan changed (Q756: flagged, the person accepts).
 - Xano JSON is snake_case; FKs are `clients_id`, `users_id`, `media_plan_id`. `mp_client_name` is the DB column, `client_name` the Xano input alias; both plan pages' form uses `mp_client_name` and `mba_number`.
 - Publisher KPI `publisher` field stores the Xano publisher ID string, not the display name.
 
