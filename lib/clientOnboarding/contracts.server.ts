@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 
 import { put } from "@vercel/blob"
-import { and, asc, eq, isNull } from "drizzle-orm"
+import { and, asc, desc, eq, isNull, ne } from "drizzle-orm"
 
 import { getDb } from "@/db"
 import { clientContractFiles, clients } from "@/db/schema"
@@ -15,11 +15,13 @@ import { CLIENT_FEE_FIELD_BY_MEDIA } from "@/lib/finance/clientFeeChannels"
 
 import { CHANNEL_MIX } from "./contracts/options"
 import {
+  commercialTermsOf,
   CONTRACT_OPTION_DEFAULTS,
   contractFileName,
   fillContract,
   signedFileName,
   type ContractDocument,
+  type CommercialTerms,
   type ContractInput,
   type FeeRow,
 } from "./contracts/fill"
@@ -71,12 +73,17 @@ async function defaultsFor(clientId: number): Promise<ContractDefaults | null> {
   if (!c) return null
   const row = c as unknown as Record<string, unknown>
   const clientFees: Record<string, number> = {}
-  const feeRows: FeeRow[] = CHANNEL_MIX.map((ch) => {
+  // In scope to start: every channel with a fee on the client record, else the template's Paid Search and Paid Social.
+  const withFee: FeeRow[] = CHANNEL_MIX.flatMap((ch) => {
     const field = CLIENT_FEE_FIELD_BY_MEDIA[ch.key as keyof typeof CLIENT_FEE_FIELD_BY_MEDIA]
     const fee = field ? num(row[field.replace(/_([a-z])/g, (_, x: string) => x.toUpperCase())]) : null
-    if (fee !== null && fee > 0) clientFees[ch.label] = fee
-    return { channel: ch.label, feePct: fee !== null && fee > 0 ? fee : null, commissionPct: null }
+    if (fee === null || fee <= 0) return []
+    clientFees[ch.label] = fee
+    return [{ channel: ch.label, key: ch.key, feePct: fee, commission: false }]
   })
+  const feeRows: FeeRow[] = withFee.length
+    ? withFee
+    : CHANNEL_MIX.filter((ch) => ch.key === "search" || ch.key === "socialMedia").map((ch) => ({ channel: ch.label, key: ch.key, feePct: null, commission: false }))
   const monthly = num(c.monthlyretainer)
   const address = [c.streetaddress, c.suburb, [c.stateDropdown, c.postcode].filter(Boolean).join(" ")].filter((s) => s && String(s).trim()).join(", ")
   return {
@@ -124,6 +131,29 @@ export async function readContract(clientId: number): Promise<ContractRead> {
   const defaults = await defaultsFor(clientId)
   if (!(await isMarkerApplied(CONTRACTS_MARKER))) return { ready: false, files: [], defaults }
   return { ready: true, files: (await liveFiles(clientId)).map(toFile), defaults }
+}
+
+/** Q688 Copy from a client: other clients with a live agreement draft, by name. */
+export async function copyableClients(clientId: number): Promise<{ clientId: number; name: string }[]> {
+  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return []
+  const rows = await getDb()
+    .selectDistinct({ clientId: clientContractFiles.clientId, name: clients.mpClientName })
+    .from(clientContractFiles)
+    .innerJoin(clients, eq(clients.id, clientContractFiles.clientId))
+    .where(and(eq(clientContractFiles.kind, "draft"), eq(clientContractFiles.document, "agreement"), isNull(clientContractFiles.archivedAt), ne(clientContractFiles.clientId, clientId)))
+  return rows.map((r) => ({ clientId: r.clientId, name: r.name ?? `Client ${r.clientId}` })).sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** The deal parts of another client's newest live agreement draft. Null when it has none. */
+export async function copyTermsFrom(fromClientId: number): Promise<CommercialTerms | null> {
+  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return null
+  const [row] = await getDb()
+    .select({ filled: clientContractFiles.filled })
+    .from(clientContractFiles)
+    .where(and(eq(clientContractFiles.clientId, fromClientId), eq(clientContractFiles.kind, "draft"), eq(clientContractFiles.document, "agreement"), isNull(clientContractFiles.archivedAt)))
+    .orderBy(desc(clientContractFiles.createdAt), desc(clientContractFiles.id))
+    .limit(1)
+  return row ? commercialTermsOf(row.filled) : null
 }
 
 /** Evidence for checklist items 1.10 (an agreement draft) and 1.11 (a signed agreement, or the admin's override). Empty before 0169. */

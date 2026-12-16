@@ -4,6 +4,8 @@ import { withAdminAudit } from "@/lib/audit/adminAudit"
 import {
   archiveContractFile,
   contractDownload,
+  copyableClients,
+  copyTermsFrom,
   makeDrafts,
   readContract,
   startWithoutSigned,
@@ -23,6 +25,8 @@ export const dynamic = "force-dynamic"
  * A client's contract step (CC4, Q533 to Q537, Q576). Admin only, like the client hub. AV never sends a contract.
  *   GET                 drafts, signed copies and the override, plus the form's defaults
  *   GET ?file=<id>      download one file
+ *   GET ?copy=list      other clients with an agreement draft (Q688 Copy from a client)
+ *   GET ?copy=<id>      that client's deal terms (deal type, media rows, retainer, terms), not its parties
  *   POST { action: "draft", input, withAppointment }   fill and keep the agreement, terms (and letter)
  *   POST { action: "override", reason }                Start without signed contract
  *   POST { action: "archive", id }                     take a file or the override off the card
@@ -55,6 +59,13 @@ export async function GET(request: NextRequest, { params }: Ctx) {
           ...FILE_RESPONSE_HEADERS,
         },
       })
+    }
+    const copy = request.nextUrl.searchParams.get("copy")
+    if (copy === "list") return NextResponse.json({ clients: await copyableClients(clientId) })
+    if (copy !== null) {
+      const from = Number(copy)
+      const terms = Number.isInteger(from) && from > 0 && from !== clientId ? await copyTermsFrom(from) : null
+      return terms ? NextResponse.json({ terms }) : bad("That client has no agreement draft to copy.", 404)
     }
     return NextResponse.json(await readContract(clientId))
   } catch (err) {

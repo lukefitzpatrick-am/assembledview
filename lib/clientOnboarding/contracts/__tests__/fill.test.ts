@@ -4,8 +4,8 @@ import test from "node:test"
 
 import JSZip from "jszip"
 
-import { CONTRACT_OPTION_DEFAULTS, contractFileName, daysInWords, feeDivisor, fillContract, retainerLines, signedFileName, termEnd, type ContractInput } from "../fill"
-import { mergeFeeRows, money } from "../options"
+import { commercialTermsOf, CONTRACT_OPTION_DEFAULTS, contractFileName, daysInWords, feeDivisor, fillContract, retainerLines, signedFileName, termEnd, type ContractInput } from "../fill"
+import { agreementSummary, CHANNEL_MIX, mergeFeeRows, money, scopeOf, serviceOfChannel } from "../options"
 
 const ASSETS = "lib/clientOnboarding/contracts/assets"
 const input: ContractInput = {
@@ -19,9 +19,9 @@ const input: ContractInput = {
   paymentDays: 30,
   ...CONTRACT_OPTION_DEFAULTS,
   feeRows: [
-    { channel: "Search", feePct: 15, commissionPct: null },
-    { channel: "Television", feePct: null, commissionPct: 10 },
-    { channel: "Prog Display", feePct: 12.5, commissionPct: null },
+    { channel: "Search", key: "search", feePct: 15, commission: false },
+    { channel: "Television", key: "television", feePct: null, commission: true },
+    { channel: "Prog Display", key: "progDisplay", feePct: 12.5, commission: false },
   ],
   today: "2026-12-15",
 }
@@ -60,8 +60,8 @@ test("the agreement: every placeholder filled, fee section per channel, a docx",
     "03/01/2030",
     "thirty (30)",
     "For the buying of Television",
-    "retain agency commission of 10%",
-    "The Agency will charge a service fee of 12.5%.",
+    "the Agency will retain that agency commission as payment for the provision of Service.",
+    "The Agency will charge an activation fee of 12.5%.",
     "Gross cost of activity / 0.875 = Nett Cost to Client",
   ]) assert.ok(xml.includes(s), s)
   // The three example blocks are gone; the outside-scope block stays.
@@ -89,31 +89,36 @@ test("letter of appointment and terms", async () => {
 
 test("the form is checked at the route", async () => {
   const { parseContractInput } = await import("../fill")
-  const ok = parseContractInput({ startDate: "2027-01-04", termYears: 3, noticeDays: 90, paymentDays: "", legalName: " A  B ", feeRows: [{ channel: "Search", feePct: "15", commissionPct: "" }] })
+  const ok = parseContractInput({ startDate: "2027-01-04", termYears: 3, noticeDays: 90, paymentDays: "", legalName: " A  B ", feeRows: [{ channel: "Search", key: "search", feePct: "15" }] })
   assert.deepEqual(ok, {
-    input: { ...CONTRACT_OPTION_DEFAULTS, legalName: "A B", tradingName: "", abn: "", address: "", startDate: "2027-01-04", termYears: 3, noticeDays: 90, paymentDays: null, feeRows: [{ channel: "Search", feePct: 15, commissionPct: null }] },
+    input: { ...CONTRACT_OPTION_DEFAULTS, legalName: "A B", tradingName: "", abn: "", address: "", startDate: "2027-01-04", termYears: 3, noticeDays: 90, paymentDays: null, inScope: ["search"], feeRows: [{ channel: "Search", key: "search", feePct: 15, commission: false }] },
   })
   assert.deepEqual(parseContractInput({ startDate: "2027-02-30", termYears: 3, noticeDays: 90 }), { error: "Pick a start date." })
-  assert.deepEqual(parseContractInput({ startDate: "2027-01-04", termYears: 3, noticeDays: 90, feeRows: [{ channel: "Search", feePct: 120 }] }), { error: "Search: percentages are 0 to 99.99." })
-  assert.deepEqual(parseContractInput({ startDate: "2027-01-04", termYears: 3, noticeDays: 90, feeRows: [{ channel: "", feePct: 1 }] }), { error: "Every fee row needs a channel name." })
+  assert.deepEqual(parseContractInput({ startDate: "2027-01-04", termYears: 3, noticeDays: 90, feeRows: [{ channel: "Search", feePct: 120 }] }), { error: "Search: the activation fee is 0 to 99.99%." })
+  assert.deepEqual(parseContractInput({ startDate: "2027-01-04", termYears: 3, noticeDays: 90, feeRows: [{ channel: "", feePct: 1 }] }), { error: "Every media row needs a channel name." })
   const base = { startDate: "2027-01-04", termYears: 3, noticeDays: 90 }
-  assert.deepEqual(parseContractInput({ ...base, feesOn: false }), { error: "With no fees, add a retainer: the agreement needs one or the other." })
-  assert.deepEqual(parseContractInput({ ...base, inScope: ["zz"] }), { error: "Tick at least one service in scope." })
+  assert.deepEqual(parseContractInput({ ...base, feesOn: false, services: ["l"] }), { error: "Retainer only needs the retainer's monthly fee." })
+  assert.deepEqual(parseContractInput({ ...base, pricing: "fixed_cost", services: ["zz"] }), { error: "Tick at least one channel or service in scope." })
   assert.deepEqual(parseContractInput({ ...base, retainer: { monthlyFee: "15100", atRiskPct: "60" } }), { error: "The amount at risk is 0 to 50% of the fee." })
-  const r = parseContractInput({ ...base, feesOn: false, retainer: { monthlyFee: "15100", atRiskPct: "10", kpis: [" Page views ", ""] }, auditRights: false, inScope: ["b", "b", "p"] })
+  const r = parseContractInput({ ...base, pricing: "retainer_only", retainer: { monthlyFee: "15100", atRiskPct: "10", kpis: [" Page views ", ""] }, auditRights: false, feeRows: [{ channel: "Television", key: "television" }], services: ["p", "p", "b"] })
   assert.ok("input" in r)
   if ("input" in r) {
     assert.deepEqual(r.input.retainer, { monthlyFee: 15100, atRiskPct: 10, npsSharePct: 50, npsMin: 7, kpis: ["Page views"] })
     assert.deepEqual(r.input.inScope, ["b", "p"])
+    assert.equal(r.input.pricing, "retainer_only")
     assert.equal(r.input.auditRights, false)
   }
-  assert.deepEqual(parseContractInput({ ...base, retainer: { monthlyFee: 100 }, feeRows: [{ channel: "Search" }] }), { error: "Give at least one fee or commission rate, or untick fees." })
+  assert.deepEqual(parseContractInput({ ...base, retainer: { monthlyFee: 100 }, feeRows: [{ channel: "Search" }] }), { error: "Give at least one activation fee or tick commission retained, or pick another deal type." })
+  const fixed = parseContractInput({ ...base, pricing: "fixed_cost", feeRows: [{ channel: "Search", key: "search" }, { channel: "Podcasts" }] })
+  assert.ok("input" in fixed && fixed.input.pricing === "fixed_cost" && fixed.input.inScope.join() === "search,h")
+  const commission = parseContractInput({ ...base, feeRows: [{ channel: "Radio", key: "radio", commission: true }] })
+  assert.ok("input" in commission && commission.input.feeRows[0].commission === true)
   const odd = parseContractInput({ ...base, rollover: false, rolloverDays: "abc", feeRows: [{ channel: "Search", feePct: "12.345" }] })
   assert.ok("input" in odd && odd.input.feeRows[0].feePct === 12.35 && odd.input.rolloverDays === 90)
 })
 
 test("typed text with $ patterns and XML characters keeps every part well formed", async () => {
-  const odd = { ...input, legalName: `A & B <Pty> "Ltd"`, tradingName: "Cash $' Co", address: "1 Rd $& more", feeRows: [{ channel: "Search & Social $`", feePct: 15, commissionPct: null }] }
+  const odd = { ...input, legalName: `A & B <Pty> "Ltd"`, tradingName: "Cash $' Co", address: "1 Rd $& more", feeRows: [{ channel: "Search & Social $`", feePct: 15, commission: false }] }
   const out = await fillContract(readFileSync(`${ASSETS}/Assembled-Media-Services-Agreement.dotx`), "agreement", odd)
   assert.deepEqual(out.leftUnfilled, [])
   const zip = await JSZip.loadAsync(out.bytes)
@@ -129,13 +134,13 @@ test("typed text with $ patterns and XML characters keeps every part well formed
 
 test("same rates share one clause; money; the PRIP in the Hartmann wording", () => {
   assert.deepEqual(mergeFeeRows([
-    { channel: "Television", feePct: null, commissionPct: 10 },
-    { channel: "Radio", feePct: null, commissionPct: 10 },
-    { channel: "Search", feePct: 15, commissionPct: null },
-    { channel: "Cinema", feePct: null, commissionPct: null },
+    { channel: "Television", feePct: null, commission: true },
+    { channel: "Radio", feePct: null, commission: true },
+    { channel: "Search", feePct: 15, commission: false },
+    { channel: "Cinema", feePct: null, commission: false },
   ]), [
-    { channels: ["Television", "Radio"], feePct: null, commissionPct: 10 },
-    { channels: ["Search"], feePct: 15, commissionPct: null },
+    { channels: ["Television", "Radio"], feePct: null, commission: true },
+    { channels: ["Search"], feePct: 15, commission: false },
   ])
   assert.equal(money(15100), "$15,100")
   assert.equal(money(1510.5), "$1,510.50")
@@ -152,7 +157,7 @@ test("same rates share one clause; money; the PRIP in the Hartmann wording", () 
 test("retainer only, no audit, no rollover, services and other terms", async () => {
   const out = await fillContract(readFileSync(`${ASSETS}/Assembled-Media-Services-Agreement.dotx`), "agreement", {
     ...input,
-    feesOn: false,
+    pricing: "retainer_only",
     retainer: { monthlyFee: 15100, atRiskPct: 10, npsSharePct: 50, npsMin: 7, kpis: [] },
     auditRights: false,
     rollover: false,
@@ -164,7 +169,7 @@ test("retainer only, no audit, no rollover, services and other terms", async () 
   for (const s of [
     "Monthly Payable Fee: $15,100 + GST.",
     "Performance related incentive payment (PRIP)",
-    "The Agency will not charge a service fee or retain agency commission",
+    "The Agency will not charge an activation fee or retain agency commission",
     "Other agreed terms",
     "Fees are reviewed each July.",
     "EDM platform management and sending",
@@ -185,4 +190,48 @@ test("rollover keeps its own notice days; everything in scope drops the outside 
   assert.ok(xml.includes("is not received 30 days prior"))
   assert.ok(!xml.includes("The Agency may also provide Services"))
   assert.ok(xml.includes("Responsibility and Audit"))
+})
+
+test("fixed cost: no fee or commission clause, the fixed cost wording instead", async () => {
+  const out = await fillContract(readFileSync(`${ASSETS}/Assembled-Media-Services-Agreement.dotx`), "agreement", { ...input, pricing: "fixed_cost" })
+  assert.deepEqual(out.leftUnfilled, [])
+  const { xml } = await text(out.bytes)
+  for (const s of ["Media costs", "Media is charged at the fixed cost set out in each media plan approved by the Client."]) assert.ok(xml.includes(s), s)
+  for (const s of ["For the buying of", "activation fee", "retain that agency commission", "Nett Cost to Client"]) assert.ok(!xml.includes(s), s)
+})
+
+test("scope lines come from the channel rows (Q685), two contract-only rows (Q686)", () => {
+  const offline = CHANNEL_MIX.filter((c) => c.group === "offline").map((c) => c.key)
+  assert.deepEqual(offline.slice(-2), ["catalogues", "otherMedia"])
+  assert.equal(CHANNEL_MIX.findIndex((c) => c.key === "otherMedia") + 1, CHANNEL_MIX.findIndex((c) => c.group === "digital"))
+  assert.equal(serviceOfChannel("newspaper"), "e")
+  assert.equal(serviceOfChannel("progOoh"), "d")
+  assert.equal(serviceOfChannel(null), "h")
+  assert.deepEqual(scopeOf([{ key: "magazines" }, { key: "search" }, { key: "bvod" }], ["l", "a"]), ["search", "a", "e", "l"])
+})
+
+test("the agreement panel in plain words, and what is missing", () => {
+  const base = { legalName: "Revel Pty Ltd", abn: "1", address: "x", startDate: "2026-12-16", termYears: 3, noticeDays: 90, paymentDays: 30, services: [], retainer: null, auditRights: true, rollover: true, rolloverDays: 90, otherTerms: [] }
+  const fees = agreementSummary({ ...base, pricing: "fees", feeRows: [{ channel: "Paid Search", key: "search", feePct: 10, commission: false }, { channel: "Radio", key: "radio", feePct: null, commission: true }, { channel: "Cinema", key: "cinema", feePct: null, commission: false }] })
+  assert.equal(fees.parts[1].text, "Paid Search: an activation fee of 10%. Radio: agency commission retained. Cinema: in scope, no fee or commission.")
+  assert.deepEqual(fees.missing, [])
+  const fixed = agreementSummary({ ...base, legalName: "", pricing: "fixed_cost", feeRows: [] })
+  assert.equal(fixed.parts[1].title, "Media costs")
+  assert.deepEqual(fixed.missing, ["client legal name", "a channel or service in scope"])
+  assert.deepEqual(agreementSummary({ ...base, pricing: "retainer_only", feeRows: [{ channel: "Radio", key: "radio", feePct: null, commission: false }] }).missing, ["the retainer's monthly fee"])
+})
+
+test("copy from a client reads old and new saved drafts", () => {
+  const old = commercialTermsOf({ feesOn: true, feeRows: [{ channel: "Radio", feePct: null, commissionPct: 10 }, { channel: "Cinema", feePct: null, commissionPct: null }], inScope: ["search", "l"], auditRights: false })
+  // Radio by its rate; Paid Search from the old scope line "search", which had no rate.
+  assert.deepEqual(old?.feeRows, [{ channel: "Radio", key: "radio", feePct: null, commission: true }, { channel: "Paid Search", key: "search", feePct: null, commission: false }])
+  assert.deepEqual(old?.services, ["l"])
+  assert.equal(old?.pricing, "fees")
+  assert.equal(old?.auditRights, false)
+  assert.equal(commercialTermsOf({ feesOn: false })?.pricing, "retainer_only")
+  const now = commercialTermsOf({ pricing: "fixed_cost", feeRows: [{ channel: "Cinema", key: "cinema", feePct: null, commission: false }] })
+  assert.deepEqual(now?.feeRows, [{ channel: "Cinema", key: "cinema", feePct: null, commission: false }])
+  assert.equal(commercialTermsOf(null), null)
+  const typed = commercialTermsOf({ pricing: "fees", feeRows: [{ channel: "Radio", key: null, feePct: 5, commission: false }] })
+  assert.equal(typed?.feeRows[0].key, null)
 })

@@ -1,9 +1,11 @@
 /**
- * CC4b (Luke 16 Dec): the contract card's choices. Pure, shared by the card and the fill.
- * - Fee rows come from the app's channel mix (CLIENT_FEE_CHANNELS), grouped Offline, Digital
- *   and Programmatic, each with a fee % and a commission retained %.
- * - Services a to p (Luke's list, as written) plus the template's Paid Search and Paid Social
- *   lines, each ticked in or out of the core scope of work.
+ * CC4b and CC4d (Luke 16 Dec, Q683 to Q689): the contract card's choices. Pure, shared by the card and the fill.
+ * - One scope table. Media rows come from the app's channel mix (CLIENT_FEE_CHANNELS) plus two contract-only
+ *   rows, grouped Offline, Digital and Programmatic; each ticked row is in scope and can carry an activation
+ *   fee % and a yes/no commission retained tick (Q684). Service rows i to p have only the tick.
+ * - The scope lines a to h, Paid Search and Paid Social come from the ticked media rows (Q685).
+ * - How the agency is paid is a deal type (Q688): activation fee or commission on media, retainer only,
+ *   or fixed cost (the client pays the media plan's figures and the agreement shows no fee or commission).
  */
 import { CLIENT_FEE_CHANNELS } from "@/lib/finance/clientFeeChannels"
 
@@ -26,6 +28,12 @@ const CONTRACT_NAME: Record<string, string> = {
 
 export type ChannelMixRow = { key: string; label: string; group: ChannelGroup }
 
+/** Q686: scope lines g and h have no channel in the app's mix, so the contract adds them as Offline rows. */
+const CONTRACT_ONLY_ROWS: ChannelMixRow[] = [
+  { key: "catalogues", label: "Catalogues or inserts", group: "offline" },
+  { key: "otherMedia", label: "All other paid media", group: "offline" },
+]
+
 const groupOf = (g: (typeof CLIENT_FEE_CHANNELS)[number]["group"], mediaType: string): ChannelGroup =>
   g === "programmatic" ? "programmatic" : g === "traditional" || mediaType === "integration" ? "offline" : "digital"
 
@@ -36,7 +44,7 @@ export const CHANNEL_MIX: ChannelMixRow[] = (["offline", "digital", "programmati
     label: CONTRACT_NAME[c.mediaType] ?? c.label,
     group,
   })),
-)
+).flatMap((row, i, all) => (row.group === "offline" && all[i + 1]?.group !== "offline" ? [row, ...CONTRACT_ONLY_ROWS] : [row]))
 
 export type ServiceKey =
   | "search" | "social" | "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m" | "n" | "o" | "p"
@@ -68,22 +76,59 @@ export const DEFAULT_IN_SCOPE: ServiceKey[] = ["search", "social"]
 
 export const isServiceKey = (v: unknown): v is ServiceKey => SERVICES.some((s) => s.key === v)
 
-/** One fee row in the agreement: a channel (from the mix, or typed for a custom row) and its rates. */
-export type FeeRow = { channel: string; feePct: number | null; commissionPct: number | null }
+/** Q685: the scope line each media row belongs to. A typed row, or a key not listed, is "All Other Paid Media Activities". */
+const SERVICE_OF_CHANNEL: Record<string, ServiceKey> = {
+  search: "search",
+  socialMedia: "social",
+  digiDisplay: "a",
+  digiAudio: "a",
+  digiVideo: "a",
+  bvod: "a",
+  progDisplay: "a",
+  progVideo: "a",
+  progBvod: "a",
+  progAudio: "a",
+  television: "b",
+  radio: "c",
+  ooh: "d",
+  progOoh: "d",
+  newspaper: "e",
+  magazines: "e",
+  cinema: "f",
+  catalogues: "g",
+}
+export const serviceOfChannel = (key: string | null | undefined): ServiceKey => SERVICE_OF_CHANNEL[key ?? ""] ?? "h"
+
+/** Service rows i to p: in or out of scope, no fee (Q683 table). */
+export const SERVICE_ROWS = SERVICES.filter((x) => "ijklmnop".includes(x.key) && x.key.length === 1)
+
+/** The scope lines in the agreement: from the ticked media rows plus the ticked service rows. */
+export function scopeOf(rows: { key?: string | null }[], services: ServiceKey[]): ServiceKey[] {
+  const keys = new Set<ServiceKey>([...rows.map((r) => serviceOfChannel(r.key)), ...services.filter((k) => SERVICE_ROWS.some((x) => x.key === k))])
+  return SERVICES.map((x) => x.key).filter((k) => keys.has(k))
+}
+
+/** Q688: how the agency is paid. "fees" = activation fee and or commission retained per channel. */
+export type Pricing = "fees" | "retainer_only" | "fixed_cost"
+
+/**
+ * One in-scope media row in the agreement: a channel (from the mix by key, or typed with no key),
+ * its activation fee % and whether commission is retained (Q684: a yes or no, no %).
+ */
+export type FeeRow = { channel: string; key?: string | null; feePct: number | null; commission: boolean }
 
 /**
  * Rows with the same fee and commission become one block ("Television, Radio and Out of Home"),
- * so the agreement does not repeat the same three lines for each channel. Rows with neither are left out.
+ * so the agreement does not repeat the same lines for each channel. Rows with neither are left out.
  */
-export function mergeFeeRows(rows: FeeRow[]): { channels: string[]; feePct: number | null; commissionPct: number | null }[] {
-  const out: { channels: string[]; feePct: number | null; commissionPct: number | null }[] = []
+export function mergeFeeRows(rows: FeeRow[]): { channels: string[]; feePct: number | null; commission: boolean }[] {
+  const out: { channels: string[]; feePct: number | null; commission: boolean }[] = []
   for (const r of rows) {
     const fee = r.feePct || null
-    const com = r.commissionPct || null
-    if (!fee && !com) continue
-    const same = out.find((o) => o.feePct === fee && o.commissionPct === com)
+    if (!fee && !r.commission) continue
+    const same = out.find((o) => o.feePct === fee && o.commission === r.commission)
     if (same) same.channels.push(r.channel)
-    else out.push({ channels: [r.channel], feePct: fee, commissionPct: com })
+    else out.push({ channels: [r.channel], feePct: fee, commission: r.commission })
   }
   return out
 }
@@ -109,4 +154,74 @@ export type RetainerTerms = {
 export function money(n: number): string {
   const whole = Number.isInteger(Math.round(n * 100) / 100) && Math.round(n * 100) % 100 === 0
   return `$${n.toLocaleString("en-AU", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`
+}
+
+/** What the card's "The agreement will say" panel needs (option 3, Q683). */
+export type SummaryInput = {
+  legalName: string
+  abn: string
+  address: string
+  startDate: string
+  termYears: number | null
+  noticeDays: number | null
+  paymentDays: number | null
+  pricing: Pricing
+  feeRows: FeeRow[]
+  services: ServiceKey[]
+  retainer: RetainerTerms | null
+  auditRights: boolean
+  rollover: boolean
+  rolloverDays: number | null
+  otherTerms: string[]
+}
+
+const PRICING_LINE: Record<Exclude<Pricing, "fees">, string> = {
+  retainer_only: "No activation fee and no commission retained on media: the retainer is the Agency's whole payment.",
+  fixed_cost: "Media is charged at the fixed cost in each approved media plan, which includes the Agency's charges. The agreement shows no fee or commission.",
+}
+
+/**
+ * The agreement in plain words, as the person builds it, and what is still missing before
+ * the draft is worth making. Plain words only: the Word file's clauses are fill.ts's.
+ */
+export function agreementSummary(c: SummaryInput): { parts: { title: string; text: string }[]; missing: string[] } {
+  const scope = scopeOf(c.feeRows, c.services)
+  const label = (k: ServiceKey) => SERVICES.find((x) => x.key === k)!.label
+  const parts: { title: string; text: string }[] = []
+  parts.push({ title: "Scope of work", text: scope.length ? `${listWords(scope.map(label))}. Everything else is outside the scope and needs a fee agreed in writing.` : "Nothing ticked yet." })
+  if (c.pricing === "fees") {
+    const blocks = mergeFeeRows(c.feeRows)
+    const none = c.feeRows.filter((r) => !r.feePct && !r.commission).map((r) => r.channel)
+    const lines = blocks.map((b) => {
+      const what = [b.feePct ? `an activation fee of ${b.feePct}%` : "", b.commission ? "agency commission retained" : ""].filter(Boolean).join(" and ")
+      return `${listWords(b.channels)}: ${what}.`
+    })
+    if (none.length) lines.push(`${listWords(none)}: in scope, no fee or commission.`)
+    parts.push({ title: "Media fees", text: lines.join(" ") || "No rates yet." })
+  } else parts.push({ title: c.pricing === "fixed_cost" ? "Media costs" : "Media fees", text: PRICING_LINE[c.pricing] })
+  if (c.retainer) {
+    const r = c.retainer
+    const risk = r.atRiskPct ?? 0
+    parts.push({
+      title: "Retainer",
+      text: `${money(r.monthlyFee)} a month ex GST.${risk > 0 ? ` ${risk}% held at risk as a performance payment: ${r.npsSharePct}% on client satisfaction (NPS ${r.npsMin} or more), the rest on business objectives, checked quarterly.` : ""}`,
+    })
+  }
+  const terms = [
+    c.termYears ? `${c.termYears} year${c.termYears === 1 ? "" : "s"} from ${c.startDate ? c.startDate.split("-").reverse().join("/") : "the start date"}` : "",
+    c.noticeDays ? `${c.noticeDays} days notice` : "",
+    c.paymentDays ? `payment in ${c.paymentDays} days` : "",
+    c.auditRights ? "client audit rights" : "no audit clause",
+    c.rollover ? `rolls over unless ${c.rolloverDays ?? 90} days notice is given` : "no automatic rollover",
+  ].filter(Boolean)
+  parts.push({ title: "Terms", text: `${terms.join(", ")}.${c.otherTerms.length ? ` Plus ${c.otherTerms.length} other agreed term${c.otherTerms.length === 1 ? "" : "s"}.` : ""}` })
+  const missing: string[] = []
+  if (!c.legalName.trim()) missing.push("client legal name")
+  if (!c.abn.trim()) missing.push("ABN")
+  if (!c.address.trim()) missing.push("client address")
+  if (!c.paymentDays) missing.push("payment days")
+  if (!scope.length) missing.push("a channel or service in scope")
+  if (c.pricing === "fees" && !c.feeRows.some((r) => r.feePct || r.commission)) missing.push("an activation fee or commission retained on at least one channel")
+  if (c.pricing === "retainer_only" && !c.retainer) missing.push("the retainer's monthly fee")
+  return { parts, missing }
 }

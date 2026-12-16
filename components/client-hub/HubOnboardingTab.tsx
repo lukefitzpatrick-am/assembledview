@@ -72,6 +72,57 @@ const STATUS_PILL: Record<SetupStatus, { tone: Tone; label: string }> = {
   archived: { tone: "cancelled", label: "Set-up archived" },
 };
 
+/** Q689: a phase with every item done or not needed folds to its title line until opened. */
+function PhaseSection({
+  phase,
+  label,
+  done,
+  total,
+  children,
+}: {
+  phase: number;
+  label: string;
+  done: number;
+  total: number;
+  children: React.ReactNode;
+}) {
+  const complete = done === total;
+  // A phase that reopens (an auto tick undone) shows again: only a complete phase can be folded.
+  const [userOpen, setUserOpen] = useState(false);
+  const open = !complete || userOpen;
+  return (
+    <section
+      className="rounded-card border border-border bg-card p-4"
+      aria-label={`Phase ${phase}`}
+    >
+      <div
+        className={`flex items-center justify-between gap-2 ${open ? "mb-2" : ""}`}
+      >
+        <h3 className="text-sm font-semibold">
+          Phase {phase}. {label}
+        </h3>
+        <span className="flex items-center gap-3">
+          <StatusPill
+            tone={complete ? "outcome" : "neutral"}
+            dot={false}
+            label={`${done} of ${total}`}
+          />
+          {complete ? (
+            <button
+              type="button"
+              className="text-sm font-medium underline"
+              onClick={() => setUserOpen(!userOpen)}
+            >
+              {open ? "Hide" : "Show"}
+            </button>
+          ) : null}
+        </span>
+      </div>
+      {open ? <ul className="divide-y divide-border">{children}</ul> : null}
+    </section>
+  );
+}
+
 /**
  * The Onboarding tab on the client hub (CC1, Luke Q570 to Q579). Five phases,
  * an owner, a due date and a state per item. Items AV can see the evidence for
@@ -226,7 +277,12 @@ export function HubOnboardingTab({ clientId }: { clientId: number | null }) {
       </div>
 
       {open && clientId ? (
-        <OnboardingDetailsCard clientId={clientId} fromOpportunity={Boolean(load.opportunity)} onSaved={() => void refresh()} />
+        <OnboardingDetailsCard
+          clientId={clientId}
+          fromOpportunity={Boolean(load.opportunity)}
+          done={view.phases.some((p) => p.items.some((i) => i.auto === "details" && i.state === "done"))}
+          onSaved={() => void refresh()}
+        />
       ) : null}
 
       {clientId ? (
@@ -260,35 +316,25 @@ export function HubOnboardingTab({ clientId }: { clientId: number | null }) {
       </div>
 
       {view.phases.map((phase) => (
-        <section
+        <PhaseSection
           key={phase.phase}
-          className="rounded-card border border-border bg-card p-4"
-          aria-label={`Phase ${phase.phase}`}
+          phase={phase.phase}
+          label={phase.label}
+          done={phase.done}
+          total={phase.items.length}
         >
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">
-              Phase {phase.phase}. {phase.label}
-            </h3>
-            <StatusPill
-              tone={phase.done === phase.items.length ? "outcome" : "neutral"}
-              dot={false}
-              label={`${phase.done} of ${phase.items.length}`}
+          {phase.items.map((item) => (
+            <ItemRow
+              key={item.key}
+              item={item}
+              staff={load.staff}
+              disabled={busy || !open}
+              onSave={(b) =>
+                void post({ action: "item", key: item.key, ...b })
+              }
             />
-          </div>
-          <ul className="divide-y divide-border">
-            {phase.items.map((item) => (
-              <ItemRow
-                key={item.key}
-                item={item}
-                staff={load.staff}
-                disabled={busy || !open}
-                onSave={(b) =>
-                  void post({ action: "item", key: item.key, ...b })
-                }
-              />
-            ))}
-          </ul>
-        </section>
+          ))}
+        </PhaseSection>
       ))}
       <p className="text-xs text-muted-foreground">
         R items are needed before the client is Ready; the rest before the Day

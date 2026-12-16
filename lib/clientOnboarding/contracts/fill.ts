@@ -12,10 +12,10 @@
 import JSZip from "jszip"
 
 import { DOCUMENT_TITLE, type ContractDocument } from "./documents"
-import { DEFAULT_IN_SCOPE, isServiceKey, listWords, mergeFeeRows, money, SERVICES, type FeeRow, type RetainerTerms, type ServiceKey } from "./options"
+import { CHANNEL_MIX, DEFAULT_IN_SCOPE, isServiceKey, listWords, mergeFeeRows, money, scopeOf, SERVICE_ROWS, SERVICES, serviceOfChannel, type FeeRow, type Pricing, type RetainerTerms, type ServiceKey } from "./options"
 
 export type { ContractDocument } from "./documents"
-export type { FeeRow, RetainerTerms } from "./options"
+export type { FeeRow, Pricing, RetainerTerms } from "./options"
 
 export type ContractInput = {
   legalName: string
@@ -27,14 +27,15 @@ export type ContractInput = {
   termYears: number
   noticeDays: number
   paymentDays: number | null
-  /** false = no fees at all (retainer only). */
-  feesOn: boolean
+  /** Q688 deal type: fees and commission per channel, retainer only, or fixed cost. */
+  pricing: Pricing
+  /** The in-scope media rows (Q685: they give the scope lines a to h). Rates count only with pricing "fees". */
   feeRows: FeeRow[]
   retainer: RetainerTerms | null
   auditRights: boolean
   rollover: boolean
   rolloverDays: number
-  /** Services ticked into the core scope of work; the rest are listed as outside it. */
+  /** Scope lines in the core scope of work (from the media rows and the ticked service rows); the rest are listed as outside it. */
   inScope: ServiceKey[]
   /** Free lines added to the fee section as "Other agreed terms". */
   otherTerms: string[]
@@ -140,6 +141,19 @@ const swapAll = (xml: string, swaps: [string, string][]) =>
     return at < 0 ? x : x.slice(0, at) + to + x.slice(at + from.length)
   }, xml)
 
+/** Q684: commission retained is a yes or no per channel, so the agreement names no %. New wording: one legal read. */
+export const COMMISSION_LINE = "Where agency commission is paid by the media vendor, the Agency will retain that agency commission as payment for the provision of Service."
+export const RETAINER_ONLY_LINE = "The Agency will not charge an activation fee or retain agency commission on media bought under this Agreement."
+/**
+ * Q688 Fixed cost: the client pays the figures in each approved media plan, as a plan line marked
+ * "Fixed cost media" is billed, and the agreement does not say how the Agency is paid. New wording: one legal read.
+ */
+export const FIXED_COST_LINES = [
+  "Media is charged at the fixed cost set out in each media plan approved by the Client.",
+  "The fixed cost is the total amount payable by the Client for that media, including the Agency's charges for planning and buying it. No other fee or commission is payable by the Client on it.",
+  "The fixed cost does not change if the amount the Agency pays to media vendors is different.",
+]
+
 /** The retainer, and its PRIP when part of it is held at risk: the wording of our signed Hartmann agreement (Schedule 1, 4.1 and 4.2). */
 export function retainerLines(r: RetainerTerms): { clause: string; subs: string[] }[] {
   const out = [{ clause: "Retainer fee", subs: [`Monthly Payable Fee: ${money(r.monthlyFee)} + GST.`] }]
@@ -207,9 +221,9 @@ function rebuildSchedule(xml: string, c: ContractInput): string {
   // The fee section: retainer (and PRIP), fee rows, other agreed terms. Untouched when there is nothing to put in.
   const start = texts.indexOf("For the buying of Search and Social Media")
   const end = at("Activity falling outside of the media scope of work")
-  const blocks = c.feesOn ? mergeFeeRows(c.feeRows) : []
+  const blocks = c.pricing === "fees" ? mergeFeeRows(c.feeRows) : []
   const terms = c.otherTerms.filter((t) => t.trim())
-  if (start >= 0 && end > start && subTpl && (blocks.length || c.retainer || terms.length || !c.feesOn)) {
+  if (start >= 0 && end > start && subTpl && (blocks.length || c.retainer || terms.length || c.pricing !== "fees")) {
     const clauseTpl = paras[start]
     const clause = (title: string, subs: string[]): Block => [withText(clauseTpl, title), ...subs.map((x) => withText(subTpl, x))]
     const parts: Block[] = []
@@ -218,15 +232,16 @@ function rebuildSchedule(xml: string, c: ContractInput): string {
       const subs: string[] = []
       if (b.feePct) {
         subs.push(
-          `The Agency will charge a service fee of ${pct(b.feePct)}%.`,
+          `The Agency will charge an activation fee of ${pct(b.feePct)}%.`,
           "The Agency will incorporate this fee within the final Nett Cost to Client.",
           `For clarity, the calculation is “Gross cost of activity / ${feeDivisor(b.feePct)} = Nett Cost to Client”`,
         )
       }
-      if (b.commissionPct) subs.push(`Where agency commission is paid by the media vendor, the Agency will retain agency commission of ${pct(b.commissionPct)}% as payment for the provision of Service.`)
+      if (b.commission) subs.push(COMMISSION_LINE)
       parts.push(clause(`For the buying of ${listWords(b.channels)}`, subs))
     }
-    if (!c.feesOn) parts.push(clause("Media fees", ["The Agency will not charge a service fee or retain agency commission on media bought under this Agreement."]))
+    if (c.pricing === "retainer_only") parts.push(clause("Media fees", [RETAINER_ONLY_LINE]))
+    if (c.pricing === "fixed_cost") parts.push(clause("Media costs", FIXED_COST_LINES))
     if (terms.length) parts.push(clause("Other agreed terms", terms))
     swaps.push([paras.slice(start, end).join(""), parts.flat().join("")])
   }
@@ -244,14 +259,14 @@ function rebuildSchedule(xml: string, c: ContractInput): string {
 
 /** Older drafts' saved inputs lack the CC4b choices: these are the template's own. */
 export const CONTRACT_OPTION_DEFAULTS = {
-  feesOn: true,
+  pricing: "fees",
   retainer: null,
   auditRights: true,
   rollover: true,
   rolloverDays: 90,
   inScope: DEFAULT_IN_SCOPE,
   otherTerms: [],
-} satisfies Partial<ContractInput>
+} satisfies Partial<ContractInput> as Pick<ContractInput, "pricing" | "retainer" | "auditRights" | "rollover" | "rolloverDays" | "inScope" | "otherTerms">
 
 const PARTS = /^word\/(document|header\d*|footer\d*)\.xml$/
 
@@ -305,18 +320,18 @@ export function parseContractInput(raw: unknown): { input: Omit<ContractInput, "
   if (!Number.isInteger(noticeDays) || noticeDays < 1 || noticeDays > 365) return { error: "Notice is 1 to 365 days." }
   if (paymentDays !== null && (!Number.isInteger(paymentDays) || paymentDays < 1 || paymentDays > 180)) return { error: "Payment days is 1 to 180." }
   const rows = Array.isArray(r.feeRows) ? r.feeRows : []
-  if (rows.length > 40) return { error: "Up to 40 fee rows." }
+  if (rows.length > 40) return { error: "Up to 40 media rows." }
   const feeRows: FeeRow[] = []
   for (const row of rows) {
     const x = (row && typeof row === "object" ? row : {}) as Record<string, unknown>
     const channel = str(x.channel, 80)
     const feePct = pctOrNull(x.feePct)
-    const commissionPct = pctOrNull(x.commissionPct)
-    if (!channel) return { error: "Every fee row needs a channel name." }
-    for (const v of [feePct, commissionPct]) if (v !== null && (!Number.isFinite(v) || v < 0 || v >= 100)) return { error: `${channel}: percentages are 0 to 99.99.` }
-    feeRows.push({ channel, feePct: r2(feePct), commissionPct: r2(commissionPct) })
+    if (!channel) return { error: "Every media row needs a channel name." }
+    if (feePct !== null && (!Number.isFinite(feePct) || feePct < 0 || feePct >= 100)) return { error: `${channel}: the activation fee is 0 to 99.99%.` }
+    feeRows.push({ channel, key: str(x.key, 40) || null, feePct: r2(feePct), commission: x.commission === true })
   }
-  const feesOn = r.feesOn !== false
+  // Older callers sent feesOn; false meant retainer only.
+  const pricing: Pricing = r.pricing === "retainer_only" || r.pricing === "fixed_cost" ? r.pricing : r.pricing === undefined && r.feesOn === false ? "retainer_only" : "fees"
   let retainer: RetainerTerms | null = null
   if (r.retainer && typeof r.retainer === "object") {
     const x = r.retainer as Record<string, unknown>
@@ -331,17 +346,18 @@ export function parseContractInput(raw: unknown): { input: Omit<ContractInput, "
     const kpis = (Array.isArray(x.kpis) ? x.kpis : []).map((k) => str(k, 200)).filter(Boolean).slice(0, 12)
     retainer = { monthlyFee: Math.round(monthlyFee * 100) / 100, atRiskPct: r2(atRiskPct), npsSharePct: r2(npsSharePct)!, npsMin, kpis }
   }
-  if (!feesOn && !retainer) return { error: "With no fees, add a retainer: the agreement needs one or the other." }
-  // With a retainer, fees on but no rate would leave the agreement silent on media fees.
-  if (feesOn && retainer && !feeRows.some((f) => f.feePct || f.commissionPct)) return { error: "Give at least one fee or commission rate, or untick fees." }
+  if (pricing === "retainer_only" && !retainer) return { error: "Retainer only needs the retainer's monthly fee." }
+  // Fees with no rate at all would leave the template's sample fees in the agreement.
+  if (pricing === "fees" && !feeRows.some((f) => f.feePct || f.commission)) return { error: "Give at least one activation fee or tick commission retained, or pick another deal type." }
   const rolloverDays = r.rolloverDays === undefined || r.rolloverDays === "" ? 90 : Number(r.rolloverDays)
   if (r.rollover !== false && (!Number.isInteger(rolloverDays) || rolloverDays < 1 || rolloverDays > 365)) return { error: "Rollover notice is 1 to 365 days." }
-  const inScope = Array.isArray(r.inScope) ? [...new Set(r.inScope.filter(isServiceKey))] : DEFAULT_IN_SCOPE
-  if (inScope.length === 0) return { error: "Tick at least one service in scope." }
+  const services = Array.isArray(r.services) ? r.services.filter(isServiceKey) : []
+  const inScope = feeRows.length || services.length ? scopeOf(feeRows, services) : []
+  if (inScope.length === 0) return { error: "Tick at least one channel or service in scope." }
   const otherTerms = (Array.isArray(r.otherTerms) ? r.otherTerms : []).map((t) => str(t, 1000)).filter(Boolean).slice(0, 10)
   return {
     input: {
-      feesOn,
+      pricing,
       retainer,
       auditRights: r.auditRights !== false,
       rollover: r.rollover !== false,
@@ -358,5 +374,46 @@ export function parseContractInput(raw: unknown): { input: Omit<ContractInput, "
       paymentDays,
       feeRows,
     },
+  }
+}
+
+/** The deal parts of a saved draft (Q688 Copy from a client), read from its stored input, old shapes included. Parties and dates are not copied. */
+export type CommercialTerms = Pick<ContractInput, "pricing" | "feeRows" | "retainer" | "auditRights" | "rollover" | "rolloverDays" | "otherTerms"> & { services: ServiceKey[] }
+
+export function commercialTermsOf(saved: unknown): CommercialTerms | null {
+  if (!saved || typeof saved !== "object") return null
+  const r = saved as Record<string, unknown>
+  const legacyScope = new Set((Array.isArray(r.inScope) ? r.inScope : []).filter(isServiceKey))
+  const feeRows: FeeRow[] = (Array.isArray(r.feeRows) ? r.feeRows : []).flatMap((row) => {
+    const x = (row && typeof row === "object" ? row : {}) as Record<string, unknown>
+    const channel = str(x.channel, 80)
+    const feePct = typeof x.feePct === "number" && x.feePct > 0 ? x.feePct : null
+    if (!channel) return []
+    if ("commission" in x) return [{ channel, key: str(x.key, 40) || null, feePct, commission: x.commission === true }]
+    // Before CC4d every mix channel was saved by label with commission as a %; a row with a rate was in scope. Its key comes from its label.
+    const commission = typeof x.commissionPct === "number" && x.commissionPct > 0
+    return feePct || commission ? [{ channel, key: CHANNEL_MIX.find((c) => c.label === channel)?.key ?? null, feePct, commission }] : []
+  })
+  // Old drafts kept scope as lines a to h: a line in scope with no row behind it comes back as that line's first channel.
+  if (!(Array.isArray(r.feeRows) && r.feeRows.some((x) => x && typeof x === "object" && "commission" in x))) {
+    const covered = new Set(scopeOf(feeRows, []))
+    for (const line of legacyScope) {
+      const first = CHANNEL_MIX.find((c) => serviceOfChannel(c.key) === line)
+      if (first && !covered.has(line)) {
+        feeRows.push({ channel: first.label, key: first.key, feePct: null, commission: false })
+        covered.add(line)
+      }
+    }
+  }
+  const pricing: Pricing = r.pricing === "retainer_only" || r.pricing === "fixed_cost" || r.pricing === "fees" ? r.pricing : r.feesOn === false ? "retainer_only" : "fees"
+  return {
+    pricing,
+    feeRows,
+    retainer: r.retainer && typeof r.retainer === "object" ? (r.retainer as RetainerTerms) : null,
+    auditRights: r.auditRights !== false,
+    rollover: r.rollover !== false,
+    rolloverDays: typeof r.rolloverDays === "number" ? r.rolloverDays : 90,
+    otherTerms: Array.isArray(r.otherTerms) ? r.otherTerms.filter((t): t is string => typeof t === "string") : [],
+    services: (Array.isArray(r.inScope) ? r.inScope : []).filter((k): k is ServiceKey => isServiceKey(k) && SERVICE_ROWS.some((x) => x.key === k)),
   }
 }

@@ -18,8 +18,10 @@ const BY_HAND = "Edited by hand"
  * ABN register. Each row shows where it came from; nothing is saved until a person
  * presses Save these details, which goes through the client PATCH like the edit form.
  */
-export function OnboardingDetailsCard({ clientId, fromOpportunity = false, onSaved }: { clientId: number; fromOpportunity?: boolean; onSaved: () => void }) {
+export function OnboardingDetailsCard({ clientId, fromOpportunity = false, done = false, onSaved }: { clientId: number; fromOpportunity?: boolean; done?: boolean; onSaved: () => void }) {
   const { toast } = useToast()
+  // Q689: once item 1.4 (details) is done the card folds to one line until opened.
+  const [open, setOpen] = useState(!done)
   const [url, setUrl] = useState("")
   const [abn, setAbn] = useState("")
   const [rows, setRows] = useState<Row[]>([])
@@ -100,6 +102,18 @@ export function OnboardingDetailsCard({ clientId, fromOpportunity = false, onSav
       setBusy(null)
     }
   }
+
+  if (!open)
+    return (
+      <section className="flex items-center justify-between gap-2 rounded-card border border-border bg-card px-4 py-2.5" aria-label="AVA fills the details">
+        <span className="text-sm">
+          <span className="font-semibold">Client details</span> <span className="text-muted-foreground">saved: legal name, ABN, address and contact.</span>
+        </span>
+        <button type="button" className="text-sm font-medium underline" onClick={() => setOpen(true)}>
+          Edit
+        </button>
+      </section>
+    )
 
   return (
     <section className="space-y-3 rounded-card border border-border bg-card p-4" aria-label="AVA fills the details">
