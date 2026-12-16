@@ -53,7 +53,8 @@ export function retainerAmountForMonth(r: RetainerRecord, month: string): Retain
 
 /** True when the retainer makes an invoice in this month (live, and a billing month for its frequency). */
 export function retainerBillsInMonth(r: RetainerRecord, month: string): boolean {
-  if (r.archived) return false
+  // An archived retainer keeps the months it billed up to its end month (set at archive); with no end it never billed.
+  if (r.archived && !r.endMonth) return false
   const at = monthIndex(month)
   const start = monthIndex(r.startMonth)
   if (at < start) return false

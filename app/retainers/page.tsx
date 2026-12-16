@@ -83,7 +83,13 @@ function RetainersPage() {
   }, [refresh])
 
   const send = async (url: string, body: Record<string, unknown>, done: string) => {
-    const res = await fetch(url, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    let res: Response
+    try {
+      res = await fetch(url, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    } catch {
+      toast({ title: "Not saved", description: "No connection. Try again.", variant: "destructive" })
+      return false
+    }
     const json = (await res.json().catch(() => ({}))) as { error?: string }
     if (!res.ok) {
       toast({ title: "Not saved", description: json.error ?? "Try again.", variant: "destructive" })
@@ -447,7 +453,7 @@ function TermsDialog({ row, onClose, onSave }: { row: Row; onClose: () => void; 
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{row.clientName}: terms and end</DialogTitle>
-          <DialogDescription>The last month still bills. Changing the billing frequency changes which months bill from now on; invoices already made stay.</DialogDescription>
+          <DialogDescription>The last month still bills. The billing frequency can change only before the first invoice.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <Field id="t-end" label="Last month" hint="Blank for no end.">
@@ -477,7 +483,7 @@ function TermsDialog({ row, onClose, onSave }: { row: Row; onClose: () => void; 
             disabled={busy}
             onClick={async () => {
               setBusy(true)
-              await onSave({ endMonth: f.endMonth || null, billingFrequency: f.billingFrequency, noticeDays: f.noticeDays ? Number(f.noticeDays) : null, rollsOver: f.rollsOver, note: f.note })
+              await onSave({ endMonth: f.endMonth || null, billingFrequency: f.billingFrequency, noticeDays: f.noticeDays ? Number(f.noticeDays) : null, rollsOver: f.rollsOver, reviewEveryMonths: row.reviewEveryMonths, note: f.note })
               setBusy(false)
             }}
           >

@@ -2,6 +2,7 @@
  * Read media retainers (R1) for the client readers. Until marker 0178_media_retainers exists this
  * returns null and every reader keeps the client record's figure (clients.monthlyretainer).
  */
+import { invalidateClientsCache } from "@/lib/cache/clientsCache"
 import "server-only"
 
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm"
@@ -90,6 +91,10 @@ export async function createRetainer(input: NewRetainer, actor: string): Promise
   const db = getDb()
   const [client] = await db.select({ id: schema.clients.id }).from(schema.clients).where(eq(schema.clients.id, input.clientId)).limit(1)
   if (!client) return fail(404, "Client not found.")
+  const invoiced = await lastInvoicedRetainerMonth(input.clientId)
+  if (invoiced && input.startMonth <= invoiced) {
+    return fail(409, `${invoiced} is already invoiced for this client, so a new retainer starts after it.`)
+  }
   return db.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.clientRetainers)
@@ -115,7 +120,7 @@ export async function createRetainer(input: NewRetainer, actor: string): Promise
       createdBy: actor,
     })
     return { ok: true as const, id: row.id }
-  })
+  }).then((out) => (invalidateClientsCache(), out))
 }
 
 async function liveRetainer(id: number) {
@@ -138,6 +143,7 @@ export async function addRetainerAmount(
     return fail(409, `${invoiced} is already invoiced. A change starts after it; bill a backdated rise as a one-off invoice.`)
   }
   await getDb().insert(schema.clientRetainerAmounts).values({ ...input, retainerId: id, fromMonth: firstOf(input.fromMonth), createdBy: actor })
+  invalidateClientsCache()
   return { ok: true }
 }
 
@@ -159,19 +165,35 @@ export async function updateRetainerTerms(
   if (input.endMonth && input.endMonth < r.startMonth.slice(0, 7)) return fail(400, "The last month can't be before the first.")
   const invoiced = await lastInvoicedRetainerMonth(r.clientId)
   if (input.endMonth && invoiced && input.endMonth < invoiced) return fail(409, `${invoiced} is already invoiced, so the last month can't be before it.`)
+  // Amounts are per billing period and the cadence counts from the start, so a new frequency would rewrite invoiced months.
+  if (input.billingFrequency !== r.billingFrequency && invoiced && invoiced >= r.startMonth.slice(0, 7)) {
+    return fail(409, "This retainer has invoices, so its billing frequency can't change. Archive it and add a new retainer from the next month.")
+  }
   await getDb()
     .update(schema.clientRetainers)
     .set({ ...input, endMonth: input.endMonth ? firstOf(input.endMonth) : null })
     .where(eq(schema.clientRetainers.id, id))
+  invalidateClientsCache()
   return { ok: true }
 }
 
-/** Archive, never delete: it bills nothing from then on; its amounts and stored invoices stay. */
+/**
+ * Archive, never delete: it bills nothing after its last invoiced month (that becomes its end month, so the forecast
+ * and history keep what was billed); never invoiced, it bills nothing at all. Amounts and stored invoices stay.
+ */
 export async function archiveRetainer(id: number, actor: string): Promise<{ ok: true } | Fail> {
   if (!(await isMarkerApplied(RETAINERS_MARKER))) return NOT_READY
   const r = await liveRetainer(id)
   if (!r) return fail(404, "Retainer not found, or already archived.")
-  await getDb().update(schema.clientRetainers).set({ archivedAt: new Date().toISOString(), archivedBy: actor }).where(eq(schema.clientRetainers.id, id))
+  const start = r.startMonth.slice(0, 7)
+  const invoiced = await lastInvoicedRetainerMonth(r.clientId)
+  const oldEnd = r.endMonth ? r.endMonth.slice(0, 7) : null
+  const endMonth = invoiced && invoiced >= start ? (oldEnd && oldEnd < invoiced ? oldEnd : invoiced) : null
+  await getDb()
+    .update(schema.clientRetainers)
+    .set({ archivedAt: new Date().toISOString(), archivedBy: actor, endMonth: endMonth ? firstOf(endMonth) : null })
+    .where(eq(schema.clientRetainers.id, id))
+  invalidateClientsCache()
   return { ok: true }
 }
 
