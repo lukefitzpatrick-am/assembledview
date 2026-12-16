@@ -13,9 +13,11 @@ import {
   listOpenIngestReviewQuestions,
   outstandingIngestLabels,
   questionsToEmit,
+  TAB_QUESTION_ID,
   type IngestQuestionAnswer,
 } from "@/lib/mediaplans/ingest/ingestReviewQuestions"
 import { parseMiAnswerMessage } from "@/lib/ava/chatInterviewQuestion"
+import { pickStagedIngestTab } from "@/lib/mediaplans/ingest/pickIngestTab.server"
 
 function answersFrom(input: Record<string, unknown>): IngestQuestionAnswer[] {
   if (!Array.isArray(input.answers)) return []
@@ -88,9 +90,18 @@ export const getPendingIngestReviewTool: AvaTool = {
       input !== null && typeof input === "object" && !Array.isArray(input)
         ? (input as Record<string, unknown>)
         : {}
-    const incoming = answersFrom(body)
+    let incoming = answersFrom(body)
     let review = looked.staged.review
     let changed: string[] = []
+    // Q759: the tab card re-reads the stored file with that one tab, before any other answer.
+    const tabAnswer = incoming.find((a) => a.questionId === TAB_QUESTION_ID)
+    if (tabAnswer) {
+      incoming = incoming.filter((a) => a !== tabAnswer)
+      const picked = await pickStagedIngestTab(stageId, tabAnswer.answer)
+      if (!picked.ok) return { content: picked.error, isError: true }
+      review = picked.review
+      changed.push(`Reading the "${tabAnswer.answer.trim()}" tab.`)
+    }
     if (incoming.length > 0) {
       const changedBy = context.userEmail?.trim()
       if (!changedBy) {
@@ -105,7 +116,7 @@ export const getPendingIngestReviewTool: AvaTool = {
         stageId,
       })
       review = applied.review
-      changed = applied.changed
+      changed = [...changed, ...applied.changed]
       await patchIngestStageReview(stageId, review)
     }
 
@@ -131,7 +142,7 @@ export const getPendingIngestReviewTool: AvaTool = {
       await patchIngestStageReview(stageId, review)
     }
 
-    const followUp = incoming.length > 0
+    const followUp = incoming.length > 0 || Boolean(tabAnswer)
     const confirmed = formatIngestConfirmedBlock(summary, review)
     const unusedLine = formatFilteredUnusedMappingLine(
       listFilteredUnusedMappingProposals(review),

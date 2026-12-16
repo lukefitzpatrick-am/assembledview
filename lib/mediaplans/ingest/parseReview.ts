@@ -287,6 +287,9 @@ export function parseReviewLoadRefuseMessage(count: number): string {
 export function parseReviewLoadGate(
   review: IngestReviewPackage,
 ): { ok: true } | { ok: false; reason: string; count: number } {
+  if (review.needs_tab_choice) {
+    return { ok: false, count: 1, reason: "Pick which tab goes to this plan first. Nothing was written." }
+  }
   const open = unresolvedDiscrepancyRows(review.line_audit)
   if (open.length > 0) {
     return {

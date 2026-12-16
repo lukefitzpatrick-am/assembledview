@@ -7,6 +7,7 @@ import { AdminGuard } from "@/components/guards/AdminGuard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { IngestReviewScreen } from "@/components/ingest/IngestReviewScreen"
+import { IngestTabPicker } from "@/components/ingest/IngestTabPicker"
 import type { IngestReviewPackage } from "@/lib/mediaplans/ingest/buildIngestReview"
 import { hasUnconfirmedProposedProfile } from "@/lib/mediaplans/ingest/proposePublisherProfile"
 import {
@@ -688,6 +689,18 @@ function ScheduleIngestPageInner() {
             <Button variant="outline" asChild>
               <a href={parseHref}>Open parse review</a>
             </Button>
+          </div>
+        ) : null}
+        {(review.campaign_tabs?.length ?? 0) > 1 && (stagedStageId || stageId) ? (
+          <div className="mx-auto w-full max-w-[1200px] px-6 pt-4">
+            <IngestTabPicker
+              review={review}
+              stageId={stagedStageId || stageId}
+              onPicked={(next) => {
+                setReview(next)
+                void loadAvaMappingSuggestions(next, setReview, setError)
+              }}
+            />
           </div>
         ) : null}
         <IngestReviewScreen

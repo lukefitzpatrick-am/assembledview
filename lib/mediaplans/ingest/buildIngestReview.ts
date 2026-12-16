@@ -8,7 +8,10 @@ import {
   type DetectedSheetShape,
 } from "@/lib/mediaplans/ingest/detectShape"
 import { pickBestProfile } from "@/lib/mediaplans/ingest/matchProfile"
-import { isUnknownPublisherMatch } from "@/lib/mediaplans/ingest/unknownPublisher"
+import {
+  isUnknownPublisherMatch,
+  UNKNOWN_PUBLISHER_CONFIDENCE,
+} from "@/lib/mediaplans/ingest/unknownPublisher"
 import {
   buildUnmappedColumnSamples,
   dedupeUnmappedColumnSamples,
@@ -23,6 +26,7 @@ import {
 } from "@/lib/mediaplans/ingest/proposeLineItems"
 import {
   sheetIsLineItems,
+  sheetRuleFor,
   unmappedHeaders,
   type PublisherProfileConfig,
 } from "@/lib/mediaplans/ingest/publisherProfileConfig"
@@ -72,6 +76,17 @@ export type BuildIngestReviewOptions = {
   sourceFileName?: string | null
   /** After a human catalogue pick — use this profile, never re-guess. */
   pinnedPublisherName?: string | null
+  /** After a human tab pick (Q759) — parse this sheet, never re-guess. */
+  pinnedSheetName?: string | null
+}
+
+/** One campaign tab the matched profile can read (Q759). */
+export type IngestCampaignTab = {
+  sheet_name: string
+  /** Bonus-only tab (sheet rule default bonus): load into the same plan after its paid tab. */
+  bonus: boolean
+  line_count: number
+  total_media_amount: number
 }
 
 export type IngestReviewPackage = {
@@ -102,6 +117,12 @@ export type IngestReviewPackage = {
    * profile). UI must ask which catalogue publisher — never guess.
    */
   needs_catalogue_choice: boolean
+  /** Tabs the matched profile can read; more than one paid tab = ask (Q759). */
+  campaign_tabs?: IngestCampaignTab[]
+  /** True until a person picks which tab goes to this plan. Accept is blocked. */
+  needs_tab_choice?: boolean
+  /** The tab a person picked; reparses keep it. */
+  picked_sheet_name?: string | null
   source_file_name: string | null
   /**
    * Chat-side session for confirm-then-ask (MBA pick + answered cards).
@@ -298,6 +319,33 @@ export function buildIgnoredSummary(args: {
   }
 }
 
+/**
+ * Sheets the profile reads as a campaign: not an ignore rule, profile match
+ * over the unknown threshold, at least one buy row.
+ */
+export function listCampaignTabs(
+  shapes: DetectedSheetShape[],
+  profile: PublisherProfileConfig,
+): IngestCampaignTab[] {
+  const out: IngestCampaignTab[] = []
+  for (const s of shapes) {
+    const rule = sheetRuleFor(profile, s.sheet_name)
+    if (rule?.role === "ignore") continue
+    if (s.data_rows.length === 0) continue
+    const m = pickBestProfile([profile], s)
+    if (!m || m.confidence < UNKNOWN_PUBLISHER_CONFIDENCE) continue
+    const p = proposeLineItemsFromSheet(s, profile)
+    if (p.line_items.length === 0) continue
+    out.push({
+      sheet_name: s.sheet_name,
+      bonus: rule?.default_booking_status === "bonus",
+      line_count: p.line_items.length,
+      total_media_amount: p.reconciliation.total_media_amount,
+    })
+  }
+  return out
+}
+
 export async function buildIngestReviewWithPrimary(
   buffer: Buffer,
   profiles: PublisherProfileConfig[],
@@ -377,6 +425,20 @@ export async function buildIngestReviewWithPrimary(
   const unknown =
     !pinnedName && isUnknownPublisherMatch(best?.match ?? null)
 
+  const tabProfile = unknown ? null : (best?.match?.profile ?? null)
+  const campaign_tabs = tabProfile ? listCampaignTabs(allShapes, tabProfile) : []
+  const pinnedSheet = options.pinnedSheetName?.trim()
+  const pickedShape = pinnedSheet
+    ? allShapes.find(
+        (s) =>
+          s.sheet_name === pinnedSheet &&
+          campaign_tabs.some((t) => t.sheet_name === pinnedSheet),
+      )
+    : undefined
+  if (best && pickedShape) best = { ...best, shape: pickedShape }
+  const paidTabs = campaign_tabs.filter((t) => !t.bonus)
+  const needs_tab_choice = !pickedShape && paidTabs.length > 1
+
   const profileMatch = unknown ? null : (best?.match?.profile ?? null)
   const primary = unknown ? null : (best?.shape ?? null)
   const proposedDraft = unknown
@@ -409,6 +471,16 @@ export async function buildIngestReviewWithPrimary(
     primary && profile ? proposeLineItemsFromSheet(primary, profile) : null
   if (proposal && profile) {
     proposal = applyFieldDefaultsToProposal(proposal, profile)
+  }
+  if (proposal && needs_tab_choice) {
+    proposal = {
+      ...proposal,
+      reconciliation: {
+        ...proposal.reconciliation,
+        accept_ok: false,
+        block_reason: `This file has ${paidTabs.length} campaign tabs (${paidTabs.map((t) => t.sheet_name).join(", ")}). Pick which tab goes to this plan.`,
+      },
+    }
   }
 
   const media = mediaTypeStatusFor(unknown ? null : profile)
@@ -528,6 +600,9 @@ export async function buildIngestReviewWithPrimary(
     detected_media_type: media.detected_media_type,
     media_type_status: unknown ? "unknown" : media.media_type_status,
     needs_catalogue_choice: unknown,
+    campaign_tabs,
+    needs_tab_choice,
+    picked_sheet_name: pickedShape?.sheet_name ?? null,
     source_file_name: options.sourceFileName ?? null,
     sheets,
     ...(proposedDraft

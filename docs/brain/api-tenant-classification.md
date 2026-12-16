@@ -110,6 +110,7 @@ Existing `/api/admin/*` handlers in this recount: **40** methods across **34** f
 | POST | `/api/admin/ingest/ava-mapping` | admin-only | requireRole | `app/api/admin/ingest/ava-mapping/route.ts` |
 | POST | `/api/admin/ingest/cancel` | admin-only | requireRole | `app/api/admin/ingest/cancel/route.ts` |
 | POST | `/api/admin/ingest/confirm-profile` | admin-only | requireRole | `app/api/admin/ingest/confirm-profile/route.ts` |
+| POST | `/api/admin/ingest/pick-tab` | admin-only | requireRole | `app/api/admin/ingest/pick-tab/route.ts` |
 | POST | `/api/admin/ingest/link-publisher` | admin-only | requireRole | `app/api/admin/ingest/link-publisher/route.ts` |
 | POST | `/api/admin/ingest/parse-review` | admin-only | requireRole | `app/api/admin/ingest/parse-review/route.ts` |
 | POST | `/api/admin/ingest/remap` | admin-only | requireRole | `app/api/admin/ingest/remap/route.ts` |

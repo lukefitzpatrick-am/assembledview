@@ -56,7 +56,7 @@ function missingSourceFile(): SourceFileMissingResult {
 }
 
 async function loadWorkbookOrMissing(stageId: string): Promise<
-  | { ok: true; buffer: Buffer; fileName: string | null }
+  | { ok: true; buffer: Buffer; fileName: string | null; pickedSheetName: string | null }
   | SourceFileMissingResult
   | { ok: false; status: 404; error: string }
 > {
@@ -72,6 +72,7 @@ async function loadWorkbookOrMissing(stageId: string): Promise<
     ok: true,
     buffer,
     fileName: sourceFile.name ?? looked.staged.fileName,
+    pickedSheetName: looked.staged.review.picked_sheet_name ?? null,
   }
 }
 
@@ -79,6 +80,8 @@ export async function reparseStagedIngestFromSourceFile(args: {
   stageId: string
   profiles: PublisherProfileConfig[]
   pinnedPublisherName?: string | null
+  /** Omitted keeps the tab already picked on this stage (Q759). */
+  pinnedSheetName?: string | null
   lineAuditClient?: LineAuditClient | null
   mbaNumber?: string | null
 }): Promise<
@@ -95,6 +98,8 @@ export async function reparseStagedIngestFromSourceFile(args: {
       skipAva: true,
       sourceFileName: loaded.fileName,
       pinnedPublisherName: args.pinnedPublisherName,
+      pinnedSheetName:
+        args.pinnedSheetName !== undefined ? args.pinnedSheetName : loaded.pickedSheetName,
     },
   )
   let review = built
@@ -159,6 +164,7 @@ export async function rerunStagedLineAuditFromSourceFile(args: {
       skipAva: true,
       sourceFileName: loaded.fileName,
       pinnedPublisherName: staged.review.detected_publisher,
+      pinnedSheetName: staged.review.picked_sheet_name ?? null,
     },
   )
   if (!primary) {

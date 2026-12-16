@@ -459,24 +459,28 @@ export function unmappedHeaders(
     .filter((h) => !mapped.has(h.toLowerCase()))
 }
 
+/** First sheet rule that names this sheet, else an any-line-item rule. */
+export function sheetRuleFor(
+  profile: PublisherProfileConfig,
+  sheetName: string,
+): SheetRule | null {
+  const name = sheetName.trim()
+  for (const rule of profile.sheet_rules) {
+    const m = rule.match
+    if ("name_includes" in m && name.includes(m.name_includes)) return rule
+    if ("name_equals" in m && name === m.name_equals) return rule
+  }
+  for (const rule of profile.sheet_rules) {
+    if ("any_line_item_sheet" in rule.match && rule.match.any_line_item_sheet) {
+      return rule
+    }
+  }
+  return null
+}
+
 export function sheetIsLineItems(
   profile: PublisherProfileConfig,
   sheetName: string,
 ): boolean {
-  const name = sheetName.trim()
-  for (const rule of profile.sheet_rules) {
-    const m = rule.match
-    if ("name_includes" in m && name.includes(m.name_includes)) {
-      return rule.role === "line_items"
-    }
-    if ("name_equals" in m && name === m.name_equals) {
-      return rule.role === "line_items"
-    }
-  }
-  for (const rule of profile.sheet_rules) {
-    if ("any_line_item_sheet" in rule.match && rule.match.any_line_item_sheet) {
-      return rule.role === "line_items"
-    }
-  }
-  return false
+  return sheetRuleFor(profile, sheetName)?.role === "line_items"
 }

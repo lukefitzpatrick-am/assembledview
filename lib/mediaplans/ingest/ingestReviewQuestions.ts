@@ -140,6 +140,8 @@ function requiredQuestionId(fieldId: string): string {
 }
 
 export const MBA_QUESTION_ID = "ingest:mba"
+/** Q759: a file with several paid campaign tabs asks which tab goes to this plan, before anything else. */
+export const TAB_QUESTION_ID = "ingest:tab"
 export const MONEY_RECONCILE_QUESTION_ID = "ingest:money:reconcile"
 export const VALUE_QUESTION_PREFIX = "ingest:value:"
 
@@ -621,6 +623,20 @@ export function listOpenIngestReviewQuestions(
     Object.keys(review.ava_chat?.answers ?? {}).map((id) => id),
   )
   const draft: Array<Omit<ChatInterviewQuestion, "index" | "total"> & { index?: number; total?: number }> = []
+
+  if (review.needs_tab_choice) {
+    const tabs = (review.campaign_tabs ?? []).filter((t) => !t.bonus)
+    return [
+      toChatInterviewQuestion({
+        id: TAB_QUESTION_ID,
+        text: "This file has more than one campaign tab. Which tab goes to this plan?",
+        type: "choice",
+        options: tabs.map((t) => t.sheet_name),
+        index: 1,
+        total: 1,
+      }),
+    ]
+  }
 
   if (hasUnconfirmedProposedProfile(review) && review.proposed_profile?.draft) {
     draft.push(

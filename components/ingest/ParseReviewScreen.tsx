@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { LoadingState } from "@/components/ui/states"
+import { IngestTabPicker } from "@/components/ingest/IngestTabPicker"
 import type { IngestReviewPackage } from "@/lib/mediaplans/ingest/buildIngestReview"
 import { getControlledVocabulary } from "@/lib/mediaplans/ingest/controlledVocabularies"
 import {
@@ -258,6 +259,7 @@ export function ParseReviewScreen({ mbaNumber, stageId }: Props) {
           </>
         }
       />
+      <IngestTabPicker review={review} stageId={stageId} onPicked={setReview} />
 
       {!sourceFileRetained ? (
         <div className="rounded-card border border-border bg-card px-4 py-3 text-sm text-tone-critical-fg">
