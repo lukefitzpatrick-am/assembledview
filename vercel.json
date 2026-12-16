@@ -134,6 +134,10 @@
       "schedule": "0 20,21 * * *"
     },
     {
+      "path": "/api/cron/client-endings",
+      "schedule": "0 21 * * *"
+    },
+    {
       "path": "/api/cron/site-watch-worker",
       "schedule": "*/5 19-22 * * *"
     },

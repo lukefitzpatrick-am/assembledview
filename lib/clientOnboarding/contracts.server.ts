@@ -13,6 +13,7 @@ import { isMarkerApplied } from "@/lib/db/markers"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { CLIENT_FEE_FIELD_BY_MEDIA } from "@/lib/finance/clientFeeChannels"
 
+import { contractTerm, endingDue, type ContractTerm } from "./contracts/ending"
 import { CHANNEL_MIX } from "./contracts/options"
 import {
   commercialTermsOf,
@@ -64,7 +65,21 @@ export type ContractFile = {
 /** What the Contract card starts from: the client's own details and fee columns, and the template defaults (Q536). */
 export type ContractDefaults = Omit<ContractInput, "today"> & { clientName: string; clientFees: Record<string, number> }
 
-export type ContractRead = { ready: boolean; files: ContractFile[]; defaults: ContractDefaults | null }
+/** The current term's dates (Q746 to Q749), and whether its 90-day alert is on. */
+export type ContractTermRead = ContractTerm & { due: boolean }
+
+export type ContractRead = { ready: boolean; files: ContractFile[]; defaults: ContractDefaults | null; term: ContractTermRead | null }
+
+/** The newest live agreement row (draft, or a signed copy with typed dates) that gives a term. */
+function termOf(rows: { document: string; kind: string; filled: unknown }[], today: string): ContractTermRead | null {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i]
+    if (r.document !== "agreement" || r.kind === "override") continue
+    const term = contractTerm(r.filled, today)
+    if (term) return { ...term, due: endingDue(term, today) }
+  }
+  return null
+}
 
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v))
 
@@ -129,8 +144,33 @@ async function liveFiles(clientId: number) {
 
 export async function readContract(clientId: number): Promise<ContractRead> {
   const defaults = await defaultsFor(clientId)
-  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return { ready: false, files: [], defaults }
-  return { ready: true, files: (await liveFiles(clientId)).map(toFile), defaults }
+  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return { ready: false, files: [], defaults, term: null }
+  const rows = await liveFiles(clientId)
+  return { ready: true, files: rows.map(toFile), defaults, term: termOf(rows, getMelbourneTodayISO()) }
+}
+
+/** One client's term that is in its alert window, for the daily bell notice. */
+export type EndingItem = { clientId: number; what: "contract" | "retainer"; endDate: string; decideBy: string | null }
+
+/**
+ * Every active client whose contract term is in its 90-day alert window today. Empty before 0169.
+ * Archived clients are left out once 0175 is live.
+ */
+export async function contractEndings(today: string): Promise<EndingItem[]> {
+  if (!(await isMarkerApplied(CONTRACTS_MARKER))) return []
+  const archive = await isMarkerApplied("0175_client_archive")
+  const rows = await getDb()
+    .select({ clientId: clientContractFiles.clientId, document: clientContractFiles.document, kind: clientContractFiles.kind, filled: clientContractFiles.filled })
+    .from(clientContractFiles)
+    .innerJoin(clients, eq(clients.id, clientContractFiles.clientId))
+    .where(and(eq(clientContractFiles.document, "agreement"), isNull(clientContractFiles.archivedAt), archive ? isNull(clients.archivedAt) : undefined))
+    .orderBy(asc(clientContractFiles.createdAt), asc(clientContractFiles.id))
+  const byClient = new Map<number, typeof rows>()
+  for (const r of rows) byClient.set(r.clientId, [...(byClient.get(r.clientId) ?? []), r])
+  return [...byClient].flatMap(([clientId, list]) => {
+    const term = termOf(list, today)
+    return term?.due ? [{ clientId, what: "contract" as const, endDate: term.endDate, decideBy: term.decideBy }] : []
+  })
 }
 
 /** Q688 Copy from a client: other clients with a live agreement draft, by name. */
@@ -207,6 +247,9 @@ export async function uploadSigned(input: {
   bytes: Uint8Array
   signedOn: string
   signedBy: string
+  /** Q747: an older contract's last day, and its notice days, typed in so the end alert can run. */
+  endDate?: string | null
+  noticeDays?: number | null
   actor: string
 }): Promise<{ ok: true; file: ContractFile } | Fail> {
   if (!(await isMarkerApplied(CONTRACTS_MARKER))) return fail(503, NOT_READY)
@@ -227,6 +270,7 @@ export async function uploadSigned(input: {
       sizeBytes: input.bytes.byteLength,
       signedOn: input.signedOn,
       signedBy: input.signedBy,
+      filled: input.endDate ? { endDate: input.endDate, ...(input.noticeDays ? { noticeDays: input.noticeDays } : {}) } : null,
       createdBy: input.actor,
     })
     .returning()

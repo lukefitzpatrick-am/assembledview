@@ -183,6 +183,12 @@ export const CODEX_SERVER_WRITERS = [
     callers: {},
     why: "a fix or feature that goes Live tells whoever raised it in the bell, never by email (0172, Q607); never fails the save",
   },
+  {
+    file: "app/api/cron/client-endings/route.ts",
+    may: { "lib/codex/endingSoonNotify.ts": ["notifyEndingSoon"] },
+    callers: {},
+    why: "the daily contract end alert: a bell notice to admins for each client term 90 days from its notice or end date, never by email (0179, Q746-749)",
+  },
 ]
 
 /** Files outside the zone that name /api/codex without calling it. */

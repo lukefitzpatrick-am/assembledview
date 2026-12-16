@@ -54,6 +54,7 @@ export const NOTIFICATION_KINDS = [
   "plan_saved",
   "plan_published",
   "work_live",
+  "ending_soon",
 ] as const
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
@@ -252,6 +253,7 @@ const VERB: Record<NotificationKind, string> = {
   plan_saved: "saved",
   plan_published: "published",
   work_live: "",
+  ending_soon: "",
 }
 
 /**
@@ -269,6 +271,7 @@ export function notificationText(kind: NotificationKind, actorName: string | nul
   if (kind === "overdue") return `${quoted} is overdue`
   if (kind === "brief") return `Monday brief for ${title || "a client"} is ready`
   if (kind === "work_live") return `"${title || "A fix you raised"}" is now live`
+  if (kind === "ending_soon") return `${title || "A client"}: contract ending soon`
   if (kind === "campaign_task_added") return `${who} added ${quoted} to a campaign you follow`
   if (kind === "assigned") return `${who} assigned you ${quoted}`
   if (kind === "reassigned") return `${who} reassigned ${quoted} to someone else`
@@ -352,6 +355,8 @@ export type DigestRow = {
  * a target that can't be placed.
  */
 export function targetPath(targetKind: string, targetRef: string, scopeKind: string | null, scopeRef: string | null): string | null {
+  // 0179: an ending-soon notice opens the client's Onboarding tab (contract card); scopeRef is the client's slug.
+  if (targetKind === "client") return scopeRef ? `/client/${encodeURIComponent(scopeRef)}?tab=onboarding` : null
   if (targetKind === "work_status") return `/admin/fixes-and-features?item=${encodeURIComponent(targetRef)}`
   if (targetKind === "brief") {
     // Phase 4 (0133): target_ref is client:<client id>:<brief id>.
@@ -365,6 +370,22 @@ export function targetPath(targetKind: string, targetRef: string, scopeKind: str
   if (targetKind === "note") return /^[1-9]\d*$/.test(targetRef) ? `${where}&note=${targetRef}` : null
   return targetKind === "thread" ? `${where}&thread=1` : null
 }
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+const dayText = (iso: string) => `${Number(iso.slice(8, 10))} ${SHORT_MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`
+
+/**
+ * 0179 (Q746 to Q749): the bell line for an ending-soon notice. target_ref is
+ * client:<id>:<contract|retainer>:<end>[:<notice by>] (`endingRef`).
+ */
+export function endingSoonText(clientName: string, targetRef: string): string {
+  const [, , what, end, by] = targetRef.split(":")
+  const name = clientName || "A client"
+  const thing = what === "retainer" ? "media retainer" : "contract"
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(end ?? "")) return `${name}: ${thing} ending soon`
+  const notice = by && /^\d{4}-\d{2}-\d{2}$/.test(by) ? `, give notice by ${dayText(by)}` : ""
+  return `${name}: ${thing} ends ${dayText(end)}${notice}`
+}
+
 /** The app path a notice opens: its note or thread (phase 3 `path`), its task, or the campaign's plan for a plan notice. */
 export function notificationPath(r: { task_id: number | null; mba_number?: string | null; path?: string }): string {
   if (r.path) return r.path

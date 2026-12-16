@@ -58,6 +58,7 @@ const READERS: Record<string, ReaderEntry> = {
   "lib/codex/searchRepo.ts#buildMeetingSearchSql": { rule: "shared", via: ["visible"], reason: "a meeting's task count; searchCodex passes the rule" },
   "lib/codex/myOpenTasks.ts#readOpenTasks": { rule: "shared", reason: "AVA My priorities (due soon) and the home Tasks lane (all open): the person's own open tasks" },
   "lib/codex/clientCodexContext.ts#readClientCodexContext": { rule: "shared", reason: "AVA team memory: a client's open tasks the person may see" },
+  "lib/codex/endingSoonNotify.ts#notifyEndingSoon": { rule: "exempt", reason: "client ending-soon notices only (task_id NULL): a duplicate check on the recipient's own rows, returns no task data (0179)" },
   "lib/codex/campaignNotify.ts#notifyCampaignChange": { rule: "exempt", reason: "plan notices only (task_id NULL): an unread-duplicate check on the recipient's own rows, returns no task data (0139)" },
   "lib/codex/notificationsRepo.ts#noticeSource": { rule: "shared", reason: "the bell and the email digest, per recipient (both read through it; 0139)" },
   "lib/myhours/timeSummary.ts#getTeamWeekTimeSummary": { rule: "shared", reason: "Team tab open and overdue counts" },
@@ -163,11 +164,11 @@ test("every task-table read is classified, per function, and every shared read a
   assert.deepEqual(checkReaders(reads, READERS, source), [])
 })
 
-test("the allowlist: 92 readers (23 shared, 12 project, 57 exempt), and no view or function over task tables yet", () => {
+test("the allowlist: 93 readers (23 shared, 12 project, 58 exempt), and no view or function over task tables yet", () => {
   const count = (rule: string) => Object.values(READERS).filter((e) => e.rule === rule).length
   assert.deepEqual(
     { all: Object.keys(READERS).length, shared: count("shared"), project: count("project"), exempt: count("exempt") },
-    { all: 92, shared: 23, project: 12, exempt: 57 }
+    { all: 93, shared: 23, project: 12, exempt: 58 }
   )
   // A new view or set-returning function over a task table joins RELATIONS and its readers must be listed.
   assert.deepEqual(RELATIONS, [])

@@ -526,6 +526,13 @@
       "when": 1797381107226,
       "tag": "0080_client_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797390891696,
+      "tag": "0083_client_ending_notices",
+      "breakpoints": true
     }
   ]
 }

@@ -134,7 +134,7 @@ export function OnboardingContractCard({ clientId, onChanged }: { clientId: numb
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [left, setLeft] = useState<string[] | null>(null)
-  const [signed, setSigned] = useState({ document: "agreement" as ContractDocument, signedOn: "", signedBy: "" })
+  const [signed, setSigned] = useState({ document: "agreement" as ContractDocument, signedOn: "", signedBy: "", endDate: "", noticeDays: "" })
   const [reason, setReason] = useState("")
   const [editParties, setEditParties] = useState(false)
   const [groupSet, setGroupSet] = useState<{ group: ChannelGroup; fee: string; commission: boolean } | null>(null)
@@ -290,6 +290,10 @@ export function OnboardingContractCard({ clientId, onChanged }: { clientId: numb
     body.append("document", signed.document)
     body.append("signedOn", signed.signedOn)
     body.append("signedBy", signed.signedBy)
+    if (signed.document === "agreement" && signed.endDate) {
+      body.append("endDate", signed.endDate)
+      body.append("noticeDays", signed.noticeDays)
+    }
     void send({ body }, () => toast({ title: "Signed copy saved" }))
   }
 
@@ -406,6 +410,16 @@ export function OnboardingContractCard({ clientId, onChanged }: { clientId: numb
         </div>
       </div>
       {!read.ready ? <p className="text-sm text-muted-foreground">Contracts need the 0169 database update first.</p> : null}
+      {read.term ? (
+        <p
+          className={read.term.due ? "rounded-card bg-tone-attention-bg px-3 py-2 text-sm text-tone-attention-fg" : "text-sm text-muted-foreground"}
+          role={read.term.due ? "status" : undefined}
+        >
+          {read.term.due ? "Ending soon. " : ""}
+          {read.term.rolledOver ? "Rolled over: the current term" : "The term"} ends {formatDateShort(read.term.endDate)}.
+          {read.term.decideBy ? ` To end or change it, give written notice by ${formatDateShort(read.term.decideBy)}.` : ""}
+        </p>
+      ) : null}
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="space-y-5">
@@ -650,7 +664,7 @@ export function OnboardingContractCard({ clientId, onChanged }: { clientId: numb
       ) : null}
 
       {read.ready ? (
-        <div className="grid gap-3 md:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
           <div className="space-y-1">
             <Label>Signed document</Label>
             <Select value={signed.document} onValueChange={(v) => setSigned({ ...signed, document: v as ContractDocument })}>
@@ -674,6 +688,26 @@ export function OnboardingContractCard({ clientId, onChanged }: { clientId: numb
             <Label htmlFor="contract-signed-by">Signed by (client)</Label>
             <Input id="contract-signed-by" value={signed.signedBy} onChange={(e) => setSigned({ ...signed, signedBy: e.target.value })} />
           </div>
+          {signed.document === "agreement" ? (
+            <>
+              <div className="space-y-1">
+                <Label htmlFor="contract-signed-end">Term ends (optional)</Label>
+                <Input id="contract-signed-end" type="date" value={signed.endDate} onChange={(e) => setSigned({ ...signed, endDate: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="contract-signed-notice">Notice days (optional)</Label>
+                <Input
+                  id="contract-signed-notice"
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={signed.noticeDays}
+                  disabled={!signed.endDate}
+                  onChange={(e) => setSigned({ ...signed, noticeDays: e.target.value })}
+                />
+              </div>
+            </>
+          ) : null}
           <div className="space-y-1">
             <Label htmlFor="contract-signed-file">Signed PDF</Label>
             <Input

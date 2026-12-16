@@ -21,6 +21,7 @@ import { executeRows } from "@/lib/codex/estimatedMinutesColumn"
 import {
   digestEnabled,
   digestSubject,
+  endingSoonText,
   groupDigest,
   isNotificationKind,
   isQuietHours,
@@ -164,7 +165,10 @@ function bellItem(r: Record<string, unknown>): BellItem | null {
     task_title: title,
     actor_email: r.actor_email == null ? null : String(r.actor_email),
     actor_name: name,
-    text: notificationText(r.kind, name, title, r.version_number == null ? null : Number(r.version_number)),
+    text:
+      r.kind === "ending_soon"
+        ? endingSoonText(title, String(r.target_ref ?? ""))
+        : notificationText(r.kind, name, title, r.version_number == null ? null : Number(r.version_number)),
     created_at: String(r.created_at ?? ""),
     read_at: r.read_at == null ? null : String(r.read_at),
   }
@@ -174,6 +178,8 @@ function bellItem(r: Record<string, unknown>): BellItem | null {
 const NOTES_MARKER = "0129_codex_notes"
 /** Fixes and features (0171): "... is now live" bell notices. Bell only, never the digest email (Q607). */
 const WORK_STATUS_MARKER = "0171_work_status"
+/** Contract end alerts (0179, Q746 to Q749): "... ends soon" bell notices to admins. Bell only, never the digest email. */
+const CLIENT_ENDING_MARKER = "0179_client_ending_notices"
 
 /**
  * SQL: phase 3 notification rows (a note or a thread, no task) matching
@@ -181,12 +187,13 @@ const WORK_STATUS_MARKER = "0171_work_status"
  * thread's client or MBA as `task_title`, plus target and scope columns. A
  * note that was deleted drops out.
  */
-function targetRowsSql(columns: SQL, where: SQL, workStatus = false): SQL {
+function targetRowsSql(columns: SQL, where: SQL, workStatus = false, clientEnding = false): SQL {
   return sql`
     SELECT ${columns}, 0::bigint AS task_id,
            CASE WHEN n.target_kind = 'note' THEN cn.title
                 WHEN n.target_kind = 'brief' THEN (SELECT c.mp_client_name FROM public.clients c WHERE c.id::text = split_part(n.target_ref, ':', 2))
                 ${workStatus ? sql`WHEN n.target_kind = 'work_status' THEN (SELECT coalesce(w.title_override, w.title) FROM public.work_status_items w WHERE w.key = n.target_ref)` : sql``}
+                ${clientEnding ? sql`WHEN n.target_kind = 'client' THEN (SELECT c.mp_client_name FROM public.clients c WHERE c.id::text = split_part(n.target_ref, ':', 2))` : sql``}
                 ELSE coalesce(
                   (SELECT m.mba_number FROM public.media_plan_masters m
                     WHERE split_part(n.target_ref, ':', 1) = 'mba' AND lower(m.mba_number) = split_part(n.target_ref, ':', 2) LIMIT 1),
@@ -194,11 +201,12 @@ function targetRowsSql(columns: SQL, where: SQL, workStatus = false): SQL {
                     WHERE split_part(n.target_ref, ':', 1) = 'client' AND c.id::text = split_part(n.target_ref, ':', 2)),
                   split_part(n.target_ref, ':', 2)) || ' thread'
            END AS task_title, NULL::text AS mba_number, NULL::int AS version_number,
-           n.target_kind, n.target_ref, cn.scope_kind, cn.scope_ref
+           n.target_kind, n.target_ref, cn.scope_kind,
+           ${clientEnding ? sql`coalesce(cn.scope_ref, CASE WHEN n.target_kind = 'client' THEN (SELECT c.slug FROM public.clients c WHERE c.id::text = split_part(n.target_ref, ':', 2)) END)` : sql`cn.scope_ref`} AS scope_ref
       FROM public.codex_notifications n
       LEFT JOIN public.codex_notes cn ON n.target_kind = 'note' AND cn.id::text = n.target_ref AND cn.deleted_at IS NULL
       LEFT JOIN public.team_members tm ON lower(tm.email) = n.actor_email
-     WHERE n.task_id IS NULL AND n.target_kind IS NOT NULL AND (n.target_kind IN ('thread', 'brief') OR cn.id IS NOT NULL ${workStatus ? sql`OR n.target_kind = 'work_status'` : sql``}) AND ${where}`
+     WHERE n.task_id IS NULL AND n.target_kind IS NOT NULL AND (n.target_kind IN ('thread', 'brief') OR cn.id IS NOT NULL ${workStatus ? sql`OR n.target_kind = 'work_status'` : sql``} ${clientEnding ? sql`OR n.target_kind = 'client'` : sql``}) AND ${where}`
 }
 
 /** The viewer's bell: newest first, the unread count and their digest switch. */
@@ -208,6 +216,7 @@ export async function listBell(viewerEmail: string, limit = BELL_LIMIT_DEFAULT, 
   const identity = await loadAccessIdentity(database)
   const targets = await isMarkerApplied(NOTES_MARKER, database)
   const workStatus = targets && (await isMarkerApplied(WORK_STATUS_MARKER, database))
+  const clientEnding = targets && (await isMarkerApplied(CLIENT_ENDING_MARKER, database))
   const src = await noticeSource(sql`${viewer}`, identity, database)
   const mine = addressedTo(sql`n.recipient_email`, viewer, identity)
   const bellColumns = sql`n.id, n.kind, n.actor_email, tm.name AS actor_roster_name, n.created_at, n.created_at::text AS created_at_text, n.read_at::text AS read_at`
@@ -220,7 +229,7 @@ export async function listBell(viewerEmail: string, limit = BELL_LIMIT_DEFAULT, 
                  NULL::text AS target_kind, NULL::text AS target_ref, NULL::text AS scope_kind, NULL::text AS scope_ref
             FROM ${src.fromWhere}
              AND ${mine}
-          ${targets ? sql`UNION ALL ${targetRowsSql(bellColumns, mine, workStatus)}` : sql``}
+          ${targets ? sql`UNION ALL ${targetRowsSql(bellColumns, mine, workStatus, clientEnding)}` : sql``}
         ) b
        ORDER BY b.created_at DESC, b.id DESC
        LIMIT ${take}
@@ -231,7 +240,7 @@ export async function listBell(viewerEmail: string, limit = BELL_LIMIT_DEFAULT, 
       SELECT (SELECT count(*)::int
                 FROM ${src.fromWhere}
                  AND ${mine} AND n.read_at IS NULL)
-           + ${targets ? sql`(SELECT count(*)::int FROM (${targetRowsSql(sql`n.id`, sql`${mine} AND n.read_at IS NULL`, workStatus)}) x)` : sql`0`} AS n
+           + ${targets ? sql`(SELECT count(*)::int FROM (${targetRowsSql(sql`n.id`, sql`${mine} AND n.read_at IS NULL`, workStatus, clientEnding)}) x)` : sql`0`} AS n
     `)
   )
   const prefs = await database

@@ -30,7 +30,7 @@ export const dynamic = "force-dynamic"
  *   POST { action: "draft", input, withAppointment }   fill and keep the agreement, terms (and letter)
  *   POST { action: "override", reason }                Start without signed contract
  *   POST { action: "archive", id }                     take a file or the override off the card
- *   POST multipart file, document, signedOn, signedBy  the signed copy (PDF)
+ *   POST multipart file, document, signedOn, signedBy  the signed copy (PDF); optional endDate, noticeDays (Q747)
  */
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -94,7 +94,14 @@ async function handlePOST(request: NextRequest, { params }: Ctx) {
       if (!CONTRACT_DOCUMENTS.includes(document)) return bad("Pick which document was signed.")
       if (!realDay(signedOn)) return bad("Give the date it was signed.")
       if (!signedBy) return bad("Say who signed for the client.")
-      out = await uploadSigned({ clientId, document, name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), signedOn, signedBy, actor })
+      // Q747: an older contract's end date (and notice days) typed in with the signed copy, both optional.
+      const endDate = document === "agreement" ? String(form?.get("endDate") ?? "") : ""
+      const noticeText = document === "agreement" ? String(form?.get("noticeDays") ?? "").trim() : ""
+      const noticeDays = noticeText ? Number(noticeText) : null
+      if (endDate && (!realDay(endDate) || endDate <= signedOn)) return bad("The end date must be a real day after the date it was signed.")
+      if (noticeDays !== null && (!Number.isInteger(noticeDays) || noticeDays < 1 || noticeDays > 365)) return bad("Notice is 1 to 365 days.")
+      if (noticeDays !== null && !endDate) return bad("Give the end date with the notice days.")
+      out = await uploadSigned({ clientId, document, name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), signedOn, signedBy, endDate: endDate || null, noticeDays, actor })
     } else {
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
       if (body?.action === "draft") {
