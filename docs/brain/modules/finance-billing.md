@@ -128,6 +128,16 @@ ORDER BY mba_number, month;
 - Reconciled = no campaign whose true-up status `needsAction` (within $1 or explained, Q440). `POST /api/finance/month-end/signoff` (withAdminAudit) rebuilds the view on the server and inserts only when reconciled; the owner signs first, the finance lead second and must be a different email (`checkSignoff`). `finance_reconciliation_signoffs` is insert-only (trigger) with one line per client, month and role (unique; a duplicate is 409). A billing-only client with no published plan is never reconciled. Before marker 0164 the page works and sign-off returns 409.
 - The page warns when `ACCOUNTS_NOTIFY_EMAIL` is unset (Send to accounts would fail).
 
+## Xero import file (FIN3)
+
+- Send to accounts adds a third attachment, `{timestamp}-xero-import.csv`, in Xero's sales invoice import template (`lib/finance/xeroImportCsv.ts`, `buildXeroImportCsv`). It is built from the same approved records as the CSV (`filterApprovedReceivablesForExport(loaded.records)`, so held rows are out) with the same `splitByTargeting`. No switch: AV never writes to Xero; the accounts team chooses to import it, and imports land as drafts.
+- Context comes from `loadXeroImportContext` (`lib/finance/xeroImportContext.server.ts`, SELECT only on the synced Xero tables): contact per client (the `xero_contact_links` contact, else the contact on the client's latest sales invoice), account code per item code (the code on that item's last use in the past 12 months), existing tracking options (Client/Campaign by MBA, Media by item code; a missing option stays blank, never a new one), and the highest `INV-n` number.
+- One invoice per client, MBA, month and billing type (`billingRecordsToFinanceCampaigns`); media lines from `groupInvoiceMediaRows` line rows, then other line items, then service rows; $0 lines dropped. Numbers run on from the last synced `INV-n`. Invoice date is the record's own, else the last day of the billing month; due date adds the client's `payment_days` (30 when unset). Amounts are ex GST, tax type `GST on Income`; the accounts team picks "tax exclusive" on import. Email and address columns stay blank so Xero contacts are never overwritten.
+- Left out and listed in the email to key by hand: credit notes, clients with no known Xero contact, and invoices of $0 or less. Item codes never used in Xero are listed for the account code to be filled.
+- The file is built inside `runSendToAccounts`; a failure to build it never stops the pack (the email says to key by hand). The file is only in the email, not in Blob or the row's download links (C-771).
+- Retainers come through their billing records like every other row, not the retainer tables.
+- Tests: `lib/finance/__tests__/xeroImportCsv`, `sendToAccounts`.
+
 ## Consumed by
 
 61 files import `lib/finance/*`: both mega-pages (edit page has ~25 finance/billing imports), `components/billing/*` (9), client hub billing + Excel export, dashboard chart reshapes, AVA client-brain tools, creative upload digest (via `lib/billing/scheduleHeaders`). All 19 media containers import `lib/billing/*`.

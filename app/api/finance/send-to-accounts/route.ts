@@ -6,6 +6,8 @@ import { getDb } from "@/db"
 import { filterApprovedReceivablesForExport } from "@/lib/finance/approvedReceivablesExport"
 import { buildReceivablesWorkbookBuffer } from "@/lib/finance/exportFinanceHub"
 import { buildInvoiceLinesCsv } from "@/lib/finance/invoiceLinesCsv"
+import { buildXeroImportCsv } from "@/lib/finance/xeroImportCsv"
+import { loadXeroImportContext } from "@/lib/finance/xeroImportContext.server"
 import { loadAccountsPack } from "@/lib/finance/loadAccountsPack"
 import { sendAccountsPackEmail } from "@/lib/finance/sendAccountsPackMail"
 import { storeAccountsPackBlobs } from "@/lib/finance/storeAccountsPack"
@@ -142,6 +144,10 @@ async function handlePOST(request: NextRequest) {
           buildReceivablesWorkbookBuffer(loaded.records, loaded.metaByClientId, { splitByTargeting }),
         buildCsv: () =>
           buildInvoiceLinesCsv(filterApprovedReceivablesForExport(loaded.records), { splitByTargeting }),
+        buildXeroImport: async () =>
+          buildXeroImportCsv(filterApprovedReceivablesForExport(loaded.records), await loadXeroImportContext(), {
+            splitByTargeting,
+          }),
         store: storeAccountsPackBlobs,
         sendEmail: sendAccountsPackEmail,
         commit: async (commit) => {

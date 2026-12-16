@@ -6,6 +6,7 @@
 
 import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 import type { BillingRecord } from "@/lib/types/financeBilling"
+import { xeroImportEmailNote, type XeroImportResult } from "@/lib/finance/xeroImportCsv"
 
 export const ACCOUNTS_NOTIFY_UNSET_MESSAGE =
   "ACCOUNTS_NOTIFY_EMAIL is not set. Nothing was sent or written."
@@ -82,6 +83,8 @@ export type SendToAccountsDeps = {
    * the Clients billing review CSV.
    */
   buildCsv: (rows: AccountsPackRow[]) => string
+  /** FIN3: Xero sales invoice import file, attached to the email only. */
+  buildXeroImport?: () => Promise<XeroImportResult>
   store: (input: {
     fy: number
     month: string
@@ -306,7 +309,17 @@ export async function runSendToAccounts(input: {
   })
   const cc = input.deps.financeEmail?.trim() || undefined
   const subject = accountsPackSubject(preview.monthLabel, preview.invoiceCount, preview.totalExGst)
-  const text = accountsPackBody(preview.blockers, preview.totalsByType.credit.count)
+  // The Xero file is a helper: if it fails to build, the pack still goes and the email says so.
+  let xeroImport: XeroImportResult | undefined
+  let xeroNote = ""
+  try {
+    xeroImport = await input.deps.buildXeroImport?.()
+    if (xeroImport) xeroNote = `\n${xeroImportEmailNote(xeroImport)}`
+  } catch (error) {
+    console.error("[send-to-accounts] Xero import file failed", error)
+    xeroNote = "\n\nThe Xero import file could not be built this time. Key these invoices in Xero by hand."
+  }
+  const text = accountsPackBody(preview.blockers, preview.totalsByType.credit.count) + xeroNote
   try {
     await input.deps.sendEmail({
       to,
@@ -320,6 +333,9 @@ export async function runSendToAccounts(input: {
           contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
           bytes: xlsx,
         },
+        ...(xeroImport && xeroImport.invoices > 0
+          ? [{ filename: `${timestamp}-xero-import.csv`, contentType: "text/csv", bytes: Buffer.from(xeroImport.csv, "utf8") }]
+          : []),
       ],
     })
   } catch (error) {

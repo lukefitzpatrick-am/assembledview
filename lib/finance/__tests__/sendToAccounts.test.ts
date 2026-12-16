@@ -145,3 +145,45 @@ test("unset ACCOUNTS_NOTIFY_EMAIL is 409 and writes nothing", async () => {
   assert.equal(harness.calls.email, 0)
   assert.equal(harness.calls.commit, 0)
 })
+
+test("Xero import file is attached with its note, and a build failure does not stop the pack", async () => {
+  const sent: { text: string; files: string[] }[] = []
+  const capture = async (input: { text: string; attachments: { filename: string }[] }) => {
+    sent.push({ text: input.text, files: input.attachments.map((a) => a.filename) })
+  }
+  await runSendToAccounts({
+    fy: 2026,
+    month: "2026-07",
+    rows: [row()],
+    exportedBy: 7,
+    deps: deps({
+      sendEmail: capture,
+      buildXeroImport: async () => ({
+        csv: "*ContactName\nBIC",
+        invoices: 1,
+        firstNumber: "INV-0010",
+        lastNumber: "INV-0010",
+        leftOut: [],
+        itemCodesWithoutAccount: [],
+      }),
+    }),
+  })
+  assert.deepEqual(sent[0].files, ["20260715T010203Z-csv.csv", "20260715T010203Z-xlsx.xlsx", "20260715T010203Z-xero-import.csv"])
+  assert.match(sent[0].text, /INV-0010 to INV-0010/)
+
+  const result = await runSendToAccounts({
+    fy: 2026,
+    month: "2026-07",
+    rows: [row()],
+    exportedBy: 7,
+    deps: deps({
+      sendEmail: capture,
+      buildXeroImport: async () => {
+        throw new Error("xero tables down")
+      },
+    }),
+  })
+  assert.equal(result.sent, 1)
+  assert.equal(sent[1].files.length, 2)
+  assert.match(sent[1].text, /could not be built/)
+})
