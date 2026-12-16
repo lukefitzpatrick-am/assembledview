@@ -6,6 +6,7 @@
  *   then the latest made), less the part held at risk for the performance payment (Q250).
  * - Amounts are cents per billing period, ex GST. An archived retainer bills nothing.
  */
+import { addDaysISO, addMonthsISO } from "@/lib/dates/civil"
 import { toPeriodMonthKey } from "@/lib/finance/periods/monthKey"
 
 export type RetainerFrequency = "monthly" | "quarterly" | "annual"
@@ -74,4 +75,11 @@ export function retainerBilledCents(r: RetainerRecord, monthInput: string): numb
 export function retainerMonthlyDollars(r: RetainerRecord, monthInput: string): number {
   const a = retainerAmountForMonth(r, toPeriodMonthKey(monthInput))
   return a ? Math.round(a.amountCents / RETAINER_FREQUENCY_MONTHS[r.billingFrequency]) / 100 : 0
+}
+
+/** Last day of the end month, and the notice date when there is a notice period; null with no end. */
+export function retainerEnding(endMonth: string | null, noticeDays: number | null): { endDate: string; decideBy: string | null } | null {
+  if (!endMonth) return null
+  const endDate = addDaysISO(`${addMonthsISO(endMonth, 1)}-01`, -1)
+  return { endDate, decideBy: noticeDays && noticeDays > 0 ? addDaysISO(endDate, -noticeDays) : null }
 }

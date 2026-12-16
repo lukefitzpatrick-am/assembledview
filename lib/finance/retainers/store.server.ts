@@ -2,15 +2,17 @@
  * Read media retainers (R1) for the client readers. Until marker 0178_media_retainers exists this
  * returns null and every reader keeps the client record's figure (clients.monthlyretainer).
  */
-import { invalidateClientsCache } from "@/lib/cache/clientsCache"
 import "server-only"
 
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm"
 
 import { getDb, schema } from "@/db"
+import { invalidateClientsCache } from "@/lib/cache/clientsCache"
+import type { EndingItem } from "@/lib/clientOnboarding/contracts.server"
+import { endingDue } from "@/lib/clientOnboarding/contracts/ending"
 import { isMarkerApplied } from "@/lib/db/markers"
 
-import type { RetainerFrequency, RetainerRecord } from "./schedule"
+import { retainerEnding, type RetainerFrequency, type RetainerRecord } from "./schedule"
 
 export const RETAINERS_MARKER = "0178_media_retainers"
 
@@ -51,6 +53,21 @@ export async function attachRetainers<T extends Record<string, unknown>>(rows: T
   const byClient = await loadRetainersByClient()
   if (!byClient) return rows
   return rows.map((row) => ({ ...row, retainers: byClient.get(Number(row.id)) ?? [] }))
+}
+
+/** Live retainers with a last month, in their 90-day alert window on `today` (Melbourne ISO day). Feeds the client end alerts. */
+export async function retainerEndings(today: string): Promise<EndingItem[]> {
+  if (!(await isMarkerApplied(RETAINERS_MARKER))) return []
+  const rows = await getDb()
+    .select({ clientId: schema.clientRetainers.clientId, endMonth: schema.clientRetainers.endMonth, noticeDays: schema.clientRetainers.noticeDays })
+    .from(schema.clientRetainers)
+    .where(isNull(schema.clientRetainers.archivedAt))
+  const out: EndingItem[] = []
+  for (const r of rows) {
+    const term = retainerEnding(ym(r.endMonth), r.noticeDays)
+    if (term && endingDue(term, today)) out.push({ clientId: r.clientId, what: "retainer", ...term })
+  }
+  return out
 }
 
 // ── Writes (R2, admins only through /api/retainers) ─────────────────────────

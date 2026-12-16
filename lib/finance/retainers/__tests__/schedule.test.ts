@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { retainerBilledCents, retainerMonthlyDollars, type RetainerRecord } from "../schedule.js"
+import { retainerBilledCents, retainerEnding, retainerMonthlyDollars, type RetainerRecord } from "../schedule.js"
 
 const base: RetainerRecord = {
   id: 1, clientId: 25, label: "Media retainer", startMonth: "2026-01", endMonth: null,
@@ -40,4 +40,10 @@ test("archived: bills through its end month (set at archive), nothing after; wit
   assert.equal(retainerBilledCents(archived, "2026-03"), 3_625_000)
   assert.equal(retainerBilledCents(archived, "2026-04"), 0)
   assert.equal(retainerBilledCents({ ...archived, endMonth: null }, "2026-01"), 0)
+})
+
+test("end alert dates: last day of the end month, notice date when there is one", () => {
+  assert.equal(retainerEnding(null, 30), null)
+  assert.deepEqual(retainerEnding("2026-11", null), { endDate: "2026-11-30", decideBy: null })
+  assert.deepEqual(retainerEnding("2027-02", 30), { endDate: "2027-02-28", decideBy: "2027-01-29" })
 })
