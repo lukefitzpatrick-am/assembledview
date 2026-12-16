@@ -169,7 +169,7 @@ export function assumedExpectedLineFromFields(
   return line
 }
 
-export function assumedExpectedLineFromItem(args: {
+type LineItemArgs = {
   item: unknown
   sourceTable: string
   scheduleKey: string
@@ -179,7 +179,9 @@ export function assumedExpectedLineFromItem(args: {
   deliveryPresence?: boolean
   /** `pacing_reads_tracking_type`. */
   pacingReadsTrackingType?: boolean
-}): AssumedExpectedLine | null {
+}
+
+function lineFieldsFromItem(args: LineItemArgs): AssumedLineFields | null {
   const rec = asRecord(args.item)
   const id = extractPacingLineItemIdFromItem(rec)
   if (!id) return null
@@ -188,23 +190,30 @@ export function assumedExpectedLineFromItem(args: {
   const feePct = feePctForScheduleMedia(args.feePcts, versionId, args.mediaLabel)
   const budgetIncludesFees = flag(rec.budget_includes_fees) || flag(rec.budgetIncludesFees)
   const clientPaysForMedia = flag(rec.client_pays_for_media) || flag(rec.clientPaysForMedia)
-  return assumedExpectedLineFromFields(
-    {
-      id,
-      buyType,
-      sourceTable: args.sourceTable,
-      noAdserving: flag(rec.no_adserving) || flag(rec.noAdserving),
-      publisher: asString(rec.publisher),
-      platform: asString(rec.platform),
-      budgetIncludesFees,
-      clientPaysForMedia,
-      feePct,
-      bursts: parseBursts(rec.bursts_json ?? rec.bursts, feePct, budgetIncludesFees, clientPaysForMedia, buyType),
-      trackingOverride: pacingTrackingOverride(rec, args.pacingReadsTrackingType === true),
-    },
-    args.scheduleKey,
-    args.deliveryPresence === true,
-  )
+  return {
+    id,
+    buyType,
+    sourceTable: args.sourceTable,
+    noAdserving: flag(rec.no_adserving) || flag(rec.noAdserving),
+    publisher: asString(rec.publisher),
+    platform: asString(rec.platform),
+    budgetIncludesFees,
+    clientPaysForMedia,
+    feePct,
+    bursts: parseBursts(rec.bursts_json ?? rec.bursts, feePct, budgetIncludesFees, clientPaysForMedia, buyType),
+    trackingOverride: pacingTrackingOverride(rec, args.pacingReadsTrackingType === true),
+  }
+}
+
+export function assumedExpectedLineFromItem(args: LineItemArgs): AssumedExpectedLine | null {
+  const fields = lineFieldsFromItem(args)
+  return fields ? assumedExpectedLineFromFields(fields, args.scheduleKey, args.deliveryPresence === true) : null
+}
+
+/** The line's plan from a raw line item, whatever its tracking (value-add lines have none). */
+export function plannedExpectedLineFromItem(args: LineItemArgs): AssumedExpectedLine | null {
+  const fields = lineFieldsFromItem(args)
+  return fields ? plannedExpectedLineFromFields(fields, args.scheduleKey) : null
 }
 
 function lineHasDelivery(id: string, deliveryLineIds?: ReadonlySet<string>): boolean {
