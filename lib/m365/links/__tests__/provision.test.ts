@@ -9,6 +9,13 @@ function deps(over: Partial<GraphWriter> = {}, channels: { id: string; displayNa
   const saved: CampaignLinkState[] = []
   const followed: string[] = []
   const writer: GraphWriter = {
+    archiveTeam: async () => {
+      throw new Error("never archives Teams")
+    },
+    unarchiveTeam: async () => {
+      throw new Error("never archives Teams")
+    },
+    teamIsArchived: async () => false,
     createGroup: async () => {
       throw new Error("never makes groups")
     },

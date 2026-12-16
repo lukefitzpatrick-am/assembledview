@@ -229,3 +229,15 @@ test("a move is a PATCH of the parent only, never a rename or replace; archive k
   const taken = fake(() => ({ status: 409, body: { error: { code: "nameAlreadyExists" } } }))
   await assert.rejects(taken.writer.moveItem("site-1", "i1", "fy27"))
 })
+
+test("a whole Team archives and unarchives with no body, and reads isArchived", async () => {
+  const { calls, writer } = fake((req) => (req.method === "POST" ? { status: 202 } : { status: 200, body: { isArchived: true } }))
+  await writer.archiveTeam("t1")
+  assert.equal(calls[0].method, "POST")
+  assert.match(calls[0].url, /\/teams\/t1\/archive$/)
+  assert.ok(!calls[0].body)
+  await writer.unarchiveTeam("t1")
+  assert.match(calls[1].url, /\/teams\/t1\/unarchive$/)
+  assert.equal(await writer.teamIsArchived("t1"), true)
+  assert.match(calls[2].url, /\/teams\/t1\?\$select=isArchived$/)
+})

@@ -42,6 +42,11 @@ export type GraphWriter = {
   /** Archives a channel: read only, posts kept, can be unarchived. The library's permissions are left alone. */
   archiveChannel(teamId: string, channelId: string): Promise<void>
   unarchiveChannel(teamId: string, channelId: string): Promise<void>
+  /** Archives a whole Team (TeamSettings.ReadWrite.All): read only, nothing deleted, reversible. Microsoft finishes it in the background. */
+  archiveTeam(teamId: string): Promise<void>
+  unarchiveTeam(teamId: string): Promise<void>
+  /** Whether Microsoft shows the Team as archived now (archive and unarchive land a little after the call). */
+  teamIsArchived(teamId: string): Promise<boolean>
   /**
    * Makes a private Microsoft 365 group (Group.Create) whose site will be
    * /sites/<mailNickname>. Owners and members are set here: Microsoft locks a
@@ -297,6 +302,17 @@ export function createGraphWriter(input: {
     },
     async unarchiveChannel(teamId, channelId) {
       await call("POST", `/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}/unarchive`, "unarchiving the channel")
+    },
+    // App-only archive can't set shouldSetSpoSiteReadOnlyForMembers, so no body.
+    async archiveTeam(teamId) {
+      await call("POST", `/teams/${encodeURIComponent(teamId)}/archive`, "archiving the Team")
+    },
+    async unarchiveTeam(teamId) {
+      await call("POST", `/teams/${encodeURIComponent(teamId)}/unarchive`, "unarchiving the Team")
+    },
+    async teamIsArchived(teamId) {
+      const { json } = await call("GET", `/teams/${encodeURIComponent(teamId)}?$select=isArchived`, "the Team")
+      return (json as { isArchived?: boolean } | null)?.isArchived === true
     },
     async rootId(siteId) {
       const { json } = await call("GET", `/sites/${encodeURIComponent(siteId)}/drive/root?$select=id`, "the library")

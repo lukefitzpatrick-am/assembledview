@@ -8,6 +8,13 @@ function deps(channels: { id: string; displayName: string; webUrl: string | null
   const made: string[] = []
   const saved: ProspectTeamsState[] = []
   const writer: GraphWriter = {
+    archiveTeam: async () => {
+      throw new Error("never archives Teams")
+    },
+    unarchiveTeam: async () => {
+      throw new Error("never archives Teams")
+    },
+    teamIsArchived: async () => false,
     createGroup: async () => {
       throw new Error("never makes groups")
     },
