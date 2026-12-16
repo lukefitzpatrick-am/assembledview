@@ -237,6 +237,36 @@ function usageCount(value: number | null | undefined): number {
 }
 
 /**
+ * Opus 5.5 (and the other current models) answer 400 to a forced
+ * `tool_choice` ("tool" or "any"). Send "auto" and name the tool in the
+ * system prompt instead, so every forced-tool caller keeps working.
+ */
+export function unforceToolChoice(params: ClaudeCallParams): ClaudeCallParams {
+  const choice = params.tool_choice
+  if (!choice || (choice.type !== "tool" && choice.type !== "any")) return params
+  const line =
+    choice.type === "tool"
+      ? `Reply only by calling the ${choice.name} tool once. Do not reply with text.`
+      : "Reply only by calling one of your tools. Do not reply with text."
+  const system =
+    typeof params.system === "string" && params.system
+      ? `${params.system}\n\n${line}`
+      : Array.isArray(params.system) && params.system.length
+        ? [...params.system, { type: "text" as const, text: line }]
+        : line
+  return {
+    ...params,
+    system,
+    tool_choice: {
+      type: "auto",
+      ...(choice.disable_parallel_tool_use === undefined
+        ? {}
+        : { disable_parallel_tool_use: choice.disable_parallel_tool_use }),
+    },
+  }
+}
+
+/**
  * One Claude call. Report and autopopulate stream so a large max_tokens
  * never hits the SDK non-streaming guard. Logs profile, model, effort and
  * token counts — never the prompt.
@@ -248,7 +278,7 @@ export async function completeClaudeMessage(
   options?: { signal?: AbortSignal; onText?: (delta: string) => void },
 ): Promise<Anthropic.Message> {
   const spec = paramsForJob(profile)
-  const { thinking: _dropped, ...rest } = params
+  const { thinking: _dropped, ...rest } = unforceToolChoice(params)
   const body = {
     ...rest,
     model: spec.model,

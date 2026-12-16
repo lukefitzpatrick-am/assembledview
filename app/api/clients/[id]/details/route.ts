@@ -65,6 +65,9 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     return bad("Unknown action.")
   } catch (err) {
     console.error("[api/clients/details POST]", err)
-    return bad("AVA could not read that right now. Fill the details by hand.", 502)
+    // Name the AI service's status so a refused call is not mistaken for a site problem.
+    const status = (err as { status?: unknown } | null)?.status
+    const why = typeof status === "number" ? ` (the AI service answered ${status})` : ""
+    return bad(`AVA could not read that right now${why}. Fill the details by hand, or try again later.`, 502)
   }
 }

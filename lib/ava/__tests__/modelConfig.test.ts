@@ -258,3 +258,43 @@ test("completeClaudeMessage never sends thinking disabled", async () => {
     )
   })
 })
+
+test("completeClaudeMessage turns a forced tool_choice into auto and names the tool", async () => {
+  await withEnv({}, async () => {
+    const seen: Array<Record<string, unknown>> = []
+    const client = {
+      messages: {
+        create: async (body: Record<string, unknown>) => {
+          seen.push(body)
+          return { content: [], usage: { input_tokens: 1, output_tokens: 1 }, model: body.model }
+        },
+        stream: () => {
+          throw new Error("must not stream")
+        },
+      },
+    }
+    const original = console.log
+    console.log = () => {}
+    try {
+      const tools = [{ name: "emit_x", input_schema: { type: "object" as const } }]
+      const messages = [{ role: "user" as const, content: "hi" }]
+      await completeClaudeMessage(client as never, "chat", { system: "Be brief.", tools, tool_choice: { type: "tool", name: "emit_x" }, messages })
+      await completeClaudeMessage(client as never, "chat", { tools, tool_choice: { type: "any" }, messages })
+      await completeClaudeMessage(client as never, "chat", { system: [{ type: "text", text: "A" }], tools, tool_choice: { type: "tool", name: "emit_x", disable_parallel_tool_use: true }, messages })
+      await completeClaudeMessage(client as never, "chat", { system: "Keep.", tools, tool_choice: { type: "auto" }, messages })
+    } finally {
+      console.log = original
+    }
+    assert.deepEqual(seen[0].tool_choice, { type: "auto" })
+    assert.equal(seen[0].system, "Be brief.\n\nReply only by calling the emit_x tool once. Do not reply with text.")
+    assert.deepEqual(seen[1].tool_choice, { type: "auto" })
+    assert.equal(seen[1].system, "Reply only by calling one of your tools. Do not reply with text.")
+    assert.deepEqual(seen[2].tool_choice, { type: "auto", disable_parallel_tool_use: true })
+    assert.deepEqual(seen[2].system, [
+      { type: "text", text: "A" },
+      { type: "text", text: "Reply only by calling the emit_x tool once. Do not reply with text." },
+    ])
+    assert.deepEqual(seen[3].tool_choice, { type: "auto" })
+    assert.equal(seen[3].system, "Keep.")
+  })
+})
