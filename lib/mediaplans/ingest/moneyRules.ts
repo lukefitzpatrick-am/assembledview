@@ -159,7 +159,12 @@ export function findPackageInvestmentCells(
 export function placePackageInvestments(
   cells: { row: number; value: number }[],
   paidRows: number[],
-): { byRow: Map<number, number>; unplaced: { row: number; value: number }[] } {
+): {
+  byRow: Map<number, number>
+  unplaced: { row: number; value: number }[]
+  /** Paid rows below the last package row: no price covers them. */
+  trailing: number[]
+} {
   const byRow = new Map<number, number>()
   const unplaced: { row: number; value: number }[] = []
   let prev = 0
@@ -169,7 +174,8 @@ export function placePackageInvestments(
     else byRow.set(target, roundCents((byRow.get(target) ?? 0) + cell.value))
     prev = cell.row
   }
-  return { byRow, unplaced }
+  const trailing = cells.length > 0 ? paidRows.filter((r) => r > prev) : []
+  return { byRow, unplaced, trailing }
 }
 
 export type RowMoneyInput = {

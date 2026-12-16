@@ -97,10 +97,25 @@ export const getPendingIngestReviewTool: AvaTool = {
     const tabAnswer = incoming.find((a) => a.questionId === TAB_QUESTION_ID)
     if (tabAnswer) {
       incoming = incoming.filter((a) => a !== tabAnswer)
-      const picked = await pickStagedIngestTab(stageId, tabAnswer.answer)
-      if (!picked.ok) return { content: picked.error, isError: true }
-      review = picked.review
-      changed.push(`Reading the "${tabAnswer.answer.trim()}" tab.`)
+      // A repeated answer for the tab already read must not re-read the file (that would drop review decisions).
+      const already = review.picked_sheet_name?.trim() === tabAnswer.answer.trim()
+      if (!already) {
+        const picked = await pickStagedIngestTab(stageId, tabAnswer.answer)
+        if (picked.ok) {
+          review = picked.review
+          changed.push(`Reading the "${tabAnswer.answer.trim()}" tab.`)
+        } else {
+          // Re-show the tab card so the person can still pick in chat.
+          review = {
+            ...review,
+            ava_chat: {
+              ...review.ava_chat,
+              emittedQuestionIds: (review.ava_chat?.emittedQuestionIds ?? []).filter((id) => id !== TAB_QUESTION_ID),
+            },
+          }
+          changed.push(picked.error)
+        }
+      }
     }
     if (incoming.length > 0) {
       const changedBy = context.userEmail?.trim()

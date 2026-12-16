@@ -97,6 +97,9 @@ test("placePackageInvestments: each price on the first paid site after the previ
     [3, 100],
     [12, 50],
   ])
+  assert.deepEqual(two.trailing, [])
+  // A paid site below the last package row has no price: reported so Accept blocks.
+  assert.deepEqual(placePackageInvestments([{ row: 10, value: 100 }], [3, 12]).trailing, [12])
   assert.ok(qms)
 })
 

@@ -855,6 +855,7 @@ export function proposeLineItemsFromSheet(
         production: 0,
         installation: 0,
         bought_rate: null,
+        package_role: rowAcc.package_role,
       }
       groups.set(gk, acc)
     }
@@ -943,7 +944,9 @@ export function proposeLineItemsFromSheet(
       ? `Paid sites but no "${pkgRule!.label_includes}" row: the site rates are rate card, not the price. Enter the money by hand.`
       : pkg && pkg.unplaced.length > 0
         ? `Package price $${pkg.unplaced[0]!.value.toFixed(2)} (row ${pkg.unplaced[0]!.row}) has no paid site above it.`
-        : null
+        : pkg && pkg.trailing.length > 0
+          ? `${pkg.trailing.length} paid site(s) below the last "${pkgRule!.label_includes}" row (first at row ${pkg.trailing[0]}) have no package price. Enter the money by hand.`
+          : null
   const accept_ok = gate.ok && section.ok && pkgReason == null
   const block_reason = !gate.ok
     ? gate.reason
