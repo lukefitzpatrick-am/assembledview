@@ -4,7 +4,7 @@
 
 import ExcelJS from "exceljs"
 import {
-  detectSheetShape,
+  detectSheetShapes,
   type DetectedSheetShape,
 } from "@/lib/mediaplans/ingest/detectShape"
 import { pickBestProfile } from "@/lib/mediaplans/ingest/matchProfile"
@@ -356,7 +356,7 @@ export async function buildIngestReviewWithPrimary(
 }> {
   const wb = new ExcelJS.Workbook()
   await wb.xlsx.load(buffer as unknown as ExcelJS.Buffer)
-  const allShapes = wb.worksheets.map((ws) => detectSheetShape(ws))
+  const allShapes = wb.worksheets.flatMap((ws) => detectSheetShapes(ws))
 
   // Pick the best (profile, sheet) pair.
   let best: {

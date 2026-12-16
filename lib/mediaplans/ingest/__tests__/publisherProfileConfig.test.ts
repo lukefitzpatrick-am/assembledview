@@ -27,11 +27,11 @@ function loadSeeds(): PublisherProfileConfig[] {
   return raw.map((row) => parsePublisherProfile(row))
 }
 
-test("six seeded profiles round-trip through the config layer", () => {
+test("seven seeded profiles round-trip through the config layer", () => {
   const seeds = loadSeeds()
-  assert.equal(seeds.length, 6)
+  assert.equal(seeds.length, 7)
   const names = seeds.map((s) => s.publisher_name).sort()
-  assert.deepEqual(names, ["Cartology", "JCDecaux", "Jolt", "QMS", "SCA", "SEN"])
+  assert.deepEqual(names, ["Cartology", "JCDecaux", "Jolt", "QMS", "SCA", "SEN", "oOh! media"])
 
   for (const profile of seeds) {
     const again = parsePublisherProfile(serializePublisherProfile(profile))

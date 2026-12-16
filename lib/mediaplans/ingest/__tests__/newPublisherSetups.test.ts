@@ -56,3 +56,27 @@ for (const [tab, total] of [
     assert.equal(buyTypes[2], "bonus")
   })
 }
+
+test("oOh! stacked campaigns in one tab: two choices, two-row dates, merged price is one package", async () => {
+  const file = "ooh_penfolds_small-format_aug-sep.xlsx"
+  const both = await buildIngestReviewFromFile(path.join(FIX, file), loadSeedPublisherProfiles(), { skipAva: true })
+  assert.equal(both.detected_publisher, "oOh! media")
+  assert.equal(both.needs_tab_choice, true)
+  assert.deepEqual(
+    (both.campaign_tabs ?? []).map((t) => t.sheet_name),
+    ["Schedules · Collections Release", "Schedules · Fathers Day"],
+  )
+  for (const [tab, total, first] of [
+    ["Schedules · Collections Release", 18619, "2026-08-03"],
+    ["Schedules · Fathers Day", 7707, "2026-08-17"],
+  ] as const) {
+    const { proposal, media, buyTypes } = await read(file, tab)
+    assert.equal(proposal.reconciliation.accept_ok, true)
+    assert.equal(proposal.reconciliation.file_stated_total, total)
+    assert.equal(sum(media), total)
+    assert.equal(buyTypes[0], "package")
+    assert.ok(buyTypes.slice(1, -1).every((b) => b === "package_inclusions"))
+    assert.equal(buyTypes.at(-1), "bonus")
+    assert.equal(proposal.line_items[0]!.bursts[0]!.start_date, first)
+  }
+})

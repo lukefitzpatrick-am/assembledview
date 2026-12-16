@@ -355,5 +355,63 @@
       "unlabelled_total_row": true
     },
     "notes": "Dan Murphy's screens. One campaign per tab. Week grid holds screen counts. Gross Media Cost is the line price; Value and Rate Card are rate card. Media Type Bonus rows are bonus at $0. The unlabelled row under the lines is the stated total."
+  },
+  {
+    "publisher_name": "oOh! media",
+    "media_type": "ooh",
+    "active": true,
+    "detect_signature": {
+      "header_text_includes": [
+        "Network",
+        "Frame Type",
+        "Total Panels",
+        "Media Investment"
+      ],
+      "grouping_keys": [
+        "format",
+        "market"
+      ]
+    },
+    "grouping_keys": [
+      "format",
+      "market"
+    ],
+    "line_granularity": "per_row",
+    "column_map": {
+      "Network": "format",
+      "Market": "market",
+      "Frame Type": "type",
+      "Total Panels": "reference:ignore",
+      "Media Value": "reference:ignore",
+      "Media Investment": "media_rate:bought"
+    },
+    "grid_semantics": "count",
+    "legend_map": {},
+    "sheet_rules": [
+      {
+        "match": {
+          "name_includes": "Centre List"
+        },
+        "role": "ignore"
+      },
+      {
+        "match": {
+          "any_line_item_sheet": true
+        },
+        "role": "line_items",
+        "default_booking_status": "paid"
+      }
+    ],
+    "money_rules": {
+      "media_amount_basis": "line_total",
+      "stated_total": {
+        "label": "Total Investment"
+      },
+      "bonus_row_labels": [
+        "GTD Bonus"
+      ]
+    },
+    "notes": "Small format retail and street furniture. A Schedules tab can stack several campaigns (each with its own date row and header row); each is offered as its own tab. Week dates are \"03-Aug\" over \"2026\". Grid holds panel counts. Media Investment is merged down a group of rows: one package price on the first row, the rest inclusions at $0. Media Value is rate card. GTD Bonus rows are bonus. Stated total is Total Investment when present.",
+    "field_defaults": {}
   }
 ]

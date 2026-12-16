@@ -35,6 +35,11 @@ export type DetectedSheetShape = {
   /** Optional file-stated media total scraped from label+number adjacency. */
   file_stated_total: number | null
   line_item_sheet_confidence: number
+  /**
+   * A number merged down several rows (oOh! "Media Investment"): shown once
+   * on `top`, blanked on the rows below. One price for the group (Q757).
+   */
+  vertical_money_merges?: { col: number; top: number; bottom: number }[]
 }
 
 const MONTH_NAMES: Record<string, number> = {
@@ -157,19 +162,48 @@ function shortText(raw: string): boolean {
   return raw.length > 0 && raw.length <= 48
 }
 
-function buildMatrix(ws: ExcelJS.Worksheet): string[][] {
+const DAY_MONTH = /^(\d{1,2})[-\s]([A-Za-z]{3,9})$/
+
+function buildMatrix(ws: ExcelJS.Worksheet): {
+  matrix: string[][]
+  merges: { col: number; top: number; bottom: number }[]
+} {
   const maxR = Math.max(ws.rowCount || 0, 1)
   const maxC = Math.min(Math.max(ws.columnCount || 0, 1), 200)
   const matrix: string[][] = Array.from({ length: maxR + 1 }, () =>
     Array.from({ length: maxC + 1 }, () => ""),
   )
+  const merges = new Map<string, { col: number; top: number; bottom: number }>()
   for (let r = 1; r <= maxR; r++) {
     const row = ws.getRow(r)
     for (let c = 1; c <= maxC; c++) {
-      matrix[r]![c] = cellText(unwrapCell(row.getCell(c).value))
+      const cell = row.getCell(c)
+      const text = cellText(unwrapCell(cell.value))
+      // ExcelJS repeats a merged value on every covered cell. A number merged
+      // down rows is one figure: keep it on the top row only, never repeat it.
+      const top = cell.isMerged ? Number(cell.master.row) : r
+      if (top !== r && /^-?\d+(\.\d+)?$/.test(text)) {
+        const key = `${top}:${c}`
+        const m = merges.get(key) ?? { col: c, top, bottom: r }
+        m.bottom = r
+        merges.set(key, m)
+        continue
+      }
+      matrix[r]![c] = text
     }
   }
-  return matrix
+  // Week dates split over two rows ("03-Aug" above "2026", oOh!): one DMY date on the lower row.
+  for (let r = 2; r <= maxR; r++) {
+    for (let c = 1; c <= maxC; c++) {
+      const year = matrix[r]![c]!
+      const dm = (matrix[r - 1]![c] ?? "").match(DAY_MONTH)
+      if (!/^20\d{2}$/.test(year) || !dm) continue
+      const month = MONTH_NAMES[dm[2]!.toLowerCase()]
+      if (!month) continue
+      matrix[r]![c] = `${dm[1]!.padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`
+    }
+  }
+  return { matrix, merges: [...merges.values()] }
 }
 
 function scoreHeaderRow(matrix: string[][], row: number): number {
@@ -426,8 +460,55 @@ function scrapeFileStatedTotal(matrix: string[][]): number | null {
 /**
  * Detect structure of one worksheet. Never mutates the workbook.
  */
+/** One worksheet → one shape per stacked campaign block (oOh! keeps several campaigns in one tab). */
+export function detectSheetShapes(ws: ExcelJS.Worksheet): DetectedSheetShape[] {
+  const { matrix, merges } = buildMatrix(ws)
+  const whole = detectShapeFromMatrix(ws.name, matrix, merges)
+  const headers = whole.descriptor_columns
+    .filter((d) => d.col < (whole.grid_columns[0]?.col ?? Infinity))
+    .slice(0, 3)
+  if (headers.length < 3 || whole.grid_columns.length === 0) return [whole]
+  const repeats = [whole.header_row]
+  for (let r = whole.header_row + 1; r < matrix.length; r++) {
+    if (headers.every((d) => (matrix[r]?.[d.col] ?? "") === d.header)) repeats.push(r)
+  }
+  // A later date row with no header row under it is not a block we can read: stop there.
+  const gridCols = whole.grid_columns.map((g) => g.col)
+  const isDateRow = (r: number) =>
+    gridCols.filter((c) => DAY_MONTH.test(matrix[r]?.[c] ?? "")).length >= 2
+  const lastRow = (from: number, to: number) => {
+    for (let r = from; r < to; r++) if (isDateRow(r) && !repeats.includes(r + 1)) return r - 1
+    return to - 1
+  }
+  if (repeats.length === 1) {
+    const end = lastRow(whole.header_row + 1, matrix.length)
+    if (end === matrix.length - 1) return [whole]
+    return [detectShapeFromMatrix(ws.name, sliceRows(matrix, 1, end), merges)]
+  }
+  return repeats.map((h, i) => {
+    const from = i === 0 ? 1 : h - 1
+    const to = lastRow(h + 1, i + 1 < repeats.length ? repeats[i + 1]! - 1 : matrix.length)
+    const title =
+      (matrix[h - 1] ?? []).find((t) => t && !DAY_MONTH.test(t) && !/^20\d{2}$/.test(t)) ??
+      `Block ${i + 1}`
+    return detectShapeFromMatrix(`${ws.name} · ${title}`, sliceRows(matrix, from, to), merges)
+  })
+}
+
+function sliceRows(matrix: string[][], from: number, to: number): string[][] {
+  return matrix.map((row, r) => (r >= from && r <= to ? row : row.map(() => "")))
+}
+
 export function detectSheetShape(ws: ExcelJS.Worksheet): DetectedSheetShape {
-  const matrix = buildMatrix(ws)
+  const { matrix, merges } = buildMatrix(ws)
+  return detectShapeFromMatrix(ws.name, matrix, merges)
+}
+
+function detectShapeFromMatrix(
+  sheetName: string,
+  matrix: string[][],
+  merges: { col: number; top: number; bottom: number }[],
+): DetectedSheetShape {
   let bestRow = 1
   let bestScore = 0
   for (let r = 1; r < Math.min(matrix.length, 40); r++) {
@@ -615,7 +696,7 @@ export function detectSheetShape(ws: ExcelJS.Worksheet): DetectedSheetShape {
       : Math.min(0.35, grid_confidence)
 
   return {
-    sheet_name: ws.name,
+    sheet_name: sheetName,
     header_row: bestRow,
     header_confidence,
     descriptor_columns,
@@ -627,6 +708,7 @@ export function detectSheetShape(ws: ExcelJS.Worksheet): DetectedSheetShape {
     matrix,
     file_stated_total: scrapeFileStatedTotal(matrix),
     line_item_sheet_confidence,
+    vertical_money_merges: merges.filter((m) => (matrix[m.top]?.[m.col] ?? "") !== ""),
   }
 }
 
@@ -635,5 +717,5 @@ export async function detectWorkbookShapesFromFile(
 ): Promise<DetectedSheetShape[]> {
   const wb = new ExcelJS.Workbook()
   await wb.xlsx.readFile(filePath)
-  return wb.worksheets.map((ws) => detectSheetShape(ws))
+  return wb.worksheets.flatMap((ws) => detectSheetShapes(ws))
 }

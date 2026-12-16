@@ -14,11 +14,11 @@ test("golden set: JCD 95 / 131250.01 / date list; all publishers 100% vs lock", 
   assert.equal(jcd.line_item_count, 95)
   assert.ok(Math.abs((jcd.file_stated_total ?? 0) - 131250.01) < 0.005)
   assert.ok(jcd.dates.length > 0, "JCD date list must be non-empty")
-  assert.equal(GOLDEN_FIXTURES.length, 7)
+  assert.equal(GOLDEN_FIXTURES.length, 8)
 
   const { scores, publishers, failed } = await evaluateGoldenSet()
   assert.deepEqual(failed, [])
-  assert.equal(scores.length, 7)
+  assert.equal(scores.length, 8)
   for (const s of scores) {
     assert.equal(s.n_extra, 0, s.id)
     assert.equal(s.n_missing, 0, s.id)

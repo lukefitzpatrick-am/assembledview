@@ -1,0 +1,86 @@
+{
+  "id": "ooh",
+  "publisher": "oOh! media",
+  "file": "ooh_penfolds_small-format_aug-sep.xlsx",
+  "line_item_count": 4,
+  "file_stated_total": 7707,
+  "total_media_amount": 7707,
+  "dates": [
+    "2026-08-17",
+    "2026-08-24",
+    "2026-08-31"
+  ],
+  "lines": [
+    {
+      "source_row_ref": "Schedules · Fathers Day!r25",
+      "money": 7707,
+      "dates": [
+        {
+          "from": "2026-08-17",
+          "to": "2026-08-17"
+        },
+        {
+          "from": "2026-08-24",
+          "to": "2026-08-24"
+        },
+        {
+          "from": "2026-08-31",
+          "to": "2026-08-31"
+        }
+      ],
+      "format": "retail",
+      "placement": null,
+      "buy_type": "package"
+    },
+    {
+      "source_row_ref": "Schedules · Fathers Day!r26",
+      "money": 0,
+      "dates": [
+        {
+          "from": "2026-08-17",
+          "to": "2026-08-17"
+        },
+        {
+          "from": "2026-08-24",
+          "to": "2026-08-24"
+        },
+        {
+          "from": "2026-08-31",
+          "to": "2026-08-31"
+        }
+      ],
+      "format": "retail",
+      "placement": null,
+      "buy_type": "package_inclusions"
+    },
+    {
+      "source_row_ref": "Schedules · Fathers Day!r27",
+      "money": 0,
+      "dates": [
+        {
+          "from": "2026-08-17",
+          "to": "2026-08-17"
+        },
+        {
+          "from": "2026-08-24",
+          "to": "2026-08-24"
+        },
+        {
+          "from": "2026-08-31",
+          "to": "2026-08-31"
+        }
+      ],
+      "format": "retail",
+      "placement": null,
+      "buy_type": "package_inclusions"
+    },
+    {
+      "source_row_ref": "Schedules · Fathers Day!r28",
+      "money": 0,
+      "dates": [],
+      "format": "retail",
+      "placement": null,
+      "buy_type": "bonus"
+    }
+  ]
+}

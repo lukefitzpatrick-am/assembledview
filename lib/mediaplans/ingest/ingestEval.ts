@@ -22,12 +22,12 @@ export const INGEST_EVAL_STAMP_MBA = "INGESTEVAL"
 export const AVA_PLANS_FIX = path.join(process.cwd(), "tests/fixtures/ava-plans")
 export const GOLDEN_DIR = path.join(process.cwd(), "tests/fixtures/ingest-golden")
 
-export type GoldenFixtureId = "jcd" | "qms" | "sca-v1" | "sca-v2" | "sen" | "cartology" | "jolt"
+export type GoldenFixtureId = "jcd" | "qms" | "sca-v1" | "sca-v2" | "sen" | "cartology" | "jolt" | "ooh"
 
 export type GoldenFixtureMeta = {
   id: GoldenFixtureId
   /** Short profile name (publisher_profiles.publisher_name). */
-  publisher: "JCDecaux" | "QMS" | "SCA" | "SEN" | "Cartology" | "Jolt"
+  publisher: "JCDecaux" | "QMS" | "SCA" | "SEN" | "Cartology" | "Jolt" | "oOh! media"
   file: string
   /** Multi-tab file: the campaign tab this golden reads (Q759). */
   sheet?: string
@@ -89,6 +89,15 @@ export const GOLDEN_FIXTURES: readonly GoldenFixtureMeta[] = [
     expectedLineCount: 3,
     // Matches published PENFOLD020 Jolt $25,200.
     expectedStatedTotal: 25200,
+  },
+  {
+    id: "ooh",
+    publisher: "oOh! media",
+    file: "ooh_penfolds_small-format_aug-sep.xlsx",
+    sheet: "Schedules · Fathers Day",
+    expectedLineCount: 4,
+    // Matches published PENFOLD016 oOh! $7,707.
+    expectedStatedTotal: 7707,
   },
 ]
 

@@ -77,7 +77,7 @@ export type ProposedLineItem = {
    * carries the package price is `package`; the other paid sites in that
    * package are `package_inclusions` ($0). Bonus-only sites stay bonus.
    */
-  package_role?: "package" | "package_inclusions"
+  package_role?: "package" | "package_inclusions" | "bonus"
   /** One-off charges seen on source rows — not imported into media. */
   charges_detected?: {
     production: number
@@ -187,6 +187,27 @@ function readRowMoney(
   return out
 }
 
+/**
+ * A price merged down several rows (oOh! Media Investment) is one package:
+ * the top row carries it, the rows it covers are inclusions at $0 (Q757).
+ */
+function mergedMoneyRole(
+  profile: PublisherProfileConfig,
+  shape: DetectedSheetShape,
+  row: number,
+): "package" | "package_inclusions" | null {
+  const merges = shape.vertical_money_merges ?? []
+  if (merges.length === 0) return null
+  const { mapped } = buildHeaderLookup(profile, shape)
+  for (const m of merges) {
+    const canon = mapped.get(m.col)
+    if (!canon || !isMoneyTarget(canon) || canon.startsWith("charge:")) continue
+    if (row === m.top) return "package"
+    if (row > m.top && row <= m.bottom) return "package_inclusions"
+  }
+  return null
+}
+
 /** `money_rules.bonus_row_labels`: a descriptor cell (not the grid) names the row as bonus. */
 function isBonusRow(
   profile: PublisherProfileConfig,
@@ -195,11 +216,11 @@ function isBonusRow(
 ): boolean {
   const labels = profile.money_rules.bonus_row_labels
   if (!labels?.length) return false
-  const gridCols = new Set(shape.grid_columns.map((g) => g.col))
   const cells = shape.matrix[row] ?? []
+  // Text anywhere on the row counts (oOh! writes "GTD Bonus Included" across the week grid); numbers never do.
   return cells.some(
-    (cell, col) =>
-      !gridCols.has(col) &&
+    (cell) =>
+      !/^-?\d+(\.\d+)?$/.test(String(cell ?? "")) &&
       labels.some((l) => String(cell ?? "").toLowerCase().includes(l.toLowerCase())),
   )
 }
@@ -809,6 +830,10 @@ export function proposeLineItemsFromSheet(
     if (pkg && paidWeeks > 0) {
       rowAcc.package_role = pkg.byRow.has(row) ? "package" : "package_inclusions"
     }
+    const merged = mergedMoneyRole(profile, shape, row)
+    if (!pkg && merged && paidWeeks > 0) rowAcc.package_role = merged
+    // A bonus row with no dated weeks (oOh! "GTD Bonus Included") is still a bonus line (Q758).
+    if (isBonusRow(profile, shape, row)) rowAcc.package_role = "bonus"
     const lineColName = profile.money_rules.stated_total?.column
     const lineCol =
       lineColName != null ? columnIndexForHeader(shape, lineColName) : null
