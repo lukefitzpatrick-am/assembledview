@@ -59,6 +59,8 @@ type AssistantActionHandlers = {
   applyPlanOutline?: (outline: AvaPlanOutline) => Promise<string> | string
   /** Q85: the plan's digital lines, compact, for propose_plan_edits (create and edit pages). */
   getPlanLines?: () => PlanEditLine[]
+  /** Q778: the plan's campaign dates, local YYYY-MM-DD, or null when not set. */
+  getPlanCampaign?: () => { start: string; end: string } | null
   /** Q85: Apply on Ava's edit card. Changes the form's lines; saves nothing. */
   applyPlanEdits?: (edits: AvaPlanEdits) => Promise<string> | string
 }

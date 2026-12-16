@@ -1670,6 +1670,12 @@ function CreateMediaPlan() {
   const planEdits = usePlanEditBridge({
     channels,
     isOn: (key) => Boolean(form.getValues(PLAN_CHANNEL_FORM_FLAG[key])),
+    switchOn: (key) => form.setValue(PLAN_CHANNEL_FORM_FLAG[key], true, { shouldDirty: true }),
+    getCampaignDates: () => ({ start: form.getValues("mp_campaigndates_start"), end: form.getValues("mp_campaigndates_end") }),
+    setCampaignDates: (start, end) => {
+      form.setValue("mp_campaigndates_start", start, { shouldDirty: true })
+      form.setValue("mp_campaigndates_end", end, { shouldDirty: true })
+    },
     hydrate: (key, rows) => {
       const resumeKey = key === "socialMedia" ? "social" : key
       outlineResumeKeysRef.current.add(resumeKey)
@@ -1738,6 +1744,7 @@ function CreateMediaPlan() {
         getLineItems: handleGetLineItems,
         applyPlanOutline: handleApplyPlanOutline,
         getPlanLines: planEdits.getPlanLines,
+        getPlanCampaign: planEdits.getPlanCampaign,
         applyPlanEdits: planEdits.applyPlanEdits,
       },
     })
@@ -1763,6 +1770,7 @@ function CreateMediaPlan() {
     handleGetLineItems,
     handleApplyPlanOutline,
     planEdits.getPlanLines,
+    planEdits.getPlanCampaign,
     planEdits.applyPlanEdits,
     channels.progVideo.bursts,
     channels.radio.bursts,

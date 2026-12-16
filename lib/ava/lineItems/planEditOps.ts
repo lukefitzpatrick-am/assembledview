@@ -43,6 +43,43 @@ export const PLAN_EDIT_CHANNELS = {
 } as const
 
 export type PlanEditChannel = keyof typeof PLAN_EDIT_CHANNELS
+
+/** The `line_items.channel` value of each edit channel (Q776: the usual set-up is read from published plans). */
+export const PLAN_EDIT_LINE_CHANNEL = {
+  search: "search",
+  socialMedia: "social",
+  progDisplay: "prog_display",
+  progVideo: "prog_video",
+  progBvod: "prog_bvod",
+  progAudio: "prog_audio",
+  progOoh: "prog_ooh",
+  digiDisplay: "digi_display",
+  digiVideo: "digi_video",
+  digiAudio: "digi_audio",
+  bvod: "digi_bvod",
+} as const satisfies Record<keyof typeof PLAN_EDIT_CHANNELS, string>
+
+/**
+ * A line's set-up (Q776, "same targeting as normal"): who it runs on and how it
+ * is targeted, never money. Buy type and rate travel separately; fees, client
+ * pays and fixed cost are left to the person.
+ */
+export const PLAN_SETUP_KEYS = [
+  "platform", "publisher", "site", "placement", "size", "bid_strategy", "buying_demo",
+  "market", "creative", "creative_targeting", "targeting_attribute", "no_adserving",
+] as const
+export type PlanLineSetup = Partial<Record<(typeof PLAN_SETUP_KEYS)[number], string | boolean>>
+
+/** The set-up fields of a saved line (legacy row shape), blanks left out. */
+export function setupFromRow(row: Record<string, unknown>): PlanLineSetup {
+  const out: PlanLineSetup = {}
+  for (const k of PLAN_SETUP_KEYS) {
+    const v = row[k]
+    if (typeof v === "boolean") out[k] = v
+    else if (typeof v === "string" && v.trim() !== "") out[k] = v.trim().slice(0, 200)
+  }
+  return out
+}
 export const PLAN_EDIT_CHANNEL_KEYS = Object.keys(PLAN_EDIT_CHANNELS) as PlanEditChannel[]
 export const isPlanEditChannel = (v: unknown): v is PlanEditChannel =>
   typeof v === "string" && Object.prototype.hasOwnProperty.call(PLAN_EDIT_CHANNELS, v)
@@ -57,6 +94,8 @@ export type PlanEditLine = {
   buyType: string
   rate: string
   bursts: PlanEditBurst[]
+  /** A line Ava adds (Q777): whether its budgets include fees, its set-up and the plan it was copied from. */
+  added?: { includesFees: boolean; setup: PlanLineSetup; setupFrom: string | null }
 }
 
 type LineRef = { channel: string; line: number; month: string }
@@ -66,6 +105,19 @@ export type PlanEditOp =
   | { type: "set_line_end"; channel: string; line: number; end: string }
   | ({ type: "set_burst_dates"; start: string; end: string } & LineRef)
   | { type: "set_buy_type"; channel: string; line: number; buyType: string; rate?: number }
+  | {
+      type: "add_line"
+      channel: string
+      /** First and last month, YYYY-MM: one whole-month burst each at `cents`. */
+      startMonth: string
+      endMonth: string
+      cents: number
+      includesFees: boolean
+      buyType?: string
+      rate?: number
+      setup?: PlanLineSetup
+      setupFrom?: string | null
+    }
 
 export type PlanEditChange = {
   channel: PlanEditChannel
@@ -75,7 +127,15 @@ export type PlanEditChange = {
   after: PlanEditLine
 }
 
-export type PlanEditResult = { changes: PlanEditChange[]; refusals: string[] }
+/** Campaign dates, YYYY-MM-DD. */
+export type PlanCampaignDates = { start: string; end: string }
+
+export type PlanEditResult = {
+  changes: PlanEditChange[]
+  refusals: string[]
+  /** Q778: new campaign dates when the edited lines run outside the old ones (or the form had none). */
+  campaign: (PlanCampaignDates & { was: PlanCampaignDates | null }) | null
+}
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/
 const isYmd = (s: unknown): s is string => {
@@ -114,8 +174,10 @@ export function applyPlanEditOps(
   lines: readonly PlanEditLine[],
   ops: readonly PlanEditOp[],
   invoicedMonths: ReadonlySet<string> = new Set(),
+  campaign: PlanCampaignDates | null = null,
 ): PlanEditResult {
   const work = new Map(lines.map((l) => [`${l.channel}:${l.n}`, structuredClone(l)]))
+  const addedKeys: string[] = []
   const refusals: string[] = []
 
   const find = (channel: string, n: number): PlanEditLine | string => {
@@ -244,18 +306,80 @@ export function applyPlanEditOps(
         if (op.rate !== undefined) l.rate = String(op.rate)
         return null
       }
+      case "add_line": {
+        if (!isPlanEditChannel(op.channel)) {
+          return `Ava only adds digital lines (search, social, programmatic, digital display, video, audio and BVOD), not ${op.channel}.`
+        }
+        const ym = /^\d{4}-(0[1-9]|1[0-2])$/
+        if (!ym.test(String(op.startMonth)) || !ym.test(String(op.endMonth)) || op.endMonth < op.startMonth) {
+          return "A new line needs a first and last month (YYYY-MM), last on or after first."
+        }
+        const months = monthsOf(`${op.startMonth}-01`, `${op.endMonth}-01`)
+        if (months.length > MAX_EXTEND_MONTHS) return `Ava adds at most ${MAX_EXTEND_MONTHS} months on a new line.`
+        if (!isCents(op.cents) || op.cents === 0) return "A new line needs a monthly budget above zero."
+        if (typeof op.includesFees !== "boolean") return "Say whether the new line's budget includes fees."
+        const channel = op.channel
+        const options = PLAN_EDIT_CHANNELS[channel].buyTypes as readonly { value: string }[]
+        const buyType = String(op.buyType ?? "").trim().toLowerCase().replace(/\s+/g, "_")
+        if (buyType && !options.some((o) => o.value === buyType)) {
+          return `${buyType} isn't a ${PLAN_EDIT_CHANNELS[channel].label} buy type. Use one of: ${options.map((o) => o.value).join(", ")}.`
+        }
+        if (op.rate !== undefined && !(typeof op.rate === "number" && Number.isFinite(op.rate) && op.rate > 0 && op.rate < 1_000_000)) {
+          return "A rate must be a number above zero."
+        }
+        const stop = invoiced(months)
+        if (stop) return stop
+        const n = Math.max(0, ...[...work.values()].filter((l) => l.channel === channel).map((l) => l.n)) + 1
+        // Only set-up keys reach the form row (never money flags or ids), whoever built the op.
+        const setup = setupFromRow((op.setup ?? {}) as Record<string, unknown>)
+        const label = [setup.platform, setup.publisher, setup.site, setup.bid_strategy]
+          .filter((v): v is string => typeof v === "string" && v !== "")
+          .slice(0, 3)
+          .join(", ")
+          .slice(0, 120)
+        work.set(`${channel}:${n}`, {
+          channel,
+          n,
+          label,
+          buyType,
+          rate: op.rate === undefined ? "" : String(op.rate),
+          bursts: months.map((m) => ({ start: `${m}-01`, end: monthEnd(m), cents: op.cents, src: null })),
+          added: { includesFees: op.includesFees, setup, setupFrom: op.setupFrom ?? null },
+        })
+        addedKeys.push(`${channel}:${n}`)
+        return null
+      }
       default:
         return "Ava doesn't know that kind of edit."
     }
   }
 
-  const changes = lines.flatMap((before) => {
+  const changes: PlanEditChange[] = lines.flatMap((before) => {
     const after = work.get(`${before.channel}:${before.n}`)!
     return JSON.stringify(after) === JSON.stringify(before)
       ? []
       : [{ channel: before.channel, n: before.n, label: before.label, before, after }]
   })
-  return { changes, refusals }
+  for (const key of addedKeys) {
+    const after = work.get(key)!
+    const { added: _added, ...rest } = after
+    changes.push({ channel: after.channel, n: after.n, label: after.label, before: { ...rest, bursts: [] }, after })
+  }
+  return { changes, refusals, campaign: campaignAfter(changes, campaign) }
+}
+
+/** Q778: the campaign widened to every burst the card touches; null when the old dates already hold them. */
+function campaignAfter(changes: readonly PlanEditChange[], was: PlanCampaignDates | null): PlanEditResult["campaign"] {
+  const bursts = changes.flatMap((c) => c.after.bursts)
+  if (bursts.length === 0) return null
+  const first = bursts.reduce((a, b) => (b.start < a ? b.start : a), bursts[0].start)
+  const last = bursts.reduce((a, b) => (b.end > a ? b.end : a), bursts[0].end)
+  if (was && first >= was.start && last <= was.end) return null
+  return {
+    start: was && was.start < first ? was.start : first,
+    end: was && was.end > last ? was.end : last,
+    was,
+  }
 }
 
 export const lineTotalCents = (l: PlanEditLine) => l.bursts.reduce((n, b) => n + b.cents, 0)
@@ -323,6 +447,28 @@ export function mergePlanEditLine(row: Record<string, unknown>, before: PlanEdit
     if ("buyType" in row) next.buyType = after.buyType
   }
   return next
+}
+
+/** The page side, on Apply: a new form row for a line Ava added (Q777). The container gives it its line id. */
+export function newPlanEditRow(after: PlanEditLine): Record<string, unknown> {
+  const added = after.added ?? { includesFees: false, setup: {}, setupFrom: null }
+  return {
+    ...added.setup,
+    buy_type: after.buyType,
+    budget_includes_fees: added.includesFees,
+    bursts: after.bursts.map((b) => ({
+      startDate: parseBurstDateLocal(b.start),
+      endDate: parseBurstDateLocal(b.end),
+      budget: String(fromCents(b.cents)),
+      buyAmount: after.rate,
+    })),
+  }
+}
+
+/** The server side: the page's campaign dates, checked. */
+export function coercePlanCampaign(raw: unknown): PlanCampaignDates | null {
+  const r = (raw ?? {}) as Record<string, unknown>
+  return isYmd(r.start) && isYmd(r.end) && r.start <= r.end ? { start: r.start, end: r.end } : null
 }
 
 /** The server side: the page's lines, checked at the trust boundary. Bad rows are dropped. */

@@ -77,7 +77,7 @@ test("Apply: merges the card onto the rows; refuses an old card, a switched-off 
   const edits = c.capturedPlanEdits!
   const now = edits.createdAt + 1000
   const out = planEditRows(edits, () => rows(), () => true, now)
-  const bursts = out.get("search")![0].bursts as Record<string, unknown>[]
+  const bursts = out.rows.get("search")![0].bursts as Record<string, unknown>[]
   assert.equal(bursts.length, 3)
   assert.equal((bursts[2].startDate as Date).getMonth(), 4)
   assert.equal(bursts[2].budget, "10000")
@@ -87,4 +87,44 @@ test("Apply: merges the card onto the rows; refuses an old card, a switched-off 
   const changed = rows()
   changed[0].bursts[0].budget = "9000"
   assert.throws(() => planEditRows(edits, () => changed, () => true, now), /changed after/)
+})
+
+test("propose_plan_edits (Q777-781): adds lines on a plan with none yet, one card, campaign dates on it; a copy needs the client", async () => {
+  const c = ctx({ planLines: [], planCampaign: null })
+  const r = await proposePlanEditsTool.execute(
+    {
+      ops: [
+        { type: "add_line", channel: "socialMedia", startMonth: "2027-02", endMonth: "2027-02", amount: 10000, includesFees: true },
+        { type: "add_line", channel: "search", startMonth: "2027-02", endMonth: "2027-02", amount: 10000, includesFees: true },
+      ],
+    },
+    c,
+  )
+  assert.ok(!r.isError, String(r.content))
+  const card = c.capturedPlanEdits!
+  assert.equal(card.changes.length, 2)
+  assert.equal(card.changes[0].after.bursts[0].cents, 1_000_000)
+  assert.deepEqual(card.campaign, { start: "2027-02-01", end: "2027-02-28", was: null })
+  assert.match(String(r.content), /New Social line 1/)
+
+  const copy = ctx({ planLines: [] })
+  const refused = await proposePlanEditsTool.execute(
+    { ops: [{ type: "add_line", channel: "socialMedia", startMonth: "2027-02", endMonth: "2027-02", amount: 10000, includesFees: true, copyFrom: { mba: "abc012", line: 1 } }] },
+    copy,
+  )
+  assert.equal(refused.isError, true)
+  assert.match(String(refused.content), /Pick the client/)
+  const usual = await proposePlanEditsTool.execute({ usual: ["socialMedia"] }, ctx({ planLines: [] }))
+  assert.equal(usual.isError, true)
+  assert.match(String(usual.content), /Pick the client/)
+})
+
+test("propose_plan_edits: a set-up or source typed by the model is dropped", async () => {
+  const c = ctx({ planLines: [] })
+  const r = await proposePlanEditsTool.execute(
+    { ops: [{ type: "add_line", channel: "search", startMonth: "2027-02", endMonth: "2027-02", amount: 100, includesFees: false, setup: { platform: "X", client_pays_for_media: true }, setupFrom: "abc012" }] },
+    c,
+  )
+  assert.ok(!r.isError, String(r.content))
+  assert.deepEqual(c.capturedPlanEdits!.changes[0].after.added, { includesFees: false, setup: {}, setupFrom: null })
 })

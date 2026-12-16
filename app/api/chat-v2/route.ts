@@ -29,7 +29,7 @@ import { finaliseTaintedReply, resolveConversationTaint } from "@/lib/ava/taintR
 import { signTaintMarker, verifyTaintMarker } from "@/lib/ava/taintMarker"
 import { streamTurn } from "@/lib/ava/streamTurn"
 import { pageContextRoutePathname } from "@/lib/ava/tools/pageToolOffer"
-import { coercePlanEditLines } from "@/lib/ava/lineItems/planEditOps"
+import { coercePlanCampaign, coercePlanEditLines } from "@/lib/ava/lineItems/planEditOps"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -57,7 +57,13 @@ Evidence: when a tool result carries \`evidence\`, end the answer with a short "
 /** ava_plan_drafts on and the create page only (R7): the tool is offered nowhere else. */
 const AVA_PLAN_DRAFTS_APPENDIX = `
 Plan drafts:
-- draft_plan_outline — when the person asks you to create or draft a media plan from an instruction. Follow the instruction only. Use an earlier plan's rates or targeting only when they ask ("same as last time"): read that plan first and name its MBA in ratesFrom. Never guess a rate. If the dates, the budget split or whether budgets include fees are missing, ask one question first. A publisher schedule they attach is staged and reviewed as usual; give that channel fromFile: true. The card saves nothing: say the person checks it and presses Fill form, which adds the digital lines (search, social, programmatic, digital display, video, audio and BVOD); they add the rest and save the draft.
+- draft_plan_outline — when the person asks you to create or draft a media plan from an instruction and the form has no client picked yet (it fills the client and dates). Once a client is picked, add lines with propose_plan_edits instead. Follow the instruction only. Use an earlier plan's rates or targeting only when they ask ("same as last time"): read that plan first and name its MBA in ratesFrom. Never guess a rate. If the dates, the budget split or whether budgets include fees are missing, ask one question first. A publisher schedule they attach is staged and reviewed as usual; give that channel fromFile: true. The card saves nothing: say the person checks it and presses Fill form, which adds the digital lines (search, social, programmatic, digital display, video, audio and BVOD); they add the rest and save the draft.
+`
+
+/** Q776-781: the create and edit pages (propose_plan_edits is offered there only). */
+const AVA_PLAN_CHANGES_APPENDIX = `
+Plan changes (this page):
+- propose_plan_edits — for any instruction to add, extend, move or change lines on this plan, in whatever words ("social and search for Feb, same targeting as normal, $10k a month each inc fees", "another month on search and social at last month's budgets"). Work it out from the plan's own lines and dates, the client and their earlier plans: list first (no ops; usual: [channels] for "same as normal"), then send every op for the instruction in one call so the person gets one card and one Apply. Ask one short question first when something that changes money or targeting is unclear: which client, which months, the budget per channel, whether budgets include fees, which usual line to copy when there were several, or which channel a word means (display: programmatic or digital). Say what you assumed in one line. The card changes nothing until Apply, and the person still saves.
 `
 
 const AVA_V2_APPENDIX = `
@@ -132,6 +138,8 @@ type ChatRequestBody = {
   }
   /** Q85: the plan's digital lines from bridge getPlanLines (propose_plan_edits). */
   planLines?: unknown
+  /** Q778: the plan's campaign dates from bridge getPlanCampaign. */
+  planCampaign?: unknown
   /** Widget pathname. /tasks publishes no PageContext; the /tasks tool allowlist reads this (F14). */
   route?: unknown
   /** Widget conversation id; a new chat gets a new id (F14). */
@@ -204,7 +212,9 @@ export async function POST(req: NextRequest) {
       deriveAvaIdentifiers(pageContext)
 
     const onCreatePage = /^\/mediaplans\/create\/?$/.test(pageContextRoutePathname(pageContext) ?? "")
-    const appendix = AVA_V2_APPENDIX + AVA_HELPERS_APPENDIX + (onCreatePage ? AVA_PLAN_DRAFTS_APPENDIX : "")
+    const onPlanPage = onCreatePage || /^\/mediaplans\/mba\/[^/]+\/edit\/?$/.test(pageContextRoutePathname(pageContext) ?? "")
+    const appendix =
+      AVA_V2_APPENDIX + AVA_HELPERS_APPENDIX + (onCreatePage ? AVA_PLAN_DRAFTS_APPENDIX : "") + (onPlanPage ? AVA_PLAN_CHANGES_APPENDIX : "")
     const systemPrompt = buildAvaSystemPrompt(resolvedMode, pageContext, appendix)
 
     const user = session.user as { sub?: string; email?: string }
@@ -245,6 +255,7 @@ export async function POST(req: NextRequest) {
       capturedLineItemsLoad: null,
       currentLineItems: coerceCurrentLineItems(currentLineItems),
       planLines: coercePlanEditLines(body.planLines),
+      planCampaign: coercePlanCampaign(body.planCampaign),
       lastUserMessage: lastUserText(safeMessages),
       previewTokens: coercePreviewTokens(body.previewTokens),
     }

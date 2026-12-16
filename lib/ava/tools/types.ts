@@ -79,6 +79,8 @@ export type AvaToolContext = {
   capturedPlanOutline?: AvaPlanOutline | null;
   /** Q85: the plan's digital lines as the page sent them (bridge getPlanLines; never trusted beyond their shape). */
   planLines?: import("../lineItems/planEditOps").PlanEditLine[] | null;
+  /** Q778: the plan's campaign dates as the page sent them (local YYYY-MM-DD). */
+  planCampaign?: import("../lineItems/planEditOps").PlanCampaignDates | null;
   /** Side-channel: Q85 edit card; the person's Apply press changes the form (never model-facing). */
   capturedPlanEdits?: AvaPlanEdits | null;
   /** Preview tokens the widget sent back from the previous turn (previewToken.ts); an apply needs one. */
@@ -96,6 +98,8 @@ export type AvaPlanEdits = {
   fingerprints: Record<string, string>;
   changes: import("../lineItems/planEditOps").PlanEditChange[];
   refusals: string[];
+  /** Q778: the campaign dates Apply sets, and the dates the card was drawn for. */
+  campaign: import("../lineItems/planEditOps").PlanEditResult["campaign"];
 };
 
 /** An AVA proposal the person confirms in the chat card (R4). The token is signed by the app. */

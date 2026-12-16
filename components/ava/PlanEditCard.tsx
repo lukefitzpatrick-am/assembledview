@@ -35,20 +35,34 @@ export function PlanEditCard({
 }) {
   return (
     <div className="flex w-full min-w-0 flex-col gap-2 rounded-lg border border-border bg-card px-3 py-3 shadow-e1">
-      <p className="text-xs text-muted-foreground">Plan edits (not applied yet)</p>
+      <p className="text-xs text-muted-foreground">Plan changes (not applied yet)</p>
+      {edits.campaign ? (
+        <p className="text-xs text-foreground">
+          Campaign dates: {edits.campaign.was ? `${edits.campaign.was.start} to ${edits.campaign.was.end}` : "not set"} →{" "}
+          {edits.campaign.start} to {edits.campaign.end}
+        </p>
+      ) : null}
       <ul className="space-y-2">
         {edits.changes.map((c) => (
           <li key={`${c.channel}-${c.n}`} className="text-xs">
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-medium text-foreground">
+                {c.after.added ? "New " : ""}
                 {PLAN_EDIT_CHANNELS[c.channel].label} line {c.n}
-                {c.label ? ` · ${c.label}` : ""}
+                {c.label || c.after.label ? ` · ${c.label || c.after.label}` : ""}
               </span>
               <span className="num tabular-nums text-foreground">
                 {money(lineTotalCents(c.before))} → {money(lineTotalCents(c.after))}
               </span>
             </div>
-            {c.before.buyType !== c.after.buyType || c.before.rate !== c.after.rate ? (
+            {c.after.added ? (
+              <p className="text-muted-foreground">
+                {c.after.added.includesFees ? "Budgets include fees" : "Budgets exclude fees"}
+                {c.after.added.setupFrom ? ` · set-up copied from ${c.after.added.setupFrom}` : " · set-up to fill in"}
+                {c.after.buyType ? ` · ${c.after.buyType}` : ""}
+                {c.after.rate ? ` at ${c.after.rate}` : ""}
+              </p>
+            ) : c.before.buyType !== c.after.buyType || c.before.rate !== c.after.rate ? (
               <p className="text-muted-foreground">
                 Buy type {c.before.buyType || "none"}
                 {c.before.rate ? ` at ${c.before.rate}` : ""} → {c.after.buyType}

@@ -563,6 +563,9 @@ export function ChatWidget({
 
       const currentLineItems = await collectCurrentLineItemsFromBridge()
       const planLines = collectPlanLinesFromBridge()
+      const planCampaign = collectPlanCampaignFromBridge()
+      // Q777: a plan page with no digital lines yet still says so, so Ava can add the first ones.
+      const onPlanPage = typeof getAssistantContext()?.actions?.getPlanLines === "function"
 
       // The chat was reset (route left /tasks) while the page context loaded: send nothing.
       if (conversationIdRef.current !== sentConversationId) return
@@ -594,7 +597,8 @@ export function ChatWidget({
             }
           : {}),
         ...(currentLineItems ? { currentLineItems } : {}),
-        ...(planLines ? { planLines } : {}),
+        ...(planLines ? { planLines } : onPlanPage ? { planLines: [] } : {}),
+        ...(planCampaign ? { planCampaign } : {}),
       }
 
       const stop = new AbortController()
@@ -1414,6 +1418,17 @@ function isLineItemsLoad(value: unknown): value is CapturedLineItemsLoad {
   if (v.channel !== "radio" && v.channel !== "ooh") return false
   if (!Array.isArray(v.items)) return false
   return true
+}
+
+/** Q778: the plan's campaign dates for propose_plan_edits (create and edit pages only). */
+function collectPlanCampaignFromBridge(): { start: string; end: string } | null {
+  const getPlanCampaign = getAssistantContext()?.actions?.getPlanCampaign
+  if (typeof getPlanCampaign !== "function") return null
+  try {
+    return getPlanCampaign()
+  } catch {
+    return null
+  }
 }
 
 /** Q85: the plan's digital lines for propose_plan_edits (create and edit pages only). */
