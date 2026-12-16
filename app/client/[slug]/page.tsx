@@ -23,6 +23,7 @@ import { resolveMetaPageIdForClient } from '@/lib/clients/metaPageIdServer'
 import { readOnboarding, setupStatusesByClientId } from '@/lib/clientOnboarding/store.server'
 import { StatusPill } from '@/components/ui/status-pill'
 import { ClientArchiveButton } from '@/components/client-hub/ClientArchiveButton'
+import { teamArchiveDueOn } from '@/lib/clients/teamArchive'
 
 export const dynamic = 'force-dynamic'
 
@@ -144,6 +145,7 @@ export default async function ClientHubDetailPage({ params, searchParams }: Page
             <ClientArchiveButton
               clientId={slugClientId}
               clientName={clientData.clientName}
+              teamArchiveOn={archivedAt && m365Client ? teamArchiveDueOn(archivedAt) : null}
               archived={
                 archivedAt
                   ? {

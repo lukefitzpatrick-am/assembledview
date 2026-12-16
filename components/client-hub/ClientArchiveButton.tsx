@@ -27,10 +27,13 @@ export function ClientArchiveButton({
   clientId,
   clientName,
   archived,
+  teamArchiveOn = null,
 }: {
   clientId: number
   clientName: string
   archived: Archived | null
+  /** Q708: the date its linked Microsoft 365 Team is archived, when it has one. */
+  teamArchiveOn?: string | null
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -79,6 +82,7 @@ export function ClientArchiveButton({
           {formatDateShort(archived.at)}
           {archived.by ? ` by ${archived.by}` : ""}
           {archived.reason ? `: ${archived.reason}` : ""}
+          {teamArchiveOn ? `. Team archives ${formatDateShort(teamArchiveOn)}` : ""}
         </span>
         <Button variant="outline" size="sm" disabled={busy} onClick={() => void send("restore")}>
           Restore
@@ -112,6 +116,7 @@ export function ClientArchiveButton({
               <li>New plans and new campaigns for this client</li>
               <li>Showing in pickers, the sidebar and the Clients list counters</li>
               <li>Roz website checks</li>
+              <li>60 days later its Microsoft 365 Team is archived: read only, nothing deleted</li>
             </ul>
           </div>
           <div>
@@ -119,7 +124,8 @@ export function ClientArchiveButton({
             <ul className="list-disc pl-5 text-muted-foreground">
               <li>Every plan and plan version, dashboards and delivery data</li>
               <li>Invoices, Xero matching and finance reports</li>
-              <li>The client&apos;s own logins and its Microsoft 365 Team</li>
+              <li>The client&apos;s own logins</li>
+              <li>Restore within 60 days and the Team is untouched; restore later and it is unarchived the next morning</li>
             </ul>
           </div>
           {!check && !error ? <p className="text-muted-foreground">Checking campaigns and invoices…</p> : null}

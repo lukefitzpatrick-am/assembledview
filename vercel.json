@@ -130,6 +130,10 @@
       "schedule": "0 19,20 * * *"
     },
     {
+      "path": "/api/cron/client-team-archive",
+      "schedule": "0 20,21 * * *"
+    },
+    {
       "path": "/api/cron/site-watch-worker",
       "schedule": "*/5 19-22 * * *"
     },

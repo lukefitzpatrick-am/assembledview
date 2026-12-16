@@ -19,6 +19,8 @@ export const MELBOURNE_CRONS = [
   { path: "/api/cron/pacing-portfolio?retry=1", melbourneTime: "08:30" },
   // Roz (Site Watch) queues the daily scan of client websites.
   { path: "/api/cron/site-watch-enqueue", melbourneTime: "06:00" },
+  // Archives the Team of a client archived 60 days ago (Q708).
+  { path: "/api/cron/client-team-archive", melbourneTime: "07:00" },
   // Partner files (Q460): the Channel Factory email lands about 10:05; the
   // Snowflake graph re-runs at 10:25 to carry it into pacing the same day.
   { path: "/api/cron/partner-ingest", melbourneTime: "10:15" },
