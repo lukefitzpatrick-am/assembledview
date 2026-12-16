@@ -460,55 +460,14 @@ export function AddClientForm({ onSuccess }: AddClientFormProps) {
             />
           </div>
 
-          {/* Financial Information */}
-          <div className="grid grid-cols-2 gap-4">
-            {/* Media retainer */}
-            <FormField
-              control={form.control}
-              name="monthlyretainer"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Media retainer (a month, ex GST)</FormLabel>
-                  <div className="relative">
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                      $
-                    </span>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        className="pl-7"
-                        type="number"
-                        inputMode="decimal"
-                        step="0.01"
-                        min={0}
-                        value={field.value ?? ""}
-                        onChange={(e) => field.onChange(numberOrUndefined(e.target.value, e.target.valueAsNumber))}
-                        placeholder="0.00"
-                      />
-                    </FormControl>
-                  </div>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Organic Social is an old field: hidden, defaults to 0 as before (Q261). */}
-            <FormField
-              control={form.control}
-              name="retainer_end_month"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Media retainer last month</FormLabel>
-                  <FormControl>
-                    {/* Browsers without a month picker show a text box: YYYY-MM. */}
-                    <Input {...field} value={field.value ?? ""} type="month" placeholder="YYYY-MM" />
-                  </FormControl>
-                  <FormDescription>The last month the retainer bills. Leave blank if it has no end.</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
+          {/* Q739: a media retainer is added on the Retainers page once the client exists, with its months and billing frequency. */}
+          <p className="text-sm text-muted-foreground">
+            Add a media retainer on the{" "}
+            <a className="underline" href="/retainers">
+              Retainers page
+            </a>{" "}
+            once the client is saved.
+          </p>
 
           {/* Checkboxes */}
           <div className="border p-4 rounded-md">

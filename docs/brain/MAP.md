@@ -45,6 +45,7 @@ Rule of direction: **L5 never talks to L2.** A page calls an API route or a serv
 | 17 | [Wall screen](#17-wall-screen) | `/screen/[link]` (device link, no sign-in), `/admin/screen-links` | `components/screen/` | `lib/screen/` | `/api/screen`, `/api/admin/screen-links`, `/api/cron/screen-snapshot` | `screen_snapshots`, `screen_links` (0135), `screen_optimisation_days` (0136) |
 | 18 | [New business](#18-new-business) | `/new-business` | `app/new-business/_components/` | `lib/newBusiness/` | `/api/new-business` | `opportunities`, `opportunity_stage_events` (0162) |
 | 19 | [Fixes and features](#19-fixes-and-features) | `/admin/fixes-and-features` | (page-local) | `lib/workStatus/` | `/api/admin/work-status`, `/api/cron/work-status` | `work_status_items`, `work_status_runs` (0171) |
+| 20 | [Media retainers](#20-media-retainers) | `/retainers` | (page-local) | `lib/finance/retainers/` | `/api/retainers` | `client_retainers`, `client_retainer_amounts` (0178) |
 
 ---
 
@@ -251,6 +252,10 @@ Pitches and prospects (NB1, Luke Q360-369; one page since Q383), behind switch `
 ## 19. Fixes and features
 
 What Patch is fixing and what features are coming, for staff (Luke Q595-609), admins only, no switch. A Claude run (scheduled task, about 9:15am and 5:15pm Sydney weekdays) reads the Patch tracker and the coordinator's features list and POSTs `{ items }` to `/api/cron/work-status` with header `x-work-status-key` (`SigningPurpose` `work-status`; the key is shown to admins by `GET /api/admin/work-status/key`). That door only writes `work_status_items` and `work_status_runs` (`lib/workStatus/store.server.ts`); a missing item is kept. Six steps (`STEP_LABELS`, 0 Heard to 5 Live), flags waiting on and on hold. Admins hide or reword one item (`PATCH /api/admin/work-status/[key]`); a step change clears that. An item that moves to Live gets `live_on`, a bell notice (`work_live`, target `work_status`, `lib/codex/workLiveNotify.ts`, never in the digest) to whoever raised it, and a What's new note in Help (`GET /api/admin/work-status?view=help`). Live items stay 30 days, then sit under Done.
+
+## 20. Media retainers
+
+`/retainers` (admins only, Plan group) lists each client's media retainer: Active, Ending in 90 days, Ended, Archived. Needs SQL 0178; before it the page says so and every write is 503. One retainer = `client_retainers` (whole months, end inclusive, billing frequency monthly, quarterly or annual, billing in the start month and every 3 or 12 months after) plus append-only `client_retainer_amounts` (amount per billing period, at risk, reason; latest `from_month` wins). Change amount takes a month after the last invoiced one; Terms and end refuses an end before the last invoiced month; Archive keeps the row. New retainer can Start from the signed contract (`retainerTermsFromContract`, reads the newest agreement draft; the person saves). All money reads go through `clientRetainerForMonth` (`lib/finance/deriveRetainerReceivables.ts`), which uses `client.retainers` (`attachRetainers` in `lib/finance/retainers/store.server.ts`) once 0178 is live. The client forms show the amount read only with a link here. Performance plans (PRIP) are not built yet.
 
 ## Public pages
 

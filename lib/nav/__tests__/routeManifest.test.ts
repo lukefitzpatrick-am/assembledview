@@ -136,7 +136,7 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
       {
         id: "plan",
         label: "Plan",
-        paths: ["/tools/behavioural-planner", "/mediaplans", "/scopes-of-work"],
+        paths: ["/tools/behavioural-planner", "/mediaplans", "/scopes-of-work", "/retainers"],
       },
       { id: "deliver", label: "Deliver", paths: ["/pacing", "/creative", "/client"] },
       {

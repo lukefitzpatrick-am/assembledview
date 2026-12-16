@@ -163,7 +163,7 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
     id: "plan",
     label: "Plan",
     // Luke 14 Dec 2026: Schedule ingest is off the sidebar; it opens from the Campaigns page, publishers and the palette.
-    paths: ["/tools/behavioural-planner", "/mediaplans", "/scopes-of-work"],
+    paths: ["/tools/behavioural-planner", "/mediaplans", "/scopes-of-work", "/retainers"],
   },
   {
     id: "deliver",
@@ -262,6 +262,17 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     inSidebar: true,
     inBottomNav: true,
     roles: ["admin"],
+    group: "core",
+  },
+  {
+    path: "/retainers",
+    label: "Retainers",
+    title: "Media retainers",
+    icon: "DollarSign",
+    inPalette: true,
+    inSidebar: true,
+    roles: ["admin"],
+    searchTerms: "media retainer monthly fee prip performance payment",
     group: "core",
   },
   {

@@ -514,6 +514,17 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
           <div className="min-w-0 rounded-md border p-4">
             <h3 className="text-lg font-semibold mb-4">Financial Information</h3>
             <div className={grid2}>
+              {Array.isArray((client as Record<string, unknown>).retainers) ? (
+                // Q739: once SQL 0178 runs the retainer record is the one home for the amount.
+                <p className="text-sm text-muted-foreground">
+                  The media retainer is kept on the{" "}
+                  <a className="underline" href="/retainers">
+                    Retainers page
+                  </a>
+                  , with its months, billing frequency and amount history.
+                </p>
+              ) : (
+                <>
               <FormField
                 control={form.control}
                 name="monthlyretainer"
@@ -545,6 +556,8 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
                   </FormItem>
                 )}
               />
+                </>
+              )}
             </div>
           </div>
 
