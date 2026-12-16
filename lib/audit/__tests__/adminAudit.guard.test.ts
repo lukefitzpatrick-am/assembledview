@@ -23,6 +23,7 @@ const EXEMPT_ROUTES: Record<string, string> = {
   "app/api/chat-v2/route.ts": "AVA chat; AVA writes its own action log",
   "app/api/campaigns/setup/prefill/route.ts": "AVA reads a dropped brief into the unsaved Create screen, writes nothing (Luke: saved changes only)",
   "app/api/clients/[id]/details/route.ts": "AVA suggests client details for a person to tick, writes nothing; Save goes through the audited client PATCH",
+  "app/api/ava/chats/[conversationId]/route.ts": "a person deletes their own saved AVA chat (owner only); chat history, not a record change",
   "app/api/ava/actions/confirm/route.ts": "AVA confirm card; each apply is recorded with its actor in ava_action_log",
   "app/api/csp-report/route.ts": "browser reports, no person",
   "app/api/vitals/route.ts": "browser metrics, no person",

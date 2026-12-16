@@ -25,6 +25,8 @@ import type { AvaToolContext, PendingIngest, PendingParsedPlan } from "@/lib/ava
 import { AVA_PREVIEW_KINDS, MAX_PREVIEW_TOKEN_LENGTH } from "@/lib/ava/tools/previewToken"
 import { normaliseConversationId, normaliseRoutePath } from "@/lib/ava/conversationScope"
 import { recordTaint, serverTaint } from "@/lib/ava/taintRecord"
+import { saveChatTurn, savedChatTainted } from "@/lib/ava/chats/store.server"
+import { savedTranscript } from "@/lib/ava/chats/transcript"
 import { finaliseTaintedReply, resolveConversationTaint } from "@/lib/ava/taintRules"
 import { signTaintMarker, verifyTaintMarker } from "@/lib/ava/taintMarker"
 import { streamTurn } from "@/lib/ava/streamTurn"
@@ -232,7 +234,14 @@ export async function POST(req: NextRequest) {
       !clientTaint.tainted
         ? await serverTaint({ sub: taintSubject, conversationId, messages: safeMessages })
         : false
-    const incomingTaint = serverTainted ? { tainted: true, reason: "server_record" } : clientTaint
+    // Q797: a saved chat that read captured text reopens tainted, whatever history the browser sent.
+    // A chat last used on /tasks is treated as tainted off /tasks (F14 c).
+    // A failed read taints (fail closed); before 0186 runs it reads nothing.
+    const savedTainted =
+      !clientTaint.tainted && !serverTainted && conversationId
+        ? await savedChatTainted(taintSubject, conversationId, clientRoute).catch(() => true)
+        : false
+    const incomingTaint = serverTainted || savedTainted ? { tainted: true, reason: "server_record" } : clientTaint
     if (incomingTaint.reason !== "clean" && incomingTaint.reason !== "marker" && incomingTaint.reason !== "history_notice") {
       console.warn("[AVA v2] taint marker", { reason: incomingTaint.reason, tainted: incomingTaint.tainted })
     }
@@ -275,6 +284,18 @@ export async function POST(req: NextRequest) {
       // Every reply of a tainted chat is recorded, so its history taints any later turn.
       if (result.tainted) {
         await recordTaint({ sub: taintSubject, conversationId, replyText: out.replyText })
+      }
+      // Q796: every turn saves the chat for its owner. A failed save never fails the turn.
+      if (conversationId) {
+        await saveChatTurn({
+          ownerSub: taintSubject,
+          conversationId,
+          messages: savedTranscript(safeMessages, out.replyText),
+          tainted: result.tainted,
+          route: clientRoute ?? null,
+          clientName: typeof pageContext?.entities?.clientName === "string" ? pageContext.entities.clientName : null,
+          mbaNumber: mbaNumber ?? null,
+        }).catch((err) => console.warn("[AVA v2] chat not saved", err instanceof Error ? err.message : err))
       }
       return out
     }

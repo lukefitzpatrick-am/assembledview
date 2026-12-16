@@ -37,6 +37,8 @@ import { ChatActionCard, type ChatActionState } from "@/components/ava/ChatActio
 import { PlanOutlineCard } from "@/components/ava/PlanOutlineCard"
 import { LineLoadCard } from "@/components/ava/LineLoadCard"
 import { PlanEditCard } from "@/components/ava/PlanEditCard"
+import { AvaRecentChats } from "@/components/ava/AvaRecentChats"
+import { coerceSavedMessages } from "@/lib/ava/chats/transcript"
 import type { AvaActionProposal, AvaPlanEdits, AvaPlanOutline } from "@/lib/ava/tools/types"
 import type { PlanEditLine } from "@/lib/ava/lineItems/planEditOps"
 import { ChatUserMessage } from "@/components/ava/ChatUserMessage"
@@ -47,7 +49,9 @@ import {
   SlidersHorizontal,
   ChevronUp,
   FileSpreadsheet,
+  History,
   Maximize2,
+  MessageSquarePlus,
   PanelBottom,
   PanelBottomClose,
   Paperclip,
@@ -367,6 +371,8 @@ export function ChatWidget({
   const [panelSize, setPanelSize] = useState<PanelSize>(() => readStoredPanelSize())
   const [calcOpen, setCalcOpen] = useState(() => readStoredCalcOpen())
   const [scenarioOpen, setScenarioOpen] = useState(false)
+  const [recentOpen, setRecentOpen] = useState(false)
+  const [savedLoading, setSavedLoading] = useState(false)
   const [resizeState, setResizeState] = useState<{
     startX: number
     startY: number
@@ -380,25 +386,70 @@ export function ChatWidget({
     []
   )
 
+  /** A fresh conversation, or a saved one (Q796-797): its id, messages and taint come with it. */
+  const startConversation = useCallback(
+    (saved?: { id: string; messages: ChatUiMessage[]; tainted: boolean; taintMarker: string | null }) => {
+      conversationIdRef.current = saved?.id ?? newConversationId()
+      taintMarkerRef.current = saved?.taintMarker ?? null
+      previewTokensRef.current = null
+      conversationTaintedRef.current = saved?.tainted ?? false
+      pendingParsedPlanRef.current = null
+      pendingIngestRef.current = null
+      setMessages(saved?.messages ?? [])
+      setInput("")
+      setError(null)
+      setPendingParsedPlan(null)
+      setPendingIngest(null)
+      setIngestUploadProposal(null)
+    },
+    [],
+  )
+
   // Leaving /tasks starts a fresh conversation (F14 c): nothing read on /tasks,
   // including captured text, carries to a page with write tools.
   useEffect(() => {
     const previous = previousRouteRef.current
     previousRouteRef.current = routePath
     if (!shouldResetConversationOnRouteChange(previous, routePath)) return
-    conversationIdRef.current = newConversationId()
-    taintMarkerRef.current = null
-    previewTokensRef.current = null
-    conversationTaintedRef.current = false
-    pendingParsedPlanRef.current = null
-    pendingIngestRef.current = null
-    setMessages([])
-    setInput("")
-    setError(null)
-    setPendingParsedPlan(null)
-    setPendingIngest(null)
-    setIngestUploadProposal(null)
-  }, [routePath])
+    startConversation()
+  }, [routePath, startConversation])
+
+  /** Q798: open a saved chat here. A chat last used on /tasks opens only on /tasks (F14 c). */
+  const openSavedChat = useCallback(
+    async (id: string) => {
+      if (isSending || savedLoading) return
+      setRecentOpen(false)
+      setSavedLoading(true)
+      try {
+        const res = await fetch(`/api/ava/chats/${encodeURIComponent(id)}`, { cache: "no-store" })
+        const body = (await res.json().catch(() => ({}))) as {
+          chat?: { route: string | null; tainted: boolean; messages: unknown }
+          taintMarker?: string
+          error?: string
+        }
+        if (!res.ok || !body.chat) throw new Error(body.error || "That chat could not be loaded.")
+        // The page now, not when clicked: the person may have left /tasks while this loaded.
+        if (shouldResetConversationOnRouteChange(body.chat.route, previousRouteRef.current)) {
+          appendAssistantNote("That chat was on Tasks, so it opens there only. Go to Tasks to carry on with it.")
+          return
+        }
+        const tainted = body.chat.tainted === true
+        startConversation({
+          id,
+          tainted,
+          taintMarker: typeof body.taintMarker === "string" ? body.taintMarker : null,
+          messages: coerceSavedMessages(body.chat.messages).map((m) =>
+            m.role === "assistant" && tainted ? { role: m.role, content: m.text, linksAsText: true } : { role: m.role, content: m.text },
+          ),
+        })
+      } catch (e) {
+        appendAssistantNote(e instanceof Error ? e.message : "That chat could not be loaded.")
+      } finally {
+        setSavedLoading(false)
+      }
+    },
+    [appendAssistantNote, isSending, savedLoading, startConversation],
+  )
 
   const toggle = useCallback(() => setIsOpen((v) => !v), [])
 
@@ -536,7 +587,7 @@ export function ChatWidget({
 
   async function sendMessage(overrideText?: string, baseMessages?: ChatUiMessage[]) {
     const text = (overrideText ?? input).trim()
-    if (!text) return
+    if (!text || savedLoading) return
     if (ingestUploadProposal) setIngestUploadProposal(null)
     setIsSending(true)
     setError(null)
@@ -997,6 +1048,31 @@ export function ChatWidget({
                     type="button"
                     variant="ghost"
                     size="icon"
+                    disabled={isSending || savedLoading}
+                    onClick={() => {
+                      setRecentOpen(false)
+                      startConversation()
+                    }}
+                    aria-label="New chat"
+                    title="New chat"
+                  >
+                    <MessageSquarePlus className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setRecentOpen((v) => !v)}
+                    aria-label="Recent chats"
+                    aria-pressed={recentOpen}
+                    title="Recent chats"
+                  >
+                    <History className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() =>
                       setCalcOpen((v) => {
                         const next = !v
@@ -1085,6 +1161,14 @@ export function ChatWidget({
               </Button>
             </div>
           </div>
+
+          {!isCollapsed && recentOpen ? (
+            <AvaRecentChats
+              here={{ mbaNumber: pageContextMbaNumber(pageContext) ?? null, clientName: typeof pageContext?.entities?.clientName === "string" ? pageContext.entities.clientName : null }}
+              currentId={conversationIdRef.current}
+              onOpen={(id) => void openSavedChat(id)}
+            />
+          ) : null}
 
           {!isCollapsed && calcOpen ? (
             <AvaMediaMathPanel
@@ -1225,7 +1309,7 @@ export function ChatWidget({
                       type="button"
                       size="sm"
                       variant="ghost"
-                      disabled={isSending || isParsingPlan}
+                      disabled={isSending || isParsingPlan || savedLoading}
                       onClick={() => setIngestUploadProposal(null)}
                     >
                       {ingestUploadProposal.dismissLabel}
@@ -1233,7 +1317,7 @@ export function ChatWidget({
                     <Button
                       type="button"
                       size="sm"
-                      disabled={isSending || isParsingPlan}
+                      disabled={isSending || isParsingPlan || savedLoading}
                       onClick={() => {
                         const fileName = ingestUploadProposal.fileName
                         setIngestUploadProposal(null)
@@ -1264,7 +1348,7 @@ export function ChatWidget({
                 type="button"
                 variant="outline"
                 size="icon"
-                disabled={isSending || isParsingPlan}
+                disabled={isSending || isParsingPlan || savedLoading}
                 aria-label="Attach publisher schedule"
                 title="Attach publisher schedule (.xlsx)"
                 onClick={() => fileInputRef.current?.click()}
@@ -1299,7 +1383,7 @@ export function ChatWidget({
               />
               <Button
                 onClick={() => void sendMessage()}
-                disabled={isSending || isParsingPlan}
+                disabled={isSending || isParsingPlan || savedLoading}
               >
                 {isParsingPlan ? "Reviewing…" : "Send"}
               </Button>
