@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { invalidMbaNumberResponse, parseMbaNumber } from "@/lib/mediaplan/mbaNumber"
 import { buildNames, bulkSheetCsv, checkBuild } from "@/lib/meta/builder"
 import { readMetaBuild, readMetaBuildPlan, readMetaProfile } from "@/lib/meta/builderStore.server"
@@ -27,8 +28,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (errors.length) return NextResponse.json({ error: "build_has_errors", count: errors.length }, { status: 422 })
     return new NextResponse(bulkSheetCsv(build.spec, names, profile.settings), {
       headers: {
+        ...FILE_RESPONSE_HEADERS,
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${mbaNumber}-meta-bulk-import.csv"`,
+        "Content-Disposition": contentDisposition("attachment", `${mbaNumber}-meta-bulk-import.csv`),
         "Cache-Control": "no-store",
       },
     })
