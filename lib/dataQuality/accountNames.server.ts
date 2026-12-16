@@ -4,14 +4,17 @@
  * account tables, newest row per id. Google Ads and Microsoft Ads ids are the
  * search fact's CUSTOMER_ID as digits (Microsoft's is the Bing account id);
  * Meta ids are the ad account id without "act_"; TikTok the advertiser id,
- * Pinterest the ad account id, Reddit the account id.
+ * Pinterest and Reddit ids show without a name (no account table synced).
  */
 import "server-only"
 
 import type { UnmappedPlacementQueryFn } from "@/lib/pacing/admin/unmappedPlacements"
 
 // Same order as ACCOUNT_NAMES_SQL.
-const PLATFORMS = ["google_ads", "meta", "microsoft_ads", "tiktok", "pinterest", "reddit"] as const
+// Pinterest and Reddit have no account table in Snowflake (16 Dec: Fivetran doesn't sync
+// PINTEREST_ADS.AD_ACCOUNT_HISTORY or REDDIT_ADS.ACCOUNT), so they show ids; reading a
+// missing table fails every time and trips the shared Snowflake circuit breaker.
+const PLATFORMS = ["google_ads", "meta", "microsoft_ads", "tiktok"] as const
 export type NamedPlatform = (typeof PLATFORMS)[number]
 
 export type AccountNames = Record<NamedPlatform, Record<string, string>>
@@ -27,8 +30,6 @@ export const ACCOUNT_NAMES_SQL = [
   newest("meta", "FACEBOOK_ADS.ACCOUNT_HISTORY"),
   newest("microsoft_ads", "BINGADS.ACCOUNT_HISTORY"),
   newest("tiktok", "TIKTOK_ADS.ADVERTISER"),
-  newest("pinterest", "PINTEREST_ADS.AD_ACCOUNT_HISTORY"),
-  newest("reddit", "REDDIT_ADS.ACCOUNT"),
 ] as const
 
 const isPlatform = (v: unknown): v is NamedPlatform => (PLATFORMS as readonly unknown[]).includes(v)
