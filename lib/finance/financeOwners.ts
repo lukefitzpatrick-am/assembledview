@@ -202,7 +202,7 @@ export function parsePurchaseOrderInput(
 }
 
 /** A PO is current on a day when it has started and not yet expired (dates inclusive). */
-export function isPurchaseOrderCurrent(po: Pick<PurchaseOrderRow, "startsOn" | "expiresOn">, todayIso: string): boolean {
+function isPurchaseOrderCurrent(po: Pick<PurchaseOrderRow, "startsOn" | "expiresOn">, todayIso: string): boolean {
   return (!po.startsOn || po.startsOn <= todayIso) && (!po.expiresOn || po.expiresOn >= todayIso)
 }
 
@@ -246,7 +246,7 @@ export function mergeFinanceOwnerRows(input: {
     backupTeamMemberId?: number | null
     backupName?: string | null
     poRequired?: boolean
-      billingTiming?: BillingTiming | null
+    billingTiming?: BillingTiming | null
   }>
   details?: ReadonlyMap<number, { legalName?: string | null; abn?: string | null }>
   purchaseOrders?: ReadonlyMap<number, PurchaseOrderRow[]>

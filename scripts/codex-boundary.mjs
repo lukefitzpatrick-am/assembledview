@@ -132,8 +132,12 @@ export const CODEX_SERVER_WRITERS = [
   {
     file: "lib/ava/actions/mailDraft.ts",
     may: { "lib/codex/m365Token.ts": ["getGraphAccessToken"] },
-    callers: { "lib/ava/actions/confirm.ts": ["saveOutlookDraft", "MailDraftResult"] },
-    why: "an Outlook draft AVA proposed, saved in the person's own mailbox with Mail.ReadWrite only after they confirm it; never sends (Luke, 30 Nov: R8 and the named exception)",
+    callers: {
+      "lib/ava/actions/confirm.ts": ["saveOutlookDraft", "MailDraftResult"],
+      // FIN5: the person presses Draft email on the Month-end To chase card; the press is the confirm.
+      "app/api/finance/month-end/chase/draft/route.ts": ["saveOutlookDraft"],
+    },
+    why: "an Outlook draft AVA proposed, or a month-end chaser the person asked for, saved in their own mailbox with Mail.ReadWrite only after they press for it; never sends (Luke, 30 Nov: R8 and the named exception; 16 Dec: Q772)",
   },
   {
     file: "lib/ava/inbox/scan.ts",

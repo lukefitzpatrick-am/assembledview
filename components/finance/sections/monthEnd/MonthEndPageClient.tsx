@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { ChevronDown, ChevronRight } from "lucide-react"
 
 import { FinanceSectionsShell } from "@/components/finance/sections/FinanceSectionsShell"
+import { MonthEndChaseCard } from "@/components/finance/sections/monthEnd/MonthEndChaseCard"
 import { MonthEndStepRail, MonthEndTileRow } from "@/components/finance/sections/monthEnd/MonthEndSteps"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -160,6 +161,7 @@ export function MonthEndPageClient() {
         <>
           <MonthEndTileRow tiles={tiles} />
           <MonthEndStepRail steps={steps} />
+          <MonthEndChaseCard month={month} />
         </>
       ) : null}
       {data ? (

@@ -384,6 +384,8 @@ Existing `/api/admin/*` handlers in this recount: **40** methods across **34** f
 | PUT | `/api/finance/owners` | admin-only | requireRole | `app/api/finance/owners/route.ts` |
 | POST | `/api/finance/owners/purchase-orders` | admin-only | requireRole | `app/api/finance/owners/purchase-orders/route.ts` |
 | PATCH | `/api/finance/owners/purchase-orders` | admin-only | requireRole | `app/api/finance/owners/purchase-orders/route.ts` |
+| GET | `/api/finance/month-end/chase` | admin-only | requireRole | `app/api/finance/month-end/chase/route.ts` |
+| POST | `/api/finance/month-end/chase/draft` | admin-only | requireRole | `app/api/finance/month-end/chase/draft/route.ts` |
 | GET | `/api/finance/payables` | admin-only | requireRole | `app/api/finance/payables/route.ts` |
 | GET | `/api/finance/periods` | admin-only | requireRole | `app/api/finance/periods/route.ts` |
 | POST | `/api/finance/periods` | admin-only | requireRole | `app/api/finance/periods/route.ts` |
