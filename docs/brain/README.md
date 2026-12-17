@@ -9,7 +9,7 @@ Rebuilt 2026-08-27 from a full local review of branch `localhost` at `39ed2590`,
 > Before changing anything: open the section entry in `MAP.md`, then check `BLAST-RADIUS.md` for every file you plan to touch.
 > After changing anything: update the brain in the same commit.
 
-Enforced for AI tools via `/CLAUDE.md` (Claude) and `/.cursor/rules/brain.mdc` (Cursor). If the brain and the code disagree, the code is right — fix the brain in the same commit you noticed.
+Enforced for AI tools via `/CLAUDE.md` (Claude Code), with UI rules in `/.claude/rules/ui-design-system.md`. If the brain and the code disagree, the code is right — fix the brain in the same commit you noticed.
 
 ## Read me in this order
 
