@@ -12,7 +12,7 @@ import { and, eq, isNull, sql } from "drizzle-orm"
 import { getDb } from "@/db"
 import { clients, m365Links, m365ProvisioningLog, mediaPlanMasters } from "@/db/schema"
 import { setCampaignFollow } from "@/lib/campaignFollows/store.server"
-import { SHAREPOINT_HOST } from "@/lib/config/endpoints"
+import { SHAREPOINT_HOST, TEAMS_WEB_ORIGIN } from "@/lib/config/endpoints"
 import { isMarkerApplied } from "@/lib/db/markers"
 import { createFetchGraphTransport } from "@/lib/m365/graphTransport"
 import { createCertGraphToken } from "@/lib/m365/links/certToken"
@@ -101,7 +101,7 @@ export async function createCampaignInTeams(mbaInput: string, people: string[], 
       driveId: s.driveId,
       itemId: s.itemId,
       name: s.name,
-      webUrl: s.webUrl ?? s.channelWebUrl ?? "https://teams.microsoft.com/",
+      webUrl: s.webUrl ?? s.channelWebUrl ?? `${TEAMS_WEB_ORIGIN}/`,
       channelWebUrl: s.channelWebUrl,
       status: "pending",
       lastError: null,

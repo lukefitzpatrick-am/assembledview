@@ -20,6 +20,7 @@ import {
   type AbnRecord,
   type Suggestion,
 } from "./details"
+import { ABR_ABN_DETAILS_URL } from "@/lib/config/endpoints"
 
 /** CC3 server side: reads only, saves nothing. Every outside page goes through Site Watch's checked fetch. */
 export type DetailsResult = { ok: true; suggestions: Suggestion[]; read: string[]; register?: AbnRecord } | { ok: false; status: number; error: string }
@@ -87,7 +88,7 @@ export async function checkAbn(abn: string): Promise<DetailsResult> {
   if (!isValidAbn(digits)) return { ok: false, status: 400, error: "That is not a valid ABN (11 digits that pass the ABN check)." }
   const guid = process.env.ABN_LOOKUP_GUID?.trim()
   if (!guid) return { ok: false, status: 503, error: "The ABN register check is not set up yet: ABN_LOOKUP_GUID is missing." }
-  const url = `https://abr.business.gov.au/json/AbnDetails.aspx?abn=${digits}&callback=c&guid=${encodeURIComponent(guid)}`
+  const url = `${ABR_ABN_DETAILS_URL}?abn=${digits}&callback=c&guid=${encodeURIComponent(guid)}`
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(10_000) })
     if (!res.ok) return { ok: false, status: 502, error: `The ABN register answered ${res.status}. Try again later.` }

@@ -12,6 +12,7 @@ import { clients, m365Links, mediaPlanMasters } from "@/db/schema"
 import { isMarkerApplied } from "@/lib/db/markers"
 import { isMissingRelation } from "@/lib/db/pgError"
 import type { ActiveLink, NewLink } from "@/lib/m365/links/scan"
+import { TEAMS_WEB_ORIGIN } from "@/lib/config/endpoints"
 
 const M365_LINKS_MARKER = "0143_m365_links"
 /** 0147 lets a Team be marked "not a client" (client_code null). */
@@ -102,7 +103,7 @@ export async function hideTeam(teamId: string, name: string, actorEmail: string)
       clientCode: null,
       teamId,
       name,
-      webUrl: "https://teams.microsoft.com/",
+      webUrl: `${TEAMS_WEB_ORIGIN}/`,
       linkedBy: "person",
       createdByEmail: actorEmail,
     },

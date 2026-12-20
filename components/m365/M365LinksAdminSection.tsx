@@ -165,7 +165,7 @@ function UnmatchedTeams({ teams, onLink, reload }: { teams: GraphTeam[]; onLink:
       <p className="text-sm text-muted-foreground">
         {clientFeatureOn("m365_link_picker")
           ? "Press Link to a client and pick the AV client the Team belongs to. "
-          : "Type the AV client code and paste the Team's SharePoint site address (for example https://…/sites/cli-krusty), then Link. "}
+          : "Type the AV client code and paste the Team's SharePoint site address (for example the address ending /sites/cli-krusty), then Link. "}
         For a Team that is not a client (Assembled Media, New Business), press Not a client and the scan stops listing it.
       </p>
       <div className="overflow-x-auto rounded-card border border-border bg-card shadow-e1">

@@ -152,3 +152,6 @@ export const BLOB_PATH_RESOLVE_BASE = "https://store.private.blob.vercel-storage
 
 /** Google Tag Manager (lib/analytics/gtm.ts). */
 export const GTM_ORIGIN = "https://www.googletagmanager.com"
+
+/** Australian Business Register ABN details lookup (JSONP; the GUID is ABN_LOOKUP_GUID). Not env-overridable. */
+export const ABR_ABN_DETAILS_URL = "https://abr.business.gov.au/json/AbnDetails.aspx"

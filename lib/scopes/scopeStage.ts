@@ -131,7 +131,7 @@ export function planScopeStageMove(
       return { ok: false, error: "Add the date it was signed" }
     }
     if (!/^https:\/\/\S+$/i.test(url)) {
-      return { ok: false, error: "Add a link to the signed file (starting https://)" }
+      return { ok: false, error: "Add a link to the signed file (a web address starting with https)" }
     }
     return {
       ok: true,

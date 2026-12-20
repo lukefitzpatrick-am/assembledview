@@ -6,8 +6,9 @@
 import type { GraphTransport } from "@/lib/m365/graphTransport"
 
 import type { InboxSource } from "./extract"
+import { MS_GRAPH_BASE_URL } from "@/lib/config/endpoints"
 
-const GRAPH = "https://graph.microsoft.com/v1.0"
+const GRAPH = MS_GRAPH_BASE_URL
 const MAX_PER_KIND = 50
 const MAX_CHATS = 10
 const MAX_PER_CHAT = 10
