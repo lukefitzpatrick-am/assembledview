@@ -3,15 +3,17 @@
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 
+import { AssignClientDialog, accountText, type AssignTarget } from "@/components/dataQuality/AssignClientDialog"
 import { DataQualityTabs } from "@/components/dataQuality/DataQualityTabs"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { StatusPill } from "@/components/ui/status-pill"
 import { ErrorState, LoadingState } from "@/components/ui/states"
-import type { ConnectedRow, ConnectedSource, NotComing } from "@/lib/dataQuality/connectedClients"
+import { ASSIGN_PLATFORM, accountRef, type ConnectedRow, type ConnectedSource, type NotComing } from "@/lib/dataQuality/connectedClients"
 import { googleCustomerId } from "@/lib/dataQuality/renameSheets"
 import type { MelbourneParts } from "@/lib/dates/melbourne"
 import { formatMoney } from "@/lib/format/money"
@@ -42,14 +44,18 @@ export function ConnectedClientsClient() {
   const [error, setError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [query, setQuery] = useState("")
+  const [assigning, setAssigning] = useState<AssignTarget | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
 
   useEffect(() => {
     let live = true
     setError(false)
+    setRefreshing(true)
     fetch("/api/data-quality/clients", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((json: Payload) => live && setData(json))
       .catch(() => live && setError(true))
+      .finally(() => live && setRefreshing(false))
     return () => {
       live = false
     }
@@ -85,22 +91,39 @@ export function ConnectedClientsClient() {
               {q ? `${clientCount} client row${clientCount === 1 ? "" : "s"} match` : ""}
             </p>
           </div>
+          <p role="status" className="text-sm text-muted-foreground">
+            {refreshing ? "Updating the tables with your change. Assign client is paused until it finishes." : ""}
+          </p>
           {data.liveLinesError ? (
             <p role="note" className="rounded-input bg-tone-attention-bg px-3 py-2 text-sm text-tone-attention-fg">
               The plan details didn&apos;t load, so clients with nothing coming through are not listed. Refresh to try again.
             </p>
           ) : null}
           {shown.map(({ source, rows, notComing }) => (
-            <SourceSection key={source.key} source={source} rows={rows} notComing={notComing} filtered={Boolean(q)} />
+            <SourceSection key={source.key} source={source} rows={rows} notComing={notComing} filtered={Boolean(q)} onAssign={refreshing ? null : setAssigning} />
           ))}
+          <AssignClientDialog target={assigning} onClose={() => setAssigning(null)} onSaved={() => setReloadKey((k) => k + 1)} />
         </>
       )}
     </PageShell>
   )
 }
 
-function SourceSection({ source, rows, notComing, filtered }: { source: ConnectedSource; rows: ConnectedRow[]; notComing: NotComing[]; filtered: boolean }) {
+/** The account an unmatched row can be assigned to: its one account, on a source with a Platform accounts platform. */
+function assignTarget(source: ConnectedSource, r: ConnectedRow): AssignTarget | null {
+  const platform = ASSIGN_PLATFORM[source.key]
+  const account = r.mbas.length ? null : r.accounts[0]
+  const ref = account ? accountRef(account) : null
+  if (!platform || !account || !ref) return null
+  const id = account.id && source.key === "google_ads" ? googleCustomerId(account.id) : account.id
+  return { platform, accountRef: ref, label: account.name ?? id ?? ref, idText: account.name && id ? id : null, sourceLabel: source.label, assigned: r.assigned }
+}
+
+function SourceSection({
+  source, rows, notComing, filtered, onAssign,
+}: { source: ConnectedSource; rows: ConnectedRow[]; notComing: NotComing[]; filtered: boolean; onAssign: ((t: AssignTarget) => void) | null }) {
   const headingId = `dq-connected-${source.key}`
+  const assign = (t: AssignTarget) => onAssign?.(t)
   const empty = source.rows.length === 0 && source.notComing.length === 0
   return (
     <section aria-labelledby={headingId} className="space-y-3 rounded-card border border-border bg-card p-4">
@@ -132,12 +155,34 @@ function SourceSection({ source, rows, notComing, filtered }: { source: Connecte
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={`${r.clientName ?? ""}|${r.mbas.join(",")}|${r.accounts.map((a) => a.id ?? a.name).join(",")}`} className="border-b border-border last:border-0">
+              {rows.map((r) => {
+                const target = assignTarget(source, r)
+                return (
+                <tr key={`${r.mbas.length ? (r.clientName ?? "") : ""}|${r.mbas.join(",")}|${r.accounts.map((a) => a.id ?? a.name).join(",")}`} className="border-b border-border last:border-0">
                   <th scope="row" className="px-3 py-2 text-left font-medium">
-                    {r.mbas.length ? (r.clientName ?? plans(r.mbas)) : <span className="text-muted-foreground">Not matched to a plan</span>}
+                    {r.mbas.length ? (
+                      (r.clientName ?? plans(r.mbas))
+                    ) : r.assigned ? (
+                      <span className="flex flex-wrap items-center gap-x-2">
+                        {r.assigned.clientName}
+                        {target ? (
+                          <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs font-normal" onClick={() => assign(target)} disabled={!onAssign} aria-label={`Change the client for ${accountText(target)}`}>
+                            Change
+                          </Button>
+                        ) : null}
+                      </span>
+                    ) : (
+                      <span className="flex flex-wrap items-center gap-x-2">
+                        <span className="font-normal text-muted-foreground">Not matched to a plan</span>
+                        {target ? (
+                          <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => assign(target)} disabled={!onAssign} aria-label={`Assign a client to ${accountText(target)}`}>
+                            Assign client
+                          </Button>
+                        ) : null}
+                      </span>
+                    )}
                   </th>
-                  <td className="px-3 py-2">{r.mbas.length ? plans(r.mbas) : "–"}</td>
+                  <td className="px-3 py-2">{r.mbas.length ? plans(r.mbas) : r.assigned ? <span className="text-muted-foreground">Not matched to a plan</span> : "–"}</td>
                   <td className="px-3 py-2">
                     {r.accounts.length ? (
                       <ul className="space-y-0.5">
@@ -171,7 +216,8 @@ function SourceSection({ source, rows, notComing, filtered }: { source: Connecte
                   {/* Channel Factory's file carries no spend. */}
                   <td className="px-3 py-2 text-right tabular-nums">{source.key === "channel_factory" ? "–" : formatMoney(r.spend)}</td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -198,6 +244,15 @@ function SourceSection({ source, rows, notComing, filtered }: { source: Connecte
                 <span className="text-xs">
                   {plans(g.mbas)} · {g.lines} live line{g.lines === 1 ? "" : "s"}
                 </span>
+                {g.arriving.length ? (
+                  <span className="w-full text-xs">
+                    Data is arriving on {g.arriving.join(", ")}, not linked to a plan line yet:{" "}
+                    <Link href="/data-quality/sources" className="font-medium underline underline-offset-2">
+                      link it on Sources
+                    </Link>
+                    .
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>

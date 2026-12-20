@@ -30,14 +30,27 @@ const PAYLOAD = {
             { clientName: "Boss Engineering", mbas: ["boss007"], accounts: [{ id: "2503623959", name: "Boss AU" }], lastDay: "2026-12-15", rows: 120, spend: 55.5, fresh: true },
             { clientName: "The Y", mbas: ["they001", "they002"], accounts: [{ id: "111", name: null }], lastDay: "2026-12-03", rows: 4, spend: 1, fresh: false },
             { clientName: null, mbas: [], accounts: [{ id: "999", name: null }], lastDay: "2026-12-15", rows: 2, spend: 0, fresh: true },
+            {
+              clientName: "PGA Australia",
+              mbas: [],
+              accounts: [{ id: "3390941707", name: "PGA Australia" }],
+              lastDay: "2026-12-15",
+              rows: 5,
+              spend: 3,
+              fresh: true,
+              assigned: { id: 7, clientId: 41, clientName: "PGA Australia" },
+            },
           ],
-          notComing: [{ clientName: "Jayco", mbas: ["jayco023"], lines: 2 }],
+          notComing: [
+            { clientName: "Jayco", mbas: ["jayco023"], lines: 2, arriving: [] },
+            { clientName: "PGA Australia", mbas: ["pgaaus014"], lines: 1, arriving: ["PGA Australia"] },
+          ],
         }
       : s.key === "vistar"
         ? {
             ...empty(s.key),
             rows: [{ clientName: "Mazda", mbas: ["mazda009"], accounts: [], lastDay: "2026-12-15", rows: 3, spend: 9, fresh: true }],
-            notComing: [{ clientName: "Mazda", mbas: ["mazda010"], lines: 1 }],
+            notComing: [{ clientName: "Mazda", mbas: ["mazda010"], lines: 1, arriving: [] }],
           }
         : s.key === "dv360"
           ? { ...empty(s.key), rows: [{ clientName: "Boss Engineering", mbas: ["boss007"], accounts: [{ id: null, name: "Boss Engineering AU" }], lastDay: "2026-12-15", rows: 3, spend: 9, fresh: true }] }
@@ -93,7 +106,7 @@ describe("ConnectedClientsClient", () => {
     expect(google.querySelector("h2")?.textContent).toContain("Google Ads")
     expect(google.querySelector("h2")?.textContent).toContain("Fivetran")
     const rows = [...google.querySelectorAll("tbody tr")]
-    expect(rows).toHaveLength(3)
+    expect(rows).toHaveLength(4)
     expect(rows[0]!.textContent).toContain("Boss Engineering")
     expect(rows[0]!.textContent).toContain("BOSS007")
     expect(rows[0]!.textContent).toContain("Boss AU")
@@ -145,6 +158,52 @@ describe("ConnectedClientsClient", () => {
     await type("mazda")
     expect(section("vistar").textContent).toContain("Mazda")
     expect(section("google_ads").querySelectorAll("tbody tr")).toHaveLength(0)
+  })
+
+  it("an unmatched account offers Assign client; an assigned one shows its client with Change", async () => {
+    await render()
+    const rows = [...section("google_ads").querySelectorAll("tbody tr")]
+    const assign = rows[2]!.querySelector("th button")!
+    expect(assign.textContent).toBe("Assign client")
+    expect(assign.getAttribute("aria-label")).toBe("Assign a client to 999")
+    expect(rows[3]!.querySelector("th")?.textContent).toContain("PGA Australia")
+    expect(rows[3]!.querySelector("th button")?.getAttribute("aria-label")).toBe("Change the client for PGA Australia 339-094-1707")
+    expect(rows[3]!.querySelector("td")?.textContent).toBe("Not matched to a plan")
+    // Matched rows and sources with no account have no button.
+    expect(rows[0]!.querySelector("button")).toBeNull()
+    expect(section("taboola").querySelector("tbody button")).toBeNull()
+    expect(section("google_ads").textContent).toContain("Data is arriving on PGA Australia, not linked to a plan line yet")
+  })
+
+  it("Assign client opens the dialog and saves to the client's Platform accounts", async () => {
+    const calls: { url: string; init?: RequestInit }[] = []
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init })
+        if (url === "/api/clients") return { ok: true, status: 200, json: async () => [{ id: 41, mp_client_name: "PGA Australia" }] }
+        if (url.startsWith("/api/clients/")) return { ok: true, status: 201, json: async () => ({}) }
+        return { ok: true, status: 200, json: async () => PAYLOAD }
+      }),
+    )
+    await render()
+    await act(async () => {
+      ;(section("google_ads").querySelectorAll("tbody tr")[3]!.querySelector("th button") as HTMLButtonElement).click()
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(document.body.textContent).toContain("Change the client")
+    expect(document.body.textContent).toContain("Google Ads account PGA Australia 339-094-1707")
+    // Remove client deactivates the saved row only.
+    const remove = [...document.body.querySelectorAll("button")].find((b) => b.textContent === "Remove client") as HTMLButtonElement
+    await act(async () => {
+      remove.click()
+    })
+    const patch = calls.find((c) => c.init?.method === "PATCH")!
+    expect(patch.url).toBe("/api/clients/41/platform-accounts")
+    expect(JSON.parse(String(patch.init!.body))).toEqual({ id: 7, active: false })
+    expect(calls.some((c) => c.init?.method === "POST")).toBe(false)
   })
 
   it("says so when the read fails", async () => {

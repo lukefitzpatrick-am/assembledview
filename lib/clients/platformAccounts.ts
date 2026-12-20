@@ -2,7 +2,7 @@
  * Client-safe account-ref normalisers. No database or Snowflake imports.
  * Numeric platforms store digits only. GA4 stores the property id digits.
  * Search Console stores the Fivetran SITE string. CM360, DV360, LinkedIn,
- * Pinterest and Snapchat store the trimmed text the operator typed
+ * Pinterest, Reddit (its a2_ ad account id) and Snapchat store the trimmed text the operator typed
  * (advertiser name for the two Google platforms).
  *
  * meta_page is the client's Facebook / Instagram page id (digits), used for
@@ -15,6 +15,7 @@ export const PLATFORM_ACCOUNT_PLATFORMS = [
   "meta_ads",
   "meta_page",
   "google_ads",
+  "microsoft_ads",
   "cm360",
   "dv360",
   "tiktok",
@@ -34,8 +35,8 @@ export type PlatformAccountPlatform = (typeof PLATFORM_ACCOUNT_PLATFORMS)[number
 const DIGIT_PLATFORMS = new Set<PlatformAccountPlatform>([
   "meta_ads",
   "google_ads",
+  "microsoft_ads",
   "tiktok",
-  "reddit",
   "taboola",
   "vistar",
   "channel_factory",
@@ -139,6 +140,7 @@ export const PLATFORM_ACCOUNT_LABELS: Record<PlatformAccountPlatform, string> = 
   meta_ads: "Meta ads",
   meta_page: "Meta page",
   google_ads: "Google Ads",
+  microsoft_ads: "Microsoft Ads",
   cm360: "CM360",
   dv360: "DV360",
   tiktok: "TikTok",

@@ -6,6 +6,7 @@
  * Pure: no Snowflake, no Postgres. Client-safe. The read is
  * ./connectedClients.server.ts.
  */
+import type { PlatformAccountPlatform } from "@/lib/clients/platformAccounts"
 import { addDaysISO } from "@/lib/dates/civil"
 import { roundMoney2 } from "@/lib/money/cents"
 
@@ -58,6 +59,31 @@ export type ConnectedRead = {
   spend: number
 }
 
+/**
+ * The Platform accounts platform (client_platform_accounts) each source's
+ * account is saved under when a client is assigned to it (Luke 20 Dec). Ids
+ * for most, the advertiser name for DV360 and CM360. Sources with no account
+ * (Taboola, partner files) can't be assigned.
+ */
+export const ASSIGN_PLATFORM: Partial<Record<SourceKey, PlatformAccountPlatform>> = {
+  google_ads: "google_ads",
+  microsoft_ads: "microsoft_ads",
+  meta: "meta_ads",
+  tiktok: "tiktok",
+  pinterest: "pinterest",
+  reddit: "reddit",
+  dv360: "dv360",
+  cm360: "cm360",
+}
+
+/** An active Platform accounts row: the client assigned to an ad account. */
+export type AssignedAccount = { id: number; clientId: number; clientName: string }
+/** Platform → lower case account ref → its assignment. */
+export type AssignedAccounts = Partial<Record<string, Readonly<Record<string, AssignedAccount>>>>
+
+/** The ref an account is saved and looked up by: its id, else (DV360, CM360) its name. */
+export const accountRef = (a: { id: string | null; name: string | null }): string | null => a.id ?? a.name
+
 /** A published plan line live yesterday, on a source. */
 export type LivePlanLine = { source: SourceKey; mba: string; clientName: string | null; lineItemId: string }
 
@@ -75,9 +101,12 @@ export type ConnectedRow = {
   spend: number
   /** In by yesterday (Melbourne), or by the last weekday for weekday-only sources. */
   fresh: boolean
+  /** Delivery on no plan only: the client assigned to its account (clientName is that client). */
+  assigned?: AssignedAccount
 }
 
-export type NotComing = { clientName: string | null; mbas: string[]; lines: number }
+/** `arriving`: accounts assigned to this client whose delivery matches no plan line yet. */
+export type NotComing = { clientName: string | null; mbas: string[]; lines: number; arriving: string[] }
 
 export type ConnectedSource = {
   key: SourceKey
@@ -118,10 +147,12 @@ export function shapeConnected(input: {
   /** Lower case MBA → client name. */
   clientNames: Readonly<Record<string, string>>
   accountNames: AccountNameMaps
+  /** Clients assigned to accounts (Platform accounts); an assigned account's unmatched rows carry its client. */
+  assigned?: AssignedAccounts
   /** Melbourne today, YYYY-MM-DD. */
   todayYmd: string
 }): ConnectedSource[] {
-  const { reads, liveLines, clientNames, accountNames, todayYmd } = input
+  const { reads, liveLines, clientNames, accountNames, assigned = {}, todayYmd } = input
   return SOURCES.map((def) => {
     const from = freshFrom(def, todayYmd)
     const names = accountNames[def.key] ?? {}
@@ -147,8 +178,16 @@ export function shapeConnected(input: {
       g.rows += r.rows
       g.spend += r.spend
     }
+    const platform = ASSIGN_PLATFORM[def.key]
+    const byRef = platform ? (assigned[platform] ?? {}) : {}
     const rows: ConnectedRow[] = [...groups.values()]
-      .map(({ accountKeys: _keys, ...g }) => ({
+      .map(({ accountKeys: _keys, ...g }) => {
+        // Unmatched rows are one per account, so its assignment names the row's client.
+        const ref = !g.mbas.length && g.accounts[0] ? accountRef(g.accounts[0]) : null
+        const hit = ref ? byRef[ref.toLowerCase()] : undefined
+        return hit ? { ...g, clientName: hit.clientName, assigned: hit } : g
+      })
+      .map((g) => ({
         ...g,
         mbas: [...g.mbas].sort(),
         accounts: [...g.accounts].sort((a, b) => sortText(accountLabel(a), accountLabel(b))),
@@ -163,7 +202,7 @@ export function shapeConnected(input: {
 
     const deliveredMbas = new Set(rows.flatMap((r) => r.mbas))
     const deliveredClients = new Set(rows.flatMap((r) => (r.clientName && r.mbas.length ? [r.clientName.toLowerCase()] : [])))
-    const gaps = new Map<string, NotComing & { lineIds: Set<string> }>()
+    const gaps = new Map<string, Omit<NotComing, "arriving"> & { lineIds: Set<string> }>()
     for (const l of liveLines) {
       if (l.source !== def.key) continue
       const mba = l.mba.trim().toLowerCase()
@@ -179,7 +218,14 @@ export function shapeConnected(input: {
     }
     const notComing: NotComing[] = [...gaps.values()]
       .filter((g) => !(g.clientName && deliveredClients.has(g.clientName.toLowerCase())) && !g.mbas.some((m) => deliveredMbas.has(m)))
-      .map(({ lineIds, ...g }) => ({ ...g, mbas: [...g.mbas].sort(), lines: lineIds.size }))
+      .map(({ lineIds, ...g }) => ({
+        ...g,
+        mbas: [...g.mbas].sort(),
+        lines: lineIds.size,
+        arriving: rows.flatMap((r) =>
+          r.assigned && g.clientName && r.assigned.clientName.toLowerCase() === g.clientName.toLowerCase() ? r.accounts.map(accountLabel) : [],
+        ),
+      }))
       .sort((a, b) => sortText(a.clientName ?? a.mbas[0] ?? "", b.clientName ?? b.mbas[0] ?? ""))
 
     return { key: def.key, label: def.label, via: def.via, rows, notComing }

@@ -1,6 +1,6 @@
 /**
  * client_platform_accounts (migration 0096). SQL is source of truth.
- * The platform check includes ga4 and gsc. Requires 0098 applied.
+ * The platform check includes ga4 and gsc (0098) and microsoft_ads (0187).
  * meta_page (Meta page id) requires
  * db/migrations/manual/2026-10-26_platform_accounts_meta_page_SUPABASE.sql.
  * Until then a meta_page insert fails the check (PlatformAccountPlatformNotReadyError).
@@ -43,7 +43,7 @@ export const clientPlatformAccounts = pgTable(
   (table) => [
     check(
       "client_platform_accounts_platform_chk",
-      sql`${table.platform} in ('meta_ads','meta_page','google_ads','cm360','dv360','tiktok','reddit','taboola','vistar','channel_factory','linkedin','pinterest','snapchat','ga4','gsc')`,
+      sql`${table.platform} in ('meta_ads','meta_page','google_ads','microsoft_ads','cm360','dv360','tiktok','reddit','taboola','vistar','channel_factory','linkedin','pinterest','snapchat','ga4','gsc')`,
     ),
     uniqueIndex("uq_client_platform_accounts_active_ref")
       .on(table.platform, sql`lower(${table.accountRef})`)

@@ -1,0 +1,2 @@
+ALTER TABLE "client_platform_accounts" DROP CONSTRAINT "client_platform_accounts_platform_chk";--> statement-breakpoint
+ALTER TABLE "client_platform_accounts" ADD CONSTRAINT "client_platform_accounts_platform_chk" CHECK ("client_platform_accounts"."platform" in ('meta_ads','meta_page','google_ads','microsoft_ads','cm360','dv360','tiktok','reddit','taboola','vistar','channel_factory','linkedin','pinterest','snapchat','ga4','gsc'));

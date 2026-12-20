@@ -64,6 +64,7 @@ export const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = {
       "Which clients and accounts are coming through each data source (Fivetran or emailed partner files) in the last 30 days, and clients with a live plan line on a source but no data from it.",
     steps: [
       { text: "Find a client by name or plan number. Each source lists its clients, plans, accounts, the last day in, rows and spend." },
+      { text: "On a Not matched to a plan row, press Assign client and pick the client the account belongs to. It is saved to the client's Platform accounts, so that account shows under the client from then on. Change or Remove client fixes a wrong pick." },
       { text: "Read Live, nothing coming through under a source: a live plan line expects data there and none has arrived. Check the account is connected in Fivetran, or that the partner is still emailing the report." },
     ],
     tips: [

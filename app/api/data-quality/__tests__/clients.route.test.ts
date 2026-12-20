@@ -18,12 +18,14 @@ const liveMock = mock.fn(async (_yesterday: string): Promise<unknown[]> => [
 ])
 const lookupMock = mock.fn(async (_ids: Record<string, readonly string[]>): Promise<Record<string, Map<string, string>>> => ({ meta: new Map([["9001", "555"]]) }))
 
+const assignedMock = mock.fn(async (): Promise<Record<string, Record<string, unknown>>> => ({ dv360: { "the y au": { id: 3, clientId: 9, clientName: "The Y" } } }))
+
 const namesMock = mock.fn(async (): Promise<Record<string, string>> => ({ they001: "The Y" }))
 
 if (typeof mock.module === "function") {
   await mock.module("@/lib/requireRole", { namedExports: { requireRole: requireRoleMock } })
   await mock.module("@/lib/dataQuality/connectedClients.server", {
-    namedExports: { readConnectedDelivery: deliveryMock, readLivePlanLines: liveMock, readEntityAccounts: lookupMock },
+    namedExports: { readConnectedDelivery: deliveryMock, readLivePlanLines: liveMock, readEntityAccounts: lookupMock, readAssignedAccounts: assignedMock },
   })
   await mock.module("@/lib/dataQuality/accountNames.server", { namedExports: { readAccountNames: async () => ({ google_ads: {}, meta: { "555": "The Y AU" } }) } })
   await mock.module("@/lib/dataQuality/clientNames.server", { namedExports: { clientNamesFor: namesMock } })
@@ -72,6 +74,16 @@ test("a failed live lines or account lookup read still returns the tables", { sk
   assert.equal(body.liveLinesError, true)
   assert.deepEqual(body.sources.find((s) => s.key === "tiktok")!.notComing, [])
   assert.deepEqual(body.sources.find((s) => s.key === "meta")!.rows[0]!.accounts, [])
+})
+
+test("a failed assigned accounts read only drops the assignments", { skip }, async () => {
+  assignedMock.mock.mockImplementationOnce(async () => {
+    throw new Error("relation does not exist")
+  })
+  const res = await GET(get())
+  assert.equal(res.status, 200)
+  const body = (await res.json()) as Body
+  assert.equal(body.sources.find((s) => s.key === "meta")!.rows[0]!.clientName, "The Y")
 })
 
 test("a failed delivery read is a 500", { skip }, async () => {

@@ -12,6 +12,8 @@
  *   readLivePlanLines Postgres: published plan lines with a burst covering
  *                     yesterday, mapped to a source by `sourceForPlanLine`.
  *                     Test clients are left out.
+ *   readAssignedAccounts Postgres: active client_platform_accounts rows (the
+ *                     client assigned to each ad account, Luke 20 Dec).
  */
 import "server-only"
 
@@ -21,7 +23,7 @@ import { getDb, type Db } from "@/db"
 import { querySnowflake } from "@/lib/snowflake/query"
 import { rowsOf } from "@/lib/xero/dbRows"
 
-import { ENTITY_LOOKUP_SOURCES, sourceForPlanLine, type EntityAccounts, type EntityLookupSource, type LivePlanLine } from "./connectedClients"
+import { ENTITY_LOOKUP_SOURCES, sourceForPlanLine, type AssignedAccounts, type EntityAccounts, type EntityLookupSource, type LivePlanLine } from "./connectedClients"
 import { deliveryRowsCtes, ignoredKeysSoon } from "./sourceArrival.server"
 
 /** Lower case MBA of each published line id (one per id, so a row never counts twice). */
@@ -163,4 +165,23 @@ export async function readLivePlanLines(yesterday: string, db: Pick<Db, "execute
     const source = sourceForPlanLine(r.channel, r.platform, r.publisher)
     return source && r.mba && r.line_item_id ? [{ source, mba: r.mba, clientName: r.client_name, lineItemId: r.line_item_id }] : []
   })
+}
+
+/** Active Platform accounts rows by platform and lower case account ref, with the client's name. */
+export async function readAssignedAccounts(db: Pick<Db, "execute"> = getDb()): Promise<AssignedAccounts> {
+  const rows = rowsOf<{ id: number | string; client_id: number | string; platform: string; account_ref: string; client_name: string | null }>(
+    await db.execute(sql`
+      SELECT a.id, a.client_id, a.platform, a.account_ref, coalesce(nullif(trim(c.mp_client_name), ''), 'Client ' || c.id) AS client_name
+      FROM client_platform_accounts a
+      JOIN clients c ON c.id = a.client_id
+      WHERE a.active
+    `),
+  )
+  const out: Record<string, Record<string, { id: number; clientId: number; clientName: string }>> = {}
+  for (const r of rows) {
+    const ref = String(r.account_ref ?? "").trim().toLowerCase()
+    if (!ref) continue
+    ;(out[r.platform] ??= {})[ref] = { id: Number(r.id), clientId: Number(r.client_id), clientName: String(r.client_name) }
+  }
+  return out
 }

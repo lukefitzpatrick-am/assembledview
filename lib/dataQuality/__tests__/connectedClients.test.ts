@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import {
+  ASSIGN_PLATFORM,
   connectedReadsFromRows,
   freshFrom,
   entityIdsBySource,
@@ -11,7 +12,7 @@ import {
   type ConnectedRead,
   type LivePlanLine,
 } from "../connectedClients"
-import { CONNECTED_SQL, ENTITY_LOOKUP_SQL, readEntityAccounts } from "../connectedClients.server"
+import { CONNECTED_SQL, ENTITY_LOOKUP_SQL, readAssignedAccounts, readEntityAccounts } from "../connectedClients.server"
 import { SOURCES } from "../sourceArrival"
 
 test("sourceForPlanLine maps the live platform values, and leaves the rest out", () => {
@@ -100,9 +101,41 @@ test("a client with a live line and no delivery from that source is listed, once
   })
   const meta = out.find((s) => s.key === "meta")!
   // The Y has delivery on another of its plans: not listed.
-  assert.deepEqual(meta.notComing, [{ clientName: "Boss Engineering", mbas: ["boss007", "boss009"], lines: 3 }])
+  assert.deepEqual(meta.notComing, [{ clientName: "Boss Engineering", mbas: ["boss007", "boss009"], lines: 3, arriving: [] }])
   assert.deepEqual(meta.rows[0]!.accounts, [{ id: "act1", name: "The Y AU" }])
-  assert.deepEqual(out.find((s) => s.key === "tiktok")!.notComing, [{ clientName: null, mbas: ["nobody1"], lines: 1 }])
+  assert.deepEqual(out.find((s) => s.key === "tiktok")!.notComing, [{ clientName: null, mbas: ["nobody1"], lines: 1, arriving: [] }])
+})
+
+test("an assigned account's unmatched rows carry its client, and that client's gap says its data is arriving", () => {
+  const out = shapeConnected({
+    reads: [
+      read({ src: "google_ads", accountId: "3390941707", mba: null }),
+      read({ src: "google_ads", accountId: "9579185242", mba: null }),
+      read({ src: "dv360", accountId: null, accountName: "PGA Australia AU", mba: null }),
+    ],
+    liveLines: [{ source: "google_ads", mba: "pgaaus014", clientName: "PGA Australia", lineItemId: "pgaaus014sg1" }],
+    clientNames: {},
+    accountNames: { google_ads: { "3390941707": "PGA Australia" } },
+    assigned: {
+      google_ads: { "3390941707": { id: 7, clientId: 41, clientName: "PGA Australia" } },
+      dv360: { "pga australia au": { id: 8, clientId: 41, clientName: "PGA Australia" } },
+    },
+    todayYmd: "2026-12-21",
+  })
+  const google = out.find((s) => s.key === "google_ads")!
+  const pga = google.rows.find((r) => r.accounts[0]!.id === "3390941707")!
+  assert.equal(pga.clientName, "PGA Australia")
+  assert.deepEqual(pga.assigned, { id: 7, clientId: 41, clientName: "PGA Australia" })
+  assert.deepEqual(pga.mbas, [])
+  const other = google.rows.find((r) => r.accounts[0]!.id === "9579185242")!
+  assert.equal(other.clientName, null)
+  assert.equal(other.assigned, undefined)
+  // Still a gap: nothing is on the plan line yet, but the note names the account.
+  assert.deepEqual(google.notComing, [{ clientName: "PGA Australia", mbas: ["pgaaus014"], lines: 1, arriving: ["PGA Australia"] }])
+  // DV360 matches its advertiser name in any case.
+  assert.equal(out.find((s) => s.key === "dv360")!.rows[0]!.assigned?.id, 8)
+  // A source with no Platform accounts platform is never assigned.
+  assert.equal(ASSIGN_PLATFORM.taboola, undefined)
 })
 
 test("shapeConnected: every source's account by name beside its id; advertisers by name only; no name keeps the id", () => {
@@ -241,4 +274,23 @@ test("readEntityAccounts: one read per source with ids, 10 s each; a failed one 
   } finally {
     console.error = origError
   }
+})
+
+test("readAssignedAccounts: active rows by platform and lower case ref, with the client's name", async () => {
+  let text = ""
+  const out = await readAssignedAccounts({
+    execute: (async (q: { queryChunks?: unknown[] }) => {
+      text = JSON.stringify(q)
+      return [
+        { id: "7", client_id: "41", platform: "google_ads", account_ref: "3390941707", client_name: "PGA Australia" },
+        { id: 8, client_id: 41, platform: "dv360", account_ref: " PGA Australia AU ", client_name: "PGA Australia" },
+        { id: 9, client_id: 2, platform: "meta_ads", account_ref: "  ", client_name: "Blank" },
+      ]
+    }) as never,
+  })
+  assert.match(text, /WHERE a\.active/)
+  assert.deepEqual(out, {
+    google_ads: { "3390941707": { id: 7, clientId: 41, clientName: "PGA Australia" } },
+    dv360: { "pga australia au": { id: 8, clientId: 41, clientName: "PGA Australia" } },
+  })
 })

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { readAccountNames } from "@/lib/dataQuality/accountNames.server"
 import { clientNamesFor } from "@/lib/dataQuality/clientNames.server"
 import { connectedReadsFromRows, entityIdsBySource, shapeConnected } from "@/lib/dataQuality/connectedClients"
-import { readConnectedDelivery, readEntityAccounts, readLivePlanLines } from "@/lib/dataQuality/connectedClients.server"
+import { readAssignedAccounts, readConnectedDelivery, readEntityAccounts, readLivePlanLines } from "@/lib/dataQuality/connectedClients.server"
 import { addDaysISO } from "@/lib/dates/civil"
 import { melbourneParts } from "@/lib/dates/melbourne"
 import { requireRole } from "@/lib/requireRole"
@@ -16,18 +16,19 @@ export const maxDuration = 60
  * Data quality > Connected clients (Luke 16 Dec): who is coming through each
  * source in the last 30 days, and clients with a live line on a source but no
  * data from it. Read only. Admins only, as Sources. Only a failed delivery read
- * is an error; the live lines, account names, each source's account lookup
- * and client names each fail soft (logged, empty); a failed live lines or client names read
+ * is an error; the live lines, account names, assigned clients (Platform
+ * accounts), each source's account lookup and client names each fail soft (logged, empty); a failed live lines or client names read
  * sets `liveLinesError` and the gap lists are left out.
  */
 export async function GET(request: NextRequest) {
   const admin = await requireRole(request, ["admin"])
   if ("response" in admin) return admin.response
   const now = melbourneParts()
-  const [delivery, live, accounts] = await Promise.allSettled([
+  const [delivery, live, accounts, assignedRead] = await Promise.allSettled([
     readConnectedDelivery(),
     readLivePlanLines(addDaysISO(now.ymd, -1)),
     readAccountNames(querySnowflake),
+    readAssignedAccounts(),
   ])
   if (delivery.status === "rejected") {
     console.error("[api/data-quality/clients] delivery read failed", delivery.reason)
@@ -35,6 +36,7 @@ export async function GET(request: NextRequest) {
   }
   if (live.status === "rejected") console.error("[api/data-quality/clients] live plan lines read failed", live.reason)
   if (accounts.status === "rejected") console.error("[api/data-quality/clients] account names read failed", accounts.reason)
+  if (assignedRead.status === "rejected") console.error("[api/data-quality/clients] assigned accounts read failed", assignedRead.reason)
   const liveLines = live.status === "fulfilled" ? live.value : []
   let namesFailed = false
   // The account lookups (10 s each, failing soft one by one) and the client names run side by side.
@@ -57,6 +59,7 @@ export async function GET(request: NextRequest) {
       liveLines: namesFailed ? [] : liveLines,
       clientNames,
       accountNames: accounts.status === "fulfilled" ? accounts.value : {},
+      assigned: assignedRead.status === "fulfilled" ? assignedRead.value : {},
       todayYmd: now.ymd,
     }),
     // Without client names a client delivering on another of its plans would show as a false gap, so the gaps are hidden too.

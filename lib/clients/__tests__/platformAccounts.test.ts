@@ -15,14 +15,14 @@ import {
 const DIGIT_PLATFORMS = [
   "meta_ads",
   "google_ads",
+  "microsoft_ads",
   "tiktok",
-  "reddit",
   "taboola",
   "vistar",
   "channel_factory",
 ] as const
 
-const TEXT_PLATFORMS = ["cm360", "dv360", "linkedin", "pinterest", "snapchat"] as const
+const TEXT_PLATFORMS = ["cm360", "dv360", "linkedin", "pinterest", "reddit", "snapchat"] as const
 
 test("platform list matches the check constraint", () => {
   assert.deepEqual(
@@ -31,6 +31,7 @@ test("platform list matches the check constraint", () => {
       "meta_ads",
       "meta_page",
       "google_ads",
+      "microsoft_ads",
       "cm360",
       "dv360",
       "tiktok",
@@ -58,9 +59,13 @@ test("google strips dashes and spaces", () => {
 })
 
 test("other numeric platforms keep digits only", () => {
-  for (const platform of ["tiktok", "reddit", "taboola", "vistar", "channel_factory"] as const) {
+  for (const platform of ["microsoft_ads", "tiktok", "taboola", "vistar", "channel_factory"] as const) {
     assert.equal(normaliseAccountRef(platform, "act_12-34 56"), "123456")
   }
+})
+
+test("reddit keeps its a2_ ad account id as text", () => {
+  assert.equal(normaliseAccountRef("reddit", " a2_jklpcmnzi4wf "), "a2_jklpcmnzi4wf")
 })
 
 test("cm360 and dv360 keep the trimmed advertiser name", () => {
