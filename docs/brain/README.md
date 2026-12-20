@@ -57,3 +57,5 @@ One page per section of the app. `MAP.md` routes you to the right one.
 ## Human-facing companion
 
 `docs/handbook/` is the same system explained in prose for people. It is written to be read start to finish; this brain is written to be jumped into.
+
+`npm run check:brain` (CI and `gate:main`) keeps these pages honest: size limits on the required reads, unique ids (KNOWN-ISSUES with its archive, `I-` and `B-`), every `I-` id has its detail, no placeholder commit marks, and the count of named paths that no longer exist only goes down (`scripts/brain-paths-baseline.json`, `--update` lowers it).

@@ -95,6 +95,9 @@ jobs:
       - name: API access-check page is current
         run: npm run check:api-tenant-classification
 
+      - name: Brain pages stay within limits, ids unique, paths real
+        run: npm run check:brain
+
       - name: Codex boundary lint self-test (C-200, lint enforces it)
         run: node scripts/run-tests.mjs scripts/__tests__/eslint-codex-boundary.test.mjs
 
