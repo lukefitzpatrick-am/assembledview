@@ -7,6 +7,7 @@ import { resolveLineItemBursts } from "@/lib/mediaplan/deriveBursts"
 import type { MediaContainerBestPractice, Publisher } from "@/lib/types/publisher"
 
 import { chosenPublishersFor, renderBestPracticeBlock } from "./bestPractice"
+import type { CarriedRow, NamingBuild } from "./carryNamingBuild"
 import {
   channelRows,
   collectSkippedLineItems,
@@ -123,6 +124,8 @@ export type NamingWorkbookInput = {
   publishers?: Publisher[]
   containerBestPractice?: MediaContainerBestPractice[]
   tokenOverrides?: TokenOverrides
+  /** The trader's last workbook (Q803): their rows come across and a Changes tab lists what to do. */
+  carry?: NamingBuild
 }
 
 type LineRow = ChannelDetailRow & { sizes: string[] }
@@ -137,13 +140,41 @@ type SheetPlan = {
 
 type Kind = "literal" | "global" | "line" | "parent" | "pick" | "free"
 
-type Block = { level: string; nameRange: string; names: string[]; byCode: Map<string, string>; cellOf: Map<string, string> }
+type Block = {
+  level: string
+  nameRange: string
+  names: string[]
+  byCode: Map<string, string>
+  cellOf: Map<string, string>
+  /** carried rows: old name -> new name, so child rows keep pointing at their parent */
+  renamed: Map<string, string>
+}
+
+type Seed = {
+  line?: LineRow
+  /** a carried row's line id, kept even when the line has left the plan */
+  lineId?: string
+  size?: string
+  code?: string
+  month?: string
+  parent?: string
+  carried?: CarriedRow
+  /** a carried row whose line is now on another tab */
+  movedTo?: string
+}
+
+type Change = { tab: string; level: string; line: string; oldName: string; newName: string; todo: string }
 
 type Ctx = {
   globals: PlanGlobals
   idRange: string
   lists: Map<string, string>
   lineItems: Record<string, unknown[]>
+  lineById: Map<string, LineRow>
+  carry?: NamingBuild
+  /** "sheet|block title" pairs of the old file that found a home */
+  carryUsed: Set<string>
+  changes: Change[]
 }
 
 function colLetter(col1Based: number): string {
@@ -297,13 +328,13 @@ function lineValue(key: string, line: LineRow | undefined): string {
 function seedValues(
   template: NamingTemplate,
   ctx: Ctx,
-  seed: { line?: LineRow; size?: string; code?: string; month?: string; parent?: string },
+  seed: Seed,
 ): Record<string, string> {
   const values: Record<string, string> = {}
   for (const el of template.elements) {
     const kind = kindOf(el)
     if (kind === "global") values[el.key] = globalValue(el.key, ctx.globals)
-    else if (kind === "line") values[el.key] = lineValue(el.key, seed.line)
+    else if (kind === "line") values[el.key] = el.key === "line_item_id" && !seed.line ? seed.lineId ?? "" : lineValue(el.key, seed.line)
     else if (kind === "parent") values[el.key] = seed.parent ?? ""
     else if (kind === "pick") {
       if (el.key === "size") values[el.key] = seed.size ?? ""
@@ -318,6 +349,9 @@ function seedValues(
       } else if (el.key === "geo") values[el.key] = seed.line?.geo_token ?? ""
       else values[el.key] = ""
     }
+    // A carried row keeps the trader's own cells (its parent is mapped by the caller).
+    const kept = seed.carried?.values[el.key]
+    if (kept !== undefined && (kind === "pick" || kind === "free")) values[el.key] = kept
   }
   return values
 }
@@ -438,9 +472,10 @@ function writeBlock(
   startRow: number,
   template: NamingTemplate,
   ctx: Ctx,
-  seeds: Array<Parameters<typeof seedValues>[2]>,
+  seeds: Seed[],
   parent: Block | undefined,
   levelNames: Record<string, string> | undefined,
+  tab: string,
 ): { block: Block; nextRow: number; lineRange?: string; rowsPerLine: Map<string, number> } {
   const aug = withSplit(template)
   const hasLine = levelNeedsLineItemSeed(template)
@@ -461,16 +496,18 @@ function writeBlock(
   )
   row++
 
-  // Seeded rows first, deduped on their name (one package, not one per line).
-  const seeded: Array<{ seed: (typeof seeds)[number]; values: Record<string, string>; name: string }> = []
+  // Seeded rows first, deduped on their name (one package, not one per line). Carried rows are the trader's: never dropped.
+  const seeded: Array<{ seed: Seed; values: Record<string, string>; name: string }> = []
   const seenNames = new Set<string>()
   for (const seed of seeds) {
     const values = seedValues(aug, ctx, seed)
     const name = nameFromValues(aug, values)
-    if (seenNames.has(name)) continue
+    if (!seed.carried && seenNames.has(name)) continue
     seenNames.add(name)
     seeded.push({ seed, values, name })
   }
+  const nameCount = new Map<string, number>()
+  for (const x of seeded) nameCount.set(x.name, (nameCount.get(x.name) ?? 0) + 1)
 
   const firstRow = row
   const lastRow = row + seeded.length + SPARE_ROWS - 1
@@ -481,7 +518,7 @@ function writeBlock(
     const el = aug.elements.find((e) => e.key === k)
     return el ? ["pick", "free", "parent"].includes(kindOf(el)) : false
   })
-  const block: Block = { level: template.level, nameRange, names: [], byCode: new Map(), cellOf: new Map() }
+  const block: Block = { level: template.level, nameRange, names: [], byCode: new Map(), cellOf: new Map(), renamed: new Map() }
   const rowsPerLine = new Map<string, number>()
 
   for (let i = 0; i < seeded.length + SPARE_ROWS; i++) {
@@ -498,7 +535,7 @@ function writeBlock(
 
     if (hasLine) {
       const cell = sheet.getCell(r, 1)
-      cell.value = s?.seed.line?.line_item_id ?? ""
+      cell.value = s?.seed.line?.line_item_id ?? s?.seed.lineId ?? ""
       cell.fill = YOURS_FILL
       cell.dataValidation = listValidation(ctx.idRange)
       required.push(local("line"))
@@ -588,11 +625,13 @@ function writeBlock(
     )
     const cached = s
       ? [
+          hasLine && !s.seed.line ? "Line not on this plan. " : "",
           emptyYours ? "Fill the green cells. " : "",
           planGap ? "Plan value missing, fix the plan in AV. " : "",
           parentEl && parent && !parent.names.includes(s.values[parentEl.key] ?? "")
             ? `Pick a ${levelHeading(parent.level, levelNames).toLowerCase()} from the list. `
             : "",
+          (nameCount.get(s.name) ?? 0) > 1 ? "Same name as another row, add a split word. " : "",
           s.name.length > limit ? `Over the ${limit} character limit. ` : "",
         ]
           .join("")
@@ -605,6 +644,22 @@ function writeBlock(
     if (s) {
       block.names.push(s.name)
       block.cellOf.set(s.name, `$${nameLetter}$${r}`)
+      if (s.seed.carried) block.renamed.set(s.seed.carried.oldName, s.name)
+      if (ctx.carry) {
+        const line = s.seed.line?.line_item_id ?? s.seed.lineId ?? ""
+        const level = levelHeading(template.level, levelNames)
+        const oldName = s.seed.carried?.oldName ?? ""
+        const todo = !s.seed.carried
+          ? `New: build it in ${tab}`
+          : hasLine && !s.seed.line
+            ? `Line is off the plan: pause it in ${tab}, don't delete`
+            : s.seed.movedTo
+              ? `Line moved to ${s.seed.movedTo}: pause it in ${tab}, build it there`
+              : oldName !== s.name
+              ? `Rename it in ${tab}`
+              : ""
+        if (todo) ctx.changes.push({ tab, level, line, oldName, newName: hasLine && !s.seed.line ? "" : s.name, todo })
+      }
       if (s.seed.code) block.byCode.set(s.seed.code, s.name)
       const id = s.seed.line?.line_item_id
       if (id) rowsPerLine.set(id, (rowsPerLine.get(id) ?? 0) + 1)
@@ -639,7 +694,7 @@ function writeChannelSheet(
     const parentFor = (line?: LineRow) =>
       (line?.social_code && parent?.byCode.get(line.social_code)) || parent?.names[0] || ""
 
-    let seeds: Array<Parameters<typeof seedValues>[2]>
+    let seeds: Seed[]
     if (levelNeedsLineItemSeed(template)) {
       seeds = plan.lines.flatMap((line) =>
         (keys.includes("size") && line.sizes.length ? line.sizes : [undefined]).map((size) => ({
@@ -658,7 +713,43 @@ function writeChannelSheet(
       seeds = [{}]
     }
 
-    const out = writeBlock(sheet, row, template, ctx, seeds, parent, plan.levelNames)
+    const title = levelHeading(template.level, plan.levelNames)
+    const carried = ctx.carry?.sheets.get(plan.label)?.get(title)
+    if (carried) {
+      ctx.carryUsed.add(`${plan.label}|${title}`)
+      const parentEl = template.elements.find((el) => PARENT_LEVEL[el.key])
+      const hasLine = levelNeedsLineItemSeed(template)
+      const kept: Seed[] = carried.map((row) => {
+        const lineId = hasLine ? row.values.line ?? "" : undefined
+        const oldParent = parentEl ? row.values[parentEl.key] ?? "" : undefined
+        // A line now on another tab still names the same way (the sheet looks it up), but Changes says it moved.
+        const line = lineId ? ctx.lineById.get(lineId) : undefined
+        return {
+          carried: row,
+          lineId,
+          line,
+          movedTo: line && !plan.lines.some((l) => l.line_item_id === lineId) ? line.tab_label : undefined,
+          code: row.values.platform_code || undefined,
+          month: row.values.month || undefined,
+          size: row.values.size || undefined,
+          parent: oldParent === undefined ? undefined : parent?.renamed.get(oldParent) ?? oldParent,
+        }
+      })
+      // Plan rows the trader never had, matched on what AV seeds by: line and size, platform code, month, parent.
+      const seedKey = (k: Seed) => [k.line?.line_item_id ?? k.lineId, k.size, k.code, k.month, k.parent].map((v) => v ?? "").join("|")
+      const keptKeys = new Set(
+        kept.map((k) =>
+          seedKey({
+            ...k,
+            size: keys.includes("size") && k.line?.sizes.length ? k.size : undefined,
+            parent: hasLine ? undefined : k.parent,
+          }),
+        ),
+      )
+      seeds = [...kept, ...seeds.filter((seed) => !keptKeys.has(seedKey({ ...seed, parent: hasLine ? undefined : seed.parent })))]
+    }
+
+    const out = writeBlock(sheet, row, template, ctx, seeds, parent, plan.levelNames, plan.label)
     blocks.set(template.level, out.block)
     if (template.isPacingGrain && out.lineRange) {
       for (const line of plan.lines) {
@@ -697,6 +788,28 @@ function writeStartSheet(workbook: ExcelJS.Workbook, globals: PlanGlobals, versi
     sheet.getCell(i + 1, 1).value = text
   })
   sheet.getCell(1, 1).font = excelFont({ bold: true, size: 14 })
+  stampAptos(sheet)
+}
+
+/** What the trader must do in the platforms after a republish. Old rows with no home here are paused, never deleted. */
+function writeChangesSheet(sheet: ExcelJS.Worksheet, carry: NamingBuild, ctx: Ctx): void {
+  const rows = [...ctx.changes]
+  for (const [tab, blocks] of carry.sheets) {
+    for (const [level, carried] of blocks) {
+      if (ctx.carryUsed.has(`${tab}|${level}`)) continue
+      for (const row of carried) {
+        rows.push({ tab, level, line: row.values.line ?? "", oldName: row.oldName, newName: "", todo: `Gone from the plan: pause it in ${tab}, don't delete` })
+      }
+    }
+  }
+  const head = ["Tab", "Level", "Line", "Old name", "New name", "What to do"]
+  head.forEach((h, i) => paintSandHeader(Object.assign(sheet.getCell(1, i + 1), { value: h })))
+  rows.forEach((c, i) => {
+    sheet.getRow(i + 2).values = [c.tab, c.level, c.line, c.oldName, c.newName, c.todo]
+  })
+  if (!rows.length) sheet.getCell(2, 1).value = "Nothing to change in the platforms: every name is the same as last time."
+  ;[16, 18, 18, 60, 60, 44].forEach((w, i) => (sheet.getColumn(i + 1).width = w))
+  sheet.views = [{ state: "frozen", ySplit: 1 }]
   stampAptos(sheet)
 }
 
@@ -804,6 +917,13 @@ export async function buildNamingWorkbook(
   workbook.created = new Date()
 
   const plans = sheetPlans(deriveChannelTabs(input.lineItems), input.lineItems, input.tokenOverrides)
+  // Carried over: a line whose targeting or geo text is unchanged keeps the token its names were built on.
+  for (const line of plans.flatMap((p) => p.lines)) {
+    const old = input.carry?.lines.get(line.line_item_id)
+    if (!old) continue
+    if (old.targeting_token && old.targeting_raw === line.targeting_raw) line.targeting_token = old.targeting_token
+    if (old.geo_token && old.geo_raw === line.geo_raw) line.geo_token = old.geo_token
+  }
   const inputRows: LineRow[] = []
   const seen = new Set<string>()
   for (const plan of plans) {
@@ -815,6 +935,7 @@ export async function buildNamingWorkbook(
   }
 
   writeStartSheet(workbook, input.globals, input.version)
+  const changesSheet = input.carry ? workbook.addWorksheet("Changes") : undefined
   const inputSheet = writeInputSheet(workbook, input.globals, inputRows, input.lineItems)
   const lists = writeListsSheet(workbook)
   const idLast = INPUT_TABLE_DATA_START_ROW + Math.max(inputRows.length, 1) - 1
@@ -823,10 +944,15 @@ export async function buildNamingWorkbook(
     idRange: `${quoteSheet(INPUT_SHEET_NAME)}!$A$${INPUT_TABLE_DATA_START_ROW}:$A$${idLast}`,
     lists,
     lineItems: input.lineItems,
+    lineById: new Map(inputRows.map((l) => [l.line_item_id, l])),
+    carry: input.carry,
+    carryUsed: new Set(),
+    changes: [],
   }
 
   const lineTabRange = new Map<string, { range: string; count: number }>()
   for (const plan of plans) writeChannelSheet(workbook, plan, ctx, lineTabRange)
+  if (changesSheet && input.carry) writeChangesSheet(changesSheet, input.carry, ctx)
 
   // Rows built / Status, now that every tab's pacing rows are known.
   const builtCol = inputColIndex("rows_built")

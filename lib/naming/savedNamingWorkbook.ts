@@ -8,6 +8,7 @@ import "server-only"
 
 import type { PageContext } from "@/lib/ava/types"
 import type { MEDIA_CONTAINER_ENDPOINTS } from "@/lib/api/media-containers"
+import type { NamingBuild } from "@/lib/naming/carryNamingBuild"
 import { extractPlanGlobals, type PlanGlobals } from "@/lib/naming/fromPlan"
 
 function text(value: unknown): string {
@@ -69,6 +70,8 @@ export async function buildSavedNamingWorkbook(input: {
   mediaTypeFilter?: Array<keyof typeof MEDIA_CONTAINER_ENDPOINTS>
   pageContext?: PageContext
   useAva: boolean
+  /** The trader's last workbook, read by `readNamingBuild` (Q803). */
+  carry?: NamingBuild
 }): Promise<SavedNamingWorkbook | null> {
   const { fetchAllMediaContainerLineItems } = await import("@/lib/api/media-containers")
   const { buildNamingWorkbook, namingWorkbookFilename } = await import("@/lib/naming/exportNamingWorkbook")
@@ -93,7 +96,7 @@ export async function buildSavedNamingWorkbook(input: {
       tokenPath = summarised.usedAva ? "ai" : "slug"
     }
   }
-  const workbook = await buildNamingWorkbook({ globals, lineItems, version, tokenOverrides })
+  const workbook = await buildNamingWorkbook({ globals, lineItems, version, tokenOverrides, carry: input.carry })
   const buffer = await workbook.xlsx.writeBuffer()
   return { buffer, filename: namingWorkbookFilename(globals.mba || input.mba, version), version, tokenPath, appliedCount }
 }

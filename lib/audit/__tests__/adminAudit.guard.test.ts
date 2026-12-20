@@ -34,6 +34,7 @@ const EXEMPT_ROUTES: Record<string, string> = {
   "app/api/mediaplans/draft-documents/route.ts": "renders a file, writes nothing",
   "app/api/mediaplans/[id]/aa-workbook/route.ts": "renders a file, writes nothing",
   "app/api/mediaplans/mba/[mba_number]/material-instructions/route.ts": "renders a file, writes nothing",
+  "app/api/mediaplans/mba/[mba_number]/naming-workbook/carry/route.ts": "reads an uploaded naming workbook and renders the next one, writes nothing",
   "app/api/planning/export-deck/route.ts": "renders a file, writes nothing",
   "app/api/scopes-of-work/generate-pdf/route.ts": "renders a file, writes nothing",
   "app/api/finance/month-end/chase/draft/route.ts": "saves a chaser into the person's own Outlook Drafts, writes nothing in AV (Luke: saved changes only)",

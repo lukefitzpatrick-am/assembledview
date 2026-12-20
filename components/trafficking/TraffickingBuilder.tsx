@@ -1,9 +1,9 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ArrowLeft, ClipboardCopy, Download, Loader2, RotateCcw } from "lucide-react"
+import { ArrowLeft, ClipboardCopy, Download, Loader2, RotateCcw, Upload } from "lucide-react"
 
 import { BestPracticeRail } from "@/components/trafficking/BestPracticeRail"
 import { MetaSettingsCheckPanel } from "@/components/trafficking/MetaSettingsCheckPanel"
@@ -642,6 +642,38 @@ export function TraffickingBuilder({ mbaNumber }: TraffickingBuilderProps) {
 
   const [exporting, setExporting] = useState(false)
   const [exportingMaterialInstructions, setExportingMaterialInstructions] = useState(false)
+  const [carrying, setCarrying] = useState(false)
+  const carryInput = useRef<HTMLInputElement>(null)
+
+  /** Q803: the trader's last naming workbook in, this version's back with their rows and a Changes tab. */
+  const carryNamingBuild = async (file: File) => {
+    if (!versionNumber) return
+    setCarrying(true)
+    try {
+      const body = new FormData()
+      body.append("file", file)
+      const response = await fetch(
+        `/api/mediaplans/mba/${encodeURIComponent(mbaNumber)}/naming-workbook/carry`,
+        { method: "POST", body },
+      )
+      if (!response.ok) throw new Error(await readError(response, "Could not carry the build over"))
+      const filename =
+        response.headers.get("content-disposition")?.match(/filename="([^"]+)"/i)?.[1] || "naming.xlsx"
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement("a")
+      link.href = url
+      link.download = filename
+      link.click()
+      URL.revokeObjectURL(url)
+      toast({ title: "Build carried over", description: `${filename}: read its Changes tab first.` })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not carry the build over"
+      toast({ title: "Carry over failed", description: message, variant: "destructive" })
+    } finally {
+      setCarrying(false)
+      if (carryInput.current) carryInput.current.value = ""
+    }
+  }
 
   const downloadWorkbook = async () => {
     if (!globals) return
@@ -807,6 +839,38 @@ export function TraffickingBuilder({ mbaNumber }: TraffickingBuilderProps) {
               )}
               Download material instructions
             </Button>
+            <input
+              ref={carryInput}
+              type="file"
+              accept=".xlsx"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) void carryNamingBuild(file)
+              }}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              className="text-xs"
+              disabled={carrying || !versionNumber}
+              aria-busy={carrying}
+              aria-describedby="carry-naming-help"
+              onClick={() => carryInput.current?.click()}
+            >
+              {carrying ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />
+              ) : (
+                <Upload className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+              )}
+              {carrying ? "Carrying over…" : "Carry my naming build over"}
+            </Button>
+            <span id="carry-naming-help" className="sr-only">
+              Pick the naming workbook you last built in. You get the published version&apos;s workbook with your rows kept and a Changes tab.
+            </span>
             <Button
               variant="outline"
               size="sm"

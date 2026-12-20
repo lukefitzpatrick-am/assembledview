@@ -51,6 +51,7 @@ Helpers in play: `requireRole` / `requireAdmin` / `requireFinanceAdmin` / `check
 | `mediaplans/mba/[mba_number]` | GET/PUT/PATCH | `mediaplans` list | scope / `requireRole` | `checkClientMbaAccess` | OK |
 | `mediaplans/mba/[mba_number]/expected-spend-to-date` | GET | — | — | — | **DELETED (B9, 3 Nov 2026)**. No caller (F7) |
 | `mediaplans/mba/[mba_number]/material-instructions` | GET/POST | MBA peer | `checkClientMbaAccess` | session + admin (inline) | OK |
+| `mediaplans/mba/[mba_number]/naming-workbook/carry` | POST | MBA peer | admin only, never client | `requireRole(admin)`, client role 403; reads the upload, writes nothing | OK |
 | `mediaplans/[id]/download` | GET | generate-pdf | `checkClientMbaAccess` | `checkClientMbaAccess` | OK |
 | `mediaplans/mba/[mba_number]/documents` | GET | MBA GET | `checkClientMbaAccess` | `checkClientMbaAccess` | OK |
 | `mediaplans/mba/[mba_number]/follow` | GET/PUT/DELETE | `mediaplans/follows` GET | `requireRole(admin)` | `requireRole(admin)` | OK (staff only; clients never follow, 0138) |
