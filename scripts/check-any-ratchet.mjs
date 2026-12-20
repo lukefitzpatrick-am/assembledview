@@ -31,7 +31,7 @@ import ts from "typescript"
 
 import { maskNonCode } from "./check-egress-guards.mjs"
 
-export const SCAN_DIRS = ["app", "lib", "components", "src", "hooks", "contexts"]
+export const SCAN_DIRS = ["app", "lib", "components", "src", "hooks", "contexts", "data"]
 export const SCAN_FILES = ["middleware.ts"]
 const SKIP_DIRS = new Set(["node_modules", ".next", ".git", "dist", "coverage", "out"])
 

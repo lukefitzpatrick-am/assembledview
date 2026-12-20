@@ -4,7 +4,7 @@ import type { KeyboardEvent } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { LearningTerm } from "@/src/lib/learning/types";
+import { LearningTerm } from "@/lib/learning/types";
 
 type Props = {
   term: LearningTerm;

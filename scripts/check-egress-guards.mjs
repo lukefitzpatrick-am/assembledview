@@ -58,7 +58,7 @@ import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const defaultRootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-export const SCAN_DIRS = ["app", "lib", "components", "src", "hooks", "contexts", "db"]
+export const SCAN_DIRS = ["app", "lib", "components", "src", "hooks", "contexts", "db", "data"]
 export const SCAN_FILES = ["middleware.ts", "instrumentation.ts", "instrumentation.node.ts", "next.config.mjs"]
 const CODE_EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"])
 

@@ -7,7 +7,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import type Anthropic from "@anthropic-ai/sdk"
-import { type ChatMode } from "@/src/ava/modes"
+import { type ChatMode } from "@/lib/ava/modes"
 import { auth0 } from "@/lib/auth0"
 import { getUserClientSlugs, getUserMbaNumbers, getUserRoles } from "@/lib/rbac"
 import type { PageContext } from "@/lib/ava/types"

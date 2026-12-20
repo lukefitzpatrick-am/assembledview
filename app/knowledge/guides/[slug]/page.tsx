@@ -5,8 +5,8 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
-import { guides } from "@/src/data/learning/guides";
-import { hrefForGlossaryTerm } from "@/src/lib/learning/termLinks";
+import { guides } from "@/data/learning/guides";
+import { hrefForGlossaryTerm } from "@/lib/learning/termLinks";
 import { ArrowLeft } from "lucide-react";
 
 type PageProps = { params: Promise<{ slug: string }> };

@@ -13,7 +13,7 @@ import {
   looksLikeUrl,
   type UtmParams,
   type UtmOptions,
-} from "@/src/lib/learning/utm";
+} from "@/lib/learning/utm";
 import { Check, Copy, ExternalLink } from "lucide-react";
 
 const FIELDS: Array<{

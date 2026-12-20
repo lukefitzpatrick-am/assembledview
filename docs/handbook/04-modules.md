@@ -82,7 +82,7 @@ The Behavioural Change Sequence planner at `/tools/behavioural-planner` — a de
 
 ## Knowledge hub
 
-A client-accessible learning centre: definitions, guides, platform playbooks, calculators, curated resources and a UTM builder. Entirely file-driven from `src/data/learning/` — no database.
+A client-accessible learning centre: definitions, guides, platform playbooks, calculators, curated resources and a UTM builder. Entirely file-driven from `data/learning/` — no database.
 
 ## AVA
 
@@ -90,7 +90,7 @@ The assistant. A floating widget for admins, backed by a tool loop with around t
 
 **Be careful of:** AVA's database access is a separate read-only role with an explicit per-table allowlist. Letting AVA read a new table is a migration, not a code change. Its voice is specified — lead with the answer, no apology, numbers unhedged, no internals in chat.
 
-Code: `lib/ava/`, `src/ava/`, `/api/chat-v2`, `components/ChatWidget.tsx`.
+Code: `lib/ava/`, `lib/ava/`, `/api/chat-v2`, `components/ChatWidget.tsx`.
 
 ## Admin and Microsoft 365
 

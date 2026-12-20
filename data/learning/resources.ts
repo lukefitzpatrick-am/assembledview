@@ -6,7 +6,7 @@
 // All URLs verified as resolving official/canonical pages on 2026-07-02.
 // Rule: never add a link we haven't confirmed. When a source moves, fix it here.
 
-import type { AccentKey } from "@/src/lib/learning/accents";
+import type { AccentKey } from "@/lib/learning/accents";
 
 export type ResourceItem = {
   label: string;
@@ -24,7 +24,7 @@ export type ResourceGroup = {
   title: string;
   /** Short intro shown under the group heading. */
   blurb: string;
-  /** Accent colour key from src/lib/learning/accents.ts. */
+  /** Accent colour key from lib/learning/accents.ts. */
   accent: AccentKey;
   items: ResourceItem[];
 };

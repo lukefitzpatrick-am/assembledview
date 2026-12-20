@@ -28,7 +28,7 @@ import {
   pendingIngestChipCopy,
   type PendingIngestPayload,
 } from "@/lib/ava/ingestUploadTurn"
-import type { ChatMode } from "@/src/ava/modes"
+import type { ChatMode } from "@/lib/ava/modes"
 import { AvaMediaMathPanel } from "@/components/ava/AvaMediaMathPanel"
 import { ScenarioPlannerDrawer } from "@/components/pacing/scenario/ScenarioPlannerDrawer"
 import { ChatAssistantTurn } from "@/components/ava/ChatAssistantTurn"

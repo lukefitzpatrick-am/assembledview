@@ -25,7 +25,7 @@ import { HelpPanel } from "@/components/help/Help"
 import { ReleaseNotice } from "@/components/help/ReleaseNotice"
 import { CreateMenu } from "@/components/campaignSetup/CreateMenu"
 import { cn } from "@/lib/utils"
-import type { ChatMode } from "@/src/ava/modes"
+import type { ChatMode } from "@/lib/ava/modes"
 import type { PageContext } from "@/lib/ava/types"
 
 // AVA loads only when shown (admins), so client users and first paint never download the chat code.

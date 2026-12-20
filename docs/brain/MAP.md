@@ -37,8 +37,8 @@ Rule of direction: **L5 never talks to L2.** A page calls an API route or a serv
 | 9 | [Codex](#9-codex-tasks-time-meetings) | `/tasks` | `components/tasks/` | `lib/codex/`, `lib/fireflies/`, `lib/myhours/` | `/api/codex` | `tasks`, `client_notes`, `team_members`, `ava_*_proposals`, `time_entries`, `codex_saved_views`, `codex_projects`, `codex_sections`, `task_followers`, `task_attachments`, `codex_notifications` (0118), `codex_links` (0127), `codex_m365_connections` (0128), `codex_notes`, `codex_note_versions`, `codex_note_comments`, `codex_decisions`, `codex_thread_messages`, `codex_thread_followers` (0129) |
 | 10 | [Scopes of work](#10-scopes-of-work) | `/scopes-of-work` | (page-local) | `lib/scopes/` | `/api/scopes-of-work` | `scope_of_work` |
 | 11 | [Planning tools](#11-planning--insights) | `/tools/behavioural-planner`, `/insights` | `components/planning/`, `components/insights/` | `lib/planning/`, `lib/insights/` | `/api/planning`, `/api/insights` | `planning_audiences`, `planning_audience_uploads`, `planning_uploaded_audiences`, `campaign_insights` |
-| 12 | [Knowledge hub](#12-knowledge-hub) | `/knowledge` | `components/learning/` | `src/lib/learning/`, `src/data/learning/` | — | none (file-driven) |
-| 13 | [AVA](#13-ava) | floating widget | `components/ava/`, `components/ChatWidget.tsx` | `lib/ava/`, `src/ava/` | `/api/chat-v2` | reads most, writes few |
+| 12 | [Knowledge hub](#12-knowledge-hub) | `/knowledge` | `components/learning/` | `lib/learning/`, `data/learning/` | — | none (file-driven) |
+| 13 | [AVA](#13-ava) | floating widget | `components/ava/`, `components/ChatWidget.tsx` | `lib/ava/`, `lib/ava/` | `/api/chat-v2` | reads most, writes few |
 | 14 | [Admin & M365](#14-admin--m365) | `/admin/*` | `components/admin/`, `components/best-practice/` | `lib/m365/`, `lib/ops/` | `/api/admin` | `m365_provisioning_log`, `m365_links` (0143, 0147, 0149), `m365_folder_templates` (0148), `media_container_best_practice` |
 | 15 | [Roz (Site Watch)](#15-roz-site-watch) | `/site-watch` | — | `lib/siteWatch/` | `/api/cron/site-watch-*` | `site_watch_sites`, `site_watch_runs`, `site_watch_pages`, `site_watch_changes` (0122) |
 | 16 | [Data quality queue](#16-data-quality-queue) | `/data-quality` (opens `/sources`; + `/clients`, `/queue`, `/relabel`) | `components/dataQuality/` | `lib/dataQuality/` | `/api/data-quality` | `data_quality_items`, `data_source_arrivals`, `data_source_ignored_names`, `client_platform_accounts` (Assign client) |
@@ -202,7 +202,7 @@ Switches: `codex_roster_aliases`, `codex_notifications` (the bell, notifications
 
 ## 12. Knowledge hub
 
-Client-accessible learning centre. Content is file-driven from `src/data/learning/*` — no database. Sections, guides, platform playbooks, calculators, resources, UTM builder.
+Client-accessible learning centre. Content is file-driven from `data/learning/*` — no database. Sections, guides, platform playbooks, calculators, resources, UTM builder.
 
 ## 13. AVA
 
@@ -213,7 +213,7 @@ Client-accessible learning centre. Content is file-driven from `src/data/learnin
 - `lib/ava/tools/registry.ts` — the tool surface (~34 tools: `getCampaignContext`, `queryCampaignLines`, `queryScheduleMonths`, `queryFinanceSummary`, `getPacingSnapshot`, `runScenario`, `applyFormPatch`, `adjustLineItems`, `calculateMediaMath`, `loadIngestIntoForm`, `acceptIngestProposal`, `saveClientBrain`, `generatePerformanceReport`, `getBrandAssets`, …). Offer of `accept_ingest_proposal` is surface-aware (`avaToolDefinitionsForPage`); `run_scenario` is offered only on `/pacing/*` and `/dashboard/*`. `get_brand_assets` is admin-only.
 - `lib/ava/applyIngestLineItemsLoad.ts` — create/edit `handleSetLineItems`: enable channel flag if off, dual-write hydration on edit, scroll to the section. On edit, Partial MBA unions loaded billing-stable ids into the channel selected set (all-in).
 - `lib/ava/skills/registry.ts` — skill guidance loaded on demand. `assembled-insight-commentary` is 1.2.0, `assembled-presentations` is 1.3.0, `assembled-campaign-read` is 1.4.0, and `assembled-brand` is 1.0.0-av. Commentary, the campaign read, and the performance review write Insight, Action and Outcome. `assembled-brand` pairs `get_brand_assets` (committed catalogue, no runtime zip). `assembled-campaign-read` writes the dashboard six-beat read via `POST /api/campaign-reads/generate` (202 + `after()` job + campaign-scoped tools). `generate_performance_report` builds the campaign report on the 05b v5 template. `assembled-scenario-planner` pairs `run_scenario` + `get_campaign_context` + `get_delivery_snapshot` and chains the marketing brain.
-- `src/ava/systemPrompt.ts` + `voiceSpec.ts` + `docs/brain/AVA-VOICE.md` — voice
+- `lib/ava/systemPrompt.ts` + `voiceSpec.ts` + `docs/brain/AVA-VOICE.md` — voice
 - `db/avaClient.ts` + `AVA_DATABASE_URL` — a **separate connection as role `ava_readonly`**, fail-closed with an explicit per-table `GRANT SELECT` allowlist. Adding a table to AVA is a migration, not a code change.
 - Pages publish `PageContext` to `window.__AV_ASSISTANT__` via `lib/assistantBridge.ts`.
 

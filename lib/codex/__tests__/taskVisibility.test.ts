@@ -290,7 +290,7 @@ test("comments, prose and words in strings that are not SQL reads are not reader
 })
 
 test("Ava never reads tasks, task comments or Codex stores", () => {
-  const ava = [...walk(path.join(ROOT, "lib/ava")), ...walk(path.join(ROOT, "app/api/ava")), ...walk(path.join(ROOT, "src/ava"))]
+  const ava = [...walk(path.join(ROOT, "lib/ava")), ...walk(path.join(ROOT, "app/api/ava"))]
   assert.ok(ava.length > 10, "the Ava sources were found")
   assert.deepEqual(ava.flatMap((f) => findTaskReads(rel(f), fs.readFileSync(f, "utf8"))).map((r) => r.key), [])
   const stores = /@\/lib\/codex\/(repo|searchRepo|projectsRepo|taskDetailRepo|collabRepo|notificationsRepo|agencySummaryRepo|taskVisibility)\b/

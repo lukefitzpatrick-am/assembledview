@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormulaCalculator } from "@/components/learning/FormulaCalculator";
-import termsData from "@/src/data/learning/terms.json";
-import { LearningTerm } from "@/src/lib/learning/types";
+import termsData from "@/data/learning/terms.json";
+import { LearningTerm } from "@/lib/learning/types";
 import { Calculator, Search } from "lucide-react";
 import { matchText } from "@/lib/search/matchText";
 

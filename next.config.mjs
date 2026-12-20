@@ -19,7 +19,7 @@ const nextConfig = {
     ignoreDuringBuilds: true,
     // `next lint` paths: the defaults plus hooks, contexts and middleware.ts,
     // so the C-200 Codex boundary (scripts/codex-boundary.mjs) covers them (B51).
-    dirs: ["app", "components", "lib", "src", "hooks", "contexts", "middleware.ts"],
+    dirs: ["app", "components", "lib", "src", "data", "hooks", "contexts", "middleware.ts"],
   },
   async redirects() {
     return [

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildUtmUrl, normaliseValue, missingRequired, looksLikeUrl } from "../../src/lib/learning/utm";
+import { buildUtmUrl, normaliseValue, missingRequired, looksLikeUrl } from "../../lib/learning/utm";
 
 const OFF = { lowercase: false, dashes: false };
 const ON = { lowercase: true, dashes: true };

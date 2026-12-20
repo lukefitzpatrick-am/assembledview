@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import termsData from "@/src/data/learning/terms.json"
-import { solveForOutput, solveForVariable } from "@/src/lib/learning/solver"
-import type { LearningTerm } from "@/src/lib/learning/types"
+import termsData from "@/data/learning/terms.json"
+import { solveForOutput, solveForVariable } from "@/lib/learning/solver"
+import type { LearningTerm } from "@/lib/learning/types"
 
 const terms = termsData as LearningTerm[]
 

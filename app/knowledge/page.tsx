@@ -10,11 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { BookOpen, Calculator, Compass, FolderOpen, Globe, Layers, Link2, Search } from "lucide-react";
-import { accent, type AccentKey } from "@/src/lib/learning/accents";
+import { accent, type AccentKey } from "@/lib/learning/accents";
 import { CpmCalculator } from "@/components/learning/CpmCalculator";
 import { UtmBuilder } from "@/components/learning/UtmBuilder";
 
-import { hrefForKnowledgeSearch } from "@/src/lib/learning/termLinks";
+import { hrefForKnowledgeSearch } from "@/lib/learning/termLinks";
 
 export default function KnowledgeHubHome() {
   const router = useRouter();

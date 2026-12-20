@@ -108,9 +108,9 @@ const FALLBACK_GROUP = "Other / Uncategorised";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const RAW_PATH = path.resolve(__dirname, "..", "src", "data", "learning", "terms.raw.csv");
-const OUTPUT_PATH = path.resolve(__dirname, "..", "src", "data", "learning", "terms.json");
-const ENRICHMENT_PATH = path.resolve(__dirname, "..", "src", "data", "learning", "terms.enrichment.json");
+const RAW_PATH = path.resolve(__dirname, "..", "data", "learning", "terms.raw.csv");
+const OUTPUT_PATH = path.resolve(__dirname, "..", "data", "learning", "terms.json");
+const ENRICHMENT_PATH = path.resolve(__dirname, "..", "data", "learning", "terms.enrichment.json");
 
 const KNOWN_FORMULAS: Record<string, FormulaDSL> = {
   "ad rank": {
@@ -617,7 +617,7 @@ function build() {
       .join("\n");
 
     throw new Error(
-      `Duplicate terms detected (strict match). Please dedupe src/data/learning/terms.raw.csv.\n${sample}`,
+      `Duplicate terms detected (strict match). Please dedupe data/learning/terms.raw.csv.\n${sample}`,
     );
   }
 

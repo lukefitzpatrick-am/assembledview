@@ -4,8 +4,8 @@ import Link from "next/link";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { platforms } from "@/src/data/learning/platforms";
-import { accent, type AccentKey } from "@/src/lib/learning/accents";
+import { platforms } from "@/data/learning/platforms";
+import { accent, type AccentKey } from "@/lib/learning/accents";
 import { cn } from "@/lib/utils";
 import { Layers } from "lucide-react";
 

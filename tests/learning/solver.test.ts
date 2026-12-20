@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { solveForOutput, solveForVariable } from "@/src/lib/learning/solver";
-import { FormulaDSL } from "@/src/lib/learning/types";
+import { solveForOutput, solveForVariable } from "@/lib/learning/solver";
+import { FormulaDSL } from "@/lib/learning/types";
 
 const cpmFormula: FormulaDSL = {
   calculatorId: "cpm",

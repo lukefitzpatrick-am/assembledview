@@ -9,9 +9,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Separator } from "@/components/ui/separator"
 import { Combobox } from "@/components/ui/combobox"
 import { cn } from "@/lib/utils"
-import { FormulaDSL, FormulaVariable } from "@/src/lib/learning/types"
-import { formatValue } from "@/src/lib/learning/evaluator"
-import { OUTPUT_KEY, formatNumericInput, roundToTwo, solveForOutput, solveForVariable } from "@/src/lib/learning/solver"
+import { FormulaDSL, FormulaVariable } from "@/lib/learning/types"
+import { formatValue } from "@/lib/learning/evaluator"
+import { OUTPUT_KEY, formatNumericInput, roundToTwo, solveForOutput, solveForVariable } from "@/lib/learning/solver"
 
 type Props = {
   formula: FormulaDSL

@@ -211,8 +211,8 @@ flowchart TB
 
 ## Learning section data
 
-- Source data lives at `src/data/learning/terms.raw.csv`. Add or edit rows there (headers: `Term,Category,Definition,Formula_or_Notes`). Keep formulas in the fourth column; commas inside formulas are allowed.
-- Generate the normalized JSON with `npm run build:learning` (runs `scripts/build-learning-terms.ts`). This script normalizes categories, classifies type (definition/acronym/formula), deduplicates rows, and writes `src/data/learning/terms.json`.
+- Source data lives at `data/learning/terms.raw.csv`. Add or edit rows there (headers: `Term,Category,Definition,Formula_or_Notes`). Keep formulas in the fourth column; commas inside formulas are allowed.
+- Generate the normalized JSON with `npm run build:learning` (runs `scripts/build-learning-terms.ts`). This script normalizes categories, classifies type (definition/acronym/formula), deduplicates rows, and writes `data/learning/terms.json`.
 - Known formulas are mapped to calculators via the table in `scripts/build-learning-terms.ts`. Add a mapping there if a formula should get calculator inputs; otherwise the expression will render as read-only.
 - Tabs/routes: `/learning/definitions`, `/learning/acronyms`, `/learning/formulas` (top-level `/learning` redirects to definitions).
 
@@ -226,7 +226,7 @@ flowchart TB
 | `npm run build` | Production build |
 | `npm run start` | Start production server |
 | `npm run lint` | ESLint via Next |
-| `npm run build:learning` | Rebuild `src/data/learning/terms.json` from CSV |
+| `npm run build:learning` | Rebuild `data/learning/terms.json` from CSV |
 | `npm run test:solver` | Learning solver tests |
 | `npm run test:weekly-gantt` | Weekly Gantt column tests |
 | `npm run test:expert-mappings` | Expert OOH/radio mapping tests |

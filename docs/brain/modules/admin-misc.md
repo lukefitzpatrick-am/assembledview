@@ -52,12 +52,12 @@ Full module page: **[`modules/codex.md`](./codex.md)** (Stage 0 surface, API gat
 
 ## Knowledge hub (`src/**`)
 
-- `src/lib/learning/` — Fuse.js search (`searchTerms` exact-matches term/alias before fuzzy), formula solver/evaluator, UTM builder, `termLinks.ts` (home search + guide related-term hrefs land on the correct section for the term type). `src/data/learning/terms.json` (467KB) is **generated** by `npm run build:learning` from `terms.raw.csv` — formula DSLs live in `KNOWN_FORMULAS` inside `scripts/build-learning-terms.ts` (edit there, then rebuild); do not invent expressions only in the JSON.
+- `lib/learning/` — Fuse.js search (`searchTerms` exact-matches term/alias before fuzzy), formula solver/evaluator, UTM builder, `termLinks.ts` (home search + guide related-term hrefs land on the correct section for the term type). `data/learning/terms.json` (467KB) is **generated** by `npm run build:learning` from `terms.raw.csv` — formula DSLs live in `KNOWN_FORMULAS` inside `scripts/build-learning-terms.ts` (edit there, then rebuild); do not invent expressions only in the JSON.
 - `solveForVariable` inverts via bracketed bisection on a geometric probe ladder (adjacent defined probes only; root verified against the residual). Power-law/monomial fit is gone — margin and ratio formulas reverse-solve correctly. Percent display goes through `formatPercent(..., { decimals: 2 })` so calculator output stays `"40.00%"`.
 - Percent calculators multiply by 100 in the expression (not in `formatValue`); currency display uses en-AU/`formatMoney`. Evaluator throws a named error if any non-numeric token remains after substitution.
 - Calculator cards (`FormulaCalculator`) auto-calc on input change — no Calculate button; result is `readOnly` (selectable) with a copy control.
 - `app/knowledge/layout.tsx` — shared sub-nav across Overview / Glossary / Acronyms / Formulas / Calculators / Guides / Platforms / Resources / UTM Builder.
-- Consumers: `app/knowledge/**` + `components/learning/*`. Nothing else imports `src/**` except `src/ava` (AVA prompt primitives).
+- Consumers: `app/knowledge/**` + `components/learning/*`. Nothing else imports `lib/learning` or `data/learning`.
 - The `src/` vs `lib/` split is historical, not architectural — same `@/` alias, no boundary.
 
 ## Demand Flow / behavioural planner

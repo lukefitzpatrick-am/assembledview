@@ -1,6 +1,6 @@
-import { avaBoundaries, avaIdentity } from "@/src/ava/systemPrompt"
-import { avaVoiceSpec } from "@/src/ava/voiceSpec"
-import { getModeInstructions, type ChatMode } from "@/src/ava/modes"
+import { avaBoundaries, avaIdentity } from "@/lib/ava/systemPrompt"
+import { avaVoiceSpec } from "@/lib/ava/voiceSpec"
+import { getModeInstructions, type ChatMode } from "@/lib/ava/modes"
 import type { PageContext } from "@/lib/ava/types"
 import { isMediaPlanCreateOrEditRoute } from "@/lib/ava/tools/pageToolOffer"
 

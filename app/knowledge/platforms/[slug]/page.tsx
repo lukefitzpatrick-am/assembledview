@@ -10,7 +10,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { platforms } from "@/src/data/learning/platforms";
+import { platforms } from "@/data/learning/platforms";
 import { ArrowLeft } from "lucide-react";
 
 type PageProps = { params: Promise<{ slug: string }> };

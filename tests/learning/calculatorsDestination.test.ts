@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import CalculatorsPage from "../../app/knowledge/calculators/page";
-import termsData from "@/src/data/learning/terms.json";
-import { LearningTerm } from "@/src/lib/learning/types";
+import termsData from "@/data/learning/terms.json";
+import { LearningTerm } from "@/lib/learning/types";
 
 const terms = termsData as LearningTerm[];
 

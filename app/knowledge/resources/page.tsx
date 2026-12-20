@@ -3,8 +3,8 @@
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { resourceGroups, resourceCount, resourcesReviewedAt } from "@/src/data/learning/resources";
-import { accent } from "@/src/lib/learning/accents";
+import { resourceGroups, resourceCount, resourcesReviewedAt } from "@/data/learning/resources";
+import { accent } from "@/lib/learning/accents";
 import { cn } from "@/lib/utils";
 import {
   ArrowUpRight, GraduationCap, LifeBuoy, BarChart3, Building2,
@@ -117,7 +117,7 @@ export default function ResourcesPage() {
             })}
 
             <p className="text-xs text-muted-foreground">
-              Spot a dead or moved link? Fix it in <code className="text-text-secondary">src/data/learning/resources.ts</code> — it&apos;s the single source.
+              Spot a dead or moved link? Fix it in <code className="text-text-secondary">data/learning/resources.ts</code> — it&apos;s the single source.
             </p>
           </div>
         </div>

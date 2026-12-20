@@ -1,7 +1,7 @@
 "use client";
 
-import termsData from "@/src/data/learning/terms.json";
-import { LearningTerm } from "@/src/lib/learning/types";
+import termsData from "@/data/learning/terms.json";
+import { LearningTerm } from "@/lib/learning/types";
 import { FormulaCalculator } from "@/components/learning/FormulaCalculator";
 
 const cpmTerm = (termsData as LearningTerm[]).find((t) => t.term === "CPM");
