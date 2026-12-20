@@ -25,7 +25,7 @@ The app is deeply interconnected and uncoordinated changes cause regressions in 
 ## After you change anything
 
 7. **Update the brain in the same commit** if the change altered anything it describes: a contract, a dependency edge, a data shape, a gotcha introduced or resolved. Surgical edits — these are reference pages, not changelogs.
-8. New decision → one present-tense line in `INVARIANTS.md` (no dates, no branch names). New debt → `KNOWN-ISSUES.md` with the next free ID. Fixed a known issue → mark `FIXED (commit)`, never delete the row.
+8. New decision → one present-tense line in `INVARIANTS.md` (no dates, no branch names). New debt → `KNOWN-ISSUES.md` with the next free ID. Fixed a known issue → mark `FIXED (commit)` and move the row unchanged to `KNOWN-ISSUES-ARCHIVE.md`; never delete a row.
 9. New table or column → row in `DATA-MODEL.md` and `db/README.md` alongside the SQL.
 
 ## Hard rules (violations cause production incidents)

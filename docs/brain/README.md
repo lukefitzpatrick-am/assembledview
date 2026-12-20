@@ -21,7 +21,7 @@ Enforced for AI tools via `/CLAUDE.md` (Claude Code), with UI rules in `/.claude
 | 4 | **[AI-DIRECTIONS.md](./AI-DIRECTIONS.md)** | "How do I brief an AI on this repo without it going wrong?" Context budgets, prompt-pack shape, routing rules per task type. |
 | 5 | **[INVARIANTS.md](./INVARIANTS.md)** | Locked decisions and laws every change must respect. Never violate; escalate instead. |
 | 6 | **[BLAST-RADIUS.md](./BLAST-RADIUS.md)** | "If I touch X, what else breaks?" Choke points ranked by import count, per-file impact tables. |
-| 7 | **[KNOWN-ISSUES.md](./KNOWN-ISSUES.md)** | Recorded debt and security findings with IDs. Check before "discovering" a known bug. |
+| 7 | **[KNOWN-ISSUES.md](./KNOWN-ISSUES.md)** | Open debt and security findings with IDs. Check before "discovering" a known bug. Closed rows live in [KNOWN-ISSUES-ARCHIVE.md](./KNOWN-ISSUES-ARCHIVE.md). |
 
 ## Section pages
 
@@ -50,7 +50,7 @@ One page per section of the app. `MAP.md` routes you to the right one.
 1. Scoping a change → `MAP.md` section entry, then `BLAST-RADIUS.md` for each file.
 2. Change altered something the brain describes (a contract, a dependency edge, a data shape, a gotcha) → edit the page in the same commit. Surgical edits, present tense, no dates or branch names.
 3. New decision → one line in `INVARIANTS.md`.
-4. New debt → `KNOWN-ISSUES.md` with the next free ID. Fixed → mark `FIXED (commit)`, never delete the row.
+4. New debt → `KNOWN-ISSUES.md` with the next free ID. Fixed → mark `FIXED (commit)` and move the row unchanged to `KNOWN-ISSUES-ARCHIVE.md`; never delete a row.
 5. New migration → add the row to `DATA-MODEL.md` and `db/README.md` in the same commit as the SQL.
 6. Durable knowledge never lands in the repo root. Root discovery files are the legacy pattern this brain replaces. Time-bound plans go in `docs/superpowers/`.
 
