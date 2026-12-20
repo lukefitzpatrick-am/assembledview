@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(npm run typecheck)",
+      "Bash(npm run lint)",
+      "Bash(npm test)",
+      "Bash(npm run check:*)",
+      "Bash(npm run gate:main)",
+      "Bash(node scripts/run-tests.mjs:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git --no-pager log:*)",
+      "Bash(git --no-pager diff:*)",
+      "Bash(git --no-pager show:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/credentials*.json)",
+      "Bash(git push:*)",
+      "Bash(git --no-pager push:*)",
+      "Bash(vercel --prod:*)",
+      "Bash(npx vercel:*)",
+      "Bash(npx drizzle-kit push:*)",
+      "Bash(npx drizzle-kit migrate:*)",
+      "Bash(npm run db:migrate:*)"
+    ]
+  }
+}
