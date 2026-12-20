@@ -6,7 +6,7 @@
 import type { DriveChild } from "@/lib/m365/links/write"
 
 /** Schedule files the publisher ingest reads (a PDF only with ava_plan_drafts on). */
-export const SCHEDULE_EXTENSIONS = ["xlsx", "pdf"] as const
+const SCHEDULE_EXTENSIONS = ["xlsx", "pdf"] as const
 /** Biggest schedule read from the folder (a workbook; PDFs stop at 4 MB in the ingest). */
 export const SCHEDULE_MAX_BYTES = 15 * 1024 * 1024
 
@@ -30,7 +30,7 @@ export type ResponseFile = {
   problem: string | null
 }
 
-export function scheduleFileProblem(name: string, size: number): string | null {
+function scheduleFileProblem(name: string, size: number): string | null {
   if (!(SCHEDULE_EXTENSIONS as readonly string[]).includes(extOf(name))) return "Not a schedule file (.xlsx or .pdf)."
   if (size > SCHEDULE_MAX_BYTES) return "Over 15 MB."
   return null

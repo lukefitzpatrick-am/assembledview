@@ -17,7 +17,7 @@ import { SAVED_CHAT_KEEP_DAYS, coerceSavedMessages, savedChatTitle, type SavedCh
 const t = schema.avaChats
 // ISO 8601 with a T, so every browser parses it (Postgres text has a space and "+00").
 const isoUpdatedAt = sql<string>`to_json(${t.updatedAt}) #>> '{}'`
-export const AVA_CHATS_MARKER = "0186_ava_chats"
+const AVA_CHATS_MARKER = "0186_ava_chats"
 
 export type SavedChatSummary = {
   conversationId: string
@@ -29,7 +29,7 @@ export type SavedChatSummary = {
   updatedAt: string
 }
 
-export const savedChatsReady = () => isMarkerApplied(AVA_CHATS_MARKER)
+const savedChatsReady = () => isMarkerApplied(AVA_CHATS_MARKER)
 
 /** Q796: every turn saves the chat. Old chats of the owner go at the same time (Q795). */
 export async function saveChatTurn(args: {

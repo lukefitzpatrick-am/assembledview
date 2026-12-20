@@ -130,7 +130,7 @@ export const SOURCE_KEY_SQL = `CASE
       WHEN f.CHANNEL = 'Programmatic - Video' THEN 'channel_factory'
     END`
 
-export type SourceDay = {
+type SourceDay = {
   /** YYYY-MM-DD */
   date: string
   rows: number
@@ -174,9 +174,9 @@ export const ARRIVAL_LABEL: Record<ArrivalState, string> = {
 }
 
 /** Partial: yesterday's rows under half the 7-day average (Q457 rules in 02-PROCESS). */
-export const PARTIAL_SHARE = 0.5
+const PARTIAL_SHARE = 0.5
 /** Late: synced more than an hour after the expected time (Q457). */
-export const LATE_GRACE_MINUTES = 60
+const LATE_GRACE_MINUTES = 60
 
 function minutesOf(stamp: string): number {
   const [, time = "00:00"] = stamp.split(" ")
@@ -210,9 +210,6 @@ export function arrivalState(
   const first = read.firstSyncedAt ?? (def.ingestSlug ? read.syncedAt : null)
   return first && first.slice(0, 10) === now.ymd && minutesOf(first) > deadline ? "late" : "on_time"
 }
-
-/** States that count as a problem on the page counters. */
-export const NEEDS_LOOK: ReadonlySet<ArrivalState> = new Set(["late", "partial", "no_rows", "missing"])
 
 export type DayCell = "delivered" | "partial" | "none"
 

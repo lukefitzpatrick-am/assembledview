@@ -11,8 +11,6 @@ import {
 } from "@/lib/reports/selectMonthlyReportMbas"
 import { melbourneParts } from "@/lib/dates/melbourne"
 
-export { MONTHLY_CAMPAIGN_REPORT_KIND }
-
 const MONTHS = [
   "January",
   "February",

@@ -81,7 +81,7 @@ export type BuildIngestReviewOptions = {
 }
 
 /** One campaign tab the matched profile can read (Q759). */
-export type IngestCampaignTab = {
+type IngestCampaignTab = {
   sheet_name: string
   /** Bonus-only tab (sheet rule default bonus): load into the same plan after its paid tab. */
   bonus: boolean
@@ -323,7 +323,7 @@ export function buildIgnoredSummary(args: {
  * Sheets the profile reads as a campaign: not an ignore rule, profile match
  * over the unknown threshold, at least one buy row.
  */
-export function listCampaignTabs(
+function listCampaignTabs(
   shapes: DetectedSheetShape[],
   profile: PublisherProfileConfig,
 ): IngestCampaignTab[] {

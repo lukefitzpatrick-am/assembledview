@@ -6,7 +6,7 @@
  * The next release changes RELEASE_NOTICE.id and the lists.
  */
 
-export type ReleaseNoticeItem = {
+type ReleaseNoticeItem = {
   text: string
   /** The in-app page the line is about, when there is one. */
   href?: string

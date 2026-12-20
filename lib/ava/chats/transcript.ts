@@ -7,12 +7,12 @@ export type SavedChatMessage = { role: "user" | "assistant"; text: string; at?: 
 
 /** Caps: a chat keeps its last 200 turns, each up to 20,000 characters. */
 export const SAVED_CHAT_MAX_MESSAGES = 200
-export const SAVED_CHAT_MAX_TEXT = 20_000
+const SAVED_CHAT_MAX_TEXT = 20_000
 /** Q795: chats unused this long are deleted. */
 export const SAVED_CHAT_KEEP_DAYS = 90
 
 /** The text of one API message (a string, or text blocks). */
-export function messageText(content: unknown): string {
+function messageText(content: unknown): string {
   if (typeof content === "string") return content
   if (!Array.isArray(content)) return ""
   return content

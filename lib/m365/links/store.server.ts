@@ -13,9 +13,9 @@ import { isMarkerApplied } from "@/lib/db/markers"
 import { isMissingRelation } from "@/lib/db/pgError"
 import type { ActiveLink, NewLink } from "@/lib/m365/links/scan"
 
-export const M365_LINKS_MARKER = "0143_m365_links"
+const M365_LINKS_MARKER = "0143_m365_links"
 /** 0147 lets a Team be marked "not a client" (client_code null). */
-export const NOT_A_CLIENT_MARKER = "0147_m365_links_not_a_client"
+const NOT_A_CLIENT_MARKER = "0147_m365_links_not_a_client"
 
 export type M365LinkRow = typeof m365Links.$inferSelect
 

@@ -515,10 +515,6 @@ export function featureDefinition(key: string): FeatureDefinition | undefined {
   return BY_KEY.get(key)
 }
 
-export function isFeatureKey(value: unknown): value is FeatureKey {
-  return typeof value === "string" && BY_KEY.has(value)
-}
-
 /** Parses an env value exactly as the feature read it before 0111. */
 export function parseFeatureEnv(raw: string | undefined, parse: FeatureEnvParse): boolean {
   switch (parse) {

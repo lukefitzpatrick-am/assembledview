@@ -6,12 +6,12 @@ import { daysBetweenISO } from "@/lib/dates/civil"
 
 export const STEP_LABELS = ["Heard", "Looking into it", "Agreed", "Being built", "In the next update", "Live"] as const
 export const LIVE_STEP = 5
-export const MAX_ITEMS = 300
+const MAX_ITEMS = 300
 /** Live items stay on the open list this long, then move to Done (Q609). */
 export const LIVE_DAYS_ON_LIST = 30
 
-export type WorkKind = "fix" | "feature" | "improvement"
-export type HistoryEntry = { on: string; text: string }
+type WorkKind = "fix" | "feature" | "improvement"
+type HistoryEntry = { on: string; text: string }
 
 /** One item as the run sends it. */
 export type IncomingItem = {

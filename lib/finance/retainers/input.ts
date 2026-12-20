@@ -4,7 +4,7 @@
  */
 import type { RetainerFrequency } from "./schedule"
 
-export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 export const isMonth = (v: unknown): v is string => typeof v === "string" && MONTH_RE.test(v)
 export const isFrequency = (v: unknown): v is RetainerFrequency => v === "monthly" || v === "quarterly" || v === "annual"
 

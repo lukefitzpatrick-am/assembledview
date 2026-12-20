@@ -18,7 +18,7 @@ import { addDaysISO } from "@/lib/dates/civil"
 
 import { realDay, termEnd } from "./fill"
 
-export const ENDING_WINDOW_DAYS = 90
+const ENDING_WINDOW_DAYS = 90
 
 export type ContractTerm = {
   /** Last day of the current term. */

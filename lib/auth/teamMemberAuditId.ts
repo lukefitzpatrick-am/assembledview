@@ -60,7 +60,7 @@ export async function currentUserFromSession(
   }
 }
 
-export async function lookupTeamMemberAuditId(input: {
+async function lookupTeamMemberAuditId(input: {
   auth0UserId: string | null
   email: string | null
 }): Promise<number | null> {

@@ -146,7 +146,7 @@ export async function campaignAndClient(mbaInput: string): Promise<
   return { ok: true, mba, campaignName: master.campaignName?.trim() || mba, code, teamId: clientLink.teamId, sitePath }
 }
 
-export type ChannelChoice = { id: string; name: string }
+type ChannelChoice = { id: string; name: string }
 export type LinkExistingOutcome = { ok: true; name: string } | (Fail & { choices?: ChannelChoice[] })
 
 /**

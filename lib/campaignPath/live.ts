@@ -14,9 +14,9 @@ export const MONTH_END_ITEMS = ["partner_proformas", "aa_proforma", "delivery_lo
 export type MonthEndItem = (typeof MONTH_END_ITEMS)[number]
 
 export const OPTIMISATION_TEXT_MAX = 500
-export const LINE_LABEL_MAX = 200
+const LINE_LABEL_MAX = 200
 /** Month-end cards shown: the latest months the campaign has run in. */
-export const MONTH_END_MONTHS = 3
+const MONTH_END_MONTHS = 3
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/
 

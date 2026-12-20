@@ -11,7 +11,7 @@ export const HUB_CHANNELS = ["Search", "Social", "Programmatic", "Direct digital
 export type HubChannel = (typeof HUB_CHANNELS)[number]
 
 /** Website traffic no paid channel bought: organic, direct, referral, email. */
-export const UNPAID_TRAFFIC = "Organic and other" as const
+const UNPAID_TRAFFIC = "Organic and other" as const
 export type TrafficChannel = HubChannel | typeof UNPAID_TRAFFIC
 
 /** A plan media type label (any spelling the dashboard uses) to its hub channel. */
@@ -88,7 +88,7 @@ export function channelSpendByMonth(
   })
 }
 
-export const totalSpend = (row: ChannelSpendMonth | undefined): number =>
+const totalSpend = (row: ChannelSpendMonth | undefined): number =>
   row ? HUB_CHANNELS.reduce((sum, channel) => sum + row[channel], 0) : 0
 
 /** The route's answer: the results series and GA4 traffic by channel, per month. */

@@ -24,7 +24,7 @@ import { displayNameFromEmail } from "@/lib/email/address"
 import { formatDateShort } from "@/lib/format/date"
 import { resolveCampaignPhase, sydneyCivilDayFromYmd } from "@/lib/mediaplan/campaignPhase"
 
-export const PATH_STEPS = [
+const PATH_STEPS = [
   { key: "brief", label: "Brief" },
   { key: "setup", label: "Set up" },
   { key: "plan", label: "Plan" },
@@ -33,10 +33,10 @@ export const PATH_STEPS = [
   { key: "live", label: "Live" },
   { key: "report", label: "Report" },
 ] as const
-export type PathStepKey = (typeof PATH_STEPS)[number]["key"]
+type PathStepKey = (typeof PATH_STEPS)[number]["key"]
 export type PathStepState = "done" | "now" | "todo" | "not_ticked" | "before_av"
 
-export type PathMark = { step: CampaignStepMark; versionNumber: number | null; markedBy: string; markedAt: string }
+type PathMark = { step: CampaignStepMark; versionNumber: number | null; markedBy: string; markedAt: string }
 
 export type PathFacts = {
   /** Melbourne day, YYYY-MM-DD. */
@@ -56,7 +56,7 @@ export type PathFacts = {
 /** A tick a person can press on this step: `on` true ticks it, false unticks it. */
 export type PathAction = { mark: CampaignStepMark; on: boolean; label: string; versionNumber?: number }
 
-export type PathStep = { key: PathStepKey; label: string; state: PathStepState; detail: string | null; actions: PathAction[] }
+type PathStep = { key: PathStepKey; label: string; state: PathStepState; detail: string | null; actions: PathAction[] }
 
 export type CampaignPath = {
   steps: PathStep[]
@@ -67,8 +67,8 @@ export type CampaignPath = {
 }
 
 /** PCA window, 4 to 6 weeks after the end date (Q324). */
-export const PCA_FROM_DAYS = 28
-export const PCA_TO_DAYS = 42
+const PCA_FROM_DAYS = 28
+const PCA_TO_DAYS = 42
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/
 const day = (ymd: string) => formatDateShort(ymd)

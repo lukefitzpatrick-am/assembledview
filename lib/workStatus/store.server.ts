@@ -12,13 +12,11 @@ import { isMarkerApplied } from "@/lib/db/markers"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { mergeItem, type IncomingItem } from "@/lib/workStatus/items"
 
-export const WORK_STATUS_MARKER = "0171_work_status"
+const WORK_STATUS_MARKER = "0171_work_status"
 
 export function workStatusReady(): Promise<boolean> {
   return isMarkerApplied(WORK_STATUS_MARKER)
 }
-
-export type WorkStatusRow = typeof schema.workStatusItems.$inferSelect
 
 /**
  * Upserts every item the run sent, in one transaction, and records the run.

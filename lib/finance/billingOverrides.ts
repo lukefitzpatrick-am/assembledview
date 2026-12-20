@@ -110,7 +110,7 @@ export function feeOverrideFromRow(row: BillingOverrideRow): FeeOverride | null 
   }
 }
 
-export function adServingOverrideFromRow(row: BillingOverrideRow): AdServingOverride | null {
+function adServingOverrideFromRow(row: BillingOverrideRow): AdServingOverride | null {
   const months = parseMonths(row.months)
   if (!months.length) return null
   return {

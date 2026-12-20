@@ -10,7 +10,7 @@
  */
 import type Anthropic from "@anthropic-ai/sdk"
 
-export const SKELETON_SECTIONS = [
+const SKELETON_SECTIONS = [
   { key: "ask", title: "The ask" },
   { key: "learned", title: "What we learned" },
   { key: "recommendation", title: "Our recommendation" },
@@ -18,11 +18,11 @@ export const SKELETON_SECTIONS = [
   { key: "measurement", title: "Measurement" },
   { key: "next_steps", title: "Decision and next steps" },
 ] as const
-export type SkeletonSectionKey = (typeof SKELETON_SECTIONS)[number]["key"]
+type SkeletonSectionKey = (typeof SKELETON_SECTIONS)[number]["key"]
 
-export type SkeletonPoint = { text: string; source: string | null }
-export type SkeletonSection = { key: SkeletonSectionKey; title: string; points: SkeletonPoint[]; toFill: string[] }
-export type SkeletonPartner = { partner: string; source: string; points: SkeletonPoint[]; toFill: string[] }
+type SkeletonPoint = { text: string; source: string | null }
+type SkeletonSection = { key: SkeletonSectionKey; title: string; points: SkeletonPoint[]; toFill: string[] }
+type SkeletonPartner = { partner: string; source: string; points: SkeletonPoint[]; toFill: string[] }
 export type Skeleton = { sections: SkeletonSection[]; partners: SkeletonPartner[] }
 
 /** Sources that are not files: what AV itself holds. */

@@ -9,8 +9,8 @@ import { DEFAULT_RESPONSE_TYPE, isResponseType, type ResponseType } from "./resp
 
 /** Same cap as Set up in Teams (phase 1), so the Teams call stays inside its time limit. */
 export const MAX_TEAM = 10
-export const HOW_BRIEFED = ["email", "meeting", "other"] as const
-export type HowBriefed = (typeof HOW_BRIEFED)[number]
+const HOW_BRIEFED = ["email", "meeting", "other"] as const
+type HowBriefed = (typeof HOW_BRIEFED)[number]
 
 export type SetupInput = {
   requestId: string

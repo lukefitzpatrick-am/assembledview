@@ -5,7 +5,7 @@
  */
 import { melbourneParts } from "@/lib/dates/melbourne"
 
-export const TEAM_ARCHIVE_AFTER_DAYS = 60
+const TEAM_ARCHIVE_AFTER_DAYS = 60
 
 /** Melbourne date the Team is archived for a client archived at `archivedAt`. */
 export function teamArchiveDueOn(archivedAt: string): string {

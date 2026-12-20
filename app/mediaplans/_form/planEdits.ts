@@ -65,7 +65,7 @@ export function planEditRows(
 }
 
 /** The form's campaign dates as local YYYY-MM-DD, or null when either is missing. */
-export function planCampaignFromForm(start: unknown, end: unknown): PlanCampaignDates | null {
+function planCampaignFromForm(start: unknown, end: unknown): PlanCampaignDates | null {
   if (!(start instanceof Date) || !(end instanceof Date) || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null
   const dates = { start: formatBurstDateLocal(start), end: formatBurstDateLocal(end) }
   // As the server reads them (coercePlanCampaign): an end before the start counts as no dates.

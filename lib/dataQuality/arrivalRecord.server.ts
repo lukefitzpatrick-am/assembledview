@@ -92,7 +92,7 @@ async function upsertRows(day: string, rows: ArrivalRow[], db: Exec): Promise<vo
 }
 
 /** Sources the 10:00 email names (Q466): missing or late. */
-export function lateOrMissing(rows: readonly ArrivalRow[]): ArrivalRow[] {
+function lateOrMissing(rows: readonly ArrivalRow[]): ArrivalRow[] {
   return rows.filter((r) => r.state === "missing" || r.state === "late")
 }
 

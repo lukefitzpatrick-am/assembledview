@@ -22,14 +22,14 @@ import { isMarkerApplied } from "@/lib/db/markers"
 import { allocateNextMbaNumber } from "@/lib/mediaplan/allocateNextMbaNumber"
 import type { SetupInput } from "@/lib/campaignSetup/validate"
 
-export const SETUP_MARKER = "0150_campaign_setups"
+const SETUP_MARKER = "0150_campaign_setups"
 /** 0163: response_due_on may be null. Before it, Create still needs the date. */
-export const RESPONSE_DUE_OPTIONAL_MARKER = "0163_campaign_setups_response_due_optional"
+const RESPONSE_DUE_OPTIONAL_MARKER = "0163_campaign_setups_response_due_optional"
 /** A second press with the same request id inside this window gets the first result. */
 export const REPLAY_WINDOW_MS = 10 * 60 * 1000
 const MAX_NUMBER_TRIES = 3
 
-export type ShellCreated = { mba: string; masterId: number; replayed: boolean; tasksMade: number; warnings: string[] }
+type ShellCreated = { mba: string; masterId: number; replayed: boolean; tasksMade: number; warnings: string[] }
 export type ShellOutcome = { ok: true; value: ShellCreated } | { ok: false; status: number; error: string }
 
 /** Pure: may a stored request be replayed at `nowMs`? */

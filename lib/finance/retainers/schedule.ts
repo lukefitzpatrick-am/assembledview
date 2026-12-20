@@ -13,7 +13,7 @@ export type RetainerFrequency = "monthly" | "quarterly" | "annual"
 
 export const RETAINER_FREQUENCY_MONTHS: Record<RetainerFrequency, number> = { monthly: 1, quarterly: 3, annual: 12 }
 
-export type RetainerAmount = {
+type RetainerAmount = {
   /** YYYY-MM */
   fromMonth: string
   amountCents: number
@@ -41,7 +41,7 @@ const monthIndex = (key: string) => {
 }
 
 /** The amount row in force for a month, or null before the first one. */
-export function retainerAmountForMonth(r: RetainerRecord, month: string): RetainerAmount | null {
+function retainerAmountForMonth(r: RetainerRecord, month: string): RetainerAmount | null {
   const at = monthIndex(month)
   let best: RetainerAmount | null = null
   for (const a of r.amounts) {
@@ -53,7 +53,7 @@ export function retainerAmountForMonth(r: RetainerRecord, month: string): Retain
 }
 
 /** True when the retainer makes an invoice in this month (live, and a billing month for its frequency). */
-export function retainerBillsInMonth(r: RetainerRecord, month: string): boolean {
+function retainerBillsInMonth(r: RetainerRecord, month: string): boolean {
   // An archived retainer keeps the months it billed up to its end month (set at archive); with no end it never billed.
   if (r.archived && !r.endMonth) return false
   const at = monthIndex(month)

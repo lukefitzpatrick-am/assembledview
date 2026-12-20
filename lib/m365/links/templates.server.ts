@@ -12,7 +12,7 @@ import { getDb } from "@/db"
 import { m365FolderTemplates } from "@/db/schema"
 import { isMarkerApplied } from "@/lib/db/markers"
 
-export const FOLDER_TEMPLATES_MARKER = "0148_m365_folder_templates"
+const FOLDER_TEMPLATES_MARKER = "0148_m365_folder_templates"
 /** 0167 adds the client_general kind (and the zz Previous Campaigns tables). */
 export const PREVIOUS_CAMPAIGNS_MARKER = "0167_m365_previous_campaigns"
 
@@ -39,4 +39,3 @@ export async function saveTemplate(kind: TemplateKind, folders: string[], actorE
 }
 
 export const latestCampaignTemplate = () => latestTemplate("campaign")
-export const saveCampaignTemplate = (folders: string[], actorEmail: string) => saveTemplate("campaign", folders, actorEmail)

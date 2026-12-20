@@ -56,7 +56,7 @@ async function send(url: string, method: string, body: unknown): Promise<{ ok: b
  * Create and edit form. NDA is chosen once, at create: it decides the kind of channel.
  * channels: names of New Business channels not yet in AV (create only, Q385).
  */
-export function OpportunityForm({ initial, clients, me, staff, channels = [], onDone }: { initial?: OpportunityView; clients: ClientOption[]; me: string; staff: StaffOption[]; channels?: string[]; onDone: (id: number, note: string | null, saved?: { stage: Stage; clientId: number | null }) => void }) {
+function OpportunityForm({ initial, clients, me, staff, channels = [], onDone }: { initial?: OpportunityView; clients: ClientOption[]; me: string; staff: StaffOption[]; channels?: string[]; onDone: (id: number, note: string | null, saved?: { stage: Stage; clientId: number | null }) => void }) {
   const [f, setF] = useState({
     name: initial?.name ?? "",
     clientId: initial?.clientId ? String(initial.clientId) : NONE,
@@ -261,7 +261,7 @@ const TEAMS_MARK: Record<string, { label: string; tone: Tone }> = {
 }
 
 /** Q384: where the pitch's Teams channel stands. Opens the channel when there is one. */
-export function TeamsMark({ o }: { o: OpportunityView }) {
+function TeamsMark({ o }: { o: OpportunityView }) {
   const m = TEAMS_MARK[o.teamsStatus] ?? TEAMS_MARK.none
   const body = (
     <>

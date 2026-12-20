@@ -96,7 +96,7 @@ export type AvaPlanOutline = import("../planOutline").PlanOutline & { clientId: 
 export type AvaPlanEdits = {
   createdAt: number;
   fingerprints: Record<string, string>;
-  changes: import("../lineItems/planEditOps").PlanEditChange[];
+  changes: import("../lineItems/planEditOps").PlanEditResult["changes"];
   refusals: string[];
   /** Q778: the campaign dates Apply sets, and the dates the card was drawn for. */
   campaign: import("../lineItems/planEditOps").PlanEditResult["campaign"];

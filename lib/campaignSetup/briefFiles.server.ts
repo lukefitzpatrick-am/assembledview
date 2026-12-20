@@ -30,7 +30,7 @@ export function isBriefPathFor(pathname: string, mba: string): boolean {
 }
 
 /** A filing claim older than this is taken over (the run that held it died). */
-export const FILING_STALE_MS = 10 * 60 * 1000
+const FILING_STALE_MS = 10 * 60 * 1000
 
 /** Waiting to be filed: not filed, not failed, and not claimed by a live run. "File the brief now" clears failures first (clearErrors). */
 export function isWaiting(f: CampaignBriefFile, nowMs: number): boolean {

@@ -15,7 +15,7 @@ import { DOCUMENT_TITLE, type ContractDocument } from "./documents"
 import { CHANNEL_MIX, DEFAULT_IN_SCOPE, isServiceKey, listWords, mergeFeeRows, money, scopeOf, SERVICE_ROWS, SERVICES, serviceOfChannel, type FeeRow, type Pricing, type RetainerTerms, type ServiceKey } from "./options"
 
 export type { ContractDocument } from "./documents"
-export type { FeeRow, Pricing, RetainerTerms } from "./options"
+export type { FeeRow, RetainerTerms } from "./options"
 
 export type ContractInput = {
   legalName: string
@@ -142,13 +142,13 @@ const swapAll = (xml: string, swaps: [string, string][]) =>
   }, xml)
 
 /** Q684: commission retained is a yes or no per channel, so the agreement names no %. New wording: one legal read. */
-export const COMMISSION_LINE = "Where agency commission is paid by the media vendor, the Agency will retain that agency commission as payment for the provision of Service."
-export const RETAINER_ONLY_LINE = "The Agency will not charge an activation fee or retain agency commission on media bought under this Agreement."
+const COMMISSION_LINE = "Where agency commission is paid by the media vendor, the Agency will retain that agency commission as payment for the provision of Service."
+const RETAINER_ONLY_LINE = "The Agency will not charge an activation fee or retain agency commission on media bought under this Agreement."
 /**
  * Q688 Fixed cost: the client pays the figures in each approved media plan, as a plan line marked
  * "Fixed cost media" is billed, and the agreement does not say how the Agency is paid. New wording: one legal read.
  */
-export const FIXED_COST_LINES = [
+const FIXED_COST_LINES = [
   "Media is charged at the fixed cost set out in each media plan approved by the Client.",
   "The fixed cost is the total amount payable by the Client for that media, including the Agency's charges for planning and buying it. No other fee or commission is payable by the Client on it.",
   "The fixed cost does not change if the amount the Agency pays to media vendors is different.",

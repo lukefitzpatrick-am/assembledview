@@ -18,7 +18,7 @@ import { MS_GRAPH_BASE_URL } from "@/lib/config/endpoints"
 import type { GraphTransport, GraphTransportResponse } from "@/lib/m365/graphTransport"
 import { graphErrorText, GraphReadError } from "@/lib/m365/links/graph"
 
-export type MadeChannel = { id: string; webUrl: string | null }
+type MadeChannel = { id: string; webUrl: string | null }
 export type MadeFolder = { id: string; name: string; webUrl: string; driveId: string }
 
 export type GraphWriter = {
@@ -90,7 +90,7 @@ export type GraphWriter = {
 /** Graph's simple upload limit; bigger files go through an upload session. */
 export const SIMPLE_UPLOAD_MAX = 4 * 1024 * 1024
 /** Upload session chunk: a multiple of 320 KiB, as Graph asks. */
-export const UPLOAD_CHUNK = 320 * 1024 * 12
+const UPLOAD_CHUNK = 320 * 1024 * 12
 
 /** "brief.pdf" -> "brief (2).pdf" for n = 2. Pure. */
 export function numberedName(name: string, n: number): string {
@@ -106,7 +106,7 @@ export type DriveChild = { id: string; name: string; isFolder: boolean; size: nu
 /** Reads bytes from a pre-authorised download address (no token). */
 export type DownloadTransport = (url: string) => Promise<{ status: number; bytes: Uint8Array }>
 
-export const fetchDownloadTransport: DownloadTransport = async (url) => {
+const fetchDownloadTransport: DownloadTransport = async (url) => {
   const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(60_000) })
   return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()) }
 }
@@ -114,7 +114,7 @@ export const fetchDownloadTransport: DownloadTransport = async (url) => {
 /** Sends file bytes (the shared GraphTransport carries text only). */
 export type BytesTransport = (req: { method: string; url: string; headers: Record<string, string>; body: Uint8Array }) => Promise<GraphTransportResponse>
 
-export const fetchBytesTransport: BytesTransport = async (req) => {
+const fetchBytesTransport: BytesTransport = async (req) => {
   const res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body as unknown as BodyInit })
   const headers: Record<string, string> = {}
   res.headers.forEach((v, k) => {

@@ -2,7 +2,7 @@ import type { Publisher } from "@/lib/types/publisher"
 import { MEDIA_TYPE_SLUG_TO_DASHBOARD_LABEL } from "@/lib/publisher/scheduleLabels"
 
 /** Media type flags in the order the Publishers list shows them (`pub_<slug>`). */
-export const PUBLISHER_MEDIA_TYPES = [
+const PUBLISHER_MEDIA_TYPES = [
   "television",
   "radio",
   "newspaper",

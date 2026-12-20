@@ -26,7 +26,7 @@ export const XERO_IMPORT_HEADER = [
 ] as const
 
 /** The tax rate name Xero's import expects for GST on sales (code OUTPUT). */
-export const XERO_IMPORT_TAX_TYPE = "GST on Income"
+const XERO_IMPORT_TAX_TYPE = "GST on Income"
 const TRACKING_CAMPAIGN = "Client/Campaign"
 const TRACKING_MEDIA = "Media"
 const DEFAULT_PAYMENT_DAYS = 30
@@ -44,7 +44,7 @@ export type XeroImportContext = {
   lastInvoiceNumber: number
 }
 
-export type XeroImportLeftOut = { clientName: string; mbaNumber: string; reason: string }
+type XeroImportLeftOut = { clientName: string; mbaNumber: string; reason: string }
 
 export type XeroImportResult = {
   csv: string
@@ -80,11 +80,11 @@ export function monthEndIso(month: string): string {
   return new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10)
 }
 
-export function invoiceNumber(n: number): string {
+function invoiceNumber(n: number): string {
   return `INV-${String(n).padStart(4, "0")}`
 }
 
-export function xeroImportReference(clientName: string, campaignName: string, mba: string, po?: string): string {
+function xeroImportReference(clientName: string, campaignName: string, mba: string, po?: string): string {
   const base = [clientName.trim(), campaignName.trim()].filter(Boolean).join(" - ")
   const ref = `${base}${mba ? ` (${mba})` : ""}${po ? ` PO ${po}` : ""}`
   return ref.slice(0, 255)

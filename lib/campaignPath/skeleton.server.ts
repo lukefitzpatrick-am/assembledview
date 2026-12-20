@@ -36,7 +36,7 @@ type Fail = { ok: false; status: number; error: string }
 const fail = (status: number, error: string): Fail => ({ ok: false, status, error })
 
 /** Read caps, so one campaign can't run up the cost or the time. */
-export const SKELETON_MAX_FILES = 15
+const SKELETON_MAX_FILES = 15
 const FILE_MAX_BYTES = 10 * 1024 * 1024
 const FILE_TEXT_CAP = 15_000
 const TOTAL_TEXT_CAP = 120_000

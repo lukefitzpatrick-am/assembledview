@@ -11,9 +11,9 @@ import { campaignNameProblem } from "@/lib/campaignSetup/validate"
 /** Vercel takes at most 4.5 MB in a request body; the file goes up in one. */
 export const PREFILL_MAX_BYTES = 4 * 1024 * 1024
 /** Claude takes images up to 5 MB after base64 (4/3 larger), so images stop lower. */
-export const PREFILL_IMAGE_MAX_BYTES = Math.floor(3.7 * 1024 * 1024)
+const PREFILL_IMAGE_MAX_BYTES = Math.floor(3.7 * 1024 * 1024)
 /** Files AVA can read for a prefill. Others (msg) are filed but not read. */
-export const PREFILL_TEXT_EXTENSIONS = ["pdf", "docx", "pptx", "xlsx", "eml"] as const
+const PREFILL_TEXT_EXTENSIONS = ["pdf", "docx", "pptx", "xlsx", "eml"] as const
 export const PREFILL_IMAGE_TYPES: Record<string, "image/png" | "image/jpeg"> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg" }
 /** Text sent to AVA is capped, so a long deck can't run up the cost. */
 export const PREFILL_TEXT_CAP = 30_000

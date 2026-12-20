@@ -22,7 +22,7 @@ const newest = (src: NamedPlatform, table: string) =>
   FROM ASSEMBLEDVIEW.${table} GROUP BY ID`
 
 // One read per platform: a missing or ungranted table on one platform keeps the others' names.
-export const ACCOUNT_NAMES_SQL = [
+const ACCOUNT_NAMES_SQL = [
   `SELECT 'google_ads' AS SRC, CAST(ID AS VARCHAR) AS ID, MAX_BY(DESCRIPTIVE_NAME, UPDATED_AT) AS NAME
   FROM ASSEMBLEDVIEW.GOOGLE_ADS.ACCOUNT_HISTORY GROUP BY ID`,
   newest("meta", "FACEBOOK_ADS.ACCOUNT_HISTORY"),
@@ -36,7 +36,7 @@ export const ACCOUNT_NAMES_SQL = [
 
 const isPlatform = (v: unknown): v is NamedPlatform => (PLATFORMS as readonly unknown[]).includes(v)
 
-export function accountNamesFromRows(rows: readonly Record<string, unknown>[]): AccountNames {
+function accountNamesFromRows(rows: readonly Record<string, unknown>[]): AccountNames {
   const out = Object.fromEntries(PLATFORMS.map((p) => [p, {}])) as AccountNames
   for (const r of rows) {
     const id = String(r.ID ?? "").trim()

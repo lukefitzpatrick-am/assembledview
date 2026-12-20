@@ -60,7 +60,7 @@ type ClientFacts = {
   staff: { email: string; name: string }[]
   m365On: boolean
 }
-export type PrefillFields = { campaignName?: string; start?: string; end?: string; budget?: string }
+type PrefillFields = { campaignName?: string; start?: string; end?: string; budget?: string }
 /** What a prefill gives back: fields to fill (only empty ones are filled) and a line to show under the drop zone. */
 export type PrefillResult = { fields: PrefillFields; note?: string }
 

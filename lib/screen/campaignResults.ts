@@ -9,7 +9,7 @@ import type { ScreenCampaignRow } from "@/lib/screen/buildSnapshot"
 import type { CampaignPacingRow } from "@/lib/pacing/portfolio/types"
 import type { ScreenCampaignResult } from "@/lib/screen/types"
 
-export const CAMPAIGN_RESULTS_SHOWN = 4
+const CAMPAIGN_RESULTS_SHOWN = 4
 
 /** Paces that mean the campaign is reporting delivery. */
 const REPORTING = new Set(["behind", "on_track", "ahead"])

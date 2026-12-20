@@ -32,7 +32,7 @@ function writeSeen(date: string) {
 
 
 /** Scrolls to a step's part of the page and moves focus there (WCAG 2.4.3). */
-export function showMe(anchor: string) {
+function showMe(anchor: string) {
   const el = document.getElementById(anchor)
   if (!el) return
   const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches

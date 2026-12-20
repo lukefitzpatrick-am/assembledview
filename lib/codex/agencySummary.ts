@@ -21,7 +21,7 @@ export type AgencyRow = {
   no_estimate: number
 }
 
-export type AgencyClient = {
+type AgencyClient = {
   client_id: number | null
   open: number
   overdue: number
@@ -31,7 +31,7 @@ export type AgencyClient = {
   people: Array<{ email: string | null; n: number }>
 }
 
-export type AgencyPerson = {
+type AgencyPerson = {
   email: string
   name: string
   /** Hours a week for tasks (0173, default 30). */

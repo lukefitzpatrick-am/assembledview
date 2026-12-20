@@ -20,7 +20,7 @@ export type MetaAdSet = {
     targeting_automation?: { advantage_audience?: number }
   }
 }
-export type MetaCreative = {
+type MetaCreative = {
   id?: string
   url_tags?: string
   object_story_spec?: {
@@ -45,7 +45,7 @@ export type MetaFindingKind =
   | "no_line_id"
   | "no_utm"
 
-export type MetaFinding = {
+type MetaFinding = {
   kind: MetaFindingKind
   level: "campaign" | "ad_set" | "ad" | "account"
   id: string

@@ -33,7 +33,7 @@ export function buildOpsHealthSubject(results: OpsCheckResult[]): string {
   return "AV ops ✅ all green"
 }
 
-export function worstStatus(statuses: OpsCheckStatus[]): OpsCheckStatus {
+function worstStatus(statuses: OpsCheckStatus[]): OpsCheckStatus {
   if (statuses.includes("red")) return "red"
   if (statuses.includes("amber")) return "amber"
   return "green"

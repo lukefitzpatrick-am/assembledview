@@ -24,7 +24,7 @@ export const SIGNOFF_ROLE_LABELS: Record<SignoffRole, string> = {
   finance_lead: "Finance lead",
 }
 
-export type MonthEndOwner = { clientId: number; ownerName: string | null; ownerEmail: string | null }
+type MonthEndOwner = { clientId: number; ownerName: string | null; ownerEmail: string | null }
 export type MonthEndBilling = { total: number; approved: number; sent: number; inXero: number }
 export type MonthEndPack = { status: "draft" | "sent"; sentAt: string | null } | null
 export type MonthEndSignoff = {
@@ -56,7 +56,7 @@ export type MonthEndInput = {
   viewerEmail: string | null
 }
 
-export type MonthEndCampaign = {
+type MonthEndCampaign = {
   mbaNumber: string
   campaignName: string
   status: TrueUpStatus

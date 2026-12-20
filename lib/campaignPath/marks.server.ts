@@ -12,8 +12,6 @@ import { campaignSetups, campaignStepMarks, m365Links, mediaPlanMasters, mediaPl
 import { campaignPath, markRefusal, type CampaignPath, type PathFacts } from "@/lib/campaignPath/strip"
 import { isUniqueViolation } from "@/lib/db/pgError"
 
-export const STEP_MARKS_MARKER = "0151_campaign_step_marks"
-
 type Reader = Pick<Db, "select">
 
 /** The strip's facts for one MBA (any spelling), or null when no such campaign. */

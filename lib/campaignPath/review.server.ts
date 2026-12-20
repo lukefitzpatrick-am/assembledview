@@ -238,7 +238,7 @@ export async function bookingWarning(mba: string): Promise<string | null> {
 }
 
 /** Where older naming workbooks go inside 12. Creative (Q791). */
-export const OLD_NAMING_FOLDER = "zz Old naming conventions"
+const OLD_NAMING_FOLDER = "zz Old naming conventions"
 
 /**
  * After a publish (switch campaign_publish_files_to_teams), into the campaign's

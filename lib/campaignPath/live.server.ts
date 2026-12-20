@@ -190,7 +190,7 @@ async function billingFor(mbas: readonly string[], months: readonly string[]): P
 
 // ---------- Month-end card (Q323) ----------
 
-export type MonthEndCard = {
+type MonthEndCard = {
   month: string
   marks: MonthEndMarkView[]
   /** A file in 13 changed in the month or by the 15th of the next (the AA proforma), when 13 could be read. */
@@ -271,7 +271,7 @@ async function pathsInTurn(mbas: readonly string[], today: string): Promise<(Pat
   return out
 }
 
-export type WipRow = {
+type WipRow = {
   mba: string
   campaignName: string | null
   status: string | null

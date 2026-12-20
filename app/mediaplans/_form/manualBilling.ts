@@ -47,7 +47,7 @@ export function recalculateManualBillingTotals(months: BillingMonth[], formatter
 }
 
 /** How many months before the campaign start Prebill may bill into (Q352). */
-export const PREBILL_MONTHS_BEFORE_START = 3
+const PREBILL_MONTHS_BEFORE_START = 3
 
 function addMonths(iso: string, n: number): string {
   const [y, m] = iso.split("-").map(Number)
@@ -80,7 +80,7 @@ export function prebillMonthOptions(
  * The draft with every month from `monthYear` up to its first month present, in
  * date order. New months bill nothing; each line's month maps gain a 0 for them.
  */
-export function ensurePrebillMonth(months: BillingMonth[], monthYear: string): BillingMonth[] {
+function ensurePrebillMonth(months: BillingMonth[], monthYear: string): BillingMonth[] {
   if (!months.length || months.some((m) => m.monthYear === monthYear)) return months
   const first = months.map((m) => scheduleMonthYearToIso(m.monthYear)).sort()[0]!
   const target = scheduleMonthYearToIso(monthYear)

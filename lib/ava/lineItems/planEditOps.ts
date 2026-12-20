@@ -64,7 +64,7 @@ export const PLAN_EDIT_LINE_CHANNEL = {
  * is targeted, never money. Buy type and rate travel separately; fees, client
  * pays and fixed cost are left to the person.
  */
-export const PLAN_SETUP_KEYS = [
+const PLAN_SETUP_KEYS = [
   "platform", "publisher", "site", "placement", "size", "bid_strategy", "buying_demo",
   "market", "creative", "creative_targeting", "targeting_attribute", "no_adserving",
 ] as const
@@ -119,7 +119,7 @@ export type PlanEditOp =
       setupFrom?: string | null
     }
 
-export type PlanEditChange = {
+type PlanEditChange = {
   channel: PlanEditChannel
   n: number
   label: string

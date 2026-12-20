@@ -149,4 +149,3 @@ export async function readPlanVersionChanges(
   }
 }
 
-export type { PlanVersionStamp }

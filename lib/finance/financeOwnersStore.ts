@@ -165,7 +165,7 @@ export async function readFinanceOwners(): Promise<FinanceOwnersPayload> {
   }
 }
 
-export const BILLING_PROFILE_NOT_READY_MESSAGE =
+const BILLING_PROFILE_NOT_READY_MESSAGE =
   "Billing profiles need migration 0183 (client billing profile) to be run first."
 
 export type SaveFinanceOwnerResult =

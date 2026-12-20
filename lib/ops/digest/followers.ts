@@ -11,7 +11,7 @@ import type { PacingDigestPayload } from "./buildPacingDigest"
 export type FollowRow = { email: string; mbaNumber: string }
 
 /** The payload's rows for the given MBA numbers (any letter case), with groups and counts rebuilt. */
-export function digestForMbas(payload: PacingDigestPayload, mbas: Iterable<string>): PacingDigestPayload {
+function digestForMbas(payload: PacingDigestPayload, mbas: Iterable<string>): PacingDigestPayload {
   const want = new Set([...mbas].map((m) => m.trim().toLowerCase()))
   const rows = payload.rows.filter((r) => want.has(r.mbaNumber.trim().toLowerCase()))
   const groups = groupDigestByBand(rows)

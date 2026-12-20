@@ -185,7 +185,7 @@ export function normalizeClientWritePayload(
 export const INVALID_RETAINER_END_MONTH = "Invalid retainer end month"
 
 /** null or "" clears; "YYYY-MM" or a date in that month saves as YYYY-MM-01; anything else is refused. */
-export function retainerEndMonthForWrite(value: unknown): string | null {
+function retainerEndMonthForWrite(value: unknown): string | null {
   if (value === null || value === "") return null
   const m = /^(\d{4})-(0[1-9]|1[0-2])(-\d{2})?$/.exec(String(value).trim())
   if (!m) throw new Error(`${INVALID_RETAINER_END_MONTH}: ${String(value)}`)

@@ -19,7 +19,7 @@ import { labelMapJoinSql, labelMapOneCteSql, type UnmappedPlacementQueryFn } fro
 import { readAccountNames } from "./accountNames.server"
 import { googleCustomerId, nameWithLineId, unsafeNewName, type RenameItem, type RenameSource } from "./renameSheets"
 
-export const RENAME_WINDOW_DAYS = 30
+const RENAME_WINDOW_DAYS = 30
 
 type SourceSql = { fact: string; where: string; name: string; account: string; items: string; on: string }
 

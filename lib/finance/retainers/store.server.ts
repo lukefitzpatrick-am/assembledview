@@ -14,7 +14,7 @@ import { isMarkerApplied } from "@/lib/db/markers"
 
 import { retainerEnding, type RetainerFrequency, type RetainerRecord } from "./schedule"
 
-export const RETAINERS_MARKER = "0178_media_retainers"
+const RETAINERS_MARKER = "0178_media_retainers"
 
 const ym = (d: string | null) => (d ? d.slice(0, 7) : null)
 
@@ -78,7 +78,7 @@ const NOT_READY = fail(503, "Run SQL 0178 first.")
 const firstOf = (month: string) => `${month}-01`
 
 /** The latest month a stored retainer invoice for this client stands (approved, sent, matched or billed); null if none. */
-export async function lastInvoicedRetainerMonth(clientId: number): Promise<string | null> {
+async function lastInvoicedRetainerMonth(clientId: number): Promise<string | null> {
   const result = await getDb().execute(sql`
     SELECT max(billing_month) AS month FROM finance_billing_records
      WHERE billing_type = 'retainer' AND clients_id = ${clientId} AND billing_month ~ '^\\d{4}-\\d{2}$'

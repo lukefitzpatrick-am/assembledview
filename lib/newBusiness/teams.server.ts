@@ -18,7 +18,7 @@ import { claimTeamsRun, createOpportunity, finishTeamsRun, getOpportunity, linke
 import { ProspectChannelClashError, provisionProspect, type ProspectTeamsState } from "@/lib/newBusiness/teams"
 
 /** The New Business Team (M365 check, 9 Dec). */
-export const NB_TEAM_NAME = "New Business"
+const NB_TEAM_NAME = "New Business"
 export const NB_SITE_PATH = "/sites/NewBusiness"
 
 type Fail = { ok: false; status: number; error: string }

@@ -241,7 +241,7 @@ function usageCount(value: number | null | undefined): number {
  * `tool_choice` ("tool" or "any"). Send "auto" and name the tool in the
  * system prompt instead, so every forced-tool caller keeps working.
  */
-export function unforceToolChoice(params: ClaudeCallParams): ClaudeCallParams {
+function unforceToolChoice(params: ClaudeCallParams): ClaudeCallParams {
   const choice = params.tool_choice
   if (!choice || (choice.type !== "tool" && choice.type !== "any")) return params
   const line =

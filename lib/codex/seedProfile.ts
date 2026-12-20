@@ -5,9 +5,9 @@
  */
 import { addDaysISO } from "@/lib/dates/civil"
 
-export type SeedDueRelativeTo = "start" | "end" | "monthEnd"
+type SeedDueRelativeTo = "start" | "end" | "monthEnd"
 
-export type SeedTaskRow = {
+type SeedTaskRow = {
   label: string
   dueOffset: { days: number; relativeTo: SeedDueRelativeTo }
   ownerRole: string
@@ -98,7 +98,7 @@ export const CAMPAIGN_PROFILE: CampaignSeedProfile = {
 }
 
 /** Rows done before the response goes to the client; dated from responseDue when given. */
-export const PRE_RESPONSE_LABELS: ReadonlySet<string> = new Set([
+const PRE_RESPONSE_LABELS: ReadonlySet<string> = new Set([
   "Confirm brief and objectives",
   "Issue media briefs",
   "Collate publisher responses",
@@ -117,7 +117,7 @@ function lastCivilDayOfMonth(year: number, month: number): number {
 }
 
 /** Last civil day of each Sydney month from start month through end month inclusive. */
-export function eachMonthEndYmd(startYmd: string, endYmd: string): string[] {
+function eachMonthEndYmd(startYmd: string, endYmd: string): string[] {
   const [sy, sm] = startYmd.split("-").map(Number)
   const [ey, em] = endYmd.split("-").map(Number)
   if (!sy || !sm || !ey || !em) return []

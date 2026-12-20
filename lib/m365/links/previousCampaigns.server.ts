@@ -41,9 +41,9 @@ import { sitePathOf } from "@/lib/m365/links/scan"
 import { PREVIOUS_CAMPAIGNS_MARKER } from "@/lib/m365/links/templates.server"
 import type { GraphWriter } from "@/lib/m365/links/write"
 
-export const DAILY_RULE = "daily rule"
+const DAILY_RULE = "daily rule"
 /** Most folders one daily run moves; the rest go the next day (each move is a few Graph calls). */
-export const DAILY_LIMIT = 20
+const DAILY_LIMIT = 20
 
 type Fail = { ok: false; status: number; error: string }
 const fail = (status: number, error: string): Fail => ({ ok: false, status, error })

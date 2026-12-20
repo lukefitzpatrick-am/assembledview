@@ -63,7 +63,7 @@ export function createCampaignHref(shellCreateOn: boolean): string {
 }
 
 /** Days with no plan after which a shell goes on the "needs you" list (Q297). */
-export const SHELL_NEEDS_YOU_DAYS = 30
+const SHELL_NEEDS_YOU_DAYS = 30
 
 /** Home: campaigns made by Create campaign with no plan yet, newest first. `shows` applies Mine/All. Pure. */
 export function homeShellCampaigns(

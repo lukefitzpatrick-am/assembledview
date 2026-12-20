@@ -23,7 +23,7 @@ export type FinanceSection = {
 }
 
 /** Month-end section tabs (FIN2 board, Q650: Periods and Finance owners beside it). */
-export const MONTH_END_TAB_ITEMS: readonly FinanceSectionNavItem[] = [
+const MONTH_END_TAB_ITEMS: readonly FinanceSectionNavItem[] = [
   {
     path: "/finance/month-end",
     label: "Board",
@@ -79,7 +79,7 @@ export const CLIENTS_BILLING_TAB_ITEMS: readonly FinanceSectionNavItem[] = [
 ] as const
 
 /** Pay: what we owe suppliers and what is still to come (Q647, was Publishers). */
-export const PAY_TAB_ITEMS: readonly FinanceSectionNavItem[] = [
+const PAY_TAB_ITEMS: readonly FinanceSectionNavItem[] = [
   { path: "/finance/costs", label: "Overview", legacyTab: "payables", description: "Booked cost against supplier billed" },
   { path: "/finance/costs/invoices", label: "Supplier invoices", legacyTab: "payables", description: "Supplier invoices by month" },
   { path: "/finance/costs/accruals", label: "Accruals", legacyTab: "accrual", description: "Receivable, payable and accrual by client and month" },
@@ -88,7 +88,7 @@ export const PAY_TAB_ITEMS: readonly FinanceSectionNavItem[] = [
 ] as const
 
 /** Report: read only views (Q648 Spend and margin, Q649 one Checks tab). */
-export const REPORT_TAB_ITEMS: readonly FinanceSectionNavItem[] = [
+const REPORT_TAB_ITEMS: readonly FinanceSectionNavItem[] = [
   { path: "/finance/investment", label: "Spend and margin", legacyTab: "report", description: "Spend and margin reporting" },
   { path: "/finance/forecasting", label: "Forecasting", legacyTab: "forecast", description: "Booked, targets, and variance" },
   { path: "/finance/reports", label: "Checks", legacyTab: "checks", description: "True-up, invoiced against expected, plan against billing" },

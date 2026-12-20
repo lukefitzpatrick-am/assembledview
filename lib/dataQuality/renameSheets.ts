@@ -20,7 +20,7 @@
 import { lineIdTokensInName, parseLineId } from "@/lib/mediaplan/lineIdInName"
 import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 
-export const RENAME_SOURCES = ["google_ads", "meta", "cm360", "dv360"] as const
+const RENAME_SOURCES = ["google_ads", "meta", "cm360", "dv360"] as const
 export type RenameSource = (typeof RENAME_SOURCES)[number]
 
 export function isRenameSource(value: unknown): value is RenameSource {
@@ -28,7 +28,7 @@ export function isRenameSource(value: unknown): value is RenameSource {
 }
 
 /** One platform item to rename. CM360 and DV360 are found by name, so one name can be several items. */
-export type RenameTarget = {
+type RenameTarget = {
   id: string
   /** The name on the platform today (Fivetran's copy). */
   name: string

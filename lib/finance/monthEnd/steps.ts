@@ -7,7 +7,7 @@
 import { addMonthsISO } from "@/lib/dates/civil"
 import type { MonthEndView } from "@/lib/finance/monthEnd/model"
 
-export type MonthEndStepId = "po" | "lock" | "pack" | "proforma" | "approve" | "send" | "drafts" | "issue" | "close"
+type MonthEndStepId = "po" | "lock" | "pack" | "proforma" | "approve" | "send" | "drafts" | "issue" | "close"
 export type MonthEndStepState = "done" | "due" | "upcoming" | "date_only_past" | "date_only"
 
 export type MonthEndStep = {

@@ -11,7 +11,7 @@ import { INPUT_COLUMNS, INPUT_GLOBAL_CELLS, INPUT_TABLE_DATA_START_ROW, INPUT_TA
 /** One row the trader had in a level block. `values` holds only the cells read from the file, by header key. */
 export type CarriedRow = { values: Record<string, string>; oldName: string }
 
-export type CarriedLine = { targeting_raw: string; targeting_token: string; geo_raw: string; geo_token: string }
+type CarriedLine = { targeting_raw: string; targeting_token: string; geo_raw: string; geo_token: string }
 
 export type NamingBuild = {
   mba: string
@@ -26,7 +26,7 @@ export class NamingBuildError extends Error {}
 const SKIP_SHEETS = new Set(["Start here", "Input sheet", "Lists", "Guide", "Rules", "Changes"])
 
 /** Any ExcelJS cell value as the text a trader sees (formula cells give their saved result). */
-export function cellText(value: ExcelJS.CellValue | undefined): string {
+function cellText(value: ExcelJS.CellValue | undefined): string {
   if (value == null) return ""
   if (typeof value === "string") return value.trim()
   if (typeof value === "number" || typeof value === "boolean") return String(value)

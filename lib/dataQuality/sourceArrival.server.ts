@@ -28,7 +28,7 @@ import { querySnowflake } from "@/lib/snowflake/query"
 import { liveIgnoredKeys } from "./ignoredNames.server"
 import { SOURCES, SOURCE_KEY_SQL, type SourceArrivalRead, type SourceKey } from "./sourceArrival"
 
-export const ARRIVAL_WINDOW_DAYS = 14
+const ARRIVAL_WINDOW_DAYS = 14
 
 const MELB = (expr: string) => `TO_VARCHAR(${expr}, 'YYYY-MM-DD HH24:MI')`
 

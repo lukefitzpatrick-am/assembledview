@@ -14,7 +14,7 @@ import { isMarkerApplied } from "@/lib/db/markers"
 import type { PurchaseOrderInput, PurchaseOrderRow } from "@/lib/finance/financeOwners"
 import { rowsOf } from "@/lib/xero/dbRows"
 
-export const BILLING_PROFILE_MARKER = "0183_client_billing_profile"
+const BILLING_PROFILE_MARKER = "0183_client_billing_profile"
 
 export function billingProfileReady(): Promise<boolean> {
   return isMarkerApplied(BILLING_PROFILE_MARKER)

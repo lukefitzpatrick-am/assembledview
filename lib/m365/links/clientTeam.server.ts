@@ -21,7 +21,7 @@ import { insertLinks } from "@/lib/m365/links/store.server"
 import { NB_SITE_PATH } from "@/lib/newBusiness/teams.server"
 import { prospectChannelName } from "@/lib/newBusiness/opportunity"
 
-export type { ClientTeamResult, SiteAccess } from "@/lib/m365/links/clientTeam"
+export type { ClientTeamResult } from "@/lib/m365/links/clientTeam"
 
 const active = isNull(m365Links.archivedAt)
 const GROUP_MADE = "client_group_made"

@@ -68,7 +68,7 @@ export type ContractFile = {
 export type ContractDefaults = Omit<ContractInput, "today"> & { clientName: string; clientFees: Record<string, number> }
 
 /** The current term's dates (Q746 to Q749), and whether its 90-day alert is on. */
-export type ContractTermRead = ContractTerm & { due: boolean }
+type ContractTermRead = ContractTerm & { due: boolean }
 
 export type ContractRead = { ready: boolean; files: ContractFile[]; defaults: ContractDefaults | null; term: ContractTermRead | null }
 

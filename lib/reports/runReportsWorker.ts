@@ -59,14 +59,6 @@ export type ReportsWorkerDeps = {
   saveFailed: (id: string, error: string) => Promise<void>
 }
 
-/** Positive integer from `REPORTS_WORKER_BATCH`. Anything else is 3. */
-export function reportsWorkerBatchSize(raw: string | undefined): number {
-  if (raw == null || raw.trim() === "") return REPORTS_WORKER_DEFAULT_BATCH
-  const n = Number(raw)
-  if (!Number.isInteger(n) || n < 1) return REPORTS_WORKER_DEFAULT_BATCH
-  return n
-}
-
 /** True while more than 60s of the 240s budget is left. */
 export function hasClaimBudget(elapsedMs: number): boolean {
   return REPORTS_WORKER_BUDGET_MS - elapsedMs > REPORTS_WORKER_CLAIM_RESERVE_MS
