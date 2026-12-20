@@ -66,3 +66,15 @@ The full text of each `INVARIANTS.md` rule for this area, by id. `INVARIANTS.md`
 - **I-404** Roz keeps every run and change; nothing deletes them. A site that should stop is switched off (`enabled` false), never deleted, and keeps its history. The enqueue cron adds a site for a client website only when no site has that URL and never changes an existing site, so it never turns a switched-off site back on.
 - **I-405** The Roz page shows changes grouped: one site, field and severity, plus the value pair either way round for technical and tracking fields (copy and visual: any value; canonical and final URL: the host pair without `www.`). A change that repeats over pages or days is one row.
 - **I-406** Mark seen on a Roz group stamps only the changes up to the time the page showed; a later change in the group is unseen and brings it back. Every group carries a plain-words line from `lib/siteWatch/describe.ts`; the technical detail sits behind it.
+
+## Blast radius detail
+
+The full "also check" text for each `BLAST-RADIUS.md` row in this area, by id. `BLAST-RADIUS.md` keeps the files and tests.
+
+### Roz (Site Watch)
+
+- **B-165** `lib/siteWatch/extract.ts` / `compare.ts` / `patterns.ts`: Every stored snapshot: a new or renamed field changes on every page on the next scan (a site-wide wave of changes). A field missing from the stored snapshot is skipped (`key in a`), so adding one is quiet; renaming or reshaping one is a wave. `node scripts/run-tests.mjs lib/siteWatch` (`engine.test.ts`, `scan.test.ts`)
+- **B-166** `lib/siteWatch/severity.ts`: The Critical email (sent once per run) and any filter on `severity`. `engine.test.ts` holds the brief 5.4 rules
+- **B-167** `lib/siteWatch/describe.ts`: The plain-words line on every Roz page group. A new or renamed field (`compare.ts`, `scan.ts`) needs a case here (and in `changeKind`, or it files under Look and layout) or reads "<field> changed." `describe.test.ts`
+- **B-168** `lib/siteWatch/store.ts` / `db/schema/siteWatch.ts`: Both crons, the `/site-watch` page (`readRozOverview`, `readRozHeat`, `readRozClients`), `/api/site-watch/sites*` (`addSite`, `updateSite`, `keyUrlsFor`) and `/api/site-watch/changes/seen` and `/unseen` (`markGroupSeen`, `undoSeen`; its `VALUE_KEY` must match the read's grouping); page UI `components/siteWatch/*` (`RozReviewTable.test.tsx`); `store.db.test.ts` on a local Postgres (`SITE_WATCH_TEST_DATABASE_URL`)
+- **B-169** `lib/cron/melbourneCrons.ts` (`/api/cron/site-watch-enqueue`): Both UTC slots in `vercel.json`; `melbourneCrons.b49.test.ts`
