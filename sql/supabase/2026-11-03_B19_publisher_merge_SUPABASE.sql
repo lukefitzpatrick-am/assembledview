@@ -4,7 +4,7 @@
 -- Target: Supabase (project slpdibnxtpdlttbbczvg). Run in the Supabase SQL editor.
 -- Author: Claude for Luke. NOT RUN. Luke runs every step by hand, in order.
 -- Decision: P13 (2 Nov 2026), Q5 (1 Nov 2026). Supersedes running
---   db/migrations/manual/2026-10-23_publishers_unique_name_and_id_SUPABASE.sql
+--   sql/supabase/2026-10-23_publishers_unique_name_and_id_SUPABASE.sql
 --   on its own (step 3 below creates the same two indexes, same names).
 --
 -- What P13 says

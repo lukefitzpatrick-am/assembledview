@@ -2,7 +2,7 @@
  * client_platform_accounts (migration 0096). SQL is source of truth.
  * The platform check includes ga4 and gsc (0098) and microsoft_ads (0187).
  * meta_page (Meta page id) requires
- * db/migrations/manual/2026-10-26_platform_accounts_meta_page_SUPABASE.sql.
+ * sql/supabase/2026-10-26_platform_accounts_meta_page_SUPABASE.sql.
  * Until then a meta_page insert fails the check (PlatformAccountPlatformNotReadyError).
  * RLS is on, with no policies. Do not db.select() this table against live
  * Postgres before 0096 is applied (C-76). Do not rely on ga4 or gsc until

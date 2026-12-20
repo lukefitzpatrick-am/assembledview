@@ -9,7 +9,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 
 const sql = readFileSync(
-  join(process.cwd(), "db/migrations/manual/2026-11-03_B19_publisher_merge_SUPABASE.sql"),
+  join(process.cwd(), "sql/supabase/2026-11-03_B19_publisher_merge_SUPABASE.sql"),
   "utf8",
 )
 const step2 = sql.slice(sql.indexOf("-- STEP 2. Merge"), sql.indexOf("-- Guard 1:"))

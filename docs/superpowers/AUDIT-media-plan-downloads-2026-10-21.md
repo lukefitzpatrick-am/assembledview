@@ -23,7 +23,7 @@ Scope: every download that carries plan money, checked against `schedule_months`
 | Commit | What changed |
 | --- | --- |
 | `0b10e769` | Bare production line ids (PENFOLD020PROD1) suppress `__service__production`. Stops new double counts. |
-| `75184ed4` | Manual SQL `db/migrations/manual/2026-10-21_schedule_months_service_production_dupes_SUPABASE.sql` to remove existing duplicates. Not run. |
+| `75184ed4` | Manual SQL `sql/supabase/2026-10-21_schedule_months_service_production_dupes_SUPABASE.sql` to remove existing duplicates. Not run. |
 | `21d210e2` | AA Insertions show the spot or insertion rate for offline media. |
 
 ## Mismatches

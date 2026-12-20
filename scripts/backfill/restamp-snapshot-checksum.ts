@@ -1,7 +1,7 @@
 /**
  * Re-stamp media_plan_versions.snapshot_checksum on the versions whose
  * schedule_months lost duplicated __service__production rows (SB1,
- * db/migrations/manual/2026-10-21_schedule_months_service_production_dupes_SUPABASE.sql).
+ * sql/supabase/2026-10-21_schedule_months_service_production_dupes_SUPABASE.sql).
  *
  * Measured 22 Oct 2026: 90 versions (13 masters). Not run. Luke decides.
  *

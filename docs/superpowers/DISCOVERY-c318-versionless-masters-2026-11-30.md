@@ -27,7 +27,7 @@ The three real duplicates also have a My Hours task each (penfold024, golf030, b
 
 ## SQL
 
-`db/migrations/manual/2026-11-30_C318_versionless_masters_SUPABASE.sql` (run 1 Dec 2026, marker `c318_versionless_masters`).
+`sql/supabase/2026-11-30_C318_versionless_masters_SUPABASE.sql` (run 1 Dec 2026, marker `c318_versionless_masters`).
 
 - Step 0 lists the rows.
 - Step 1 copies every row it will delete (the 14 masters, 3 My Hours links, and the draft and presence rows that cascade) into `deleted_records_archive` (migration 0134, run first), then deletes the 14, in one guarded transaction. It stops unless the archived count equals the deleted count. It stops if any target has gained a version or a new reference. It runs only once, because a `migration_markers` key records the run.

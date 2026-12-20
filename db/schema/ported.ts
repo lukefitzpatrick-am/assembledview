@@ -644,7 +644,7 @@ export const publishers = pgTable(
   },
   (table) => [
     // DQ-1 (B19): live only after Luke runs step 3 of
-    // db/migrations/manual/2026-11-03_B19_publisher_merge_SUPABASE.sql.
+    // sql/supabase/2026-11-03_B19_publisher_merge_SUPABASE.sql.
     // Index only, no column: the mirror can deploy first (db:drift lists
     // them as mirror-only until the SQL runs).
     uniqueIndex("publishers_publisher_name_unique_ci")
