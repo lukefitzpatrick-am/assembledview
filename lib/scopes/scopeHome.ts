@@ -9,6 +9,7 @@ import { addMonthsISO } from "@/lib/dates/civil"
 import { formatAUD } from "@/lib/format/money"
 import { formatScopeMonth, sumScopeCostItems } from "@/lib/scopes/scopeListHelpers"
 import { isClosedStage, resolveScopeStage, scopeMonthBilling, type ScopeStage } from "@/lib/scopes/scopeStage"
+import { round2 } from "@/lib/money"
 
 export type ScopeHomeInput = {
   project_status?: string | null
@@ -69,7 +70,7 @@ function scheduleRows(scope: ScopeHomeInput): Array<{ key: string; amount: numbe
     .sort((a, b) => a.key.localeCompare(b.key))
 }
 
-const money = (n: number) => formatAUD(Math.round(Math.abs(n) * 100) / 100)
+const money = (n: number) => formatAUD(round2(Math.abs(n)))
 
 /**
  * @param nowMonth "YYYY-MM" (Melbourne).

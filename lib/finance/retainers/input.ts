@@ -3,6 +3,7 @@
  * (ex GST) and leave as integer cents; months are YYYY-MM.
  */
 import type { RetainerFrequency } from "./schedule"
+import { toCents } from "@/lib/money"
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 export const isMonth = (v: unknown): v is string => typeof v === "string" && MONTH_RE.test(v)
@@ -12,7 +13,7 @@ export const isFrequency = (v: unknown): v is RetainerFrequency => v === "monthl
 export function dollarsToCentsOrNull(v: unknown): number | null {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN
   if (!Number.isFinite(n) || n < 0 || n > 10_000_000) return null
-  return Math.round(n * 100)
+  return toCents(n)
 }
 
 export const textOrNull = (v: unknown, max: number) => (typeof v === "string" && v.trim() && v.trim().length <= max ? v.trim() : null)

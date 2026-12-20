@@ -5,6 +5,7 @@
  */
 import { addDaysISO } from "@/lib/dates/civil"
 import { melbourneParts } from "@/lib/dates/melbourne"
+import { wholePercent } from "@/lib/money"
 
 /** When a task is due, from today (Sydney civil date). */
 export type DueBucket = "overdue" | "week" | "next" | "later" | "none"
@@ -151,5 +152,5 @@ export function loadBand(minutes: number, hours: number): LoadBand {
 export function loadPercent(minutes: number, hours: number): number {
   const week = hours * 60
   if (week <= 0) return minutes > 0 ? 100 : 0
-  return Math.min(100, Math.round((minutes / week) * 100))
+  return Math.min(100, wholePercent(minutes / week))
 }

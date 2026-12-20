@@ -42,3 +42,13 @@ export function sumCents(values: readonly number[]): number {
 export function roundMoney2(dollars: number): number {
   return fromCents(toCents(dollars))
 }
+
+/** Two decimal places for any figure (money, rates, deliverables). A non-finite value passes through unchanged. */
+export function round2(value: number): number {
+  return Number.isFinite(value) ? roundMoney2(value) : value
+}
+
+/** `pct` percent of `amount`, to the cent: 15% of $1,000 is 150. */
+export function percentOf(amount: number, pct: number): number {
+  return round2((amount * pct) / 100)
+}

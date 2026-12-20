@@ -8,6 +8,7 @@
  *   or fixed cost (the client pays the media plan's figures and the agreement shows no fee or commission).
  */
 import { CLIENT_FEE_CHANNELS } from "@/lib/finance/clientFeeChannels"
+import { toCents } from "@/lib/money"
 
 export type ChannelGroup = "offline" | "digital" | "programmatic"
 
@@ -152,7 +153,7 @@ export type RetainerTerms = {
 
 /** "$15,100" (cents kept only when there are any). */
 export function money(n: number): string {
-  const whole = Number.isInteger(Math.round(n * 100) / 100) && Math.round(n * 100) % 100 === 0
+  const whole = Number.isFinite(n) && toCents(n) % 100 === 0
   return `$${n.toLocaleString("en-AU", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`
 }
 

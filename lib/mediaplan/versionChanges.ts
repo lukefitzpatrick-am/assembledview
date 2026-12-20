@@ -7,6 +7,7 @@
 import { formatBuyAmount, parseMoneyInput } from "@/lib/format/money"
 import { formatBurstDateLocal } from "@/lib/mediaplan/burstDate"
 import { parseBurstArray } from "@/lib/mediaplan/deriveBursts"
+import { round2 } from "@/lib/money"
 
 export type VersionChangesPlan = {
   campaignName?: string | null
@@ -138,10 +139,10 @@ export function summariseBursts(bursts: unknown): BurstSummary {
   starts.sort()
   ends.sort()
   return {
-    budget: Math.round(budget * 100) / 100,
+    budget: round2(budget),
     start: starts[0] ?? NONE,
     end: ends[ends.length - 1] ?? NONE,
-    deliverables: Math.round(deliverables * 100) / 100,
+    deliverables: round2(deliverables),
     rates: rates.size ? [...rates.entries()].sort((x, y) => x[0] - y[0]).map(([, r]) => r).join(", ") : NONE,
     count: list.length,
     split: parts.length ? parts.join("; ") : NONE,

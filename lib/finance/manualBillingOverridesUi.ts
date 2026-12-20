@@ -22,6 +22,7 @@ import {
   feeOverrideFromRow,
 } from "@/lib/finance/billingOverrides"
 import { roundMoney2 } from "@/lib/format/money"
+import { parseMoney } from "@/lib/money"
 
 export const MANUAL_MEDIA_SUM_TOLERANCE = 0.01
 
@@ -618,7 +619,7 @@ export function lineAdServingByMonth(months: BillingMonth[], lineItemId: string)
 }
 
 const fmtAud = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" })
-const moneyOf = (v: unknown) => Number(String(v ?? 0).replace(/[^0-9.-]/g, "")) || 0
+const moneyOf = (v: unknown) => parseMoney(v) ?? 0
 
 /** Move each month's ad serving header by the line's change (after minus before). */
 export function shiftAdServingHeaders(

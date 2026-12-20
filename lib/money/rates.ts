@@ -58,3 +58,8 @@ export function vtr(views: number, impressions: number): number | null {
 export function budgetUsedPct(used: number, budget: number): number {
   return budget > 0 ? (used / budget) * 100 : 0
 }
+
+/** A ratio as a whole percent: 0.456 gives 46. A non-finite ratio passes through. */
+export function wholePercent(ratio: number): number {
+  return Math.round(ratio * 100)
+}

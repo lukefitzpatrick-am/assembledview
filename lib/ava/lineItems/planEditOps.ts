@@ -22,6 +22,7 @@ import {
 } from "@/lib/mediaplan/expertGridChannelConfig"
 import { formatBurstDateLocal, parseBurstDateLocal } from "@/lib/mediaplan/burstDate"
 import { fromCents, toCents } from "@/lib/money/cents"
+import { parseMoney } from "@/lib/money"
 
 /**
  * The channels Ava edits: the digital ones, whose bursts are a typed budget
@@ -395,10 +396,7 @@ export function planEditFingerprint(lines: readonly PlanEditLine[]): string {
 }
 
 const DESCRIPTOR_KEYS = ["platform", "network", "publisher", "site", "placement", "targeting", "creative_targeting", "creative", "market", "format", "bid_strategy"]
-const parseDollars = (v: unknown) => {
-  const n = parseFloat(String(v ?? "").replace(/[^0-9.-]/g, ""))
-  return Number.isFinite(n) ? n : 0
-}
+const dollarsOf = (v: unknown) => parseMoney(v) ?? 0
 
 /** The page side: a channel's form rows as compact lines (client only: dates are read as local days). */
 export function compactPlanLines(channel: PlanEditChannel, rows: readonly Record<string, unknown>[]): PlanEditLine[] {
@@ -412,7 +410,7 @@ export function compactPlanLines(channel: PlanEditChannel, rows: readonly Record
     const compact = bursts.map((b, src) => ({
       start: b.startDate ? formatBurstDateLocal(b.startDate as Date | string) : "",
       end: b.endDate ? formatBurstDateLocal(b.endDate as Date | string) : "",
-      cents: toCents(parseDollars(b.budget)),
+      cents: toCents(dollarsOf(b.budget)),
       src,
     }))
     // A line with a burst Ava can't read whole (no dates, a negative budget) is left out, so Apply never drops that burst.
@@ -432,7 +430,7 @@ export function mergePlanEditLine(row: Record<string, unknown>, before: PlanEdit
     if (b.src != null) used.add(b.src)
     const base = (b.src != null ? old[b.src] : undefined) ?? old[old.length - 1] ?? {}
     // An untouched budget keeps the person's own figure (the grid can hold more than cents).
-    const same = own != null && toCents(parseDollars(own.budget)) === b.cents
+    const same = own != null && toCents(dollarsOf(own.budget)) === b.cents
     return {
       ...base,
       startDate: parseBurstDateLocal(b.start),

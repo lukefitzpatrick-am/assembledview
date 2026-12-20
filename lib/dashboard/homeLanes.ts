@@ -14,6 +14,7 @@ import { compareIssues, isLineInFlight, lineIssue, type LineIssue, type LineIssu
 import { markFor, type LineActionMark } from "@/lib/pacing/lines/lineActions"
 import type { LineCardModel } from "@/lib/pacing/channel/lineCardTypes"
 import { daysBetweenISO, isCivilDateISO, weekdayISO } from "@/lib/dates/civil"
+import { round2, wholePercent } from "@/lib/money"
 
 export type Lane = "tasks" | "starts"
 
@@ -207,7 +208,7 @@ export function plannedThisMonth(bars: readonly HomeMonthBar[]): { now: HomeMont
   const i = bars.findIndex((b) => b.inProgress)
   if (i < 0) return null
   const before = i > 0 ? bars[i - 1]! : null
-  const changePct = before && before.planned > 0 ? Math.round(((bars[i]!.planned - before.planned) / before.planned) * 100) : null
+  const changePct = before && before.planned > 0 ? wholePercent((bars[i]!.planned - before.planned) / before.planned) : null
   return { now: bars[i]!, before, changePct }
 }
 
@@ -334,11 +335,11 @@ export function clientSpendCsvRows(
       const row: Record<string, string | number> = { Month: String(d.month) }
       let total = 0
       for (const s of all.series) {
-        const v = Math.round(Number(d[s.key]) * 100) / 100
+        const v = round2(Number(d[s.key]))
         row[s.label] = v
         total += v
       }
-      row.Total = Math.round(total * 100) / 100
+      row.Total = round2(total)
       return row
     }),
   }

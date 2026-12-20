@@ -1,3 +1,4 @@
+import { toCentsOrNull } from "@/lib/money"
 /**
  * FIN5 (Q771-774): the month-end "To chase" list and the chaser email for one
  * client. Pure, no I/O. The server loader gathers the facts; the person saves
@@ -102,7 +103,7 @@ export function buildChaseList(input: ChaseInput): ChaseClient[] {
         add(r.clientId, {
           kind: "not_approved",
           mbaNumber: r.mbaNumber,
-          text: `${campaign(r.mbaNumber, r.campaignName)}: ${monthLabel(input.month)} invoice of ${dollars(Math.round(r.total * 100))} ex GST not yet approved`,
+          text: `${campaign(r.mbaNumber, r.campaignName)}: ${monthLabel(input.month)} invoice of ${dollars(toCentsOrNull(r.total) ?? 0)} ex GST not yet approved`,
         })
       }
       for (const h of input.abovePlan) {

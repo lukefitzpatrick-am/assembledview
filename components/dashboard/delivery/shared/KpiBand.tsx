@@ -11,8 +11,7 @@ export interface KpiBandProps {
 
 /** "0.00%" and the like: a figure that reads as zero. */
 function readsZero(value: string): boolean {
-  const n = Number(value.replace(/[^0-9.-]/g, ""))
-  return value.trim() !== "" && Number.isFinite(n) && n === 0
+  return value.trim() !== "" && /\d/.test(value) && !/[1-9]/.test(value)
 }
 
 /**

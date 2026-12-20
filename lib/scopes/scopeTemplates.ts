@@ -1,3 +1,4 @@
+import { round2 } from "@/lib/money"
 /**
  * Scope types and their templates (scopes of work pack 3, Q213-220).
  *
@@ -304,7 +305,7 @@ export const DEFAULT_SCOPE_TEMPLATES: Record<ScopeType, ScopeTemplate> = {
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "")
 const money = (v: unknown) => {
   const n = typeof v === "number" ? v : Number(v)
-  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0
+  return Number.isFinite(n) && n >= 0 ? round2(n) : 0
 }
 
 /** Clean an admin's template edit. Unknown keys are dropped; nothing is invented. */

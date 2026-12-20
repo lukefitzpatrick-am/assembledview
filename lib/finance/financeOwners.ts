@@ -1,3 +1,4 @@
+import { toCents } from "@/lib/money"
 /**
  * FP-6 finance owner per client (D6), and the FIN4 billing profile. Pure helpers
  * shared by the API, the Billing profiles tab and the To bill client cards. No I/O.
@@ -181,7 +182,7 @@ export function parsePurchaseOrderInput(
   if (row.amount != null && row.amount !== "") {
     const n = Number(row.amount)
     if (!Number.isFinite(n) || n < 0) return { ok: false, message: "The PO amount must be a dollar figure of 0 or more." }
-    amountCents = Math.round(n * 100)
+    amountCents = toCents(n)
   }
   const publisher = optText(row.publisher, 200)
   const mbaNumber = optText(row.mba_number, 100)

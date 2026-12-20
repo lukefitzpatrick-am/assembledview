@@ -7,6 +7,7 @@
 import type Anthropic from "@anthropic-ai/sdk"
 import { SCOPE_TEXT_SECTIONS } from "@/lib/scopes/scopeForm"
 import { TEMPLATE_TEXT_KEYS, scopeTypeLabel, type ScopeTemplate, type TemplateTextKey } from "@/lib/scopes/scopeTemplates"
+import { round2 } from "@/lib/money"
 
 /** AVA drafts the eight sections; payment terms stay the template's (checked on the Money step by hand). */
 const DRAFT_KEYS: TemplateTextKey[] = SCOPE_TEXT_SECTIONS.map((s) => s.key)
@@ -140,7 +141,7 @@ export function briefAmounts(text: string): number[] {
   const out: number[] = []
   for (const m of text.matchAll(/\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s?(k\b)?/gi)) {
     const n = Number(m[1].replace(/,/g, "") + (m[2] ?? "")) * (m[3] ? 1000 : 1)
-    if (Number.isFinite(n) && n > 0) out.push(Math.round(n * 100) / 100)
+    if (Number.isFinite(n) && n > 0) out.push(round2(n))
   }
   return out
 }

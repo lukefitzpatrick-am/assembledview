@@ -7,6 +7,7 @@ import { fetchLineItemsFromPostgres } from "@/lib/data/readMediaPlans"
 import { toCents } from "@/lib/money/cents"
 
 import { PLAN_EDIT_LINE_CHANNEL, setupFromRow, type PlanEditChannel, type PlanLineSetup } from "./planEditOps"
+import { parseMoney } from "@/lib/money"
 
 /**
  * Q776 ("same targeting as normal"): the client's usual set-up for a channel is
@@ -39,10 +40,7 @@ function burstsOf(row: Record<string, unknown>): Record<string, unknown>[] {
   return Array.isArray(raw) ? (raw.filter((b) => b && typeof b === "object") as Record<string, unknown>[]) : []
 }
 
-const num = (v: unknown) => {
-  const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(/[^0-9.-]/g, ""))
-  return Number.isFinite(n) ? n : null
-}
+const num = (v: unknown) => parseMoney(v)
 
 /** One saved line as the card and the tool see it. Exported for tests. */
 export function usualLine(row: Record<string, unknown>, index: number): UsualLine {

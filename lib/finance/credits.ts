@@ -22,6 +22,7 @@ import { resolveBillingState } from "@/lib/finance/billingLifecycle"
 import { monthShort } from "@/lib/finance/revisions/panelModel"
 import type { BillingLineItem, BillingRecord } from "@/lib/types/financeBilling"
 import { rowsOf } from "@/lib/xero/dbRows"
+import { fromCents } from "@/lib/money"
 
 const CREDIT_KEY_PREFIX = "credit:"
 
@@ -81,7 +82,7 @@ export async function writeCreditRecord(
         lineType: c.component,
         mediaType: label?.mediaType ?? null,
         description: `Credit against ${monthShort(c.month)} invoice media:${input.mbaNumber.trim()}:${c.month}: ${c.component === "fee" ? "fee, " : ""}${label?.description || c.lineItemId}`,
-        amount: (-c.cents / 100).toFixed(2),
+        amount: fromCents(-c.cents).toFixed(2),
         clientPaysMedia: false,
         sortOrder: i,
         lineItemId: c.lineItemId,

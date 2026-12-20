@@ -8,6 +8,7 @@ import type Anthropic from "@anthropic-ai/sdk"
 
 import { campaignNameProblem } from "@/lib/campaignSetup/validate"
 import { isCivilDateISO } from "@/lib/dates/civil"
+import { round2 } from "@/lib/money"
 
 /** Vercel takes at most 4.5 MB in a request body; the file goes up in one. */
 export const PREFILL_MAX_BYTES = 4 * 1024 * 1024
@@ -84,7 +85,7 @@ export function parseCampaignPrefill(raw: unknown): CampaignPrefill {
   if (realDay(start)) out.start = start
   if (realDay(end) && (!out.start || end >= out.start)) out.end = end
   const budget = typeof r.budget === "number" ? r.budget : Number.NaN
-  if (Number.isFinite(budget) && budget > 0 && budget < 1e9) out.budget = String(Math.round(budget * 100) / 100)
+  if (Number.isFinite(budget) && budget > 0 && budget < 1e9) out.budget = String(round2(budget))
   return out
 }
 

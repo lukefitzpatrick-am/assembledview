@@ -25,6 +25,7 @@ import { executeRows } from "@/lib/codex/estimatedMinutesColumn"
 import { listTaskLinks } from "@/lib/codex/linksRepo"
 import { getTask, listComments } from "@/lib/codex/repo"
 import { slugifyClientNameForUrl } from "@/lib/clients/slug"
+import { round2 } from "@/lib/money"
 
 export const AVA_DRAFT_KINDS = ["update", "summary", "recommendation"] as const
 export type AvaDraftKind = (typeof AVA_DRAFT_KINDS)[number]
@@ -140,5 +141,5 @@ export async function draftTaskUpdate(input: {
   const micro = await recordAvaUsage({ kind: "draft", actorEmail: input.viewerEmail, ref: `task:${input.taskId}`, model: result.model, usage: result.usage })
   const draft = result.replyText.trim()
   if (!draft) return { ok: false, reason: "empty" }
-  return { ok: true, draft: draft.slice(0, 10_000), cost_aud: Math.round(microUsdToAud(micro) * 100) / 100 }
+  return { ok: true, draft: draft.slice(0, 10_000), cost_aud: round2(microUsdToAud(micro)) }
 }

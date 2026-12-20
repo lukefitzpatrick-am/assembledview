@@ -16,6 +16,7 @@ import {
 import { formatMoney, formatMoneyCompact } from "@/lib/format/money"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { formatCivilDate } from "@/lib/dates/civil"
+import { round2 } from "@/lib/money"
 
 /** One colour per channel from the media type palette (amber and coral stay status only). */
 const CHANNEL_COLOUR: Record<HubChannel, string> = {
@@ -206,7 +207,7 @@ export function HubMediaResults({
               "Planned media": row.spend ?? "",
               Sessions: row.sessions,
               "Key events": row.keyEvents,
-              "Cost per key event": row.costPer == null ? "" : Math.round(row.costPer * 100) / 100,
+              "Cost per key event": row.costPer == null ? "" : round2(row.costPer),
             })),
           }}
         >

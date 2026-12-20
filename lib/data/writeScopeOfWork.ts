@@ -7,6 +7,7 @@ import { mapScopeOfWorkFromPostgres } from "@/lib/data/readFinance"
 import { isUniqueViolation } from "@/lib/db/pgError"
 import { resolveScopeStage, type ScopeStagePatch } from "@/lib/scopes/scopeStage"
 import { isBillShape, isScopeType } from "@/lib/scopes/scopeTemplates"
+import { toCents } from "@/lib/money"
 
 export type ScopeOfWorkWritable = {
   client_name: string
@@ -68,7 +69,7 @@ function toInsertValues(body: ScopeOfWorkWritable) {
 
 function valuedAtCents(v: unknown): number | null {
   const n = Number(v)
-  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null
+  return Number.isFinite(n) && n >= 0 ? toCents(n) : null
 }
 
 export async function fetchScopeOfWorkByIdFromPostgres(

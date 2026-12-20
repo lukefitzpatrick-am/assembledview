@@ -25,6 +25,7 @@ import { addMonthsISO } from "@/lib/dates/civil"
 import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 import { formatAUD } from "@/lib/format/money"
 import { RETAINER_FREQUENCY_MONTHS, retainerBilledCents, type RetainerFrequency, type RetainerRecord } from "@/lib/finance/retainers/schedule"
+import { percentOf } from "@/lib/money"
 
 type Row = RetainerRecord & {
   clientName: string
@@ -298,7 +299,7 @@ function NewRetainerDialog({ now, onClose, onSave }: { now: string; onClose: () 
       endMonth: t.endMonth ?? "",
       billingFrequency: "monthly",
       amount: String(t.monthlyFee),
-      atRisk: t.atRiskPct ? String(Math.round(t.monthlyFee * t.atRiskPct) / 100) : "",
+      atRisk: t.atRiskPct ? String(percentOf(t.monthlyFee, t.atRiskPct)) : "",
       noticeDays: t.noticeDays ? String(t.noticeDays) : "",
       rollsOver: t.rollsOver,
       reason: t.signed ? "From the signed media services agreement." : "From the agreement draft (not signed yet).",

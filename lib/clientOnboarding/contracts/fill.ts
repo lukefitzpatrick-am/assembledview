@@ -14,6 +14,7 @@ import JSZip from "jszip"
 import { DOCUMENT_TITLE, type ContractDocument } from "./documents"
 import { CHANNEL_MIX, DEFAULT_IN_SCOPE, isServiceKey, listWords, mergeFeeRows, money, scopeOf, SERVICE_ROWS, SERVICES, serviceOfChannel, type FeeRow, type Pricing, type RetainerTerms, type ServiceKey } from "./options"
 import { addDaysISO, isCivilDateISO } from "@/lib/dates/civil"
+import { percentOf, round2 } from "@/lib/money"
 
 export type { ContractDocument } from "./documents"
 export type { FeeRow, RetainerTerms } from "./options"
@@ -51,7 +52,7 @@ const WORDS: Record<number, string> = { 7: "seven", 14: "fourteen", 15: "fifteen
 
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 const longDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`
-const pct = (n: number) => String(Math.round(n * 100) / 100)
+const pct = (n: number) => String(round2(n))
 
 /** The last day of a term that starts on `start`: the day before the same date `years` later. */
 export function termEnd(start: string, years: number): string {
@@ -157,7 +158,7 @@ export function retainerLines(r: RetainerTerms): { clause: string; subs: string[
   const out = [{ clause: "Retainer fee", subs: [`Monthly Payable Fee: ${money(r.monthlyFee)} + GST.`] }]
   const risk = r.atRiskPct ?? 0
   if (risk <= 0) return out
-  const held = Math.round(r.monthlyFee * risk) / 100
+  const held = percentOf(r.monthlyFee, risk)
   out[0].subs.push(
     `${pct(risk)}% of this fee is conserved fee at risk. Therefore, the Monthly Payable Fee is ${money(r.monthlyFee - held)} + GST until the Performance Related Incentive Payment can be evaluated. The details of this evaluation are outlined below.`,
   )
@@ -303,7 +304,7 @@ export function signedFileName(doc: ContractDocument, client: string, signedOn: 
 export const realDay = isCivilDateISO
 const str = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "")
 const pctOrNull = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v))
-const r2 = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100)
+const r2 = (v: number | null) => (v === null ? null : round2(v))
 
 /** The Contract card's form, checked at the route. Blank text is allowed (it stays a placeholder); numbers must make sense. */
 export function parseContractInput(raw: unknown): { input: Omit<ContractInput, "today"> } | { error: string } {
@@ -341,7 +342,7 @@ export function parseContractInput(raw: unknown): { input: Omit<ContractInput, "
     if (!Number.isFinite(npsSharePct) || npsSharePct < 0 || npsSharePct > 100) return { error: "The client satisfaction share is 0 to 100%." }
     if (!Number.isFinite(npsMin) || npsMin < 0 || npsMin > 10) return { error: "The NPS score is 0 to 10." }
     const kpis = (Array.isArray(x.kpis) ? x.kpis : []).map((k) => str(k, 200)).filter(Boolean).slice(0, 12)
-    retainer = { monthlyFee: Math.round(monthlyFee * 100) / 100, atRiskPct: r2(atRiskPct), npsSharePct: r2(npsSharePct)!, npsMin, kpis }
+    retainer = { monthlyFee: round2(monthlyFee), atRiskPct: r2(atRiskPct), npsSharePct: r2(npsSharePct)!, npsMin, kpis }
   }
   if (pricing === "retainer_only" && !retainer) return { error: "Retainer only needs the retainer's monthly fee." }
   // Fees with no rate at all would leave the template's sample fees in the agreement.

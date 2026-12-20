@@ -7,6 +7,7 @@ import { isStaffEmail } from "@/lib/m365/links/write"
 import { END_BEFORE_START_MESSAGE } from "@/lib/mediaplan/dateOrder"
 import { DEFAULT_RESPONSE_TYPE, isResponseType, type ResponseType } from "./responseTypes"
 import { isCivilDateISO } from "@/lib/dates/civil"
+import { round2 } from "@/lib/money"
 
 /** Same cap as Set up in Teams (phase 1), so the Teams call stays inside its time limit. */
 export const MAX_TEAM = 10
@@ -82,7 +83,7 @@ export function parseSetupInput(body: unknown, today: string): { ok: true; value
   if (b.budget !== null && b.budget !== undefined && str(String(b.budget)) !== "") {
     const n = Number(b.budget)
     if (!Number.isFinite(n) || n < 0 || n > 100_000_000) return { ok: false, error: "The budget must be a dollar amount (ex GST)." }
-    budget = Math.round(n * 100) / 100
+    budget = round2(n)
   }
   const how = str(b.howBriefed).toLowerCase()
   if (how && !(HOW_BRIEFED as readonly string[]).includes(how)) return { ok: false, error: "How briefed must be Email, Meeting or Other." }

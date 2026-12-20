@@ -8,6 +8,7 @@ import { addMonthsISO, isCivilDateISO } from "@/lib/dates/civil"
 import { melbourneParts } from "@/lib/dates/melbourne"
 import type { BillingState } from "@/lib/finance/billingLifecycle"
 import type { DigestBand } from "@/lib/ops/digest/banding"
+import { round2, wholePercent } from "@/lib/money"
 
 /** The month-end ticks; the 0154 check constraint holds the same three. */
 export const MONTH_END_ITEMS = ["partner_proformas", "aa_proforma", "delivery_locked"] as const
@@ -84,7 +85,7 @@ const INVOICED: ReadonlySet<BillingState> = new Set(["sent_to_finance", "legacy_
  * approved it yet; it never means nothing is due.
  */
 export function billingSummary(records: readonly MonthBilling[]): { state: "invoiced" | "approved" | "not_approved"; totalDollars: number } {
-  const totalDollars = Math.round(records.reduce((s, r) => s + (Number.isFinite(r.total) ? r.total : 0), 0) * 100) / 100
+  const totalDollars = round2(records.reduce((s, r) => s + (Number.isFinite(r.total) ? r.total : 0), 0))
   if (records.length > 0 && records.every((r) => INVOICED.has(r.state))) return { state: "invoiced", totalDollars }
   if (records.length > 0 && records.every((r) => r.state !== "ready")) return { state: "approved", totalDollars }
   return { state: "not_approved", totalDollars }
@@ -117,4 +118,4 @@ export const BILLING_LABEL: Record<ReturnType<typeof billingSummary>["state"], s
 }
 
 /** A fraction as a whole percent, or a dash. */
-export const pct = (v: number | null) => (v == null || !Number.isFinite(v) ? "–" : `${Math.round(v * 100)}%`)
+export const pct = (v: number | null) => (v == null || !Number.isFinite(v) ? "–" : `${wholePercent(v)}%`)

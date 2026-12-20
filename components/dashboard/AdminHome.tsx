@@ -48,6 +48,7 @@ import { getMelbourneTodayISO, BUSINESS_TZ } from "@/lib/dates/melbourne"
 import { formatMoneyCompact } from "@/lib/format/money"
 import { formatWholeMoney } from "@/lib/pacing/channel/lineCardFormat"
 import type { PacingLinesResponse } from "@/lib/pacing/lines/types"
+import { wholePercent } from "@/lib/money"
 
 const CARD = "rounded-card bg-card p-5"
 const LINK = "text-sm font-semibold text-foreground underline-offset-4 hover:underline"
@@ -423,7 +424,7 @@ function Trend({ bars }: { bars: ReturnType<typeof trendBars> }) {
 
 function ElapsedBar({ share }: { share: number | null }) {
   if (share === null) return null
-  const pct = Math.round(share * 100)
+  const pct = wholePercent(share)
   return (
     <div role="img" aria-label={`${pct}% of its dates gone`} className="mx-1 mb-2 h-1.5 overflow-hidden rounded-pill bg-muted">
       <div className="h-full rounded-pill bg-primary" style={{ width: `${pct}%` }} />
