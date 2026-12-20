@@ -14,6 +14,8 @@ Each item below is load-bearing. Removing one brings the OOM back.
 | `experimental.webpackBuildWorker: true` | Server, edge and client each compile in a child process that exits when done. Next switches this off by itself whenever `next.config` has a custom `webpack` function, which ours has, so it must stay explicit. Without it the compile heap (~4.4 GB) stayed in the main process under the static generation workers. |
 | `config.cache = false` when `!dev && isServer` | No webpack disk cache for the server and edge compiles. The server pack was 2.4 GB: writing it took a fresh compile to 6.3 GB, and reading it back from the Vercel build cache took a cached compile to 7.2 GB. Off, the compile peaks near 3 GB and is no slower. The client keeps its cache. |
 
+No page is prerendered at build time. `components/ServerAuthScope.tsx` (root layout) reads `headers()` first, for the CSP nonce, which makes every page render per request. So the build never opens a database connection: CI builds with no Postgres.
+
 `productionBrowserSourceMaps` is off (default) and there is no custom `devtool`. Keep both.
 
 ## Numbers (local, 4 cores, Linux, process tree RSS, `NODE_OPTIONS=--max-old-space-size=4096`)

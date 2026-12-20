@@ -17,6 +17,9 @@ import { GoogleTagManager } from "@/components/analytics/GoogleTagManager"
  * them from raw Auth0 profile claims.
  */
 export default async function ServerAuthScope({ children }: { children: React.ReactNode }) {
+  // The CSP nonce middleware set for this page (S27). Read first: it makes every
+  // page render per request, so a build never prerenders pages against the database.
+  const nonce = readNonce(await headers())
   let clientSlugs: string[] = []
   let serverRoles: UserRole[] | null = null
   let viewAs: ViewAsClientInfo | null = null
@@ -47,8 +50,6 @@ export default async function ServerAuthScope({ children }: { children: React.Re
   }
   // Codex (Tasks) is always on (codex_v2 retired); the nav still shows it to admins only.
   const codexEnabled = true
-  // The CSP nonce middleware set for this page (S27).
-  const nonce = readNonce(await headers())
   const gtmId = gtmContainerFor()
   return (
     <>
