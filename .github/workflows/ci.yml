@@ -92,6 +92,9 @@ jobs:
       - name: Stacking layers
         run: npm run check:stacking-layers
 
+      - name: API access-check page is current
+        run: npm run check:api-tenant-classification
+
       - name: Codex boundary lint self-test (C-200, lint enforces it)
         run: node scripts/run-tests.mjs scripts/__tests__/eslint-codex-boundary.test.mjs
 

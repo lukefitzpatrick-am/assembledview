@@ -2,6 +2,7 @@
  * Regenerates docs/brain/api-tenant-classification.md from a live recount of
  * every app/api route.ts handler. Run:
  *   node --import tsx scripts/generate-api-tenant-classification.ts
+ * With --check it writes nothing and exits 1 when the page is out of date.
  */
 import fs from "node:fs"
 import path from "node:path"
@@ -249,6 +250,20 @@ ${adminConsolidationCandidates(rows)}
 
 ${renderTable(rows)}
 `
+
+// --check (CI, gate:main): fail when the committed page is out of date, so a
+// route added without its access check shows up in review as a page change.
+if (process.argv.includes("--check")) {
+  const current = fs.existsSync(outPath) ? fs.readFileSync(outPath, "utf8") : ""
+  if (current !== md) {
+    console.error(
+      "api-tenant-classification.md is out of date. Run: node --import tsx scripts/generate-api-tenant-classification.ts, then review the changed rows (a new 'none' row needs its own access check).",
+    )
+    process.exit(1)
+  }
+  console.log(`api-tenant-classification: ok (${summary.handlers} handlers, ${remaining.length} remaining exposures)`)
+  process.exit(0)
+}
 
 fs.mkdirSync(path.dirname(outPath), { recursive: true })
 fs.writeFileSync(outPath, md)

@@ -185,3 +185,29 @@ test("gateTrueUpRoute counts as a guard only because it calls requireFinanceAdmi
   assert.equal(/trueUpActionsGate\(|getCurrentUser\(/.test(before), false)
   assert.equal(HARNESS_GUARD_NAMES.has("gateTrueUpRoute"), true)
 })
+
+test("a wrapped export is followed into the handler it names", async () => {
+  const { detectGuardsForHandler } = await import("../tenantRouteInventory.js")
+  const source = [
+    "async function handlePOST(request) {",
+    "  const auth = await requireAdmin(request)",
+    "  return auth",
+    "}",
+    "export const POST = withAdminAudit(handlePOST)",
+  ].join("\n")
+  assert.equal(detectGuardsForHandler(source, "POST").mechanism, "requireRole")
+})
+
+test("only the wrapped handler counts, not a guarded helper passed beside it", async () => {
+  const { detectGuardsForHandler } = await import("../tenantRouteInventory.js")
+  const source = [
+    "async function guarded(request) {",
+    "  return requireAdmin(request)",
+    "}",
+    "async function handleGET() {",
+    "  return new Response('open')",
+    "}",
+    "export const GET = wrap(handleGET, guarded)",
+  ].join("\n")
+  assert.equal(detectGuardsForHandler(source, "GET").mechanism, "none")
+})

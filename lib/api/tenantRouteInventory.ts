@@ -256,6 +256,11 @@ export function detectGuardsForHandler(
     }
     callees.add(name)
   }
+  // A wrapped export passes the handler by name: `export const POST = withAdminAudit(handlePOST)`.
+  // Only the first argument of the export's own call: a guarded helper passed
+  // second, or named later in the file, must not count for the handler.
+  const wrapped = /^export\s+const\s+[A-Z]+\s*=\s*[A-Za-z_][A-Za-z0-9_.]*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*[,)]/.exec(body)
+  if (wrapped) callees.add(wrapped[1]!)
 
   const mergedNames = new Set<string>(direct.names)
   let mechanism: Mechanism = "none"
