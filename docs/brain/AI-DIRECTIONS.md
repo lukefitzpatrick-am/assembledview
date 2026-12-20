@@ -1,6 +1,6 @@
 # AI-DIRECTIONS — how to work this repo with an AI
 
-Written for the AI, and for the person briefing it. The repo is 350,000 lines across ~2,300 source files. No model reads all of it. Quality comes from reading the **right 2,000 lines**, and this page is how you find them.
+Written for the AI, and for the person briefing it. The repo is ~560,000 lines across ~3,300 source files (tests not counted). No model reads all of it. Quality comes from reading the **right 2,000 lines**, and this page is how you find them.
 
 ## The routing rule
 
@@ -28,11 +28,11 @@ A task should be scopeable inside roughly:
 | ~500 lines | the route handler |
 | as needed | the component, opened at the region you are editing |
 
-If you find yourself opening the 13,771-line edit page or the 9,121-line create page **in full**, stop. Search within them for the symbol or section you need. Those two files exist as they are; enlarging your context to hold them buys nothing.
+If you find yourself opening the 10,639-line edit page or the 6,417-line create page **in full**, stop. Search within them for the symbol or section you need. Those two files exist as they are; enlarging your context to hold them buys nothing.
 
 Files large enough to require targeted reading rather than full reads:
 
-`app/mediaplans/mba/[mba_number]/edit/page.tsx` (13,771) · `app/mediaplans/create/page.tsx` (9,121) · `lib/mediaplan/expertChannelMappings.ts` (8,434) · `components/media-containers/ExpertGrid.tsx` (5,257) · `lib/api.ts` (3,799) · `lib/mediaplan/expertGridChannelConfig.ts` (3,170) · `lib/mediaplan/containerChannelConfig.ts` (3,103) · `components/dashboard/DashboardOverview.tsx` (2,491)
+`app/mediaplans/mba/[mba_number]/edit/page.tsx` (10,639) · `lib/mediaplan/expertChannelMappings.ts` (8,586) · `app/mediaplans/create/page.tsx` (6,417) · `components/media-containers/ExpertGrid.tsx` (5,888) · `app/tasks/TasksPageClient.tsx` (4,455) · `lib/mediaplan/containerChannelConfig.ts` (4,149) · `lib/codex/repo.ts` (3,282) · `lib/mediaplan/expertGridChannelConfig.ts` (3,232) · `components/dashboard/DashboardOverview.tsx` (2,529)
 
 ## Task → starting file
 

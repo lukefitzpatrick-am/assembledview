@@ -16,7 +16,7 @@ Enforced for AI tools via `/CLAUDE.md` (Claude Code), with UI rules in `/.claude
 | # | Page | Answers |
 |---|---|---|
 | 1 | **[MAP.md](./MAP.md)** | "Where does this live?" The section and hierarchy map: every module, its routes, components, lib, API and tables. **Start here for every task.** |
-| 2 | **[DATA-MODEL.md](./DATA-MODEL.md)** | "What is the shape of the data?" 78 Supabase tables, families, relationships, join keys, frozen contracts. |
+| 2 | **[DATA-MODEL.md](./DATA-MODEL.md)** | "What is the shape of the data?" 185 tables in the Drizzle mirror (`db/schema`), families, relationships, join keys, frozen contracts. |
 | 3 | **[CONVENTIONS.md](./CONVENTIONS.md)** | "How is code written here?" Data access, route auth, money, dates, naming, tests. |
 | 4 | **[AI-DIRECTIONS.md](./AI-DIRECTIONS.md)** | "How do I brief an AI on this repo without it going wrong?" Context budgets, prompt-pack shape, routing rules per task type. |
 | 5 | **[INVARIANTS.md](./INVARIANTS.md)** | Locked decisions and laws every change must respect. Never violate; escalate instead. |
