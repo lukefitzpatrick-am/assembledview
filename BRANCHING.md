@@ -2,6 +2,13 @@
 
 This repo uses a trunk-based workflow with one working branch (`localhost`) and one deploy branch (`main`). This document is the source of truth for how work moves between them. If something here turns out to be wrong in practice, fix the doc — don't drift from it silently.
 
+## How work arrives today
+
+- AI sessions never commit to this repo. They ship `.mbox` packs; Luke applies them with `git am` on his working branch.
+- The working branch can be a dated release branch (for example `preview/next-release-2026-12-08`) instead of `localhost`. It plays the `localhost` role below: work and smoke land there first.
+- Before a pack goes over, `npm run gate:main` passes in the session that built it. Luke smokes UI on his PC; Vercel previews are not used.
+- `main` still only takes smoke-tested work and auto-deploys.
+
 ## The model
 
 `localhost` is the **working trunk**. All work happens here. Experiments, WIP, mid-investigation commits, audit docs, code, smoke results — everything lands on `localhost` first. This branch is allowed to be messy.
