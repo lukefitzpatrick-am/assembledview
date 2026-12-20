@@ -119,3 +119,15 @@ Template/skill files resolve via `process.cwd()` — serverless bundle tracing m
 - `groupLineItems` substitutes `deliverablesAmount` when `grossMedia === 0` — inflates section totals for client-pays lines.
 - Partial-MBA: export must read `partialMBAValues` (see INVARIANTS fee section).
 - exceljs is imported client-side in the mega-pages and finance dialogs (bundle cost); `file-saver` static in several finance components.
+
+## Invariant detail
+
+The full text of each `INVARIANTS.md` rule for this area, by id. `INVARIANTS.md` holds the one-line form.
+
+### Export audiences (S15)
+
+- **I-543** Every plan workbook the server hands to a client or a supplier goes through `filterWorkbookBufferForAudience`. Only admin is the internal audience. A sheet missing from the visibility map is internal only. MI exports pass their own sheet map (`MI_SHEET_AUDIENCES`), never names added to the shared map. The billing schedule workbook (built in the browser) bypasses it (C-411).
+- **I-544** A client-role caller never gets the AA media plan workbook (S15 Q3 B, `aaWorkbookHiddenFrom`): the documents list omits it and the download and render routes return 404 `NOT_AVAILABLE`.
+- **I-545** A client-pays line in a plan workbook line list is shown and marked `Client pays`, except in the AA layout, which always leaves it out (AA sheets and Insertions never list a client-pays line).
+- **I-546** Monthly by supplier and Insertions are staff and supplier sheets in every plan workbook. A client never receives either: the download routes always strip them for clients through `filterWorkbookBufferForAudience`.
+- **I-547** The AA pack job builds at most one pack per billing month (the `report_digest_sends` claim, taken over only when stale and the job has no pack that month) and never sends outside the app.

@@ -46,3 +46,17 @@ Opener (live today, starting in 30 days, clients in market), live campaigns (cou
 - Pacing counts come from the all-clients portfolio, which includes test clients. Plans with no client are kept.
 - Both screen queries read `clients.is_test_client` (0112). The switch needs only marker `0135_wall_screen` (migration 0155). Files 0155 and 0156 were authored as 0135 and 0136 and keep those marker keys.
 - `SCREEN_CHANNEL_FAMILY` is one more map to complete when a channel is added (`BLAST-RADIUS.md`).
+
+## Invariant detail
+
+The full text of each `INVARIANTS.md` rule for this area, by id. `INVARIANTS.md` holds the one-line form.
+
+### Wall screen
+
+- **I-407** The wall screen never shows a dollar amount: no budget, spend, revenue or media under management. The snapshot has no money field, and `assertNoMoney` refuses one on build and on serve.
+- **I-408** The wall screen reads only the published cut and leaves out test clients and cancelled plans. Two exceptions: its pacing counts come from the all-clients pacing portfolio, which includes test clients, and plans with no client are kept, as Data quality keeps them.
+- **I-409** Wall screen news is each publisher's lead story from the fixed `SCREEN_NEWS_FEEDS` list: headline, the feed's own standfirst, source and link, never the article body. A headline with a dollar figure is skipped and a summary sentence with one is dropped.
+- **I-410** Wall screen optimisations count every change a person made in Google Ads or Meta, one change one count; changes by the platforms, rules and scripts never count. Rows never name who made a change.
+- **I-411** `/screen/<token>`, `/api/screen/<token>/feed` and `/api/screen/<token>/creative/<0-3>` are the only paths open with no session on a device link. The link (`SigningPurpose` `wall-screen`) is checked in the page and each route, which serve only the stored aggregate snapshot and the previews of the ads it names, never plan detail.
+- **I-412** Wall screen results are ROAS ratios and their change from the campaign report's own loaders; revenue and spend never leave `lib/screen/results.server.ts`.
+- **I-413** Wall screen campaign results are delivered against expected (percent), share of the flight gone, impressions, clicks, CTR and video views; budget and spend never leave `lib/screen/campaignResults.server.ts`.

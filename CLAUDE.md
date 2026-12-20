@@ -19,13 +19,13 @@ The app is deeply interconnected and uncoordinated changes cause regressions in 
 2. `docs/brain/modules/<section>.md` — the detail page for that area.
 3. `docs/brain/BLAST-RADIUS.md` — search **every file you plan to modify**. The listed consumers are your test checklist.
 4. `docs/brain/KNOWN-ISSUES.md` — the bug may be recorded already, with constraints on the fix.
-5. `docs/brain/INVARIANTS.md` — never violate. If the task requires it, stop and flag it to Luke. That is a decision, not an implementation detail.
+5. `docs/brain/INVARIANTS.md` — one line per rule; the full rule is under its id in the module page's Invariant detail. Never violate. If the task requires it, stop and flag it to Luke. That is a decision, not an implementation detail.
 6. `docs/brain/AI-DIRECTIONS.md` — context budgets, task-to-file routing, prompt-pack shape.
 
 ## After you change anything
 
 7. **Update the brain in the same commit** if the change altered anything it describes: a contract, a dependency edge, a data shape, a gotcha introduced or resolved. Surgical edits — these are reference pages, not changelogs.
-8. New decision → one present-tense line in `INVARIANTS.md` (no dates, no branch names). New debt → `KNOWN-ISSUES.md` with the next free ID. Fixed a known issue → mark `FIXED (commit)` and move the row unchanged to `KNOWN-ISSUES-ARCHIVE.md`; never delete a row.
+8. New decision → one present-tense line in `INVARIANTS.md` with the next free `I-` id, and its full text under that id in the module page's Invariant detail (no dates, no branch names). New debt → `KNOWN-ISSUES.md` with the next free ID. Fixed a known issue → mark `FIXED (commit)` and move the row unchanged to `KNOWN-ISSUES-ARCHIVE.md`; never delete a row.
 9. New table or column → row in `DATA-MODEL.md` and `db/README.md` alongside the SQL.
 
 ## Hard rules (violations cause production incidents)
@@ -34,7 +34,7 @@ The app is deeply interconnected and uncoordinated changes cause regressions in 
 - **`bursts` shape** (`serializeBurstsJson.ts` / `formatBurstsForPersist.ts`) and **`line_item_id`** (`lineItemIds.ts`) are cross-domain contracts — pacing, billing, finance, Snowflake, dashboards and exports all parse them. Change every consumer or none.
 - **Published version = `media_plan_masters.published_version_id`** and `media_plan_versions.published_at`. Never `max(version_number)`, never inferred from `campaign_status`.
 - **`approved_slice` is frozen at publish.** Never mutate it afterwards.
-- **Direct digital estimated spend** comes only from `estimateDirectDigitalSpend`; ad-serving and overview rows hold delivery counts, never spend. Full rule in `INVARIANTS.md` (search the function name) before touching pacing spend.
+- **Direct digital estimated spend** comes only from `estimateDirectDigitalSpend`; ad-serving and overview rows hold delivery counts, never spend. Full rule in the pacing module's Invariant detail (search the function name) before touching pacing spend.
 - **`NaN`** from deliverable math is a "no recompute" sentinel, not a zero.
 - The **`PacingStatus` ladder order** mirrors a Snowflake view — do not reorder.
 - **The twin pages:** plan form behaviour shared by `app/mediaplans/create/page.tsx` and `app/mediaplans/mba/[mba_number]/edit/page.tsx` lives once in `app/mediaplans/_form/`; change it there. Code still in one page needs the same change in the other: move it to `_form` first.

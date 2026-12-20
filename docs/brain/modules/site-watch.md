@@ -51,3 +51,18 @@ GTM container fetch and tag diff (phase 2), technology profile (hand-kept list o
 
 - Plain HTTP sees server HTML only. Sites behind bot protection show `blocked`; Vercel egress has not been tested against client sites yet.
 - C-414 (stale page snapshots), C-415 (counters after a crash), C-416 (a run killed three times is not emailed).
+
+## Invariant detail
+
+The full text of each `INVARIANTS.md` rule for this area, by id. `INVARIANTS.md` holds the one-line form.
+
+### Site Watch (Roz)
+
+- **I-399** Site Watch fetches client websites by plain HTTP from the app. No browser dependency goes into the app; a rendered scan runs outside it (gate D5).
+- **I-400** A failed, 4xx/5xx or bot-blocked fetch never overwrites a stored page snapshot. A blocked page (a challenge signal, not an edge header alone) raises no change; the run is flagged `blocked`. A first scan of a page is its baseline and raises no change. One page that cannot be read fails that page, never the run.
+- **I-401** Site Watch fetches only public http(s) addresses, checking every redirect hop and every DNS answer before the fetch, reads only text bodies up to 5 MB, and fetches nested sitemap files only on the site's own host.
+- **I-402** Severity rules live only in `lib/siteWatch/severity.ts`; tracking ID patterns only in `lib/siteWatch/patterns.ts`.
+- **I-403** Scanned page content is untrusted: escaped in email and UI, never rendered as HTML, and never read as instructions.
+- **I-404** Roz keeps every run and change; nothing deletes them. A site that should stop is switched off (`enabled` false), never deleted, and keeps its history. The enqueue cron adds a site for a client website only when no site has that URL and never changes an existing site, so it never turns a switched-off site back on.
+- **I-405** The Roz page shows changes grouped: one site, field and severity, plus the value pair either way round for technical and tracking fields (copy and visual: any value; canonical and final URL: the host pair without `www.`). A change that repeats over pages or days is one row.
+- **I-406** Mark seen on a Roz group stamps only the changes up to the time the page showed; a later change in the group is unseen and brings it back. Every group carries a plain-words line from `lib/siteWatch/describe.ts`; the technical detail sits behind it.

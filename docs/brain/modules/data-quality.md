@@ -96,3 +96,21 @@ The pacing digest (`30 22 * * 1,4` UTC, Tue and Fri 09:30 AEDT; schedule unchang
 ## Tests
 
 `lib/dataQuality/__tests__` (`dataQuality.db` on a local Postgres, including the S5b unmatched delivery cases via `DATA_QUALITY_TEST_DATABASE_URL`, a `*_dq_test` database; `rules.s17`), `lib/ops/digest/__tests__/dataQuality.s17` and `dataChecks.b34`, `app/api/cron/relabel-drift/__tests__/route.s17`, `app/api/data-quality/__tests__/routes.s17`, `app/data-quality/queue/__tests__/page.s17`, `lib/dataQuality/__tests__/nameGroups`, `components/dataQuality/__tests__/DataQualityClient.s17` (Vitest). Connected clients: `lib/dataQuality/__tests__/connectedClients`, `app/api/data-quality/__tests__/clients.route`, `components/dataQuality/__tests__/ConnectedClientsClient` (Vitest).
+
+## Invariant detail
+
+The full text of each `INVARIANTS.md` rule for this area, by id. `INVARIANTS.md` holds the one-line form.
+
+### Data quality queue (S17)
+
+- **I-414** Every check that finds a data problem writes through `recordFindings` (`lib/dataQuality/items.server.ts`). No other code writes `data_quality_items`, except the screen closing one item through `closeDataQualityItem`.
+- **I-415** A check passes `recordFindings` its complete result for the rules it names. A sample, or a read that failed, never reaches it: missing items are resolved.
+- **I-416** One open item per rule, plan and line. A dismissed item stays dismissed; a check never reopens it.
+- **I-417** The plan owner is resolved when an item is written: the client's finance owner, else the published version's last publisher, else unassigned. Only active team members count.
+- **I-418** The queue is staff only (admin). Clients never see it, and Ava has no grant on it.
+- **I-419** Data quality sources skip plans of test and internal clients (`clients.is_test_client`).
+- **I-420** One Data quality sweep runs at a time (a transaction-scoped advisory lock).
+- **I-421** A finding with no plan names its own owner. Unmatched delivery with no plan goes to the ops list (Luke); with a plan, to the plan owner.
+- **I-422** A warehouse read that fails writes no Data quality findings, so it never resolves open items.
+- **I-423** Owner overdue emails (`data_quality_owner_emails`) go Monday mornings only, once per week per the `report_digest_sends` claim, to owners with an address; unassigned items are never emailed.
+- **I-424** The weekly Xero check email (`xero_differs_digest`, `lib/finance/xeroDiffersDigest.ts`) is read only and goes Monday only, from 7 Dec 2026, once per week per the `report_digest_sends` claim (kind `xero_differs_digest`). Differs are app records the nightly matcher left at `xero_match_resolution = 'differs'`, one line per Xero invoice (N:1 sums each record's `expectedAmount`), dropped when within the $1 match tolerance. Unmatched are live, non-credit-note Xero invoices from the last 60 days that no app record (`invoice_key` not `xero:`) matched. Each client's finance owner gets their clients' rows; the ops list gets every row; an owner on the ops list gets only the full email.

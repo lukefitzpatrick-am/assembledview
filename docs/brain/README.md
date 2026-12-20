@@ -49,7 +49,7 @@ One page per section of the app. `MAP.md` routes you to the right one.
 
 1. Scoping a change → `MAP.md` section entry, then `BLAST-RADIUS.md` for each file.
 2. Change altered something the brain describes (a contract, a dependency edge, a data shape, a gotcha) → edit the page in the same commit. Surgical edits, present tense, no dates or branch names.
-3. New decision → one line in `INVARIANTS.md`.
+3. New decision → one line in `INVARIANTS.md` with the next free `I-` id; full text under that id in the module page's Invariant detail.
 4. New debt → `KNOWN-ISSUES.md` with the next free ID. Fixed → mark `FIXED (commit)` and move the row unchanged to `KNOWN-ISSUES-ARCHIVE.md`; never delete a row.
 5. New migration → add the row to `DATA-MODEL.md` and `db/README.md` in the same commit as the SQL.
 6. Durable knowledge never lands in the repo root. Root discovery files are the legacy pattern this brain replaces. Time-bound plans go in `docs/superpowers/`.
