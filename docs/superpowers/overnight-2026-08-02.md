@@ -11,7 +11,7 @@ Driver: Cursor overnight N0–N9
    `app/api/mediaplans/versions/[id]/billing-schedule/route.ts`,  
    `components/billing/AlterBillingDialog.tsx`,  
    `components/media-containers/ExpertGrid.tsx`,  
-   `docs/brain/diagnostics/mba-editor-2026-07-31.md`,  
+   `docs/superpowers/DIAGNOSTIC-mba-editor-2026-07-31.md`,  
    `lib/mediaplan/expertGridKeyboardNav.ts`,  
    `lib/naming/suggestAvaNamingTokens.ts`,  
    plus usual untracked scratch / `.next` noise. Do **not** treat the tree as merge-ready without triage.

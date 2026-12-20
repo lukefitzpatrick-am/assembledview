@@ -8,7 +8,7 @@
 
 ## Executive summary
 
-**Build 2 already introduced `billingMode?: "auto" | "manual"`** on `BillingLineItem` and persists it through `buildBillingScheduleJSON` (`finance-review-DECISIONS-LOG.md`). Merge/resync logic in `shouldResyncBillingLineFromAuto`, `appendMissingLineItemsOnly`, and `seedBillingMonthsLineFees` already respects `billingMode === "manual"`.
+**Build 2 already introduced `billingMode?: "auto" | "manual"`** on `BillingLineItem` and persists it through `buildBillingScheduleJSON` (`docs/superpowers/DECISIONS-finance-review-log.md`). Merge/resync logic in `shouldResyncBillingLineFromAuto`, `appendMissingLineItemsOnly`, and `seedBillingMonthsLineFees` already respects `billingMode === "manual"`.
 
 **Gaps relative to the target design:**
 
@@ -561,7 +561,7 @@ When any line has `billingMode === "manual"` **or** `validateBillingBeforeSave.p
 
 ## Appendix B — Related docs
 
-- `finance-review-DECISIONS-LOG.md` — Build 2 `billingMode` decisions
+- `docs/superpowers/DECISIONS-finance-review-log.md` — Build 2 `billingMode` decisions
 - `FEE_ALIGNMENT_DISCOVERY.md` / `FEE_ALIGNMENT_DISCOVERY_2.md` — fee derivation paths
 - `AUDIT-DOMAIN-4.md` — billing state machine audit
 - `STAGE-2-SMOKE.md` — divergence feature flag / smoke

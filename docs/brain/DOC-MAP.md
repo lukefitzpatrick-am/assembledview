@@ -6,7 +6,7 @@ The repo root accumulated ~60 one-off discovery/audit markdown files from past s
 
 ## Keep in place (durable reference)
 
-`README.md` (refresh stale sections: "What's new", the Xano config paragraph referencing nonexistent `lib/xano/config.ts`) · `BRANCHING.md` · `finance-review-DECISIONS-LOG.md` (append-only decisions log — the style to copy) · `docs/auth0-rbac.md` · `docs/xano/pacing-api.md` · `docs/pacing/{adding-a-platform,search-suffix-matching,snowflake-deployment}.md` · `docs/finance-forecast-snapshots-xano.md` · `docs/client-dashboard/README.md` · `docs/sendgrid/pacing-template.md` · `docs/ava/current-state.md` · `docs/design-refresh/` (except BASELINE.md, which is archived) · `docs/superpowers/**`.
+`README.md` (refresh stale sections: "What's new", the Xano config paragraph referencing nonexistent `lib/xano/config.ts`) · `BRANCHING.md` · `docs/superpowers/DECISIONS-finance-review-log.md` (append-only decisions log — the style to copy) · `docs/auth0-rbac.md` · `docs/xano/pacing-api.md` · `docs/pacing/{adding-a-platform,search-suffix-matching,snowflake-deployment}.md` · `docs/finance-forecast-snapshots-xano.md` · `docs/client-dashboard/README.md` · `docs/sendgrid/pacing-template.md` · `docs/ava/current-state.md` · `docs/design-refresh/` (except BASELINE.md, which is archived) · `docs/superpowers/**`.
 
 ## Archive after extraction — executed
 
