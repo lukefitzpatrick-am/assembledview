@@ -13,6 +13,8 @@ import { buildAllowedScheduleLabels } from "@/lib/publisher/scheduleLabels"
 import { resolveCatalogueIdForProfileName } from "@/lib/mediaplans/ingest/publisherCatalogueJoin"
 import { lineItemMatchesPublisher } from "./lineItemMatchesPublisher"
 import { getAustralianFinancialYear, getMonthYearValue, normalizeSchedule, parseMonthYear, scheduleMonthLines } from "./shared"
+import type { ScheduleMonthLine } from "./shared"
+import type { loadCommercialPublishedVersions } from "./publisher"
 
 export type PublisherListTotals = {
   bookedFy: number
@@ -30,7 +32,7 @@ function lower(value: unknown): string {
 }
 
 /** Publishers a line could belong to, checked with the exact page matcher. */
-function targetsForLine(li: any, byId: Map<number, Target>, byKey: Map<string, Target[]>): Target[] {
+function targetsForLine(li: ScheduleMonthLine["li"], byId: Map<number, Target>, byKey: Map<string, Target[]>): Target[] {
   const ids = new Set<number>()
   const fk = Number(li?.publisher_id ?? li?.publisherId)
   const rawFk = li?.publisher_id ?? li?.publisherId
@@ -51,7 +53,7 @@ function targetsForLine(li: any, byId: Map<number, Target>, byKey: Map<string, T
 
 export function publisherTotalsFromVersions(
   publishers: readonly Publisher[],
-  chosenByMba: Record<string, any>,
+  chosenByMba: Awaited<ReturnType<typeof loadCommercialPublishedVersions>>,
   now: Date,
   today: string,
 ): Map<number, PublisherListTotals> {

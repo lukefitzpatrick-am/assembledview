@@ -15,7 +15,7 @@ import {
 import { mbaJoinKey } from "@/lib/mediaplan/mbaNumber"
 import { lineItemMatchesPublisher } from './lineItemMatchesPublisher'
 
-function lineItemIsFixedCostMedia(li: any): boolean {
+function lineItemIsFixedCostMedia(li: { fixed_cost_media?: unknown; fixedCostMedia?: unknown } | null | undefined): boolean {
   const v = li?.fixed_cost_media ?? li?.fixedCostMedia
   if (v === true || v === 1) return true
   if (typeof v === "string" && ["true", "yes", "1"].includes(v.trim().toLowerCase())) return true

@@ -57,13 +57,13 @@ function cacheTtlMs(): number {
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_TTL_MS
 }
 
-function stripScheduleFields(row: any): any {
+function stripScheduleFields<T>(row: T): T {
   if (!row || typeof row !== "object") return row
-  const next = { ...row }
+  const next = { ...row } as Record<string, unknown>
   for (const key of SCHEDULE_KEYS) {
     if (key in next) delete next[key]
   }
-  return next
+  return next as T
 }
 
 async function fetchVersionsForList() {

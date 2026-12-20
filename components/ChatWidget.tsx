@@ -670,7 +670,8 @@ export function ChatWidget({
           setDraftReply((prev) => (delta === null ? "" : prev + delta))
         },
       )
-      const data = turn.data
+      // The chat route's JSON body; its fields are read defensively below.
+      const data = turn.data as any
       // The chat was reset (route left /tasks) while this turn ran: drop it.
       if (conversationIdRef.current !== sentConversationId) return
       if (!turn.ok) {

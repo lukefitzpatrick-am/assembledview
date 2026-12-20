@@ -27,7 +27,7 @@ export function normalizeClientName(name: string): string {
     .trim()
 }
 
-export function normalizeStatus(status: any): string {
+export function normalizeStatus(status: unknown): string {
   if (status === null || status === undefined) return ''
   return String(status).trim().toLowerCase()
 }
@@ -81,7 +81,7 @@ export function normalizeTags(value: any): string[] {
  *   - does this campaign count   → commercial status (this predicate)
  *   - where is it in time        → resolveCampaignPhase
  */
-export const isBookedApprovedCompleted = (status: any) => {
+export const isBookedApprovedCompleted = (status: unknown) => {
   const normalized = normalizeStatus(status)
   return normalized === 'booked' || normalized === 'approved' || normalized === 'completed'
 }
@@ -179,7 +179,7 @@ export function getAustralianFinancialYearWindow(reference: Date = new Date()) {
   return { start, end }
 }
 
-export function parseMonthYearLabel(label: any): { start: Date; end: Date } | null {
+export function parseMonthYearLabel(label: unknown): { start: Date; end: Date } | null {
   if (!label || typeof label !== 'string') return null
   const trimmed = label.trim()
   if (!trimmed) return null
@@ -364,7 +364,7 @@ export function computeSpendFromDelivery(
   return { last30d, fy }
 }
 
-export function parseMoney(value: any): number {
+export function parseMoney(value: unknown): number {
   // Callers treat a blank amount as zero.
   return parseMoneyAmount(value) ?? 0
 }

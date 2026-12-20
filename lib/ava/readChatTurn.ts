@@ -7,10 +7,10 @@ export async function readChatTurn(
   onTool: (name: string) => void,
   /** Live reply text: a delta, or null to clear it. The returned body replaces it. */
   onText?: (delta: string | null) => void,
-): Promise<{ ok: boolean; status: number; data: any }> {
+): Promise<{ ok: boolean; status: number; data: unknown }> {
   const type = response.headers?.get("content-type") ?? ""
   if (!type.includes("ndjson") || !response.body) {
-    let data: any
+    let data: unknown
     try {
       data = await response.json()
     } catch {
