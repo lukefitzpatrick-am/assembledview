@@ -98,3 +98,8 @@ test("the daily read takes the ignored names as its one bind and counts them, an
   assert.match(DAILY_SQL, /LEFT JOIN ignored i ON i\.K = f\.CHANNEL \|\| '\|' \|\| TRIM\(CAST\(f\.PLATFORM_LINE_ITEM_ID AS VARCHAR\)\)/)
   assert.match(DAILY_SQL, /COUNT_IF\(p\.id IS NOT NULL OR a\.IGN OR \(a\.IM = 0 AND a\.SP = 0\)\) AS MATCHED/)
 })
+
+test("the zone name is filled in, never sent as a placeholder", () => {
+  for (const q of [DAILY_SQL, SYNC_SQL]) assert.doesNotMatch(q, /\$\{/)
+  assert.match(SYNC_SQL, /CONVERT_TIMEZONE\('Australia\/Melbourne', MAX\(LAST_ALTERED\)\)/)
+})

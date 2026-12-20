@@ -13,6 +13,7 @@ import JSZip from "jszip"
 
 import { DOCUMENT_TITLE, type ContractDocument } from "./documents"
 import { CHANNEL_MIX, DEFAULT_IN_SCOPE, isServiceKey, listWords, mergeFeeRows, money, scopeOf, SERVICE_ROWS, SERVICES, serviceOfChannel, type FeeRow, type Pricing, type RetainerTerms, type ServiceKey } from "./options"
+import { addDaysISO, isCivilDateISO } from "@/lib/dates/civil"
 
 export type { ContractDocument } from "./documents"
 export type { FeeRow, RetainerTerms } from "./options"
@@ -54,10 +55,7 @@ const pct = (n: number) => String(Math.round(n * 100) / 100)
 
 /** The last day of a term that starts on `start`: the day before the same date `years` later. */
 export function termEnd(start: string, years: number): string {
-  const d = new Date(`${start}T00:00:00Z`)
-  d.setUTCFullYear(d.getUTCFullYear() + years)
-  d.setUTCDate(d.getUTCDate() - 1)
-  return d.toISOString().slice(0, 10)
+  return addDaysISO(`${Number(start.slice(0, 4)) + years}${start.slice(4, 10)}`, -1)
 }
 
 /** "thirty (30)" as the template writes it; a number with no word stays a number. */
@@ -302,8 +300,7 @@ export function signedFileName(doc: ContractDocument, client: string, signedOn: 
   return contractFileName(doc, client, 1, signedOn).replace(/ - draft v1 - /, " - signed - ").replace(/\.docx$/, `.${ext}`)
 }
 
-const YMD = /^\d{4}-\d{2}-\d{2}$/
-export const realDay = (s: string) => YMD.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s
+export const realDay = isCivilDateISO
 const str = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "")
 const pctOrNull = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v))
 const r2 = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100)

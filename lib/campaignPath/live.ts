@@ -4,7 +4,7 @@
  * (Q322). The month-end card and the WIP view only read billing: they never
  * work out an amount to bill and never change a schedule, a record or Xero.
  */
-import { addMonthsISO } from "@/lib/dates/civil"
+import { addMonthsISO, isCivilDateISO } from "@/lib/dates/civil"
 import { melbourneParts } from "@/lib/dates/melbourne"
 import type { BillingState } from "@/lib/finance/billingLifecycle"
 import type { DigestBand } from "@/lib/ops/digest/banding"
@@ -30,7 +30,7 @@ export function checkOptimisation(raw: Record<string, unknown> | null, today: st
   const why = text(raw?.why)
   const line = text(raw?.lineItemId)
   // A real calendar day (2027-02-31 is not).
-  if (!YMD.test(loggedOn) || new Date(`${loggedOn}T00:00:00Z`).toISOString().slice(0, 10) !== loggedOn) return { ok: false, error: "Pick the date of the change." }
+  if (!isCivilDateISO(loggedOn)) return { ok: false, error: "Pick the date of the change." }
   if (loggedOn > today) return { ok: false, error: "The date can't be in the future." }
   if (!change) return { ok: false, error: "Say what changed." }
   if (!why) return { ok: false, error: "Say why." }

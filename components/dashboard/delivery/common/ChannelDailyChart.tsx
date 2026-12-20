@@ -17,6 +17,7 @@ import {
   formatDeliveryValue,
   type DeliveryValueFormat,
 } from "./deliveryChartSpec"
+import { daysBetweenISO, isCivilDateISO } from "@/lib/dates/civil"
 
 type Row = Record<string, string | number>
 
@@ -54,8 +55,11 @@ export function chartMeasures(
 }
 
 function daysInclusive(startISO: string, endISO: string): number {
-  const ms = Date.parse(`${endISO.slice(0, 10)}T00:00:00Z`) - Date.parse(`${startISO.slice(0, 10)}T00:00:00Z`)
-  return Number.isFinite(ms) && ms >= 0 ? Math.round(ms / 86_400_000) + 1 : 0
+  const start = startISO.slice(0, 10)
+  const end = endISO.slice(0, 10)
+  if (!isCivilDateISO(start) || !isCivilDateISO(end)) return 0
+  const days = daysBetweenISO(start, end)
+  return days >= 0 ? days + 1 : 0
 }
 
 /** Flat average: planned total over the flight's days. */

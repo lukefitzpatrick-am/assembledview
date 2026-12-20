@@ -19,6 +19,7 @@
  */
 import { lineIdTokensInName, parseLineId } from "@/lib/mediaplan/lineIdInName"
 import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
+import { utcDateISO } from "@/lib/dates/civil"
 
 const RENAME_SOURCES = ["google_ads", "meta", "cm360", "dv360"] as const
 export type RenameSource = (typeof RENAME_SOURCES)[number]
@@ -97,7 +98,7 @@ export type RenameSheet = {
   rows: string[][]
 }
 
-const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "")
+const ymd = (d: Date) => utcDateISO(d).replace(/-/g, "")
 
 /** The file for one source; `group` narrows it to one account, as each import runs in one. */
 export function renameSheet(source: RenameSource, items: readonly RenameItem[], group: string | null = null, now = new Date()): RenameSheet {

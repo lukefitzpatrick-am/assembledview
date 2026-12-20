@@ -24,7 +24,7 @@ import {
 import { isMarkerApplied } from "@/lib/db/markers"
 import { contractEvidence } from "@/lib/clientOnboarding/contracts.server"
 import { getOpportunity, linkOpportunityClient, opportunityLink } from "@/lib/newBusiness/store.server"
-import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { getMelbourneTodayISO, BUSINESS_TZ } from "@/lib/dates/melbourne"
 import { createClientPostgresFirst } from "@/lib/data/writeClients"
 
 import { buildOnboardingView, CLOSE_ITEM_KEY, itemChangeProblem, type ItemState, type OnboardingView, type SetupStatus, type StoredItem } from "./rules"
@@ -133,7 +133,7 @@ async function evidenceFor(clientId: number, startDate: string): Promise<Set<Aut
       (await db
         .select({ id: clientNotes.id })
         .from(clientNotes)
-        .where(and(eq(clientNotes.clientId, clientId), eq(clientNotes.isInternal, false), sql`(${clientNotes.meetingDate} AT TIME ZONE 'Australia/Melbourne')::date >= ${startDate}::date`))
+        .where(and(eq(clientNotes.clientId, clientId), eq(clientNotes.isInternal, false), sql`(${clientNotes.meetingDate} AT TIME ZONE ${BUSINESS_TZ})::date >= ${startDate}::date`))
         .limit(1)).length > 0,
     ),
     contractEvidence(clientId)

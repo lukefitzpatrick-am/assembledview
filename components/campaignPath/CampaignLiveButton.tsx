@@ -19,6 +19,7 @@ import { clientFeatureOn } from "@/lib/features/client"
 import { formatDateShort } from "@/lib/format/date"
 import { formatAUD } from "@/lib/format/money"
 import type { DigestCampaignRow } from "@/lib/ops/digest/banding"
+import { formatCivilDate } from "@/lib/dates/civil"
 
 type Entry = { id: number; loggedOn: string; lineLabel: string | null; change: string; why: string; loggedBy: string }
 type Line = { lineItemId: string; label: string }
@@ -31,7 +32,7 @@ type Data = {
 
 const base = (mba: string) => `/api/mediaplans/mba/${encodeURIComponent(mba)}/live`
 const who = (email: string) => displayNameFromEmail(email) || email
-const monthLabel = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString("en-AU", { month: "long", year: "numeric" })
+const monthLabel = (m: string) => formatCivilDate(m, { month: "long", year: "numeric" })
 
 async function get<T>(mba: string, part: string): Promise<T | { error: string }> {
   const res = await fetch(`${base(mba)}?part=${part}`).catch(() => null)

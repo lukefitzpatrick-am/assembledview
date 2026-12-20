@@ -4,7 +4,7 @@
  * upcoming line and burst starts, meeting suggestions) and the mail, Teams
  * and calendar suggestions go into the same three buckets.
  */
-import { addDaysISO } from "@/lib/dates/civil"
+import { addDaysISO, weekdayISO } from "@/lib/dates/civil"
 
 export type MyListSource = "task" | "start" | "meeting" | "mail" | "teams" | "calendar"
 export type MyListItem = {
@@ -26,7 +26,7 @@ export type MyListItem = {
 }
 export type MyListBuckets = { today: MyListItem[]; thisWeek: MyListItem[]; later: MyListItem[] }
 
-const dow = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay()
+const dow = weekdayISO
 
 /** A Postgres timestamptz as text ("2026-12-10 01:00:00.5+00") or ISO, as a Date; invalid stays invalid. */
 export function parsePgTime(text: string): Date {

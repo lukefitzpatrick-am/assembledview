@@ -50,6 +50,7 @@ import { recordFindings, type DataQualityFinding, type RecordResult } from "./it
 import { ignoredKey, liveIgnoredKeys } from "./ignoredNames.server"
 import { unmatchedDeliveryFindings } from "./unmatchedFindings"
 import { PUBLISH_RULES, type DataQualityRuleKey } from "./rules"
+import { BUSINESS_TZ } from "@/lib/dates/melbourne"
 
 type Exec = Pick<Db, "execute">
 
@@ -125,8 +126,8 @@ export async function readStartedStillPlanned(db: Exec = getDb()): Promise<Start
       LEFT JOIN clients c ON c.id = m.client_id
       WHERE m.published_version_id IS NOT NULL
         AND lower(trim(coalesce(m.campaign_status, ''))) IN ('planned', 'draft')
-        AND m.campaign_start_date <= (now() AT TIME ZONE 'Australia/Sydney')::date
-        AND (m.campaign_end_date IS NULL OR m.campaign_end_date >= (now() AT TIME ZONE 'Australia/Sydney')::date)
+        AND m.campaign_start_date <= (now() AT TIME ZONE ${BUSINESS_TZ})::date
+        AND (m.campaign_end_date IS NULL OR m.campaign_end_date >= (now() AT TIME ZONE ${BUSINESS_TZ})::date)
         AND NOT coalesce(c.is_test_client, false)
       ORDER BY m.mba_number
     `),
@@ -140,7 +141,7 @@ async function startedStillPlannedFindings(db: Exec): Promise<DataQualityFinding
     mbaNumber: row.mbaNumber,
     lineItemId: null,
     message:
-      `Started on ${formatDateShort(`${row.startDate}T00:00:00`)} but still marked Planned, so it has no pacing, ` +
+      `Started on ${formatDateShort(row.startDate)} but still marked Planned, so it has no pacing, ` +
       "spend or delivery. If it is running, set it to Booked or Approved and publish.",
     fixLabel: "Open the plan",
     fixHref: planEditHref(row.mbaNumber),

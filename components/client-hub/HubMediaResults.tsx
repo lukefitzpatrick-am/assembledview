@@ -15,6 +15,7 @@ import {
 } from "@/lib/clients/mediaResults"
 import { formatMoney, formatMoneyCompact } from "@/lib/format/money"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { formatCivilDate } from "@/lib/dates/civil"
 
 /** One colour per channel from the media type palette (amber and coral stay status only). */
 const CHANNEL_COLOUR: Record<HubChannel, string> = {
@@ -25,9 +26,8 @@ const CHANNEL_COLOUR: Record<HubChannel, string> = {
   "Other media": MEDIA_TYPE_COLOUR.radio,
 }
 
-const monthShort = (month: string) =>
-  new Date(`${month}T00:00:00`).toLocaleString("en-AU", { month: "short", year: "2-digit" })
-const monthLong = (month: string) => new Date(`${month}T00:00:00`).toLocaleString("en-AU", { month: "long" })
+const monthShort = (month: string) => formatCivilDate(month, { month: "short", year: "2-digit" })
+const monthLong = (month: string) => formatCivilDate(month, { month: "long" })
 const whole = (n: number) => Math.round(n).toLocaleString("en-AU")
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; data: MediaResultsResponse }

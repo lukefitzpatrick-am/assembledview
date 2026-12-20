@@ -1,3 +1,5 @@
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { addDaysISO, isCivilDateISO } from "@/lib/dates/civil"
 /**
  * What's new in the Help panel (UX2, Luke said yes 1 Dec 2026, Q71). One plain
  * sentence per change, added by the release pack that ships the change, in
@@ -55,9 +57,9 @@ export const WHATS_NEW: readonly WhatsNewNote[] = [
   },
 ]
 
-/** Today in Sydney, YYYY-MM-DD: notes are dated by the Australian release day. */
+/** Today in Sydney (same day as Melbourne), YYYY-MM-DD: notes are dated by the Australian release day. */
 export function sydneyToday(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())
+  return getMelbourneTodayISO()
 }
 
 const WINDOW_DAYS = 30
@@ -65,13 +67,9 @@ const MAX_NOTES = 5
 
 /** Notes from the last 30 days up to `today` (YYYY-MM-DD), newest first, five at most. */
 export function recentNotes(notes: readonly WhatsNewNote[], today: string): WhatsNewNote[] {
-  const end = Date.parse(`${today}T00:00:00Z`)
-  const start = end - WINDOW_DAYS * 86_400_000
+  const start = addDaysISO(today, -WINDOW_DAYS)
   return notes
-    .filter((n) => {
-      const t = Date.parse(`${n.date}T00:00:00Z`)
-      return t > start && t <= end
-    })
+    .filter((n) => isCivilDateISO(n.date) && n.date > start && n.date <= today)
     .toSorted((a, b) => b.date.localeCompare(a.date))
     .slice(0, MAX_NOTES)
 }

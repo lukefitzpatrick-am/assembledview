@@ -6,6 +6,7 @@ import { folderNameProblem } from "@/lib/m365/links/folderTemplate"
 import { isStaffEmail } from "@/lib/m365/links/write"
 import { END_BEFORE_START_MESSAGE } from "@/lib/mediaplan/dateOrder"
 import { DEFAULT_RESPONSE_TYPE, isResponseType, type ResponseType } from "./responseTypes"
+import { isCivilDateISO } from "@/lib/dates/civil"
 
 /** Same cap as Set up in Teams (phase 1), so the Teams call stays inside its time limit. */
 export const MAX_TEAM = 10
@@ -33,14 +34,9 @@ export type SetupInput = {
   makeTasks: boolean
 }
 
-const YMD = /^\d{4}-\d{2}-\d{2}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-function isRealDay(s: string): boolean {
-  if (!YMD.test(s)) return false
-  const d = new Date(`${s}T00:00:00Z`)
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s
-}
+const isRealDay = isCivilDateISO
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "")
 

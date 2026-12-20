@@ -28,6 +28,7 @@ import {
   type TriagePlan,
   type TriageTask,
 } from "@/lib/codex/triage"
+import { BUSINESS_TZ } from "@/lib/dates/melbourne"
 
 export type TriageData = { groups: TriageGroup[]; total: number; truncated: boolean }
 export type TriagePerson = { email: string; name: string }
@@ -43,7 +44,7 @@ function dayLabel(iso: string | null): string {
   const d = new Date(iso)
   return Number.isNaN(d.getTime())
     ? "No date"
-    : d.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Sydney" })
+    : d.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: BUSINESS_TZ })
 }
 
 function ageDays(iso: string, now: Date): number {

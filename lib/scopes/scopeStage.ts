@@ -1,3 +1,4 @@
+import { isCivilDateISO } from "@/lib/dates/civil"
 /**
  * Scope of work stages (pack 2). The stage is stored in `project_status`.
  * Old values keep working: Submitted reads as With client, Approved as Signed,
@@ -126,7 +127,7 @@ export function planScopeStageMove(
     const on = text(input.signed_on)
     const url = text(input.signed_file_url)
     if (!name) return { ok: false, error: "Add who signed for the client" }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(on) || new Date(`${on}T00:00:00Z`).toISOString().slice(0, 10) !== on) {
+    if (!isCivilDateISO(on)) {
       return { ok: false, error: "Add the date it was signed" }
     }
     if (!/^https:\/\/\S+$/i.test(url)) {

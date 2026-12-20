@@ -15,6 +15,7 @@ import { sql } from "drizzle-orm"
 import { getDb, type Db } from "@/db"
 import { executeRows } from "@/lib/codex/estimatedMinutesColumn"
 import { isMarkerApplied } from "@/lib/db/markers"
+import { BUSINESS_TZ } from "@/lib/dates/melbourne"
 
 export const CODEX_AVA_MONTHLY_CAP_AUD = 150
 /** Assumed AUD per USD. Change here if the rate moves a lot. */
@@ -45,7 +46,7 @@ export async function readCodexAvaSpend(database: Db = getDb()): Promise<CodexAv
   const [row] = executeRows(
     await database.execute(sql`
       SELECT coalesce(sum(cost_micro_usd), 0)::bigint AS micro FROM public.codex_ava_usage
-       WHERE created_at >= (date_trunc('month', now() AT TIME ZONE 'Australia/Melbourne') AT TIME ZONE 'Australia/Melbourne')`),
+       WHERE created_at >= (date_trunc('month', now() AT TIME ZONE ${BUSINESS_TZ}) AT TIME ZONE ${BUSINESS_TZ})`),
   )
   const spent = Math.round(microUsdToAud(Number(row?.micro ?? 0)) * 100) / 100
   return { spent_aud: spent, cap_aud: CODEX_AVA_MONTHLY_CAP_AUD, reached: spent >= CODEX_AVA_MONTHLY_CAP_AUD }

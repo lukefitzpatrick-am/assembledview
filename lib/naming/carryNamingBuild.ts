@@ -7,6 +7,7 @@
 import type ExcelJS from "exceljs"
 
 import { INPUT_COLUMNS, INPUT_GLOBAL_CELLS, INPUT_TABLE_DATA_START_ROW, INPUT_TABLE_HEADER_ROW } from "./exportNamingWorkbook"
+import { utcDateISO } from "@/lib/dates/civil"
 
 /** One row the trader had in a level block. `values` holds only the cells read from the file, by header key. */
 export type CarriedRow = { values: Record<string, string>; oldName: string }
@@ -30,7 +31,7 @@ function cellText(value: ExcelJS.CellValue | undefined): string {
   if (value == null) return ""
   if (typeof value === "string") return value.trim()
   if (typeof value === "number" || typeof value === "boolean") return String(value)
-  if (value instanceof Date) return value.toISOString().slice(0, 10)
+  if (value instanceof Date) return utcDateISO(value)
   if (typeof value === "object") {
     if ("result" in value) return cellText(value.result as ExcelJS.CellValue)
     if ("richText" in value) return value.richText.map((t) => t.text).join("").trim()

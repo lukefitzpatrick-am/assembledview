@@ -44,7 +44,7 @@ import {
   type StartDay,
 } from "@/lib/dashboard/homeLanes"
 import { shapeMyDay, type MyDay } from "@/lib/dashboard/myDay"
-import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { getMelbourneTodayISO, BUSINESS_TZ } from "@/lib/dates/melbourne"
 import { formatMoneyCompact } from "@/lib/format/money"
 import { formatWholeMoney } from "@/lib/pacing/channel/lineCardFormat"
 import type { PacingLinesResponse } from "@/lib/pacing/lines/types"
@@ -592,7 +592,7 @@ function StartsBody({ days }: { days: StartDay[] }) {
   )
 }
 
-const TIME = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Melbourne", hour: "numeric", minute: "2-digit" })
+const TIME = new Intl.DateTimeFormat("en-AU", { timeZone: BUSINESS_TZ, hour: "numeric", minute: "2-digit" })
 
 function MeetingsBody({ state, buckets }: { state: ReturnType<typeof useJson<MeetingsResponse>>; buckets: MeetingBuckets | null }) {
   if (state === "loading") return <Muted>Reading your calendar.</Muted>

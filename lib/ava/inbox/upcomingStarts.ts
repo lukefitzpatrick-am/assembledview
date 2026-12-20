@@ -12,6 +12,7 @@ import { getDb } from "@/db"
 import { rowsOf } from "@/lib/xero/dbRows"
 
 import type { MyListItem } from "./myList"
+import { BUSINESS_TZ } from "@/lib/dates/melbourne"
 
 const UPCOMING_LIMIT = 100
 
@@ -48,7 +49,7 @@ export function upcomingStartItems(rows: readonly Row[]): MyListItem[] {
 const START = sql.raw(`(CASE
   WHEN b.burst ->> 'startDate' ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN b.burst ->> 'startDate'
   WHEN b.burst ->> 'startDate' ~ '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})$'
-    THEN (((b.burst ->> 'startDate')::timestamptz) AT TIME ZONE 'Australia/Melbourne')::date::text
+    THEN (((b.burst ->> 'startDate')::timestamptz) AT TIME ZONE '${BUSINESS_TZ}')::date::text
 END)`)
 
 export async function readUpcomingStarts(from: string, to: string, onlyMbas?: ReadonlySet<string> | null): Promise<MyListItem[]> {

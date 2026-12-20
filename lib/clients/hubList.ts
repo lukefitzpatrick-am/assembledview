@@ -3,6 +3,7 @@
  * filter the list. Pure, so the page and its tests agree.
  */
 import type { ClientHubSummary } from "@/lib/types/dashboard"
+import { addDaysISO } from "@/lib/dates/civil"
 
 export type ClientListStatus = "setting_up" | "live" | "between" | "quiet" | "archived"
 
@@ -36,11 +37,7 @@ export function clientListStatus(row: ClientHubSummary, settingUp: boolean): Cli
   return "quiet"
 }
 
-function addDays(ymd: string, days: number): string {
-  const d = new Date(`${ymd}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
-}
+const addDays = addDaysISO
 
 export function startsSoon(row: Pick<ClientHubSummary, "nextStart">, today: string): boolean {
   return Boolean(row.nextStart && row.nextStart > today && row.nextStart <= addDays(today, STARTING_WITHIN_DAYS))

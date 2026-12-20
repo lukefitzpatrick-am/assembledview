@@ -12,6 +12,7 @@ import { isFeatureOn } from "@/lib/features/server"
 import { formatDateShort } from "@/lib/format/date"
 import { formatAUD } from "@/lib/format/money"
 import { hasRole } from "@/lib/rbac"
+import { formatCivilDate } from "@/lib/dates/civil"
 
 export const dynamic = "force-dynamic"
 
@@ -33,7 +34,7 @@ export default async function ClientWipPage({ params }: { params: Promise<{ slug
   const today = melbourneParts(new Date()).ymd
   const wip = await clientWip(ids, today)
   const name = String(group.anchor.mp_client_name ?? group.anchor.clientname_input ?? slug)
-  const monthName = new Date(`${wip.month}-01T00:00:00`).toLocaleDateString("en-AU", { month: "long" })
+  const monthName = formatCivilDate(wip.month, { month: "long" })
 
   return (
     <PageShell>

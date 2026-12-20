@@ -1,3 +1,5 @@
+import { formatCivilDate, isCivilDateISO } from "@/lib/dates/civil"
+import { BUSINESS_TZ } from "@/lib/dates/melbourne"
 /**
  * Codex phase 3 screens (switch codex_notes): the small JSON helper the
  * notes, decisions and thread panels share. Tasks zone only.
@@ -41,9 +43,8 @@ export function unresolvedText(data: unknown): string | null {
 
 export function whenLabel(iso: string | null | undefined): string {
   if (!iso) return ""
-  const d = new Date(iso.length === 10 ? `${iso}T00:00:00+10:00` : iso.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"))
+  if (iso.length === 10) return isCivilDateISO(iso) ? formatCivilDate(iso, { day: "numeric", month: "short", year: "numeric" }) : ""
+  const d = new Date(iso.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"))
   if (Number.isNaN(d.getTime())) return ""
-  return iso.length === 10
-    ? d.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Sydney" })
-    : d.toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" })
+  return d.toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: BUSINESS_TZ })
 }

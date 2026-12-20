@@ -9,7 +9,7 @@ import { sql } from "drizzle-orm"
 
 import { getDb } from "@/db"
 import { listMyOpenTasks } from "@/lib/codex/myOpenTasks"
-import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { getMelbourneTodayISO, BUSINESS_TZ } from "@/lib/dates/melbourne"
 import { getCachedClients } from "@/lib/finance/xanoReferenceCache"
 import { getClientDisplayName } from "@/lib/clients/slug"
 import { rowsOf } from "@/lib/xero/dbRows"
@@ -108,7 +108,7 @@ export async function readMyList(ownerEmail: string, opts: { followedMbas?: Read
 async function readMyMeetingSuggestions(ownerEmail: string): Promise<MyListItem[]> {
   const rows = rowsOf<{ id: number; title: string; due: string | null; mba: string | null; meeting: string | null; client: string | null }>(
     await getDb().execute(sql`
-      SELECT p.id, p.proposed_title AS title, (p.proposed_due_date AT TIME ZONE 'Australia/Sydney')::date::text AS due,
+      SELECT p.id, p.proposed_title AS title, (p.proposed_due_date AT TIME ZONE ${BUSINESS_TZ})::date::text AS due,
              p.proposed_mba_number AS mba, n.title AS meeting, NULL::text AS client
       FROM ava_task_proposals p
       LEFT JOIN client_notes n ON n.id = p.source_note_id

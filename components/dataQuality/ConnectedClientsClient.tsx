@@ -17,13 +17,14 @@ import { ASSIGN_PLATFORM, accountRef, type ConnectedRow, type ConnectedSource, t
 import { googleCustomerId } from "@/lib/dataQuality/renameSheets"
 import type { MelbourneParts } from "@/lib/dates/melbourne"
 import { formatMoney } from "@/lib/format/money"
+import { formatCivilDate } from "@/lib/dates/civil"
 
 type Payload = { now: MelbourneParts; sources: ConnectedSource[]; liveLinesError?: boolean }
 
 const numberFmt = new Intl.NumberFormat("en-AU")
 
 function dayLabel(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" })
+  return formatCivilDate(iso, { day: "numeric", month: "short" })
 }
 
 const plans = (mbas: readonly string[]) => mbas.map((m) => m.toUpperCase()).join(", ")

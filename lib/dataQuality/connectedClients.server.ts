@@ -25,6 +25,7 @@ import { rowsOf } from "@/lib/xero/dbRows"
 
 import { ENTITY_LOOKUP_SOURCES, sourceForPlanLine, type AssignedAccounts, type EntityAccounts, type EntityLookupSource, type LivePlanLine } from "./connectedClients"
 import { deliveryRowsCtes, ignoredKeysSoon } from "./sourceArrival.server"
+import { BUSINESS_TZ } from "@/lib/dates/melbourne"
 
 /** Lower case MBA of each published line id (one per id, so a row never counts twice). */
 export const CONNECTED_SQL = `
@@ -129,7 +130,7 @@ function burstDay(key: "startDate" | "endDate") {
   return sql.raw(`(CASE
     WHEN b->>'${key}' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN b->>'${key}'
     WHEN b->>'${key}' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:?[0-9]{2})$'
-      THEN (((b->>'${key}')::timestamptz) AT TIME ZONE 'Australia/Melbourne')::date::text
+      THEN (((b->>'${key}')::timestamptz) AT TIME ZONE '${BUSINESS_TZ}')::date::text
   END)`)
 }
 

@@ -94,7 +94,7 @@ import {
 } from "@/lib/codex/rosterAliasGuard"
 import { prepareRosterWrite } from "@/lib/codex/rosterRules"
 import { rosterRulesOn } from "@/lib/codex/rosterRead"
-import { melbourneParts, getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { melbourneParts, getMelbourneTodayISO, BUSINESS_TZ } from "@/lib/dates/melbourne"
 import { TRIAGE_STALE_DAYS_DEFAULT as STALE_MEETING_DAYS } from "@/lib/codex/triage"
 
 export { clampPerPage, parseStatusFilter } from "@/lib/codex/queryHelpers"
@@ -781,7 +781,7 @@ function taskListWhere(filters: ListTasksFilters): SQL | undefined {
   if (filters.staleMeeting === "only") conds.push(stale)
   else if (filters.staleMeeting === "hide") conds.push(sql`not (${stale})`)
   // Done since the start of that Sydney day, by when it was finished (an edit later does not bring it back).
-  if (filters.doneSince) conds.push(sql`(${tasks.status} <> 'done' or coalesce(${tasks.completedAt}, ${tasks.updatedAt}, ${tasks.createdAt}) >= (${filters.doneSince}::date::timestamp at time zone 'Australia/Sydney'))`)
+  if (filters.doneSince) conds.push(sql`(${tasks.status} <> 'done' or coalesce(${tasks.completedAt}, ${tasks.updatedAt}, ${tasks.createdAt}) >= (${filters.doneSince}::date::timestamp at time zone ${BUSINESS_TZ}))`)
   const search = taskSearchCondition(filters.q)
   if (search) conds.push(search)
 
@@ -996,7 +996,7 @@ export async function agencyRows(
     ? sql<number>`(count(*) filter (where coalesce("tasks"."estimated_minutes", 0) = 0))::int`
     : sql<number>`count(*)::int`
   // Compared as Sydney civil days.
-  const due = sql`(${tasks.dueDate} at time zone 'Australia/Sydney')::date`
+  const due = sql`(${tasks.dueDate} at time zone ${BUSINESS_TZ})::date`
   const bucket = sql<string>`case
     when ${tasks.dueDate} is null then 'none'
     when ${due} < ${week.today}::date then 'overdue'

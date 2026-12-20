@@ -70,3 +70,29 @@ export function parseDateOnlyString(value: string): Date {
   }
   return parsed
 }
+
+/** True for a real calendar day `YYYY-MM-DD` (31 Feb is not one). */
+export function isCivilDateISO(value: string): boolean {
+  return DAY_SHAPE.test(value) && addDaysISO(value, 0) === value
+}
+
+/** Day of the week of a civil date: 0 Sunday to 6 Saturday. A malformed date throws a RangeError. */
+export function weekdayISO(iso: string): number {
+  return new Date(utcMillis(iso)).getUTCDay()
+}
+
+/** Last day of a `YYYY-MM` month as `YYYY-MM-DD`. */
+export function monthEndISO(month: string): string {
+  const [y, m] = month.split("-").map(Number)
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+}
+
+/**
+ * A civil date (`YYYY-MM-DD`, or the date part of a longer string) or month
+ * (`YYYY-MM`) shown in en-AU as that calendar day, whatever the viewer's zone.
+ * A malformed value throws a RangeError.
+ */
+export function formatCivilDate(value: string, options: Intl.DateTimeFormatOptions): string {
+  const iso = /^\d{4}-\d{2}$/.test(value) ? `${value}-01` : value.slice(0, 10)
+  return new Date(utcMillis(iso)).toLocaleDateString("en-AU", { ...options, timeZone: "UTC" })
+}

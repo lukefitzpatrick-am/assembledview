@@ -7,7 +7,7 @@
  * ./connectedClients.server.ts.
  */
 import type { PlatformAccountPlatform } from "@/lib/clients/platformAccounts"
-import { addDaysISO } from "@/lib/dates/civil"
+import { addDaysISO, utcDateISO, weekdayISO } from "@/lib/dates/civil"
 import { roundMoney2 } from "@/lib/money/cents"
 
 import { SOURCES, type SourceDef, type SourceKey } from "./sourceArrival"
@@ -124,7 +124,7 @@ export function freshFrom(def: Pick<SourceDef, "weekdaysOnly">, todayYmd: string
   let day = addDaysISO(todayYmd, -1)
   if (!def.weekdaysOnly) return day
   for (;;) {
-    const wd = new Date(`${day}T00:00:00Z`).getUTCDay()
+    const wd = weekdayISO(day)
     if (wd !== 0 && wd !== 6) return day
     day = addDaysISO(day, -1)
   }
@@ -256,7 +256,7 @@ const isLookupSource = (src: string): src is EntityLookupSource => (ENTITY_LOOKU
 export function connectedReadsFromRows(rows: readonly Record<string, unknown>[], entityAccounts: EntityAccounts): ConnectedRead[] {
   return rows.flatMap((r) => {
     const src = text(r.SRC)
-    const lastDay = r.LAST_DAY instanceof Date ? r.LAST_DAY.toISOString().slice(0, 10) : text(r.LAST_DAY)?.slice(0, 10)
+    const lastDay = r.LAST_DAY instanceof Date ? utcDateISO(r.LAST_DAY) : text(r.LAST_DAY)?.slice(0, 10)
     if (!src || !lastDay) return []
     const eid = text(r.EID)?.toLowerCase()
     const looked = isLookupSource(src) && eid ? (entityAccounts[src]?.get(eid) ?? null) : null

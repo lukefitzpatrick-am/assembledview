@@ -24,6 +24,7 @@ import { sql } from "drizzle-orm"
 import { getDb } from "@/db"
 import { executeRows } from "@/lib/codex/estimatedMinutesColumn"
 import { canonicalEmailSql, loadAccessIdentity, taskVisibilityCondition } from "@/lib/codex/taskVisibility"
+import { BUSINESS_TZ } from "@/lib/dates/melbourne"
 
 type MyOpenTask = {
   id: number
@@ -67,7 +68,7 @@ async function readOpenTasks(viewerEmail: string, dueBefore: string | null, data
   const db = database as unknown as Parameters<typeof loadAccessIdentity>[0]
   const identity = await loadAccessIdentity(db)
   const visible = await taskVisibilityCondition(db, me, sql`t.project_id`, identity)
-  const dueOn = sql`(t.due_date AT TIME ZONE 'Australia/Sydney')::date`
+  const dueOn = sql`(t.due_date AT TIME ZONE ${BUSINESS_TZ})::date`
   const rows = executeRows(
     await database.execute(sql`
       SELECT t.id, t.status, ${dueOn}::text AS due_on, t.mba_number, t.title,

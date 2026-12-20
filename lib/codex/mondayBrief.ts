@@ -26,7 +26,7 @@ import { readCodexAvaSpend } from "@/lib/codex/avaSpend"
 import { recordAvaUsage } from "@/lib/codex/avaUsageRepo"
 import { executeRows } from "@/lib/codex/estimatedMinutesColumn"
 import { addDaysISO } from "@/lib/dates/civil"
-import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { getMelbourneTodayISO, BUSINESS_TZ } from "@/lib/dates/melbourne"
 import { resolveAdminPacingDays } from "@/lib/pacing/countTo"
 import { pacingScopeKey } from "@/lib/pacing/campaigns/pacingRowsCache"
 import { readLatestPriorPortfolioSnapshot, readPortfolioSnapshot } from "@/lib/pacing/portfolio/portfolioSnapshotStore"
@@ -84,7 +84,7 @@ async function loadFacts(database: Executor, clientId: number, clientName: strin
   const mbas = executeRows(await database.execute(sql`SELECT lower(mba_number) AS mba FROM public.media_plan_masters WHERE client_id = ${clientId}`)).map((r) => String(r.mba))
   const mbaList = sql`(SELECT jsonb_array_elements_text(${JSON.stringify(mbas)}::jsonb))`
   const refs = sql`((s.scope_kind = 'client' AND s.scope_ref = ${String(clientId)}) OR (s.scope_kind = 'mba' AND s.scope_ref IN ${mbaList}))`
-  const melb = (iso: string) => sql`(${iso}::date::timestamp AT TIME ZONE 'Australia/Melbourne')`
+  const melb = (iso: string) => sql`(${iso}::date::timestamp AT TIME ZONE ${BUSINESS_TZ})`
   const notes = executeRows(
     await database.execute(sql`SELECT s.title FROM public.codex_notes s WHERE ${refs} AND s.deleted_at IS NULL AND s.updated_at >= ${melb(since)} AND s.updated_at < ${melb(weekOf)} ORDER BY s.updated_at DESC LIMIT ${LIST_MAX}`),
   ).map((r) => String(r.title))
@@ -105,7 +105,7 @@ async function loadFacts(database: Executor, clientId: number, clientName: strin
   ).map((r) => (r.title == null ? WITHHELD : String(r.title)))
   const due = executeRows(
     await database.execute(sql`
-      SELECT ${safeTitle} AS title, (t.due_date AT TIME ZONE 'Australia/Melbourne')::date::text AS due_on, coalesce(t.assignee_name, t.assignee_email) AS assignee
+      SELECT ${safeTitle} AS title, (t.due_date AT TIME ZONE ${BUSINESS_TZ})::date::text AS due_on, coalesce(t.assignee_name, t.assignee_email) AS assignee
       ${taskBase} AND t.status <> 'done' AND t.due_date >= ${melb(weekOf)} AND t.due_date < ${melb(dueBy)}
       ORDER BY t.due_date, t.id LIMIT ${LIST_MAX}`),
   ).map((r) => ({ title: r.title == null ? WITHHELD : String(r.title), due_on: String(r.due_on), assignee: r.assignee == null ? null : String(r.assignee) }))

@@ -29,7 +29,7 @@ import {
   type SourceDef,
   type SourceKey,
 } from "@/lib/dataQuality/sourceArrival"
-import { addDaysISO } from "@/lib/dates/civil"
+import { addDaysISO, formatCivilDate } from "@/lib/dates/civil"
 import { toMelbourneDateString, type MelbourneParts } from "@/lib/dates/melbourne"
 import { formatMoney } from "@/lib/format/money"
 import { formatDateShort } from "@/lib/format/date"
@@ -101,7 +101,7 @@ const DAY_CELL: Record<DayCell, { cls: string; letter: string; label: string }> 
 }
 
 function dayLabel(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" })
+  return formatCivilDate(iso, { day: "numeric", month: "short" })
 }
 
 /** Month spans for the grid header, so the day numbers read with their month (Luke 15 Dec). */
@@ -111,7 +111,7 @@ function monthSpans(days: readonly string[]): { key: string; label: string; span
     const key = d.slice(0, 7)
     const last = out.at(-1)
     if (last?.key === key) last.span++
-    else out.push({ key, label: new Date(`${d}T00:00:00Z`).toLocaleDateString("en-AU", { month: "long", year: "numeric", timeZone: "UTC" }), span: 1 })
+    else out.push({ key, label: formatCivilDate(d, { month: "long", year: "numeric" }), span: 1 })
   }
   return out
 }
@@ -320,7 +320,7 @@ export function SourcesClient() {
                       className={cn("w-8 px-0.5 pb-2 text-center font-medium normal-case", d.endsWith("-01") && "border-l border-border", d === yesterday && "text-foreground")}
                     >
                       <abbr title={dayLabel(d)} className="block no-underline">
-                        <span className="block text-[10px]">{new Date(`${d}T00:00:00Z`).toLocaleDateString("en-AU", { weekday: "narrow", timeZone: "UTC" })}</span>
+                        <span className="block text-[10px]">{formatCivilDate(d, { weekday: "narrow" })}</span>
                         <span className={cn("block", d === yesterday && "rounded bg-tone-ink px-0.5 text-tone-ink-fg")}>{Number(d.slice(8))}</span>
                       </abbr>
                     </th>
@@ -541,7 +541,7 @@ function StartedPlannedList({ items }: { items: StartedStillPlanned[] }) {
             <div className="min-w-0">
               <p className="text-sm font-medium">{[p.clientName, p.campaignName].filter(Boolean).join(" · ") || p.mbaNumber}</p>
               <p className="text-xs text-muted-foreground">
-                {p.mbaNumber} · started {formatDateShort(`${p.startDate}T00:00:00`)}
+                {p.mbaNumber} · started {formatDateShort(p.startDate)}
               </p>
             </div>
             <Link href={`/mediaplans/mba/${encodeURIComponent(p.mbaNumber)}/edit`} className="text-sm font-medium underline underline-offset-2">

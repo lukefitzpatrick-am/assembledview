@@ -4,14 +4,13 @@
  * archived, 60 days after the latest. Restoring a client unarchives a Team AV archived itself.
  */
 import { melbourneParts } from "@/lib/dates/melbourne"
+import { addDaysISO } from "@/lib/dates/civil"
 
 const TEAM_ARCHIVE_AFTER_DAYS = 60
 
 /** Melbourne date the Team is archived for a client archived at `archivedAt`. */
 export function teamArchiveDueOn(archivedAt: string): string {
-  const d = new Date(`${melbourneParts(new Date(archivedAt)).ymd}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + TEAM_ARCHIVE_AFTER_DAYS)
-  return d.toISOString().slice(0, 10)
+  return addDaysISO(melbourneParts(new Date(archivedAt)).ymd, TEAM_ARCHIVE_AFTER_DAYS)
 }
 
 export type TeamLastAction = { action: "team_archived" | "team_unarchived"; outcome: "success" | "skipped" } | null

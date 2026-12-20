@@ -27,6 +27,7 @@ import { querySnowflake } from "@/lib/snowflake/query"
 
 import { liveIgnoredKeys } from "./ignoredNames.server"
 import { SOURCES, SOURCE_KEY_SQL, type SourceArrivalRead, type SourceKey } from "./sourceArrival"
+import { BUSINESS_TZ } from "@/lib/dates/melbourne"
 
 const ARRIVAL_WINDOW_DAYS = 14
 
@@ -141,17 +142,17 @@ export const DAILY_SQL = `
 export const SYNC_SQL = `
     WITH stamps AS (
       SELECT ${SOURCE_KEY_SQL} AS SRC,
-             CONVERT_TIMEZONE('UTC', 'Australia/Melbourne', MAX(f.MAX_FIVETRAN_SYNCED_AT)::timestamp_ntz) AS T
+             CONVERT_TIMEZONE('UTC', '${BUSINESS_TZ}', MAX(f.MAX_FIVETRAN_SYNCED_AT)::timestamp_ntz) AS T
       FROM ASSEMBLEDVIEW.MART.PACING_FACT f
       WHERE CAST(f.DATE_DAY AS DATE) >= DATEADD(day, -3, CURRENT_DATE()) AND f.CHANNEL NOT ILIKE 'Social%'
       GROUP BY 1
       UNION ALL
-      SELECT ${SOURCE_KEY_SQL}, CONVERT_TIMEZONE('UTC', 'Australia/Melbourne', MAX(f.MAX_FIVETRAN_SYNCED_AT))
+      SELECT ${SOURCE_KEY_SQL}, CONVERT_TIMEZONE('UTC', '${BUSINESS_TZ}', MAX(f.MAX_FIVETRAN_SYNCED_AT))
       FROM ASSEMBLEDVIEW.MART.SOCIAL_PACING_FACT f
       WHERE CAST(f.DATE_DAY AS DATE) >= DATEADD(day, -3, CURRENT_DATE())
       GROUP BY 1
       UNION ALL
-      SELECT ${SOURCE_KEY_SQL}, CONVERT_TIMEZONE('UTC', 'Australia/Melbourne', MAX(f.MAX_FIVETRAN_SYNCED_AT))
+      SELECT ${SOURCE_KEY_SQL}, CONVERT_TIMEZONE('UTC', '${BUSINESS_TZ}', MAX(f.MAX_FIVETRAN_SYNCED_AT))
       FROM ASSEMBLEDVIEW.MART.SEARCH_PACING_FACT f
       WHERE CAST(f.DATE_DAY AS DATE) >= DATEADD(day, -3, CURRENT_DATE())
       GROUP BY 1
@@ -160,7 +161,7 @@ export const SYNC_SQL = `
     FROM stamps WHERE SRC IS NOT NULL AND SRC NOT IN ('channel_factory', 'vistar')
     GROUP BY SRC
     UNION ALL
-    SELECT 'schema', TABLE_SCHEMA, ${MELB("CONVERT_TIMEZONE('Australia/Melbourne', MAX(LAST_ALTERED))::timestamp_ntz")}, NULL, NULL
+    SELECT 'schema', TABLE_SCHEMA, ${MELB(`CONVERT_TIMEZONE('${BUSINESS_TZ}', MAX(LAST_ALTERED))::timestamp_ntz`)}, NULL, NULL
     FROM ASSEMBLEDVIEW.INFORMATION_SCHEMA.TABLES
     WHERE TABLE_SCHEMA IN (${SOURCES.filter((s) => s.schema).map((s) => `'${s.schema}'`).join(", ")})
     GROUP BY TABLE_SCHEMA
@@ -169,7 +170,7 @@ export const SYNC_SQL = `
            ${MELB("COALESCE(MIN(IFF(STATUS = 'loaded' AND R::date = CURRENT_DATE(), R, NULL)), MAX(IFF(STATUS = 'loaded', R, NULL)))")},
            MAX_BY(ATTACHMENT_NAME, R), MAX_BY(STATUS, R)
     FROM (SELECT SOURCE_SLUG, STATUS, ATTACHMENT_NAME,
-                 CONVERT_TIMEZONE('UTC', 'Australia/Melbourne', RECEIVED_AT) AS R
+                 CONVERT_TIMEZONE('UTC', '${BUSINESS_TZ}', RECEIVED_AT) AS R
           FROM ASSEMBLEDVIEW.RAW.PARTNER_FILE_INGEST_LOG
           WHERE SOURCE_SLUG IN (${SOURCES.filter((s) => s.ingestSlug).map((s) => `'${s.ingestSlug}'`).join(", ")})
             AND RECEIVED_AT >= DATEADD(day, -30, CURRENT_DATE()))

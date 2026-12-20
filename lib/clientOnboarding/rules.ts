@@ -3,7 +3,7 @@
  * Items a person changed are stored; items AV can see evidence for tick
  * themselves at read time and are never stored as done.
  */
-import { addDaysISO } from "@/lib/dates/civil"
+import { addDaysISO, daysBetweenISO } from "@/lib/dates/civil"
 import { sydneyBusinessDaysUntil } from "@/lib/specs/sydneyBusinessDays"
 
 import { PHASES, TEMPLATE_DAYS, type AutoRule, type OnboardingTemplate, type Required, type TemplateItem } from "./template"
@@ -160,8 +160,13 @@ export function buildOnboardingView(input: {
   }
 }
 
+/** NaN when either date is malformed, as before. */
 function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+  try {
+    return daysBetweenISO(from, to)
+  } catch {
+    return Number.NaN
+  }
 }
 
 /** "Not needed" asks for a short reason; nothing else does. */

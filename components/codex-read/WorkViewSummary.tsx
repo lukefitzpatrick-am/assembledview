@@ -13,13 +13,15 @@ import { Briefcase } from "lucide-react"
 import { MbaBillingChip } from "@/components/codex-read/MbaBillingChip"
 import { MbaPacingChip } from "@/components/codex-read/MbaPacingChip"
 import { workTasksHref, type WorkLinkedTask, type WorkView } from "@/lib/codex/workView"
+import { formatCivilDate, isCivilDateISO } from "@/lib/dates/civil"
+import { BUSINESS_TZ } from "@/lib/dates/melbourne"
 
 function dayLabel(iso: string | null): string {
   if (!iso) return "No date"
-  const d = new Date(iso.length === 10 ? `${iso}T00:00:00+10:00` : iso)
-  return Number.isNaN(d.getTime())
-    ? "No date"
-    : d.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Sydney" })
+  const opts = { day: "numeric", month: "short", year: "numeric" } as const
+  if (iso.length === 10) return isCivilDateISO(iso) ? formatCivilDate(iso, opts) : "No date"
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? "No date" : d.toLocaleDateString("en-AU", { ...opts, timeZone: BUSINESS_TZ })
 }
 
 export function WorkViewSummary({

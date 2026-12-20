@@ -7,6 +7,7 @@
  * (ref: the MBA number in lower case), the same pair the work view uses.
  */
 import { parseLinkTarget } from "@/lib/codex/links"
+import { isCivilDateISO } from "@/lib/dates/civil"
 
 export type CodexScope = { kind: "client" | "mba"; ref: string }
 
@@ -192,7 +193,7 @@ export function parseDecisionInput(
   const decidedBy = b.decided_by_email == null || b.decided_by_email === "" ? author : String(b.decided_by_email).trim().toLowerCase()
   if (!EMAIL.test(decidedBy) || decidedBy.length > 320) return { ok: false, message: "Who decided must be an email address." }
   const decidedOn = b.decided_on == null || b.decided_on === "" ? today : String(b.decided_on)
-  if (!YMD.test(decidedOn) || Number.isNaN(Date.parse(`${decidedOn}T00:00:00Z`))) return { ok: false, message: "The date must be YYYY-MM-DD." }
+  if (!isCivilDateISO(decidedOn)) return { ok: false, message: "The date must be YYYY-MM-DD." }
   if (decidedOn > today) return { ok: false, message: "A decision can't be dated in the future." }
   const planVersionId = positiveId(b.plan_version_id)
   if (planVersionId === undefined) return { ok: false, message: "plan_version_id must be a version id." }

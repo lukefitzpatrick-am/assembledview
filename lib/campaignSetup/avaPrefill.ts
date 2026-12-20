@@ -7,6 +7,7 @@
 import type Anthropic from "@anthropic-ai/sdk"
 
 import { campaignNameProblem } from "@/lib/campaignSetup/validate"
+import { isCivilDateISO } from "@/lib/dates/civil"
 
 /** Vercel takes at most 4.5 MB in a request body; the file goes up in one. */
 export const PREFILL_MAX_BYTES = 4 * 1024 * 1024
@@ -70,8 +71,7 @@ export function buildCampaignPrefillPrompt(args: { clientName: string; fileName:
   }
 }
 
-const YMD = /^\d{4}-\d{2}-\d{2}$/
-const realDay = (s: string) => YMD.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s
+const realDay = isCivilDateISO
 
 /** AVA's output, kept only where it would pass the screen's own checks. */
 export function parseCampaignPrefill(raw: unknown): CampaignPrefill {

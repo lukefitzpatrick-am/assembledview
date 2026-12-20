@@ -30,12 +30,13 @@ import {
   type InboxProposalGroupInput,
   type InboxTaskInput,
 } from "@/lib/codex/inboxV2"
+import { BUSINESS_TZ } from "@/lib/dates/melbourne"
 
 function whenLabel(iso: string): string {
   const d = new Date(iso)
   return Number.isNaN(d.getTime())
     ? ""
-    : d.toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "Australia/Sydney" })
+    : d.toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: BUSINESS_TZ })
 }
 
 export type InboxV2ViewProps = {

@@ -13,6 +13,7 @@ import { formatWholeMoney } from "@/lib/pacing/channel/lineCardFormat"
 import { compareIssues, isLineInFlight, lineIssue, type LineIssue, type LineIssueKind } from "@/lib/pacing/lines/lineIssues"
 import { markFor, type LineActionMark } from "@/lib/pacing/lines/lineActions"
 import type { LineCardModel } from "@/lib/pacing/channel/lineCardTypes"
+import { daysBetweenISO, isCivilDateISO, weekdayISO } from "@/lib/dates/civil"
 
 export type Lane = "tasks" | "starts"
 
@@ -62,9 +63,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 /** "Thu 10 Dec" from YYYY-MM-DD; anything else as given. */
 export function homeDayLabel(iso: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso
-  const d = new Date(`${iso}T00:00:00Z`)
-  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`
+  if (!isCivilDateISO(iso)) return iso
+  return `${DAYS[weekdayISO(iso)]} ${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
 }
 
 type StartCampaign = { key: string; label: string; followed: boolean; items: MyListItem[] }
@@ -221,11 +221,10 @@ export function trendBars(bars: readonly HomeMonthBar[]): Array<HomeMonthBar & {
 
 /** How far through its dates a campaign is on `today` (0 to 1, both ends counted as whole days); null without valid dates. */
 export function campaignElapsed(start: string, end: string, today: string): number | null {
-  const s = Date.parse(`${start}T00:00:00Z`)
-  const e = Date.parse(`${end}T00:00:00Z`)
-  const t = Date.parse(`${today}T00:00:00Z`)
-  if (!Number.isFinite(s) || !Number.isFinite(e) || !Number.isFinite(t) || e < s) return null
-  return Math.min(1, Math.max(0, (t - s + 86_400_000) / (e - s + 86_400_000)))
+  if (!isCivilDateISO(start) || !isCivilDateISO(end) || !isCivilDateISO(today)) return null
+  const span = daysBetweenISO(start, end)
+  if (span < 0) return null
+  return Math.min(1, Math.max(0, (daysBetweenISO(start, today) + 1) / (span + 1)))
 }
 
 /** One row of `GET /api/media_plans` (latest version per plan), the fields the home lists use. */

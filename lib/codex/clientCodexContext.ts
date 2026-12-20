@@ -21,6 +21,7 @@ import { sql } from "drizzle-orm"
 import { getDb } from "@/db"
 import { executeRows } from "@/lib/codex/estimatedMinutesColumn"
 import { taskVisibilityCondition } from "@/lib/codex/taskVisibility"
+import { BUSINESS_TZ } from "@/lib/dates/melbourne"
 
 type Executor = { execute: (q: ReturnType<typeof sql>) => Promise<unknown> }
 
@@ -106,7 +107,7 @@ export async function readClientCodexContext(
   const open_tasks = executeRows(
     await database.execute(sql`
       SELECT t.id, t.status, t.mba_number, t.assignee_name, t.assignee_email,
-        (t.due_date AT TIME ZONE 'Australia/Melbourne')::date::text AS due_on,
+        (t.due_date AT TIME ZONE ${BUSINESS_TZ})::date::text AS due_on,
         CASE WHEN t.source_note_id IS NULL OR EXISTS (
           SELECT 1 FROM public.client_notes n
            WHERE n.id = t.source_note_id AND n.is_internal IS NOT TRUE AND coalesce(n.attributed_type, '') <> 'internal'

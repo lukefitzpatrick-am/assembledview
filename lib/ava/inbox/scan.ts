@@ -8,7 +8,7 @@
 import "server-only"
 
 import { getGraphAccessToken } from "@/lib/codex/m365Token"
-import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { getMelbourneTodayISO, melbourneInstant } from "@/lib/dates/melbourne"
 import { getCachedClients } from "@/lib/finance/xanoReferenceCache"
 import { M365_FEATURE_SCOPES, type M365Feature } from "@/lib/m365/delegatedAuth"
 import { createFetchGraphTransport } from "@/lib/m365/graphTransport"
@@ -23,14 +23,23 @@ import { expireSuggestions, knownRefs, recordScan, saveSuggestions } from "./rep
 /** Sources that need a Microsoft permission the person hasn't given yet, by Connect feature. */
 export type ScanResult = { added: number; needs: M365Feature[]; failed: string[] }
 
+/** Midnight and the last second of a Melbourne civil day, daylight saving included. */
+function melbourneDayStart(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number)
+  return melbourneInstant(y, m, d)
+}
+function melbourneDayEnd(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number)
+  return melbourneInstant(y, m, d, 23, 59, 59)
+}
+
 const MAX_SOURCES = 120
 
 export async function runInboxScan(request: Request, ownerEmail: string, now = new Date()): Promise<ScanResult> {
   const today = getMelbourneTodayISO(now)
-  // Melbourne midnight, near enough (the hour of daylight saving doesn't matter for "the last 3 working days").
-  const since = new Date(`${addWorkingDays(today, -3)}T00:00:00+10:00`).toISOString()
-  const calendarEnd = new Date(`${addWorkingDays(today, 5)}T23:59:59+10:00`).toISOString()
-  const calendarStart = new Date(`${today}T00:00:00+10:00`).toISOString()
+  const since = melbourneDayStart(addWorkingDays(today, -3)).toISOString()
+  const calendarEnd = melbourneDayEnd(addWorkingDays(today, 5)).toISOString()
+  const calendarStart = melbourneDayStart(today).toISOString()
   const transport = createFetchGraphTransport()
   const needs: M365Feature[] = []
   const failed: string[] = []
@@ -98,9 +107,8 @@ export async function readMyCalendar(
   // The token is the session's own; never show one person another's calendar.
   if (token.ownerEmail.toLowerCase() !== ownerEmail) return { meetings: [], unavailable: "Microsoft is connected for a different sign-in. Connect again from Tasks while signed in as yourself." }
   const today = getMelbourneTodayISO(now)
-  // Wide enough for either Melbourne offset (+11 in daylight saving, +10 not); events on other days are dropped by day.
-  const start = new Date(`${today}T00:00:00+11:00`).toISOString()
-  const end = new Date(`${addWorkingDays(today, 5)}T23:59:59+10:00`).toISOString()
+  const start = melbourneDayStart(today).toISOString()
+  const end = melbourneDayEnd(addWorkingDays(today, 5)).toISOString()
   try {
     return { meetings: await readMyMeetings(createFetchGraphTransport(), token.accessToken, start, end, (at) => getMelbourneTodayISO(at)) }
   } catch (error) {

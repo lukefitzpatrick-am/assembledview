@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { SlideOver } from "@/components/ui/SlideOver"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
 import type { FieldChange, LineChange, PlanVersionStamp, VersionChanges } from "@/lib/mediaplan/versionChanges"
+import { BUSINESS_TZ } from "@/lib/dates/melbourne"
 
 export type PlanVersionChangesBody = {
   version: PlanVersionStamp
@@ -20,7 +21,7 @@ const WHEN = new Intl.DateTimeFormat("en-AU", {
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: "Australia/Melbourne",
+  timeZone: BUSINESS_TZ,
 })
 
 function when(value: string | null): string {

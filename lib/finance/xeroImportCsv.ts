@@ -16,6 +16,7 @@ import { groupInvoiceMediaRows, type GroupInvoiceMediaRowsOptions } from "@/lib/
 import { toCents } from "@/lib/money"
 import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
 import type { BillingRecord } from "@/lib/types/financeBilling"
+import { addDaysISO, monthEndISO } from "@/lib/dates/civil"
 
 /** Xero's sales invoice import template, in its own column order. */
 export const XERO_IMPORT_HEADER = [
@@ -69,16 +70,11 @@ export function xeroDate(iso: string): string {
 }
 
 function addDays(iso: string, days: number): string {
-  const t = new Date(`${iso.slice(0, 10)}T00:00:00Z`)
-  t.setUTCDate(t.getUTCDate() + days)
-  return t.toISOString().slice(0, 10)
+  return addDaysISO(iso.slice(0, 10), days)
 }
 
 /** Last day of a YYYY-MM month: invoices are issued dated month end. */
-export function monthEndIso(month: string): string {
-  const [y, m] = month.split("-").map(Number)
-  return new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10)
-}
+export const monthEndIso = monthEndISO
 
 function invoiceNumber(n: number): string {
   return `INV-${String(n).padStart(4, "0")}`

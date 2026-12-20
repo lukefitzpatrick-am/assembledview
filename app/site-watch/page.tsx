@@ -14,6 +14,7 @@ import { pageMetadata } from "@/lib/nav/routeManifest"
 import { getUserRoles } from "@/lib/rbac"
 import { ROZ_PERIODS, type RozPeriod, readRozClients, readRozHeat, readRozOverview } from "@/lib/siteWatch/store"
 import { cn } from "@/lib/utils"
+import { addDaysISO } from "@/lib/dates/civil"
 
 export const metadata = pageMetadata("/site-watch")
 export const dynamic = "force-dynamic"
@@ -45,8 +46,7 @@ function hrefOf(v: View): string {
 
 /** Melbourne scan dates, oldest first, ending today. */
 function lastDays(todayISO: string, n: number): string[] {
-  const end = Date.parse(`${todayISO}T00:00:00Z`)
-  return Array.from({ length: n }, (_, i) => new Date(end - (n - 1 - i) * 86_400_000).toISOString().slice(0, 10))
+  return Array.from({ length: n }, (_, i) => addDaysISO(todayISO, i - (n - 1)))
 }
 
 /** A segmented control made of links: the current choice is filled, the rest are quiet buttons. */

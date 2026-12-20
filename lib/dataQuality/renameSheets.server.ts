@@ -18,6 +18,7 @@ import { labelMapJoinSql, labelMapOneCteSql, type UnmappedPlacementQueryFn } fro
 
 import { readAccountNames } from "./accountNames.server"
 import { googleCustomerId, nameWithLineId, unsafeNewName, type RenameItem, type RenameSource } from "./renameSheets"
+import { utcDateISO } from "@/lib/dates/civil"
 
 const RENAME_WINDOW_DAYS = 30
 
@@ -120,7 +121,7 @@ const text = (v: unknown): string | null => {
 }
 
 const isoDate = (v: unknown): string =>
-  v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "").slice(0, 10)
+  v instanceof Date ? utcDateISO(v) : String(v ?? "").slice(0, 10)
 
 /** Rows to items: one per pacing key, its platform items under it; names that already end with the id drop out. */
 export function renameItemsFromRows(rows: readonly Record<string, unknown>[]): RenameItem[] {
