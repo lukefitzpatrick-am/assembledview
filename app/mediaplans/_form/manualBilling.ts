@@ -1,5 +1,7 @@
 import { parseMoney } from "@/lib/money/parse"
 import { applyBillingLineMode } from "@/lib/billing/applyBillingLineMode"
+import { rebalanceLineOnSchedule } from "@/lib/billing/rebalanceLineOnSchedule"
+import { syncLineItemMonthlyAmountAcrossAllMonthRows } from "@/lib/billing/syncLineItemAmountAcrossMonthRows"
 import type { PrebillScope } from "@/lib/billing/prebillScope"
 import type { BillingLineItem, BillingMonth } from "@/lib/billing/types"
 import {
@@ -44,6 +46,113 @@ export function recalculateManualBillingTotals(months: BillingMonth[], formatter
     m.totalAmount = formatter.format(media + num(m.feeTotal) + num(m.adservingTechFees) + num(m.production))
   }
   return months.reduce((acc, m) => acc + num(m.totalAmount), 0)
+}
+
+export type ManualBillingCellType = "media" | "fee" | "adServing" | "production" | "lineItem"
+
+/** Media channel keys a month's `mediaCosts` starts with when a saved month has none. */
+const MEDIA_COST_KEYS = [
+  "search", "socialMedia", "television", "radio", "newspaper", "magazines", "ooh", "cinema",
+  "digiDisplay", "digiAudio", "digiVideo", "bvod", "integration", "progDisplay", "progVideo",
+  "progBvod", "progAudio", "progOoh", "influencers", "production",
+] as const
+
+/**
+ * One typed cell in the billing window, on both plan pages (C-280).
+ * Writes the value, keeps a line's month in step across month rows, recalculates
+ * every month's totals, marks a changed line manual and, with the balancer on,
+ * rebalances it against its expected media (the auto reference when there is one)
+ * and its client-pays flag. Returns the new months and the schedule total.
+ */
+export function applyManualBillingCellEdit(args: {
+  months: BillingMonth[]
+  index: number
+  type: ManualBillingCellType
+  rawValue: string
+  mediaKey?: string
+  lineItemId?: string
+  monthYear?: string
+  scopeLines: ReadonlyArray<{ lineItemId: string; flags: { clientPaysForMedia: boolean } }>
+  autoReferenceMonths?: BillingMonth[]
+  balancerOn: boolean
+  formatter?: Intl.NumberFormat
+}): { months: BillingMonth[]; total: number } {
+  const { index, type, mediaKey, lineItemId, monthYear } = args
+  const formatter = args.formatter ?? money
+  const copy = [...args.months]
+  const numericValue = num(args.rawValue)
+  const formattedValue = formatter.format(numericValue)
+  const zeroCosts = () =>
+    Object.fromEntries(MEDIA_COST_KEYS.map((k) => [k, formatter.format(0)])) as BillingMonth["mediaCosts"]
+  let lineItemValueChanged = false
+
+  // Grid reads from month[0]; saved state may clone line items per month, so sync all.
+  if (type === "lineItem" && mediaKey && lineItemId && monthYear) {
+    const monthIndex = copy.findIndex((m) => m.monthYear === monthYear)
+    if (monthIndex >= 0) {
+      const liKey = mediaKey as keyof NonNullable<BillingMonth["lineItems"]>
+      const prevAmount =
+        copy
+          .map((m) =>
+            (m.lineItems?.[liKey] as BillingLineItem[] | undefined)?.find((li) =>
+              billingOverrideLineIdsMatch(String(li.id ?? ""), lineItemId)
+            )?.monthlyAmounts?.[monthYear]
+          )
+          .find((v) => typeof v === "number") ?? 0
+      if (prevAmount !== numericValue) lineItemValueChanged = true
+      syncLineItemMonthlyAmountAcrossAllMonthRows(copy, mediaKey, lineItemId, monthYear, numericValue)
+      const lineItemsForTotals =
+        (copy[0]?.lineItems?.[liKey] as BillingLineItem[] | undefined) ??
+        copy
+          .map((m) => m.lineItems?.[liKey] as BillingLineItem[] | undefined)
+          .find((a) => a && a.length > 0)
+      if (lineItemsForTotals?.length) {
+        const mediaTypeTotal = lineItemsForTotals.reduce(
+          (sum, li) => sum + (li.monthlyAmounts[monthYear] || 0),
+          0
+        )
+        if (!copy[monthIndex].mediaCosts) copy[monthIndex].mediaCosts = zeroCosts()
+        const formattedMediaTotal = formatter.format(mediaTypeTotal)
+        ;(copy[monthIndex].mediaCosts as Record<string, string>)[mediaKey] = formattedMediaTotal
+        if (mediaKey === "production") copy[monthIndex].production = formattedMediaTotal
+      }
+    }
+  }
+
+  const month = copy[index]
+  if (!month.mediaCosts) month.mediaCosts = zeroCosts()
+  const costs = month.mediaCosts as Record<string, string>
+  if (type === "media" && mediaKey && Object.prototype.hasOwnProperty.call(costs, mediaKey)) {
+    costs[mediaKey] = formattedValue
+    if (mediaKey === "production") month.production = formattedValue
+  } else if (type === "fee") {
+    month.feeTotal = formattedValue
+  } else if (type === "adServing") {
+    month.adservingTechFees = formattedValue
+  } else if (type === "production") {
+    month.production = formattedValue
+    if (Object.prototype.hasOwnProperty.call(costs, "production")) costs.production = formattedValue
+  }
+  if (month.production === undefined) month.production = formatter.format(0)
+
+  const total = recalculateManualBillingTotals(copy, formatter)
+
+  let months =
+    type === "lineItem" && lineItemId && lineItemValueChanged
+      ? applyBillingLineMode(copy, lineItemId, "manual")
+      : copy
+  if (args.balancerOn && type === "lineItem" && lineItemId && monthYear && lineItemValueChanged) {
+    const scope = args.scopeLines.find((l) => billingOverrideLineIdsMatch(l.lineItemId, lineItemId))
+    const reference =
+      (args.autoReferenceMonths?.length ?? 0) > 0 ? (args.autoReferenceMonths as BillingMonth[]) : months
+    months = rebalanceLineOnSchedule({
+      months,
+      lineItemId,
+      lineTotal: sumLineMediaAcrossMonths(reference, lineItemId),
+      clientPaysForMedia: Boolean(scope?.flags.clientPaysForMedia),
+    })
+  }
+  return { months, total }
 }
 
 /** How many months before the campaign start Prebill may bill into (Q352). */

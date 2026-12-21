@@ -4,6 +4,7 @@ import test from "node:test"
 import type { BillingMonth } from "@/lib/billing/types"
 import type { LineOverrideMeta } from "@/lib/finance/manualBillingOverridesUi"
 import {
+  applyManualBillingCellEdit,
   applyPrebillMeta,
   clearPrebillMeta,
   costPrebillMonths,
@@ -91,4 +92,53 @@ test("prebill meta: fee follows only when it moved; unchecking leaves the line m
   assert.deepEqual(meta.get(LINE)!.map((m) => m.component), ["media"])
   clearPrebillMeta(meta, LINE)
   assert.deepEqual(meta.get(LINE), [{ mode: "manual", reason: "manual", dateBasis: "", component: "media" }])
+})
+
+const cellEdit = (over: Partial<Parameters<typeof applyManualBillingCellEdit>[0]>) =>
+  applyManualBillingCellEdit({
+    months: twoMonths(),
+    index: 0,
+    type: "fee",
+    rawValue: "$0",
+    scopeLines: [],
+    balancerOn: true,
+    ...over,
+  })
+
+test("cell edit: a fee change recalculates the month and returns the schedule total (C-280)", () => {
+  const out = cellEdit({ type: "fee", rawValue: "$750" })
+  assert.equal(out.months[0]!.feeTotal, "$750.00")
+  assert.equal(out.months[0]!.totalAmount, "$10,750.00")
+  assert.equal(out.total, 21_250)
+})
+
+test("cell edit: a month with no mediaCosts gets zeroed channels before the write", () => {
+  const months = twoMonths()
+  delete (months[0] as any).mediaCosts
+  const out = cellEdit({ months, type: "media", mediaKey: "search", rawValue: "$1,000" })
+  assert.equal(out.months[0]!.mediaCosts.search, "$1,000.00")
+  assert.equal(out.months[0]!.mediaCosts.production, "$0.00")
+  assert.equal(out.months[0]!.mediaTotal, "$1,000.00")
+})
+
+test("cell edit: a typed line month rebalances against the auto reference, and client-pays balances to zero", () => {
+  const typed = { type: "lineItem" as const, mediaKey: "search", lineItemId: LINE, monthYear: "August 2026", rawValue: "4000" }
+  const out = cellEdit({ ...typed, autoReferenceMonths: twoMonths() })
+  assert.equal(lineIn(out.months[0]!).monthlyAmounts["August 2026"], 4_000)
+  assert.equal(lineIn(out.months[0]!).monthlyAmounts["September 2026"], 16_000)
+  assert.equal(lineIn(out.months[0]!).billingMode, "manual")
+
+  const paid = cellEdit({ ...typed, scopeLines: [{ lineItemId: LINE, flags: { clientPaysForMedia: true } }] })
+  const amounts = lineIn(paid.months[0]!).monthlyAmounts
+  assert.equal(amounts["August 2026"] + amounts["September 2026"], 0)
+})
+
+test("cell edit: a typed Production line month also writes the month's production", () => {
+  const months = twoMonths().map((m) => {
+    const li = (m.lineItems as any).search
+    return { ...m, lineItems: { production: li }, mediaCosts: { production: "$10,000.00" }, production: "$10,000.00" } as BillingMonth
+  })
+  const out = cellEdit({ months, type: "lineItem", mediaKey: "production", lineItemId: LINE, monthYear: "August 2026", rawValue: "2500", balancerOn: false })
+  assert.equal(out.months[0]!.production, "$2,500.00")
+  assert.equal(out.months[0]!.mediaCosts.production, "$2,500.00")
 })

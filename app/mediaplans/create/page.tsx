@@ -126,10 +126,7 @@ import {
   useManualBillingSpreadsheetCallbacks,
 } from "@/lib/billing/useManualBillingSpreadsheetCallbacks"
 import { isBillingBalancerEnabled } from "@/lib/billing/balancer"
-import {
-  getLineBalancingMonth,
-  rebalanceLineOnSchedule,
-} from "@/lib/billing/rebalanceLineOnSchedule"
+import { getLineBalancingMonth } from "@/lib/billing/rebalanceLineOnSchedule"
 import { getMediaTypeHeadersForSchedule } from "@/lib/billing/mediaTypeHeaders"
 import {
   billingOverrideLineIdsMatch,
@@ -371,6 +368,8 @@ import {
   type PrebillPrompt,
   recalculateManualBillingTotals,
   unprebillLineMonths,
+  applyManualBillingCellEdit,
+  type ManualBillingCellType,
 } from "@/app/mediaplans/_form/manualBilling"
 import { buildPlanBillingScheduleExcel } from "@/app/mediaplans/_form/billingScheduleExcel"
 import {
@@ -3054,116 +3053,27 @@ function CreateMediaPlan() {
 
   function handleManualBillingChange(
     index: number,
-    type: "media" | "fee" | "adServing" | "production" | "lineItem",
+    type: ManualBillingCellType,
     rawValue: string,
     mediaKey?: string,
     lineItemId?: string,
     monthYear?: string
   ) {
-    const copy = [...manualBillingMonths]
-    const numericValue = parseFloat(rawValue.replace(/[^0-9.-]/g, "")) || 0
-    const formatter = mbaCurrencyFormatter
-    const formattedValue = formatter.format(numericValue)
-    let lineItemValueChanged = false
-
-    if (type === "lineItem" && mediaKey && lineItemId && monthYear) {
-      const monthIndex = copy.findIndex((m) => m.monthYear === monthYear)
-      if (monthIndex >= 0) {
-        const liKeyForPrev = mediaKey as keyof NonNullable<BillingMonth["lineItems"]>
-        const prevAmount =
-          copy
-            .map((m) =>
-              (m.lineItems?.[liKeyForPrev] as BillingLineItem[] | undefined)?.find(
-                (li) => billingOverrideLineIdsMatch(String(li.id ?? ""), lineItemId)
-              )?.monthlyAmounts?.[monthYear]
-            )
-            .find((v) => typeof v === "number") ?? 0
-        if (prevAmount !== numericValue) lineItemValueChanged = true
-        syncLineItemMonthlyAmountAcrossAllMonthRows(
-          copy,
-          mediaKey,
-          lineItemId,
-          monthYear,
-          numericValue
-        )
-        const liKey = mediaKey as keyof NonNullable<BillingMonth["lineItems"]>
-        const lineItemsForTotals =
-          (copy[0]?.lineItems?.[liKey] as BillingLineItem[] | undefined) ??
-          copy
-            .map((m) => m.lineItems?.[liKey] as BillingLineItem[] | undefined)
-            .find((a) => a && a.length > 0)
-        if (lineItemsForTotals?.length) {
-          const mediaTypeTotal = lineItemsForTotals.reduce(
-            (sum, li) => sum + (li.monthlyAmounts[monthYear] || 0),
-            0
-          )
-          const mediaCosts = copy[monthIndex].mediaCosts
-          if (mediaCosts) {
-            ;(mediaCosts as Record<string, string>)[mediaKey] = formatter.format(mediaTypeTotal)
-          }
-        }
-      }
-    }
-
-    if (type === "media" && mediaKey && copy[index].mediaCosts?.hasOwnProperty(mediaKey)) {
-      ;(copy[index].mediaCosts as Record<string, string>)[mediaKey] = formattedValue
-      if (mediaKey === "production") {
-        copy[index].production = formattedValue
-      }
-    } else if (type === "fee") {
-      copy[index].feeTotal = formattedValue
-    } else if (type === "adServing") {
-      copy[index].adservingTechFees = formattedValue
-    } else if (type === "production") {
-      copy[index].production = formattedValue
-      if (copy[index].mediaCosts?.hasOwnProperty("production")) {
-        copy[index].mediaCosts.production = formattedValue
-      }
-    }
-
-    const mediaTotal = Object.entries(copy[index].mediaCosts || {}).reduce(
-      (sum, [key, current]) => {
-        if (key === "production") return sum
-        return sum + (parseFloat(String(current).replace(/[^0-9.-]/g, "")) || 0)
-      },
-      0
-    )
-    const feeTotal = parseFloat(String(copy[index].feeTotal || "$0").replace(/[^0-9.-]/g, "")) || 0
-    const adServingTotal =
-      parseFloat(String(copy[index].adservingTechFees || "$0").replace(/[^0-9.-]/g, "")) || 0
-    const productionTotal =
-      parseFloat(String(copy[index].production || "$0").replace(/[^0-9.-]/g, "")) || 0
-
-    copy[index].mediaTotal = formatter.format(mediaTotal)
-    copy[index].totalAmount = formatter.format(
-      mediaTotal + feeTotal + adServingTotal + productionTotal
-    )
-
-    const grandTotal = copy.reduce(
-      (acc, m) =>
-        acc + (parseFloat(String(m.totalAmount || "$0").replace(/[^0-9.-]/g, "")) || 0),
-      0
-    )
-
-    const nextMonthsRaw =
-      type === "lineItem" && lineItemId && lineItemValueChanged
-        ? applyBillingLineMode(copy, lineItemId, "manual")
-        : copy
-    let nextMonths = nextMonthsRaw
-    if (
-      isBillingBalancerEnabled() &&
-      type === "lineItem" &&
-      lineItemId &&
-      monthYear &&
-      lineItemValueChanged
-    ) {
-      nextMonths = rebalanceLineOnSchedule({
-        months: nextMonthsRaw,
-        lineItemId,
-      })
-    }
-    setManualBillingTotal(formatter.format(grandTotal))
-    setManualBillingMonths(nextMonths)
+    const next = applyManualBillingCellEdit({
+      months: manualBillingMonths,
+      index,
+      type,
+      rawValue,
+      mediaKey,
+      lineItemId,
+      monthYear,
+      scopeLines: mbaBillingScopeLines,
+      autoReferenceMonths: manualBillingAutoReferenceMonths,
+      balancerOn: isBillingBalancerEnabled(),
+      formatter: mbaCurrencyFormatter,
+    })
+    setManualBillingTotal(mbaCurrencyFormatter.format(next.total))
+    setManualBillingMonths(next.months)
   }
 
   const manualBillingMediaSections = useMemo(
