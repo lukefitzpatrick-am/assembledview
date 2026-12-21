@@ -64,7 +64,7 @@ afterEach(() => {
   host.remove()
 })
 
-function render(clientPays: boolean, onCellCommit = vi.fn()) {
+function render(clientPays: boolean, onCellCommit = vi.fn(), showAdServingTotal?: boolean) {
   act(() =>
     root.render(
       <Accordion type="multiple" value={["manual-billing-mp_search"]}>
@@ -78,6 +78,7 @@ function render(clientPays: boolean, onCellCommit = vi.fn()) {
           setMonths={vi.fn()}
           formatter={new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" })}
           scopeLines={[{ lineItemId: LINE, flags: { clientPaysForMedia: clientPays } }]}
+          showAdServingTotal={showAdServingTotal}
           onResetLine={vi.fn()}
           onPreBillToggle={vi.fn()}
           setLineBillingMode={vi.fn()}
@@ -107,6 +108,12 @@ describe("PlanManualBillingLines", () => {
     expect(aug.disabled).toBe(false)
     aug.onCommit("80")
     expect(onCellCommit).toHaveBeenCalledWith(0, "search", LINE, "August 2026", "80")
+  })
+
+  it("leaves out the ad serving column where the page's lines carry none (create)", () => {
+    render(false, vi.fn(), false)
+    expect(host.textContent).not.toContain("Ad Serving Total")
+    expect(host.querySelectorAll("thead th").length).toBe(5 + 2 + 1)
   })
 
   it("makes a client-pays line read only", () => {

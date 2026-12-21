@@ -19,7 +19,8 @@ import { mediaKeyMap } from "./planChannels"
 /**
  * The billing window's line sections, one per enabled media channel, for both
  * plan pages (C-280 R2): reset, Prebill, billing mode, a cell per month, and
- * the media and ad serving totals. A client-pays line's cells are read only.
+ * the media total (and ad serving total on edit). A client-pays line's cells
+ * are read only.
  * The page keeps the Provider, the Accordion and the fees, ad serving and
  * production section.
  */
@@ -34,12 +35,18 @@ export function PlanManualBillingLines(props: {
   onResetLine: (mediaKey: string, lineItemId: string) => void
   onPreBillToggle: (mediaKey: string, lineItemId: string, checked: boolean) => void
   setLineBillingMode: (lineItemId: string, mode: BillingLineMode) => void
+  /**
+   * Edit's billing lines carry their ad serving split; create's are built without
+   * ad serving rates, so the column would read $0.00 there. Default true.
+   */
+  showAdServingTotal?: boolean
   /** A typed cell left (the page's `handleManualBillingChange(monthIndex, "lineItem", ...)`). */
   onCellCommit: (monthIndex: number, mediaKey: string, lineItemId: string, monthYear: string, raw: string) => void
 }) {
   const { months, formatter } = props
   const monthYears = months.map((m) => m.monthYear)
   const balOn = isBillingBalancerEnabled()
+  const showAdServing = props.showAdServingTotal !== false
 
   return (
     <>
@@ -74,7 +81,7 @@ export function PlanManualBillingLines(props: {
                           </TableHead>
                         ))}
                         <TableHead className="text-right font-bold">Media Total</TableHead>
-                        <TableHead className="text-right">Ad Serving Total</TableHead>
+                        {showAdServing ? <TableHead className="text-right">Ad Serving Total</TableHead> : null}
                       </TableRow>
                     </TableHeader>
 
@@ -159,9 +166,11 @@ export function PlanManualBillingLines(props: {
                             <TableCell className="num text-right font-semibold">
                               {formatter.format(lineItem.totalAmount || 0)}
                             </TableCell>
-                            <TableCell className="num text-right text-muted-foreground">
-                              {formatter.format(lineItem.totalAdServingAmount || 0)}
-                            </TableCell>
+                            {showAdServing ? (
+                              <TableCell className="num text-right text-muted-foreground">
+                                {formatter.format(lineItem.totalAdServingAmount || 0)}
+                              </TableCell>
+                            ) : null}
                           </TableRow>
                         )
                       })}
@@ -180,9 +189,11 @@ export function PlanManualBillingLines(props: {
                         <TableCell className="num text-right">
                           {formatter.format(lineItems.reduce((sum, li) => sum + (li.totalAmount || 0), 0))}
                         </TableCell>
-                        <TableCell className="num text-right text-muted-foreground">
-                          {formatter.format(lineItems.reduce((sum, li) => sum + (li.totalAdServingAmount || 0), 0))}
-                        </TableCell>
+                        {showAdServing ? (
+                          <TableCell className="num text-right text-muted-foreground">
+                            {formatter.format(lineItems.reduce((sum, li) => sum + (li.totalAdServingAmount || 0), 0))}
+                          </TableCell>
+                        ) : null}
                       </TableRow>
                     </TableFooter>
                   </Table>

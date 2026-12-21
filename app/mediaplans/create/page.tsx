@@ -5279,6 +5279,7 @@ const handleSaveAll = async (opts?: {
                   setMonths={setManualBillingMonths}
                   formatter={mbaCurrencyFormatter}
                   scopeLines={mbaBillingScopeLines}
+                  showAdServingTotal={false}
                   onResetLine={handleManualBillingLineItemResetToAuto}
                   onPreBillToggle={handleManualBillingLineItemPreBillToggle}
                   setLineBillingMode={manualBillingSpreadsheetCallbacks.setLineBillingMode}
