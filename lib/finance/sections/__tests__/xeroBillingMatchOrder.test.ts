@@ -1,8 +1,8 @@
 /**
  * The nightly matcher picks the same winner whatever order the database
- * returns invoices in (29 Oct 2026). Live case: INV-1426 (26 Aug, bare
- * number in the Reference, so plus or minus one month) and INV-1501 (30 Sep,
- * PO) both reach PENFOLD018 September.
+ * returns invoices in (29 Oct 2026). Live case: INV-1426 (26 Aug) and
+ * INV-1501 (30 Sep) for PENFOLD018 September; since Q871 only the
+ * September invoice can take it.
  */
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
@@ -82,9 +82,9 @@ test("INV-1426 vs INV-1501 for PENFOLD018 Sep: same winner in either row order",
   const a = matchXeroInvoicesToAppRecords({ masters, records: [sep], invoices: [inv1426, inv1501] })
   const b = matchXeroInvoicesToAppRecords({ masters, records: [sep], invoices: [inv1501, inv1426] })
   assert.deepEqual(stamps(a), stamps(b))
-  // Earlier issue date goes first and takes the month.
-  assert.deepEqual(stamps(a), { baa63fd9: ["media:PENFOLD018:2026-09"] })
-  const loser = b.find((d) => d.xeroInvoiceId === "247e71f5")
+  // Q871: only the September invoice can take the September record.
+  assert.deepEqual(stamps(a), { "247e71f5": ["media:PENFOLD018:2026-09"] })
+  const loser = b.find((d) => d.xeroInvoiceId === "baa63fd9")
   assert.equal(loser?.kind, "suggestion")
 })
 
@@ -166,4 +166,7 @@ test("stage SQL: auto writes skip manual rows; loads are ordered; unlink only to
   assert.match(src, /ORDER BY invoice_key/)
   assert.match(src, /WHERE matched_xero_invoice_id = \$1/)
   assert.match(src, /invoiceNumber: text\(row\.invoice_number\)/)
+  // Q871: stale clears touch automatic links only, and never after an empty invoice load.
+  assert.match(src, /AND matched_by = 'auto'\s+AND matched_xero_invoice_id = \$2/)
+  assert.match(src, /loaded\.invoices\.length > 0/)
 })

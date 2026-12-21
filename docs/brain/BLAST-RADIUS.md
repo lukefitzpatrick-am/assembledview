@@ -194,7 +194,7 @@ Detail by id: [modules/finance-billing.md](./modules/finance-billing.md#blast-ra
 | `components/charts/system/bar-charts.tsx` `ComboChart` `sharedAxis` | `ComboChart` | (see detail) | B-110 |
 | `components/charts/system/bar-charts.tsx` `yAxisWidth` | `BarChart`, `StackedBarChart` | (see detail) | B-111 |
 | `TopCreativeStrip` / `LineItemBlock` creative panel | `lineItemId` | `present.test.ts`, `TopCreativeStrip.test.tsx` | B-112 |
-| `lib/finance/sections/xeroBillingMatch.ts` / `lib/xero/stages/matchBillingRecords.ts` / `draftMatch.ts` / `GET\|POST /api/finance/sections/draft-match` / `/finance/in-xero` | `compareInvoicesForMatch`, `xero_invoice_id`, `approved_amount_cents`, `approved_at`, `matcher/threeTier.ts` | `lib/finance/sections/__tests__/xeroBillingMatchOrder.test.ts` | B-113 |
+| `lib/finance/sections/xeroBillingMatch.ts` / `lib/xero/stages/matchBillingRecords.ts` / `lib/finance/xeroCampaignMonth.ts` / `draftMatch.ts` / `GET\|POST /api/finance/sections/draft-match` / `/finance/in-xero` | `compareInvoicesForMatch`, `staleAutoLinks`, `buildCampaignMonths`, `xero_invoice_id`, `approved_amount_cents`, `approved_at`, `matcher/threeTier.ts` | `lib/finance/sections/__tests__/xeroBillingMatchOrder.test.ts`, `lib/finance/__tests__/xeroCampaignMonth.test.ts` | B-113 |
 
 ### KPI
 Detail by id: [modules/kpi.md](./modules/kpi.md#blast-radius-detail).

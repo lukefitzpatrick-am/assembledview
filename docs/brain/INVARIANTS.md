@@ -528,7 +528,7 @@ Detail by id: [modules/data-quality.md](./modules/data-quality.md#invariant-deta
 - A finding with no plan names its own owner. … [I-421]
 - A warehouse read that fails writes no Data quality findings, so it never resolves open items. [I-422]
 - Owner overdue emails (`data_quality_owner_emails`) go Monday mornings only, once per week per the `report_digest_sends` claim, to owners with an address; unassigned items are never emailed. [I-423]
-- The weekly Xero check email (`xero_differs_digest`, `lib/finance/xeroDiffersDigest.ts`) is read only, goes Monday only, once per … and is paused (`PAUSED`) until the campaign-and-month check ships [I-424]
+- The weekly Xero check email (`xero_differs_digest`, `lib/finance/xeroDiffersDigest.ts`) is read only, goes Monday only, once per … and lists campaign months, not single invoices [I-424]
 
 
 ## Fixes and features
@@ -646,6 +646,7 @@ Detail by id: [modules/shared-core.md](./modules/shared-core.md#invariant-detail
 - **AA pack reminders go to Auth0 admins on the Melbourne 10th, 15th and 17th.** `GET /api/cron/billing-partner-reminders` is `30 21 * * *`. … [I-527]
 - **The weekday overdue digest is internal and idempotent.** `GET /api/cron/overdue-digest` emails ops only when `OVERDUE_DIGEST_ENABLED` is exactly … [I-528]
 - **Xero billing match runs on the invoices cron and does not authorise.** After ingest, `stageMatchBillingRecords` … [I-529]
+- **The Xero check compares campaign-and-month totals:** every invoice for one MBA issued in a month against that MBA's AV billing for the month, no month borrowed … [I-587]
 - **Clearance mail does not authorise.** After the billing match, each month with an `exported_at` row can email `ACCOUNTS_NOTIFY_EMAIL` (cc … [I-530]
 - **Invoiced vs expected is a view, not a store.** `/finance/reports/invoiced-vs-expected` reads `finance_billing_records` joined to `xero_ar_invoices` on `matched_xero_invoice_id`. … [I-531]
 - **Plan reconciliation is a check, not a gate (FP-2a).** `/finance/reports/plan-reconciliation` compares, per media MBA-month, the finance figure … [I-532]
