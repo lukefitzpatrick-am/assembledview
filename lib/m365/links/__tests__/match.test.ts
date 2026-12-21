@@ -30,6 +30,8 @@ test("mbaFromFolderName reads an MBA at the end of the name, any case", () => {
 test("General and zz folders are skipped", () => {
   assert.equal(isSkippedFolder("General"), true)
   assert.equal(isSkippedFolder("zz Legacy (Drive)"), true)
+  assert.equal(isSkippedFolder("zz Previous Campaigns"), true)
+  assert.equal(isSkippedFolder("zz - Summer Sale - BOSS009"), false, "a campaign's own zz folder can still be linked (Q911)")
   assert.equal(isSkippedFolder("Summer burgers - krusty012"), false)
 })
 

@@ -68,7 +68,8 @@ const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase()
 
 export function isSkippedFolder(name: string): boolean {
   const n = norm(name)
-  return n === "general" || n.startsWith("zz")
+  // zz Previous Campaigns, zz Legacy and the like; a campaign's own "zz - <name> - <mba>" folder (Q911) is still a campaign.
+  return n === "general" || (n.startsWith("zz") && !/^zz\s*-\s/.test(n))
 }
 
 /** Teams whose name ends with a code AV knows, and the rest. */

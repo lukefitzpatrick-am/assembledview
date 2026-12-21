@@ -23,7 +23,8 @@ export type MadeFolder = { id: string; name: string; webUrl: string; driveId: st
 
 export type GraphWriter = {
   /** A standard channel, or a private one when `privateMembers` is given (first = owner, NDA prospects). */
-  createChannel(teamId: string, displayName: string, description: string, opts?: { privateMembers?: string[] }): Promise<MadeChannel>
+  /** A standard channel is shown in every member's channel list (isFavoriteByDefault, Q916) unless `hidden`. */
+  createChannel(teamId: string, displayName: string, description: string, opts?: { privateMembers?: string[]; hidden?: boolean }): Promise<MadeChannel>
   siteId(sitePath: string): Promise<string>
   /** A folder under parentId ("root" for the library root), made if missing. `made` is false when it was already there. */
   ensureFolder(siteId: string, parentId: string, name: string): Promise<MadeFolder & { made: boolean }>
@@ -170,12 +171,19 @@ export function createGraphWriter(input: {
         roles: i === 0 ? ["owner"] : [],
         "user@odata.bind": `${base}/users('${email}')`,
       }))
-      const { json } = await call("POST", `/teams/${encodeURIComponent(teamId)}/channels`, `a new channel "${displayName}"`, {
-        displayName,
-        description,
-        membershipType: people ? "private" : "standard",
-        ...(members ? { members } : {}),
-      })
+      const body = { displayName, description, membershipType: people ? "private" : "standard", ...(members ? { members } : {}) }
+      const path = `/teams/${encodeURIComponent(teamId)}/channels`
+      const what = `a new channel "${displayName}"`
+      const showForAll = !people && !opts?.hidden
+      // Microsoft documents isFavoriteByDefault for Create team only (Q916). If a tenant refuses it here,
+      // the channel is still made, just not shown for everyone: never fail a set-up over it.
+      const { json } = showForAll
+        ? await call("POST", path, what, { ...body, isFavoriteByDefault: true }).catch((err: unknown) => {
+            if (!(err instanceof GraphReadError && err.status === 400)) throw err
+            console.warn("[m365 createChannel] isFavoriteByDefault refused, made without it:", err.message)
+            return call("POST", path, what, body)
+          })
+        : await call("POST", path, what, body)
       const c = json as { id?: string; webUrl?: string }
       if (!c?.id) throw new GraphReadError(502, "Microsoft made the channel but gave no id.")
       return { id: c.id, webUrl: c.webUrl ?? null }
@@ -440,14 +448,20 @@ const BAD = /[~#%&*{}+/\\:<>?|'",]/g
  * characters, without the characters Teams refuses. The MBA always stays at
  * the end; the campaign name is shortened first.
  */
-export function campaignChannelName(campaignName: string, mba: string): string {
+export function campaignChannelName(campaignName: string, mba: string, prefix = ""): string {
   const suffix = ` - ${mba.trim()}`
   const clean = campaignName.replace(BAD, " ").replace(/\s+/g, " ").trim().replace(/^[._\s]+/, "")
-  const room = 50 - suffix.length
+  const room = 50 - suffix.length - prefix.length
   const head = clean.length > room ? clean.slice(0, room).trim() : clean
-  const name = head ? `${head}${suffix}` : mba.trim()
+  const name = head ? `${prefix}${head}${suffix}` : `${prefix}${mba.trim()}`
   return name.replace(/\.+$/, "")
 }
+
+/** What a campaign channel becomes 3 months after it ends (Q911-913): "zz - <campaign name> - <mba>", still at most 50 characters. */
+export const ZZ_CHANNEL_PREFIX = "zz - "
+export const zzChannelName = (campaignName: string, mba: string) => campaignChannelName(campaignName, mba, ZZ_CHANNEL_PREFIX)
+/** True for a channel or folder name the zz rule already gave (any case or spacing). */
+export const isZzName = (name: string) => /^zz\s*-\s/i.test(name.trim())
 
 /** Same domain as STAFF_ROSTER_EMAIL_DOMAIN (lib/codex/rosterEligibility.ts); kept here so this file has no auth imports. */
 const STAFF_ROSTER_EMAIL_DOMAIN = "assembledmedia.com.au"

@@ -5,6 +5,7 @@ import { normaliseEmail } from "@/lib/email/address"
 import { isFeatureOn } from "@/lib/features/server"
 import {
   dueToMove,
+  dueToRename,
   moveBack,
   moveCampaignNow,
   recentMoves,
@@ -21,9 +22,10 @@ export const maxDuration = 300
 
 /**
  * zz Previous Campaigns (admins, switch m365_previous_campaigns, SQL 0167):
- *   GET                              clients the daily rule acts on, what it would move next (AV's records only),
+ *   GET                              clients the daily rule acts on, what it would rename "zz - " and move next
+ *                                    (AV's records only: the catch-up preview, Q914),
  *                                    campaigns a person moved back, and the newest moves
- *   POST { action: "run" }           runs the daily rule now (the same as the morning run)
+ *   POST { action: "run" }           runs the daily rule now (the same as the morning run: up to 20 renames and 20 moves)
  *   POST { action: "move", mba }     moves one campaign now
  *   POST { action: "back", mba }     Move back: folder back to the top of the library, channel unarchived
  *   POST { action: "client_on" | "client_off", code }   turns the daily rule on or off for one client
@@ -39,9 +41,10 @@ export async function GET(request: NextRequest) {
   try {
     const clients = await rolloutClients()
     if (clients === null) return notReady()
-    const [{ due, held }, moves, links] = await Promise.all([dueToMove(clients.map((c) => c.code)), recentMoves(), listActiveLinks()])
+    const codes = clients.map((c) => c.code)
+    const [{ due, held }, renames, moves, links] = await Promise.all([dueToMove(codes), dueToRename(codes), recentMoves(), listActiveLinks()])
     const linkedClients = (links ?? []).filter((l) => l.recordType === "client" && l.clientCode).map((l) => ({ code: l.clientCode!, name: l.name }))
-    return NextResponse.json({ ready: true, clients, linkedClients, due, held, moves: moves ?? [] })
+    return NextResponse.json({ ready: true, clients, linkedClients, due, held, renames, moves: moves ?? [] })
   } catch (err) {
     console.error("[api/admin/m365-links/previous-campaigns GET]", err)
     return NextResponse.json({ error: "Could not read the moves." }, { status: 500 })

@@ -21,7 +21,7 @@ import { isSkippedFolder, mbaFromFolderName } from "@/lib/m365/links/match"
 import { activeMove } from "@/lib/m365/links/previousCampaigns.server"
 import { insertLinks } from "@/lib/m365/links/store.server"
 import { latestCampaignTemplate } from "@/lib/m365/links/templates.server"
-import { campaignChannelName } from "@/lib/m365/links/write"
+import { campaignChannelName, isZzName, zzChannelName } from "@/lib/m365/links/write"
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase()
 const active = isNull(m365Links.archivedAt)
@@ -58,8 +58,10 @@ export async function campaignTeamsAudit(mba: string): Promise<AuditOutcome> {
     const siteId = await writer.siteId(target.sitePath)
     const channel = link.teamId && link.channelId ? (await reader.listChannels(link.teamId)).find((c) => c.id === link.channelId) : undefined
     const children = (await writer.listChildren(siteId, target.itemId)).filter((c) => c.isFolder)
+    const name = await campaignName(link.recordKey)
     const audit = auditCampaign({
-      expectedChannelName: campaignChannelName(await campaignName(link.recordKey), link.recordKey),
+      // A channel the zz rule renamed (3 months after its end, Q911) keeps its "zz - " name: never offer to undo it.
+      expectedChannelName: channel && isZzName(channel.displayName) ? zzChannelName(name, link.recordKey) : campaignChannelName(name, link.recordKey),
       currentName: channel?.displayName ?? link.name,
       hasChannel: Boolean(channel),
       template: template.folders,

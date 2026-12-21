@@ -26,11 +26,14 @@ export function australianFy(ymd: string | null | undefined): string | null {
 }
 
 /** The same day 6 calendar months earlier, clamped to the month's last day ("2026-08-31" -> "2026-02-28"). */
-export function sixMonthsBefore(todayYmd: string): string {
+export const sixMonthsBefore = (todayYmd: string) => monthsBefore(todayYmd, 6)
+
+/** The same day `n` (1 to 12) calendar months earlier, clamped to the month's last day. */
+export function monthsBefore(todayYmd: string, n: number): string {
   const m = YMD.exec(todayYmd)
   if (!m) throw new Error(`Not a date: ${todayYmd}`)
   let year = Number(m[1])
-  let month = Number(m[2]) - 6
+  let month = Number(m[2]) - n
   if (month < 1) {
     month += 12
     year -= 1
@@ -50,6 +53,17 @@ export function moveReason(input: { status: string | null | undefined; published
   const end = (input.publishedEnd ?? "").trim()
   if (YMD.test(end) && end < sixMonthsBefore(todayYmd)) return "ended"
   return null
+}
+
+/**
+ * True when a campaign's channel is due its "zz - " name (Q911-913): the end
+ * date on its published plan is more than 3 months ago. Cancelled campaigns
+ * are left to the move, which takes them at once.
+ */
+export function zzRenameDue(input: { status: string | null | undefined; publishedEnd: string | null | undefined }, todayYmd: string): boolean {
+  if ((input.status ?? "").trim().toLowerCase() === "cancelled") return false
+  const end = (input.publishedEnd ?? "").trim()
+  return YMD.test(end) && end < monthsBefore(todayYmd, 3)
 }
 
 /** Names compared the way people read them: tabs and runs of spaces count as one space, any case. */

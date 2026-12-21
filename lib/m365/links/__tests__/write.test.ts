@@ -47,11 +47,28 @@ test("making things only ever sends GET or POST", async () => {
   const channel = JSON.parse(calls[0].body ?? "{}")
   assert.equal(channel.membershipType, "standard")
   assert.equal(channel.members, undefined)
+  assert.equal(channel.isFavoriteByDefault, true, "a standard channel shows for every member (Q916)")
   await writer.createChannel("t1", "Chum Bucket", "d", { privateMembers: ["sandy@assembledmedia.com.au", "sam@assembledmedia.com.au"] })
   const priv = JSON.parse(calls[calls.length - 1].body ?? "{}")
   assert.equal(priv.membershipType, "private")
   assert.deepEqual(priv.members.map((m: { roles: string[] }) => m.roles), [["owner"], []], "the first person owns the private channel")
   assert.match(priv.members[0]["user@odata.bind"], /users\('sandy@assembledmedia\.com\.au'\)$/)
+  assert.equal(priv.isFavoriteByDefault, undefined)
+})
+
+test("createChannel still makes the channel when Microsoft refuses isFavoriteByDefault, and hidden leaves it out", async () => {
+  const { calls, writer } = fake((req) => {
+    const body = JSON.parse(req.body ?? "{}")
+    if (body.isFavoriteByDefault) return { status: 400, body: { error: { code: "BadRequest", message: "isFavoriteByDefault not allowed" } } }
+    return { status: 201, body: { id: "ch-1", webUrl: "https://teams/ch-1" } }
+  })
+  const made = await writer.createChannel("t1", "Patty Launch - krusty012", "d")
+  assert.equal(made.id, "ch-1")
+  assert.equal(calls.length, 2)
+  assert.equal(JSON.parse(calls[1].body ?? "{}").isFavoriteByDefault, undefined)
+  await writer.createChannel("t1", "zz Previous Campaigns", "d", { hidden: true })
+  assert.equal(calls.length, 3)
+  assert.equal(JSON.parse(calls[2].body ?? "{}").isFavoriteByDefault, undefined)
 })
 
 test("ensureFolder reuses a folder that is already there instead of failing or replacing it", async () => {

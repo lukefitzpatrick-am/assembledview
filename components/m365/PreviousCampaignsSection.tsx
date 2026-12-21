@@ -37,9 +37,11 @@ type State = {
   linkedClients: { code: string; name: string }[]
   due: Due[]
   held: Skip[]
+  renames: Rename[]
   moves: Move[]
 }
-type RunResult = { moved: { mba: string; to: string; archived: boolean; error?: string }[]; skipped: Skip[]; left: number }
+type Rename = { mba: string; clientCode: string; campaignName: string; linkName: string; zzName: string }
+type RunResult = { renamed: { mba: string }[]; moved: { mba: string; to: string; archived: boolean; error?: string }[]; skipped: Skip[]; left: number }
 
 const reasonText = (r: string) => (r in REASON_TEXT ? REASON_TEXT[r as MoveReason] : "Moved by a person")
 
@@ -62,7 +64,7 @@ function Section() {
     const b = ((await res?.json().catch(() => null)) ?? {}) as Partial<State> & { error?: string }
     if (!res?.ok) return setError(b.error ?? "Could not read the moves.")
     setError(null)
-    setState({ clients: b.clients ?? [], linkedClients: b.linkedClients ?? [], due: b.due ?? [], held: b.held ?? [], moves: b.moves ?? [] })
+    setState({ clients: b.clients ?? [], linkedClients: b.linkedClients ?? [], due: b.due ?? [], held: b.held ?? [], renames: b.renames ?? [], moves: b.moves ?? [] })
   }, [])
 
   useEffect(() => {
@@ -157,7 +159,7 @@ function Section() {
             void post("run", { action: "run" }, (b) => {
               const r = b as unknown as RunResult
               setRun(r)
-              return `Moved ${r.moved?.length ?? 0}, skipped ${r.skipped?.length ?? 0}${r.left ? `, ${r.left} left for the next run` : ""}.`
+              return `Renamed ${r.renamed?.length ?? 0}, moved ${r.moved?.length ?? 0}, skipped ${r.skipped?.length ?? 0}${r.left ? `, ${r.left} left for the next run` : ""}.`
             })
           }
         >
@@ -174,13 +176,43 @@ function Section() {
                 {m.mba}: {m.error}
               </li>
             ))}
-          {run.skipped.map((s) => (
-            <li key={`s-${s.mba}`}>
+          {run.skipped.map((s, i) => (
+            <li key={`s-${i}-${s.mba}`}>
               Skipped {s.mba}: {s.why}
             </li>
           ))}
         </ul>
       ) : null}
+
+      <div className="space-y-2">
+        <h3 className="text-sm font-medium">Next to rename &quot;zz - &quot; ({state.renames.length})</h3>
+        <p className="text-sm text-muted-foreground">
+          Channels of campaigns that ended more than 3 months ago get &quot;zz - &quot; in front, so they sit at the bottom of the Team. Teams renames each folder about a minute
+          later. Run now renames up to 20 at a time; press it again for the rest.
+        </p>
+        {state.renames.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nothing is due for the clients turned on.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Client</TableHead>
+                <TableHead>Now</TableHead>
+                <TableHead>Becomes</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {state.renames.map((r) => (
+                <TableRow key={`r-${r.mba}`}>
+                  <TableCell>{r.clientCode}</TableCell>
+                  <TableCell>{r.linkName}</TableCell>
+                  <TableCell>{r.zzName}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
 
       <div className="space-y-2">
         <h3 className="text-sm font-medium">Next to move ({state.due.length})</h3>

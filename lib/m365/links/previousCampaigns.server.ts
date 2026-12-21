@@ -35,11 +35,12 @@ import {
   PREVIOUS_CAMPAIGNS_NAME,
   restoredDescription,
   sameName,
+  zzRenameDue,
   type MoveReason,
 } from "@/lib/m365/links/previousCampaigns"
 import { sitePathOf } from "@/lib/m365/links/scan"
 import { PREVIOUS_CAMPAIGNS_MARKER } from "@/lib/m365/links/templates.server"
-import type { GraphWriter } from "@/lib/m365/links/write"
+import { isZzName, zzChannelName, type GraphWriter } from "@/lib/m365/links/write"
 
 const DAILY_RULE = "daily rule"
 /** Most folders one daily run moves; the rest go the next day (each move is a few Graph calls). */
@@ -63,7 +64,15 @@ export type Candidate = {
   linkReady: boolean
 }
 export type Skip = { mba: string; clientCode: string; why: string }
-export type RunResult = { moved: { mba: string; clientCode: string; to: string; archived: boolean; error?: string }[]; skipped: Skip[]; left: number }
+/** A campaign whose channel is due its "zz - " name, with the link AV keeps for it. */
+export type RenameCandidate = Candidate & { linkId: number; linkName: string; webUrl: string; zzName: string }
+export type RunResult = {
+  /** Channels given their "zz - " name this run (Q911-913). Teams renames each folder about a minute later. */
+  renamed: { mba: string; clientCode: string; from: string; to: string }[]
+  moved: { mba: string; clientCode: string; to: string; archived: boolean; error?: string }[]
+  skipped: Skip[]
+  left: number
+}
 
 async function ready(): Promise<Fail | null> {
   if (!(await isMarkerApplied(PREVIOUS_CAMPAIGNS_MARKER))) return fail(503, "Run SQL 0167 first.")
@@ -129,6 +138,7 @@ type LinkedCampaign = {
   webUrl: string
   linkStatus: string
   linkId: number
+  linkName: string
 }
 
 async function linkedCampaigns(where: { codes?: string[]; mba?: string }): Promise<LinkedCampaign[]> {
@@ -150,6 +160,7 @@ async function linkedCampaigns(where: { codes?: string[]; mba?: string }): Promi
       webUrl: m365Links.webUrl,
       linkStatus: m365Links.status,
       linkId: m365Links.id,
+      linkName: m365Links.name,
     })
     .from(m365Links)
     .innerJoin(mediaPlanMasters, sql`lower(${mediaPlanMasters.mbaNumber}) = lower(${m365Links.recordKey})`)
@@ -212,6 +223,26 @@ export async function dueToMove(codes: string[], today = getMelbourneTodayISO())
   return { due, held }
 }
 
+/**
+ * Campaigns whose channel is due its "zz - " name (3 months after the
+ * published end date, Q911-913), from AV's own records: the link's folder
+ * name doesn't start with "zz - " yet, and the campaign isn't in zz Previous
+ * Campaigns (an archived channel keeps its name, Q511). Moved back campaigns
+ * count again. This list is the preview for the catch-up (Q914).
+ */
+export async function dueToRename(codes: string[], today = getMelbourneTodayISO()): Promise<RenameCandidate[]> {
+  const campaigns = codes.length ? await linkedCampaigns({ codes }) : []
+  const moves = await latestMoves(campaigns.map((c) => c.mba))
+  return campaigns
+    .filter((c) => !isZzName(c.linkName) && zzRenameDue({ status: c.status, publishedEnd: c.publishedEnd }, today))
+    .filter((c) => {
+      const mv = moves.get(c.mba.toLowerCase())
+      return !mv || Boolean(mv.undoneAt)
+    })
+    .map((c) => ({ ...toCandidate(c, "ended"), linkId: c.linkId, linkName: c.linkName, webUrl: c.webUrl, zzName: zzChannelName(c.campaignName, c.mba) }))
+    .sort((a, b) => a.clientCode.localeCompare(b.clientCode) || a.mba.localeCompare(b.mba))
+}
+
 /** The campaign's current move (not moved back), or null. Undefined before 0167. */
 export async function activeMove(mba: string): Promise<MoveRow | null | undefined> {
   if (await ready()) return undefined
@@ -254,7 +285,7 @@ async function fyFolder(writer: GraphWriter, ctx: TeamContext, fy: string, clien
   if (known) return known
   if (!ctx.previousId) {
     if (!ctx.channels.some((c) => sameName(c.displayName, PREVIOUS_CAMPAIGNS_NAME))) {
-      const made = await writer.createChannel(ctx.teamId, PREVIOUS_CAMPAIGNS_NAME, PREVIOUS_CAMPAIGNS_DESCRIPTION)
+      const made = await writer.createChannel(ctx.teamId, PREVIOUS_CAMPAIGNS_NAME, PREVIOUS_CAMPAIGNS_DESCRIPTION, { hidden: true })
       ctx.channels.push({ id: made.id, displayName: PREVIOUS_CAMPAIGNS_NAME })
       await log(clientCode, actor, "previous_campaigns_channel_made", "success", undefined, "client")
     }
@@ -346,6 +377,53 @@ async function moveOne(
   }
 }
 
+/** `retry`: Microsoft refused or failed this time; the campaign must not move before its rename (Q907 a). */
+type RenameOutcome = { ok: true; renamed: boolean; from: string } | { ok: false; why: string; retry?: boolean }
+
+/**
+ * Gives one campaign channel its "zz - " name (Q911-913), and keeps AV's copy
+ * of the folder's name and address in step. Teams renames the channel's
+ * folder by itself about a minute after the channel (C-669), so a channel
+ * already renamed only gets its link refreshed: the next run picks up the new
+ * folder name. Never throws; Graph failures come back as `why`.
+ */
+async function renameOne(writer: GraphWriter, ctx: TeamContext, c: RenameCandidate, actor: string): Promise<RenameOutcome> {
+  if (!c.linkReady || !c.itemId || !c.teamId) return { ok: false, why: "Its Teams link isn't ready (set-up not finished)." }
+  if (!c.channelId) return { ok: false, why: "No channel is linked, so there is nothing to rename." }
+  const mine = channelsForMba(ctx.channels, c.mba)
+  if (mine.length > 1) return { ok: false, why: `${mine.length} channels end in ${c.mba}. Remove the spare channel by hand first.` }
+  if (mine.length === 0 || mine[0].id !== c.channelId) return { ok: false, why: `The linked channel isn't the one named for ${c.mba}. Check the campaign's Teams link.` }
+  const from = mine[0].displayName
+  try {
+    let renamed = false
+    if (!isZzName(from)) {
+      const channel = await writer.getChannel(c.teamId, c.channelId)
+      if (channel.membershipType !== "standard") return { ok: false, why: `It is a ${channel.membershipType || "non-standard"} channel. AV only renames standard channels.` }
+      if (channel.isArchived) return { ok: false, why: "Its channel is archived, so Teams won't rename it. Unarchive it in Teams first, or leave it." }
+      await writer.renameChannel(c.teamId, c.channelId, c.zzName)
+      mine[0].displayName = c.zzName
+      renamed = true
+      await log(c.mba, actor, "channel_zz_renamed", "success", `${from} -> ${c.zzName}`)
+    }
+    // Whatever Microsoft shows for the folder now (the old name until Teams catches up).
+    const item = await writer.getItem(ctx.siteId, c.itemId)
+    if (item.name !== c.linkName || (item.webUrl && item.webUrl !== c.webUrl)) {
+      await getDb()
+        .update(m365Links)
+        .set({ name: item.name, ...(item.webUrl ? { webUrl: item.webUrl } : {}), updatedAt: sql`now()` })
+        .where(eq(m365Links.id, c.linkId))
+    }
+    if (!renamed && !isZzName(item.name)) {
+      return { ok: false, why: `The channel is "${from}" but its folder is still "${item.name}". Teams usually renames the folder within a minute; if it stays, rename the folder by hand in SharePoint to match the channel.` }
+    }
+    return { ok: true, renamed, from }
+  } catch (err) {
+    const why = message(err, "Microsoft 365 refused the rename.")
+    await log(c.mba, actor, "channel_zz_renamed", "failure", why)
+    return { ok: false, why, retry: true }
+  }
+}
+
 /**
  * SharePoint's own words for a folder it won't move because something in it is
  * held (a retention label that makes a file a record, or a hold), put plainly.
@@ -391,21 +469,26 @@ async function archive(writer: GraphWriter, teamId: string, channelId: string, f
 }
 
 /**
- * The daily rule: for every client it is turned on for, moves what is due
- * (at most `limit` a run), and retries any channel archive that failed.
+ * The daily rule: for every client it is turned on for, first gives ended
+ * campaigns' channels their "zz - " name (3 months, Q907 a: rename comes
+ * first), then moves what is due (6 months or cancelled), at most `limit`
+ * renames and `limit` moves a run, and retries any channel archive that
+ * failed. A campaign renamed in a run moves on a later run, once Teams has
+ * renamed its folder. Pressing Run now again works through a backlog (Q914).
  */
 export async function runPreviousCampaigns(actor = DAILY_RULE, limit = DAILY_LIMIT): Promise<RunResult | Fail> {
   const notReady = await writeReady()
   if (notReady) return notReady
   const codes = ((await rolloutClients()) ?? []).map((c) => c.code)
   const { due, held } = await dueToMove(codes)
+  const toRename = await dueToRename(codes)
   // Every move whose channel archive failed, for any client (a person's Move included).
   const archiveRetry = await getDb()
     .select()
     .from(m365CampaignMoves)
     .where(and(isNull(m365CampaignMoves.undoneAt), eq(m365CampaignMoves.channelArchived, false)))
-  const result: RunResult = { moved: [], skipped: [...held], left: 0 }
-  if (due.length === 0 && archiveRetry.length === 0) return result
+  const result: RunResult = { renamed: [], moved: [], skipped: [...held], left: 0 }
+  if (due.length === 0 && archiveRetry.length === 0 && toRename.length === 0) return result
   const clients = provisioningClients()
   const db = getDb()
   for (const mv of archiveRetry) {
@@ -413,16 +496,8 @@ export async function runPreviousCampaigns(actor = DAILY_RULE, limit = DAILY_LIM
     await db.update(m365CampaignMoves).set(done.ok ? { channelArchived: true, lastError: null } : { lastError: done.error }).where(eq(m365CampaignMoves.id, mv.id))
   }
   const contexts = new Map<string, TeamContext | Fail>()
-  // Only real moves count toward the limit: a campaign skipped every day never blocks the rest.
-  for (const [i, c] of due.entries()) {
-    if (result.moved.length >= limit) {
-      result.left = due.length - i
-      break
-    }
-    if (!c.teamId || !c.sitePath) {
-      result.skipped.push({ mba: c.mba, clientCode: c.clientCode, why: "Its Teams link has no Team or site." })
-      continue
-    }
+  const contextOf = async (c: Candidate): Promise<TeamContext | Fail> => {
+    if (!c.teamId || !c.sitePath) return fail(409, "Its Teams link has no Team or site.")
     const key = `${c.teamId}|${c.sitePath}`
     if (!contexts.has(key)) {
       contexts.set(
@@ -430,7 +505,44 @@ export async function runPreviousCampaigns(actor = DAILY_RULE, limit = DAILY_LIM
         await teamContext(clients.writer, clients.reader, c.teamId, c.sitePath).catch((err: unknown) => fail(err instanceof GraphReadError ? err.status : 502, message(err, "Could not read the Team."))),
       )
     }
-    const ctx = contexts.get(key)!
+    return contexts.get(key)!
+  }
+  // Renamed this run, past the rename limit, or a rename Microsoft failed: these move on a later run, after
+  // their rename (Q907 a). A lasting skip (archived, private, two channels) never holds a move back.
+  const renameFirst = new Set<string>()
+  let renameLeft = 0
+  // Only real renames count toward the limit; a link refresh is one read.
+  for (const [i, c] of toRename.entries()) {
+    if (result.renamed.length >= limit) {
+      renameLeft = toRename.length - i
+      for (const rest of toRename.slice(i)) renameFirst.add(rest.mba.toLowerCase())
+      break
+    }
+    const ctx = await contextOf(c)
+    if ("ok" in ctx) {
+      result.skipped.push({ mba: c.mba, clientCode: c.clientCode, why: ctx.error })
+      continue
+    }
+    const out = await renameOne(clients.writer, ctx, c, actor)
+    if (!out.ok) {
+      result.skipped.push({ mba: c.mba, clientCode: c.clientCode, why: out.why })
+      if (out.retry) renameFirst.add(c.mba.toLowerCase())
+    } else if (out.renamed) {
+      result.renamed.push({ mba: c.mba, clientCode: c.clientCode, from: out.from, to: c.zzName })
+      renameFirst.add(c.mba.toLowerCase())
+    }
+  }
+  // Only real moves count toward the limit: a campaign skipped every day never blocks the rest.
+  for (const [i, c] of due.entries()) {
+    if (result.moved.length >= limit) {
+      result.left = due.length - i
+      break
+    }
+    if (renameFirst.has(c.mba.toLowerCase())) {
+      result.skipped.push({ mba: c.mba, clientCode: c.clientCode, why: "Its channel gets its zz name first. It moves on the next run, once Teams has renamed its folder." })
+      continue
+    }
+    const ctx = await contextOf(c)
     if ("ok" in ctx) {
       result.skipped.push({ mba: c.mba, clientCode: c.clientCode, why: ctx.error })
       continue
@@ -439,6 +551,7 @@ export async function runPreviousCampaigns(actor = DAILY_RULE, limit = DAILY_LIM
     if (out.ok) result.moved.push({ mba: c.mba, clientCode: c.clientCode, to: out.to, archived: out.archived, error: out.error })
     else result.skipped.push({ mba: c.mba, clientCode: c.clientCode, why: out.why })
   }
+  result.left += renameLeft
   return result
 }
 

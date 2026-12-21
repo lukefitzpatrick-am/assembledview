@@ -38,6 +38,7 @@ const graph = {
   rootChildren: [] as string[],
   archiveFails: false,
   description: "BOSS FY27 Agriculture Annual Campaign  |  MBA BOSS009  |  status: cancelled",
+  renameFails: false,
   /** Reads that still show the old archive state, as Teams does for a few seconds after an archive. */
   lag: 0,
 }
@@ -63,6 +64,11 @@ const writer = {
     if (graph.archiveFails) throw new Error("Channel has no owner.")
     graph.archived = true
   },
+  renameChannel: async (_t: string, c: string, name: string) => {
+    if (graph.renameFails) throw new Error("Microsoft is busy.")
+    graph.calls.push(`renameChannel:${c}:${name}`)
+  },
+  getItem: async () => ({ name: graph.place.name, webUrl: graph.place.webUrl }),
   unarchiveChannel: async (_t: string, c: string) => {
     graph.calls.push(`unarchive:${c}`)
     graph.archived = false
@@ -87,13 +93,17 @@ const campaign = (over: Record<string, unknown> = {}) => ({
   webUrl: "https://assembledmedia.sharepoint.com/sites/cli-boss/Shared Documents/BOSS009",
   linkStatus: "ready",
   linkId: 9,
+  linkName: "BOSS FY27 Agriculture Annual Campaign - BOSS009",
   ...over,
 })
 
-/** rollout clients, linked campaigns, latest moves, then moves whose archive failed */
+/** rollout clients, then linked campaigns and latest moves twice (move list, then rename list), then moves whose archive failed */
 function queue(campaigns: unknown[], moves: unknown[] = [], retry: unknown[] = []) {
-  db.selects.push([{ clientCode: "boss", turnedOnBy: "luke", turnedOnAt: "2026-12-15" }], campaigns)
-  if (campaigns.length) db.selects.push(moves)
+  db.selects.push([{ clientCode: "boss", turnedOnBy: "luke", turnedOnAt: "2026-12-15" }])
+  for (let i = 0; i < 2; i++) {
+    db.selects.push(campaigns)
+    if (campaigns.length) db.selects.push(moves)
+  }
   db.selects.push(retry)
 }
 
@@ -113,6 +123,7 @@ beforeEach(() => {
     fyChildren: [],
     rootChildren: [],
     archiveFails: false,
+    renameFails: false,
     description: "BOSS FY27 Agriculture Annual Campaign  |  MBA BOSS009  |  status: cancelled",
     lag: 0,
     place: { name: "BOSS FY27 Agriculture Annual Campaign - BOSS009", webUrl: "https://x/root/c", parentId: "root-id", parentPath: "/drive/root:" },
@@ -139,19 +150,73 @@ describe("daily rule", () => {
     expect(graph.calls[0]).toBe("createChannel:zz Previous Campaigns")
   })
 
-  it("leaves alone a campaign that is live, or ended less than 6 months ago", async () => {
-    queue([campaign({ status: "booked", publishedEnd: "2026-08-31" }), campaign({ mba: "BOSS005", status: "booked", publishedEnd: null })])
+  it("leaves alone a campaign that is live, or ended less than 3 months ago", async () => {
+    queue([campaign({ status: "booked", publishedEnd: "2026-09-16" }), campaign({ mba: "BOSS005", status: "booked", publishedEnd: null })])
     const out = await runPreviousCampaigns()
     expect(graph.calls).toEqual([])
-    expect(out).toEqual({ moved: [], skipped: [], left: 0 })
+    expect(out).toEqual({ renamed: [], moved: [], skipped: [], left: 0 })
   })
 
-  it("moves one that ended more than 6 months ago on its published plan (Q492)", async () => {
+  it('renames the channel "zz - name - mba" 3 months after its published end, and points the link at the folder (Q911-913)', async () => {
+    graph.place = { ...graph.place, webUrl: "https://x/root/c2" }
+    queue([campaign({ status: "booked", publishedEnd: "2026-09-14" })])
+    const out = await runPreviousCampaigns()
+    if ("ok" in out) throw new Error("not ready")
+    expect(out.renamed).toEqual([{ mba: "BOSS009", clientCode: "boss", from: "BOSS FY27 Agriculture Annual Campaign - BOSS009", to: "zz - BOSS FY27 Agriculture Annual Campai - BOSS009" }])
+    expect(out.moved).toEqual([])
+    expect(graph.calls).toEqual(["renameChannel:ch-9:zz - BOSS FY27 Agriculture Annual Campai - BOSS009"])
+    expect(db.updates).toContainEqual(expect.objectContaining({ name: "BOSS FY27 Agriculture Annual Campaign - BOSS009", webUrl: "https://x/root/c2" }))
+    expect(logs).toContain("BOSS009:channel_zz_renamed:success")
+  })
+
+  it("renames first and moves on a later run when a campaign is due both (Q907 a)", async () => {
     queue([campaign({ status: "booked", publishedEnd: "2026-06-01", publishedStart: "2026-02-01" })])
     const out = await runPreviousCampaigns()
     if ("ok" in out) throw new Error("not ready")
-    expect(out.moved[0].to).toBe("zz Previous Campaigns/FY26/BOSS FY27 Agriculture Annual Campaign - BOSS009")
+    expect(out.renamed).toHaveLength(1)
+    expect(out.moved).toEqual([])
+    expect(out.skipped[0].why).toMatch(/moves on the next run/)
+  })
+
+  it("never moves a campaign before its rename when Microsoft failed the rename", async () => {
+    graph.renameFails = true
+    queue([campaign({ status: "booked", publishedEnd: "2026-06-01", publishedStart: "2026-02-01" })])
+    const out = await runPreviousCampaigns()
+    if ("ok" in out) throw new Error("not ready")
+    expect(graph.calls).toEqual([])
+    expect(out.moved).toEqual([])
+    expect(out.skipped.map((x) => x.why)).toEqual(["Microsoft is busy.", expect.stringMatching(/zz name first/)])
+  })
+
+  it("moves one that ended more than 6 months ago once its channel and folder carry the zz name (Q492, Q907)", async () => {
+    const zz = "zz - BOSS FY27 Agriculture Annual Campaign - BOSS009"
+    graph.channels[0].displayName = zz
+    graph.place = { ...graph.place, name: zz }
+    queue([campaign({ status: "booked", publishedEnd: "2026-06-01", publishedStart: "2026-02-01", linkName: zz })])
+    const out = await runPreviousCampaigns()
+    if ("ok" in out) throw new Error("not ready")
+    expect(out.renamed).toEqual([])
+    expect(out.moved[0].to).toBe(`zz Previous Campaigns/FY26/${zz}`)
     expect(db.inserts[0]).toMatchObject({ reason: "ended", fy: "FY26" })
+  })
+
+  it("only refreshes the link when the channel already has its zz name, and says so while Teams hasn't renamed the folder", async () => {
+    graph.channels[0].displayName = "zz - BOSS FY27 Agriculture Annual Campaign - BOSS009"
+    queue([campaign({ status: "booked", publishedEnd: "2026-09-01" })])
+    const out = await runPreviousCampaigns()
+    if ("ok" in out) throw new Error("not ready")
+    expect(graph.calls).toEqual([])
+    expect(out.renamed).toEqual([])
+    expect(out.skipped[0].why).toMatch(/folder is still/)
+  })
+
+  it("does not rename an archived channel", async () => {
+    graph.archived = true
+    queue([campaign({ status: "booked", publishedEnd: "2026-09-01" })])
+    const out = await runPreviousCampaigns()
+    if ("ok" in out) throw new Error("not ready")
+    expect(graph.calls).toEqual([])
+    expect(out.skipped[0].why).toMatch(/archived/)
   })
 
   it.each([
