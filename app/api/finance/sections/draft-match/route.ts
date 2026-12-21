@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireFinanceAdmin } from "@/lib/requireRole"
-import {
-  fetchDraftMatchReport,
-  normalizeDraftMatchQuery,
-} from "@/lib/finance/sections/draftMatchQuery"
+import { normalizeDraftMatchQuery } from "@/lib/finance/sections/draftMatchQuery"
+import { loadInXeroPage } from "@/lib/finance/xeroCampaignMonth.server"
 import {
   FinanceBillingWriteError,
   applyXeroAmountResolution,
+  markXeroCheckExplained,
   setFinanceBillingRecordXeroMatch,
 } from "@/lib/data/writeFinance"
 import { getDb } from "@/db"
@@ -14,6 +13,7 @@ import { sql } from "drizzle-orm"
 import { rowsOf } from "@/lib/xero/dbRows"
 import { coerceDollars, dollarsToCents } from "@/lib/xero/money"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -35,11 +35,10 @@ export async function GET(request: NextRequest) {
     const query = normalizeDraftMatchQuery({
       clients: parseClientIds(request.nextUrl.searchParams.get("clients")),
     })
-    const payload = await fetchDraftMatchReport(query)
+    const payload = await loadInXeroPage(query.clientIds)
     return NextResponse.json(payload)
   } catch (error) {
-    console.error("[finance/sections/draft-match]", error)
-    return NextResponse.json({ error: "Failed to load draft match" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load the Xero check", saved: "read" })
   }
 }
 
@@ -58,11 +57,25 @@ async function handlePOST(request: NextRequest) {
   }
   const raw = body as Record<string, unknown>
   const action = typeof raw.action === "string" ? raw.action : ""
-  if (action !== "accept" && action !== "adopt" && action !== "dispute" && action !== "assign") {
+  if (action !== "accept" && action !== "adopt" && action !== "dispute" && action !== "assign" && action !== "explain") {
     return NextResponse.json(
-      { error: "bad_request", message: "action must be adopt, dispute, or assign." },
+      { error: "bad_request", message: "action must be adopt, dispute, assign or explain." },
       { status: 400 }
     )
+  }
+  if (action === "explain") {
+    // Q878: Mark explained covers every record in the campaign month, with a note.
+    const keys = Array.isArray(raw.invoice_keys) ? raw.invoice_keys.filter((k): k is string => typeof k === "string") : []
+    const note = typeof raw.note === "string" ? raw.note : ""
+    try {
+      const marked = await markXeroCheckExplained({ invoiceKeys: keys, note, editedByName: "finance-admin" })
+      return NextResponse.json({ ok: true, action: "explained", marked })
+    } catch (error) {
+      if (error instanceof FinanceBillingWriteError) {
+        return NextResponse.json({ error: error.code, message: error.message }, { status: error.code === "NOT_FOUND" ? 404 : 400 })
+      }
+      return apiErrorResponse(request, error, { action: "Mark the month explained", saved: "unknown" })
+    }
   }
   const invoiceKey = typeof raw.invoice_key === "string" ? raw.invoice_key.trim() : ""
   const xeroInvoiceId =
@@ -112,8 +125,7 @@ async function handlePOST(request: NextRequest) {
       const status = error.code === "NOT_FOUND" ? 404 : error.code === "XERO_KEY_REFUSED" ? 400 : 400
       return NextResponse.json({ error: error.code, message: error.message }, { status })
     }
-    console.error("[finance/sections/draft-match] POST", error)
-    return NextResponse.json({ error: "Failed to record match" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Save the Xero match", saved: "unknown" })
   }
 }
 

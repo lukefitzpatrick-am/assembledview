@@ -1,6 +1,6 @@
 import type { TaskPriority, TaskStatus } from "@/lib/codex/types"
 import type { BillingState } from "@/lib/finance/billingLifecycle"
-import type { DraftMatchOutcome } from "@/lib/finance/sections/draftMatch"
+import type { XeroCheckStatus } from "@/lib/finance/xeroCampaignMonth"
 import type { CampaignPhase } from "@/lib/mediaplan/campaignPhase"
 import type { RowKpiStatus } from "@/lib/pacing/kpi/computeKpiStatus"
 import type { UiPacingStatus } from "@/lib/pacing/status"
@@ -75,11 +75,16 @@ export const INVOICE_STATUS: Record<"paid" | "due" | "overdue", { tone: Tone; la
   overdue: { tone: "critical", label: "Overdue" },
 }
 
-export const XERO_DRAFT_MATCH: Record<DraftMatchOutcome, { tone: Tone; label: string }> = {
-  Agrees: { tone: "action", label: "Agrees" },
-  Differs: { tone: "attention", label: "Differs" },
-  Missing: { tone: "attention", label: "Missing" },
-  Extra: { tone: "attention", label: "Extra" },
+/** Finance > Bill > In Xero, one row per campaign and month (Q876). */
+export const XERO_CHECK_STATUS: Record<XeroCheckStatus, { tone: Tone; label: string }> = {
+  agrees: { tone: "action", label: "Agrees" },
+  resolved: { tone: "neutral", label: "Explained" },
+  early_late: { tone: "neutral", label: "Billed early or late" },
+  differs: { tone: "attention", label: "Amount differs" },
+  small_gap: { tone: "neutral", label: "Small gap" },
+  not_in_xero: { tone: "attention", label: "Not in Xero yet" },
+  no_av_billing: { tone: "attention", label: "No AV billing that month" },
+  no_campaign: { tone: "attention", label: "In Xero, no campaign" },
 }
 
 export const XERO_MATCH_STATUS: Record<MatchStatus, { tone: Tone; label: string }> = {

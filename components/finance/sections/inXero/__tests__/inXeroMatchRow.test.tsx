@@ -1,5 +1,5 @@
 /**
- * CB-8d: In Xero row actions + outcome grouping.
+ * In Xero row actions + section order (Q876, Q878).
  *
  * @vitest-environment jsdom
  */
@@ -9,47 +9,41 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { InXeroMatchRow } from "../InXeroMatchRow"
 import { InXeroOutcomeList } from "../InXeroOutcomeSection"
-import type { DraftMatchGrouped, DraftMatchRow } from "@/lib/finance/sections/draftMatch"
+import type { InXeroRow } from "@/lib/finance/xeroCampaignMonth"
 
-function row(partial: Partial<DraftMatchRow> & Pick<DraftMatchRow, "id" | "outcome">): DraftMatchRow {
+function row(partial: Partial<InXeroRow> & Pick<InXeroRow, "key" | "status">): InXeroRow {
   return {
-    clients_id: 1,
-    client_name: "BIC",
-    billing_month: "2026-07",
-    approved_amount_cents: 291666,
-    xero_amount_cents: 300000,
-    delta_cents: 8334,
-    approved: [
+    campaign: "BIC001",
+    clientId: 1,
+    clientName: "BIC",
+    month: "2026-10",
+    avCents: 291_666,
+    xeroCents: 300_000,
+    gapCents: 8_334,
+    reason: "One invoice (INV-1), $83.34 over.",
+    nextStep: "Check INV-1 against the plan's Oct 2026 billing.",
+    canAdopt: true,
+    recordKeys: ["media:BIC001:2026-10"],
+    invoices: [
       {
-        invoice_key: "media:BIC001:2026-07",
-        clients_id: 1,
-        client_name: "BIC",
-        mba_number: "BIC001",
-        billing_month: "2026-07",
-        approved_amount_cents: 291666,
+        xeroInvoiceId: "x-1",
+        invoiceNumber: "INV-1",
+        status: "PAID",
+        issueDate: "2026-10-31",
+        subTotalCents: 300_000,
+        xeroUrl: "https://go.xero.com/AccountsReceivable/View.aspx?InvoiceID=x-1",
       },
     ],
-    drafts: [
-      {
-        xero_invoice_id: "x-1",
-        invoice_number: "INV-1",
-        reference_raw: "BIC001",
-        sub_total_cents: 300000,
-        xero_url: "https://go.xero.com/AccountsReceivable/View.aspx?InvoiceID=x-1",
-      },
-    ],
-    stamps: [],
     ...partial,
   }
 }
 
-const noopAssign = {
-  assignClient: {},
-  assignMba: {},
-  assignKey: {},
-  setAssignClient: () => undefined,
-  setAssignMba: () => undefined,
-  setAssignKey: () => undefined,
+const handlers = {
+  candidates: [],
+  onAdopt: () => undefined,
+  onDispute: () => undefined,
+  onExplain: () => undefined,
+  onAssign: () => undefined,
 }
 
 function primaryLabel(container: HTMLElement): string | null {
@@ -59,7 +53,7 @@ function primaryLabel(container: HTMLElement): string | null {
   return btn?.textContent?.replace(/\s+/g, " ").trim() ?? slot.textContent?.trim() ?? null
 }
 
-describe("InXeroMatchRow primary action", () => {
+describe("InXeroMatchRow", () => {
   let container: HTMLDivElement
   let root: Root
 
@@ -77,66 +71,34 @@ describe("InXeroMatchRow primary action", () => {
     container.remove()
   })
 
-  it("renders Adopt Xero figure on Differs", () => {
+  it("one invoice against one record: Adopt Xero figure, with the reason in words", () => {
     act(() => {
-      root.render(
-        <InXeroMatchRow
-          row={row({ id: "d", outcome: "Differs" })}
-          candidates={[]}
-          mbaOptions={[]}
-          busy={false}
-          setAssignClient={() => undefined}
-          setAssignMba={() => undefined}
-          setAssignKey={() => undefined}
-          onAccept={() => undefined}
-          onAssign={() => undefined}
-        />,
-      )
+      root.render(<InXeroMatchRow row={row({ key: "d", status: "small_gap" })} busy={false} {...handlers} />)
     })
     expect(primaryLabel(container)).toBe("Adopt Xero figure")
+    expect(container.textContent).toContain("One invoice (INV-1), $83.34 over.")
+    expect(container.textContent).toContain("INV-1 · Paid · $3,000.00")
   })
 
-  it("renders no primary on Missing", () => {
+  it("several invoices: no Adopt, Mark explained instead (Q878)", () => {
+    act(() => {
+      root.render(<InXeroMatchRow row={row({ key: "m", status: "differs", canAdopt: false })} busy={false} {...handlers} />)
+    })
+    expect(primaryLabel(container)).toBe("Mark explained")
+  })
+
+  it("an invoice with no campaign offers Assign, no Adopt or Mark explained", () => {
     act(() => {
       root.render(
-        <InXeroMatchRow
-          row={row({ id: "m", outcome: "Missing", drafts: [] })}
-          candidates={[]}
-          mbaOptions={[]}
-          busy={false}
-          setAssignClient={() => undefined}
-          setAssignMba={() => undefined}
-          setAssignKey={() => undefined}
-          onAccept={() => undefined}
-          onAssign={() => undefined}
-        />,
+        <InXeroMatchRow row={row({ key: "n", status: "no_campaign", campaign: null, canAdopt: false, recordKeys: [] })} busy={false} {...handlers} />,
       )
     })
     expect(container.querySelector('[data-row-action-slot="primary"]')).toBeNull()
-    expect(container.querySelector('[data-row-action-slot="menu"]')).not.toBeNull()
-  })
-
-  it("renders Assign on Extra", () => {
-    act(() => {
-      root.render(
-        <InXeroMatchRow
-          row={row({ id: "e", outcome: "Extra", approved: [] })}
-          candidates={[]}
-          mbaOptions={[]}
-          busy={false}
-          setAssignClient={() => undefined}
-          setAssignMba={() => undefined}
-          setAssignKey={() => undefined}
-          onAccept={() => undefined}
-          onAssign={() => undefined}
-        />,
-      )
-    })
-    expect(primaryLabel(container)).toBe("Assign")
+    expect(container.querySelector("[data-in-xero-assign]")).not.toBeNull()
   })
 })
 
-describe("InXeroOutcomeList grouping", () => {
+describe("InXeroOutcomeList sections", () => {
   let container: HTMLDivElement
   let root: Root
 
@@ -154,34 +116,19 @@ describe("InXeroOutcomeList grouping", () => {
     container.remove()
   })
 
-  it("renders outcomes in exception-first order with Agrees collapsed last", () => {
-    const grouped: DraftMatchGrouped = {
-      Differs: [row({ id: "d", outcome: "Differs" })],
-      Missing: [row({ id: "m", outcome: "Missing", drafts: [] })],
-      Extra: [row({ id: "e", outcome: "Extra", approved: [] })],
-      Agrees: [row({ id: "a", outcome: "Agrees", delta_cents: 0, xero_amount_cents: 291666 })],
-    }
+  it("acts first, small gaps and agreement folded last", () => {
+    const rows = [
+      row({ key: "a", status: "agrees" }),
+      row({ key: "s", status: "small_gap" }),
+      row({ key: "n", status: "not_in_xero" }),
+      row({ key: "d", status: "differs" }),
+    ]
     act(() => {
-      root.render(
-        <InXeroOutcomeList
-          grouped={grouped}
-          candidates={[]}
-          mbaOptions={[]}
-          busyId={null}
-          assign={noopAssign}
-          onAccept={() => undefined}
-          onDispute={() => undefined}
-          onAssign={() => undefined}
-        />,
-      )
+      root.render(<InXeroOutcomeList rows={rows} busyKey={null} {...handlers} />)
     })
-    const sections = [...container.querySelectorAll("[data-outcome-section]")].map((el) =>
-      el.getAttribute("data-outcome-section")
-    )
-    expect(sections).toEqual(["Differs", "Missing", "Extra", "Agrees"])
-    const agrees = container.querySelector('[data-outcome-section="Agrees"]')
-    expect(agrees?.getAttribute("data-collapsed")).toBe("true")
-    const differs = container.querySelector('[data-outcome-section="Differs"]')
-    expect(differs?.getAttribute("data-collapsed")).toBe("false")
+    const sections = [...container.querySelectorAll("[data-outcome-section]")].map((el) => el.getAttribute("data-outcome-section"))
+    expect(sections).toEqual(["differs", "not_in_xero", "small_gap", "agrees"])
+    expect(container.querySelector('[data-outcome-section="agrees"]')?.getAttribute("data-collapsed")).toBe("true")
+    expect(container.querySelector('[data-outcome-section="differs"]')?.getAttribute("data-collapsed")).toBe("false")
   })
 })

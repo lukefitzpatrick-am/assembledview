@@ -14,7 +14,7 @@
 import { matchMbaAgainstMasters, type MbaMaster, type ScopeOfWorkRef } from "@/lib/xero/matchMba"
 import { xeroArInvoiceViewUrl } from "@/lib/xero/invoiceUrl"
 
-export type DraftMatchOutcome = "Agrees" | "Differs" | "Missing" | "Extra"
+type DraftMatchOutcome = "Agrees" | "Differs" | "Missing" | "Extra"
 
 export type DraftMatchApproved = {
   invoice_key: string
@@ -71,7 +71,7 @@ export type DraftMatchGrouped = {
   Agrees: DraftMatchRow[]
 }
 
-export type DraftMatchPayload = {
+type DraftMatchPayload = {
   lastNightlySyncAt: string | null
   lastPulledAt: string | null
   grouped: DraftMatchGrouped

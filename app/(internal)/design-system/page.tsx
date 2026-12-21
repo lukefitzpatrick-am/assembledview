@@ -51,7 +51,7 @@ import {
   LIVE_PULSE,
   PACING_UI_STATUS,
   TASK_PRIORITY,
-  XERO_DRAFT_MATCH,
+  XERO_CHECK_STATUS,
   XERO_MATCH_STATUS,
   type Tone,
 } from "@/lib/design/status"
@@ -201,7 +201,7 @@ const STATUS_ROWS = [
   statusRow("Pacing", PACING_UI_STATUS),
   statusRow("Campaign", CAMPAIGN_PHASE, "live"),
   statusRow("Billing", BILLING_STATE),
-  statusRow("In-Xero match", XERO_DRAFT_MATCH),
+  statusRow("Xero check", XERO_CHECK_STATUS),
   statusRow("Xero match", XERO_MATCH_STATUS),
   statusRow("Task status", CODEX_TASK_STATUS),
   statusRow("Task priority", TASK_PRIORITY),
