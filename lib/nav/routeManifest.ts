@@ -34,6 +34,7 @@ export type RouteIconKey =
   | "MessageSquare"
   | "Briefcase"
   | "Target"
+  | "AlertTriangle"
 
 export type RouteManifestEntry = {
   /** App Router path, e.g. `/mediaplans/mba/[mba_number]/edit`. */
@@ -197,6 +198,7 @@ export const ADMIN_SIDEBAR_GROUPS: readonly AdminSidebarGroup[] = [
       "/admin/reports",
       "/admin/web-reports",
       "/admin/fixes-and-features",
+      "/admin/errors",
       "/admin/features",
     ],
   },
@@ -570,6 +572,18 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
     inSidebar: true,
     roles: ["admin"],
     searchTerms: "fixes features bugs status patch roadmap coming soon next update what is being built",
+    group: "admin",
+  },
+  {
+    // Q864 (21 Dec 2026): errors staff hit, found by the Ref on their screen.
+    path: "/admin/errors",
+    label: "Errors",
+    title: "Errors",
+    icon: "AlertTriangle",
+    inPalette: true,
+    inSidebar: true,
+    roles: ["admin"],
+    searchTerms: "errors error ref reference failed save problem what went wrong support",
     group: "admin",
   },
   {

@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react"
 import {
+  AlertTriangle,
   BookOpen,
   Briefcase,
   Building2,
@@ -53,4 +54,5 @@ export const ROUTE_ICON_MAP: Record<RouteIconKey, LucideIcon> = {
   MessageSquare,
   Briefcase,
   Target,
+  AlertTriangle,
 }

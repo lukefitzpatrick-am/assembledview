@@ -46,6 +46,7 @@ Rule of direction: **L5 never talks to L2.** A page calls an API route or a serv
 | 18 | [New business](#18-new-business) | `/new-business` | `app/new-business/_components/` | `lib/newBusiness/` | `/api/new-business` | `opportunities`, `opportunity_stage_events` (0162) |
 | 19 | [Fixes and features](#19-fixes-and-features) | `/admin/fixes-and-features` | (page-local) | `lib/workStatus/` | `/api/admin/work-status`, `/api/cron/work-status` | `work_status_items`, `work_status_runs` (0171) |
 | 20 | [Media retainers](#20-media-retainers) | `/retainers` | (page-local) | `lib/finance/retainers/` | `/api/retainers` | `client_retainers`, `client_retainer_amounts` (0178) |
+| 21 | [Errors](#21-errors) | `/admin/errors` | (page-local) | `lib/http/apiError*.ts`, `lib/errors/` | `/api/admin/errors` | `app_error_events` (0189) |
 
 ---
 
@@ -256,6 +257,10 @@ What Patch is fixing and what features are coming, for staff (Luke Q595-609), ad
 ## 20. Media retainers
 
 `/retainers` (admins only, Plan group) lists each client's media retainer: Active, Ending in 90 days, Ended, Archived. Needs SQL 0178; before it the page says so and every write is 503. One retainer = `client_retainers` (whole months, end inclusive, billing frequency monthly, quarterly or annual, billing in the start month and every 3 or 12 months after) plus append-only `client_retainer_amounts` (amount per billing period, at risk, reason; latest `from_month` wins). Change amount takes a month after the last invoiced one; Terms and end refuses an end before the last invoiced month, and a frequency change once anything is invoiced; a new retainer starts after the client's last invoiced retainer month; Archive keeps the row and sets its end to the last invoiced month (never invoiced: it bills nothing). New retainer can Start from the signed contract (`retainerTermsFromContract`, reads the newest agreement draft; the person saves). All money reads go through `clientRetainerForMonth` (`lib/finance/deriveRetainerReceivables.ts`), which uses `client.retainers` (`attachRetainers` in `lib/finance/retainers/store.server.ts`) once 0178 is live. The client forms show the amount read only with a link here. A live retainer with a last month joins the client end alerts (`retainerEndings`, a SOURCES entry in `lib/clientOnboarding/endingSoon.server.ts`; notice days set the act-by date). Performance plans (PRIP) are not built yet.
+
+## 21. Errors
+
+Human readable errors (Q858-869). Every failed save in phase 1 (clients, publishers, plan save, Codex writes, billing approve and unapprove, credit notes, campaign set-up, AVA prefill and client details) answers through `apiErrorResponse`: a plain message, `code`, a six character Ref, `fieldErrors` for the field at fault, `detail` for admins. It logs `[api-error] ref=...` with no typed values and stores the row in `app_error_events` (`lib/errors/errorEvents.server.ts`, marker `0189_app_error_events`; nothing stored before SQL 0189; rows older than 30 days deleted on a write). `/admin/errors` (admins only, no switch) lists the last 1, 7 or 30 days and finds a Ref from a screenshot (`?ref=` prefills the search). Loads and the rest of the API still use the older text (KNOWN-ISSUES C-797); `check:vague-errors` only goes down.
 
 ## Public pages
 
