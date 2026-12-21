@@ -22,8 +22,8 @@ import { expectedAmount, XERO_MATCH_TOLERANCE_CENTS } from "@/lib/finance/sectio
 export const XERO_CHECK_FROM_MONTH = "2026-09"
 /** Gaps of this size or more lead the email; smaller ones fold below (Q874). */
 export const BIG_GAP_CENTS = 100_000
-/** Resolutions a person set; a group whose records all carry one is done. */
-const PERSON_RESOLUTIONS = new Set(["adopted", "disputed", "explained"])
+/** Resolutions a person set on a one invoice, one record month (Q878). */
+const PERSON_RESOLUTIONS = new Set(["adopted", "disputed"])
 
 export type CmRecord = {
   id?: number
@@ -37,6 +37,8 @@ export type CmRecord = {
   resolution: string | null
   matchedBy: string | null
   matchedXeroInvoiceId: string | null
+  /** The gap a person's latest Mark explained covered (Q878), when the resolution is `explained`. */
+  explainedGapCents?: number | null
 }
 
 export type CmInvoice = {
@@ -139,8 +141,9 @@ export function buildCampaignMonths(input: {
   for (const inv of input.invoices) {
     if (!LIVE.has(inv.status.trim().toUpperCase()) || inv.subTotalCents === 0) continue
     const month = (inv.issueDate ?? "").slice(0, 7)
-    if (!MONTH_RE.test(month) || month < from) continue
     const manual = manualGroup.get(inv.xeroInvoiceId)
+    // A hand link counts wherever the invoice's date falls.
+    if (!manual && (!MONTH_RE.test(month) || month < from)) continue
     const campaign = inv.campaign?.trim() || null
     const key =
       manual ??
@@ -165,9 +168,14 @@ export function buildCampaignMonths(input: {
     } else {
       g.kind = g.campaign ? "no_av_billing" : "no_campaign"
     }
+    // Explained holds only while the gap stays within $1 of the gap it explained.
     g.resolved =
       g.records.length > 0 &&
-      g.records.every((r) => norm(r.matchedBy) === "manual" && PERSON_RESOLUTIONS.has(norm(r.resolution)))
+      g.records.every((r) =>
+        norm(r.resolution) === "explained"
+          ? r.explainedGapCents != null && Math.abs(r.explainedGapCents - g.gapCents) <= XERO_MATCH_TOLERANCE_CENTS
+          : PERSON_RESOLUTIONS.has(norm(r.resolution)) && norm(r.matchedBy) === "manual",
+      )
   }
 
   for (const g of groups.values()) {

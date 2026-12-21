@@ -31,7 +31,7 @@ export function defaultInvoicedVsExpectedFy(now: Date = new Date()): FyChoice {
 export type TypeChoice = "all" | "media" | "sow" | "retainer"
 export type ViewChoice = "differences" | "all" | "unmatched_invoices" | "unmatched_months"
 export type ExpectedSourceLabel = "approved snapshot" | "schedule" | "billed_amount"
-export type ResolutionLabel = "agrees" | "auto_adopted" | "adopted" | "disputed" | "open"
+export type ResolutionLabel = "agrees" | "auto_adopted" | "adopted" | "disputed" | "explained" | "open"
 
 export type PlanExpectedRow = {
   invoiceKey: string
@@ -142,7 +142,7 @@ function expectedOf(row: PlanExpectedRow): { cents: number; source: ExpectedSour
 
 function resolutionOf(deltaCents: number, stored: string | null): ResolutionLabel {
   const value = (stored ?? "").trim()
-  if (value === "auto_adopted" || value === "adopted" || value === "disputed") return value
+  if (value === "auto_adopted" || value === "adopted" || value === "disputed" || value === "explained") return value
   if (Math.abs(deltaCents) <= XERO_PAIR_TOLERANCE_CENTS) return "agrees"
   return "open"
 }

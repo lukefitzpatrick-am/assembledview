@@ -134,7 +134,7 @@ function needsAttention(record: BillingRecord, xero: BillingXeroEvidence | null,
   if (!xero) return false
   const status = xero.status.trim().toUpperCase()
   if (status === "VOIDED" || status === "DELETED" || !status) return false
-  const settled = resolution === "adopted" || resolution === "disputed" || resolution === "auto_adopted"
+  const settled = resolution === "adopted" || resolution === "disputed" || resolution === "explained" || resolution === "auto_adopted"
   if (settled) return false
   if (xero.subTotal == null || !Number.isFinite(xero.subTotal)) return false
   const expected =

@@ -60,9 +60,13 @@ function sections(lines: XeroCheckLine[]): { sections: Section[]; counts: Record
   const gaps = open.filter((l) => !l.pairedMonth && (l.kind === "differs" || l.kind === "no_av_billing"))
   const big = gaps.filter((l) => Math.abs(l.gapCents) >= BIG_GAP_CENTS)
   const small = gaps.filter((l) => Math.abs(l.gapCents) < BIG_GAP_CENTS)
-  // A pair is one line, under its first month.
-  const paired = open.filter((l) => l.pairedMonth && l.month < l.pairedMonth)
+  // A pair is one line, under its first month, while either month is open.
   const partnerOf = (l: XeroCheckLine) => lines.find((p) => p.key === `${l.key.slice(0, l.key.lastIndexOf("|"))}|${l.pairedMonth}`)
+  const paired = lines.filter((l) => {
+    if (!l.pairedMonth || l.month > l.pairedMonth) return false
+    const partner = partnerOf(l)
+    return needsAction(l) || (partner != null && needsAction(partner))
+  })
   const notInXero = open.filter((l) => !l.pairedMonth && l.kind === "not_in_xero")
   const noCampaign = open.filter((l) => !l.pairedMonth && l.kind === "no_campaign")
   const counts = {

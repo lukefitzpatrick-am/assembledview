@@ -118,7 +118,7 @@ describe("buildCampaignMonths", () => {
     assert.match(months[0]!.reason, /no AV billing in Oct 2026/)
   })
 
-  it("a hand link pulls its invoice into the record's group; explained by a person is resolved", () => {
+  it("a hand link pulls its invoice (even one dated before Sep 2026) into the record's group; explained holds while the gap holds", () => {
     const months = buildCampaignMonths({
       todayYmd: TODAY,
       records: [
@@ -129,14 +129,25 @@ describe("buildCampaignMonths", () => {
           matchedBy: "manual",
           matchedXeroInvoiceId: "inv-m",
           resolution: "explained",
+          explainedGapCents: -50_000,
         }),
       ],
-      invoices: [inv({ xeroInvoiceId: "inv-m", issueDate: "2026-11-02", subTotalCents: 450_000, campaign: null })],
+      invoices: [inv({ xeroInvoiceId: "inv-m", issueDate: "2026-08-20", subTotalCents: 450_000, campaign: null })],
     })
     assert.equal(months.length, 1)
     assert.equal(months[0]!.kind, "differs")
     assert.equal(months[0]!.resolved, true)
     assert.equal(needsAction(months[0]!), false)
+  })
+
+  it("an explained month opens again when its gap moves by more than $1", () => {
+    const months = buildCampaignMonths({
+      todayYmd: TODAY,
+      records: [rec({ invoiceKey: "k", billingMonth: "2026-10", approvedAmountCents: 500_000, resolution: "explained", explainedGapCents: -50_000 })],
+      invoices: [inv({ xeroInvoiceId: "a", issueDate: "2026-10-31", subTotalCents: 400_000 })],
+    })
+    assert.equal(months[0]!.resolved, false)
+    assert.equal(needsAction(months[0]!), true)
   })
 
   it("leaves out months before September 2026, voided invoices and $0 invoices", () => {

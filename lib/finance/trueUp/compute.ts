@@ -16,9 +16,9 @@
  *   unless finance assigned the invoice to a record by hand
  *   (matched_by = 'manual'): then the record's month wins. A hand link in
  *   true_up_invoice_links wins over everything. Automatic matches only name
- *   the MBA (Stage 2 decision 3). The nightly matcher allows plus or minus
- *   one month without a PO, and on 29 Oct 18 sent invoices sat on the wrong
- *   month that way (golf023 and golf024 prebills, hartm001 and others).
+ *   the MBA (Stage 2 decision 3). Until Q871 (21 Dec 2026) the nightly
+ *   matcher allowed plus or minus one month, and on 29 Oct 18 sent invoices
+ *   sat on the wrong month that way; it now matches the issue month only.
  * - Stage 2 ledger (0109): a gap finance marked explained, or recorded as a
  *   one-off or credit note to raise, shows as Explained or To raise while
  *   the gap stays within $1 of the recorded amount.

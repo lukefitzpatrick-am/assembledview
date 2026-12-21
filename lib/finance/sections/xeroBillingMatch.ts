@@ -43,6 +43,8 @@ export type AppBillingMatchRecord = {
   legacyBilledCents: number | null
   /** A manual stamp is not a candidate. Unlink still clears it. */
   matchedBy?: string | null
+  /** A record a person marked explained (Q878) keeps its link and is not a candidate. */
+  resolution?: string | null
 }
 
 export type XeroBillingMatchInvoice = {
@@ -181,16 +183,23 @@ export function matchXeroInvoicesToAppRecords(input: {
 
 /**
  * Records holding an automatic link that no stamp decision of this run chose
- * (Q871): the nightly persist clears them. Manual links are never returned.
+ * (Q871): the nightly persist clears them. Manual links and records a person
+ * marked explained are never returned.
  */
-export function staleAutoLinks<T extends { invoiceKey: string; matchedBy: string | null; matchedXeroInvoiceId: string | null }>(
+export function staleAutoLinks<
+  T extends { invoiceKey: string; matchedBy: string | null; matchedXeroInvoiceId: string | null; resolution?: string | null },
+>(
   decisions: XeroBillingMatchDecision[],
   current: Iterable<T>,
 ): T[] {
   const chosen = new Set<string>()
   for (const d of decisions) if (d.kind === "stamp") for (const key of d.invoiceKeys) chosen.add(key)
   return [...current].filter(
-    (c) => (c.matchedBy ?? "").trim().toLowerCase() === "auto" && !!c.matchedXeroInvoiceId && !chosen.has(c.invoiceKey),
+    (c) =>
+      (c.matchedBy ?? "").trim().toLowerCase() === "auto" &&
+      (c.resolution ?? "").trim().toLowerCase() !== "explained" &&
+      !!c.matchedXeroInvoiceId &&
+      !chosen.has(c.invoiceKey),
   )
 }
 
@@ -200,7 +209,9 @@ function decideLive(
   masters: MbaMaster[],
   scopes: ScopeOfWorkRef[],
 ): XeroBillingMatchDecision {
-  const open = records.filter((r) => (r.matchedBy ?? "").trim().toLowerCase() !== "manual")
+  const open = records.filter(
+    (r) => (r.matchedBy ?? "").trim().toLowerCase() !== "manual" && (r.resolution ?? "").trim().toLowerCase() !== "explained",
+  )
   const token = referenceToken(invoice.referenceRaw, masters, scopes)
   if (token) {
     const pool = open.filter((r) => keyHit(r, token) && sameMonth(r.billingMonth, invoice.issueDate))

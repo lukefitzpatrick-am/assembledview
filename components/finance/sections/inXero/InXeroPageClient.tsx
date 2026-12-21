@@ -113,7 +113,7 @@ export function InXeroPageClient() {
   const onDispute = (row: InXeroRow) =>
     void post(row, { action: "dispute", ...single(row) }, { title: "Disputed", description: "The gap is marked disputed." }, "The dispute wasn't saved. Try again.")
   const onExplain = (row: InXeroRow, note: string) =>
-    void post(row, { action: "explain", invoice_keys: row.recordKeys, note }, { title: "Marked explained", description: "This month drops off the weekly Xero check." }, "The note wasn't saved. Try again. Nothing was changed.")
+    void post(row, { action: "explain", invoice_keys: row.recordKeys, note, gap_cents: row.gapCents }, { title: "Marked explained", description: "This month drops off the weekly Xero check." }, "The note wasn't saved. Try again. Nothing was changed.")
   const onAssign = (row: InXeroRow, invoice: InXeroInvoice, invoiceKey: string) =>
     void post(row, { action: "assign", invoice_key: invoiceKey, xero_invoice_id: invoice.xeroInvoiceId }, { title: "Assigned", description: `${invoice.invoiceNumber || "The invoice"} now counts toward that AV billing.` }, "The invoice wasn't assigned. Try again. Nothing was saved.")
 
