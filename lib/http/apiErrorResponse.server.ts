@@ -33,6 +33,7 @@ function pagePath(request: Request): string | null {
 
 export type ApiErrorBody = {
   error: string
+  message: string
   code: string
   ref: string
   fieldErrors?: Record<string, string>
@@ -94,6 +95,8 @@ export async function apiErrorBody(
     status: described.status,
     body: {
       error: described.message,
+      // The same words with the Ref, for screens that read `message` (Codex and older ones).
+      message: `${described.message} Ref ${ref}`,
       code: described.code,
       ref,
       ...(described.fieldErrors ? { fieldErrors: described.fieldErrors } : {}),

@@ -104,7 +104,8 @@ export function PlatformAccountsSection({ clientId }: { clientId: number }) {
     setAdvertisers({ status: "loading" })
     void fetch(`/api/platform-accounts/advertisers?platform=${platform}`)
       .then(async (res) => {
-        if (res.status === 503) {
+        // The route's own "not set up" 503 has no code; a 503 from apiErrorResponse (Snowflake down) is an error.
+        if (res.status === 503 && !(await res.clone().json().catch(() => null))?.code) {
           if (!cancelled) setAdvertisers({ status: "missing" })
           return
         }

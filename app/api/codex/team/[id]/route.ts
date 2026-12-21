@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server"
 import { parseTaskHoursPerWeek } from "@/lib/codex/estimateDefaults"
-import { safeErrorMessage } from "@/lib/db/pgError"
 import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import { updateTeamMember } from "@/lib/codex/repo"
 import { rosterWriteRefusal } from "@/lib/codex/rosterRules"

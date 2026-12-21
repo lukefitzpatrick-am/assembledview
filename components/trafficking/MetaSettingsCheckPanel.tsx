@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ErrorState, LoadingState } from "@/components/ui/states"
 import type { MetaFindingKind, MetaSettingsCheckResponse } from "@/lib/meta/settingsCheck"
-import { failureText, readApiError } from "@/lib/http/readApiError"
+import { apiFailureFromBody, failureText } from "@/lib/http/readApiError"
 
 const KIND_LABEL: Record<MetaFindingKind, string> = {
   currency: "Currency",
@@ -53,7 +53,7 @@ export function MetaSettingsCheckPanel({ mbaNumber }: { mbaNumber: string }) {
       if (r.status === 503 && body.error === "not_configured") {
         throw new Error("The Meta connection is not set up yet: the server needs META_SYSTEM_USER_TOKEN.")
       }
-      if (!r.ok) throw new Error(failureText(await readApiError(r, "This couldn't load. Try again.")))
+      if (!r.ok) throw new Error(failureText(apiFailureFromBody(r.status, body, "This couldn't load. Try again.")))
       setData(body)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

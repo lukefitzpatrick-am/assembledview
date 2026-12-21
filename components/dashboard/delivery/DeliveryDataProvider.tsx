@@ -10,6 +10,7 @@ import {
   type ReportedSpendDay,
 } from "@/lib/delivery/programmatic/applyReportedSpend"
 import type { DeliveryConversions } from "./channels/conversionTiles"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 type DeliveryDataProviderProps = {
   mbaNumber: string
@@ -71,8 +72,7 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
   })
 
   if (!response.ok) {
-    const errorText = await response.text().catch(() => "Request failed")
-    throw new Error(`Pacing request failed (${response.status}): ${errorText.slice(0, 200)}`)
+    throw new Error(failureText(await readApiError(response, "Delivery data couldn't load. Try again.")))
   }
 
   const contentType = response.headers.get("content-type") || ""
