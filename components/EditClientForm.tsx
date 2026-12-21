@@ -18,7 +18,10 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  focusServerErrorOnClose,
+  showServerFieldErrors,
 } from "@/components/ui/form"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 import { Combobox } from "@/components/ui/combobox"
 import { SavingModal } from "@/components/ui/saving-modal"
 import { SuccessModal } from "@/components/ui/success-modal"
@@ -86,6 +89,8 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
 
   const form = useForm<ClientFormValues>({
     resolver: zodResolver(clientEditSchema),
+    // Q862: fields are checked as you type (not on leaving a field, which would clear a server message).
+    mode: "onChange",
     defaultValues: formData,
   })
   const { isDirty } = form.formState
@@ -107,20 +112,22 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
       })
 
       if (!response.ok) {
-        // A refused client code (D3) comes back as a 400 with the reason in `error`.
-        const body = (await response.json().catch(() => null)) as { error?: unknown } | null
-        throw new Error(typeof body?.error === "string" && body.error ? body.error : "Failed to update client")
+        // Q858-869: the server's plain words; a field problem shows under its field.
+        const failure = await readApiError(response, "The client wasn't saved. Try again. Nothing was saved.")
+        if (showServerFieldErrors(form, failure.fieldErrors, EDIT_CLIENT_FIELD_LABELS)) return
+        await notice({ title: `Couldn't save ${data.clientname_input || "the client"}`, description: failureText(failure) })
+        return
       }
 
       setShowSuccess(true)
       // What was saved becomes the new clean state, so closing does not ask.
       form.reset(form.getValues())
       onSuccess()
-    } catch (error) {
-      console.error("Failed to update client:", error)
+    } catch {
+      // The request never reached the server (offline or blocked).
       await notice({
-        title: "Could not update the client",
-        description: `Failed to update client: ${error instanceof Error ? error.message : "Unknown error"}`,
+        title: `Couldn't save ${data.clientname_input || "the client"}`,
+        description: "The app couldn't reach the server. Check your connection and try again. Nothing was saved.",
       })
     } finally {
       setIsSaving(false)
@@ -850,7 +857,7 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
           </div>
       </form>
     </Form>
-    <SavingModal isOpen={isSaving} />
+    <SavingModal isOpen={isSaving} onCloseAutoFocus={focusServerErrorOnClose(form)} />
     <SuccessModal
       isOpen={showSuccess}
       message="Client updated successfully"

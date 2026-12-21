@@ -3,12 +3,12 @@ import {
   getCachedClientsList,
 } from "@/lib/cache/clientsCache"
 import { requireRole } from "@/lib/requireRole"
+import { CLIENT_FIELD_LABELS, CLIENT_FIELD_NAMES, clientSaveRefusal } from "@/lib/clients/clientSaveErrors"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 import { isFeatureOn } from "@/lib/features/server"
 import { listClientFeeRateChanges } from "@/lib/data/clientFeeRates"
 import { CLIENT_FEE_RATE_CHANGES_KEY } from "@/lib/finance/clientFeeChannels"
 import {
-  INVALID_MBA_IDENTIFIER,
-  INVALID_RETAINER_END_MONTH,
   createClientPostgresFirst,
 } from "@/lib/data/writeClients"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
@@ -55,25 +55,15 @@ async function handlePOST(req: NextRequest) {
     const { row } = await createClientPostgresFirst(body)
     return NextResponse.json(row, { status: 201 })
   } catch (error) {
-    console.error("Failed to create client:", error)
-    const message = error instanceof Error ? error.message : String(error)
-    if (message.startsWith("Missing required fields")) {
-      const details = message.replace(/^Missing required fields:\s*/, "").split(", ")
-      return NextResponse.json(
-        { error: "Missing required fields", details },
-        { status: 400 }
-      )
-    }
-    if (message.startsWith(INVALID_MBA_IDENTIFIER) || message.startsWith(INVALID_RETAINER_END_MONTH)) {
-      return NextResponse.json(
-        { error: message },
-        { status: 400 }
-      )
-    }
-    return NextResponse.json(
-      { error: "Failed to create client", message },
-      { status: 500 }
-    )
+    // Q858-869: a refusal on its field, anything else in plain words; never the database's own text.
+    const refusal = clientSaveRefusal(error)
+    if (refusal) return NextResponse.json(refusal, { status: 400 })
+    return apiErrorResponse(req, error, {
+      action: "Create client",
+      labels: CLIENT_FIELD_LABELS,
+      fieldNames: CLIENT_FIELD_NAMES,
+      user: gate.session?.user,
+    })
   }
 }
 

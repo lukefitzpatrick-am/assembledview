@@ -1,55 +1,54 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireRole } from "@/lib/requireRole"
-import { INVALID_MBA_IDENTIFIER, INVALID_RETAINER_END_MONTH, updateClientPostgresFirst } from "@/lib/data/writeClients"
+import { updateClientPostgresFirst } from "@/lib/data/writeClients"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { CLIENT_FIELD_LABELS, CLIENT_FIELD_NAMES, clientSaveRefusal } from "@/lib/clients/clientSaveErrors"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
-/** D3 / R0: a refused new client code or retainer end month is a 400 with the reason, not a 500. */
-function invalidIdentifierResponse(error: unknown): NextResponse | null {
-  const message = error instanceof Error ? error.message : ""
-  if (!message.startsWith(INVALID_MBA_IDENTIFIER) && !message.startsWith(INVALID_RETAINER_END_MONTH)) return null
-  return NextResponse.json(
-    { error: message },
-    { status: 400 }
-  )
+/**
+ * D3 / R0: a refused client code or retainer end month is a 400 on its field.
+ * Anything else is answered in plain words with the field named (Q858-869).
+ */
+async function clientSaveFailure(req: NextRequest, error: unknown, user: { email?: unknown } | undefined): Promise<NextResponse> {
+  const refusal = clientSaveRefusal(error)
+  if (refusal) return NextResponse.json(refusal, { status: 400 })
+  return apiErrorResponse(req, error, {
+    action: "Save client",
+    labels: CLIENT_FIELD_LABELS,
+    fieldNames: CLIENT_FIELD_NAMES,
+    user,
+  })
 }
 
 async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const gate = await requireRole(req, ["admin"])
+  if ("response" in gate) return gate.response
   try {
-    const gate = await requireRole(req, ["admin"])
-    if ("response" in gate) return gate.response
-
     const { id } = await params
     const body = (await req.json()) as Record<string, unknown>
     const result = await updateClientPostgresFirst(id, body, "update")
     if ("notFound" in result) {
-      return NextResponse.json({ error: "Client not found" }, { status: 404 })
+      return NextResponse.json({ error: "This client no longer exists. Refresh the page. Nothing was saved.", code: "not_found" }, { status: 404 })
     }
     return NextResponse.json(result.row)
   } catch (error) {
-    const invalid = invalidIdentifierResponse(error)
-    if (invalid) return invalid
-    console.error("Failed to update client:", error)
-    return NextResponse.json({ error: "Failed to update client" }, { status: 500 })
+    return clientSaveFailure(req, error, gate.session?.user)
   }
 }
 
 async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const gate = await requireRole(req, ["admin"])
+  if ("response" in gate) return gate.response
   try {
-    const gate = await requireRole(req, ["admin"])
-    if ("response" in gate) return gate.response
-
     const { id } = await params
     const body = (await req.json()) as Record<string, unknown>
     const result = await updateClientPostgresFirst(id, body, "patch")
     if ("notFound" in result) {
-      return NextResponse.json({ error: "Client not found" }, { status: 404 })
+      return NextResponse.json({ error: "This client no longer exists. Refresh the page. Nothing was saved.", code: "not_found" }, { status: 404 })
     }
     return NextResponse.json(result.row)
   } catch (error) {
-    const invalid = invalidIdentifierResponse(error)
-    if (invalid) return invalid
-    console.error("Failed to patch client:", error)
-    return NextResponse.json({ error: "Failed to patch client" }, { status: 500 })
+    return clientSaveFailure(req, error, gate.session?.user)
   }
 }
 

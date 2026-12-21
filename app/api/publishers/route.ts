@@ -6,6 +6,9 @@ import {
 } from "@/lib/data/writePublishers"
 import { requireRole } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
+import { publisherMissingFields } from "@/lib/publisher/publisherSaveRefusal"
+import { PUBLISHER_FIELD_LABELS } from "@/lib/validations/publisher"
 
 /** Session-auth only (middleware) — reference data for create/edit surfaces. */
 export async function GET(request: Request) {
@@ -24,11 +27,10 @@ export async function GET(request: Request) {
 }
 
 async function handlePOST(req: NextRequest) {
+  // SEC-G / SEC-10: writes are staff-only; GET stays session-auth (reference data).
+  const gate = await requireRole(req, ["admin"])
+  if ("response" in gate) return gate.response
   try {
-    // SEC-G / SEC-10: writes are staff-only; GET stays session-auth (reference data).
-    const gate = await requireRole(req, ["admin"])
-    if ("response" in gate) return gate.response
-
     const body = (await req.json()) as Record<string, unknown>
     const { row } = await createPublisherPostgresFirst(body)
     return NextResponse.json(row, { status: 201 })
@@ -39,19 +41,10 @@ async function handlePOST(req: NextRequest) {
         { status: 409 }
       )
     }
-    console.error("Failed to create publisher:", error)
-    const message = error instanceof Error ? error.message : String(error)
-    if (message.startsWith("Missing required fields")) {
-      const details = message.replace(/^Missing required fields:\s*/, "").split(", ")
-      return NextResponse.json(
-        { error: "Missing required fields", details },
-        { status: 400 }
-      )
-    }
-    return NextResponse.json(
-      { error: "Failed to create publisher", message },
-      { status: 500 }
-    )
+    const missing = publisherMissingFields(error)
+    if (missing) return NextResponse.json(missing, { status: 400 })
+    // Q858-869: plain words with the field named; never the database's own text.
+    return apiErrorResponse(req, error, { action: "Create publisher", labels: PUBLISHER_FIELD_LABELS, user: gate.session?.user })
   }
 }
 

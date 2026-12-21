@@ -1,7 +1,9 @@
 /**
  * B57: a failed client save tells the user in the shared dialog (it was the
  * browser's alert()). The save stays in progress until the message is read,
- * as before: Save comes back only after OK.
+ * as before: Save comes back only after OK. Q858-869: the dialog shows the
+ * server's plain words and reference once, and a field problem goes under
+ * its field instead.
  *
  * @vitest-environment jsdom
  */
@@ -54,7 +56,15 @@ beforeEach(() => {
   setClientFeatureSnapshot({ channel_client_fees: true })
   toastMock.mockReset()
   onSuccess.mockReset()
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })))
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json(
+        { error: "Something unexpected stopped this. Nothing was saved. Try again.", code: "unexpected", ref: "7F3KQ2" },
+        { status: 500 },
+      ),
+    ),
+  )
   vi.spyOn(console, "error").mockImplementation(() => {})
   container = document.createElement("div")
   document.body.appendChild(container)
@@ -89,8 +99,9 @@ describe("EditClientForm save error (B57)", () => {
     await settle()
 
     const dialog = document.querySelector('[role="alertdialog"]')
-    expect(dialog?.textContent).toContain("Could not update the client")
-    expect(dialog?.textContent).toContain("Failed to update client: Failed to update client")
+    expect(dialog?.textContent).toContain("Couldn't save Humanforce")
+    expect(dialog?.textContent).toContain("Something unexpected stopped this. Nothing was saved. Try again. Ref 7F3KQ2")
+    expect(dialog?.textContent).not.toContain("Failed to")
     expect(toastMock).not.toHaveBeenCalled()
     expect(onSuccess).not.toHaveBeenCalled()
     expect(button("Saving…").disabled).toBe(true)
@@ -99,5 +110,29 @@ describe("EditClientForm save error (B57)", () => {
     await settle()
     expect(document.querySelector('[role="alertdialog"]')).toBeNull()
     expect(button("Save Changes").disabled).toBe(false)
+  })
+
+  it("a refusal on a field shows under that field, with no dialog", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          {
+            error: "Key contact phone isn't in a form the app can store. Nothing was saved.",
+            code: "invalid_value",
+            ref: "7F3KQ2",
+            fieldErrors: { keyphone: "This isn't in a form the app can store. Use digits only." },
+          },
+          { status: 400 },
+        ),
+      ),
+    )
+    act(() => root.render(<EditClientForm client={CLIENT as never} onSuccess={onSuccess} />))
+    act(() => button("Save Changes").click())
+    await settle()
+
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(document.body.textContent).toContain("This isn't in a form the app can store. Use digits only.")
+    expect(onSuccess).not.toHaveBeenCalled()
   })
 })

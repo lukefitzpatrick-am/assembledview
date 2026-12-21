@@ -6,7 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
-import { announceInvalid, Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import { announceInvalid, focusServerErrorOnClose, Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage, showServerFieldErrors } from "@/components/ui/form"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 import { Combobox } from "@/components/ui/combobox"
 import { SavingModal } from "@/components/ui/saving-modal"
 import { SuccessModal } from "@/components/ui/success-modal"
@@ -55,6 +56,8 @@ export function AddClientForm({ onSuccess }: AddClientFormProps) {
 
   const form = useForm<ClientFormInput, unknown, ClientFormValues>({
     resolver: zodResolver(clientAddSchema),
+    // Q862: fields are checked as you type (not on leaving a field, which would clear a server message).
+    mode: "onChange",
     defaultValues: ADD_CLIENT_DEFAULTS,
   })
 
@@ -71,54 +74,22 @@ export function AddClientForm({ onSuccess }: AddClientFormProps) {
         body: JSON.stringify(payload),
       })
 
-      const result = await response.json()
-
       if (!response.ok) {
-        throw new Error(JSON.stringify(result))
+        // Q858-869: the server's plain words; a field problem shows under its field.
+        const failure = await readApiError(response, "The client wasn't created. Try again. Nothing was saved.")
+        if (showServerFieldErrors(form, failure.fieldErrors, EDIT_CLIENT_FIELD_LABELS)) return
+        setError({ title: `Couldn't create ${data.clientname_input || "the client"}`, message: failureText(failure) })
+        return
       }
 
       setShowSuccess(true)
       onSuccess()
-    } catch (error) {
-      console.error("Error creating client:", error)
-      let errorMessage = "An unexpected error occurred"
-      let errorTitle = "Error"
-      
-      if (error instanceof Error) {
-        try {
-          const parsedError = JSON.parse(error.message)
-          console.error("Parsed error details:", parsedError)
-          
-          if (parsedError.details) {
-            if (Array.isArray(parsedError.details)) {
-              errorTitle = "Missing Required Fields"
-              errorMessage = `Please fill in the following required fields: ${parsedError.details.join(", ")}`
-            } else if (typeof parsedError.details === 'object') {
-              errorTitle = "API Error"
-              errorMessage = `The server returned an error: ${JSON.stringify(parsedError.details)}`
-            } else {
-              errorTitle = "API Error"
-              errorMessage = `The server returned an error: ${parsedError.details}`
-            }
-          } else if (parsedError.error) {
-            errorTitle = "Error"
-            errorMessage = parsedError.error
-          } else if (parsedError.message) {
-            errorTitle = "Error"
-            errorMessage = parsedError.message
-          } else {
-            errorTitle = "Error"
-            errorMessage = error.message
-          }
-        } catch (parseError) {
-          console.error("Error parsing error message:", parseError)
-          errorTitle = "Error"
-          errorMessage = error.message
-        }
-      }
-      
-      // Show error modal instead of alert
-      setError({ title: errorTitle, message: errorMessage })
+    } catch {
+      // The request never reached the server (offline or blocked).
+      setError({
+        title: `Couldn't create ${data.clientname_input || "the client"}`,
+        message: "The app couldn't reach the server. Check your connection and try again. Nothing was saved.",
+      })
     } finally {
       setIsSaving(false)
     }
@@ -690,7 +661,7 @@ export function AddClientForm({ onSuccess }: AddClientFormProps) {
         </form>
       </Form>
 
-      <SavingModal isOpen={isSaving} />
+      <SavingModal isOpen={isSaving} onCloseAutoFocus={focusServerErrorOnClose(form)} />
       <SuccessModal isOpen={showSuccess} onClose={() => setShowSuccess(false)} message="Client created successfully!" />
       {error && (
         <ErrorModal 

@@ -2,14 +2,17 @@ import * as z from "zod"
 import { bestPracticeSchema } from "@/lib/types/bestPractice"
 import { parsePublisherColour } from "@/lib/publisher/publisherColour"
 
+const COMMS_MESSAGE = "Use a percentage from 0 to 100, like 15."
+
 const comms = z
   .union([z.string(), z.number(), z.null(), z.undefined()])
   .transform((v) => {
     if (v === "" || v === null || v === undefined) return 0
-    const n = typeof v === "number" ? v : Number(String(v).trim())
-    return Number.isFinite(n) ? n : 0
+    const n = typeof v === "number" ? v : Number(String(v).trim().replace(/%$/, ""))
+    // Q862: typed text that is not a number is refused on its field, not saved as 0.
+    return Number.isFinite(n) ? n : Number.NaN
   })
-  .pipe(z.number().min(0).max(100))
+  .pipe(z.number({ error: COMMS_MESSAGE }).min(0, COMMS_MESSAGE).max(100, COMMS_MESSAGE))
 
 const publisherBooleanFields = {
   pub_television: z.boolean(),

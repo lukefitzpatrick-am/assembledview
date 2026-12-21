@@ -95,7 +95,21 @@ const optionalBoolean = withPreprocess(nullToUndefined, z.boolean().optional())
 
 const optionalEmail = withPreprocess(
   nullToUndefined,
-  z.string().email("Invalid email address").optional().or(z.literal(""))
+  z.string().email("Use an email address, like name@company.com.au.").optional().or(z.literal(""))
+)
+
+/** Q862: digits with spaces, +, brackets or dashes, 8 to 15 digits; blank is fine. */
+const PHONE_FORMAT_MESSAGE = "Use a phone number, like 0412 345 678 or +61 412 345 678."
+function isPhoneBlankOrValid(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed) return true
+  if (!/^\+?[\d\s()-]+$/.test(trimmed)) return false
+  const digits = trimmed.replace(/\D/g, "").length
+  return digits >= 8 && digits <= 15
+}
+const optionalPhone = withPreprocess(
+  (value) => (value === null ? undefined : typeof value === "number" ? String(value) : value),
+  z.string().refine(isPhoneBlankOrValid, { message: PHONE_FORMAT_MESSAGE }).optional()
 )
 
 /** Empty string or a parseable URL (protocol optional — https:// is assumed). */
@@ -201,11 +215,11 @@ export const clientEditSchema = z.object({
   payment_terms: optionalString,
   keyfirstname: optionalString,
   keylastname: optionalString,
-  keyphone: optionalString,
+  keyphone: optionalPhone,
   keyemail: optionalEmail,
   billingfirstname: optionalString,
   billinglastname: optionalString,
-  billingphone: optionalString,
+  billingphone: optionalPhone,
   billingemail: optionalEmail,
   monthlyretainer: nonNegative(),
   organicsocial: nonNegative(),

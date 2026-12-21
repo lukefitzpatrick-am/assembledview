@@ -26,7 +26,8 @@ import { SuccessModal } from "@/components/ui/success-modal"
 import { useToast } from "@/components/ui/use-toast"
 import { BestPracticeEditor } from "@/components/best-practice/BestPracticeEditor"
 import { EMPTY_BEST_PRACTICE, type BestPractice } from "@/lib/types/bestPractice"
-import { readPublisherSaveError } from "@/lib/publisher/publisherSaveError"
+import { apiFailureToast } from "@/components/ui/apiFailureToast"
+import { readApiError } from "@/lib/http/readApiError"
 import {
   PUBLISHER_FIELD_LABELS,
   publisherCreateSchema,
@@ -62,6 +63,8 @@ export function AddPublisherForm({ onSuccess, initialValues }: AddPublisherFormP
 
   const form = useForm<PublisherCreateInput, unknown, PublisherFormValues>({
     resolver: zodResolver(publisherCreateSchema),
+    // Q862: fields are checked as you type (not on leaving a field, which would clear a server message).
+    mode: "onChange",
     defaultValues: {
       publisher_name: "",
       publisherid: "",
@@ -124,20 +127,21 @@ export function AddPublisherForm({ onSuccess, initialValues }: AddPublisherFormP
       })
 
       if (!response.ok) {
-        const failure = await readPublisherSaveError(response, "Failed to create publisher")
+        const failure = await readApiError(response, "The publisher wasn't created. Try again. Nothing was saved.")
         // A name or ID clash shows on its field, not in a toast (B58).
         if (showServerFieldErrors(form, failure.fieldErrors, PUBLISHER_FIELD_LABELS)) return
-        throw new Error(failure.message)
+        // Q858-869: the server's plain words and reference, once.
+        toast(apiFailureToast(`Couldn't create ${data.publisher_name || "the publisher"}`, failure))
+        return
       }
 
       const created: unknown = await response.json().catch(() => null)
       setShowSuccess(true)
       onSuccess(created && typeof created === "object" ? (created as CreatedPublisher) : undefined)
-    } catch (error) {
-      console.error("Failed to create publisher:", error)
+    } catch {
       toast({
-        title: "Failed to save publisher",
-        description: error instanceof Error ? error.message : "An unexpected error occurred",
+        title: `Couldn't create ${data.publisher_name || "the publisher"}`,
+        description: "The app couldn't reach the server. Check your connection and try again. Nothing was saved.",
         variant: "destructive",
       })
     } finally {

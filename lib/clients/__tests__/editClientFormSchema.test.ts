@@ -210,3 +210,15 @@ test("phones save as typed: plus, spaces and a leading 0 kept (0188)", () => {
   assert.equal(payload.keyphone, "+61 477 011 082")
   assert.equal(payload.billingphone, "0416 154 429")
 })
+
+test("a phone that isn't a phone number is caught as it is typed (Q862)", () => {
+  const base = buildEditClientDefaults(hemaRow())
+  for (const ok of ["", "0412 345 678", "+61 412 345 678", "(03) 9123-4567"]) {
+    assert.equal(clientEditSchema.safeParse({ ...base, keyphone: ok }).success, true, ok)
+  }
+  for (const bad of ["ask reception", "12345", "0412 345 678 ext 2"]) {
+    const parsed = clientEditSchema.safeParse({ ...base, keyphone: bad })
+    assert.equal(parsed.success, false, bad)
+    assert.match(parsed.error?.issues[0]?.message ?? "", /Use a phone number/)
+  }
+})

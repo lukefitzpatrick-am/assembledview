@@ -29,7 +29,8 @@ import {
 } from "@/lib/validations/publisher"
 import type { Publisher } from "@/lib/types/publisher"
 import { normalizePublisherRecord } from "@/lib/publisher/normalizePublisher"
-import { readPublisherSaveError } from "@/lib/publisher/publisherSaveError"
+import { apiFailureToast } from "@/components/ui/apiFailureToast"
+import { readApiError } from "@/lib/http/readApiError"
 import {
   cssHexFromStored,
   NATIVE_COLOR_INPUT_FALLBACK,
@@ -107,6 +108,8 @@ export function EditPublisherForm({ publisher, onSuccess, onDirtyChange }: EditP
 
   const form = useForm<PublisherDetailsInput, unknown, PublisherDetailsFormValues>({
     resolver: zodResolver(publisherDetailsUpdateSchema),
+    // Q862: fields are checked as you type (not on leaving a field, which would clear a server message).
+    mode: "onChange",
     values: defaults,
   })
   const { isDirty } = form.formState
@@ -126,19 +129,20 @@ export function EditPublisherForm({ publisher, onSuccess, onDirtyChange }: EditP
       })
 
       if (!response.ok) {
-        const failure = await readPublisherSaveError(response, "Failed to update publisher")
+        const failure = await readApiError(response, "The publisher wasn't saved. Try again. Nothing was saved.")
         // A name or ID clash shows on its field, not in a toast (B58).
         if (showServerFieldErrors(form, failure.fieldErrors, PUBLISHER_FIELD_LABELS)) return
-        throw new Error(failure.message)
+        // Q858-869: the server's plain words and reference, once.
+        toast(apiFailureToast(`Couldn't save ${data.publisher_name || publisher.publisher_name || "the publisher"}`, failure))
+        return
       }
 
       const updated = normalizePublisherRecord((await response.json()) as Publisher)
       await onSuccess(updated)
-    } catch (error) {
-      console.error("Failed to update publisher:", error)
+    } catch {
       toast({
-        title: "Failed to save publisher",
-        description: error instanceof Error ? error.message : "An unexpected error occurred",
+        title: `Couldn't save ${data.publisher_name || publisher.publisher_name || "the publisher"}`,
+        description: "The app couldn't reach the server. Check your connection and try again. Nothing was saved.",
         variant: "destructive",
       })
     } finally {
