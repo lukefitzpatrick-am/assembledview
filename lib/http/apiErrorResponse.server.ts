@@ -52,7 +52,15 @@ export async function apiErrorBody(
   // Q863: the cause without the values people typed; never the query, params or row.
   console.error(`[api-error] ref=${ref} ${request.method} ${route} action="${options.action}" code=${described.code}${described.sqlstate ? ` sqlstate=${described.sqlstate}` : ""}${described.field ? ` field=${described.field}` : ""} cause=${cause}`)
 
-  const email = typeof options.user?.email === "string" ? options.user.email : null
+  // A route that passes no user: read the session here, so the Errors list still says who.
+  const user =
+    options.user !== undefined
+      ? options.user
+      : await import("@/lib/auth0")
+          .then(({ auth0 }) => auth0.getSession(request as Parameters<typeof auth0.getSession>[0]))
+          .then((session) => (session?.user as SessionUser | undefined) ?? null)
+          .catch(() => null)
+  const email = typeof user?.email === "string" ? user.email : null
   const store = async () => {
     // Loaded here so a route's module graph (and its tests' database mocks) is unchanged until something fails.
     const events = await import("@/lib/errors/errorEvents.server").catch(() => null)
@@ -77,7 +85,7 @@ export async function apiErrorBody(
     await store()
   }
 
-  const isAdmin = options.user ? getUserRoles(options.user as Parameters<typeof getUserRoles>[0]).includes("admin") : false
+  const isAdmin = user ? getUserRoles(user as Parameters<typeof getUserRoles>[0]).includes("admin") : false
   const detail = isAdmin
     ? `Ref ${ref} · ${new Date().toISOString()} · ${request.method} ${route} · ${described.code}${described.sqlstate ? ` (${described.sqlstate})` : ""}${described.field ? ` · field ${described.field}` : ""}`
     : undefined
@@ -96,5 +104,5 @@ export async function apiErrorBody(
 
 export async function apiErrorResponse(request: Request, error: unknown, options: ApiErrorOptions): Promise<NextResponse> {
   const { status, body } = await apiErrorBody(request, error, options)
-  return NextResponse.json(body, { status })
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } })
 }
