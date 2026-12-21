@@ -8,6 +8,7 @@ import "server-only"
 import { sql } from "drizzle-orm"
 
 import { getDb } from "@/db"
+import { explainedGapOf } from "@/lib/data/writeFinance"
 import { resolveInvoiceClients } from "@/lib/finance/invoices/resolveInvoiceClient"
 import { loadMbaMasters, loadScopeOfWorkRefs } from "@/lib/xero/applyMatchMba"
 import { arNotCreditNoteSql } from "@/lib/xero/creditNotes"
@@ -52,7 +53,7 @@ function intOrNull(value: unknown): number | null {
 export async function loadXeroCheck(todayYmd: string): Promise<XeroCheckData> {
   const db = getDb()
   const from = `${XERO_CHECK_FROM_MONTH}-01`
-  const [masters, scopes, recordRows, invoiceRows, clientRows] = await Promise.all([
+  const [masters, scopes, recordRows, invoiceRows, clientRows, explainedRows] = await Promise.all([
     loadMbaMasters(),
     loadScopeOfWorkRefs(),
     db.execute(sql`
@@ -73,11 +74,27 @@ export async function loadXeroCheck(todayYmd: string): Promise<XeroCheckData> {
       LEFT JOIN xero_contacts c ON c.xero_contact_id = i.xero_contact_id
       WHERE upper(btrim(i.status)) IN ('DRAFT', 'SUBMITTED', 'AUTHORISED', 'PAID')
         AND ${sql.raw(arNotCreditNoteSql("i"))}
-        AND i.issue_date >= ${from}::date
+        AND (
+          i.issue_date >= ${from}::date
+          -- A hand link counts wherever the invoice's date falls.
+          OR i.xero_invoice_id IN (
+            SELECT matched_xero_invoice_id FROM finance_billing_records
+            WHERE matched_by = 'manual' AND billing_month >= ${XERO_CHECK_FROM_MONTH}
+          )
+        )
       ORDER BY i.issue_date, i.invoice_number, i.xero_invoice_id
     `),
     db.execute(sql`SELECT id, mp_client_name FROM clients`),
+    db.execute(sql`
+      SELECT DISTINCT ON (finance_billing_records_id) finance_billing_records_id AS id, new_value
+      FROM finance_edits
+      WHERE field_name = 'xero_match_resolution' AND new_value LIKE 'explained at gap %'
+      ORDER BY finance_billing_records_id, id DESC
+    `),
   ])
+  const explainedGap = new Map(
+    rowsOf<{ id: unknown; new_value: string | null }>(explainedRows).map((r) => [Number(r.id), explainedGapOf(r.new_value)]),
+  )
 
   const records: CmRecord[] = rowsOf<Record<string, unknown>>(recordRows).map((r) => ({
     id: intOrNull(r.id) ?? undefined,
@@ -91,6 +108,7 @@ export async function loadXeroCheck(todayYmd: string): Promise<XeroCheckData> {
     resolution: text(r.xero_match_resolution),
     matchedBy: text(r.matched_by),
     matchedXeroInvoiceId: text(r.matched_xero_invoice_id),
+    explainedGapCents: explainedGap.get(Number(r.id)) ?? null,
   }))
 
   const invoiceSource = rowsOf<Record<string, unknown>>(invoiceRows).flatMap((r) => {

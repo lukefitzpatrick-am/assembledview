@@ -167,6 +167,6 @@ test("stage SQL: auto writes skip manual rows; loads are ordered; unlink only to
   assert.match(src, /WHERE matched_xero_invoice_id = \$1/)
   assert.match(src, /invoiceNumber: text\(row\.invoice_number\)/)
   // Q871: stale clears touch automatic links only, and never after an empty invoice load.
-  assert.match(src, /AND matched_by = 'auto'\s+AND matched_xero_invoice_id = \$2/)
+  assert.match(src, /AND matched_by = 'auto'\s+AND matched_xero_invoice_id = \$2\s+AND coalesce\(xero_match_resolution, ''\) <> 'explained'/)
   assert.match(src, /loaded\.invoices\.length > 0/)
 })

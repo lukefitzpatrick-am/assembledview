@@ -82,7 +82,15 @@ export function InXeroMatchRow({
     )
   } else if (actions.explain) {
     primary = (
-      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setExplainOpen((v) => !v)}>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        aria-expanded={explainOpen}
+        aria-controls={`explain-${row.key}`}
+        onClick={() => setExplainOpen((v) => !v)}
+      >
         Mark explained
       </Button>
     )
@@ -142,8 +150,9 @@ export function InXeroMatchRow({
       />
 
       {explainOpen ? (
-        <div className="flex flex-col gap-1.5 pt-1" data-in-xero-explain="">
+        <div id={`explain-${row.key}`} className="flex flex-col gap-1.5 pt-1" data-in-xero-explain="">
           <Textarea
+            autoFocus
             aria-label="Why the gap is fine"
             placeholder="Why the gap is fine, for example: billed with the next month on INV-1519."
             value={note}

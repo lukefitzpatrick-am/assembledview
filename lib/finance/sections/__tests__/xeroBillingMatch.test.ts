@@ -174,6 +174,10 @@ test("Q871: in-arrears billing (hartm001 shape) links each invoice to its own mo
   assert.equal(inv1484?.kind, "stamp")
   if (inv1484?.kind === "stamp") assert.deepEqual(inv1484.invoiceKeys, ["media:hartm001:2026-09"])
 
+  // An explained row is never a candidate either (Q878).
+  const explained = matchXeroInvoicesToAppRecords({ masters: h, invoices, records: [{ ...sep, resolution: "explained" }, oct] })
+  assert.equal(explained.find((d) => d.xeroInvoiceId === "inv-1484")?.kind, "suggestion")
+
   // A manual row is never a candidate.
   const held = matchXeroInvoicesToAppRecords({ masters: h, invoices, records: [{ ...sep, matchedBy: "manual" }, oct] })
   assert.equal(held.find((d) => d.xeroInvoiceId === "inv-1484")?.kind, "suggestion")
@@ -190,6 +194,7 @@ test("Q871: staleAutoLinks returns only automatic links this run did not choose"
     { invoiceKey: "media:PENFOLD018:2026-08", matchedBy: "auto", matchedXeroInvoiceId: "inv-jun" },
     { invoiceKey: "media:PENFOLD018:2026-09", matchedBy: "manual", matchedXeroInvoiceId: "inv-x" },
     { invoiceKey: "media:PENFOLD018:2026-10", matchedBy: null, matchedXeroInvoiceId: null },
+    { invoiceKey: "media:PENFOLD018:2026-11", matchedBy: "auto", matchedXeroInvoiceId: "inv-y", resolution: "explained" },
   ]
   assert.deepEqual(
     staleAutoLinks(decisions, current).map((c) => c.invoiceKey),

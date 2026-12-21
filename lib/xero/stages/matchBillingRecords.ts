@@ -5,7 +5,7 @@
  *
  * Q871 (21 Dec 2026): an automatic link this run no longer chooses is cleared
  * (`clearStaleAutoLinks`), each with a finance_edits row naming the old invoice.
- * Manual links are never touched.
+ * Manual links and records a person marked explained are never touched.
  */
 
 import { sql } from "drizzle-orm"
@@ -141,6 +141,7 @@ async function loadMatchInputs(): Promise<{
       scheduleMonthCents: schedule,
       legacyBilledCents: legacy,
       matchedBy: text(row.matched_by),
+      resolution: text(row.xero_match_resolution),
     })
     current.set(invoiceKey, {
       invoiceKey,
@@ -234,6 +235,7 @@ async function persistDecisions(
              WHERE invoice_key = $1
                AND invoice_key NOT LIKE 'xero:%'
                AND (matched_by IS NULL OR btrim(matched_by) = '' OR matched_by = 'auto')
+               AND coalesce(xero_match_resolution, '') <> 'explained'
              RETURNING id, approved_amount_cents`,
             [
               key,
@@ -287,6 +289,7 @@ async function clearStaleAutoLink(sp: SqlTx, stale: CurrentStamp): Promise<numbe
      WHERE invoice_key = $1
        AND matched_by = 'auto'
        AND matched_xero_invoice_id = $2
+       AND coalesce(xero_match_resolution, '') <> 'explained'
      RETURNING id`,
     [stale.invoiceKey, stale.matchedXeroInvoiceId],
   )

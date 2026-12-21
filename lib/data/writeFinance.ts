@@ -1005,14 +1005,27 @@ export async function applyXeroAmountResolution(
   return asApiRecord(row)
 }
 
+/** The `finance_edits.new_value` of a Mark explained: the gap it covered, then the note. */
+export function explainedEditValue(gapCents: number, note: string): string {
+  return `explained at gap ${gapCents}: ${note}`
+}
+
+/** The gap a Mark explained covered, or null for any other edit text. */
+export function explainedGapOf(newValue: string | null | undefined): number | null {
+  const hit = /^explained at gap (-?\d+):/.exec(newValue ?? "")
+  return hit ? Number(hit[1]) : null
+}
+
 /**
  * Mark explained (Q878): a person says why a campaign month's gap is fine. Each
- * record gets resolution `explained` and `matched_by = 'manual'` (its invoice
- * link is kept, and the nightly run leaves it alone), plus a `finance_edits`
- * row holding the note. Amounts never change.
+ * record gets resolution `explained` (its invoice link and `matched_by` are
+ * kept; the nightly run leaves an explained record alone), plus a
+ * `finance_edits` row holding the gap at that moment and the note
+ * (`explained at gap <cents>: <note>`). The month counts as explained only
+ * while its gap stays within $1 of that figure. Amounts never change.
  */
 export async function markXeroCheckExplained(
-  input: { invoiceKeys: string[]; note: string; editedByName: string },
+  input: { invoiceKeys: string[]; note: string; gapCents: number; editedByName: string },
   executor?: FinanceExecutor,
 ): Promise<number> {
   const note = input.note.trim()
@@ -1020,6 +1033,7 @@ export async function markXeroCheckExplained(
   if (note.length > 500) throw new FinanceBillingWriteError("BAD_REQUEST", "Keep the note under 500 characters.")
   const keys = [...new Set(input.invoiceKeys.map((k) => k.trim()).filter(Boolean))]
   if (keys.length === 0) throw new FinanceBillingWriteError("BAD_REQUEST", "invoice_keys is required.")
+  if (!Number.isSafeInteger(input.gapCents)) throw new FinanceBillingWriteError("BAD_REQUEST", "gap_cents must be whole cents.")
   for (const key of keys) assertAppInvoiceKey(key)
   const db = financeDb(executor)
   const list = sql.join(keys.map((k) => sql`${k}`), sql`, `)
@@ -1040,7 +1054,6 @@ export async function markXeroCheckExplained(
         WHERE invoice_key IN (${list}) AND invoice_key NOT LIKE 'xero:%'
       ), upd AS (
         UPDATE finance_billing_records r SET
-          matched_by = 'manual',
           xero_match_resolution = 'explained',
           updated_at = now()
         FROM prior WHERE r.id = prior.id
@@ -1051,7 +1064,7 @@ export async function markXeroCheckExplained(
         edit_status, record_type, edited_by_name
       )
       SELECT prior.id, 'xero_match', 'xero_match_resolution', prior.xero_match_resolution,
-             ${`explained: ${note}`}, 'published', 'billing_record', ${input.editedByName}
+             ${explainedEditValue(input.gapCents, note)}, 'published', 'billing_record', ${input.editedByName}
       FROM prior JOIN upd ON upd.id = prior.id
       RETURNING finance_billing_records_id AS id
     `),

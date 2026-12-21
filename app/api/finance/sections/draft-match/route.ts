@@ -67,8 +67,11 @@ async function handlePOST(request: NextRequest) {
     // Q878: Mark explained covers every record in the campaign month, with a note.
     const keys = Array.isArray(raw.invoice_keys) ? raw.invoice_keys.filter((k): k is string => typeof k === "string") : []
     const note = typeof raw.note === "string" ? raw.note : ""
+    const gapCents = typeof raw.gap_cents === "number" ? raw.gap_cents : Number.NaN
+    const who = gate.session?.user
+    const editedByName = String(who?.name || who?.email || "finance-admin")
     try {
-      const marked = await markXeroCheckExplained({ invoiceKeys: keys, note, editedByName: "finance-admin" })
+      const marked = await markXeroCheckExplained({ invoiceKeys: keys, note, gapCents, editedByName })
       return NextResponse.json({ ok: true, action: "explained", marked })
     } catch (error) {
       if (error instanceof FinanceBillingWriteError) {
