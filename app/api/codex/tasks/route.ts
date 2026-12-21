@@ -349,6 +349,6 @@ export async function POST(request: Request) {
     }
     return NextResponse.json(task, { status: 201 })
   } catch (error) {
-    return writeFailureResponse(error, "Failed to create codex task:", "Failed to create task")
+    return writeFailureResponse(request, error, "Failed to create codex task:", "Couldn't create task")
   }
 }

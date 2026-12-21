@@ -80,6 +80,6 @@ export async function POST(request: Request, context: RouteContext) {
         return jsonError(409, "links_limit", `A task keeps up to ${LINKS_PER_ITEM_MAX} links. Remove one first.`)
     }
   } catch (error) {
-    return writeFailureResponse(error, "Codex link add failed:", "Failed to add link")
+    return writeFailureResponse(request, error, "Codex link add failed:", "Couldn't add link")
   }
 }

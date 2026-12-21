@@ -88,6 +88,6 @@ export async function POST(request: Request, context: Ctx) {
       possible_duplicate: result.possibleDuplicate,
     })
   } catch (error) {
-    return writeFailureResponse(error, "Failed to accept proposal:", "Failed to accept proposal")
+    return writeFailureResponse(request, error, "Failed to accept proposal:", "Couldn't accept proposal")
   }
 }

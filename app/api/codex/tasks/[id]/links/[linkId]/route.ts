@@ -33,6 +33,6 @@ export async function DELETE(request: Request, context: RouteContext) {
     if (!result.ok) return jsonError(404, "not_found")
     return NextResponse.json({ ok: true })
   } catch (error) {
-    return writeFailureResponse(error, "Codex link remove failed:", "Failed to remove link")
+    return writeFailureResponse(request, error, "Codex link remove failed:", "Couldn't remove link")
   }
 }

@@ -165,6 +165,6 @@ export async function POST(request: Request, context: RouteContext) {
     }
     return NextResponse.json(comment, { status: 201 })
   } catch (error) {
-    return writeFailureResponse(error, "Failed to create comment:", "Failed to create comment")
+    return writeFailureResponse(request, error, "Failed to create comment:", "Couldn't create comment")
   }
 }

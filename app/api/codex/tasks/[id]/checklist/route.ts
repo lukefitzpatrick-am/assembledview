@@ -141,6 +141,6 @@ export async function POST(request: Request, context: RouteContext) {
     }
     return NextResponse.json(item, { status: 201 })
   } catch (error) {
-    return writeFailureResponse(error, "Failed to create/reorder checklist item:", "Failed to update checklist")
+    return writeFailureResponse(request, error, "Failed to create/reorder checklist item:", "Couldn't update checklist")
   }
 }

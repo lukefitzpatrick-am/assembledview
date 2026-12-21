@@ -233,6 +233,6 @@ export async function POST(request: Request) {
         { status }
       )
     }
-    return writeFailureResponse(error, "Failed to bulk-update codex tasks:", "Failed to update tasks")
+    return writeFailureResponse(request, error, "Failed to bulk-update codex tasks:", "Couldn't update tasks")
   }
 }

@@ -109,9 +109,11 @@ export function handlePlanSaveRefusal<T extends SaveStatusLike>(
                 ? data.error || "Manual billing months do not sum to the line total"
                 : data.code === "UNIQUE_VIOLATION"
                   ? data.error || "Unique constraint violated on save"
-                  : data.error || "Postgres save failed"
-  updateSaveStatus(SAVE_STEP, "error", human)
-  toast({ variant: "destructive", title: "Save failed", description: human })
+                  : data.error || "The plan wasn't saved. Try again. Nothing was saved."
+  // Q858-869: the reference goes with the words, so it can be found on Admin > Errors.
+  const withRef = data.ref ? `${human} Ref ${data.ref}` : human
+  updateSaveStatus(SAVE_STEP, "error", withRef)
+  toast({ variant: "destructive", title: "Couldn't save the plan", description: withRef })
   return "failed"
 }
 

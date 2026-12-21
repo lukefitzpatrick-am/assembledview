@@ -21,6 +21,7 @@ import { completeStagedIngestAfterSave } from "@/lib/mediaplans/ingest/completeS
 import { ingestSourceRowRefsFromAttrs } from "@/lib/mediaplans/ingest/ingestSourceRowRefs"
 import { campaignStatusForWrite } from "@/lib/mediaplan/campaignStatusGuard"
 import { requireRole } from "@/lib/requireRole"
+import { apiErrorBody, apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 import {
   countVersionLines,
   deleteWorkingDraft,
@@ -192,17 +193,12 @@ async function handlePOST(request: NextRequest) {
           clientId: resolvedClientId,
         })
       } catch (err) {
-        console.error("[plans/save] ensureMaster insert failed", err)
-        return NextResponse.json(
-          {
-            error:
-              err instanceof Error
-                ? err.message
-                : "Failed to insert media_plan_masters for create-path save",
-            code: "ENSURE_MASTER_FAILED",
-          },
-          { status: 500 }
-        )
+        // Q858-869: plain words and a reference, never the database's own text.
+        const { status, body: failure } = await apiErrorBody(request, err, {
+          action: "Create campaign for a new plan",
+          user: (gate as { session?: { user?: { email?: unknown } } }).session?.user ?? null,
+        })
+        return NextResponse.json({ ...failure, code: "ENSURE_MASTER_FAILED", reason: failure.code }, { status })
       }
     }
   }
@@ -434,11 +430,11 @@ async function handlePOST(request: NextRequest) {
         { status }
       )
     }
-    console.error("[plans/save] failed", err)
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Save failed" },
-      { status: 500 }
-    )
+    // Q858-869: one transaction, so nothing saved; plain words and a reference, never the SQL.
+    return apiErrorResponse(request, err, {
+      action: body.mode === "publish" ? "Publish plan" : "Save plan",
+      user: (gate as { session?: { user?: { email?: unknown } } }).session?.user ?? null,
+    })
   }
 }
 

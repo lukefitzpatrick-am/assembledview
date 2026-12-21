@@ -50,6 +50,6 @@ export async function DELETE(request: Request, context: RouteContext) {
     }
     return NextResponse.json({ ok: true })
   } catch (error) {
-    return writeFailureResponse(error, "Failed to delete comment:", "Failed to delete comment")
+    return writeFailureResponse(request, error, "Failed to delete comment:", "Couldn't delete comment")
   }
 }

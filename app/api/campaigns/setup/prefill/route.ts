@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 import {
   buildCampaignPrefillPrompt,
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
     const fields = use?.type === "tool_use" ? parseCampaignPrefill(use.input) : {}
     return NextResponse.json({ fields, read: file.name })
   } catch (error) {
-    console.error("[campaign setup] AVA prefill failed:", error)
-    return NextResponse.json({ error: "AVA could not read the brief right now. Fill the fields by hand." }, { status: 502 })
+    // Q866: AVA busy or a set-up fault in plain words; a set-up fault is listed for admins on Admin > Errors.
+    return apiErrorResponse(request, error, { action: "AVA read campaign brief", user: gate.session?.user ?? null, saved: "read" })
   }
 }

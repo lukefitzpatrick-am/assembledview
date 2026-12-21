@@ -19,6 +19,7 @@ import { isCreditInvoiceKey, loadCreditRecordsForMonth } from "@/lib/finance/cre
 import { writeStatusChangeEdit } from "@/lib/finance/writeFinanceAuditEdits"
 import { toCents } from "@/lib/money"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
 
 export const runtime = "nodejs"
@@ -72,8 +73,8 @@ async function handlePOST(request: NextRequest) {
     if (error instanceof FinanceBillingWriteError && (error.code === "ALREADY_APPROVED" || error.code === "ALREADY_EXPORTED")) {
       return NextResponse.json({ error: error.code.toLowerCase(), message: error.message }, { status: 409 })
     }
-    console.error("POST /api/finance/credits/approve:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    // Q858-869: one transaction, so nothing saved; plain words and a reference.
+    return apiErrorResponse(request, error, { action: "Approve credit note", user: gate.session?.user ?? null })
   }
 }
 

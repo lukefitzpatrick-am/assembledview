@@ -13,6 +13,7 @@
  * With &next=plan (Create and add media now) the page then opens the plan form
  * for this campaign, unless Teams stopped or a brief file or warning needs reading.
  */
+import { failureText } from "@/lib/http/readApiError"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -185,8 +186,8 @@ export function CampaignShellPage({ mba }: { mba: string }) {
   async function saveDates() {
     if (!dates) return
     const res = await fetch("/api/campaigns/setup", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mba, ...dates }) }).catch(() => null)
-    const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string }
-    setDateMsg(res?.ok ? "Dates saved. Task dates were not moved." : (b.error ?? "The dates could not be saved."))
+    const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; ref?: string }
+    setDateMsg(res?.ok ? "Dates saved. Task dates were not moved." : failureText({ message: b.error ?? "The dates couldn't be saved. Nothing was saved.", ref: b.ref }))
     if (res?.ok) {
       setDates(null)
       await loadShell()

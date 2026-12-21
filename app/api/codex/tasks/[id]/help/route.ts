@@ -128,6 +128,6 @@ export async function POST(request: Request, context: RouteContext) {
         { status: error.status }
       )
     }
-    return writeFailureResponse(error, "Failed to request help on codex task:", "Failed to request help")
+    return writeFailureResponse(request, error, "Failed to request help on codex task:", "Couldn't request help")
   }
 }

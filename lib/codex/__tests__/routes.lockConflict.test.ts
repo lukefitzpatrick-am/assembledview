@@ -162,22 +162,27 @@ for (const code of ["40P01", "55P03"]) {
   })
 }
 
-test("PATCH: any other database error is 500 with a generic line, never the SQL; an app error keeps its text", { skip }, async () => {
+test("PATCH: any other database error is plain words with a reference, never the SQL; an app error keeps its text (Q858-869)", { skip }, async () => {
   const route = await import("../../../app/api/codex/tasks/[id]/route.js")
   const res = await withSwitches(false, async () => {
     failure = drizzleError("23505")
     return route.PATCH(json("PATCH", "http://l/api/codex/tasks/7", { title: "x" }), ctx)
   })
-  assert.equal(res.status, 500)
-  const body = (await res.json()) as { error: string; message: string }
-  assert.deepEqual(body, { error: "Failed to update task", message: DATABASE_ERROR_MESSAGE })
+  assert.equal(res.status, 409)
+  const body = (await res.json()) as { error: string; message: string; code: string; ref: string }
+  assert.equal(body.error, "Couldn't update task")
+  assert.equal(body.code, "already_used")
+  assert.match(body.message, /^One of the values is already used by another record\. Choose a different one\. Nothing was saved\. Ref [2-9A-HJ-NP-Z]{6}$/)
   assert.doesNotMatch(JSON.stringify(body), /Failed query|codex_projects|params/)
   const plain = await withSwitches(false, async () => {
     failure = new Error("boom")
     return route.PATCH(json("PATCH", "http://l/api/codex/tasks/7", { title: "x" }), ctx)
   })
   assert.equal(plain.status, 500)
-  assert.deepEqual(await plain.json(), { error: "Failed to update task", message: "boom" })
+  const plainBody = (await plain.json()) as { error: string; message: string; code: string }
+  assert.equal(plainBody.error, "Couldn't update task")
+  assert.equal(plainBody.code, "app_error")
+  assert.match(plainBody.message, /^boom Ref [2-9A-HJ-NP-Z]{6}$/)
 })
 
 test("PATCH (R2, PACK4fix): a task that moved into a project while the assignment waited is 409 task_changed", { skip }, async () => {
@@ -206,7 +211,7 @@ test("bulk: a raw lock conflict is 409 try_again; a raw database error never car
     failure = drizzleError("23505")
     return route.POST(json("POST", "http://l/api/codex/tasks/bulk", body))
   })
-  assert.equal(broken.status, 500)
+  assert.equal(broken.status, 409)
   assert.doesNotMatch(JSON.stringify(await broken.json()), /Failed query|codex_projects|params/)
 })
 
@@ -258,9 +263,10 @@ test("batch accept (R3, PACK4fix): a lock conflict is 409 try_again; any other d
     failure = drizzleError("23505")
     return post()
   })
-  assert.equal(broken.status, 500)
-  const body = (await broken.json()) as { error: string; message: string }
-  assert.deepEqual(body, { error: "Failed to batch-accept proposals", message: DATABASE_ERROR_MESSAGE })
+  assert.equal(broken.status, 409)
+  const body = (await broken.json()) as { error: string; message: string; ref: string }
+  assert.equal(body.error, "Couldn't batch-accept proposals")
+  assert.match(body.message, /already used by another record.* Ref [2-9A-HJ-NP-Z]{6}$/)
   assert.doesNotMatch(JSON.stringify(body), /Failed query|codex_projects|params/)
   const ok = await withSwitches(false, post)
   assert.equal(ok.status, 200)

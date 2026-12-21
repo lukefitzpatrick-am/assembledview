@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { apiErrorBody } from "@/lib/http/apiErrorResponse.server"
 import { auth0 } from "@/lib/auth0"
 import { getUserRoles } from "@/lib/rbac"
 import { getCurrentUser } from "@/lib/auth/getCurrentUser"
@@ -17,11 +18,13 @@ import { withAdminAudit } from "@/lib/audit/adminAudit"
 export const maxDuration = 60
 
 async function handlePOST(request: NextRequest) {
+  let user: { email?: unknown } | null = null
   try {
     const session = await auth0.getSession(request)
     if (!session?.user) {
       return NextResponse.json({ error: "unauthorised" }, { status: 401 })
     }
+    user = session.user
 
     const roles = getUserRoles(session.user)
     if (!roles.includes("admin")) {
@@ -132,8 +135,10 @@ async function handlePOST(request: NextRequest) {
       })),
     })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error)
-    return NextResponse.json({ error: "unapprove_failed", details: message }, { status: 500 })
+    // Q858-869: plain words and a reference, never the database's own text. Invoices run one by one,
+    // so some may already have changed.
+    const { status, body } = await apiErrorBody(request, error, { action: "Unapprove invoices", user, saved: "unknown" })
+    return NextResponse.json({ ...body, error: "unapprove_failed", message: body.error }, { status })
   }
 }
 

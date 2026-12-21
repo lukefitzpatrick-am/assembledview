@@ -50,6 +50,6 @@ export async function POST(request: Request, context: Ctx) {
     }
     return NextResponse.json({ ok: true })
   } catch (error) {
-    return writeFailureResponse(error, "Failed to dismiss auto-created task:", "Failed to dismiss auto-created task")
+    return writeFailureResponse(request, error, "Failed to dismiss auto-created task:", "Couldn't dismiss auto-created task")
   }
 }

@@ -106,7 +106,7 @@ test("F1: both pages map a 422 MASTER_ID_MISMATCH to the clear message, ahead of
   const shared = readFileSync(join(process.cwd(), "app/mediaplans/_form/savePlanResponse.ts"), "utf8")
   const at = shared.indexOf("data.code === MASTER_ID_MISMATCH\n      ? masterIdMismatchMessage(ctx.mode)")
   assert.ok(at >= 0, "mapping present")
-  assert.ok(at < shared.indexOf('"Postgres save failed"', at), "before the generic fallback")
+  assert.ok(at < shared.indexOf("The plan wasn't saved. Try again.", at), "before the generic fallback")
   // S3 C-318: create's handler is showCreateSaveRefusal (the dry run uses it too).
   for (const [src, page, arg] of [[create, "create", "result"], [edit, "edit", "saveResult"]] as const) {
     assert.match(src, new RegExp(`handlePlanSaveRefusal\\(${arg}, \\{\\n\\s+mode: "${page}"`), `${page}: passes its mode`)

@@ -14,7 +14,7 @@ import { createShellFromChannel, parseChannelFolder } from "@/lib/campaignSetup/
 import { parseSetupInput } from "@/lib/campaignSetup/validate"
 import { loadRosterPeople } from "@/lib/codex/rosterRead"
 import { isStaffEmail } from "@/lib/m365/links/write"
-import { safeErrorMessage } from "@/lib/db/pgError"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 import { melbourneParts } from "@/lib/dates/melbourne"
 import { normaliseEmail } from "@/lib/email/address"
 import { isFeatureOn } from "@/lib/features/server"
@@ -74,8 +74,7 @@ export async function GET(request: NextRequest) {
     const shells = await listShells()
     return NextResponse.json({ shells: shells ?? [], ready: shells !== null })
   } catch (err) {
-    console.error("[api/campaigns/setup GET]", err)
-    return NextResponse.json({ error: safeErrorMessage(err) }, { status: 500 })
+    return apiErrorResponse(request, err, { action: "Load campaign set-up", user: gate.session?.user ?? null, saved: "read", appErrorText: true })
   }
 }
 
@@ -86,7 +85,7 @@ async function handlePOST(request: NextRequest) {
   const actor = normaliseEmail(gate.session?.user?.email)
   if (!actor) return NextResponse.json({ error: "Your login has no email." }, { status: 400 })
   const raw = (await request.json().catch(() => null)) as Record<string, unknown> | null
-  if (raw?.fromChannel) return createFromChannel(raw, actor)
+  if (raw?.fromChannel) return createFromChannel(request, raw, actor, gate.session?.user ?? null)
   const parsed = parseSetupInput(raw, melbourneParts(new Date()).ymd)
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
   if (parsed.value.teamsSkippedReason === null && !(await isFeatureOn("m365_campaign_create"))) {
@@ -99,13 +98,13 @@ async function handlePOST(request: NextRequest) {
     return NextResponse.json({ ok: true, mba: v.mba, replayed: v.replayed, tasksMade: v.tasksMade, warnings: v.warnings, campaignPageUrl: `/mediaplans/mba/${encodeURIComponent(v.mba)}` })
   } catch (err) {
     if (err instanceof ClientArchivedError) return NextResponse.json({ error: err.message }, { status: 409 })
-    console.error("[api/campaigns/setup POST]", err)
-    return NextResponse.json({ error: safeErrorMessage(err) }, { status: 500 })
+    // Q858-869: the shell, its Teams set-up and tasks are separate steps, so some may have saved.
+    return apiErrorResponse(request, err, { action: "Create campaign", user: gate.session?.user ?? null, saved: "unknown", appErrorText: true })
   }
 }
 
 /** Phase B: no Teams call (the channel exists); the lead is the team; then the scanned channel is linked. */
-async function createFromChannel(raw: Record<string, unknown>, actor: string) {
+async function createFromChannel(request: NextRequest, raw: Record<string, unknown>, actor: string, user: { email?: unknown } | null) {
   const folder = parseChannelFolder(raw.fromChannel)
   if (!folder.ok) return NextResponse.json({ error: folder.error }, { status: 400 })
   const lead = typeof raw.accountLead === "string" ? raw.accountLead : ""
@@ -121,8 +120,7 @@ async function createFromChannel(raw: Record<string, unknown>, actor: string) {
     return NextResponse.json({ ok: true, mba: v.mba, linked: out.linked ?? false, replayed: v.replayed, warnings: v.warnings, campaignPageUrl: `/mediaplans/mba/${encodeURIComponent(v.mba)}` })
   } catch (err) {
     if (err instanceof ClientArchivedError) return NextResponse.json({ error: err.message }, { status: 409 })
-    console.error("[api/campaigns/setup POST fromChannel]", err)
-    return NextResponse.json({ error: safeErrorMessage(err) }, { status: 500 })
+    return apiErrorResponse(request, err, { action: "Create campaign from a Teams channel", user, saved: "unknown", appErrorText: true })
   }
 }
 
@@ -141,8 +139,7 @@ async function handlePATCH(request: NextRequest) {
     if (!ok) return NextResponse.json({ error: "Only a campaign with no plan yet can change its dates here. Change them in the plan." }, { status: 409 })
     return NextResponse.json({ ok: true })
   } catch (err) {
-    console.error("[api/campaigns/setup PATCH]", err)
-    return NextResponse.json({ error: safeErrorMessage(err) }, { status: 500 })
+    return apiErrorResponse(request, err, { action: "Change campaign dates", user: gate.session?.user ?? null, appErrorText: true })
   }
 }
 

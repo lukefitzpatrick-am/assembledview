@@ -6,6 +6,7 @@
  * channel. The client comes from the Team and can't be changed; the name is
  * only a suggestion. Switch campaign_shell_create. Nothing in Teams changes.
  */
+import { failureText } from "@/lib/http/readApiError"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -72,9 +73,9 @@ export function CreateCampaignFromChannel({ f, onDone }: { f: UnmatchedFolder; o
         },
       }),
     }).catch(() => null)
-    const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; mba?: string; linked?: boolean; campaignPageUrl?: string; warnings?: string[] }
+    const b = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; ref?: string; mba?: string; linked?: boolean; campaignPageUrl?: string; warnings?: string[] }
     setBusy(false)
-    if (!res?.ok || !b.mba) return setError(b.error ?? "The campaign could not be made.")
+    if (!res?.ok || !b.mba) return setError(failureText({ message: b.error ?? "The campaign couldn't be made. Try again.", ref: b.ref }))
     setMade({ mba: b.mba, url: b.campaignPageUrl ?? `/mediaplans/mba/${encodeURIComponent(b.mba)}`, linked: b.linked === true, warnings: b.warnings ?? [] })
   }
 

@@ -368,6 +368,8 @@ export type PlansSaveResponse = {
   mirrorError?: string
   error?: string
   code?: string
+  /** Q858-869: the reference of an unexpected failure (also on Admin > Errors). */
+  ref?: string
   lineItemId?: string
   /**
    * 409 `LINE_ITEM_ID_RETIRED`: ids an earlier version used for a different

@@ -92,7 +92,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     return NextResponse.json(item)
   } catch (error) {
-    return writeFailureResponse(error, "Failed to patch checklist item:", "Failed to update checklist item")
+    return writeFailureResponse(request, error, "Failed to patch checklist item:", "Couldn't update checklist item")
   }
 }
 
@@ -124,6 +124,6 @@ export async function DELETE(request: Request, context: RouteContext) {
     }
     return NextResponse.json({ ok: true })
   } catch (error) {
-    return writeFailureResponse(error, "Failed to delete checklist item:", "Failed to delete checklist item")
+    return writeFailureResponse(request, error, "Failed to delete checklist item:", "Couldn't delete checklist item")
   }
 }

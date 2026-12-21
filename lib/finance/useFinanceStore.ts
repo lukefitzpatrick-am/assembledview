@@ -19,7 +19,7 @@ export type FinanceHubTab =
 
 /** Client-side snapshot of a failed finance list fetch (for toasts + clipboard debug). */
 export type FinanceHubFetchError = {
-  /** Full message, typically `[status] detail` from {@link FinanceHttpError}. */
+  /** The server's plain words and reference, from {@link FinanceHttpError}. */
   error: string
   field?: string
   status?: number

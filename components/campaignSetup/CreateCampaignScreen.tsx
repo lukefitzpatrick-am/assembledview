@@ -11,6 +11,7 @@
  * media is added later with Add media on the campaign page. This is the one
  * way to start a campaign while the switch is on.
  */
+import { failureText } from "@/lib/http/readApiError"
 import { activeClients } from "@/lib/clients/archive"
 import { upload } from "@vercel/blob/client"
 import Link from "next/link"
@@ -242,10 +243,10 @@ export function CreateCampaignScreen(props: {
     setError(null)
     setBusy("Saving the campaign…")
     const res = await fetch("/api/campaigns/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null)
-    const out = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; mba?: string; campaignPageUrl?: string; warnings?: string[] }
+    const out = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; ref?: string; mba?: string; campaignPageUrl?: string; warnings?: string[] }
     if (!res?.ok || !out.mba || !out.campaignPageUrl) {
       setBusy(null)
-      return setError(out.error ?? "The campaign could not be saved. Try again.")
+      return setError(failureText({ message: out.error ?? "The campaign couldn't be saved. Try again.", ref: out.ref }))
     }
     const failed: string[] = []
     if (files.length) {

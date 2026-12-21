@@ -324,7 +324,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (notify) await notify.afterTaskWrite(actor, before, [id])
     return NextResponse.json(task)
   } catch (error) {
-    return writeFailureResponse(error, "Failed to patch codex task:", "Failed to update task")
+    return writeFailureResponse(request, error, "Failed to patch codex task:", "Couldn't update task")
   }
 }
 
@@ -355,6 +355,6 @@ export async function DELETE(request: Request, context: RouteContext) {
     }
     return NextResponse.json({ ok: true })
   } catch (error) {
-    return writeFailureResponse(error, "Failed to delete codex task:", "Failed to delete task")
+    return writeFailureResponse(request, error, "Failed to delete codex task:", "Couldn't delete task")
   }
 }

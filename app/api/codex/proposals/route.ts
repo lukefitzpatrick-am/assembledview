@@ -71,6 +71,6 @@ export async function POST(request: Request) {
     return NextResponse.json(result)
   } catch (error) {
     // R3 (PACK4fix): batch accept creates tasks; a lock conflict is 409 try_again, no database text.
-    return writeFailureResponse(error, "Failed to batch-accept proposals:", "Failed to batch-accept proposals")
+    return writeFailureResponse(request, error, "Failed to batch-accept proposals:", "Couldn't batch-accept proposals")
   }
 }

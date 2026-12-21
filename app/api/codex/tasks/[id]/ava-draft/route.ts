@@ -51,6 +51,6 @@ export async function POST(request: Request, context: RouteContext) {
     }
     return NextResponse.json({ draft: out.draft, cost_aud: out.cost_aud })
   } catch (error) {
-    return writeFailureResponse(error, "Codex AVA draft failed:", "AVA couldn't write a draft. Try again.")
+    return writeFailureResponse(request, error, "Codex AVA draft failed:", "AVA couldn't write a draft. Try again.")
   }
 }

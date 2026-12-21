@@ -1,3 +1,4 @@
+import { apiFailureFromBody, failureText } from "@/lib/http/readApiError"
 import { parseXanoListPayload } from "@/lib/api/xano"
 import { expandMonthRange } from "@/lib/finance/monthRange"
 import type { ApproveKeyError } from "@/lib/finance/resolveApproveGrains"
@@ -45,7 +46,8 @@ function recordsFromPayload(payload: { records?: BillingRecord[] } | BillingReco
 }
 
 /**
- * Thrown for non-OK fetch responses. `message` is always `[${status}] ${detail}` for console clarity.
+ * Thrown for non-OK fetch responses. `message` is the server's plain words with its reference
+ * (Q858-869), never a bare status; `status` holds the status.
  */
 export class FinanceHttpError extends Error {
   readonly status: number
@@ -53,7 +55,7 @@ export class FinanceHttpError extends Error {
   readonly field?: string
 
   constructor(status: number, detail: string, requestUrl: string, field?: string) {
-    super(`[${status}] ${detail}`)
+    super(detail)
     this.name = "FinanceHttpError"
     this.status = status
     this.requestUrl = requestUrl
@@ -142,22 +144,17 @@ async function jsonOrThrow<T>(response: Response, pathForUrl: string): Promise<T
   if (!response.ok) {
     const status = response.status
     const raw = await response.text()
-    const trimmed = raw.trim()
-    let detail = trimmed.length > 0 ? trimmed : "Request failed"
-    let field: string | undefined
+    let body: unknown = null
     try {
-      const j = JSON.parse(raw) as { error?: unknown; field?: unknown; message?: unknown }
-      if (j && typeof j === "object") {
-        field = typeof j.field === "string" ? j.field : undefined
-        if (typeof j.message === "string" && j.message.trim()) {
-          detail = j.message.trim()
-        } else if (typeof j.error === "string") {
-          detail = `${j.error}${field ? ` (${field})` : ""}`
-        }
-      }
+      body = JSON.parse(raw)
     } catch {
-      // keep detail as raw body text
+      body = null
     }
+    const record = body && typeof body === "object" ? (body as { field?: unknown }) : {}
+    const field = typeof record.field === "string" ? record.field : undefined
+    // Q858-869: the server's plain words and reference; a bare code or no body gets plain fallback words.
+    const failure = apiFailureFromBody(status, body, "Finance couldn't finish this. Try again.")
+    const detail = failureText(failure)
     throw new FinanceHttpError(status, detail, requestUrl, field)
   }
   return (await response.json()) as T

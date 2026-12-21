@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm"
 import { NextRequest, NextResponse } from "next/server"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 import { getDb } from "@/db"
 import { clients } from "@/db/schema"
@@ -64,10 +65,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     }
     return bad("Unknown action.")
   } catch (err) {
-    console.error("[api/clients/details POST]", err)
-    // Name the AI service's status so a refused call is not mistaken for a site problem.
-    const status = (err as { status?: unknown } | null)?.status
-    const why = typeof status === "number" ? ` (the AI service answered ${status})` : ""
-    return bad(`AVA could not read that right now${why}. Fill the details by hand, or try again later.`, 502)
+    // Q866: AVA busy or a set-up fault in plain words; a set-up fault is listed for admins on Admin > Errors.
+    return apiErrorResponse(request, err, { action: "AVA fill client details", user: gate.session?.user ?? null, saved: "read" })
   }
 }

@@ -2,7 +2,9 @@ import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import { auth0 } from "@/lib/auth0"
 import { LOCK_CONFLICT_MESSAGE } from "@/lib/codex/dbErrors"
-import { isLockConflict, safeErrorMessage } from "@/lib/db/pgError"
+import { isLockConflict } from "@/lib/db/pgError"
+import { apiErrorBody } from "@/lib/http/apiErrorResponse.server"
+import { failureText } from "@/lib/http/readApiError"
 import {
   CODEX_SHADOW_ROLES,
   userHasCodexShadowAccess,
@@ -82,15 +84,23 @@ export function lockConflictResponse(error: unknown): NextResponse | null {
 
 /**
  * R1 (B43fix): a Codex write route's last catch. A lock conflict is 409
- * `try_again`; anything else is logged under `label` and answered 500
- * `{ error: title, message }`, where a database error's own text (SQL and
- * values) is replaced by a generic line.
+ * `try_again`; anything else is answered `{ error: title, message, code, ref }`
+ * where `message` is the plain words with the reference (Q858-869), never a
+ * database error's own text. The cause is logged without typed values and
+ * listed on Admin > Errors.
  */
-export function writeFailureResponse(error: unknown, label: string, title: string): NextResponse {
+/** "Couldn't update task" is the action "Update task" on the Errors list; otherwise the log label. */
+function codexAction(label: string, title: string): string {
+  const rest = /^Couldn't (.+)$/.exec(title)?.[1]
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : label.replace(/:$/, "")
+}
+
+export async function writeFailureResponse(request: Request, error: unknown, label: string, title: string): Promise<NextResponse> {
   const busy = lockConflictResponse(error)
   if (busy) return busy
-  console.error(label, error)
-  return NextResponse.json({ error: title, message: safeErrorMessage(error) }, { status: 500 })
+  const session = await auth0.getSession(request as NextRequest).catch(() => null)
+  const { status, body } = await apiErrorBody(request, error, { action: codexAction(label, title), user: session?.user ?? null, appErrorText: true })
+  return NextResponse.json({ ...body, error: title, message: failureText({ message: body.error, ref: body.ref }) }, { status })
 }
 
 /**
