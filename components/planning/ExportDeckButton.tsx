@@ -306,7 +306,7 @@ export function ExportDeckButton({
     } catch (err) {
       toast({
         title: "Export failed",
-        description: err instanceof Error ? err.message : "Unknown error",
+        description: err instanceof Error ? err.message : "Something went wrong. Try again.",
         variant: "destructive",
       })
     } finally {
@@ -359,7 +359,7 @@ export function ExportDeckButton({
       })
     } catch (err) {
       setGenerateError(
-        err instanceof Error ? err.message : "Failed to generate missing insights"
+        err instanceof Error ? err.message : "Couldn't generate missing insights"
       )
       setGeneratingMissing(false)
     }

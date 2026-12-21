@@ -141,7 +141,7 @@ describe("ClientFinanceExcelExportDialog messages (B57)", () => {
     render({})
     await download()
     expect(notice()?.textContent).toContain("Export failed")
-    expect(notice()?.textContent).toContain("Failed to load media finance data")
+    expect(notice()?.textContent).toContain("Couldn't load media finance data")
     act(() => button("OK").click())
     await settle()
     expect(onOpenChange).not.toHaveBeenCalled()

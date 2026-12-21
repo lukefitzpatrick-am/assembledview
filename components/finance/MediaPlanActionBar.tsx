@@ -120,7 +120,7 @@ export function useMediaPlanActions({
       toast({
         variant: "destructive",
         title: "Alter Billing",
-        description: e instanceof Error ? e.message : "Failed to load billing schedule",
+        description: e instanceof Error ? e.message : "Couldn't load billing schedule",
       })
     } finally {
       setIsLoadingAlter(false)

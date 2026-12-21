@@ -58,7 +58,7 @@ function M365ReconciliationPageInner() {
       } catch (e) {
         if (!cancelled) {
           setReport(null)
-          setError(e instanceof Error ? e.message : "Failed to load")
+          setError(e instanceof Error ? e.message : "Couldn't load")
         }
       } finally {
         if (!cancelled) setLoading(false)

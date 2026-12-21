@@ -1,6 +1,6 @@
 # Human readable error messages: review and plan
 
-Status: Phase 1 built (21 Dec 2026). Luke answered Q858-869: all as recommended, Q864 Admin > Errors built now. Phase 2 = KNOWN-ISSUES C-797, phase 3 = C-798.
+Status: Phase 1 live 21 Dec 2026 (main 8b64dfde). Phase 2 built 21 Dec (routes and screens); left = KNOWN-ISSUES C-797, phase 3 = C-798. Luke answered Q858-869: all as recommended, Q864 Admin > Errors.
 Date: 21 Dec 2026. Base for any build: Luke's PC head 0d2f9bba.
 
 ## What Brad saw, and why

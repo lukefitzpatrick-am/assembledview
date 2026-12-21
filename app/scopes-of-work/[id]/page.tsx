@@ -74,12 +74,12 @@ export default function ScopeOfWorkViewPage() {
       setLoading(true)
       try {
         const res = await fetch(`/api/scopes-of-work/${id}`)
-        if (!res.ok) throw new Error("Failed to load scope")
+        if (!res.ok) throw new Error("Couldn't load scope")
         const data = (await res.json()) as ScopeRecord
         if (!cancelled) setScope(data)
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : "Failed to load scope")
+          setError(e instanceof Error ? e.message : "Couldn't load scope")
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -100,7 +100,7 @@ export default function ScopeOfWorkViewPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: scope.id, version }),
       })
-      if (!response.ok) throw new Error("Failed to generate PDF")
+      if (!response.ok) throw new Error("Couldn't generate PDF")
       const blob = await response.blob()
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement("a")

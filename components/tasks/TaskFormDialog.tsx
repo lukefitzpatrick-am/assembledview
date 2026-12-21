@@ -375,7 +375,7 @@ export function TaskFormDialog({
           throw new Error(
             (body && typeof body === "object" && "message" in body
               ? String((body as { message?: string }).message)
-              : null) || "Failed to update task"
+              : null) || "Couldn't update task"
           )
         }
         toast({ title: "Task updated" })
@@ -405,7 +405,7 @@ export function TaskFormDialog({
           throw new Error(
             (body && typeof body === "object" && "message" in body
               ? String((body as { message?: string }).message)
-              : null) || "Failed to create task"
+              : null) || "Couldn't create task"
           )
         }
         if (onCreated) {

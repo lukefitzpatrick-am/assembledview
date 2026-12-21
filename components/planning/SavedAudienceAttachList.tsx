@@ -16,6 +16,7 @@ import { useToast } from "@/components/ui/use-toast"
 import type { PlanningAudienceRow } from "@/lib/planning/audienceTypes"
 import { campaignPickerPriorityRank } from "@/lib/mediaplan/campaignPhase"
 import { formatAudienceWc } from "./robustness"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 const DETACH_VALUE = "__detach__"
 
@@ -83,7 +84,7 @@ export function SavedAudienceAttachList({
     void (async () => {
       try {
         const res = await fetch("/api/mediaplans")
-        if (!res.ok) throw new Error(`Failed (${res.status})`)
+        if (!res.ok) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
         const data = (await res.json()) as MediaPlanRow[]
         if (!cancelled) setPlans(Array.isArray(data) ? data : [])
       } catch {
@@ -125,7 +126,7 @@ export function SavedAudienceAttachList({
     } catch (err) {
       toast({
         title: "Could not update audience",
-        description: err instanceof Error ? err.message : "Unknown error",
+        description: err instanceof Error ? err.message : "Something went wrong. Try again.",
         variant: "destructive",
       })
       return false

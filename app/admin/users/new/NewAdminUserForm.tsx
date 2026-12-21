@@ -108,7 +108,7 @@ export function NewAdminUserForm({ canGrantAdminRole }: NewAdminUserFormProps) {
           setClients([])
         }
       } catch (err) {
-        console.error("Failed to load clients list", err)
+        console.error("Couldn't load clients list", err)
         setClients([])
         setClientsError("Client list unavailable — try again")
       }
@@ -151,7 +151,7 @@ export function NewAdminUserForm({ canGrantAdminRole }: NewAdminUserFormProps) {
         )
         setMbaNumbers((prev) => prev.filter((mba) => allowed.has(mba)))
       } catch (err) {
-        console.error("Failed to load campaign list", err)
+        console.error("Couldn't load campaign list", err)
         if (!cancelled) {
           setMbaCampaigns([])
           setMbaError("Campaign list unavailable — try again")

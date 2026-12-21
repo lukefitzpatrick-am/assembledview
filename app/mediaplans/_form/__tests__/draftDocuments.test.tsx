@@ -48,7 +48,7 @@ describe("downloadDraftDocument", () => {
     await downloadDraftDocument({ kind: "aa_media_plan", body: () => ({}), setBusy })
     expect(toastMock).toHaveBeenLastCalledWith({
       title: "Error",
-      description: "Failed to download draft AA media plan",
+      description: "Couldn't download draft AA media plan",
       variant: "destructive",
     })
     expect(clickMock).not.toHaveBeenCalled()

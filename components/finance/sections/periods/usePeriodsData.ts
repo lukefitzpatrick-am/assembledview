@@ -27,7 +27,7 @@ export function usePeriodsData(selectedMonth: string | null) {
     const res = await fetch(`/api/finance/periods${q}`)
     if (!res.ok) {
       const j = (await res.json().catch(() => ({}))) as { error?: string }
-      setError(j.error || `Failed to load periods (${res.status})`)
+      setError(j.error || `Couldn't load periods (${res.status})`)
       setLoading(false)
       return
     }

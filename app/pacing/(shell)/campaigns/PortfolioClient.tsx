@@ -21,6 +21,7 @@ import {
 } from "@/lib/pacing/usePacingClientIdToNameMap"
 import { isPacingClientFilterUnresolved } from "@/lib/pacing/filters/applyPacingRowFilters"
 import { BUSINESS_TZ } from "@/lib/dates/melbourne"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 type ApiShape = {
   asOf: string
@@ -81,7 +82,7 @@ export function PortfolioClient({ isStaff = false }: { isStaff?: boolean }) {
           }
           return
         }
-        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        if (!r.ok) throw new Error(failureText(await readApiError(r, "This couldn't load. Try again.")))
         const json = (await r.json()) as ApiShape
         if (!cancelled) setData(json)
       })
@@ -133,7 +134,7 @@ export function PortfolioClient({ isStaff = false }: { isStaff?: boolean }) {
   if (error) {
     return (
       <div className="p-4">
-        <ErrorState title="Failed to load portfolio pacing" message={error} />
+        <ErrorState title="Couldn't load portfolio pacing" message={error} />
       </div>
     )
   }

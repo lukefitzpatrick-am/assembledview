@@ -108,7 +108,7 @@ export function InlineScheduleAmountCell({
       toast({
         variant: "destructive",
         title: "Could not save amount",
-        description: e instanceof Error ? e.message : "Unknown error",
+        description: e instanceof Error ? e.message : "Something went wrong. Try again.",
       })
       setDraft(line.amount)
       setConfirmOpen(false)

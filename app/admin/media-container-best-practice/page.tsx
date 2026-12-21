@@ -67,7 +67,7 @@ export default function MediaContainerBestPracticePage() {
       setLoadError(null)
       try {
         const response = await fetch("/api/media-container-best-practice")
-        if (!response.ok) throw new Error("Failed to load media-container best practices")
+        if (!response.ok) throw new Error("Couldn't load media-container best practices")
         const data = await response.json()
         const nextRows = Array.isArray(data) ? (data as MediaContainerBestPractice[]) : []
         if (cancelled) return
@@ -82,7 +82,7 @@ export default function MediaContainerBestPracticePage() {
         )
       } catch (error) {
         if (cancelled) return
-        setLoadError(error instanceof Error ? error.message : "Failed to load media-container best practices")
+        setLoadError(error instanceof Error ? error.message : "Couldn't load media-container best practices")
       } finally {
         if (!cancelled) setIsLoading(false)
       }
@@ -139,7 +139,7 @@ export default function MediaContainerBestPracticePage() {
       setDrafts((prev) => ({ ...prev, [key]: rowToDraft(saved) }))
       setStatusByKey((prev) => ({ ...prev, [key]: "saved" }))
     } catch (error) {
-      console.error("Failed to save media-container best practice:", error)
+      console.error("Couldn't save media-container best practice:", error)
       setStatusByKey((prev) => ({ ...prev, [key]: "error" }))
     }
   }
@@ -157,7 +157,7 @@ export default function MediaContainerBestPracticePage() {
         {isLoading ? (
           <LoadingState rows={3} className="shadow-e1" />
         ) : null}
-        {loadError ? <ErrorState title="Failed to load media-container notes" message={loadError} /> : null}
+        {loadError ? <ErrorState title="Couldn't load media-container notes" message={loadError} /> : null}
 
         <div className="grid gap-6">
           {CONTAINERS.map((container) => {

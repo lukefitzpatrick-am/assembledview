@@ -122,7 +122,7 @@ export function CreativeCampaignPicker({ lockedClientName }: CreativeCampaignPic
       try {
         const response = await fetch("/api/clients")
         if (!response.ok) {
-          throw new Error("Failed to load clients")
+          throw new Error("Couldn't load clients")
         }
         const data = (await response.json()) as unknown
         if (cancelled) return
@@ -130,7 +130,7 @@ export function CreativeCampaignPicker({ lockedClientName }: CreativeCampaignPic
       } catch (error) {
         if (cancelled) return
         setClients([])
-        setClientsError(error instanceof Error ? error.message : "Failed to load clients")
+        setClientsError(error instanceof Error ? error.message : "Couldn't load clients")
       } finally {
         if (!cancelled) setClientsLoading(false)
       }
@@ -151,7 +151,7 @@ export function CreativeCampaignPicker({ lockedClientName }: CreativeCampaignPic
       try {
         const response = await fetch("/api/mediaplans")
         if (!response.ok) {
-          throw new Error("Failed to load campaigns")
+          throw new Error("Couldn't load campaigns")
         }
         const data = (await response.json()) as unknown
         if (cancelled) return
@@ -159,7 +159,7 @@ export function CreativeCampaignPicker({ lockedClientName }: CreativeCampaignPic
       } catch (error) {
         if (cancelled) return
         setPlans([])
-        setPlansError(error instanceof Error ? error.message : "Failed to load campaigns")
+        setPlansError(error instanceof Error ? error.message : "Couldn't load campaigns")
       } finally {
         if (!cancelled) setPlansLoading(false)
       }

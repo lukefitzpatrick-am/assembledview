@@ -235,7 +235,7 @@ export function TraffickingBuilder({ mbaNumber }: TraffickingBuilderProps) {
       ])
 
       if (!planRes.ok) {
-        throw new Error(await readError(planRes, "Failed to load media plan"))
+        throw new Error(await readError(planRes, "Couldn't load media plan"))
       }
 
       const plan = (await planRes.json()) as Record<string, unknown>
@@ -290,7 +290,7 @@ export function TraffickingBuilder({ mbaNumber }: TraffickingBuilderProps) {
         setBestPracticeRows([])
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to load trafficking builder"
+      const message = error instanceof Error ? error.message : "Couldn't load trafficking builder"
       toast({ title: "Error", description: message, variant: "destructive" })
     } finally {
       setLoading(false)
@@ -710,7 +710,7 @@ export function TraffickingBuilder({ mbaNumber }: TraffickingBuilderProps) {
       toast({ title: "Downloaded", description: filename })
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Failed to build workbook"
+        error instanceof Error ? error.message : "Couldn't build workbook"
       toast({ title: "Export failed", description: message, variant: "destructive" })
     } finally {
       setExporting(false)
@@ -740,7 +740,7 @@ export function TraffickingBuilder({ mbaNumber }: TraffickingBuilderProps) {
         const message = await response.json()
           .then((body: { error?: string; message?: string }) => body.message || body.error)
           .catch(() => undefined)
-        throw new Error(message || "Failed to build material instructions")
+        throw new Error(message || "Couldn't build material instructions")
       }
       const filename = response.headers
         .get("content-disposition")
@@ -762,7 +762,7 @@ export function TraffickingBuilder({ mbaNumber }: TraffickingBuilderProps) {
       }
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Failed to download material instructions"
+        error instanceof Error ? error.message : "Couldn't download material instructions"
       toast({ title: "Export failed", description: message, variant: "destructive" })
     } finally {
       setExportingMaterialInstructions(false)

@@ -553,7 +553,7 @@ export function InvestmentExplorerClient() {
 
           {status === "loading" ? <LoadingState /> : null}
           {status === "error" ? (
-            <ErrorState message={errorMessage ?? "Failed to load"} onRetry={load} />
+            <ErrorState message={errorMessage ?? "Couldn't load"} onRetry={load} />
           ) : null}
           {status === "grain-error" ? (
             <ErrorState

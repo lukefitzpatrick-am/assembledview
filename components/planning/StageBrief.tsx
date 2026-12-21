@@ -75,14 +75,14 @@ export function StageBrief({ brief, onPatch, onObjective, onContinue }: StageBri
       try {
         // Same source as CreativeCampaignPicker — GET /api/clients (no new API).
         const res = await fetch("/api/clients")
-        if (!res.ok) throw new Error("Failed to load clients")
+        if (!res.ok) throw new Error("Couldn't load clients")
         const data = (await res.json()) as unknown
         if (cancelled) return
         setClients(Array.isArray(data) ? activeClients(data as ClientRow[]) : [])
       } catch (err) {
         if (cancelled) return
         setClients([])
-        setClientsError(err instanceof Error ? err.message : "Failed to load clients")
+        setClientsError(err instanceof Error ? err.message : "Couldn't load clients")
       } finally {
         if (!cancelled) setClientsLoading(false)
       }

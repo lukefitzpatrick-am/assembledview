@@ -38,6 +38,7 @@ import { isRenameSource } from "@/lib/dataQuality/renameSheets"
 import type { UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
 import type { StartedStillPlanned } from "@/lib/dataQuality/sources.server"
 import { cn } from "@/lib/utils"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 type Payload = {
   now: MelbourneParts
@@ -229,7 +230,7 @@ export function SourcesClient() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ channel: ignoring.channel, platformEntityId: ignoring.platformEntityId, name: ignoring.name || null, reason: text }),
       })
-      if (!res.ok) throw new Error(`status ${res.status}`)
+      if (!res.ok) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
       const { ignored } = (await res.json()) as { ignored: IgnoredName | null }
       const same = (u: UnmappedDeliveryRow) => u.channel === ignoring.channel && u.platformEntityId === ignoring.platformEntityId
       setData((prev) => prev && { ...prev, unmatched: prev.unmatched.filter((u) => !same(u)), ignored: ignored ? [ignored, ...prev.ignored] : prev.ignored })
@@ -256,7 +257,7 @@ export function SourcesClient() {
     try {
       const res = await fetch(`/api/data-quality/ignored?id=${item.id}`, { method: "DELETE" })
       // 404: someone already restored it.
-      if (!res.ok && res.status !== 404) throw new Error(`status ${res.status}`)
+      if (!res.ok && res.status !== 404) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
       setData((prev) => prev && { ...prev, ignored: prev.ignored.map((i) => (i.id === item.id ? { ...i, restoredAt: new Date().toISOString(), restoredBy: "you" } : i)) })
       announce(`Restored ${nameOf(item)}. It shows again when the page next loads.`)
     } catch {

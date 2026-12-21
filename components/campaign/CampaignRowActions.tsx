@@ -7,6 +7,7 @@ import { SplitActionButton } from "@/components/mediaplans/SplitActionButton"
 import type { PublishedDocumentsPayload } from "@/lib/docs/planVersionFiles"
 import { cn } from "@/lib/utils"
 import { BUSINESS_TZ } from "@/lib/dates/melbourne"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 export type CampaignRowActionsProps = {
   mbaNumber: string
@@ -46,7 +47,7 @@ function fetchCampaignDocuments(mbaNumber: string): Promise<PublishedDocumentsPa
   if (existing) return existing
   const request = fetch(`/api/mediaplans/mba/${encodeURIComponent(mbaNumber)}/documents`).then(
     async (res) => {
-      if (!res.ok) throw new Error(`documents ${res.status}`)
+      if (!res.ok) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
       return (await res.json()) as PublishedDocumentsPayload
     },
   )

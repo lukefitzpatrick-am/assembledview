@@ -129,7 +129,7 @@ async function persistCreate(body: ClientKpiInput): Promise<PersistResult> {
   } catch (e) {
     return {
       ok: false,
-      message: e instanceof Error ? e.message : "Unknown error",
+      message: e instanceof Error ? e.message : "Something went wrong. Try again.",
     }
   }
 }
@@ -163,7 +163,7 @@ async function persistUpdate(row: ClientKpi): Promise<PersistResult> {
   } catch (e) {
     return {
       ok: false,
-      message: e instanceof Error ? e.message : "Unknown error",
+      message: e instanceof Error ? e.message : "Something went wrong. Try again.",
     }
   }
 }
@@ -696,7 +696,7 @@ export function ClientKpiSection({ clientName, urlSlug }: ClientKpiSectionProps)
       console.error(e)
       toast({
         title: "Delete failed",
-        description: e instanceof Error ? e.message : "Unknown error",
+        description: e instanceof Error ? e.message : "Something went wrong. Try again.",
         variant: "destructive",
       })
     } finally {

@@ -157,7 +157,7 @@ export function XeroExceptionsPanel() {
         )
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load Xero queue")
+      setError(e instanceof Error ? e.message : "Couldn't load Xero queue")
     } finally {
       setLoading(false)
     }
@@ -186,7 +186,7 @@ export function XeroExceptionsPanel() {
         toast({
           variant: "destructive",
           title: "Queue update failed",
-          description: e instanceof Error ? e.message : "Unknown error",
+          description: e instanceof Error ? e.message : "Something went wrong. Try again.",
         })
       } finally {
         setBusyId(null)

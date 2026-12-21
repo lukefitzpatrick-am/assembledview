@@ -134,7 +134,7 @@ export default function CampaignHeroBanner({
     } catch (error) {
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to download MBA",
+        description: error instanceof Error ? error.message : "Couldn't download MBA",
         variant: "destructive",
       })
     } finally {

@@ -34,6 +34,7 @@ import {
 } from "@/lib/meta/builder"
 import { PICKLISTS } from "@/lib/naming/templates"
 import { toCentsOrNull } from "@/lib/money"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 type LoadResponse = {
   mbaNumber: string
@@ -107,7 +108,7 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
     try {
       const r = await fetch(`/api/mediaplans/mba/${encodeURIComponent(mbaNumber)}/meta-ads`, { credentials: "include" })
       if (r.status === 404) throw new Error("This plan has no published version yet. Publish it first.")
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      if (!r.ok) throw new Error(failureText(await readApiError(r, "This couldn't load. Try again.")))
       const body = (await r.json()) as LoadResponse
       setData(body)
       setSpec(body.build?.spec ?? seedSpec(body.plan.lines))
@@ -185,7 +186,7 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
         body: JSON.stringify({ spec, versionNumber: data!.plan.versionNumber }),
       })
       if (r.status === 503) throw new Error("Saving needs SQL 0180 to be run in Supabase first.")
-      if (!r.ok) throw new Error(`Save failed (HTTP ${r.status})`)
+      if (!r.ok) throw new Error(failureText(await readApiError(r, "This wasn't saved. Try again. Nothing was saved.")))
       if (revision.current === startedAt) setDirty(false)
       setData((d) => (d ? { ...d, build: { spec: spec!, versionNumber: d.plan.versionNumber, updatedBy: "you", updatedAt: new Date().toISOString() } } : d))
       setNotice("Saved in AV. Nothing has been sent to Meta.")

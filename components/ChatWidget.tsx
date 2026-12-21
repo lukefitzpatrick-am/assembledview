@@ -751,7 +751,7 @@ export function ChatWidget({
         appendAssistantNote("Stopped. A step that was already running may have finished, so check the page.")
         return
       }
-      const message = err instanceof Error ? err.message : "Failed to send message"
+      const message = err instanceof Error ? err.message : "Couldn't send message"
       setError(message)
       setMessages((prev) => [
         ...prev,
@@ -1583,7 +1583,7 @@ async function maybeApplyLineItemsLoad({
       )
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error"
+    const message = error instanceof Error ? error.message : "Something went wrong. Try again."
     appendAssistantNote(`Could not load line items into the form: ${message}`)
     return false
   }
@@ -1631,7 +1631,7 @@ async function maybeApplyPatch({
     try {
       await setField({ fieldId: update.fieldId, value: update.value })
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown error"
+      const message = error instanceof Error ? error.message : "Something went wrong. Try again."
       appendAssistantNote(`Could not update ${update.fieldId}: ${message}`)
     }
   }
@@ -1643,7 +1643,7 @@ async function maybeApplyPatch({
     try {
       await actions.click({ selector: selectorToClick })
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown error"
+      const message = error instanceof Error ? error.message : "Something went wrong. Try again."
       appendAssistantNote(`Saved changes could not be clicked automatically: ${message}`)
     }
   }

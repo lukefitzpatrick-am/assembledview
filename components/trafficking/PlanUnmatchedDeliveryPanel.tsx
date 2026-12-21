@@ -12,6 +12,7 @@ import { formatMoney } from "@/lib/format/money"
 import type { UnmappedDeliveryRow, UnmappedSuggestionKind } from "@/lib/pacing/admin/unmappedDelivery"
 import { PLAN_CHECK_AFTER_DAYS } from "@/lib/pacing/admin/planUnmatchedDelivery"
 import { relabelsHref } from "@/lib/pacing/relabel/shared/relabelPageUrl"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 const numberFmt = new Intl.NumberFormat("en-AU")
 
@@ -59,7 +60,7 @@ export function PlanUnmatchedDeliveryPanel({ mbaNumber }: { mbaNumber: string })
       const r = await fetch(`/api/mediaplans/mba/${encodeURIComponent(mbaNumber)}/unmatched-delivery`, {
         credentials: "include",
       })
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      if (!r.ok) throw new Error(failureText(await readApiError(r, "This couldn't load. Try again.")))
       setRows(((await r.json()) as { rows: UnmappedDeliveryRow[] }).rows)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

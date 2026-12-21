@@ -16,6 +16,7 @@ import {
 } from "@/lib/pacing/detail/campaignDetailUrl"
 import { usePacingFilterStore } from "@/lib/pacing/usePacingFilterStore"
 import { CampaignDetailModal } from "./CampaignDetailModal"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 type CampaignDetailContextValue = {
   open: (mba: string) => void
@@ -114,7 +115,7 @@ export function CampaignDetailProvider({
       cache: "no-store",
     })
       .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        if (!res.ok) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
         return (await res.json()) as CampaignDetailPayload
       })
       .then((json) => {

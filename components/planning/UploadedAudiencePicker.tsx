@@ -44,7 +44,7 @@ export function UploadedAudiencePicker({
         const res = await fetch(`/api/planning/uploaded-audiences${qs}`)
         if (!res.ok) {
           const body = (await res.json().catch(() => null)) as { error?: string } | null
-          throw new Error(body?.error ?? `Failed to load (${res.status})`)
+          throw new Error(body?.error ?? `Couldn't load (${res.status})`)
         }
         const data = (await res.json()) as unknown
         if (cancelled) return
@@ -52,7 +52,7 @@ export function UploadedAudiencePicker({
       } catch (err) {
         if (cancelled) return
         setRows([])
-        setError(err instanceof Error ? err.message : "Failed to load uploaded audiences")
+        setError(err instanceof Error ? err.message : "Couldn't load uploaded audiences")
       } finally {
         if (!cancelled) setLoading(false)
       }

@@ -348,14 +348,14 @@ function toDashboardFetchError(error: unknown): DashboardErrorCopy {
   const title = "We couldn't load the dashboard"
   if (error instanceof Error) {
     const msg = error.message
-    if (msg.startsWith("Failed to fetch media plans:")) {
+    if (msg.startsWith("Couldn't load media plans:")) {
       const status = msg.replace(/^Failed to fetch media plans:\s*/i, "").trim()
       return {
         title,
         detail: `The media plans request failed (${status}). Charts and tables won't update until this succeeds.`,
       }
     }
-    if (msg === "Failed to fetch media plans") {
+    if (msg === "Couldn't load media plans") {
       return {
         title,
         detail: "We couldn't reach the server for media plans. Check your connection.",

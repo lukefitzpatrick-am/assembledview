@@ -70,7 +70,7 @@ export function XeroMatchesPanel() {
       setFocusMetric(json.focusMetric ?? null)
       setTablesMissing(Boolean(json.meta?.tablesMissing))
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load matches")
+      setError(e instanceof Error ? e.message : "Couldn't load matches")
     } finally {
       setLoading(false)
     }
@@ -103,7 +103,7 @@ export function XeroMatchesPanel() {
         toast({
           variant: "destructive",
           title: "Match action failed",
-          description: e instanceof Error ? e.message : "Unknown error",
+          description: e instanceof Error ? e.message : "Something went wrong. Try again.",
         })
       } finally {
         setBusyKey(null)

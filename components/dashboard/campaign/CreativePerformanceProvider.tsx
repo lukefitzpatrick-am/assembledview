@@ -12,6 +12,7 @@ import {
 
 import type { CreativePerformanceRow } from "@/lib/creative/performance/metrics"
 import { creativesForLine } from "@/lib/creative/performance/present"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 export type CreativeLoadStatus = "off" | "loading" | "ready" | "unavailable" | "error"
 
@@ -77,7 +78,7 @@ export function CreativePerformanceProvider({
           setStatus("unavailable")
           return
         }
-        if (!res.ok) throw new Error(`creative performance ${res.status}`)
+        if (!res.ok) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
         const body = (await res.json()) as { creatives?: CreativePerformanceRow[] }
         setCreatives(Array.isArray(body.creatives) ? body.creatives : [])
         setStatus("ready")

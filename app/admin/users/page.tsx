@@ -129,7 +129,7 @@ function AdminUsersPageInner() {
       const response = await fetch(url.toString())
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as { error?: string }
-        throw new Error(body.error || `Failed to load users (${response.status})`)
+        throw new Error(body.error || `Couldn't load users (${response.status})`)
       }
 
       const body = (await response.json()) as UsersListResponse
@@ -142,7 +142,7 @@ function AdminUsersPageInner() {
       // Keep previous rows out of an "empty" path — error must win.
       setUsers([])
       setTotal(0)
-      setError(err instanceof Error ? err.message : "Failed to load users")
+      setError(err instanceof Error ? err.message : "Couldn't load users")
     } finally {
       setLoading(false)
     }

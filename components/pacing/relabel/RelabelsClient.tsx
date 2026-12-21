@@ -29,6 +29,7 @@ import { CM360_PACING_CHANNEL, RELABEL_WAREHOUSE_CHANNELS } from "@/lib/pacing/r
 import { RelabelMatchTab } from "./RelabelMatchTab"
 import { UnmappedDeliveryTab } from "./UnmappedDeliveryTab"
 import type { UnmappedDeliveryRow } from "@/lib/pacing/admin/unmappedDelivery"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 export type RelabelsQuery = {
   tab?: string
@@ -106,7 +107,7 @@ export function RelabelsClient({ initial }: { initial: RelabelsQuery }) {
   const loadUnmapped = useCallback(async () => {
     try {
       const r = await fetch("/api/admin/unmapped-placements", { credentials: "include" })
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      if (!r.ok) throw new Error(failureText(await readApiError(r, "This couldn't load. Try again.")))
       const json = (await r.json()) as { placements: UnmappedPlacement[] }
       setPlacements(json.placements)
     } catch {
@@ -122,7 +123,7 @@ export function RelabelsClient({ initial }: { initial: RelabelsQuery }) {
         const json = (await r.json().catch(() => null)) as { message?: string } | null
         throw new Error(json?.message || "delivery_relabels is unavailable (0085 not applied).")
       }
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      if (!r.ok) throw new Error(failureText(await readApiError(r, "This couldn't load. Try again.")))
       const json = (await r.json()) as { relabels: DeliveryRelabelRow[]; drift?: RelabelDriftFinding[] }
       setRelabels(json.relabels)
       setDrift((json.drift ?? []).filter((row) => row.kind === "drift"))

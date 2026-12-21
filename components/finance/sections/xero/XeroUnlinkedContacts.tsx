@@ -220,7 +220,7 @@ export function XeroUnlinkedContacts() {
         toast({
           variant: "destructive",
           title: "Could not link this contact",
-          description: e instanceof Error ? e.message : "Unknown error",
+          description: e instanceof Error ? e.message : "Something went wrong. Try again.",
         })
       } finally {
         busyRef.current = false

@@ -91,13 +91,13 @@ export function InsightsPageClient() {
           return
         }
         if (!res.ok) {
-          setError("Failed to load insights.")
+          setError("Couldn't load insights.")
           return
         }
         const data = (await res.json()) as { items?: InsightRow[] }
         setItems(Array.isArray(data.items) ? data.items : [])
       })
-      .catch(() => setError("Failed to load insights."))
+      .catch(() => setError("Couldn't load insights."))
   }, [apiUrl])
 
   useEffect(() => {
@@ -112,13 +112,13 @@ export function InsightsPageClient() {
           return
         }
         if (!res.ok) {
-          if (!cancelled) setError("Failed to load insights.")
+          if (!cancelled) setError("Couldn't load insights.")
           return
         }
         const data = (await res.json()) as { items?: InsightRow[] }
         if (!cancelled) setItems(Array.isArray(data.items) ? data.items : [])
       } catch {
-        if (!cancelled) setError("Failed to load insights.")
+        if (!cancelled) setError("Couldn't load insights.")
       }
     })()
     return () => {

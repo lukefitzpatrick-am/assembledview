@@ -159,7 +159,7 @@ export default function CreateScopePage() {
         setClientsError("Client list unavailable — try again")
         toast({
           title: "Error",
-          description: "Failed to load clients",
+          description: "Couldn't load clients",
           variant: "destructive",
         })
       } finally {
@@ -282,7 +282,7 @@ export default function CreateScopePage() {
 
       if (!response.ok) {
         const err = await response.json().catch(() => ({}))
-        throw new Error(err?.error || "Failed to save scope of work")
+        throw new Error(err?.error || "Couldn't save scope of work")
       }
 
       toast({
@@ -295,7 +295,7 @@ export default function CreateScopePage() {
       console.error("Error saving scope:", error)
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to save scope of work",
+        description: error instanceof Error ? error.message : "Couldn't save scope of work",
         variant: "destructive",
       })
     } finally {
@@ -352,7 +352,7 @@ export default function CreateScopePage() {
       })
 
       if (!response.ok) {
-        throw new Error("Failed to generate PDF")
+        throw new Error("Couldn't generate PDF")
       }
 
       const blob = await response.blob()
@@ -373,7 +373,7 @@ export default function CreateScopePage() {
       console.error("Error downloading PDF:", error)
       toast({
         title: "Error",
-        description: "Failed to generate PDF",
+        description: "Couldn't generate PDF",
         variant: "destructive",
       })
     } finally {
