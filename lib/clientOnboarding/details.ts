@@ -8,7 +8,7 @@ import type Anthropic from "@anthropic-ai/sdk"
 
 import { prefillFileProblem } from "@/lib/campaignSetup/avaPrefill"
 
-/** The client columns AVA may suggest, as the client PATCH route names them. Phones stay manual (stored as numbers). */
+/** The client columns AVA may suggest, as the client PATCH route names them. Phones stay manual. */
 export const DETAIL_FIELDS = [
   ["legalbusinessname", "Legal name"],
   ["abn", "ABN"],

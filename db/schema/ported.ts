@@ -128,11 +128,12 @@ export const clients = pgTable(
   postcode: text('postcode'),
   keyfirstname: text('keyfirstname'),
   keylastname: text('keylastname'),
-  keyphone: bigint('keyphone', { mode: "number" }),
+  /** Text as typed (0188); was bigint, which refused + and spaces and dropped the leading 0. */
+  keyphone: text('keyphone'),
   keyemail: text('keyemail'),
   billingfirstname: text('billingfirstname'),
   billinglastname: text('billinglastname'),
-  billingphone: bigint('billingphone', { mode: "number" }),
+  billingphone: text('billingphone'),
   billingemail: text('billingemail'),
   monthlyretainer: numeric('monthlyretainer'),
   /** YYYY-MM-01; $0 monthlyretainer stops (migration 0010). */

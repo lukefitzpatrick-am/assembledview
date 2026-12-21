@@ -201,3 +201,12 @@ test("R0: end month round-trips as YYYY-MM; blank clears only when one was set",
   assert.equal("retainer_end_month" in none, false)
   assert.equal(clientEditSchema.safeParse({ ...defaults, retainer_end_month: "March" }).success, false)
 })
+
+test("phones save as typed: plus, spaces and a leading 0 kept (0188)", () => {
+  const parsed = clientEditSchema.parse(
+    buildEditClientDefaults({ ...hemaRow(), keyphone: "+61 477 011 082", billingphone: "0416 154 429" })
+  )
+  const payload = buildEditClientPayload(parsed, { isAdmin: true, initialClientBrain: "brain" })
+  assert.equal(payload.keyphone, "+61 477 011 082")
+  assert.equal(payload.billingphone, "0416 154 429")
+})

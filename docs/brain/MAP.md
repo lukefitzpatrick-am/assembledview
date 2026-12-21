@@ -293,4 +293,4 @@ Touch these and you are touching everything. Check `BLAST-RADIUS.md` first, ever
 
 ## Scale reference
 
-120 pages · 443 API route handlers · ~640 component files · ~1,780 lib files · 185 tables in `db/schema` · migrations numbered to 0187 · 35 crons · 20 media channels (December 2026).
+120 pages · 443 API route handlers · ~640 component files · ~1,780 lib files · 185 tables in `db/schema` · migrations numbered to 0188 · 35 crons · 20 media channels (December 2026).

@@ -5,13 +5,14 @@ import { getDb, schema } from "@/db"
 import { coerceNumericStringsToNumbers, toApiRow } from "@/lib/data/toApiRow"
 import { attachRetainers } from "@/lib/finance/retainers/store.server"
 
-const ABN_AS_TEXT = new Set(["abn"])
+/** Kept as typed: an all-digit phone ("0416154429", 0188) must keep its leading 0. */
+const CLIENT_TEXT_FIELDS = new Set(["abn", "keyphone", "billingphone"])
 
 export function mapClientRowFromPostgres(
   row: Record<string, unknown>
 ): Record<string, unknown> {
   const api = toApiRow(row)
-  return coerceNumericStringsToNumbers(api, { keepAsText: ABN_AS_TEXT })
+  return coerceNumericStringsToNumbers(api, { keepAsText: CLIENT_TEXT_FIELDS })
 }
 
 export async function fetchClientsFromPostgres(): Promise<Record<string, unknown>[]> {
