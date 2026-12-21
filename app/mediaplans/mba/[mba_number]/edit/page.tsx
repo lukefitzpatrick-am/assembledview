@@ -20,7 +20,6 @@ import { format } from "date-fns"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Switch } from "@/components/ui/switch"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field } from "@/components/ui/field"
 import { Form, FormField } from "@/components/ui/form"
@@ -83,7 +82,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
-import { Table, TableBody, TableCell, TableHeader, TableRow, TableHead, TableFooter } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableHeader, TableRow, TableHead } from "@/components/ui/table"
 import { toast } from "@/components/ui/use-toast"
 import { useConfirm } from "@/hooks/use-confirm"
 import { overBudgetQuestion } from "@/app/mediaplans/_form/overBudgetQuestion"
@@ -120,6 +119,7 @@ import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlan
 import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
 import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
 import { PlanMbaBillingStep } from "@/app/mediaplans/_form/PlanMbaBillingStep"
+import { PlanManualBillingLines } from "@/app/mediaplans/_form/PlanManualBillingLines"
 import { PlanReviewStep } from "@/app/mediaplans/_form/PlanReviewStep"
 import { planSaveBarRoutes } from "@/app/mediaplans/_form/planSaveBarRoutes"
 import { planChannelSaveSnapshots, planSaveChannelFlags } from "@/app/mediaplans/_form/planSaveLines"
@@ -410,7 +410,6 @@ import {
 } from "@/lib/billing/manualBillingTransitions"
 import { saveAndDownloadAllMode } from "@/lib/mediaplan/saveAndDownloadAllMode"
 import { ManualBillingSpreadsheetCostInput } from "@/components/billing/ManualBillingSpreadsheetCostInput"
-import { ManualBillingSpreadsheetLineItemInput } from "@/components/billing/ManualBillingSpreadsheetLineItemInput"
 import { ManualBillingSpreadsheetProvider } from "@/components/billing/manualBillingSpreadsheetContext"
 import { BillingCollisionWorksheet } from "@/components/billing/BillingCollisionWorksheet"
 import {
@@ -4099,40 +4098,6 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
     recalculateManualBillingTotals(copy, formatter)
     setManualBillingMonths(copy)
   }
-
-  // Helper function to get media type headers for line items display
-  const getMediaTypeHeaders = useCallback((mediaType: string): { header1: string; header2: string } => {
-    switch (mediaType) {
-      case 'television':
-        return { header1: 'Network', header2: 'Station' };
-      case 'radio':
-        return { header1: 'Network', header2: 'Station' };
-      case 'newspaper':
-      case 'magazines':
-        return { header1: 'Publisher', header2: 'Title' };
-      case 'digiDisplay':
-      case 'digiAudio':
-      case 'digiVideo':
-      case 'bvod':
-        return { header1: 'Publisher', header2: 'Site' };
-      case 'search':
-      case 'socialMedia':
-      case 'progDisplay':
-      case 'progVideo':
-      case 'progBvod':
-      case 'progAudio':
-      case 'progOoh':
-        return { header1: 'Platform', header2: 'Targeting' };
-      case 'ooh':
-        return { header1: 'Network', header2: 'Format' };
-      case 'cinema':
-        return { header1: 'Network', header2: 'Format' };
-      case 'production':
-        return { header1: 'Production', header2: 'Item' };
-      default:
-        return { header1: 'Item', header2: 'Details' };
-    }
-  }, []);
 
   /**
    * Level 2 — per–line-item reset (modal draft): copy that row from the auto template
@@ -9886,203 +9851,20 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
             value={manualBillingAccordionExpanded}
             onValueChange={setManualBillingAccordionExpanded}
           >
-            {mediaTypes
-              .filter((medium) => medium.name !== "mp_production")
-              .filter((medium) => mediaFlagMap[medium.name as MediaTypeKey] && medium.component)
-              .map((medium) => {
-                const mediaKey = mediaKeyMap[medium.name]
-                const headers = getMediaTypeHeaders(mediaKey)
-                const firstMonth = manualBillingMonths[0]
-                const lineItems = firstMonth?.lineItems?.[mediaKey as keyof typeof firstMonth.lineItems] as
-                  | BillingLineItemType[]
-                  | undefined
-
-                if (!lineItems || lineItems.length === 0) return null
-
-                return (
-                  <AccordionItem key={medium.name} value={`manual-billing-${medium.name}`}>
-                    <AccordionTrigger className="text-left">{medium.label}</AccordionTrigger>
-                    <AccordionContent>
-                      <div className="overflow-x-auto mt-4">
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead className="w-[90px]">Reset row</TableHead>
-                              <TableHead className="w-[90px]">Pre-bill</TableHead>
-                              <TableHead className="w-[150px]">Billing mode</TableHead>
-                              <TableHead>{headers.header1}</TableHead>
-                              <TableHead>{headers.header2}</TableHead>
-                              {manualBillingMonths.map((m) => (
-                                <TableHead key={m.monthYear} className="text-right whitespace-nowrap">
-                                  {m.monthYear}
-                                </TableHead>
-                              ))}
-                              <TableHead className="text-right font-bold">Media Total</TableHead>
-                              <TableHead className="text-right">Ad Serving Total</TableHead>
-                            </TableRow>
-                          </TableHeader>
-
-                          <TableBody>
-                            {lineItems.map((lineItem) => (
-                              <TableRow key={lineItem.id}>
-                                <TableCell>
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => handleManualBillingLineItemResetToAuto(mediaKey, lineItem.id)}
-                                  >
-                                    Reset
-                                  </Button>
-                                </TableCell>
-                                <TableCell>
-                                  <Checkbox
-                                    checked={Boolean(lineItem.preBill)}
-                                    onCheckedChange={(next) =>
-                                      handleManualBillingLineItemPreBillToggle(mediaKey, lineItem.id, Boolean(next))
-                                    }
-                                  />
-                                </TableCell>
-                                <TableCell>
-                                  <div className="flex items-center gap-2 whitespace-nowrap">
-                                    <Switch
-                                      checked={lineItem.billingMode === "manual"}
-                                      aria-label={`Set ${lineItem.header1} ${lineItem.header2} billing mode`}
-                                      onCheckedChange={(checked) =>
-                                        manualBillingSpreadsheetCallbacks.setLineBillingMode(
-                                          lineItem.id,
-                                          checked ? "manual" : "auto"
-                                        )
-                                      }
-                                    />
-                                    <span className="text-sm text-muted-foreground">
-                                      {lineItem.billingMode === "manual" ? "Manual" : "Follow auto"}
-                                    </span>
-                                  </div>
-                                </TableCell>
-                                <TableCell>{lineItem.header1}</TableCell>
-                                <TableCell>{lineItem.header2}</TableCell>
-                                {manualBillingMonths.map((month, monthIndex) => {
-                                  const monthAmount = lineItem.monthlyAmounts?.[month.monthYear] || 0
-                                  const balOn = isBillingBalancerEnabled()
-                                  const balMonth = balOn
-                                    ? getLineBalancingMonth(
-                                        lineItem.id,
-                                        manualBillingMonths.map((m) => m.monthYear)
-                                      )
-                                    : ""
-                                  const isBal = balOn && month.monthYear === balMonth
-                                  const clientPays = Boolean(
-                                    mbaBillingScopeLines.find((l) =>
-                                      billingOverrideLineIdsMatch(l.lineItemId, lineItem.id)
-                                    )?.flags.clientPaysForMedia
-                                  )
-                                  return (
-                                    <TableCell key={month.monthYear} align="right">
-                                      <ManualBillingSpreadsheetLineItemInput
-                                        key={`${lineItem.id}__${month.monthYear}`}
-                                        cellKey={{
-                                          tableKey: mediaKey,
-                                          rowKind: "lineItem",
-                                          rowId: lineItem.id,
-                                          monthYear: month.monthYear,
-                                        }}
-                                        className="text-right w-28"
-                                        amount={monthAmount}
-                                        formatter={mbaCurrencyFormatter}
-                                        isBalancingMonth={isBal}
-                                        disabled={clientPays}
-                                        onAmountChange={(numericValue) => {
-                                          if (isBal || clientPays) return
-                                          const tempCopy = [...manualBillingMonths]
-                                          syncLineItemMonthlyAmountAcrossAllMonthRows(
-                                            tempCopy,
-                                            mediaKey,
-                                            lineItem.id,
-                                            month.monthYear,
-                                            numericValue
-                                          )
-                                          setManualBillingMonths(tempCopy)
-                                        }}
-                                        onCommit={(raw) => {
-                                          if (isBal || clientPays) return
-                                          handleManualBillingChange(
-                                            monthIndex,
-                                            "lineItem",
-                                            raw,
-                                            mediaKey,
-                                            lineItem.id,
-                                            month.monthYear
-                                          )
-                                        }}
-                                      />
-                                    </TableCell>
-                                  )
-                                })}
-                                <TableCell className="text-right font-semibold">
-                                  {new Intl.NumberFormat("en-AU", {
-                                    style: "currency",
-                                    currency: "AUD",
-                                    minimumFractionDigits: 2,
-                                    maximumFractionDigits: 2,
-                                  }).format(lineItem.totalAmount || 0)}
-                                </TableCell>
-                                <TableCell className="text-right text-muted-foreground">
-                                  {new Intl.NumberFormat("en-AU", {
-                                    style: "currency",
-                                    currency: "AUD",
-                                    minimumFractionDigits: 2,
-                                    maximumFractionDigits: 2,
-                                  }).format(lineItem.totalAdServingAmount || 0)}
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-
-                          <TableFooter>
-                            <TableRow className="font-bold border-t-2 bg-muted/30">
-                              <TableCell colSpan={4}>Subtotal</TableCell>
-                              {manualBillingMonths.map((m) => {
-                                const subtotal = lineItems.reduce((sum, li) => sum + (li.monthlyAmounts?.[m.monthYear] || 0), 0)
-                                return (
-                                  <TableCell key={m.monthYear} className="text-right">
-                                    {new Intl.NumberFormat("en-AU", {
-                                      style: "currency",
-                                      currency: "AUD",
-                                      minimumFractionDigits: 2,
-                                      maximumFractionDigits: 2,
-                                    }).format(subtotal)}
-                                  </TableCell>
-                                )
-                              })}
-                              <TableCell className="text-right">
-                                {new Intl.NumberFormat("en-AU", {
-                                  style: "currency",
-                                  currency: "AUD",
-                                  minimumFractionDigits: 2,
-                                  maximumFractionDigits: 2,
-                                }).format(
-                                  lineItems.reduce((sum, li) => sum + (li.totalAmount || 0), 0)
-                                )}
-                              </TableCell>
-                              <TableCell className="text-right text-muted-foreground">
-                                {new Intl.NumberFormat("en-AU", {
-                                  style: "currency",
-                                  currency: "AUD",
-                                  minimumFractionDigits: 2,
-                                  maximumFractionDigits: 2,
-                                }).format(
-                                  lineItems.reduce((sum, li) => sum + (li.totalAdServingAmount || 0), 0)
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          </TableFooter>
-                        </Table>
-                      </div>
-                    </AccordionContent>
-                  </AccordionItem>
-                )
-              })}
+            <PlanManualBillingLines
+              mediaTypes={mediaTypes}
+              mediaFlags={mediaFlagMap}
+              months={manualBillingMonths}
+              setMonths={setManualBillingMonths}
+              formatter={mbaCurrencyFormatter}
+              scopeLines={mbaBillingScopeLines}
+              onResetLine={handleManualBillingLineItemResetToAuto}
+              onPreBillToggle={handleManualBillingLineItemPreBillToggle}
+              setLineBillingMode={manualBillingSpreadsheetCallbacks.setLineBillingMode}
+              onCellCommit={(monthIndex, mediaKey, lineItemId, monthYear, raw) =>
+                handleManualBillingChange(monthIndex, "lineItem", raw, mediaKey, lineItemId, monthYear)
+              }
+            />
 
             <AccordionItem value="manual-billing-costs">
               <AccordionTrigger className="text-left">Fees, Ad Serving &amp; Production</AccordionTrigger>
