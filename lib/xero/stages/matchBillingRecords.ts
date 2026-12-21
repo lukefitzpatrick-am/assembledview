@@ -2,6 +2,10 @@
  * Nightly billing match. Runs after invoice ingest on the invoices cron.
  * One savepoint per stamp so a bad row does not roll the stage back.
  * Counts land on that cron's xero_sync_log notes.
+ *
+ * Q871 (21 Dec 2026): an automatic link this run no longer chooses is cleared
+ * (`clearStaleAutoLinks`), each with a finance_edits row naming the old invoice.
+ * Manual links are never touched.
  */
 
 import { sql } from "drizzle-orm"
@@ -15,6 +19,7 @@ import { coerceDollars, dollarsToCents } from "@/lib/xero/money"
 import {
   firstLineItemDescription,
   matchXeroInvoicesToAppRecords,
+  staleAutoLinks,
   type AppBillingMatchRecord,
   type XeroBillingMatchDecision,
   type XeroBillingMatchInvoice,
@@ -27,12 +32,15 @@ export type BillingMatchStageResult = {
   differs: number
   suggestions: number
   unlinked: number
+  /** Automatic links this run no longer chose, cleared. */
+  cleared: number
   failed: number
   error?: string
 }
 
 type CurrentStamp = {
   invoiceKey: string
+  matchedBy: string | null
   matchedXeroInvoiceId: string | null
   resolution: string | null
   approvedAmountCents: number | null
@@ -51,6 +59,7 @@ export async function stageMatchBillingRecords(): Promise<BillingMatchStageResul
     differs: 0,
     suggestions: 0,
     unlinked: 0,
+    cleared: 0,
     failed: 0,
   }
   try {
@@ -61,7 +70,8 @@ export async function stageMatchBillingRecords(): Promise<BillingMatchStageResul
       masters: loaded.masters,
       scopes: loaded.scopes,
     })
-    const counts = await persistDecisions(decisions, loaded.current)
+    // An empty invoice load (a broken sync) must not read as "nothing matches": keep every link.
+    const counts = await persistDecisions(decisions, loaded.current, loaded.invoices.length > 0)
     return { ok: true, ...counts }
   } catch (err) {
     return {
@@ -134,6 +144,7 @@ async function loadMatchInputs(): Promise<{
     })
     current.set(invoiceKey, {
       invoiceKey,
+      matchedBy: text(row.matched_by),
       matchedXeroInvoiceId: text(row.matched_xero_invoice_id),
       resolution: text(row.xero_match_resolution),
       approvedAmountCents: approved,
@@ -163,8 +174,9 @@ async function loadMatchInputs(): Promise<{
 async function persistDecisions(
   decisions: XeroBillingMatchDecision[],
   current: Map<string, CurrentStamp>,
+  clearStale: boolean,
 ): Promise<Omit<BillingMatchStageResult, "ok" | "error">> {
-  const counts = { matched: 0, adopted: 0, differs: 0, suggestions: 0, unlinked: 0, failed: 0 }
+  const counts = { matched: 0, adopted: 0, differs: 0, suggestions: 0, unlinked: 0, cleared: 0, failed: 0 }
   const pg = getClient()
   await pg.begin(async (tx) => {
     const sqlTx = tx as unknown as SqlTx
@@ -252,8 +264,42 @@ async function persistDecisions(
         else counts.matched += 1
       }
     }
+    if (!clearStale) return
+    for (const stale of staleAutoLinks(decisions, current.values())) {
+      const cleared = await inSavepoint(sqlTx, (sp) => clearStaleAutoLink(sp, stale))
+      if (cleared == null) counts.failed += 1
+      else counts.cleared += cleared
+    }
   })
   return counts
+}
+
+/** Clears one automatic link (only if still automatic and still that invoice) and records the old invoice id. */
+async function clearStaleAutoLink(sp: SqlTx, stale: CurrentStamp): Promise<number> {
+  const rows = await sp.unsafe(
+    `UPDATE finance_billing_records SET
+       matched_xero_invoice_id = NULL,
+       matched_at = NULL,
+       matched_by = NULL,
+       xero_match_resolution = NULL,
+       xero_expected_source = NULL,
+       updated_at = now()
+     WHERE invoice_key = $1
+       AND matched_by = 'auto'
+       AND matched_xero_invoice_id = $2
+     RETURNING id`,
+    [stale.invoiceKey, stale.matchedXeroInvoiceId],
+  )
+  const row = rows[0]
+  if (!row) return 0
+  await sp.unsafe(
+    `INSERT INTO finance_edits (
+       finance_billing_records_id, edit_type, field_name, old_value, new_value,
+       edit_status, record_type, edited_by_name
+     ) VALUES ($1, 'xero_match', 'matched_xero_invoice_id', $2, NULL, 'published', 'billing_record', 'xero-sync')`,
+    [Number(row.id), stale.matchedXeroInvoiceId],
+  )
+  return 1
 }
 
 async function inSavepoint(

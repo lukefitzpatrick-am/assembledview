@@ -5,9 +5,10 @@
  * Live statuses: DRAFT, SUBMITTED, AUTHORISED, PAID.
  * DELETED and VOIDED unlink. Tolerance is $1 (100 cents), ex-GST sub_total.
  *
- * Month window (XERO-2, Luke, 28 Oct 2026): an invoice whose Reference carries
- * a PO matches the exact billing month only; any other invoice matches within
- * plus or minus one month (exact month wins). See `invoiceCarriesPo`.
+ * Month (Q871, Luke, 21 Dec 2026): an invoice matches records of its own issue
+ * month only. The old plus or minus one month window let an August invoice take
+ * the September record and shifted every later month by one. Early or late
+ * billing is shown by the campaign-and-month check (`xeroCampaignMonth.ts`).
  *
  * Order (29 Oct 2026): invoices are matched one at a time and a record an
  * earlier invoice took is not offered again, so the order decides which of two
@@ -94,34 +95,11 @@ export function expectedAmount(
   return null
 }
 
-/** 0 exact, -1 previous month, +1 next month, null outside ±1. */
-export function billingMonthOffset(billingMonth: string | null, issueYmd: string | null): -1 | 0 | 1 | null {
+/** True when the record's billing month is the invoice's issue month. */
+function sameMonth(billingMonth: string | null, issueYmd: string | null): boolean {
   const month = (billingMonth ?? "").trim().slice(0, 7)
   const issue = (issueYmd ?? "").trim().slice(0, 7)
-  if (!/^\d{4}-\d{2}$/.test(month) || !/^\d{4}-\d{2}$/.test(issue)) return null
-  const [by, bm] = month.split("-").map(Number)
-  const [iy, im] = issue.split("-").map(Number)
-  const delta = (by! - iy!) * 12 + (bm! - im!)
-  if (delta < -1 || delta > 1) return null
-  return delta as -1 | 0 | 1
-}
-
-/**
- * A "PO" token (PO, PO#, P.O., PO-, or PO glued to digits) after a non-letter,
- * whose value has a digit. "PO TBC" is not a PO.
- */
-const EXPLICIT_PO_RE = /(?:^|[^A-Za-z])P\.?O\.?(?=[\s#:\-]|\d)[\s#:\-]*[A-Za-z0-9-]*\d/i
-
-/**
- * True when the invoice Reference carries a PO (XERO-2, narrowed by Luke on
- * 29 Oct 2026): only a PO token with digits counts (`PO 1005369`, `PO#983905`,
- * `PO1017399`, `C120-PO-1002167`). A bare number segment (`| 1010438`) is not
- * a PO, and the billing record's own `po_number` is not read.
- */
-export function invoiceCarriesPo(referenceRaw: string | null): boolean {
-  const ref = referenceRaw ?? ""
-  if (!ref.trim()) return false
-  return EXPLICIT_PO_RE.test(ref)
+  return /^\d{4}-\d{2}$/.test(month) && month === issue
 }
 
 export function firstLineItemDescription(lineItems: unknown): string | null {
@@ -201,6 +179,21 @@ export function matchXeroInvoicesToAppRecords(input: {
   return out
 }
 
+/**
+ * Records holding an automatic link that no stamp decision of this run chose
+ * (Q871): the nightly persist clears them. Manual links are never returned.
+ */
+export function staleAutoLinks<T extends { invoiceKey: string; matchedBy: string | null; matchedXeroInvoiceId: string | null }>(
+  decisions: XeroBillingMatchDecision[],
+  current: Iterable<T>,
+): T[] {
+  const chosen = new Set<string>()
+  for (const d of decisions) if (d.kind === "stamp") for (const key of d.invoiceKeys) chosen.add(key)
+  return [...current].filter(
+    (c) => (c.matchedBy ?? "").trim().toLowerCase() === "auto" && !!c.matchedXeroInvoiceId && !chosen.has(c.invoiceKey),
+  )
+}
+
 function decideLive(
   invoice: XeroBillingMatchInvoice,
   records: AppBillingMatchRecord[],
@@ -209,10 +202,8 @@ function decideLive(
 ): XeroBillingMatchDecision {
   const open = records.filter((r) => (r.matchedBy ?? "").trim().toLowerCase() !== "manual")
   const token = referenceToken(invoice.referenceRaw, masters, scopes)
-  const exactOnly = invoiceCarriesPo(invoice.referenceRaw)
   if (token) {
-    const keyed = open.filter((r) => keyHit(r, token))
-    const pool = preferExact(inWindow(keyed, invoice.issueDate, exactOnly), invoice.issueDate)
+    const pool = open.filter((r) => keyHit(r, token) && sameMonth(r.billingMonth, invoice.issueDate))
     if (pool.length === 0) {
       return suggestion(invoice, "token_no_record_in_window")
     }
@@ -221,14 +212,7 @@ function decideLive(
 
   const clientId = invoice.linkedClientId
   if (clientId != null && clientId > 0) {
-    const clientPool = preferExact(
-      inWindow(
-        open.filter((r) => r.clientsId === clientId),
-        invoice.issueDate,
-        exactOnly,
-      ),
-      invoice.issueDate,
-    )
+    const clientPool = open.filter((r) => r.clientsId === clientId && sameMonth(r.billingMonth, invoice.issueDate))
     const singles = clientPool.filter((r) => withinTolerance(r, invoice.subTotalCents))
     if (singles.length === 1) return stampOne(singles[0]!, invoice)
     const summed = sumStamp(clientPool, invoice)
@@ -321,23 +305,6 @@ function withinTolerance(record: AppBillingMatchRecord, subTotalCents: number): 
   const amount = expectedAmount(record)
   if (!amount) return false
   return Math.abs(subTotalCents - amount.cents) <= XERO_MATCH_TOLERANCE_CENTS
-}
-
-/** ±1 month, or the exact month only when the invoice carries a PO (XERO-2). */
-function inWindow(
-  records: AppBillingMatchRecord[],
-  issueDate: string | null,
-  exactOnly: boolean,
-): AppBillingMatchRecord[] {
-  return records.filter((r) => {
-    const offset = billingMonthOffset(r.billingMonth, issueDate)
-    return exactOnly ? offset === 0 : offset != null
-  })
-}
-
-function preferExact(records: AppBillingMatchRecord[], issueDate: string | null): AppBillingMatchRecord[] {
-  const exact = records.filter((r) => billingMonthOffset(r.billingMonth, issueDate) === 0)
-  return exact.length > 0 ? exact : records
 }
 
 function referenceToken(
