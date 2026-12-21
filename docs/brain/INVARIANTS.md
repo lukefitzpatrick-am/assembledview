@@ -547,6 +547,7 @@ Detail by id: [modules/shared-core.md](./modules/shared-core.md#invariant-detail
 - **Calendar meaning comes from `lib/dates` only.** The business zone is Melbourne. "Today", "this month" and the day of an instant are … [I-429]
 - **Fixed Melbourne-time crons are exactly the ones in `lib/cron/melbourneCrons.ts`** (the 08:30 task digest, the 08:00 portfolio build and its 08:30 … [I-430]
 - **A Postgres failure is read through `lib/db/pgError`** (SQLSTATE on the error or a cause). … [I-431]
+- **A failed save or load tells the person what didn't happen, why, what to do, whether anything saved, and a Ref.** Through `apiErrorResponse`; never the database's text … [I-585]
 - `localhost` = working trunk; `main` = cherry-pick-only deploy target; no other branches; no direct commits to main; no force-push; no history rewrites on pushed commits. … [I-432]
 - Test files are found by name, never listed. … [I-433]
 - The named `test:*` scripts are path prefixes of `scripts/run-tests.mjs`, mostly file stems, and each selects the files it ran before B47 (WAVE0fix R1). … [I-434]

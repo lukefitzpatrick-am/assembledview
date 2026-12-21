@@ -86,13 +86,22 @@ Every handler does its own work. Assume nothing was done for you.
 4. **Validate** with zod at the boundary.
 5. **Fail loudly.** A read failure becomes an error the UI can render (`lib/data/readResult.ts` → `lib/ui/viewState.ts`), never a silent `[]`.
 
-Postgres errors are read through `lib/db/pgError`: `sqlStateOf`, `isUniqueViolation` (optionally for one constraint), `isMissingColumn` (42703), `isMissingRelation` (42P01), `isLockConflict` (40P01, 55P03). A response carries `safeErrorMessage(err)`, never a database error's own text.
+Postgres errors are read through `lib/db/pgError`: `sqlStateOf`, `isUniqueViolation` (optionally for one constraint), `isMissingColumn` (42703), `isMissingRelation` (42P01), `isLockConflict` (40P01, 55P03). A failed save or load answers through `apiErrorResponse` (`lib/http/apiErrorResponse.server.ts`), never a database error's own text. See "Error messages" below.
 
 Since B49 a 42P10 ("no unique or exclusion constraint matching the ON CONFLICT") is a plain 500, not a duplicate: `isUniqueViolation` reads only 23505, or a "duplicate key" or "unique constraint" message with no SQLSTATE. Before, any message with "unique" counted. A 42P10 means the statement names a constraint the table lacks, a code or migration fault, not a user's duplicate (B49 review R9).
 
 Crons bypass middleware entirely — `/api/cron/*` is protected only by `assertCronSecret`. Check it first in every cron handler.
 
 **Naming trap:** `/api/media_plans` (underscore) is the per-channel line-item surface; `/api/mediaplans` (no underscore) is masters, versions and MBA detail. They are different things.
+
+## Error messages
+
+What a person sees when something fails (Q858-869).
+
+- **Server:** `catch (error) { return apiErrorResponse(request, error, { action: "Save client", labels, fieldNames, user }) }`. It logs one line with a Ref (no typed values, no row), stores the row for Admin > Errors, and answers `{ error, code, ref, fieldErrors?, detail? }`. `labels` (column to form label) lets it name the field; `fieldNames` maps a column to the form's field key so the message shows under the field. `saved: "unknown"` when part of the work may have landed; `"read"` for a load. `appErrorText: true` only where the route's own thrown messages are written for people. `detail` (code, field, Ref, no data) goes to admins only, for Copy details.
+- **Screen:** `const failure = await readApiError(res, fallback)`; `showServerFieldErrors(form, failure.fieldErrors, labels)` first; otherwise `failureText(failure)` in the notice or `apiFailureToast(title, failure)`. A network failure says the app couldn't reach the server and nothing was saved.
+- **Words:** four parts: what didn't happen ("Couldn't save Humanforce"), why with the field's label, what to do, whether anything saved, then "Ref 7F3KQ2". Never "Failed to ...", "Unknown error", a status number on its own, SQL, a stack or a typed value. `npm run check:vague-errors` (baseline `scripts/vague-errors-baseline.json`) only goes down.
+- **Forms check as people type** (`mode: "onChange"`; `onTouched` clears server field errors under the saving window).
 
 ## Formatting and locale
 

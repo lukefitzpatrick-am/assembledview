@@ -575,6 +575,13 @@
       "when": 1797816364475,
       "tag": "0090_clients_phones_text",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797817727095,
+      "tag": "0091_app_error_events",
+      "breakpoints": true
     }
   ]
 }

@@ -369,6 +369,7 @@ Detail by id: [modules/shared-core.md](./modules/shared-core.md#blast-radius-det
 | `db/schema/lineChannelValues.ts` / `db/schema/enums.ts` (`lineChannelEnum`) / `lib/mediaplan/mapUiMediaTypeToLineChannel.ts` | `LINE_CHANNELS`, `lineChannelValues.ts`, `enums.ts`, `lineChannelEnum`, `ALTER TYPE`, `@/db/schema/lineChannelValues`, `@/db/schema`, `drizzle-orm/pg-core` +1 more | `test:line-item-attrs`, `test:charts-registry` | B-243 |
 | `lib/clients/hubTabs.ts` / `lib/clients/mediaResults.ts` / `lib/clients/mediaResults.server.ts` / `components/client-hub/Hub*.tsx` / `GET /api/dashboard/[slug]/media-results` | `paceByMba`, `campaignOverviewSummary`, `statusFromExpectedPct`, `channelOfMediaType`, `normalizeDeliveryEntryMediaBreakdown`, `monthlySpend`, `monthKeysForRange`, `monthBucketsForRange` +7 more | (see detail) | B-244 |
 | `lib/api.ts` module scope | `387844dc`, `import(/* webpackIgnore: true */)`, `webpackIgnore`, `next build`, `check:client-server-only`, `lib/api.ts` | (see detail) | B-245 |
+| `lib/http/apiError.ts` / `lib/http/apiErrorResponse.server.ts` / `lib/http/readApiError.ts` / `lib/errors/errorEvents.server.ts` | `apiErrorResponse`, `apiErrorBody`, `readApiError`, `failureText`, `writeFailureResponse`, `/admin/errors`, `check:vague-errors` | `lib/http/__tests__/apiError.test.ts`, `lib/codex/__tests__/routes.lockConflict.test.ts`, `EditClientForm.saveError.b57.test.tsx`, `app/api/admin/errors/__tests__/route.test.ts` | B-246 |
 
 ## Duplication map (fix must be applied N times)
 
