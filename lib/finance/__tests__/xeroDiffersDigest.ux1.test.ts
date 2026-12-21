@@ -116,12 +116,32 @@ describe("UX1 buildXeroDiffersEmails", () => {
 describe("UX1 runXeroDiffersDigest", () => {
   const data = { differs: [rec({ xeroInvoiceId: "a", xeroCents: 100, approvedAmountCents: 9_000 })], unlinked: [] }
   const base = {
+    paused: false,
     now: MONDAY,
     load: async () => data,
     opsRecipients: OPS,
     baseUrl: "",
     claimWeek: async () => true,
   }
+
+  it("Q877: paused by default, sends nothing and loads nothing", async () => {
+    const sent: string[] = []
+    let loaded = false
+    const result = await runXeroDiffersDigest({
+      now: MONDAY,
+      load: async () => {
+        loaded = true
+        return data
+      },
+      opsRecipients: OPS,
+      baseUrl: "",
+      claimWeek: async () => true,
+      send: async (e) => void sent.push(e.to),
+    })
+    assert.deepEqual(result, { skipped: "paused" })
+    assert.equal(loaded, false)
+    assert.deepEqual(sent, [])
+  })
 
   it("not Monday, before 7 Dec, nothing to report and a week already claimed send nothing", async () => {
     const sent: string[] = []

@@ -528,7 +528,7 @@ Detail by id: [modules/data-quality.md](./modules/data-quality.md#invariant-deta
 - A finding with no plan names its own owner. … [I-421]
 - A warehouse read that fails writes no Data quality findings, so it never resolves open items. [I-422]
 - Owner overdue emails (`data_quality_owner_emails`) go Monday mornings only, once per week per the `report_digest_sends` claim, to owners with an address; unassigned items are never emailed. [I-423]
-- The weekly Xero check email (`xero_differs_digest`, `lib/finance/xeroDiffersDigest.ts`) is read only and goes Monday only, from 7 Dec 2026, once per … [I-424]
+- The weekly Xero check email (`xero_differs_digest`, `lib/finance/xeroDiffersDigest.ts`) is read only, goes Monday only, once per … and is paused (`PAUSED`) until the campaign-and-month check ships [I-424]
 
 
 ## Fixes and features

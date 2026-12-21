@@ -26,6 +26,13 @@ import { buildXeroDiffersEmails, type DiffersRow, type UnlinkedRow, type XeroDif
 const KIND = "xero_differs_digest"
 /** The first Monday the email may go (Luke, 30 Nov 2026); earlier Mondays skip. */
 const FIRST_SEND_MONDAY = "2026-12-07"
+/**
+ * Q877 (Luke, 21 Dec 2026): paused until the campaign-and-month check ships. The
+ * invoice-by-invoice pairing compared most lines against the wrong month, so the
+ * email listed matching faults as keying errors. The fix that ships the new check
+ * sets this back to false.
+ */
+const PAUSED = true
 /** Unlinked invoices issued in the last 60 days; older ones are history, not a keying check. */
 const UNLINKED_DAYS = 60
 
@@ -136,6 +143,7 @@ async function loadXeroDiffersData(todayYmd: string): Promise<XeroDiffersData> {
 }
 
 type Io = {
+  paused?: boolean
   now?: Date
   load?: (todayYmd: string) => Promise<XeroDiffersData>
   opsRecipients?: string[]
@@ -145,10 +153,11 @@ type Io = {
 }
 
 export type XeroDiffersRunResult =
-  | { skipped: "not Monday" | "before first send" | "nothing to report" | "already sent" }
+  | { skipped: "paused" | "not Monday" | "before first send" | "nothing to report" | "already sent" }
   | { sent: number; failed: number }
 
 export async function runXeroDiffersDigest(io: Io = {}): Promise<XeroDiffersRunResult> {
+  if (io.paused ?? PAUSED) return { skipped: "paused" }
   const parts = melbourneParts(io.now ?? new Date())
   if (parts.weekday !== 1) return { skipped: "not Monday" }
   if (parts.ymd < FIRST_SEND_MONDAY) return { skipped: "before first send" }
