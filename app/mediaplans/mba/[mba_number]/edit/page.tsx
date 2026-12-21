@@ -99,6 +99,8 @@ import {
   type PrebillPrompt,
   recalculateManualBillingTotals,
   unprebillLineMonths,
+  applyManualBillingCellEdit,
+  type ManualBillingCellType,
 } from "@/app/mediaplans/_form/manualBilling"
 import { buildPlanBillingScheduleExcel } from "@/app/mediaplans/_form/billingScheduleExcel"
 import {
@@ -3915,176 +3917,26 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
 
   function handleManualBillingChange(
     index: number,
-    type: 'media' | 'fee' | 'adServing' | 'production' | 'lineItem',
+    type: ManualBillingCellType,
     rawValue: string,
     mediaKey?: string,
     lineItemId?: string,
     monthYear?: string
   ) {
-    const copy = [...manualBillingMonths]
-    const numericValue = parseFloat(rawValue.replace(/[^0-9.-]/g, "")) || 0;
-    const formatter = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" });
-    const formattedValue = formatter.format(numericValue);
-    let lineItemValueChanged = false
-
-    // Handle line item changes (grid reads from month[0]; saved state may clone line items per month, so sync all)
-    if (type === 'lineItem' && mediaKey && lineItemId && monthYear) {
-      const monthIndex = copy.findIndex((m) => m.monthYear === monthYear);
-      if (monthIndex >= 0) {
-        const liKeyForPrev = mediaKey as keyof NonNullable<BillingMonth["lineItems"]>
-        const prevAmount =
-          copy
-            .map((m) =>
-              (m.lineItems?.[liKeyForPrev] as BillingLineItemType[] | undefined)?.find(
-                (li) => billingOverrideLineIdsMatch(String(li.id ?? ""), lineItemId)
-              )?.monthlyAmounts?.[monthYear]
-            )
-            .find((v) => typeof v === "number") ?? 0
-        if (prevAmount !== numericValue) lineItemValueChanged = true
-        syncLineItemMonthlyAmountAcrossAllMonthRows(
-          copy,
-          mediaKey,
-          lineItemId,
-          monthYear,
-          numericValue
-        );
-        const liKey = mediaKey as keyof NonNullable<BillingMonth["lineItems"]>
-        const lineItemsForTotals =
-          (copy[0]?.lineItems?.[liKey] as BillingLineItemType[] | undefined) ??
-          copy
-            .map((m) => m.lineItems?.[liKey] as BillingLineItemType[] | undefined)
-            .find((a) => a && a.length > 0);
-        if (lineItemsForTotals?.length) {
-            const mediaTypeTotal = lineItemsForTotals.reduce(
-              (sum, li) => sum + (li.monthlyAmounts[monthYear] || 0),
-              0
-            );
-            if (!copy[monthIndex].mediaCosts) {
-              copy[monthIndex].mediaCosts = {
-                search: formatter.format(0),
-                socialMedia: formatter.format(0),
-                television: formatter.format(0),
-                radio: formatter.format(0),
-                newspaper: formatter.format(0),
-                magazines: formatter.format(0),
-                ooh: formatter.format(0),
-                cinema: formatter.format(0),
-                digiDisplay: formatter.format(0),
-                digiAudio: formatter.format(0),
-                digiVideo: formatter.format(0),
-                bvod: formatter.format(0),
-                integration: formatter.format(0),
-                progDisplay: formatter.format(0),
-                progVideo: formatter.format(0),
-                progBvod: formatter.format(0),
-                progAudio: formatter.format(0),
-                progOoh: formatter.format(0),
-                influencers: formatter.format(0),
-                production: formatter.format(0),
-              }
-            }
-            const mediaCosts = copy[monthIndex].mediaCosts;
-            if (mediaCosts) {
-              const formattedMediaTotal = formatter.format(mediaTypeTotal);
-              (mediaCosts as any)[mediaKey] = formattedMediaTotal;
-              if (mediaKey === "production") {
-                copy[monthIndex].production = formattedMediaTotal;
-              }
-            }
-        }
-      }
-    }
-
-    // Initialize mediaCosts if it doesn't exist
-    if (!copy[index].mediaCosts) {
-      copy[index].mediaCosts = {
-        search: formatter.format(0),
-        socialMedia: formatter.format(0),
-        television: formatter.format(0),
-        radio: formatter.format(0),
-        newspaper: formatter.format(0),
-        magazines: formatter.format(0),
-        ooh: formatter.format(0),
-        cinema: formatter.format(0),
-        digiDisplay: formatter.format(0),
-        digiAudio: formatter.format(0),
-        digiVideo: formatter.format(0),
-        bvod: formatter.format(0),
-        integration: formatter.format(0),
-        progDisplay: formatter.format(0),
-        progVideo: formatter.format(0),
-        progBvod: formatter.format(0),
-        progAudio: formatter.format(0),
-        progOoh: formatter.format(0),
-      influencers: formatter.format(0),
-      production: formatter.format(0),
-      };
-    }
-
-    // Dynamically update the correct value
-    if (type === 'media' && mediaKey && copy[index].mediaCosts.hasOwnProperty(mediaKey)) {
-      copy[index].mediaCosts[mediaKey] = formattedValue;
-      if (mediaKey === 'production') {
-        copy[index].production = formattedValue;
-      }
-    } else if (type === 'fee') {
-      copy[index].feeTotal = formattedValue;
-    } else if (type === 'adServing') {
-      copy[index].adservingTechFees = formattedValue;
-    } else if (type === 'production') {
-      copy[index].production = formattedValue;
-      if (copy[index].mediaCosts.hasOwnProperty('production')) {
-        copy[index].mediaCosts.production = formattedValue;
-      }
-    }
-
-    if (copy[index].production === undefined) {
-      copy[index].production = formatter.format(0);
-    }
-
-    // Recalculate totals for the affected month
-    const mediaTotal = Object.entries(copy[index].mediaCosts).reduce((sum, [key, current]) => {
-      if (key === 'production') return sum;
-      return sum + (parseFloat(String(current).replace(/[^0-9.-]/g, '')) || 0);
-    }, 0);
-    
-    const feeTotal = parseFloat(copy[index].feeTotal.replace(/[^0-9.-]/g, '')) || 0;
-    const adServingTotal = parseFloat(copy[index].adservingTechFees.replace(/[^0-9.-]/g, '')) || 0;
-    const productionTotal =
-      parseFloat(String(copy[index].production ?? "$0").replace(/[^0-9.-]/g, "")) || 0
-
-    copy[index].mediaTotal = formatter.format(mediaTotal);
-    copy[index].totalAmount = formatter.format(mediaTotal + feeTotal + adServingTotal + productionTotal);
-
-    recalculateManualBillingTotals(copy, formatter)
-    let nextMonths =
-      type === "lineItem" && lineItemId && lineItemValueChanged
-        ? applyBillingLineMode(copy, lineItemId, "manual")
-        : copy
-    if (
-      isBillingBalancerEnabled() &&
-      type === "lineItem" &&
-      lineItemId &&
-      monthYear &&
-      lineItemValueChanged
-    ) {
-      const scope = mbaBillingScopeLines.find((l) =>
-        billingOverrideLineIdsMatch(l.lineItemId, lineItemId)
-      )
-      const expected = sumLineMediaAcrossMonths(
-        (manualBillingAutoReferenceMonths?.length ?? 0) > 0
-          ? (manualBillingAutoReferenceMonths as BillingMonth[])
-          : nextMonths,
-        lineItemId
-      )
-      nextMonths = rebalanceLineOnSchedule({
-        months: nextMonths,
-        lineItemId,
-        lineTotal: expected,
-        clientPaysForMedia: Boolean(scope?.flags.clientPaysForMedia),
-      })
-    }
-    setManualBillingMonths(nextMonths)
+    const next = applyManualBillingCellEdit({
+      months: manualBillingMonths,
+      index,
+      type,
+      rawValue,
+      mediaKey,
+      lineItemId,
+      monthYear,
+      scopeLines: mbaBillingScopeLines,
+      autoReferenceMonths: manualBillingAutoReferenceMonths,
+      balancerOn: isBillingBalancerEnabled(),
+      formatter: mbaCurrencyFormatter,
+    })
+    setManualBillingMonths(next.months)
   }
 
   const manualBillingMediaSections = useMemo(
