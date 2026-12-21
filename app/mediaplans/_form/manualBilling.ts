@@ -1,6 +1,7 @@
 import { parseMoney } from "@/lib/money/parse"
 import { applyBillingLineMode } from "@/lib/billing/applyBillingLineMode"
 import { rebalanceLineOnSchedule } from "@/lib/billing/rebalanceLineOnSchedule"
+import { applyCostBucketFromAutoReferenceAggregates } from "@/lib/billing/resetFromAutoReference"
 import { syncLineItemMonthlyAmountAcrossAllMonthRows } from "@/lib/billing/syncLineItemAmountAcrossMonthRows"
 import type { PrebillScope } from "@/lib/billing/prebillScope"
 import type { BillingLineItem, BillingMonth } from "@/lib/billing/types"
@@ -153,6 +154,22 @@ export function applyManualBillingCellEdit(args: {
     })
   }
   return { months, total }
+}
+
+/**
+ * A cost bucket's Reset in the billing window (C-280 R3): that bucket's month
+ * values come back from the auto schedule; lines and the other buckets stay.
+ * Never writes into the input. Returns the new months and the schedule total.
+ */
+export function resetCostBucketMonths(
+  months: BillingMonth[],
+  autoMonths: BillingMonth[],
+  costKey: BillingCostKey,
+  formatter: Intl.NumberFormat = money
+): { months: BillingMonth[]; total: number } {
+  const next = cloneBillingMonths(months)
+  applyCostBucketFromAutoReferenceAggregates(next, autoMonths, costKey, formatter)
+  return { months: next, total: recalculateManualBillingTotals(next, formatter) }
 }
 
 /** How many months before the campaign start Prebill may bill into (Q352). */

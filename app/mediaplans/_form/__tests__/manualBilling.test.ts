@@ -10,6 +10,7 @@ import {
   costPrebillMonths,
   prebillLineMonths,
   recalculateManualBillingTotals,
+  resetCostBucketMonths,
   unprebillLineMonths,
 } from "../manualBilling"
 
@@ -141,4 +142,16 @@ test("cell edit: a typed Production line month also writes the month's productio
   const out = cellEdit({ months, type: "lineItem", mediaKey: "production", lineItemId: LINE, monthYear: "August 2026", rawValue: "2500", balancerOn: false })
   assert.equal(out.months[0]!.production, "$2,500.00")
   assert.equal(out.months[0]!.mediaCosts.production, "$2,500.00")
+})
+
+test("cost Reset copies only that bucket from the auto months and never writes into the input (C-280 R3)", () => {
+  const input = twoMonths()
+  input[0]!.feeTotal = "$900.00"
+  input[0]!.adservingTechFees = "$40.00"
+  const before = JSON.stringify(input)
+  const out = resetCostBucketMonths(input, twoMonths(), "fee")
+  assert.equal(JSON.stringify(input), before)
+  assert.equal(out.months[0]!.feeTotal, "$500.00")
+  assert.equal(out.months[0]!.adservingTechFees, "$40.00")
+  assert.equal(out.total, 21_040)
 })

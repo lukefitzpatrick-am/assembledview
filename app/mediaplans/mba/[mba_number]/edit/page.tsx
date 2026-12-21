@@ -20,7 +20,6 @@ import { format } from "date-fns"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Field } from "@/components/ui/field"
 import { Form, FormField } from "@/components/ui/form"
 import { Combobox } from "@/components/ui/combobox"
@@ -81,8 +80,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
-import { Table, TableBody, TableCell, TableHeader, TableRow, TableHead } from "@/components/ui/table"
+import { Accordion } from "@/components/ui/accordion"
 import { toast } from "@/components/ui/use-toast"
 import { useConfirm } from "@/hooks/use-confirm"
 import { overBudgetQuestion } from "@/app/mediaplans/_form/overBudgetQuestion"
@@ -99,6 +97,8 @@ import {
   recalculateManualBillingTotals,
   unprebillLineMonths,
   applyManualBillingCellEdit,
+  resetCostBucketMonths,
+  type BillingCostKey,
   type ManualBillingCellType,
 } from "@/app/mediaplans/_form/manualBilling"
 import { buildPlanBillingScheduleExcel } from "@/app/mediaplans/_form/billingScheduleExcel"
@@ -119,6 +119,7 @@ import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlan
 import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
 import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
 import { PlanMbaBillingStep } from "@/app/mediaplans/_form/PlanMbaBillingStep"
+import { PlanManualBillingCosts } from "@/app/mediaplans/_form/PlanManualBillingCosts"
 import { PlanManualBillingLines } from "@/app/mediaplans/_form/PlanManualBillingLines"
 import { PlanReviewStep } from "@/app/mediaplans/_form/PlanReviewStep"
 import { planSaveBarRoutes } from "@/app/mediaplans/_form/planSaveBarRoutes"
@@ -409,7 +410,6 @@ import {
   resetLineToAutoTemplate,
 } from "@/lib/billing/manualBillingTransitions"
 import { saveAndDownloadAllMode } from "@/lib/mediaplan/saveAndDownloadAllMode"
-import { ManualBillingSpreadsheetCostInput } from "@/components/billing/ManualBillingSpreadsheetCostInput"
 import { ManualBillingSpreadsheetProvider } from "@/components/billing/manualBillingSpreadsheetContext"
 import { BillingCollisionWorksheet } from "@/components/billing/BillingCollisionWorksheet"
 import {
@@ -424,14 +424,12 @@ import {
 } from "@/lib/billing/relabelPlaceholderHeaders"
 import { buildMbaBillingScopeLineLabel } from "@/lib/billing/mbaBillingScopeLineLabel"
 import {
-  applyCostBucketFromAutoReferenceAggregates,
   buildWorkingMonthsFromAutoReference,
   deepCloneBillingMonthsState,
 } from "@/lib/billing/resetFromAutoReference"
 import { computeDerivedCampaignFeeAmount } from "@/lib/billing/computeDerivedCampaignFeeAmount"
 import {
   seedBillingMonthsLineFees,
-  sumDerivedLineFeesForMonth,
   type SeedLineFeesMediaConfig,
 } from "@/lib/billing/seedLineFees"
 import { collectPersistedFeeBillingMismatchIssues } from "@/lib/billing/assertPersistedLineFeesMatchBilling"
@@ -4084,19 +4082,18 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
    * Level 1 — cost-bucket reset (modal draft): copy fee / tech fee / production strings from **auto reference**
    * aggregates only (`autoReferenceBillingMonthsRef` mirrors burst-derived `autoReferenceBillingMonths`).
    */
-  function handleManualBillingCostResetToAuto(costKey: "fee" | "adServing" | "production") {
-    const copy = [...manualBillingMonths]
-    if (copy.length === 0) return
-
-    const formatter = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    applyCostBucketFromAutoReferenceAggregates(copy, autoReferenceBillingMonthsRef.current, costKey, formatter)
-
+  function handleManualBillingCostResetToAuto(costKey: BillingCostKey) {
+    if (manualBillingMonths.length === 0) return
+    const next = resetCostBucketMonths(
+      manualBillingMonths,
+      autoReferenceBillingMonthsRef.current,
+      costKey,
+      mbaCurrencyFormatter
+    )
     // Clear pre-bill state for this cost key
     setManualBillingCostPreBill((prev) => ({ ...prev, [costKey]: false }))
     manualBillingCostPreBillSnapshotRef.current[costKey] = undefined
-
-    recalculateManualBillingTotals(copy, formatter)
-    setManualBillingMonths(copy)
+    setManualBillingMonths(next.months)
   }
 
   /**
@@ -9866,301 +9863,23 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
               }
             />
 
-            <AccordionItem value="manual-billing-costs">
-              <AccordionTrigger className="text-left">Fees, Ad Serving &amp; Production</AccordionTrigger>
-              <AccordionContent>
-                <p className="mb-2 text-xs text-muted-foreground">
-                  Level 1 — each Reset copies only that bucket from the auto schedule (same month column); line items are
-                  unchanged.
-                </p>
-                <div className="overflow-x-auto mt-4">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-[70px]">Reset bucket</TableHead>
-                        <TableHead className="w-[90px]">Pre-bill</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Details</TableHead>
-                        {manualBillingMonths.map((m) => (
-                          <TableHead key={m.monthYear} className="text-right whitespace-nowrap">
-                            {m.monthYear}
-                          </TableHead>
-                        ))}
-                        <TableHead className="text-right font-bold">Total</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {/* Line-derived fees (read-only rollup from burst.feeAmount seed) */}
-                      <TableRow className="bg-muted/20">
-                        <TableCell colSpan={4} className="text-muted-foreground text-sm">
-                          Line-derived agency fees
-                        </TableCell>
-                        {manualBillingMonths.map((month) => {
-                          const derivedKeys = mediaTypes
-                            .filter(
-                              (medium) =>
-                                medium.name !== "mp_production" &&
-                                mediaFlagMap[medium.name as MediaTypeKey] &&
-                                medium.component
-                            )
-                            .map((medium) => mediaKeyMap[medium.name])
-                          const derived = sumDerivedLineFeesForMonth(
-                            manualBillingMonths,
-                            month.monthYear,
-                            derivedKeys
-                          )
-                          return (
-                            <TableCell key={`derived-fee-${month.monthYear}`} className="text-right">
-                              {new Intl.NumberFormat("en-AU", {
-                                style: "currency",
-                                currency: "AUD",
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              }).format(derived)}
-                            </TableCell>
-                          )
-                        })}
-                        <TableCell className="text-right text-muted-foreground">
-                          {new Intl.NumberFormat("en-AU", {
-                            style: "currency",
-                            currency: "AUD",
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          }).format(
-                            manualBillingMonths.reduce(
-                              (acc, m) =>
-                                acc +
-                                sumDerivedLineFeesForMonth(
-                                  manualBillingMonths,
-                                  m.monthYear,
-                                  mediaTypes
-                                    .filter(
-                                      (medium) =>
-                                        medium.name !== "mp_production" &&
-                                        mediaFlagMap[medium.name as MediaTypeKey] &&
-                                        medium.component
-                                    )
-                                    .map((medium) => mediaKeyMap[medium.name])
-                                ),
-                              0
-                            )
-                          )}
-                        </TableCell>
-                      </TableRow>
-
-                      <TableRow className="border-0 hover:bg-transparent">
-                        <TableCell
-                          colSpan={4 + manualBillingMonths.length + 1}
-                          className="py-1 text-xs text-muted-foreground"
-                        >
-                          <span>
-                            Derived campaign fee:{" "}
-                            {mbaCurrencyFormatter.format(derivedCampaignFeeFromBursts)}
-                          </span>
-                          <span className="mx-2">Â·</span>
-                          <span>Current sum: {mbaCurrencyFormatter.format(manualBillingMonthFeeSum)}</span>
-                          {Math.abs(agencyFeeMonthTotalDrift) >= 10 ? (
-                            <>
-                              <span className="mx-2">Â·</span>
-                              <span className="text-tone-attention-fg">
-                                Diff: {agencyFeeMonthTotalDrift >= 0 ? "+" : "−"}
-                                {mbaCurrencyFormatter.format(Math.abs(agencyFeeMonthTotalDrift))}
-                              </span>
-                            </>
-                          ) : null}
-                        </TableCell>
-                      </TableRow>
-
-                      {/* Fees — month-level total (editable; B2 drift check on modal save) */}
-                      <TableRow>
-                        <TableCell>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleManualBillingCostResetToAuto("fee")}
-                          >
-                            Reset
-                          </Button>
-                        </TableCell>
-                        <TableCell>
-                          <Checkbox
-                            checked={manualBillingCostPreBill.fee}
-                            onCheckedChange={(next) => handleManualBillingCostPreBillToggle("fee", Boolean(next))}
-                          />
-                        </TableCell>
-                        <TableCell className="font-medium">Agency fee (month total)</TableCell>
-                        <TableCell className="text-muted-foreground">Total</TableCell>
-                        {manualBillingMonths.map((month, monthIndex) => (
-                          <TableCell key={month.monthYear} align="right">
-                            <div className="space-y-1">
-                              <ManualBillingSpreadsheetCostInput
-                                cellKey={{
-                                  tableKey: "cost",
-                                  rowKind: "cost",
-                                  rowId: "fee",
-                                  monthYear: month.monthYear,
-                                }}
-                                value={month.feeTotal}
-                                onBlur={(raw) => handleManualBillingChange(monthIndex, "fee", raw)}
-                                onChange={(next) => {
-                                  const tempCopy = [...manualBillingMonths]
-                                  tempCopy[monthIndex].feeTotal = next
-                                  setManualBillingMonths(tempCopy)
-                                }}
-                              />
-                              <div className="text-[10px] text-muted-foreground">
-                                Auto:{" "}
-                                {autoReferenceBillingMonthsRef.current.find((am) => am.monthYear === month.monthYear)
-                                  ?.feeTotal || "$0.00"}
-                              </div>
-                            </div>
-                          </TableCell>
-                        ))}
-                        <TableCell className="text-right font-semibold">
-                          {new Intl.NumberFormat("en-AU", {
-                            style: "currency",
-                            currency: "AUD",
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          }).format(manualBillingMonthFeeSum)}
-                        </TableCell>
-                      </TableRow>
-
-                      {/* Ad Serving */}
-                      <TableRow>
-                        <TableCell>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleManualBillingCostResetToAuto("adServing")}
-                          >
-                            Reset
-                          </Button>
-                        </TableCell>
-                        <TableCell>
-                          <Checkbox
-                            checked={manualBillingCostPreBill.adServing}
-                            onCheckedChange={(next) => handleManualBillingCostPreBillToggle("adServing", Boolean(next))}
-                          />
-                        </TableCell>
-                        <TableCell className="font-medium">Ad Serving</TableCell>
-                        <TableCell className="text-muted-foreground">Tech fees</TableCell>
-                        {manualBillingMonths.map((month, monthIndex) => (
-                          <TableCell key={month.monthYear} align="right">
-                            <div className="space-y-1">
-                              <ManualBillingSpreadsheetCostInput
-                                cellKey={{
-                                  tableKey: "cost",
-                                  rowKind: "cost",
-                                  rowId: "adServing",
-                                  monthYear: month.monthYear,
-                                }}
-                                value={month.adservingTechFees}
-                                onBlur={(raw) =>
-                                  handleManualBillingChange(monthIndex, "adServing", raw)
-                                }
-                                onChange={(next) => {
-                                  const tempCopy = [...manualBillingMonths]
-                                  tempCopy[monthIndex].adservingTechFees = next
-                                  setManualBillingMonths(tempCopy)
-                                }}
-                              />
-                              <div className="text-[10px] text-muted-foreground">
-                                Auto:{" "}
-                                {autoReferenceBillingMonthsRef.current.find((am) => am.monthYear === month.monthYear)
-                                  ?.adservingTechFees || "$0.00"}
-                              </div>
-                            </div>
-                          </TableCell>
-                        ))}
-                        <TableCell className="text-right font-semibold">
-                          {new Intl.NumberFormat("en-AU", {
-                            style: "currency",
-                            currency: "AUD",
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          }).format(
-                            manualBillingMonths.reduce(
-                              (acc, m) =>
-                                acc + (parseFloat(String(m.adservingTechFees || "$0").replace(/[^0-9.-]/g, "")) || 0),
-                              0
-                            )
-                          )}
-                        </TableCell>
-                      </TableRow>
-
-                      {/* Production */}
-                      <TableRow>
-                        <TableCell>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleManualBillingCostResetToAuto("production")}
-                          >
-                            Reset
-                          </Button>
-                        </TableCell>
-                        <TableCell>
-                          <Checkbox
-                            checked={manualBillingCostPreBill.production}
-                            onCheckedChange={(next) => handleManualBillingCostPreBillToggle("production", Boolean(next))}
-                          />
-                        </TableCell>
-                        <TableCell className="font-medium">Production</TableCell>
-                        <TableCell className="text-muted-foreground">Total</TableCell>
-                        {manualBillingMonths.map((month, monthIndex) => (
-                          <TableCell key={month.monthYear} align="right">
-                            <div className="space-y-1">
-                              <ManualBillingSpreadsheetCostInput
-                                cellKey={{
-                                  tableKey: "cost",
-                                  rowKind: "cost",
-                                  rowId: "production",
-                                  monthYear: month.monthYear,
-                                }}
-                                value={month.production || "$0.00"}
-                                onBlur={(raw) =>
-                                  handleManualBillingChange(monthIndex, "production", raw, "production")
-                                }
-                                onChange={(next) => {
-                                  const tempCopy = [...manualBillingMonths]
-                                  tempCopy[monthIndex].production = next
-                                  if (tempCopy[monthIndex].mediaCosts?.production !== undefined) {
-                                    tempCopy[monthIndex].mediaCosts.production = next
-                                  }
-                                  setManualBillingMonths(tempCopy)
-                                }}
-                              />
-                              <div className="text-[10px] text-muted-foreground">
-                                Auto:{" "}
-                                {autoReferenceBillingMonthsRef.current.find((am) => am.monthYear === month.monthYear)
-                                  ?.production || "$0.00"}
-                              </div>
-                            </div>
-                          </TableCell>
-                        ))}
-                        <TableCell className="text-right font-semibold">
-                          {new Intl.NumberFormat("en-AU", {
-                            style: "currency",
-                            currency: "AUD",
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          }).format(
-                            manualBillingMonths.reduce(
-                              (acc, m) => acc + (parseFloat(String(m.production || "$0").replace(/[^0-9.-]/g, "")) || 0),
-                              0
-                            )
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    </TableBody>
-                  </Table>
-                </div>
-              </AccordionContent>
-            </AccordionItem>
+            <PlanManualBillingCosts
+              mediaTypes={mediaTypes}
+              mediaFlags={mediaFlagMap}
+              months={manualBillingMonths}
+              setMonths={setManualBillingMonths}
+              autoMonths={autoReferenceBillingMonthsRef.current}
+              formatter={mbaCurrencyFormatter}
+              costPreBill={manualBillingCostPreBill}
+              onCostPreBillToggle={handleManualBillingCostPreBillToggle}
+              onCostReset={handleManualBillingCostResetToAuto}
+              onCellCommit={(monthIndex, type, raw, mediaKey) =>
+                handleManualBillingChange(monthIndex, type, raw, mediaKey)
+              }
+              derivedCampaignFee={derivedCampaignFeeFromBursts}
+              feeMonthSum={manualBillingMonthFeeSum}
+              feeDrift={agencyFeeMonthTotalDrift}
+            />
           </Accordion>
 
           <div className="text-right">
