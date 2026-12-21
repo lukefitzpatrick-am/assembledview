@@ -157,7 +157,7 @@ export default function EditScopePage() {
         setIsLoading(true)
         const response = await fetch(`/api/scopes-of-work/${id}`)
         if (!response.ok) {
-          throw new Error("Failed to fetch scope")
+          throw new Error("Couldn't load scope")
         }
         const data = await response.json()
         setScopeData(data)
@@ -229,7 +229,7 @@ export default function EditScopePage() {
         console.error("Error fetching scope:", error)
         toast({
           title: "Error",
-          description: "Failed to load scope of work",
+          description: "Couldn't load scope of work",
           variant: "destructive",
         })
         router.push("/scopes-of-work")
@@ -325,7 +325,7 @@ export default function EditScopePage() {
 
       if (!response.ok) {
         const err = await response.json().catch(() => ({}))
-        throw new Error(err?.error || "Failed to update scope of work")
+        throw new Error(err?.error || "Couldn't update scope of work")
       }
       const saved = await response.json()
 
@@ -342,7 +342,7 @@ export default function EditScopePage() {
       console.error("Error updating scope:", error)
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to update scope of work",
+        description: error instanceof Error ? error.message : "Couldn't update scope of work",
         variant: "destructive",
       })
     } finally {
@@ -385,7 +385,7 @@ export default function EditScopePage() {
       })
 
       if (!response.ok) {
-        throw new Error("Failed to generate PDF")
+        throw new Error("Couldn't generate PDF")
       }
 
       const blob = await response.blob()
@@ -408,7 +408,7 @@ export default function EditScopePage() {
       console.error("Error downloading PDF:", error)
       toast({
         title: "Error",
-        description: "Failed to generate PDF",
+        description: "Couldn't generate PDF",
         variant: "destructive",
       })
     } finally {

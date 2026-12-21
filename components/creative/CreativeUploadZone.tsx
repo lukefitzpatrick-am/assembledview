@@ -93,7 +93,7 @@ export function CreativeUploadZone({
 
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as { error?: string } | null
-        throw new Error(data?.error || "Failed to register asset")
+        throw new Error(data?.error || "Couldn't register asset")
       }
 
       const row = (await response.json()) as CreativeAsset
@@ -115,7 +115,7 @@ export function CreativeUploadZone({
         })
         if (!patchResponse.ok) {
           const data = (await patchResponse.json().catch(() => null)) as { error?: string } | null
-          throw new Error(data?.error || "Failed to update asset metadata")
+          throw new Error(data?.error || "Couldn't update asset metadata")
         }
         return (await patchResponse.json()) as CreativeAsset
       }

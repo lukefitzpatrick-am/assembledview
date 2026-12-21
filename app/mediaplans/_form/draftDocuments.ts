@@ -10,9 +10,9 @@ import type { DraftDocumentKind } from "@/lib/mediaplan/mergeDraftDocumentsBody"
 import { DRAFT_MBA_TOAST } from "@/lib/mediaplan/planWizardSaveBar"
 
 const FAILED: Record<DraftDocumentKind, string> = {
-  mba_pdf: "Failed to download draft MBA",
-  media_plan: "Failed to download draft media plan",
-  aa_media_plan: "Failed to download draft AA media plan",
+  mba_pdf: "Couldn't download draft MBA",
+  media_plan: "Couldn't download draft media plan",
+  aa_media_plan: "Couldn't download draft AA media plan",
 }
 
 /** True when the file was downloaded. `quiet` drops both toasts (zip and save-and-download runs). */

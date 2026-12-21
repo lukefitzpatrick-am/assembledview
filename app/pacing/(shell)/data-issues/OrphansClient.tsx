@@ -27,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
 import { formatMoney } from "@/lib/format/money";
 import { matchTextAny } from "@/lib/search/matchText";
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 type OrphanRow = {
   channel: string;
@@ -72,7 +73,7 @@ export function OrphansClient() {
     setOrphans(null);
     try {
       const r = await fetch("/api/pacing/admin/orphans", { credentials: "include" });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if (!r.ok) throw new Error(failureText(await readApiError(r, "This couldn't load. Try again.")));
       const json = (await r.json()) as { orphans: OrphanRow[] };
       setOrphans(json.orphans);
     } catch (e) {
@@ -105,7 +106,7 @@ export function OrphansClient() {
       const r = await fetch("/api/pacing/admin/orphans/live-line-items", {
         credentials: "include",
       });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if (!r.ok) throw new Error(failureText(await readApiError(r, "This couldn't load. Try again.")));
       const json = (await r.json()) as { lineItems: LiveLineItem[] };
       setLineItems(json.lineItems);
     } catch (e) {

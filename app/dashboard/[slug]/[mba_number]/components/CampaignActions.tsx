@@ -151,7 +151,7 @@ export default function CampaignActions({
 
     const response = await fetch(`/api/mediaplans/${versionId}/download?kind=${kind}`)
     if (!response.ok) {
-      let message = `Failed to download ${label} (${response.status})`
+      let message = `Couldn't download ${label} (${response.status})`
       try {
         const body = (await response.json()) as { error?: string }
         if (body.error) message = body.error
@@ -218,7 +218,7 @@ export default function CampaignActions({
       console.error('Error downloading media plan:', error)
       toast({
         title: 'Error',
-        description: error instanceof Error ? error.message : 'Failed to download media plan',
+        description: error instanceof Error ? error.message : "Couldn't download media plan",
         variant: 'destructive',
       })
     } finally {
@@ -245,7 +245,7 @@ export default function CampaignActions({
       console.error('Error downloading MBA:', error)
       toast({
         title: 'Error',
-        description: error instanceof Error ? error.message : 'Failed to download MBA',
+        description: error instanceof Error ? error.message : "Couldn't download MBA",
         variant: 'destructive',
       })
     } finally {
@@ -266,7 +266,7 @@ export default function CampaignActions({
     } catch (error) {
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to download billing schedule",
+        description: error instanceof Error ? error.message : "Couldn't download billing schedule",
         variant: "destructive",
       })
     } finally {

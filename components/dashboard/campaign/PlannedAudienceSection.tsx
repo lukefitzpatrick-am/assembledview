@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { useAuthContext } from "@/contexts/AuthContext"
 import type { ClientSafePlannedAudience } from "@/lib/planning/audienceTypes"
 import { cn } from "@/lib/utils"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 type PlannedAudienceSectionProps = {
   mbaNumber: string
@@ -31,12 +32,12 @@ export function PlannedAudienceSection({ mbaNumber }: PlannedAudienceSectionProp
           if (!cancelled) setAudiences([])
           return
         }
-        if (!res.ok) throw new Error(`Failed (${res.status})`)
+        if (!res.ok) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
         const body = (await res.json()) as { audiences?: ClientSafePlannedAudience[] }
         if (!cancelled) setAudiences(Array.isArray(body.audiences) ? body.audiences : [])
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load")
+          setError(err instanceof Error ? err.message : "Couldn't load")
           setAudiences([])
         }
       }

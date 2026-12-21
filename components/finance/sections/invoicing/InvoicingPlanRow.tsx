@@ -208,7 +208,7 @@ export function InvoicingPlanRow({
       toast({
         variant: "destructive",
         title: titles[action],
-        description: e instanceof Error ? e.message : "Unknown error",
+        description: e instanceof Error ? e.message : "Something went wrong. Try again.",
       })
     } finally {
       setBusy(false)

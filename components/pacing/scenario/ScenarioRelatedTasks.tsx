@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge"
 import { formatDueYmd } from "@/lib/codex/dueDate"
 import { codexGet } from "@/lib/codex/readFetch"
 import { statusMeta, type CodexTask } from "@/lib/codex/types"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 export const SCENARIO_RELATED_TASKS_LIMIT = 10
 
@@ -37,7 +38,7 @@ export function ScenarioRelatedTasks({ mba }: { mba: string }) {
     const qs = new URLSearchParams({ mba_number: mbaNumber, per_page: String(SCENARIO_RELATED_TASKS_LIMIT) })
     codexGet(`tasks?${qs.toString()}`, { credentials: "include", cache: "no-store" })
       .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        if (!res.ok) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
         const body = (await res.json()) as { items?: unknown; itemsTotal?: unknown }
         const items = Array.isArray(body.items) ? (body.items as CodexTask[]) : []
         const total =

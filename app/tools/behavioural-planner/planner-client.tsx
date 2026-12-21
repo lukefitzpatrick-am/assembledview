@@ -58,6 +58,7 @@ import type {
   AudienceResponse,
   PlanningMeta,
 } from "@/lib/planning/types"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 const DEBOUNCE_MS = 350
 const AVA_LIST_CAP = 20
@@ -189,7 +190,7 @@ export function BehaviouralPlannerClient() {
         }
       } catch (err) {
         if (cancelled) return
-        setMetaError(err instanceof Error ? err.message : "Failed to load planning meta")
+        setMetaError(err instanceof Error ? err.message : "Couldn't load planning meta")
       } finally {
         if (!cancelled) {
           setMetaLoading(false)
@@ -236,7 +237,7 @@ export function BehaviouralPlannerClient() {
         const res = await fetch(
           `/api/planning/audiences?clients_id=${encodeURIComponent(String(clientId))}`
         )
-        if (!res.ok) throw new Error(`Failed to list audiences (${res.status})`)
+        if (!res.ok) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
         const rows = (await res.json()) as PlanningAudienceRow[]
         if (!cancelled) setSavedAudiences(Array.isArray(rows) ? rows : [])
       } catch {
@@ -300,7 +301,7 @@ export function BehaviouralPlannerClient() {
           [draft.id]: {
             adapted: null,
             loading: false,
-            error: err instanceof Error ? err.message : "Failed to compose audience",
+            error: err instanceof Error ? err.message : "Couldn't compose audience",
           },
         }))
       }
@@ -572,7 +573,7 @@ export function BehaviouralPlannerClient() {
       <div className="container mx-auto max-w-5xl 2xl:max-w-7xl px-6 py-8">
         <div className="rounded-lg border border-status-critical-fg/30 bg-pacing-critical-bg px-4 py-6 text-sm text-status-critical-fg">
           <p className="font-medium">Could not load planning meta</p>
-          <p className="mt-1 text-xs opacity-90">{metaError ?? "Unknown error"}</p>
+          <p className="mt-1 text-xs opacity-90">{metaError ?? "Something went wrong. Try again."}</p>
         </div>
       </div>
     )

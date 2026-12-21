@@ -83,7 +83,7 @@ export default function ScopesOfWorkPage() {
     const load = async () => {
       try {
         const [response, clientList] = await Promise.all([fetch("/api/scopes-of-work"), fetchClientsList<ClientRow>()])
-        if (!response.ok) throw new Error("Failed to fetch scopes of work")
+        if (!response.ok) throw new Error("Couldn't load scopes of work")
         const data = await response.json()
         setScopes((Array.isArray(data) ? data : [data]) as ScopeOfWork[])
         // Clients only feed the media retainer check; the list still works without them.
@@ -159,7 +159,7 @@ export default function ScopesOfWorkPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: scope.id }),
       })
-      if (!response.ok) throw new Error("Failed to generate PDF")
+      if (!response.ok) throw new Error("Couldn't generate PDF")
       const blob = await response.blob()
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement("a")

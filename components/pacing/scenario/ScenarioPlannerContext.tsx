@@ -19,6 +19,7 @@ import type { SavedScenario } from "@/lib/pacing/scenario/savedScenarios"
 import type { ScenarioLine } from "@/lib/pacing/scenario/types"
 import { usePacingFilterStore } from "@/lib/pacing/usePacingFilterStore"
 import { ScenarioPlannerPanel } from "./ScenarioPlannerPanel"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 export type ScenarioPlannerOpenOptions = {
   lineItemId?: string
@@ -110,7 +111,7 @@ export function ScenarioPlannerProvider({ children }: { children: ReactNode }) {
             cache: "no-store",
           }),
         ])
-        if (!campaignRes.ok) throw new Error(`HTTP ${campaignRes.status}`)
+        if (!campaignRes.ok) throw new Error(failureText(await readApiError(campaignRes, "This couldn't load. Try again.")))
         const campaign = (await campaignRes.json()) as CampaignDetailPayload
         setPayload(campaign)
         if (savedRes.ok) {
@@ -195,7 +196,7 @@ export function ScenarioPlannerProvider({ children }: { children: ReactNode }) {
                       result: input.result,
                     }),
                   })
-                  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+                  if (!res.ok) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
                   const json = (await res.json()) as { scenario: SavedScenario }
                   setSaved((current) => [json.scenario, ...current])
                   return json.scenario

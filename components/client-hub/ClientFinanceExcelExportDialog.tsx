@@ -131,7 +131,7 @@ export function ClientFinanceExcelExportDialog({
       if (includeMedia) {
         const res = await fetch(`/api/finance/data?month=${selectedMonthYear}&client=${encodedClient}`)
         if (!res.ok) {
-          throw new Error("Failed to load media finance data")
+          throw new Error("Couldn't load media finance data")
         }
         const data = await res.json()
         const booked = (data.bookedApproved || []) as FinanceCampaignData[]
@@ -146,7 +146,7 @@ export function ClientFinanceExcelExportDialog({
       if (includeSow) {
         const res = await fetch(`/api/finance/sow?month=${selectedMonthYear}&client=${encodedClient}`)
         if (!res.ok) {
-          throw new Error("Failed to load scopes of work finance data")
+          throw new Error("Couldn't load scopes of work finance data")
         }
         const data = await res.json()
         const booked = (data.bookedApproved || []) as FinanceCampaignData[]

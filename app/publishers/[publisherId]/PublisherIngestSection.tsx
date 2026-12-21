@@ -107,7 +107,7 @@ export function PublisherIngestSection({ publisher }: { publisher: Publisher }) 
       setData(json)
     } catch (e) {
       setData(null)
-      setError(e instanceof Error ? e.message : "Failed to load ingest profile")
+      setError(e instanceof Error ? e.message : "Couldn't load ingest profile")
     } finally {
       setLoading(false)
     }

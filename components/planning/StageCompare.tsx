@@ -177,7 +177,7 @@ export function StageCompare({
     } catch (err) {
       toast({
         title: "Could not save audience",
-        description: err instanceof Error ? err.message : "Unknown error",
+        description: err instanceof Error ? err.message : "Something went wrong. Try again.",
         variant: "destructive",
       })
     } finally {
@@ -203,7 +203,7 @@ export function StageCompare({
     } catch (err) {
       toast({
         title: "Could not start campaign",
-        description: err instanceof Error ? err.message : "Unknown error",
+        description: err instanceof Error ? err.message : "Something went wrong. Try again.",
         variant: "destructive",
       })
     } finally {

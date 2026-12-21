@@ -1110,7 +1110,7 @@ export function TasksPageClient({
         throw new Error(
           (body && typeof body === "object" && "message" in body
             ? String((body as { message?: string }).message)
-            : null) || "Failed to fetch team"
+            : null) || "Couldn't load team"
         )
       }
       const data = (await res.json()) as CodexPagedResponse<TeamMember> & {
@@ -1321,7 +1321,7 @@ export function TasksPageClient({
         throw new Error(
           (body && typeof body === "object" && "message" in body
             ? String((body as { message?: string }).message)
-            : null) || "Failed to fetch tasks"
+            : null) || "Couldn't load tasks"
         )
       }
       const data = (await response.json()) as CodexPagedResponse<CodexTask>
@@ -1340,7 +1340,7 @@ export function TasksPageClient({
       console.error("Error fetching tasks:", error)
       const isNetwork =
         error instanceof TypeError ||
-        (error instanceof Error && error.message === "Failed to fetch")
+        (error instanceof Error && error.message === "Couldn't fetch")
       setLoadError(
         isNetwork
           ? "We couldn't reach the server. Check your connection and try again."
@@ -1481,7 +1481,7 @@ export function TasksPageClient({
                 throw denied
               }
               if (!response.ok) {
-                throw new Error("Failed to fetch tasks")
+                throw new Error("Couldn't load tasks")
               }
               const data = (await response.json()) as CodexPagedResponse<CodexTask>
               return [status, Array.isArray(data.items) ? data.items : []] as const
@@ -1534,7 +1534,7 @@ export function TasksPageClient({
         console.error("Error fetching task board:", error)
         const isNetwork =
           error instanceof TypeError ||
-          (error instanceof Error && error.message === "Failed to fetch")
+          (error instanceof Error && error.message === "Couldn't fetch")
         setBoardError(
           isNetwork
             ? "We couldn't reach the server. Check your connection and try again."
@@ -1569,7 +1569,7 @@ export function TasksPageClient({
         })
         if (gen !== boardGen.current) return
         if (!response.ok) {
-          throw new Error("Failed to fetch tasks")
+          throw new Error("Couldn't load tasks")
         }
         const data = (await response.json()) as CodexPagedResponse<CodexTask>
         if (signal?.aborted || gen !== boardGen.current) return
@@ -2221,7 +2221,7 @@ export function TasksPageClient({
         throw new Error(
           (body && typeof body === "object" && "message" in body
             ? String((body as { message?: string }).message)
-            : null) || "Failed to dismiss"
+            : null) || "Couldn't dismiss"
         )
       }
       setTasks((prev) => prev.filter((t) => String(t.id) !== String(task.id)))
@@ -2255,7 +2255,7 @@ export function TasksPageClient({
       throw new Error(
         (body && typeof body === "object" && "message" in body
           ? String((body as { message?: string }).message)
-          : null) || "Failed to update status"
+          : null) || "Couldn't update status"
       )
     }
     return (await res.json()) as CodexTask
@@ -2390,7 +2390,7 @@ export function TasksPageClient({
       const message =
         (body && typeof body === "object" && "message" in body
           ? String((body as { message?: string }).message)
-          : null) || "Failed to create task"
+          : null) || "Couldn't create task"
       toast({
         title: "Could not create task",
         description: message,
@@ -2561,7 +2561,7 @@ export function TasksPageClient({
         throw new Error(
           (body && typeof body === "object" && "message" in body
             ? String((body as { message?: string }).message)
-            : null) || "Failed to delete task"
+            : null) || "Couldn't delete task"
         )
       }
       toast({ title: "Task deleted" })
@@ -3102,7 +3102,7 @@ export function TasksPageClient({
         `/api/codex/templates/${encodeURIComponent(String(deleteTemplateTarget.id))}`,
         { method: "DELETE" }
       )
-      if (!res.ok) throw new Error("Failed to delete template")
+      if (!res.ok) throw new Error("Couldn't delete template")
       toast({ title: "Template deleted" })
       setDeleteTemplateTarget(null)
       void fetchTemplates()

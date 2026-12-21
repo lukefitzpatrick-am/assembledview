@@ -23,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { useFieldErrors } from "@/hooks/use-field-errors"
 import { daysOpen, isOverdue, ruleLabel, type DataQualityItem } from "@/lib/dataQuality/rules"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 const SELECT_CLASS = "h-10 w-full rounded-input border border-border bg-background px-3 text-sm"
 
@@ -60,7 +61,7 @@ export function DataQualityClient({
     setLoadError(false)
     fetch("/api/data-quality", { cache: "no-store" })
       .then(async (res) => {
-        if (!res.ok) throw new Error(`status ${res.status}`)
+        if (!res.ok) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
         const body = (await res.json()) as { items: DataQualityItem[] }
         if (live) setItems(body.items)
       })
@@ -109,7 +110,7 @@ export function DataQualityClient({
         body: JSON.stringify(body),
       })
       // 404: someone else (or the check) already closed it; it leaves the list either way.
-      if (!res.ok && res.status !== 404) throw new Error(`status ${res.status}`)
+      if (!res.ok && res.status !== 404) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
       setItems((prev) => (prev ?? []).filter((i) => i.id !== item.id))
       announce(`${body.action === "resolve" ? "Resolved" : "Dismissed"}: ${ruleLabel(item.ruleKey)} on ${item.mbaNumber}.`)
       return true

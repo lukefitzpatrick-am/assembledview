@@ -19,7 +19,7 @@ const notReady = (toast: PlanToast) =>
   toast({ title: "File not ready", description: "Regenerate documents from the plan list." })
 
 const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : "Failed to download media plan"
+  error instanceof Error ? error.message : "Couldn't download media plan"
 
 /**
  * Publish turn: the stored media plan for the version this save just wrote
@@ -130,7 +130,7 @@ export async function downloadNamingConventions(args: {
     console.error("Naming download error:", error)
     toast({
       title: "Error",
-      description: (error instanceof Error && error.message) || "Failed to download naming conventions",
+      description: (error instanceof Error && error.message) || "Couldn't download naming conventions",
       variant: "destructive",
     })
   } finally {

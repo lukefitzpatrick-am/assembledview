@@ -334,7 +334,7 @@ export function InvoicingPageClient() {
       toast({
         variant: "destructive",
         title: "Could not download the workbook",
-        description: e instanceof Error ? e.message : "Unknown error",
+        description: e instanceof Error ? e.message : "Something went wrong. Try again.",
       })
     } finally {
       setDownloadBusy(false)
@@ -351,7 +351,7 @@ export function InvoicingPageClient() {
       toast({
         variant: "destructive",
         title: "Could not download the CSV",
-        description: e instanceof Error ? e.message : "Unknown error",
+        description: e instanceof Error ? e.message : "Something went wrong. Try again.",
       })
     } finally {
       setDownloadBusy(false)
@@ -389,7 +389,7 @@ export function InvoicingPageClient() {
         toast({
           variant: "destructive",
           title: "Could not approve",
-          description: e instanceof Error ? e.message : "Unknown error",
+          description: e instanceof Error ? e.message : "Something went wrong. Try again.",
         })
       } finally {
         setApproveBusy(false)

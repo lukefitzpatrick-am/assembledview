@@ -60,7 +60,7 @@ export function PublisherMeetingsSection({ publisher }: { publisher: Publisher }
       setItems(Array.isArray(json.items) ? json.items : [])
     } catch (e) {
       setItems(null)
-      setError(e instanceof Error ? e.message : "Failed to load meetings")
+      setError(e instanceof Error ? e.message : "Couldn't load meetings")
     } finally {
       setLoading(false)
     }

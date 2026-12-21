@@ -63,7 +63,7 @@ export function ReceivableNotesButton({
       toast({
         variant: "destructive",
         title: "Could not save note",
-        description: e instanceof Error ? e.message : "Unknown error",
+        description: e instanceof Error ? e.message : "Something went wrong. Try again.",
       })
     } finally {
       setBusy(false)

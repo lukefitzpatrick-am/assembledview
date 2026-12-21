@@ -176,7 +176,7 @@ export function useAudienceInsight({
       })
       onInsight(cacheKey, text)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate insight")
+      setError(err instanceof Error ? err.message : "Couldn't generate insight")
     } finally {
       setLoading(false)
     }

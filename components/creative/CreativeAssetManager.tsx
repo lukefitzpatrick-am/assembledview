@@ -122,10 +122,10 @@ export function CreativeAssetManager({
       ])
 
       if (!assetsRes.ok) {
-        throw new Error(await readError(assetsRes, "Failed to load creative assets"))
+        throw new Error(await readError(assetsRes, "Couldn't load creative assets"))
       }
       if (!planRes.ok) {
-        throw new Error(await readError(planRes, "Failed to load media plan"))
+        throw new Error(await readError(planRes, "Couldn't load media plan"))
       }
 
       const assetRows = (await assetsRes.json()) as CreativeAsset[]
@@ -155,7 +155,7 @@ export function CreativeAssetManager({
       )
       setLineItemOptions(flattenLineItemOptions(plan.lineItems))
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to load creative assets"
+      const message = error instanceof Error ? error.message : "Couldn't load creative assets"
       toast({ title: "Error", description: message, variant: "destructive" })
     } finally {
       setLoading(false)

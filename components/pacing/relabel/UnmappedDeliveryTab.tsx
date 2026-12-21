@@ -14,6 +14,7 @@ import {
   type UnmappedSuggestionKind,
 } from "@/lib/pacing/admin/unmappedDelivery"
 import { relabelsHref } from "@/lib/pacing/relabel/shared/relabelPageUrl"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 const numberFmt = new Intl.NumberFormat("en-AU")
 
@@ -58,7 +59,7 @@ export function UnmappedDeliveryTab({
     setRows(null)
     try {
       const r = await fetch("/api/admin/unmapped-delivery", { credentials: "include" })
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      if (!r.ok) throw new Error(failureText(await readApiError(r, "This couldn't load. Try again.")))
       const json = (await r.json()) as { windowDays: number; rows: UnmappedDeliveryRow[] }
       setWindowDays(json.windowDays)
       setRows(json.rows)

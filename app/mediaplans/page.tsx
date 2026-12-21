@@ -276,7 +276,7 @@ function MediaPlansPageInner() {
         setLoading(true);
         const response = await fetch("/api/mediaplans");
         if (!response.ok) {
-          throw new Error("Failed to fetch media plans");
+          throw new Error("Couldn't load media plans");
         }
         const warning = response.headers.get("x-warning")
         const fetchedAtRaw = response.headers.get("x-cache-fetched-at")

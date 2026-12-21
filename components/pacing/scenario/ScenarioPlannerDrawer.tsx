@@ -9,6 +9,7 @@ import type { SavedScenario } from "@/lib/pacing/scenario/savedScenarios"
 import type { ScenarioLine } from "@/lib/pacing/scenario/types"
 import { ScenarioPlannerPanel } from "./ScenarioPlannerPanel"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 
 function linesFromPayload(payload: CampaignDetailPayload, asOf: string): ScenarioLine[] {
   if (payload.scenarioLines?.length) return payload.scenarioLines
@@ -63,7 +64,7 @@ export function ScenarioPlannerDrawer({
       }),
     ])
       .then(async ([campaignRes, savedRes]) => {
-        if (!campaignRes.ok) throw new Error(`HTTP ${campaignRes.status}`)
+        if (!campaignRes.ok) throw new Error(failureText(await readApiError(campaignRes, "This couldn't load. Try again.")))
         const campaign = (await campaignRes.json()) as CampaignDetailPayload
         const savedJson = savedRes.ok
           ? ((await savedRes.json()) as { scenarios?: SavedScenario[] })
@@ -144,7 +145,7 @@ export function ScenarioPlannerDrawer({
               result: input.result,
             }),
           })
-          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          if (!res.ok) throw new Error(failureText(await readApiError(res, "This couldn't load. Try again.")))
           const json = (await res.json()) as { scenario: SavedScenario }
           setSaved((current) => [json.scenario, ...current])
           return json.scenario

@@ -285,7 +285,7 @@ async function fetchCampaignData(mbaNumber: string, opts?: { version?: string; s
     } catch {
       errorDetail = {}
     }
-    throw new Error(errorDetail.error || `Failed to fetch campaign data: ${response.statusText}`)
+    throw new Error(errorDetail.error || `Couldn't load campaign data: ${response.statusText}`)
   }
 
   return response.json()

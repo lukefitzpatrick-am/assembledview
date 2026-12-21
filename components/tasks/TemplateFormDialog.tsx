@@ -115,7 +115,7 @@ export function TemplateFormDialog({
           (body && typeof body === "object" && "message" in body
             ? String((body as { message?: string }).message)
             : null) ||
-            (isEdit ? "Failed to update template" : "Failed to create template")
+            (isEdit ? "Couldn't update template" : "Couldn't create template")
         )
       }
       toast({ title: isEdit ? "Template updated" : "Template created" })

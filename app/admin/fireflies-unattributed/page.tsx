@@ -125,7 +125,7 @@ function FirefliesMeetingsInner() {
       } catch (e) {
         if (!cancelled) {
           setItems([])
-          setError(e instanceof Error ? e.message : "Failed to load")
+          setError(e instanceof Error ? e.message : "Couldn't load")
         }
       } finally {
         if (!cancelled) setLoading(false)

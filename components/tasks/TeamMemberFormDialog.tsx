@@ -146,7 +146,7 @@ export function TeamMemberFormDialog({
           throw new Error(
             (body && typeof body === "object" && "message" in body
               ? String((body as { message?: string }).message)
-              : null) || "Failed to update team member"
+              : null) || "Couldn't update team member"
           )
         }
         toast({ title: "Team member updated" })
@@ -171,7 +171,7 @@ export function TeamMemberFormDialog({
           throw new Error(
             (body && typeof body === "object" && "message" in body
               ? String((body as { message?: string }).message)
-              : null) || "Failed to add team member"
+              : null) || "Couldn't add team member"
           )
         }
         toast({ title: "Team member added" })

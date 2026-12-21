@@ -103,7 +103,7 @@ export function TimesheetDraftsPanel({
       setDrafts(Array.isArray(data.proposals) ? data.proposals : [])
       setPeriod({ start: data.week_start, end: data.week_end })
     } catch (cause) {
-      console.error("Failed to load timesheet drafts:", cause)
+      console.error("Couldn't load timesheet drafts:", cause)
       setDrafts([])
       setError(
         cause instanceof Error

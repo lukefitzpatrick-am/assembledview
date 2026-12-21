@@ -211,7 +211,7 @@ export function TaskDetailClient({ taskId }: Props) {
       }
       if (!taskRes.ok) {
         const body = await taskRes.json().catch(() => null)
-        throw new Error(errorMessage(body, "Failed to load task"))
+        throw new Error(errorMessage(body, "Couldn't load task"))
       }
 
       const taskJson = (await taskRes.json()) as CodexTask
@@ -299,7 +299,7 @@ export function TaskDetailClient({ taskId }: Props) {
       if (gen !== loadGen.current) return
       console.error("Task detail load failed:", error)
       setLoadError(
-        error instanceof Error ? error.message : "Failed to load task"
+        error instanceof Error ? error.message : "Couldn't load task"
       )
     } finally {
       if (gen !== loadGen.current) return

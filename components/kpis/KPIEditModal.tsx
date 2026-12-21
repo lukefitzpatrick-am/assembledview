@@ -332,7 +332,7 @@ export function KPIEditModal({
     } catch (e) {
       toast({
         title: "Publisher KPI not saved",
-        description: e instanceof Error ? e.message : "Unknown error",
+        description: e instanceof Error ? e.message : "Something went wrong. Try again.",
         variant: "destructive",
       })
     } finally {
