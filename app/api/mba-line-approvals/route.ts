@@ -5,6 +5,7 @@ import { requireFinanceAdmin } from "@/lib/requireRole"
 import { readMbaLineApprovals } from "@/lib/data/readApprovals"
 import { writeMbaLineApprovals } from "@/lib/data/writeApprovals"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 
@@ -110,11 +111,7 @@ async function handlePATCH(request: NextRequest) {
 
     return NextResponse.json({ ok: true, available: true, data: result.data })
   } catch (error) {
-    console.error("[api/mba-line-approvals PATCH]", error)
-    return NextResponse.json(
-      { error: "Failed to patch mba_line_approvals", available: false },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Patch line approvals", saved: "unknown" })
   }
 }
 

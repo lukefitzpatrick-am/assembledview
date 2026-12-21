@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/requireRole"
 import { fetchScopeOfWorkByIdFromPostgres, fetchScopeOfWorkVersion } from "@/lib/data/writeScopeOfWork"
 import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { parseScopeJSON } from "@/lib/finance/scopeScheduleExtract"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 const SMART_DOUBLE_QUOTES = new Set(["\u201C", "\u201D", "\u201E", "\u201F", "\u2033", "\u2036"])
 const SMART_SINGLE_QUOTES = new Set(["\u2018", "\u2019", "\u201A", "\u201B", "\u2032", "\u2035"])
@@ -121,9 +122,6 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     console.error("Error generating Scope PDF:", error)
     const errorMessage = error instanceof Error ? error.message : "An unknown error occurred"
-    return NextResponse.json(
-      { error: "Failed to generate PDF", details: errorMessage },
-      { status: 500 }
-    )
+    return apiErrorResponse(req, error, { action: "Build PDF", saved: "read" })
   }
 }

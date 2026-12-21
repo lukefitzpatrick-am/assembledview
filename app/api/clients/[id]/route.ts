@@ -83,11 +83,7 @@ export async function GET(
     }
     return NextResponse.json(result.body)
   } catch (error) {
-    console.error("Failed to fetch client:", error)
-    return NextResponse.json(
-      { error: "Failed to fetch client" },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load client", saved: "read" })
   }
 }
 

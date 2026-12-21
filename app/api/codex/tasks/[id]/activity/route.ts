@@ -5,6 +5,7 @@ import {
   requireCodexInternalAccess,
   hiddenTaskGuard,
 } from "../../../_shared"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -38,13 +39,6 @@ export async function GET(request: Request, context: RouteContext) {
     const items = await listTaskActivity(taskId)
     return NextResponse.json({ items })
   } catch (error) {
-    console.error("Failed to list task activity:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to list activity",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load activity", saved: "read" })
   }
 }

@@ -6,6 +6,7 @@ import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { parseNamingExportPath } from "@/lib/naming/parseNamingExportPath"
 import { NAMING_XLSX_CONTENT_TYPE } from "@/lib/naming/storeNamingExport"
 import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -57,7 +58,6 @@ export async function GET(request: NextRequest) {
     if (error instanceof BlobNotFoundError) {
       return NextResponse.json({ error: "Blob not found" }, { status: 404 })
     }
-    console.error("GET /api/naming/exports/download:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Download the naming export", saved: "read" })
   }
 }

@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
 import { readScopeTemplateHistory, saveScopeTemplate } from "@/lib/data/scopeTemplatesStore"
 import { isScopeType, parseScopeTemplate } from "@/lib/scopes/scopeTemplates"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 type Ctx = { params: Promise<{ type: string }> }
 
@@ -15,8 +16,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   try {
     return NextResponse.json({ history: await readScopeTemplateHistory(type) })
   } catch (error) {
-    console.error("Failed to read scope template history:", error)
-    return NextResponse.json({ error: "Failed to read template history" }, { status: 500 })
+    return apiErrorResponse(req, error, { action: "Load template history", saved: "read" })
   }
 }
 
@@ -34,8 +34,7 @@ async function handlePOST(req: NextRequest, { params }: Ctx) {
     await saveScopeTemplate(type, template, body?.approved === true, actor)
     return NextResponse.json({ ok: true })
   } catch (error) {
-    console.error("Failed to save scope template:", error)
-    return NextResponse.json({ error: "Failed to save template" }, { status: 500 })
+    return apiErrorResponse(req, error, { action: "Save template", saved: "unknown" })
   }
 }
 

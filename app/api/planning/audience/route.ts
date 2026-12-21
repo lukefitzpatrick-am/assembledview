@@ -14,6 +14,7 @@ import {
   type ReachBasis,
 } from "@/lib/planning/types"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 
@@ -143,11 +144,7 @@ async function handlePOST(request: NextRequest) {
     })
     return NextResponse.json(response)
   } catch (err) {
-    console.error("[api/planning/audience]", err)
-    return NextResponse.json(
-      { error: "Failed to compose audience profile" },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, err, { action: "Build audience profile", saved: "read" })
   }
 }
 

@@ -10,6 +10,7 @@ import {
   requireCodexInternalAccess,
   sessionEmail,
 } from "../../_shared"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -88,14 +89,7 @@ export async function GET(request: Request, context: RouteContext) {
     }
     return NextResponse.json(template)
   } catch (error) {
-    console.error("Failed to get template:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to load template",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load template", saved: "read" })
   }
 }
 
@@ -165,14 +159,7 @@ export async function PUT(request: Request, context: RouteContext) {
         { status: 400 }
       )
     }
-    console.error("Failed to replace template:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to update template",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Replace template", saved: "unknown" })
   }
 }
 
@@ -224,14 +211,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     return NextResponse.json(template)
   } catch (error) {
-    console.error("Failed to patch template:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to update template",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Update template", saved: "unknown" })
   }
 }
 
@@ -260,13 +240,6 @@ export async function DELETE(request: Request, context: RouteContext) {
     }
     return NextResponse.json({ ok: true })
   } catch (error) {
-    console.error("Failed to delete template:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to delete template",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Delete template", saved: "unknown" })
   }
 }

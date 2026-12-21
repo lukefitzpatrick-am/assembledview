@@ -4,6 +4,7 @@ import {
   fetchFinanceFixedCostMargin,
   normalizeFixedCostMarginQuery,
 } from "@/lib/finance/sections/fixedCostMargin/query"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -50,7 +51,6 @@ export async function GET(request: NextRequest) {
     const payload = await fetchFinanceFixedCostMargin(query)
     return NextResponse.json(payload)
   } catch (error) {
-    console.error("[finance/sections/costs/fixed-cost-margin]", error)
-    return NextResponse.json({ error: "Failed to load fixed cost margin" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load fixed cost margin", saved: "read" })
   }
 }

@@ -6,6 +6,7 @@ import { isDashboardSlugAllowed } from "@/lib/auth/dashboardSlugAccess"
 import { fetchXanoClientRowByUrlSlug } from "@/lib/clients/fetchClientRowByUrlSlug"
 import { loadClientInvoicesForClient } from "@/lib/finance/invoices/clientInvoices"
 import { getUserClientSlugs, getUserRoles } from "@/lib/rbac"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 /**
  * FY26+ Xero invoices for the dashboard client.
@@ -54,7 +55,6 @@ export async function GET(
     const payload = await loadClientInvoicesForClient(clientId)
     return NextResponse.json(payload)
   } catch (error) {
-    console.error("[dashboard/invoices] error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load invoices", saved: "read" })
   }
 }

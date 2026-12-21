@@ -7,6 +7,7 @@ import { isWebSearchFlagOn, webSearchFlagBlocks } from "@/lib/webReport/featureF
 import { isWebReportPublished } from "@/lib/webReport/visibility"
 import { loadWebReportResponse, WebReportRangeError } from "@/lib/webReport/loadPage"
 import { isReportPeriod } from "@/lib/webReport/periods"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 
@@ -55,7 +56,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (error instanceof WebReportRangeError) {
       return NextResponse.json({ error: "bad date range" }, { status: 400 })
     }
-    console.error("[dashboard/web-report] error", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load the web report", saved: "read" })
   }
 }

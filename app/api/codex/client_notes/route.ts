@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { listClientNotes } from "@/lib/codex/repo"
 import { codexFlagGuard, requireCodexInternalAccess } from "../_shared"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -31,13 +32,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json(data)
   } catch (error) {
-    console.error("Failed to fetch codex client notes:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to fetch client notes",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load client notes", saved: "read" })
   }
 }

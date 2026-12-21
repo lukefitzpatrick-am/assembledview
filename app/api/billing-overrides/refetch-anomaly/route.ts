@@ -11,6 +11,7 @@ import {
   type BillingOverridesRefetchAnomalyReason,
 } from "@/lib/billing/postPersistOverrideRefetchAnomaly"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 
@@ -95,20 +96,12 @@ async function handlePOST(request: NextRequest) {
         )
       `)
     } catch (err) {
-      console.warn(
-        "[billing-overrides/refetch-anomaly] failed to persist app_notifications row",
-        { versionId: payload.versionId, mba: payload.mba, err }
-      )
-      return NextResponse.json(
-        { error: "Failed to persist notification" },
-        { status: 500 }
-      )
+      return apiErrorResponse(request, err, { action: "Persist notification", saved: "unknown" })
     }
 
     return NextResponse.json({ ok: true, persisted: true })
   } catch (error) {
-    console.error("[api/billing-overrides/refetch-anomaly POST]", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Check the billing override", saved: "unknown" })
   }
 }
 

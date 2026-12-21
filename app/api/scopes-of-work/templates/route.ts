@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireRole } from "@/lib/requireRole"
 import { readScopeTemplates } from "@/lib/data/scopeTemplatesStore"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 /** GET /api/scopes-of-work/templates: every type's current template (admin). */
 export async function GET(req: NextRequest) {
@@ -9,7 +10,6 @@ export async function GET(req: NextRequest) {
   try {
     return NextResponse.json({ templates: await readScopeTemplates() })
   } catch (error) {
-    console.error("Failed to read scope templates:", error)
-    return NextResponse.json({ error: "Failed to read scope templates" }, { status: 500 })
+    return apiErrorResponse(req, error, { action: "Load scope templates", saved: "read" })
   }
 }

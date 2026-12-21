@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { fetchOwedLedger, normalizeOwedQuery } from "@/lib/finance/sections/owedQuery"
 import { isOwedBucket } from "@/lib/finance/sections/owedLedger"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -57,10 +58,6 @@ export async function GET(request: NextRequest) {
     const payload = await fetchOwedLedger(query)
     return NextResponse.json(payload)
   } catch (error) {
-    console.error("[finance/sections/owed]", error)
-    return NextResponse.json(
-      { error: "Failed to load owed ledger" },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load owed ledger", saved: "read" })
   }
 }

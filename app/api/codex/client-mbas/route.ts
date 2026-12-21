@@ -5,6 +5,7 @@ import {
   codexFlagGuard,
   requireCodexInternalAccess,
 } from "../_shared"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -33,13 +34,6 @@ export async function GET(request: Request) {
       campaigns,
     })
   } catch (error) {
-    console.error("Failed to list client MBAs:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to list campaigns",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 },
-    )
+    return apiErrorResponse(request, error, { action: "Load campaigns", saved: "read" })
   }
 }

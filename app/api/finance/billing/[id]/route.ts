@@ -6,6 +6,7 @@ import {
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { sessionEditorName } from "@/lib/finance/writeFinanceAuditEdits"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -37,13 +38,7 @@ async function handlePATCH(
         { status }
       )
     }
-    return NextResponse.json(
-      {
-        error: "Failed to update billing record",
-        details: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Update billing record", saved: "unknown" })
   }
 }
 

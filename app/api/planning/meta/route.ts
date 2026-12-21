@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireRole } from "@/lib/requireRole"
 import { getCachedPlanningMeta } from "@/lib/planning/metaCache"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 
@@ -16,10 +17,6 @@ export async function GET(request: NextRequest) {
     const meta = await getCachedPlanningMeta()
     return NextResponse.json(meta)
   } catch (err) {
-    console.error("[api/planning/meta]", err)
-    return NextResponse.json(
-      { error: "Failed to load planning meta" },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, err, { action: "Load planning meta", saved: "read" })
   }
 }

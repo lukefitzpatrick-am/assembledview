@@ -5,6 +5,7 @@ import { addDailyFactDeliveryLineIds, addLoadedDeliveryLineIds } from "@/lib/spe
 import { queryDailyFacts } from "@/lib/pacing/direct/fetchDirectPacingRows"
 import { getCampaignPacingData } from "@/lib/snowflake/pacing-service"
 import { getSearchPacingData, type SearchPacingResponse } from "@/lib/snowflake/search-pacing-service"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -260,14 +261,6 @@ export async function POST(request: NextRequest) {
     }
 
     // Return server error response
-    return NextResponse.json(
-      {
-        ok: false,
-        // Always return JSON on errors; keep message generic unless DEBUG is enabled.
-        error: "Internal server error",
-        ...(DEBUG && errorDetails ? { details: errorDetails } : {}),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, err, { action: "Load pacing", saved: "read" })
   }
 }

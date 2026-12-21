@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
 import { fetchScopeOfWorkByIdFromPostgres, setScopeOfWorkStage } from "@/lib/data/writeScopeOfWork"
 import { planScopeStageMove } from "@/lib/scopes/scopeStage"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 /**
  * POST /api/scopes-of-work/[id]/stage: move a scope to its next stage.
@@ -41,8 +42,7 @@ async function handlePOST(
     }
     return NextResponse.json(updated)
   } catch (error) {
-    console.error("Failed to change scope stage:", error)
-    return NextResponse.json({ error: "Failed to change scope stage" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Change scope stage", saved: "unknown" })
   }
 }
 

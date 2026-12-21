@@ -5,6 +5,7 @@ import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { isFinanceExportPath } from "@/lib/finance/sendToAccounts"
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -39,7 +40,6 @@ export async function GET(request: NextRequest) {
     if (error instanceof BlobNotFoundError) {
       return NextResponse.json({ error: "Blob not found" }, { status: 404 })
     }
-    console.error("GET /api/finance/exports/download:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Download the finance export", saved: "read" })
   }
 }

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { TRUE_UP_COMPONENTS, type TrueUpComponent } from "@/lib/finance/trueUp/compute"
 import { gateTrueUpRoute, readJsonBody, serviceErrorResponse } from "@/lib/finance/trueUp/routeGate"
 import { previewTrueUpFix } from "@/lib/finance/trueUp/service"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -41,7 +42,6 @@ export async function POST(request: NextRequest) {
     if (!out.ok) return serviceErrorResponse(out)
     return NextResponse.json(out)
   } catch (error) {
-    console.error("POST /api/finance/true-up/preview", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Preview the true-up", saved: "read" })
   }
 }

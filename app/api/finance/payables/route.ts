@@ -15,6 +15,7 @@ import { getCachedPublishers } from "@/lib/finance/xanoReferenceCache"
 import { hydrateVersionsFinanceScheduleSource } from "@/lib/finance/scheduleMonthsSource"
 import type { BillingRecord, BillingType } from "@/lib/types/financeBilling"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -144,16 +145,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ records: derived })
   } catch (error: unknown) {
-    console.error("[finance-api] payables GET exception", {
-      requestUrl,
-      query,
-      upstreamBody: axios.isAxiosError(error) ? error.response?.data ?? null : null,
-      error:
-        error instanceof Error
-          ? { name: error.name, message: error.message, stack: error.stack }
-          : String(error),
-    })
-    return NextResponse.json({ error: "Failed to build payables" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Build payables", saved: "read" })
   }
 }
 

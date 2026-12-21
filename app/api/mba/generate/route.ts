@@ -8,6 +8,7 @@ import {
 } from "@/lib/docs/buildMbaFromPersisted"
 import { parseMbaGenerateBody } from "@/lib/docs/mbaGenerateBody"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -74,10 +75,7 @@ async function handlePOST(req: NextRequest) {
     }
     console.error("Error generating MBA PDF:", error)
     const errorMessage = error instanceof Error ? error.message : "An unknown error occurred"
-    return NextResponse.json(
-      { error: "Failed to generate PDF", details: errorMessage },
-      { status: 500 }
-    )
+    return apiErrorResponse(req, error, { action: "Build PDF", saved: "read" })
   }
 }
 

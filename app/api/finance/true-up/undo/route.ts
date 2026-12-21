@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { gateTrueUpRoute, readJsonBody, serviceErrorResponse } from "@/lib/finance/trueUp/routeGate"
 import { previewTrueUpUndo } from "@/lib/finance/trueUp/service"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -22,8 +23,7 @@ async function handlePOST(request: NextRequest) {
     if (!out.ok) return serviceErrorResponse(out)
     return NextResponse.json(out)
   } catch (error) {
-    console.error("POST /api/finance/true-up/undo", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Undo the true-up", saved: "unknown" })
   }
 }
 

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireRole } from "@/lib/requireRole"
 import { regeneratePlanVersionDocuments } from "@/lib/docs/regeneratePlanVersionDocuments"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -56,8 +57,7 @@ async function handlePOST(
 
     return NextResponse.json({ ok: true, results: result.results })
   } catch (error) {
-    console.error("[api/mediaplans/versions/documents/regenerate POST]", error)
-    return NextResponse.json({ error: "Failed to regenerate documents" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Regenerate documents", saved: "unknown" })
   }
 }
 

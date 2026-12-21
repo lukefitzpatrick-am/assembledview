@@ -4,6 +4,7 @@ import {
   fetchFinanceCostsSummary,
   normalizeCostsQuery,
 } from "@/lib/finance/sections/costsQuery"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -62,10 +63,6 @@ export async function GET(request: NextRequest) {
     const payload = await fetchFinanceCostsSummary(query, { includeDebugSql, melbourneMonth })
     return NextResponse.json(payload)
   } catch (error) {
-    console.error("[finance/sections/costs/summary]", error)
-    return NextResponse.json(
-      { error: "Failed to load finance costs summary" },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load finance costs summary", saved: "read" })
   }
 }

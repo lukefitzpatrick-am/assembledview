@@ -7,6 +7,7 @@ import { insertAbovePlanReason } from "@/lib/finance/abovePlanHold.server"
 import { loadAccountsPack } from "@/lib/finance/loadAccountsPack"
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -31,8 +32,7 @@ export async function GET(request: NextRequest) {
       held: loaded.held.map((h) => ({ invoice_key: h.invoiceKey, above_plan_cents: h.abovePlanCents })),
     })
   } catch (error) {
-    console.error("GET /api/finance/billing/above-plan-reason:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load the above-plan reason", saved: "read" })
   }
 }
 
@@ -105,8 +105,7 @@ async function handlePOST(request: NextRequest) {
     })
     return NextResponse.json({ ok: true, invoice_key: invoiceKey, covers_cents: hold.abovePlanCents })
   } catch (error) {
-    console.error("POST /api/finance/billing/above-plan-reason:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Save the above-plan reason", saved: "unknown" })
   }
 }
 

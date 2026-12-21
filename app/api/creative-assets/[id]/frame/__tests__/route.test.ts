@@ -19,6 +19,7 @@ const { getById, getPrivateBlob } = vi.hoisted(() => ({
   })),
 }))
 
+vi.mock("server-only", () => ({}))
 vi.mock("@/lib/creative/xanoCreativeAssets", () => ({
   getById,
   XanoCreativeAssetError: class extends Error {},

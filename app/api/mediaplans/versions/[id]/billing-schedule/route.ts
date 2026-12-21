@@ -17,6 +17,7 @@ import { diffBillingSchedules } from "@/lib/finance/scheduleDiff"
 import { writeScheduleDiffEdits } from "@/lib/finance/writeFinanceAuditEdits"
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 /**
  * PATCH /api/mediaplans/versions/[id]/billing-schedule
@@ -214,8 +215,7 @@ async function handlePATCH(
         { status }
       )
     }
-    console.error("[api/mediaplans/versions/billing-schedule PATCH]", error)
-    return NextResponse.json({ error: "Failed to patch billing schedule" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Patch billing schedule", saved: "unknown" })
   }
 }
 

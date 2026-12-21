@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getCachedGlobalMonthlyClientSpend } from "@/lib/api/dashboard/globalSpendCache"
 import { requireRole } from "@/lib/requireRole"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 
@@ -14,10 +15,6 @@ export async function GET(request: NextRequest) {
     const result = await getCachedGlobalMonthlyClientSpend()
     return NextResponse.json(result)
   } catch (error) {
-    console.error("Failed to fetch global monthly client spend:", error)
-    return NextResponse.json(
-      { error: "Failed to fetch global monthly client spend" },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load global monthly client spend", saved: "read" })
   }
 }

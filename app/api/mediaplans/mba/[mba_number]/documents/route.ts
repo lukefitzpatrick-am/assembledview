@@ -4,6 +4,7 @@ import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import { aaWorkbookHiddenFrom } from "@/lib/docs/exportSheetVisibility"
 import { readPublishedDocumentsByMba } from "@/lib/docs/readPublishedVersionDocuments"
 import { invalidMbaNumberResponse, parseMbaNumber } from "@/lib/mediaplan/mbaNumber"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -36,7 +37,6 @@ export async function GET(
     }
     return NextResponse.json(result.payload)
   } catch (error) {
-    console.error("[api/mediaplans/mba/[mba_number]/documents GET]", error)
-    return NextResponse.json({ error: "Failed to load documents" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load documents", saved: "read" })
   }
 }

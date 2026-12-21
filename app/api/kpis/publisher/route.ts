@@ -15,6 +15,7 @@ import {
   readKpiJsonRequest,
 } from "@/lib/kpi/kpiWriteHandlers"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -36,8 +37,7 @@ export async function GET(request: NextRequest) {
     if (stale) headers["x-warning"] = "served-stale-after-upstream-failure"
     return NextResponse.json(data, { headers })
   } catch (error) {
-    console.error("GET /api/kpis/publisher:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load publisher KPIs", saved: "read" })
   }
 }
 

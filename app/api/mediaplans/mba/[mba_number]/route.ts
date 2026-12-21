@@ -43,6 +43,7 @@ import {
   normalisePublishedByEmail,
 } from "@/lib/mediaplan/versionPublication"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -541,8 +542,7 @@ export async function GET(
     response.headers.set("x-plan-detail-backend", "postgres")
     return response
   } catch (error) {
-    console.error("[api/mediaplans/mba/[mba_number] GET]", error)
-    return NextResponse.json({ error: "Failed to fetch media plan" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load media plan", saved: "read" })
   }
 }
 
@@ -682,8 +682,7 @@ async function handlePATCH(
     const updated = await readPlanMasterByMba(mba_number)
     return NextResponse.json(updated ?? masterData)
   } catch (error) {
-    console.error("[api/mediaplans/mba/[mba_number] PATCH] unexpected error", error)
-    return NextResponse.json({ error: "Failed to update media plan master" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Update media plan master", saved: "unknown" })
   }
 }
 

@@ -9,6 +9,7 @@ import {
   requireCodexInternalAccess,
   sessionEmail,
 } from "../../_shared"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -97,13 +98,6 @@ export async function PATCH(request: Request, context: RouteContext) {
   } catch (error) {
     const refusal = rosterWriteRefusal(error)
     if (refusal) return NextResponse.json(refusal.body, { status: refusal.status })
-    console.error("Failed to update team member:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to update team member",
-        message: safeErrorMessage(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Update team member", saved: "unknown" })
   }
 }

@@ -5,6 +5,7 @@ import {
   loadFinanceForecastDataset,
   normalizeScenario,
 } from "@/lib/finance/forecast/server/loadFinanceForecastDataset"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -90,13 +91,6 @@ export async function GET(request: NextRequest) {
       meta: result.meta,
     })
   } catch (err) {
-    console.error("[api/finance/forecast] GET failed", err)
-    return responseNoStore(
-      {
-        error: "internal_error",
-        message: err instanceof Error ? err.message : "Failed to load finance forecast",
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, err, { action: "Load finance forecast", saved: "read" })
   }
 }

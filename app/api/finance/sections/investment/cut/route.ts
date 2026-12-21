@@ -6,6 +6,7 @@ import {
 } from "@/lib/finance/sections/investment/cutQuery"
 import type { InvestmentCutRequest } from "@/lib/finance/sections/investment/cutTypes"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -83,11 +84,7 @@ async function handlePOST(request: NextRequest) {
     const payload = await fetchInvestmentCut(normalized, { includeDebugSql })
     return NextResponse.json(payload)
   } catch (error) {
-    console.error("[finance/sections/investment/cut]", error)
-    return NextResponse.json(
-      { error: "Failed to run investment cut" },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Run investment cut", saved: "unknown" })
   }
 }
 

@@ -5,6 +5,7 @@ import { createScopeOfWork, ScopeIdTakenError } from "@/lib/data/writeScopeOfWor
 import { resolveScopeStage, SCOPE_CREATE_STAGES } from "@/lib/scopes/scopeStage"
 import { isBillShape, isScopeType } from "@/lib/scopes/scopeTemplates"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export async function GET(req: NextRequest) {
   try {
@@ -18,11 +19,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(data)
   } catch (error) {
-    console.error("Failed to fetch scopes of work:", error)
-    return NextResponse.json(
-      { error: "Failed to fetch scopes of work" },
-      { status: 500 }
-    )
+    return apiErrorResponse(req, error, { action: "Load scopes of work", saved: "read" })
   }
 }
 
@@ -92,14 +89,7 @@ async function handlePOST(req: NextRequest) {
     if (error instanceof ScopeIdTakenError) {
       return NextResponse.json({ error: error.message }, { status: 409 })
     }
-    console.error("Failed to create scope of work:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to create scope of work",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(req, error, { action: "Create scope of work", saved: "unknown" })
   }
 }
 
