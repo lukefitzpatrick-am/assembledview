@@ -9,10 +9,8 @@ import { Button } from "@/components/ui/button"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
 import { useToast } from "@/components/ui/use-toast"
 import { fetchFinanceSectionsJson } from "@/lib/finance/sections/api"
-import {
-  type DraftMatchReport,
-  type DraftMatchRow,
-} from "@/lib/finance/sections/draftMatch"
+import type { InXeroInvoice, InXeroPayload, InXeroRow } from "@/lib/finance/xeroCampaignMonth"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 import { exportDraftMatchExcel } from "@/lib/finance/sections/exportDraftMatch"
 import {
   useFinanceScopeApplied,
@@ -44,13 +42,10 @@ export function InXeroPageClient() {
   const { toast } = useToast()
   const applied = useFinanceScopeApplied()
   const scopeVersion = useFinanceScopeVersion()
-  const [view, setView] = useState<ViewState<DraftMatchReport>>({ status: "loading" })
+  const [view, setView] = useState<ViewState<InXeroPayload>>({ status: "loading" })
   const [updating, setUpdating] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const [busyId, setBusyId] = useState<string | null>(null)
-  const [assignClient, setAssignClient] = useState<Record<string, string>>({})
-  const [assignMba, setAssignMba] = useState<Record<string, string>>({})
-  const [assignKey, setAssignKey] = useState<Record<string, string>>({})
+  const [busyKey, setBusyKey] = useState<string | null>(null)
 
   const load = useCallback(() => {
     setView((prev) => {
@@ -60,7 +55,7 @@ export function InXeroPageClient() {
     setUpdating(true)
     const params: Record<string, string | number | undefined | null> = {}
     if (applied.clients.length > 0) params.clients = applied.clients.join(",")
-    void fetchFinanceSectionsJson<DraftMatchReport>(
+    void fetchFinanceSectionsJson<InXeroPayload>(
       "/api/finance/sections/draft-match",
       params,
       { retry: () => load() }
@@ -75,74 +70,63 @@ export function InXeroPageClient() {
   }, [load, scopeVersion])
 
   const payload = view.status === "ready" ? view.data : null
-  const exceptionCount = payload
-    ? payload.counts.Differs + payload.counts.Missing + payload.counts.Extra
-    : 0
+  const agreeCount = payload ? payload.rows.filter((r) => r.status === "agrees" || r.status === "resolved").length : 0
+  const exceptionCount = payload ? payload.rows.length - agreeCount : 0
 
   const onExport = async () => {
     if (!payload) return
     setExporting(true)
     try {
       const stamp = getMelbourneTodayISO()
-      await exportDraftMatchExcel(payload, `xero-draft-match-${stamp}.xlsx`)
+      await exportDraftMatchExcel(payload, `xero-check-${stamp}.xlsx`)
     } finally {
       setExporting(false)
     }
   }
 
-  const mutate = async (
-    row: DraftMatchRow,
-    action: "accept" | "dispute" | "assign",
-    invoiceKey: string,
-  ) => {
-    const xeroId = row.drafts[0]?.xero_invoice_id
-    if (!xeroId || !invoiceKey) return
-    setBusyId(row.id)
+  const post = async (row: InXeroRow, body: Record<string, unknown>, done: { title: string; description: string }, fallback: string) => {
+    setBusyKey(row.key)
     try {
       const res = await fetch("/api/finance/sections/draft-match", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action,
-          invoice_key: invoiceKey,
-          xero_invoice_id: xeroId,
-        }),
+        body: JSON.stringify(body),
       })
-      if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as { error?: string; message?: string }
-        throw new Error(err.message || err.error || `Request failed (${res.status})`)
-      }
-      toast({
-        title: action === "accept" ? "Xero figure adopted" : action === "dispute" ? "Disputed" : "Assigned",
-        description:
-          action === "accept"
-            ? "Approved snapshot amount now matches the Xero subtotal."
-            : action === "dispute"
-              ? "Difference marked disputed."
-              : "Manual match saved.",
-      })
+      if (!res.ok) throw new Error(failureText(await readApiError(res, fallback)))
+      toast(done)
       load()
     } catch (e) {
       toast({
         variant: "destructive",
-        title: "Match failed",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "Not saved",
+        description: e instanceof Error ? e.message : fallback,
       })
     } finally {
-      setBusyId(null)
+      setBusyKey(null)
     }
   }
 
+  const single = (row: InXeroRow) => ({ invoice_key: row.recordKeys[0] ?? "", xero_invoice_id: row.invoices[0]?.xeroInvoiceId ?? "" })
+
+  const onAdopt = (row: InXeroRow) =>
+    void post(row, { action: "adopt", ...single(row) }, { title: "Xero figure adopted", description: "The AV billing for this month now matches the Xero invoice." }, "The Xero figure wasn't adopted. Try again. Nothing was saved.")
+  const onDispute = (row: InXeroRow) =>
+    void post(row, { action: "dispute", ...single(row) }, { title: "Disputed", description: "The gap is marked disputed." }, "The dispute wasn't saved. Try again.")
+  const onExplain = (row: InXeroRow, note: string) =>
+    void post(row, { action: "explain", invoice_keys: row.recordKeys, note }, { title: "Marked explained", description: "This month drops off the weekly Xero check." }, "The note wasn't saved. Try again. Nothing was changed.")
+  const onAssign = (row: InXeroRow, invoice: InXeroInvoice, invoiceKey: string) =>
+    void post(row, { action: "assign", invoice_key: invoiceKey, xero_invoice_id: invoice.xeroInvoiceId }, { title: "Assigned", description: `${invoice.invoiceNumber || "The invoice"} now counts toward that AV billing.` }, "The invoice wasn't assigned. Try again. Nothing was saved.")
+
   const showingLabel = payload
-    ? `${exceptionCount} exception${exceptionCount === 1 ? "" : "s"} · ${payload.counts.Agrees} agree`
-    : "Xero drafts vs approved invoices"
+    ? `${exceptionCount} to look at · ${agreeCount} agree or explained`
+    : "Xero invoices vs AV billing, by campaign and month"
 
   const dimmed = updating && view.status === "ready"
 
   return (
     <FinanceSectionsShell
       title="In Xero"
-      headerNote="Match runs each night after the Xero invoice ingest. This app never writes to Xero."
+      headerNote="Every Xero invoice for a campaign in a month, added up against what AV billed. Updated each night after the Xero sync. This app never writes to Xero."
       scopeBar={<SectionScopeBar showingLabel={showingLabel} />}
     >
       <div className="space-y-4">
@@ -168,31 +152,23 @@ export function InXeroPageClient() {
         {view.status === "error" ? (
           <ErrorState message={view.message} onRetry={view.retry} />
         ) : null}
-        {view.status === "ready" && payload && exceptionCount === 0 && payload.counts.Agrees === 0 ? (
+        {view.status === "ready" && payload && exceptionCount === 0 && agreeCount === 0 ? (
           <EmptyState
-            title="No drafts to match"
-            message="Nothing is waiting. The nightly sync matches Xero invoices to app records."
+            title="Nothing to check"
+            message="No Xero invoices or AV billing from September 2026 on."
           />
         ) : null}
 
         {payload ? (
           <div className={cn(dimmed && "opacity-70")}>
             <InXeroOutcomeList
-              grouped={payload.grouped}
-              candidates={payload.approvedCandidates}
-              mbaOptions={payload.mbaOptions}
-              busyId={busyId}
-              assign={{
-                assignClient,
-                assignMba,
-                assignKey,
-                setAssignClient,
-                setAssignMba,
-                setAssignKey,
-              }}
-              onAccept={(row) => void mutate(row, "accept", row.approved[0]?.invoice_key ?? "")}
-              onDispute={(row) => void mutate(row, "dispute", row.approved[0]?.invoice_key ?? "")}
-              onAssign={(row, key) => void mutate(row, "assign", key)}
+              rows={payload.rows}
+              candidates={payload.candidates}
+              busyKey={busyKey}
+              onAdopt={onAdopt}
+              onDispute={onDispute}
+              onExplain={onExplain}
+              onAssign={onAssign}
             />
           </div>
         ) : null}

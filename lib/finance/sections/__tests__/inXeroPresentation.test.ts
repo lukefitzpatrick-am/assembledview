@@ -1,92 +1,51 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import type { DraftMatchGrouped, DraftMatchRow } from "../draftMatch.js"
+import type { InXeroRow } from "../../xeroCampaignMonth.js"
 import { INVOICING_CLIENT_GRID_CLASS } from "../invoicingRowPresentation.js"
-import {
-  DRAFT_MATCH_OUTCOME_UI_ORDER,
-  IN_XERO_CLIENT_GRID_CLASS,
-  groupDraftMatchRowsByClient,
-  inXeroPrimaryAction,
-  inXeroPrimaryLabel,
-  isDraftMatchOutcomeCollapsedByDefault,
-  visibleDraftMatchOutcomes,
-} from "../inXeroPresentation.js"
+import { IN_XERO_CLIENT_GRID_CLASS, IN_XERO_SECTIONS, groupInXeroRowsByClient, inXeroActions, rowsInSection } from "../inXeroPresentation.js"
 
-function row(partial: Partial<DraftMatchRow> & Pick<DraftMatchRow, "id" | "outcome">): DraftMatchRow {
+function row(partial: Partial<InXeroRow> & Pick<InXeroRow, "key" | "status">): InXeroRow {
   return {
-    clients_id: 1,
-    client_name: "BIC",
-    billing_month: "2026-07",
-    approved_amount_cents: 291666,
-    xero_amount_cents: 291666,
-    delta_cents: 0,
-    approved: [],
-    drafts: [],
-    stamps: [],
+    campaign: "BIC001",
+    clientId: 1,
+    clientName: "BIC",
+    month: "2026-10",
+    avCents: 100,
+    xeroCents: 100,
+    gapCents: 0,
+    reason: "",
+    nextStep: "",
+    canAdopt: false,
+    recordKeys: ["k"],
+    invoices: [],
     ...partial,
   }
 }
 
-test("Differs → Adopt Xero figure; Missing → no primary; Extra → Assign", () => {
-  assert.equal(inXeroPrimaryAction("Differs"), "accept")
-  assert.equal(inXeroPrimaryLabel("accept"), "Adopt Xero figure")
-  assert.equal(inXeroPrimaryAction("Missing"), null)
-  assert.equal(inXeroPrimaryAction("Extra"), "assign")
-  assert.equal(inXeroPrimaryLabel("assign"), "Assign")
-  assert.equal(inXeroPrimaryAction("Agrees"), null)
+test("every status has exactly one section", () => {
+  const statuses = IN_XERO_SECTIONS.flatMap((s) => s.statuses)
+  assert.equal(new Set(statuses).size, statuses.length)
+  assert.deepEqual(
+    [...statuses].sort(),
+    ["agrees", "differs", "early_late", "no_av_billing", "no_campaign", "not_in_xero", "resolved", "small_gap"],
+  )
 })
 
-test("In Xero groups by outcome with Agrees collapsed last", () => {
-  assert.deepEqual(DRAFT_MATCH_OUTCOME_UI_ORDER, ["Differs", "Missing", "Extra", "Agrees"])
-  assert.equal(isDraftMatchOutcomeCollapsedByDefault("Agrees"), true)
-  assert.equal(isDraftMatchOutcomeCollapsedByDefault("Differs"), false)
-  assert.equal(isDraftMatchOutcomeCollapsedByDefault("Missing"), false)
-  assert.equal(isDraftMatchOutcomeCollapsedByDefault("Extra"), false)
-
-  const grouped: DraftMatchGrouped = {
-    Differs: [row({ id: "d", outcome: "Differs" })],
-    Missing: [row({ id: "m", outcome: "Missing" })],
-    Extra: [row({ id: "e", outcome: "Extra" })],
-    Agrees: [row({ id: "a", outcome: "Agrees" })],
-  }
-  assert.deepEqual(visibleDraftMatchOutcomes(grouped), [
-    "Differs",
-    "Missing",
-    "Extra",
-    "Agrees",
-  ])
+test("actions: Adopt and Dispute only one to one, Mark explained when AV billing exists, Assign for invoices with no billing", () => {
+  assert.deepEqual(inXeroActions(row({ key: "a", status: "differs", canAdopt: true })), { adopt: true, dispute: true, explain: true, assign: false })
+  assert.deepEqual(inXeroActions(row({ key: "b", status: "differs" })), { adopt: false, dispute: false, explain: true, assign: false })
+  assert.deepEqual(inXeroActions(row({ key: "c", status: "no_campaign", recordKeys: [] })), { adopt: false, dispute: false, explain: false, assign: true })
+  assert.deepEqual(inXeroActions(row({ key: "d", status: "resolved", canAdopt: true })), { adopt: false, dispute: false, explain: false, assign: false })
 })
 
-test("empty outcomes are omitted; Agrees stays last when present", () => {
-  const grouped: DraftMatchGrouped = {
-    Differs: [],
-    Missing: [row({ id: "m", outcome: "Missing" })],
-    Extra: [],
-    Agrees: [row({ id: "a", outcome: "Agrees" })],
-  }
-  assert.deepEqual(visibleDraftMatchOutcomes(grouped), ["Missing", "Agrees"])
-})
-
-test("In Xero reuses the CB-8b two-column client grid", () => {
+test("client cards keep first-seen order by biggest gap; same grid as invoicing", () => {
   assert.equal(IN_XERO_CLIENT_GRID_CLASS, INVOICING_CLIENT_GRID_CLASS)
-  assert.match(IN_XERO_CLIENT_GRID_CLASS, /\bgrid-cols-1\b/)
-  assert.match(IN_XERO_CLIENT_GRID_CLASS, /min-\[700px\]:grid-cols-2/)
-})
-
-test("cards group rows by client, preserving first-seen order", () => {
-  const rows = [
-    row({ id: "1", outcome: "Differs", clients_id: 9, client_name: "BIC" }),
-    row({ id: "2", outcome: "Differs", clients_id: 2, client_name: "Hart" }),
-    row({ id: "3", outcome: "Differs", clients_id: 9, client_name: "BIC" }),
-  ]
-  const cards = groupDraftMatchRowsByClient(rows)
-  assert.deepEqual(
-    cards.map((c) => c.clientName),
-    ["BIC", "Hart"]
-  )
-  assert.deepEqual(
-    cards[0]!.rows.map((r) => r.id),
-    ["1", "3"]
-  )
-  assert.equal(cards[0]!.clientKey, "9")
+  const cards = groupInXeroRowsByClient([
+    row({ key: "1", status: "differs", gapCents: -500 }),
+    row({ key: "2", status: "differs", clientId: 2, clientName: "Golf", gapCents: 9_000 }),
+    row({ key: "3", status: "differs", gapCents: 700 }),
+  ])
+  assert.deepEqual(cards.map((c) => c.clientName), ["Golf", "BIC"])
+  assert.deepEqual(cards[1]!.rows.map((r) => r.key), ["3", "1"])
+  assert.equal(rowsInSection([row({ key: "x", status: "no_av_billing" })], IN_XERO_SECTIONS[0]!).length, 1)
 })

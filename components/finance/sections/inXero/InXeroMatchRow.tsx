@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -10,271 +10,185 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
 import { RowActionLine } from "@/components/finance/RowActionLine"
 import type { RowActionMenuItem } from "@/components/finance/RowActionMenu"
+import { inXeroActions } from "@/lib/finance/sections/inXeroPresentation"
 import {
-  type DraftMatchApproved,
-  type DraftMatchReport,
-  type DraftMatchRow,
-} from "@/lib/finance/sections/draftMatch"
-import {
-  inXeroPrimaryAction,
-  inXeroPrimaryLabel,
-} from "@/lib/finance/sections/inXeroPresentation"
-import { TONE_TEXT, XERO_DRAFT_MATCH } from "@/lib/design/status"
+  monthLabel,
+  signedMoney,
+  type InXeroCandidate,
+  type InXeroInvoice,
+  type InXeroRow,
+} from "@/lib/finance/xeroCampaignMonth"
+import { TONE_TEXT, XERO_CHECK_STATUS } from "@/lib/design/status"
 import { formatMoney } from "@/lib/format/money"
+import { fromCents } from "@/lib/money"
 import { cn } from "@/lib/utils"
 
-function moneyCell(cents: number): string {
-  return formatMoney(cents / 100)
+const money = (cents: number) => formatMoney(fromCents(cents))
+
+function gapClass(cents: number): string {
+  if (cents === 0) return "text-muted-foreground"
+  return cents > 0 ? TONE_TEXT.attention : TONE_TEXT.critical
 }
 
-function deltaClass(cents: number): string {
-  if (cents === 0) return "text-muted-foreground"
-  if (cents > 0) return TONE_TEXT.attention
-  return TONE_TEXT.critical
+function monthsApart(a: string, b: string): number {
+  const [ay, am] = a.split("-").map(Number)
+  const [by, bm] = b.split("-").map(Number)
+  return Math.abs((ay! - by!) * 12 + (am! - bm!))
+}
+
+function statusWord(status: string): string {
+  const s = status.trim().toLowerCase()
+  return s ? s[0]!.toUpperCase() + s.slice(1) : "No status"
+}
+
+/** AV billing an unmatched invoice could belong to: same client when known, within a month either side. */
+function assignOptions(row: InXeroRow, candidates: InXeroCandidate[]): InXeroCandidate[] {
+  return candidates.filter(
+    (c) => (row.clientId == null || c.clientId === row.clientId) && monthsApart(c.month, row.month) <= 1,
+  )
 }
 
 export function InXeroMatchRow({
   row,
   candidates,
-  mbaOptions,
   busy,
-  assignClient,
-  assignMba,
-  assignKey,
-  setAssignClient,
-  setAssignMba,
-  setAssignKey,
-  onAccept,
+  onAdopt,
   onDispute,
+  onExplain,
   onAssign,
 }: {
-  row: DraftMatchRow
-  candidates: DraftMatchApproved[]
-  mbaOptions: DraftMatchReport["mbaOptions"]
+  row: InXeroRow
+  candidates: InXeroCandidate[]
   busy: boolean
-  assignClient?: string
-  assignMba?: string
-  assignKey?: string
-  setAssignClient: (v: string) => void
-  setAssignMba: (v: string) => void
-  setAssignKey: (v: string) => void
-  onAccept: () => void
-  onDispute?: () => void
-  onAssign: (invoiceKey: string) => void
+  onAdopt: () => void
+  onDispute: () => void
+  onExplain: (note: string) => void
+  onAssign: (invoice: InXeroInvoice, invoiceKey: string) => void
 }) {
-  const [assignOpen, setAssignOpen] = useState(false)
-  const clientId = assignClient || (row.clients_id != null ? String(row.clients_id) : "")
-  const clientMbas = useMemo(
-    () =>
-      clientId
-        ? mbaOptions.filter((m) => m.client_id != null && String(m.client_id) === clientId)
-        : [],
-    [mbaOptions, clientId]
-  )
-  const mba = assignMba ?? ""
-  const filteredKeys = candidates.filter((c) => {
-    if (clientId && String(c.clients_id) !== clientId) return false
-    if (mba && (c.mba_number ?? "") !== mba) return false
-    if (row.billing_month && c.billing_month !== row.billing_month) return false
-    return true
-  })
-  const clients = useMemo(() => {
-    const map = new Map<number, string>()
-    for (const c of candidates) {
-      if (!map.has(c.clients_id)) map.set(c.clients_id, c.client_name)
-    }
-    if (row.clients_id != null && row.client_name) map.set(row.clients_id, row.client_name)
-    return [...map.entries()].toSorted((a, b) => a[1].localeCompare(b[1]))
-  }, [candidates, row.clients_id, row.client_name])
-
-  const canAccept =
-    row.outcome === "Differs" && row.approved.length === 1 && row.drafts.length === 1
-  const canAssign = row.outcome === "Extra" || row.outcome === "Differs"
-  const primaryKind = inXeroPrimaryAction(row.outcome)
-  const mbaMeta = row.approved[0]?.mba_number || row.drafts[0]?.reference_raw || ""
+  const [explainOpen, setExplainOpen] = useState(false)
+  const [note, setNote] = useState("")
+  const actions = inXeroActions(row)
+  const options = actions.assign ? assignOptions(row, candidates) : []
 
   let primary: ReactNode = null
-  if (primaryKind === "accept") {
+  if (actions.adopt) {
     primary = (
-      <Button
-        type="button"
-        size="sm"
-        disabled={busy || !canAccept}
-        disabledReason={
-          !busy && !canAccept ? "Needs one approved invoice and one Xero draft" : undefined
-        }
-        onClick={onAccept}
-      >
-        {inXeroPrimaryLabel("accept")}
+      <Button type="button" size="sm" disabled={busy} onClick={onAdopt}>
+        Adopt Xero figure
       </Button>
     )
-  } else if (primaryKind === "assign") {
+  } else if (actions.explain) {
     primary = (
-      <Button
-        type="button"
-        size="sm"
-        disabled={busy}
-        onClick={() => setAssignOpen((open) => !open)}
-      >
-        {inXeroPrimaryLabel("assign")}
+      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setExplainOpen((v) => !v)}>
+        Mark explained
       </Button>
     )
   }
 
-  const menuItems: RowActionMenuItem[] = []
-  if (row.drafts.length === 0) {
-    menuItems.push({
-      label: "No Xero draft",
-      disabled: true,
-      disabledReason: "Approved here with nothing keyed in Xero",
-      onSelect: () => undefined,
-    })
-  }
-  for (const d of row.drafts) {
-    if (d.xero_url) {
-      menuItems.push({
-        label: `Open ${d.invoice_number || "draft"} in Xero`,
-        onSelect: () => {
-          window.open(d.xero_url!, "_blank", "noopener,noreferrer")
-        },
-      })
-    } else {
-      menuItems.push({
-        label: `Search in Xero: ${d.invoice_number || d.xero_invoice_id}`,
-        disabled: true,
-        disabledReason: "No Xero URL on this draft — search by invoice number",
-        onSelect: () => undefined,
-      })
-    }
-  }
-  if (row.outcome === "Differs" && onDispute) {
-    menuItems.push({
-      label: "Dispute",
-      disabled: busy,
-      onSelect: () => onDispute(),
-    })
-  }
-  if (row.outcome === "Differs" && canAssign) {
-    menuItems.push({
-      label: "Assign",
-      disabled: busy,
-      onSelect: () => setAssignOpen(true),
-    })
-  }
+  const menuItems: RowActionMenuItem[] = row.invoices.map((inv) => ({
+    label: `Open ${inv.invoiceNumber || "invoice"} in Xero`,
+    disabled: !inv.xeroUrl,
+    disabledReason: inv.xeroUrl ? undefined : "No Xero link: search by invoice number",
+    onSelect: () => {
+      if (inv.xeroUrl) window.open(inv.xeroUrl, "_blank", "noopener,noreferrer")
+    },
+  }))
+  if (actions.dispute) menuItems.push({ label: "Dispute", disabled: busy, onSelect: onDispute })
+  if (actions.adopt && actions.explain) menuItems.push({ label: "Mark explained", disabled: busy, onSelect: () => setExplainOpen(true) })
 
-  const showAssign = canAssign && assignOpen
+  const label = XERO_CHECK_STATUS[row.status]
 
   return (
     <div
       data-in-xero-row=""
-      data-outcome={row.outcome}
+      data-status={row.status}
       className="space-y-1.5 border-b border-border/50 py-3 last:border-0 last:pb-0 first:pt-0"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="num truncate text-sm font-medium text-foreground">
-            {row.billing_month || "—"}
+            {row.campaign ? `${row.campaign}, ` : ""}
+            {monthLabel(row.month)}
           </p>
-          {mbaMeta ? (
-            <p className="num truncate text-[11px] text-muted-foreground">{mbaMeta}</p>
-          ) : null}
-          {row.drafts.length > 1 ? (
-            <p className="text-[11px] text-muted-foreground">{row.drafts.length} drafts</p>
-          ) : null}
+          <ul className="space-y-0.5">
+            {row.invoices.map((inv) => (
+              <li key={inv.xeroInvoiceId} className="num text-[11px] text-muted-foreground">
+                {inv.invoiceNumber || "No number"} · {statusWord(inv.status)} · {money(inv.subTotalCents)}
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="shrink-0 space-y-0.5 text-right">
-          <p className="num text-xs text-muted-foreground">
-            Approved {moneyCell(row.approved_amount_cents)}
-          </p>
-          <p className="num text-xs text-muted-foreground">
-            Xero {moneyCell(row.xero_amount_cents)}
-          </p>
-          <p className={cn("num text-xs font-medium", deltaClass(row.delta_cents))}>
-            Delta {moneyCell(row.delta_cents)}
-          </p>
+          <p className="num text-xs text-muted-foreground">AV {money(row.avCents)}</p>
+          <p className="num text-xs text-muted-foreground">Xero {money(row.xeroCents)}</p>
+          <p className={cn("num text-xs font-medium", gapClass(row.gapCents))}>Gap {signedMoney(row.gapCents)}</p>
         </div>
       </div>
 
+      <p className="text-xs text-foreground">{row.reason}</p>
+      {row.nextStep ? <p className="text-xs text-muted-foreground">{row.nextStep}</p> : null}
+
       <RowActionLine
         pill={
-          <Badge variant={XERO_DRAFT_MATCH[row.outcome].tone} size="sm">
-            {row.outcome}
+          <Badge variant={label.tone} size="sm">
+            {label.label}
           </Badge>
         }
         primary={primary}
         menuItems={menuItems}
       />
 
-      {showAssign ? (
-        <div className="flex flex-col gap-1.5 pt-1" data-in-xero-assign="">
-          <Select
+      {explainOpen ? (
+        <div className="flex flex-col gap-1.5 pt-1" data-in-xero-explain="">
+          <Textarea
+            aria-label="Why the gap is fine"
+            placeholder="Why the gap is fine, for example: billed with the next month on INV-1519."
+            value={note}
+            maxLength={500}
             disabled={busy}
-            value={clientId || undefined}
-            onValueChange={(v) => {
-              setAssignClient(v)
-              setAssignMba("")
-              setAssignKey("")
-            }}
-          >
-            <SelectTrigger className="h-8 w-full max-w-[14rem] text-xs">
-              <SelectValue placeholder="Assign client" />
-            </SelectTrigger>
-            <SelectContent>
-              {clients.map(([id, name]) => (
-                <SelectItem key={id} value={String(id)}>
-                  {name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {clientId ? (
-            <Select
-              disabled={busy || clientMbas.length === 0}
-              value={mba || undefined}
-              onValueChange={(v) => {
-                setAssignMba(v)
-                setAssignKey("")
-              }}
+            onChange={(e) => setNote(e.target.value)}
+            className="text-xs"
+          />
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy || !note.trim()}
+              disabledReason={!busy && !note.trim() ? "Write a short note first" : undefined}
+              onClick={() => onExplain(note.trim())}
             >
-              <SelectTrigger className="h-8 w-full max-w-[14rem] text-xs">
-                <SelectValue placeholder="Assign MBA" />
-              </SelectTrigger>
-              <SelectContent>
-                {clientMbas.map((m) => (
-                  <SelectItem key={m.mba_number} value={m.mba_number}>
-                    {m.campaign_name.trim()
-                      ? `${m.mba_number} · ${m.campaign_name}`
-                      : m.mba_number}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
-          {filteredKeys.length > 0 ? (
-            <Select
-              disabled={busy}
-              value={assignKey || undefined}
-              onValueChange={(v) => {
-                setAssignKey(v)
-                onAssign(v)
-              }}
-            >
-              <SelectTrigger className="h-8 w-full max-w-[14rem] text-xs">
-                <SelectValue placeholder="Match to approved" />
-              </SelectTrigger>
-              <SelectContent>
-                {filteredKeys.map((c) => (
-                  <SelectItem key={c.invoice_key} value={c.invoice_key}>
-                    {c.invoice_key}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
+              Save note
+            </Button>
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setExplainOpen(false)}>
+              Cancel
+            </Button>
+          </div>
         </div>
       ) : null}
+
+      {actions.assign
+        ? row.invoices.map((inv) => (
+            <div key={inv.xeroInvoiceId} className="flex flex-col gap-1 pt-1" data-in-xero-assign="">
+              <Select disabled={busy || options.length === 0} onValueChange={(key) => onAssign(inv, key)}>
+                <SelectTrigger className="h-8 w-full max-w-[18rem] text-xs" aria-label={`Assign ${inv.invoiceNumber || "invoice"} to AV billing`}>
+                  <SelectValue
+                    placeholder={options.length === 0 ? "No AV billing nearby to assign" : `Assign ${inv.invoiceNumber || "invoice"} to AV billing`}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {options.map((c) => (
+                    <SelectItem key={c.invoiceKey} value={c.invoiceKey}>
+                      {`${c.campaign || "No MBA"} · ${monthLabel(c.month)} · ${money(c.avCents)}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ))
+        : null}
     </div>
   )
 }

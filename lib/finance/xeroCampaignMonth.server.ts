@@ -15,10 +15,25 @@ import { rowsOf } from "@/lib/xero/dbRows"
 import { matchMbaAgainstMasters } from "@/lib/xero/matchMba"
 import { coerceDollars, dollarsToCents } from "@/lib/xero/money"
 
-import { buildCampaignMonths, XERO_CHECK_FROM_MONTH, type CampaignMonth, type CmInvoice, type CmRecord } from "./xeroCampaignMonth"
+import { loadLastNightlySyncAt, loadLastPulledAt } from "@/lib/finance/sections/draftMatchQuery"
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { xeroArInvoiceViewUrl } from "@/lib/xero/invoiceUrl"
+
+import {
+  buildCampaignMonths,
+  canAdoptXeroFigure,
+  checkStatus,
+  expectedCents,
+  XERO_CHECK_FROM_MONTH,
+  type CampaignMonth,
+  type CmInvoice,
+  type CmRecord,
+  type InXeroPayload,
+} from "./xeroCampaignMonth"
 
 export type XeroCheckData = {
   months: CampaignMonth[]
+  records: CmRecord[]
   clientNames: Map<number, string>
 }
 
@@ -105,5 +120,49 @@ export async function loadXeroCheck(todayYmd: string): Promise<XeroCheckData> {
     if (r.mp_client_name) clientNames.set(Number(r.id), r.mp_client_name)
   }
 
-  return { months: buildCampaignMonths({ records, invoices, todayYmd }), clientNames }
+  return { months: buildCampaignMonths({ records, invoices, todayYmd }), records, clientNames }
+}
+
+/** Finance > Bill > In Xero (Q876): every live invoice, one row per campaign and month. */
+export async function loadInXeroPage(clientIds: number[]): Promise<InXeroPayload> {
+  const [check, lastPulledAt, lastNightlySyncAt] = await Promise.all([
+    loadXeroCheck(getMelbourneTodayISO()),
+    loadLastPulledAt().catch(() => null),
+    loadLastNightlySyncAt().catch(() => null),
+  ])
+  const scope = new Set(clientIds)
+  const inScope = (clientId: number | null) => scope.size === 0 || (clientId != null && scope.has(clientId))
+  const name = (m: CampaignMonth) =>
+    (m.clientId == null ? null : check.clientNames.get(m.clientId)) ?? m.contactName ?? "No client link"
+  const months = check.months.filter((m) => inScope(m.clientId))
+  return {
+    rows: months.map((m) => ({
+      key: m.key,
+      campaign: m.campaign,
+      clientId: m.clientId,
+      clientName: name(m),
+      month: m.month,
+      avCents: m.avCents,
+      xeroCents: m.xeroCents,
+      gapCents: m.gapCents,
+      status: checkStatus(m),
+      reason: m.reason,
+      nextStep: m.nextStep,
+      canAdopt: canAdoptXeroFigure(m),
+      recordKeys: m.records.map((r) => r.invoiceKey),
+      invoices: m.invoices.map((i) => ({
+        xeroInvoiceId: i.xeroInvoiceId,
+        invoiceNumber: i.invoiceNumber,
+        status: i.status,
+        issueDate: i.issueDate,
+        subTotalCents: i.subTotalCents,
+        xeroUrl: xeroArInvoiceViewUrl(i.xeroInvoiceId),
+      })),
+    })),
+    candidates: check.records
+      .filter((r) => inScope(r.clientId))
+      .map((r) => ({ invoiceKey: r.invoiceKey, clientId: r.clientId, campaign: r.mbaNumber, month: (r.billingMonth ?? "").slice(0, 7), avCents: expectedCents(r) })),
+    lastNightlySyncAt,
+    lastPulledAt,
+  }
 }

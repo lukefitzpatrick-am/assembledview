@@ -1005,6 +1005,60 @@ export async function applyXeroAmountResolution(
   return asApiRecord(row)
 }
 
+/**
+ * Mark explained (Q878): a person says why a campaign month's gap is fine. Each
+ * record gets resolution `explained` and `matched_by = 'manual'` (its invoice
+ * link is kept, and the nightly run leaves it alone), plus a `finance_edits`
+ * row holding the note. Amounts never change.
+ */
+export async function markXeroCheckExplained(
+  input: { invoiceKeys: string[]; note: string; editedByName: string },
+  executor?: FinanceExecutor,
+): Promise<number> {
+  const note = input.note.trim()
+  if (!note) throw new FinanceBillingWriteError("BAD_REQUEST", "Write a short note on why the gap is fine.")
+  if (note.length > 500) throw new FinanceBillingWriteError("BAD_REQUEST", "Keep the note under 500 characters.")
+  const keys = [...new Set(input.invoiceKeys.map((k) => k.trim()).filter(Boolean))]
+  if (keys.length === 0) throw new FinanceBillingWriteError("BAD_REQUEST", "invoice_keys is required.")
+  for (const key of keys) assertAppInvoiceKey(key)
+  const db = financeDb(executor)
+  const list = sql.join(keys.map((k) => sql`${k}`), sql`, `)
+  const found = rowsOf<{ n: number | string }>(
+    await db.execute(sql`
+      SELECT count(*) AS n FROM finance_billing_records
+      WHERE invoice_key IN (${list}) AND invoice_key NOT LIKE 'xero:%'
+    `),
+  )[0]
+  if (Number(found?.n ?? 0) !== keys.length) {
+    throw new FinanceBillingWriteError("NOT_FOUND", "One or more billing records were not found. Reload the page and try again.")
+  }
+  // One statement, so every record and its audit row change together or not at all.
+  const rows = rowsOf<{ id: unknown }>(
+    await db.execute(sql`
+      WITH prior AS (
+        SELECT id, xero_match_resolution FROM finance_billing_records
+        WHERE invoice_key IN (${list}) AND invoice_key NOT LIKE 'xero:%'
+      ), upd AS (
+        UPDATE finance_billing_records r SET
+          matched_by = 'manual',
+          xero_match_resolution = 'explained',
+          updated_at = now()
+        FROM prior WHERE r.id = prior.id
+        RETURNING r.id
+      )
+      INSERT INTO finance_edits (
+        finance_billing_records_id, edit_type, field_name, old_value, new_value,
+        edit_status, record_type, edited_by_name
+      )
+      SELECT prior.id, 'xero_match', 'xero_match_resolution', prior.xero_match_resolution,
+             ${`explained: ${note}`}, 'published', 'billing_record', ${input.editedByName}
+      FROM prior JOIN upd ON upd.id = prior.id
+      RETURNING finance_billing_records_id AS id
+    `),
+  )
+  return rows.length
+}
+
 export async function materialiseAndApproveFinanceBillingRecord(
   input: {
     invoiceKey: string

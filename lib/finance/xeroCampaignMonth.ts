@@ -83,6 +83,11 @@ const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase()
 const money = (cents: number) => formatMoney(fromCents(cents))
 export const signedMoney = (cents: number) => `${cents > 0 ? "+" : cents < 0 ? "-" : ""}${money(Math.abs(cents))}`
 
+/** What AV billed for a record (approved snapshot, else schedule, else legacy); 0 when none. */
+export function expectedCents(r: CmRecord): number {
+  return expectedAmount(r)?.cents ?? 0
+}
+
 export function monthLabel(month: string): string {
   const [y, m] = month.split("-").map(Number)
   return `${MONTH_NAMES[(m ?? 1) - 1] ?? month} ${y}`
@@ -127,7 +132,7 @@ export function buildCampaignMonths(input: {
     const g = group(key, { campaign, clientId: r.clientId, contactName: null, month })
     if (g.clientId == null) g.clientId = r.clientId
     g.records.push(r)
-    g.avCents += expectedAmount(r)?.cents ?? 0
+    g.avCents += expectedCents(r)
     if (norm(r.matchedBy) === "manual" && r.matchedXeroInvoiceId) manualGroup.set(r.matchedXeroInvoiceId, key)
   }
 
@@ -244,4 +249,63 @@ function describe(g: CampaignMonth, groups: Map<string, CampaignMonth>): Pick<Ca
 /** True for a group the check asks someone to act on: not agreeing and not resolved by a person. */
 export function needsAction(g: CampaignMonth): boolean {
   return g.kind !== "agrees" && !g.resolved
+}
+
+/** The status a person sees on Finance > Bill > In Xero (Q876). */
+export type XeroCheckStatus = "agrees" | "resolved" | "early_late" | "differs" | "small_gap" | "not_in_xero" | "no_av_billing" | "no_campaign"
+
+export function checkStatus(g: CampaignMonth): XeroCheckStatus {
+  if (g.kind === "agrees") return "agrees"
+  if (g.resolved) return "resolved"
+  if (g.pairedMonth) return "early_late"
+  if (g.kind === "differs") return Math.abs(g.gapCents) < BIG_GAP_CENTS ? "small_gap" : "differs"
+  return g.kind
+}
+
+/** Adopt the Xero figure only when one invoice stands against one record (Q878); otherwise Mark explained. */
+export function canAdoptXeroFigure(g: CampaignMonth): boolean {
+  return g.kind === "differs" && g.records.length === 1 && g.invoices.length === 1 && !g.resolved
+}
+
+export type InXeroInvoice = {
+  xeroInvoiceId: string
+  invoiceNumber: string | null
+  status: string
+  issueDate: string | null
+  subTotalCents: number
+  xeroUrl: string | null
+}
+
+/** One row on Finance > Bill > In Xero: one campaign in one month. */
+export type InXeroRow = {
+  key: string
+  campaign: string | null
+  clientId: number | null
+  clientName: string
+  month: string
+  avCents: number
+  xeroCents: number
+  gapCents: number
+  status: XeroCheckStatus
+  reason: string
+  nextStep: string
+  canAdopt: boolean
+  recordKeys: string[]
+  invoices: InXeroInvoice[]
+}
+
+/** An AV billing record an unmatched invoice can be assigned to. */
+export type InXeroCandidate = {
+  invoiceKey: string
+  clientId: number | null
+  campaign: string | null
+  month: string
+  avCents: number
+}
+
+export type InXeroPayload = {
+  rows: InXeroRow[]
+  candidates: InXeroCandidate[]
+  lastNightlySyncAt: string | null
+  lastPulledAt: string | null
 }
