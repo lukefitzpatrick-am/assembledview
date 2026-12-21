@@ -1340,7 +1340,7 @@ export function TasksPageClient({
       console.error("Error fetching tasks:", error)
       const isNetwork =
         error instanceof TypeError ||
-        (error instanceof Error && error.message === "Couldn't fetch")
+        (error instanceof Error && error.message === "Failed to fetch")
       setLoadError(
         isNetwork
           ? "We couldn't reach the server. Check your connection and try again."
@@ -1534,7 +1534,7 @@ export function TasksPageClient({
         console.error("Error fetching task board:", error)
         const isNetwork =
           error instanceof TypeError ||
-          (error instanceof Error && error.message === "Couldn't fetch")
+          (error instanceof Error && error.message === "Failed to fetch")
         setBoardError(
           isNetwork
             ? "We couldn't reach the server. Check your connection and try again."

@@ -139,7 +139,7 @@ export default function MediaContainerBestPracticePage() {
       setDrafts((prev) => ({ ...prev, [key]: rowToDraft(saved) }))
       setStatusByKey((prev) => ({ ...prev, [key]: "saved" }))
     } catch (error) {
-      console.error("Couldn't save media-container best practice:", error)
+      console.error("Failed to save media-container best practice:", error)
       setStatusByKey((prev) => ({ ...prev, [key]: "error" }))
     }
   }

@@ -63,7 +63,7 @@ export function PublishersPageClient({ totals }: { totals: Record<number, Publis
       setPublishers(await response.json())
     } catch (error) {
       console.error("Error fetching publishers:", error)
-      const isNetwork = error instanceof TypeError || (error instanceof Error && error.message === "Couldn't fetch")
+      const isNetwork = error instanceof TypeError || (error instanceof Error && error.message === "Failed to fetch")
       setLoadError(
         isNetwork
           ? "We couldn't reach the server. Check your connection and try again."

@@ -248,19 +248,6 @@ export async function POST(request: NextRequest) {
         : {}),
     })
   } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : String(err)
-    const errorDetails = err instanceof Error ? err.stack : undefined
-
-    console.error("[api/pacing/bulk] error", { requestId, ms: Date.now() - t0, error: errorMessage })
-
-    if (DEBUG) {
-      console.error("[api/pacing/bulk] error", {
-        error: errorMessage,
-        details: errorDetails,
-      })
-    }
-
-    // Return server error response
     return apiErrorResponse(request, err, { action: "Load pacing", saved: "read" })
   }
 }
