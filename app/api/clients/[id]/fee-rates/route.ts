@@ -11,6 +11,7 @@ import { isUniqueViolation } from "@/lib/db/pgError"
 import { isFeatureOn } from "@/lib/features/server"
 import { requireRole } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 /**
  * Client fee rate changes with an effective date (S4, client_fee_rates).
@@ -67,8 +68,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   try {
     return NextResponse.json({ changes: await list(ctx.clientId) })
   } catch (err) {
-    console.error("[client-fee-rates] list failed", err)
-    return NextResponse.json({ error: "Failed to load rate changes" }, { status: 500 })
+    return apiErrorResponse(req, err, { action: "Load rate changes", saved: "read" })
   }
 }
 
@@ -86,8 +86,7 @@ async function handlePOST(req: NextRequest, { params }: Ctx) {
         { status: 409 },
       )
     }
-    console.error("[client-fee-rates] insert failed", err)
-    return NextResponse.json({ error: "Failed to save the rate change" }, { status: 500 })
+    return apiErrorResponse(req, err, { action: "Save the rate change", saved: "unknown" })
   }
   return afterWrite(ctx.clientId, 201)
 }
@@ -105,8 +104,7 @@ async function handleDELETE(req: NextRequest, { params }: Ctx) {
       return NextResponse.json({ error: "Rate change not found" }, { status: 404 })
     }
   } catch (err) {
-    console.error("[client-fee-rates] delete failed", err)
-    return NextResponse.json({ error: "Failed to delete the rate change" }, { status: 500 })
+    return apiErrorResponse(req, err, { action: "Delete the rate change", saved: "unknown" })
   }
   return afterWrite(ctx.clientId, 200)
 }

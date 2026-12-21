@@ -7,6 +7,7 @@ import {
   replaceBillingOverrideLine,
 } from "@/lib/data/writeBillingOverrides"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 
@@ -96,8 +97,7 @@ async function handlePOST(request: NextRequest) {
         { status }
       )
     }
-    console.error("[api/billing-overrides/replace_line POST]", error)
-    return NextResponse.json({ error: "Failed to replace billing override line" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Replace billing override line", saved: "unknown" })
   }
 }
 

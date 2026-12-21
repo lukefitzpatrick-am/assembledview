@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import { listRevisions } from "@/lib/finance/revisions/revisionService"
 import { gateBillingRevisionRoute } from "@/lib/finance/revisions/routeGate"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -15,7 +16,6 @@ export async function GET(request: NextRequest) {
   try {
     return NextResponse.json({ ok: true, revisions: await listRevisions(mba) })
   } catch (error) {
-    console.error("GET /api/finance/billing-revisions", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load billing revisions", saved: "read" })
   }
 }

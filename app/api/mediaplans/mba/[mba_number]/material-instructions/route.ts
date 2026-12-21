@@ -23,6 +23,7 @@ import {
   type MiResolveResult,
 } from "@/lib/specs/resolve"
 import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -144,8 +145,7 @@ export async function GET(
     }
     return await exportWorkbook(request, mbaNumber, {})
   } catch (error) {
-    console.error("GET material instructions export:", error)
-    return NextResponse.json({ error: "Failed to build material instructions" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Build material instructions", saved: "read" })
   }
 }
 
@@ -161,7 +161,6 @@ export async function POST(
     const body = await request.json().catch(() => ({})) as ExportBody
     return await exportWorkbook(request, mbaNumber, body)
   } catch (error) {
-    console.error("POST material instructions export:", error)
-    return NextResponse.json({ error: "Failed to build material instructions" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Build material instructions", saved: "read" })
   }
 }

@@ -4,6 +4,7 @@ import { TRUE_UP_COMPONENTS, type TrueUpComponent } from "@/lib/finance/trueUp/c
 import { gateTrueUpRoute, readJsonBody, serviceErrorResponse } from "@/lib/finance/trueUp/routeGate"
 import { recordTrueUpNote } from "@/lib/finance/trueUp/service"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -48,8 +49,7 @@ async function handlePOST(request: NextRequest) {
     if (!out.ok) return serviceErrorResponse(out)
     return NextResponse.json(out)
   } catch (error) {
-    console.error("POST /api/finance/true-up/notes", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Save the true-up note", saved: "unknown" })
   }
 }
 

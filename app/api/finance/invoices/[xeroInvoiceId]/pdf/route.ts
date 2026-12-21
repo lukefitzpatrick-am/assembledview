@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { serveArInvoicePdf } from "@/lib/finance/invoices/invoicePdf"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -14,7 +15,6 @@ export async function GET(
     const { xeroInvoiceId } = await context.params
     return await serveArInvoicePdf(request, xeroInvoiceId ?? "")
   } catch (error) {
-    console.error("GET /api/finance/invoices/[xeroInvoiceId]/pdf:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Open the invoice PDF", saved: "read" })
   }
 }

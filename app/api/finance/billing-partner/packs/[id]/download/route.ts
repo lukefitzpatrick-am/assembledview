@@ -6,6 +6,7 @@ import { BillingPartnerPackError } from "@/lib/finance/billingPartner/errors"
 import { readPackDownload } from "@/lib/finance/billingPartner/packStore"
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -49,8 +50,7 @@ export async function GET(
     if (error instanceof BillingPartnerPackError) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
-    console.error("GET /api/finance/billing-partner/packs/[id]/download", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Download the partner pack", saved: "read" })
   }
 }
 

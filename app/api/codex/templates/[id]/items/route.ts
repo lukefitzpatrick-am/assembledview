@@ -10,6 +10,7 @@ import {
   requireCodexInternalAccess,
   sessionEmail,
 } from "../../../_shared"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -40,14 +41,7 @@ export async function GET(request: Request, context: RouteContext) {
     const items = await listTemplateItems(templateId)
     return NextResponse.json({ items })
   } catch (error) {
-    console.error("Failed to list template items:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to list template items",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load template items", saved: "read" })
   }
 }
 
@@ -131,13 +125,6 @@ export async function POST(request: Request, context: RouteContext) {
     }
     return NextResponse.json(item, { status: 201 })
   } catch (error) {
-    console.error("Failed to create/reorder template item:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to update template items",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Update template items", saved: "unknown" })
   }
 }

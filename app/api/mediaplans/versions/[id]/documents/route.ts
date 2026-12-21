@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireRole } from "@/lib/requireRole"
 import { storePlanVersionDocuments } from "@/lib/docs/storePlanVersionDocuments"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -70,8 +71,7 @@ async function handlePOST(
 
     return NextResponse.json({ ok: true, files: result.files })
   } catch (error) {
-    console.error("[api/mediaplans/versions/documents POST]", error)
-    return NextResponse.json({ error: "Failed to upload documents" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Upload documents", saved: "unknown" })
   }
 }
 

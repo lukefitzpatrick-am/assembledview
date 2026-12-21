@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { listPlatformAdvertisers } from "@/lib/clients/platformAdvertisers"
 import { isAdvertiserNamePlatform, isMissingAdvertiserView } from "@/lib/clients/platformAccounts"
 import { requireRole } from "@/lib/requireRole"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 
@@ -22,7 +23,6 @@ export async function GET(req: NextRequest) {
     if (isMissingAdvertiserView(err)) {
       return NextResponse.json({ error: "Advertiser list not set up yet" }, { status: 503 })
     }
-    console.error("[platform-advertisers]", err)
-    return NextResponse.json({ error: "Failed to load advertisers" }, { status: 500 })
+    return apiErrorResponse(req, err, { action: "Load advertisers", saved: "read" })
   }
 }

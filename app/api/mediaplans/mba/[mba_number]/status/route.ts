@@ -9,6 +9,7 @@ import {
 import { SELECTABLE_CAMPAIGN_STATUSES } from "@/lib/mediaplan/campaignStatusGuard"
 import { invalidMbaNumberResponse, parseMbaNumber } from "@/lib/mediaplan/mbaNumber"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -44,8 +45,7 @@ async function handlePATCH(
     if (error instanceof CampaignStatusWriteError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status })
     }
-    console.error("[api/mediaplans/mba/[mba_number]/status PATCH]", error)
-    return NextResponse.json({ error: "Failed to update campaign status" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Update campaign status", saved: "unknown" })
   }
 }
 

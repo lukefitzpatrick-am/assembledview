@@ -13,6 +13,7 @@ import {
   unpublishedDocumentError,
 } from "@/lib/mediaplan/versionPublication"
 import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -100,10 +101,6 @@ export async function POST(
       },
     })
   } catch (error) {
-    console.error("[api/mediaplans/aa-workbook POST]", error)
-    return NextResponse.json(
-      { error: "Failed to build the Advertising Associates media plan" },
-      { status: 500 },
-    )
+    return apiErrorResponse(request, error, { action: "Build the Advertising Associates media plan", saved: "read" })
   }
 }

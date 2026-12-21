@@ -120,13 +120,15 @@ test("a 500 from GET, add or edit never carries the database's text or an email 
   ]
   const errorLog = mock.method(console, "error", () => {})
   try {
-    for (const call of calls) {
+    for (const [index, call] of calls.entries()) {
       nextError = drizzleDeadlock()
       const res = await withRules(true, call)
-      assert.equal(res.status, 500)
       const text = await res.text()
       assert.doesNotMatch(text, /samantha\.keah|sk@|Failed query|deadlock|team_members/)
-      assert.match(text, /Nothing was changed/)
+      // Every call answers through apiErrorResponse (Q858-869): a deadlock is "try again", with a Ref.
+      assert.equal(res.status, 409, `call ${index}`)
+      assert.match(text, /Try again/)
+      assert.match(text, /"ref":"[2-9A-HJ-NP-Z]{6}"/)
     }
   } finally {
     errorLog.mock.restore()

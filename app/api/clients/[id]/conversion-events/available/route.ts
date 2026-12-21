@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { fetchClientById } from "@/lib/clients/fetchClientById"
 import { requireRole } from "@/lib/requireRole"
 import { queryAvailableConversionEvents } from "@/lib/snowflake/conversions"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -33,7 +34,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const events = await queryAvailableConversionEvents({ mbaidentifier, days: 180 })
     return NextResponse.json({ events })
   } catch (err) {
-    console.error("[conversion-events/available]", err)
-    return NextResponse.json({ error: "Failed to load conversion events" }, { status: 500 })
+    return apiErrorResponse(req, err, { action: "Load conversion events", saved: "read" })
   }
 }

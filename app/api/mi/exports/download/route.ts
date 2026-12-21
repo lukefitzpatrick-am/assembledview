@@ -7,6 +7,7 @@ import { exportAudienceFor, filterWorkbookBufferForAudience } from "@/lib/docs/e
 import { MI_SHEET_AUDIENCES } from "@/lib/specs/miWorkbookSheets"
 import { parseMiExportPath } from "@/lib/specs/parseMiExportPath"
 import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -77,7 +78,6 @@ export async function GET(request: NextRequest) {
     if (error instanceof BlobNotFoundError) {
       return NextResponse.json({ error: "Blob not found" }, { status: 404 })
     }
-    console.error("GET /api/mi/exports/download:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Download the export", saved: "read" })
   }
 }

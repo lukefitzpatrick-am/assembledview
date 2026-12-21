@@ -21,8 +21,7 @@ export async function GET(request: Request) {
     if (stale) headers["x-warning"] = "served-stale-after-upstream-failure"
     return NextResponse.json(data, { headers })
   } catch (error) {
-    console.error("Failed to fetch publishers:", error)
-    return NextResponse.json({ error: "Failed to fetch publishers" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load publishers", saved: "read" })
   }
 }
 

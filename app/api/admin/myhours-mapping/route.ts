@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db"
 import { requireAdmin } from "@/lib/requireRole"
 import { sydneyWeekRange } from "@/lib/myhours/sydneyWeek"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -78,14 +79,7 @@ export async function GET(request: NextRequest) {
       })),
     })
   } catch (error) {
-    console.error("Failed to list unmapped MyHours entries:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to list unmapped entries",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load unmapped entries", saved: "read" })
   }
 }
 
@@ -150,14 +144,7 @@ async function handlePOST(request: NextRequest) {
 
     return NextResponse.json({ updated: updated.length })
   } catch (error) {
-    console.error("Failed to map MyHours entries:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to map entries",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Map entries", saved: "unknown" })
   }
 }
 

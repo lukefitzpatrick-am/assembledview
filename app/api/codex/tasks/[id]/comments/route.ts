@@ -10,6 +10,7 @@ import {
   hiddenTaskGuard,
   writeFailureResponse,
 } from "../../../_shared"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -49,14 +50,7 @@ export async function GET(request: Request, context: RouteContext) {
     if (!result.ok) return NextResponse.json({ error: "not_found" }, { status: 404 })
     return NextResponse.json({ items: result.items })
   } catch (error) {
-    console.error("Failed to list comments:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to list comments",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load comments", saved: "read" })
   }
 }
 

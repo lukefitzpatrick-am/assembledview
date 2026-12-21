@@ -5,6 +5,7 @@ import { auth0 } from '@/lib/auth0'
 import { isDashboardSlugAllowed } from '@/lib/auth/dashboardSlugAccess'
 import { rangeFromDashboardSearchParams } from '@/lib/dashboard/clientDateRange'
 import { getUserRoles, getUserClientSlugs } from '@/lib/rbac'
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export async function GET(
   request: NextRequest,
@@ -60,10 +61,6 @@ export async function GET(
 
     return NextResponse.json(dashboardData)
   } catch (error) {
-    console.error('Dashboard API error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load the dashboard", saved: "read" })
   }
 }

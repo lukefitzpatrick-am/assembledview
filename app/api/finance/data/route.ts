@@ -25,6 +25,7 @@ import {
   createBillsViaAdvertisingAssociates,
   createPublisherLookup,
 } from "@/lib/publisher/resolvePublisherName"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -222,9 +223,6 @@ export async function GET(request: NextRequest) {
   } catch (error: unknown) {
     console.error("Error fetching finance data:", error)
     const message = error instanceof Error ? error.message : String(error)
-    return NextResponse.json(
-      { error: "Failed to fetch finance data", details: message },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load finance data", saved: "read" })
   }
 }

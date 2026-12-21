@@ -7,6 +7,7 @@ import { getClientDashboardData } from "@/lib/api/dashboard"
 import { parseIsoDateOnlyStrict } from "@/lib/dashboard/campaignDateRange"
 import { isPlannedBasisCampaignStatus } from "@/lib/dashboard/plannedSpendConsistency"
 import { getDeliveredTotalsForClient } from "@/lib/delivery/getDeliveredTotalsForClient"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 /**
  * Client KPI bar "Delivered" tile (Task 3). Aggregates delivered spend/impressions across the
@@ -71,7 +72,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       failedSources: totals.failedSources,
     })
   } catch (error) {
-    console.error("[dashboard/delivered] error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load delivery", saved: "read" })
   }
 }

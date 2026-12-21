@@ -15,6 +15,7 @@ import {
   requireCodexInternalAccess,
   sessionEmail,
 } from "../_shared"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -64,14 +65,7 @@ export async function GET(request: Request) {
       initials_gaps: initialsGaps,
     })
   } catch (error) {
-    console.error("Failed to list team members:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to list team",
-        message: safeErrorMessage(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load team", saved: "read" })
   }
 }
 
@@ -140,13 +134,6 @@ export async function POST(request: Request) {
   } catch (error) {
     const refusal = rosterWriteRefusal(error)
     if (refusal) return NextResponse.json(refusal.body, { status: refusal.status })
-    console.error("Failed to create team member:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to create team member",
-        message: safeErrorMessage(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Create team member", saved: "unknown" })
   }
 }

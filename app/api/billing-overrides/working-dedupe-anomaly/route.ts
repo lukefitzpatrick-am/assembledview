@@ -17,6 +17,7 @@ import {
   type WorkingBillingAliasReconcileSummary,
 } from "@/lib/billing/workingBillingAliasReconcile"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 
@@ -172,8 +173,7 @@ async function handlePOST(request: NextRequest) {
 
     return persistNotification(WORKING_BILLING_CANONICAL_DEDUPE_KIND, payload)
   } catch (error) {
-    console.error("[api/billing-overrides/working-dedupe-anomaly POST]", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Check working billing duplicates", saved: "unknown" })
   }
 }
 

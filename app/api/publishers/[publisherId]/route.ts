@@ -26,8 +26,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ publishe
     }
     return NextResponse.json(publisher)
   } catch (error) {
-    console.error("Failed to fetch publisher:", error)
-    return NextResponse.json({ error: "Failed to fetch publisher" }, { status: 500 })
+    return apiErrorResponse(req, error, { action: "Load publisher", saved: "read" })
   }
 }
 

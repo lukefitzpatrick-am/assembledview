@@ -6,6 +6,7 @@ import {
   listPlanningAudiencesByMba,
   XanoPlanningAudienceError,
 } from "@/lib/planning/xanoPlanningAudiences"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -46,7 +47,6 @@ export async function GET(request: NextRequest) {
       // Status 500 ("DATABASE_URL is not set") is a server misconfiguration (C-167).
       return NextResponse.json({ error: error.message }, { status: error.status === 500 ? 500 : 502 })
     }
-    console.error("[api/planning/audiences/by-mba]", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load audiences", saved: "read" })
   }
 }

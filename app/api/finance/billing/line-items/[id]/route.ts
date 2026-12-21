@@ -7,6 +7,7 @@ import {
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { sessionEditorName } from "@/lib/finance/writeFinanceAuditEdits"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -37,13 +38,7 @@ async function handlePATCH(
         { status: writeErrorStatus(error) }
       )
     }
-    return NextResponse.json(
-      {
-        error: "Failed to update line item",
-        details: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Update line item", saved: "unknown" })
   }
 }
 
@@ -67,13 +62,7 @@ async function handleDELETE(
         { status: writeErrorStatus(error) }
       )
     }
-    return NextResponse.json(
-      {
-        error: "Failed to delete line item",
-        details: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Delete line item", saved: "unknown" })
   }
 }
 

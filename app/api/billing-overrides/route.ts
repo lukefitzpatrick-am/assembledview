@@ -3,6 +3,7 @@ import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import { readBillingOverridesForVersion } from "@/lib/data/readFinance"
 import { resolveMbaNumberForVersionId } from "@/lib/data/resolveMbaNumberForVersionId"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 
@@ -50,7 +51,6 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ overrides })
   } catch (error) {
-    console.error("[api/billing-overrides GET]", error)
-    return NextResponse.json({ error: "Failed to load billing overrides" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load billing overrides", saved: "read" })
   }
 }

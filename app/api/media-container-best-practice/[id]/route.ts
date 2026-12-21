@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/getCurrentUser"
 import { updateMediaContainerBestPracticePostgresFirst } from "@/lib/data/writeMediaContainerBestPractice"
 import { requireRole } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -24,10 +25,7 @@ async function handlePUT(req: NextRequest, { params }: { params: Promise<{ id: s
   } catch (error) {
     console.error("Failed to update media-container best practice:", error)
     const message = error instanceof Error ? error.message : String(error)
-    return NextResponse.json(
-      { error: "Failed to update media-container best practice", message },
-      { status: 500 },
-    )
+    return apiErrorResponse(req, error, { action: "Update media-container best practice", saved: "unknown" })
   }
 }
 

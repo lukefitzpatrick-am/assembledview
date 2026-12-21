@@ -19,6 +19,7 @@ import {
   hiddenTaskGuard,
   writeFailureResponse,
 } from "../../_shared"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -66,14 +67,7 @@ export async function GET(request: Request, context: RouteContext) {
     }
     return NextResponse.json(task)
   } catch (error) {
-    console.error("Failed to get codex task:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to load task",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load task", saved: "read" })
   }
 }
 

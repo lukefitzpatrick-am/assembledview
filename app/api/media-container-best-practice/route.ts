@@ -6,6 +6,7 @@ import {
 import { createMediaContainerBestPracticePostgresFirst } from "@/lib/data/writeMediaContainerBestPractice"
 import { requireRole } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 /** Session-auth only (middleware) — reference data for create/edit surfaces. */
 export async function GET() {
@@ -42,10 +43,7 @@ async function handlePOST(req: NextRequest) {
     if (message.startsWith("Missing required fields")) {
       return NextResponse.json({ error: message }, { status: 400 })
     }
-    return NextResponse.json(
-      { error: "Failed to create media-container best practice", message },
-      { status: 500 },
-    )
+    return apiErrorResponse(req, error, { action: "Create media-container best practice", saved: "unknown" })
   }
 }
 

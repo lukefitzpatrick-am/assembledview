@@ -7,6 +7,7 @@ import {
   updateScopeOfWork,
 } from "@/lib/data/writeScopeOfWork"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export async function GET(
   request: NextRequest,
@@ -29,11 +30,7 @@ export async function GET(
     // Earlier versions (number, when, who), oldest first.
     return NextResponse.json({ ...row, versions: await listScopeOfWorkVersions(rowId) })
   } catch (error) {
-    console.error("Failed to fetch scope of work:", error)
-    return NextResponse.json(
-      { error: "Failed to fetch scope of work" },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load scope of work", saved: "read" })
   }
 }
 
@@ -86,14 +83,7 @@ async function handlePUT(
     if (error instanceof ScopeIdTakenError) {
       return NextResponse.json({ error: error.message }, { status: 409 })
     }
-    console.error("Failed to update scope of work:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to update scope of work",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Update scope of work", saved: "unknown" })
   }
 }
 

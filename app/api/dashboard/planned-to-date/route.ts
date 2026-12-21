@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getCachedPlannedToDate } from "@/lib/api/dashboard/globalSpendCache"
 import { parsePlannedToDateFyParam } from "@/lib/api/dashboard/plannedToDate"
 import { requireRole } from "@/lib/requireRole"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 
@@ -30,10 +31,6 @@ export async function GET(request: NextRequest) {
       generatedAt: new Date().toISOString(),
     })
   } catch (error) {
-    console.error("Failed to fetch planned-to-date:", error)
-    return NextResponse.json(
-      { error: "Failed to fetch planned-to-date" },
-      { status: 500 },
-    )
+    return apiErrorResponse(request, error, { action: "Load planned-to-date", saved: "read" })
   }
 }

@@ -6,6 +6,7 @@ import {
   requireCodexInternalAccess,
   sessionEmail,
 } from "../_shared"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -44,14 +45,7 @@ export async function GET(request: Request) {
     })
     return NextResponse.json(data)
   } catch (error) {
-    console.error("Failed to list templates:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to list templates",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load templates", saved: "read" })
   }
 }
 
@@ -113,13 +107,6 @@ export async function POST(request: Request) {
         { status: 400 }
       )
     }
-    console.error("Failed to create template:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to create template",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Create template", saved: "unknown" })
   }
 }

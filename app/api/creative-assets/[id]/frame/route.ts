@@ -8,6 +8,7 @@ import {
   isCreativeBlobForMba,
   UNTRUSTED_FILE_HEADERS,
 } from "@/lib/creative/blobOwnership"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -66,7 +67,6 @@ export async function GET(
     if (error instanceof XanoCreativeAssetError) {
       return NextResponse.json({ error: error.message }, { status: 502 })
     }
-    console.error("GET /api/creative-assets/[id]/frame:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load the creative frame", saved: "read" })
   }
 }

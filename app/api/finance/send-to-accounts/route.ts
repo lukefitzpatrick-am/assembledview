@@ -21,6 +21,7 @@ import { writeStatusChangeEdit } from "@/lib/finance/writeFinanceAuditEdits"
 import { stampFinanceBillingRecordSentToAccounts } from "@/lib/data/writeFinance"
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -90,8 +91,7 @@ export async function GET(request: NextRequest) {
         : {}),
     })
   } catch (error) {
-    console.error("GET /api/finance/send-to-accounts:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load the accounts pack", saved: "read" })
   }
 }
 
@@ -201,8 +201,7 @@ async function handlePOST(request: NextRequest) {
         { status: 502 }
       )
     }
-    console.error("POST /api/finance/send-to-accounts:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Send to accounts", saved: "unknown" })
   }
 }
 

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { checkClientMbaAccess } from "@/lib/auth/checkClientMbaAccess"
 import { loadTrueUpLocks } from "@/lib/finance/trueUp/locks"
 import { invalidMbaNumberResponse, parseMbaNumber } from "@/lib/mediaplan/mbaNumber"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -28,7 +29,6 @@ export async function GET(
     const locks = await loadTrueUpLocks(mba_number)
     return NextResponse.json({ locks })
   } catch (error) {
-    console.error("[api/mediaplans/mba/[mba_number]/true-up-locks GET]", error)
-    return NextResponse.json({ error: "Failed to load true-up locks" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load true-up locks", saved: "read" })
   }
 }

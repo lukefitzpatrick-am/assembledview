@@ -5,6 +5,7 @@ import { isDashboardSlugAllowed } from "@/lib/auth/dashboardSlugAccess"
 import { fetchXanoClientRowByUrlSlug } from "@/lib/clients/fetchClientRowByUrlSlug"
 import { getClientDisplayName } from "@/lib/clients/slug"
 import { getUserClientSlugs, getUserRoles } from "@/lib/rbac"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export async function GET(
   request: NextRequest,
@@ -36,7 +37,6 @@ export async function GET(
 
     return NextResponse.json({ name: getClientDisplayName(row) })
   } catch (error) {
-    console.error("Dashboard name API error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load the client name", saved: "read" })
   }
 }

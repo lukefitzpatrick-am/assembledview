@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { parseRevisionParams } from "@/lib/finance/revisions/revisionParams"
 import { currentRevisionMonth, previewRevision } from "@/lib/finance/revisions/revisionService"
 import { gateBillingRevisionRoute, readJson } from "@/lib/finance/revisions/routeGate"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -18,7 +19,6 @@ export async function POST(request: NextRequest) {
     if (!out.ok) return NextResponse.json(out, { status: out.status })
     return NextResponse.json(out)
   } catch (error) {
-    console.error("POST /api/finance/billing-revisions/preview", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Preview the billing revision", saved: "read" })
   }
 }

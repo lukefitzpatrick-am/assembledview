@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { fetchScopeOfWorkFromPostgres } from "@/lib/data/readFinance"
 import { requireRole } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 async function handlePOST(req: NextRequest) {
   try {
@@ -47,8 +48,7 @@ async function handlePOST(req: NextRequest) {
 
     return NextResponse.json({ scopeId })
   } catch (error) {
-    console.error("Failed to generate scope ID:", error)
-    return NextResponse.json({ error: "Failed to generate scope ID" }, { status: 500 })
+    return apiErrorResponse(req, error, { action: "Build scope ID", saved: "read" })
   }
 }
 

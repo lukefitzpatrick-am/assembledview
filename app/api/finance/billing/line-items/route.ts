@@ -6,6 +6,7 @@ import {
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { sessionEditorName } from "@/lib/finance/writeFinanceAuditEdits"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -32,13 +33,7 @@ async function handlePOST(request: NextRequest) {
         { status }
       )
     }
-    return NextResponse.json(
-      {
-        error: "Failed to create line item",
-        details: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Create line item", saved: "unknown" })
   }
 }
 

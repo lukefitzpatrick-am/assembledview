@@ -7,6 +7,7 @@ import { creativePreviewCache } from "@/db/schema"
 import { assertStaffOrClientAccess } from "@/lib/auth/assertClientAccess"
 import { getPrivateBlob } from "@/lib/creative/getPrivateBlob"
 import { servePreviewImage } from "@/lib/creative/previews/serve"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -53,7 +54,6 @@ export async function GET(
     if (error instanceof BlobNotFoundError) {
       return NextResponse.json({ error: "not found" }, { status: 404 })
     }
-    console.error("GET /api/creative-previews:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load the creative preview", saved: "read" })
   }
 }

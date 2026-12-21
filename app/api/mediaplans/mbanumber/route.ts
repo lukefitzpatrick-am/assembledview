@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { readPlanMasters } from "@/lib/data/readMediaPlans"
 import { allocateNextMbaNumber } from "@/lib/mediaplan/allocateNextMbaNumber"
 import { requireRole } from "@/lib/requireRole"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 /**
  * GET /api/mediaplans/mbanumber?mbaidentifier=
@@ -35,7 +36,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ mba_number, mbanumber: mba_number })
   } catch (error) {
-    console.error("[api/mediaplans/mbanumber GET]", error)
-    return NextResponse.json({ error: "Failed to generate MBA number" }, { status: 500 })
+    return apiErrorResponse(req, error, { action: "Build MBA number", saved: "read" })
   }
 }

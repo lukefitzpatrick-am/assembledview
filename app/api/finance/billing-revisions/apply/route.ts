@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { applyRevisionFromToken } from "@/lib/finance/revisions/revisionService"
 import { gateBillingRevisionRoute, readJson } from "@/lib/finance/revisions/routeGate"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -27,8 +28,7 @@ async function handlePOST(request: NextRequest) {
     if (!out.ok) return NextResponse.json(out, { status: out.status })
     return NextResponse.json({ ok: true, ...out.result })
   } catch (error) {
-    console.error("POST /api/finance/billing-revisions/apply", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Apply the billing revision", saved: "unknown" })
   }
 }
 

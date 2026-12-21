@@ -4,6 +4,7 @@ import { clientIdForSlug, loadMediaResults } from "@/lib/clients/mediaResults.se
 import { parseIsoDateOnlyStrict } from "@/lib/dashboard/campaignDateRange"
 import { sydneyYmdFromUtcInstant } from "@/lib/myhours/sydneyWeek"
 import { requireRole } from "@/lib/requireRole"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 
@@ -35,7 +36,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     if (clientId == null) return NextResponse.json({ error: "Not found" }, { status: 404 })
     return NextResponse.json(await loadMediaResults({ clientId, window: { from, to } }))
   } catch (error) {
-    console.error("[dashboard/media-results] error", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(req, error, { action: "Load media results", saved: "read" })
   }
 }

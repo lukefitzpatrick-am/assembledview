@@ -14,6 +14,7 @@ import {
   readKpiJsonRequest,
 } from "@/lib/kpi/kpiWriteHandlers"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -35,8 +36,7 @@ export async function GET(request: NextRequest) {
     const data = await fetchClientKpis(mpClientName)
     return NextResponse.json(data)
   } catch (error) {
-    console.error("GET /api/kpis/client:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load client KPIs", saved: "read" })
   }
 }
 

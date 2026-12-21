@@ -17,6 +17,7 @@ import {
   isVersionPublished,
   unpublishedDocumentError,
 } from "@/lib/mediaplan/versionPublication"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -94,7 +95,6 @@ export async function GET(
     headers.set("Content-Length", String(filtered.byteLength))
     return new NextResponse(new Uint8Array(filtered), { status: 200, headers })
   } catch (error) {
-    console.error("Error downloading media plan:", error)
-    return NextResponse.json({ error: "Failed to download media plan" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Download media plan", saved: "read" })
   }
 }

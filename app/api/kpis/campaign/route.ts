@@ -15,6 +15,7 @@ import {
   readKpiJsonRequest,
 } from "@/lib/kpi/kpiWriteHandlers"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -42,8 +43,7 @@ export async function GET(request: NextRequest) {
     const data = await fetchCampaignKpis(mbaNumber, versionNumber)
     return NextResponse.json(data)
   } catch (error) {
-    console.error("GET /api/kpis/campaign:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load campaign KPIs", saved: "read" })
   }
 }
 

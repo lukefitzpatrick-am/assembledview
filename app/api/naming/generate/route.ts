@@ -7,6 +7,7 @@ import {
 } from "@/lib/naming/generateFromPostedPlan"
 import { requireRole } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -55,14 +56,7 @@ async function handlePOST(request: NextRequest) {
       },
     })
   } catch (err) {
-    console.error("[naming/generate]", err)
-    return NextResponse.json(
-      {
-        error: "Failed to generate naming workbook",
-        message: err instanceof Error ? err.message : String(err),
-      },
-      { status: 500 },
-    )
+    return apiErrorResponse(request, err, { action: "Build naming workbook", saved: "read" })
   }
 }
 

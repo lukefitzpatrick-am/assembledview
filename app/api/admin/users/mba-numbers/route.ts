@@ -4,6 +4,7 @@ import { parseXanoListPayload } from "@/lib/api/xano"
 import { readClientsList } from "@/lib/data/readClients"
 import { readPlanMasters } from "@/lib/data/readMediaPlans"
 import { requireAdmin } from "@/lib/requireRole"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -65,10 +66,6 @@ export async function GET(request: NextRequest) {
       mba_numbers: campaigns.map((campaign) => campaign.mba_number.trim().toLowerCase()),
     })
   } catch (error) {
-    console.error("[admin/users/mba-numbers] failed", error)
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to list campaigns" },
-      { status: 500 },
-    )
+    return apiErrorResponse(request, error, { action: "Load campaigns", saved: "read" })
   }
 }

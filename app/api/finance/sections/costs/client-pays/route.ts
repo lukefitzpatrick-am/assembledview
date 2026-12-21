@@ -4,6 +4,7 @@ import {
   fetchFinanceClientPays,
   normalizeClientPaysQuery,
 } from "@/lib/finance/sections/clientPaysQuery"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -55,10 +56,6 @@ export async function GET(request: NextRequest) {
     const payload = await fetchFinanceClientPays(query, { melbourneMonth })
     return NextResponse.json(payload)
   } catch (error) {
-    console.error("[finance/sections/costs/client-pays]", error)
-    return NextResponse.json(
-      { error: "Failed to load finance client-pays detail" },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load finance client-pays detail", saved: "read" })
   }
 }

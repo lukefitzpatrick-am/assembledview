@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { readPlanVersionChanges } from "@/lib/data/readPlanVersionChanges"
 import { invalidMbaNumberResponse, parseMbaNumber } from "@/lib/mediaplan/mbaNumber"
 import { requireRole } from "@/lib/requireRole"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -40,7 +41,6 @@ export async function GET(
     response.headers.set("Cache-Control", "no-store, max-age=0")
     return response
   } catch (error) {
-    console.error("[api/mediaplans/mba/[mba_number]/changes GET]", error)
-    return NextResponse.json({ error: "Failed to read plan changes" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load plan changes", saved: "read" })
   }
 }

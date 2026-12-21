@@ -5,6 +5,7 @@ import { BillingPartnerPackError } from "@/lib/finance/billingPartner/errors"
 import { markPackSent } from "@/lib/finance/billingPartner/packStore"
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -34,8 +35,7 @@ async function handlePOST(
     if (error instanceof BillingPartnerPackError) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
-    console.error("POST /api/finance/billing-partner/packs/[id]/sent", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Mark the partner pack sent", saved: "unknown" })
   }
 }
 

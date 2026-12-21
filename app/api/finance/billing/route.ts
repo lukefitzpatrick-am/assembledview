@@ -24,6 +24,7 @@ import {
 } from "@/lib/finance/loadComposedBillingMonth"
 import type { BillingRecord, BillingType } from "@/lib/types/financeBilling"
 import { requireFinanceAdmin } from "@/lib/requireRole"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const maxDuration = 60
 
@@ -140,16 +141,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ records: loaded.records })
   } catch (error: unknown) {
-    console.error("[finance-api] billing GET exception", {
-      requestUrl,
-      query,
-      upstreamBody: null,
-      error:
-        error instanceof Error
-          ? { name: error.name, message: error.message, stack: error.stack }
-          : String(error),
-    })
-    return NextResponse.json({ error: "Failed to fetch billing records" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Load billing records", saved: "read" })
   }
 }
 

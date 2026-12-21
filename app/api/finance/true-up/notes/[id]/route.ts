@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { gateTrueUpRoute, serviceErrorResponse } from "@/lib/finance/trueUp/routeGate"
 import { undoTrueUpNote } from "@/lib/finance/trueUp/service"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -21,8 +22,7 @@ async function handleDELETE(request: NextRequest, { params }: { params: Promise<
     if (!out.ok) return serviceErrorResponse(out)
     return NextResponse.json(out)
   } catch (error) {
-    console.error("DELETE /api/finance/true-up/notes/[id]", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Change the true-up note", saved: "unknown" })
   }
 }
 

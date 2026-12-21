@@ -5,6 +5,7 @@ import { readConversionConfigForMba } from "@/lib/clients/conversionSettingsRepo
 import { getMelbourneYesterdayISO } from "@/lib/dates/melbourne"
 import { rollupConversions, valueAllowed } from "@/lib/delivery/conversions/rules"
 import { queryConversionRows } from "@/lib/snowflake/conversions"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -82,10 +83,6 @@ export async function POST(request: NextRequest) {
     const rows = await queryConversionRows({ lineItemIds, startDate, endDate, events })
     return NextResponse.json({ ...base, lines: rollupConversions(rows, events) })
   } catch (err) {
-    console.error("[pacing/conversions] query failed", {
-      mbaNumber,
-      error: err instanceof Error ? err.message : String(err),
-    })
-    return NextResponse.json({ ok: false, error: "Failed to load conversions" }, { status: 500 })
+    return apiErrorResponse(request, err, { action: "Load conversions", saved: "read" })
   }
 }

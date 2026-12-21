@@ -9,6 +9,7 @@ import {
   requireCodexInternalAccess,
   sessionEmail,
 } from "../../../../_shared"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -65,14 +66,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     return NextResponse.json(item)
   } catch (error) {
-    console.error("Failed to patch template item:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to update template item",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Update template item", saved: "unknown" })
   }
 }
 
@@ -102,13 +96,6 @@ export async function DELETE(request: Request, context: RouteContext) {
     }
     return NextResponse.json({ ok: true })
   } catch (error) {
-    console.error("Failed to delete template item:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to delete template item",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Delete template item", saved: "unknown" })
   }
 }

@@ -6,6 +6,7 @@ import { financeActorEmail } from "@/lib/finance/billingPartner/cycle"
 import { BillingPartnerPackError } from "@/lib/finance/billingPartner/errors"
 import { requireFinanceAdmin } from "@/lib/requireRole"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -46,8 +47,7 @@ async function handlePOST(request: NextRequest) {
     if (error instanceof BillingPartnerPackError) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
-    console.error("POST /api/finance/billing-partner/packs", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return apiErrorResponse(request, error, { action: "Make the partner pack", saved: "unknown" })
   }
 }
 

@@ -15,6 +15,7 @@ import {
   publisherExistsForAssign,
 } from "@/lib/fireflies/runSync"
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -126,14 +127,7 @@ export async function GET(request: NextRequest) {
       }),
     })
   } catch (error) {
-    console.error("Failed to list Fireflies notes:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to list notes",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Load notes", saved: "read" })
   }
 }
 
@@ -193,14 +187,7 @@ async function handlePOST(request: NextRequest) {
       would_reattribute: result.reattributed,
     })
   } catch (error) {
-    console.error("Failed to assign Fireflies note:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to assign note",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Assign note", saved: "unknown" })
   }
 }
 

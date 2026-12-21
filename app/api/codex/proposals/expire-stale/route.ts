@@ -4,6 +4,7 @@ import {
   codexFlagGuard,
   requireCodexInternalAccess,
 } from "../../_shared"
+import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 
 export const runtime = "nodejs"
 
@@ -22,13 +23,6 @@ export async function POST(request: Request) {
     const expired = await expireStaleProposals()
     return NextResponse.json({ expired })
   } catch (error) {
-    console.error("Failed to expire stale proposals:", error)
-    return NextResponse.json(
-      {
-        error: "Failed to expire proposals",
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    )
+    return apiErrorResponse(request, error, { action: "Expire proposals", saved: "unknown" })
   }
 }
