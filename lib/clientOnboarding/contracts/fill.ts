@@ -51,7 +51,8 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const WORDS: Record<number, string> = { 7: "seven", 14: "fourteen", 15: "fifteen", 21: "twenty-one", 30: "thirty", 45: "forty-five", 60: "sixty", 90: "ninety" }
 
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
-const longDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`
+/** "21 December 2026" */
+export const longDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`
 const pct = (n: number) => String(round2(n))
 
 /** The last day of a term that starts on `start`: the day before the same date `years` later. */

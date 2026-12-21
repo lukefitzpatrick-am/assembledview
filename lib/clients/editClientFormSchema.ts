@@ -100,7 +100,7 @@ const optionalEmail = withPreprocess(
 
 /** Q862: digits with spaces, +, brackets or dashes, 8 to 15 digits; blank is fine. */
 const PHONE_FORMAT_MESSAGE = "Use a phone number, like 0412 345 678 or +61 412 345 678."
-function isPhoneBlankOrValid(value: string): boolean {
+export function isPhoneBlankOrValid(value: string): boolean {
   const trimmed = value.trim()
   if (!trimmed) return true
   if (!/^\+?[\d\s()-]+$/.test(trimmed)) return false

@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises"
+import path from "node:path"
+
 import { eq } from "drizzle-orm"
 import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
@@ -5,7 +8,14 @@ import { apiErrorResponse } from "@/lib/http/apiErrorResponse.server"
 import { getDb } from "@/db"
 import { clients } from "@/db/schema"
 import { prefillFileProblem } from "@/lib/campaignSetup/avaPrefill"
+import { DETAIL_FIELDS } from "@/lib/clientOnboarding/details"
 import { checkAbn, readDocument, scanWebsite, type DetailsResult } from "@/lib/clientOnboarding/details.server"
+import { longDate } from "@/lib/clientOnboarding/contracts/fill"
+import { buildFormDocx, formFileName } from "@/lib/clientOnboarding/form"
+import { readFormAnswers } from "@/lib/clientOnboarding/forms.server"
+import { readOnboarding } from "@/lib/clientOnboarding/store.server"
+import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { contentDisposition, FILE_RESPONSE_HEADERS } from "@/lib/http/contentDisposition"
 import { checkAdCopyRateLimit } from "@/lib/creative/adCopy/rateLimit"
 import { listPitchFiles, readPitchFile } from "@/lib/clientOnboarding/pitchFiles.server"
 import { requireAdmin } from "@/lib/requireRole"
@@ -22,11 +32,52 @@ export const maxDuration = 60
  *   POST multipart file            one document (pdf, docx, pptx, xlsx, eml, png, jpg)
  *   POST { action: "pitch_files" }         CC4c: readable files in the won opportunity's folder (reads only)
  *   POST { action: "pitch_file", itemId }  CC4c: AVA reads one of those files
+ *   GET                            the client onboarding form (.docx) with what AV already holds filled in
  */
 type Ctx = { params: Promise<{ id: string }> }
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })
 const answer = (r: DetailsResult) => (r.ok ? NextResponse.json(r) : bad(r.error, r.status))
+
+/** The onboarding form to download and send (Q890 to Q897). AV never sends it (Q537). Reads only. */
+export async function GET(request: NextRequest, { params }: Ctx) {
+  const gate = await requireAdmin(request)
+  if ("response" in gate) return gate.response
+  const clientId = Number((await params).id)
+  if (!Number.isInteger(clientId) || clientId <= 0) return bad("Invalid client id")
+  try {
+    const [client] = await getDb().select().from(clients).where(eq(clients.id, clientId)).limit(1)
+    if (!client) return bad("Client not found.", 404)
+    const row = client as unknown as Record<string, unknown>
+    const values: Record<string, string> = {}
+    for (const [field] of DETAIL_FIELDS) {
+      const v = row[field.replace(/_([a-z])/g, (_, x: string) => x.toUpperCase())]
+      if (v !== null && v !== undefined && String(v).trim()) values[field] = String(v).trim()
+    }
+    const [answers, onboarding] = await Promise.all([readFormAnswers(clientId), readOnboarding(clientId)])
+    Object.assign(values, answers)
+    const today = getMelbourneTodayISO()
+    const letterhead = await readFile(path.join(process.cwd(), "lib/clientOnboarding/contracts/assets", "Assembled-Media-Letterhead.dotx"))
+    const bytes = await buildFormDocx(letterhead, {
+      clientName: client.mpClientName ?? "",
+      values,
+      returnTo: onboarding?.setup?.leadEmail ?? null,
+      dateText: longDate(today),
+    })
+    const name = formFileName(client.mpClientName ?? "", today)
+    return new NextResponse(Buffer.from(bytes), {
+      headers: {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "Content-Disposition": contentDisposition("attachment", name),
+        ...FILE_RESPONSE_HEADERS,
+        "Cache-Control": "no-store",
+      },
+    })
+  } catch (err) {
+    console.error("[api/clients/details GET]", err)
+    return bad("The onboarding form could not be made. Try again.", 500)
+  }
+}
 
 export async function POST(request: NextRequest, { params }: Ctx) {
   const gate = await requireAdmin(request)

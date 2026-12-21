@@ -15,6 +15,7 @@ import { CLIENT_FEE_FIELD_BY_MEDIA } from "@/lib/finance/clientFeeChannels"
 import { retainerMonthlyDollars } from "@/lib/finance/retainers/schedule"
 import { loadRetainersByClient } from "@/lib/finance/retainers/store.server"
 
+import { readFormAnswers } from "./forms.server"
 import { contractTerm, endingDue, type ContractTerm } from "./contracts/ending"
 import { CHANNEL_MIX } from "./contracts/options"
 import {
@@ -106,11 +107,13 @@ async function defaultsFor(clientId: number): Promise<ContractDefaults | null> {
   const retainers = (await loadRetainersByClient())?.get(clientId)
   const live = retainers?.find((r) => !r.archived && today.slice(0, 7) >= r.startMonth && (!r.endMonth || today.slice(0, 7) <= r.endMonth))
   const monthly = retainers ? (live ? retainerMonthlyDollars(live, today) : null) : num(c.monthlyretainer)
+  // The onboarding form's trading name, when the client gave one (Q894).
+  const form = await readFormAnswers(clientId)
   const address = [c.streetaddress, c.suburb, [c.stateDropdown, c.postcode].filter(Boolean).join(" ")].filter((s) => s && String(s).trim()).join(", ")
   return {
     clientName: c.mpClientName ?? "",
     legalName: c.legalbusinessname ?? "",
-    tradingName: "",
+    tradingName: form.trading_name ?? "",
     abn: (c.abn ?? "").replace(/\s/g, ""),
     address,
     startDate: today,

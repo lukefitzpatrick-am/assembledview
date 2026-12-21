@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { withAdminAudit } from "@/lib/audit/adminAudit"
+import { readFormAnswers, saveFormAnswers } from "@/lib/clientOnboarding/forms.server"
 import { isItemState } from "@/lib/clientOnboarding/rules"
 import { readOnboarding, saveItem, setSetupStatus, startSetup } from "@/lib/clientOnboarding/store.server"
 import { isTemplate } from "@/lib/clientOnboarding/template"
@@ -18,6 +19,7 @@ export const dynamic = "force-dynamic"
  *   POST  { action: "start", template, leadEmail }               start onboarding for this client
  *         { action: "item", key, state, note?, ownerEmail? }      a person changes one item
  *         { action: "status", to: "active" | "archived" | "setting_up" }  close, archive or reopen
+ *         { action: "form_answers", answers }                     save ticked onboarding form answers (SQL 0190)
  */
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -35,9 +37,9 @@ export async function GET(request: NextRequest, { params }: Ctx) {
   const clientId = await clientIdOf(params)
   if (!clientId) return bad("Invalid client id")
   try {
-    const [read, staff] = await Promise.all([readOnboarding(clientId), listStaff()])
-    if (!read) return NextResponse.json({ ready: false, setup: null, view: null, staff })
-    return NextResponse.json({ ready: true, ...read, staff })
+    const [read, staff, formAnswers] = await Promise.all([readOnboarding(clientId), listStaff(), readFormAnswers(clientId)])
+    if (!read) return NextResponse.json({ ready: false, setup: null, view: null, staff, formAnswers })
+    return NextResponse.json({ ready: true, ...read, staff, formAnswers })
   } catch (err) {
     console.error("[api/clients/onboarding GET]", err)
     return bad(safeErrorMessage(err), 500)
@@ -72,6 +74,11 @@ async function handlePOST(request: NextRequest, { params }: Ctx) {
       const to = body.to
       if (to !== "active" && to !== "archived" && to !== "setting_up") return bad("to must be active, archived or setting_up.")
       out = await setSetupStatus({ clientId, to, actor })
+    } else if (body?.action === "form_answers") {
+      const answers = body.answers
+      if (!answers || typeof answers !== "object" || Array.isArray(answers)) return bad("answers are required.")
+      out = await saveFormAnswers({ clientId, answers: answers as Record<string, unknown>, actor })
+      if (!out.ok) return NextResponse.json({ error: out.error, fieldErrors: out.fieldErrors }, { status: out.status })
     } else {
       return bad("Unknown action.")
     }

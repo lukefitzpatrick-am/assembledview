@@ -21,9 +21,13 @@ import {
   type Suggestion,
 } from "./details"
 import { ABR_ABN_DETAILS_URL } from "@/lib/config/endpoints"
+import { formSuggestions, readFormDocx } from "./form"
+import type { FormAnswers } from "./formFields"
 
 /** CC3 server side: reads only, saves nothing. Every outside page goes through Site Watch's checked fetch. */
-export type DetailsResult = { ok: true; suggestions: Suggestion[]; read: string[]; register?: AbnRecord } | { ok: false; status: number; error: string }
+export type DetailsResult =
+  | { ok: true; suggestions: Suggestion[]; read: string[]; register?: AbnRecord; form?: { answers: FormAnswers; rejected: string[] } }
+  | { ok: false; status: number; error: string }
 
 type Block =
   | { type: "text"; text: string }
@@ -70,6 +74,12 @@ export async function scanWebsite(clientName: string, address: string): Promise<
 export async function readDocument(clientName: string, fileName: string, bytes: Buffer): Promise<DetailsResult> {
   const name = fileName.replace(/["<>]/g, "").slice(0, 200)
   const ext = name.toLowerCase().split(".").pop() ?? ""
+  // Our own onboarding form comes back as a .docx with tagged boxes: read exactly, no AVA.
+  const form = ext === "docx" ? await readFormDocx(bytes) : null
+  if (form) {
+    const { suggestions, answers, rejected } = formSuggestions(form, name)
+    return { ok: true, suggestions, read: [name], form: { answers, rejected } }
+  }
   const image = PREFILL_IMAGE_TYPES[ext]
   let block: Block
   if (ext === "pdf") block = { type: "document", source: { type: "base64", media_type: "application/pdf", data: bytes.toString("base64") } }

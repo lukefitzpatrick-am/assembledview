@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { StatusPill } from "@/components/ui/status-pill";
 import { OnboardingDetailsCard } from "@/components/client-hub/OnboardingDetailsCard";
+import type { FormAnswers } from "@/lib/clientOnboarding/formFields";
 import { OnboardingContractCard } from "@/components/client-hub/OnboardingContractCard";
 import { OnboardingTeamsCard } from "@/components/client-hub/OnboardingTeamsCard";
 import { ErrorState, LoadingState } from "@/components/ui/states";
@@ -55,6 +56,7 @@ type Load =
       view: OnboardingView | null;
       opportunity: { id: number; name: string } | null;
       staff: Staff[];
+      formAnswers?: FormAnswers;
     };
 
 const LATE: Record<
@@ -281,6 +283,7 @@ export function HubOnboardingTab({ clientId }: { clientId: number | null }) {
           clientId={clientId}
           fromOpportunity={Boolean(load.opportunity)}
           done={view.phases.some((p) => p.items.some((i) => i.auto === "details" && i.state === "done"))}
+          formAnswers={load.formAnswers ?? {}}
           onSaved={() => void refresh()}
         />
       ) : null}

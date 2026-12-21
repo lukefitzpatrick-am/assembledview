@@ -7,8 +7,9 @@
 import type Anthropic from "@anthropic-ai/sdk"
 
 import { prefillFileProblem } from "@/lib/campaignSetup/avaPrefill"
+import { isPhoneBlankOrValid } from "@/lib/clients/editClientFormSchema"
 
-/** The client columns AVA may suggest, as the client PATCH route names them. Phones stay manual. */
+/** The client columns a suggestion may fill, as the client PATCH route names them. AVA never suggests phones (AVA_FIELDS); the onboarding form does. */
 export const DETAIL_FIELDS = [
   ["legalbusinessname", "Legal name"],
   ["abn", "ABN"],
@@ -20,9 +21,11 @@ export const DETAIL_FIELDS = [
   ["keyfirstname", "Key contact first name"],
   ["keylastname", "Key contact last name"],
   ["keyemail", "Key contact email"],
+  ["keyphone", "Key contact phone"],
   ["billingfirstname", "Billing contact first name"],
   ["billinglastname", "Billing contact last name"],
   ["billingemail", "Billing contact email"],
+  ["billingphone", "Billing contact phone"],
   ["payment_days", "Payment days"],
   ["payment_terms", "Payment terms"],
   ["facebook_url", "Facebook"],
@@ -35,7 +38,8 @@ export const DETAIL_FIELDS = [
 export type DetailKey = (typeof DETAIL_FIELDS)[number][0]
 export const DETAIL_LABEL = Object.fromEntries(DETAIL_FIELDS) as Record<DetailKey, string>
 const KEYS = new Set<string>(DETAIL_FIELDS.map(([k]) => k))
-const isDetailKey = (v: unknown): v is DetailKey => typeof v === "string" && KEYS.has(v)
+const AVA_FIELDS: DetailKey[] = DETAIL_FIELDS.map(([k]) => k).filter((k) => k !== "keyphone" && k !== "billingphone")
+export const isDetailKey = (v: unknown): v is DetailKey => typeof v === "string" && KEYS.has(v)
 
 /** One suggested value and where it came from: a page address, a file name or ABN_REGISTER. */
 export type Suggestion = { field: DetailKey; value: string; source: string }
@@ -84,6 +88,10 @@ export function cleanDetail(field: DetailKey, raw: string): string | null {
     case "keyemail":
     case "billingemail":
       return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v.toLowerCase() : null
+    case "keyphone":
+    case "billingphone":
+      // The client form's own phone rule (Q862), so a saved suggestion never fails the client save.
+      return isPhoneBlankOrValid(v) ? v : null
     case "payment_days": {
       const n = Number(v)
       return Number.isInteger(n) && n > 0 && n <= 180 ? String(n) : null
@@ -115,7 +123,7 @@ export const EMIT_CLIENT_DETAILS_TOOL: Anthropic.Tool = {
         items: {
           type: "object",
           properties: {
-            field: { type: "string", enum: DETAIL_FIELDS.map(([k]) => k) },
+            field: { type: "string", enum: AVA_FIELDS },
             value: { type: "string" },
             source: { type: "string", description: "The page address or file name where you read it, exactly as given." },
           },
@@ -152,7 +160,7 @@ export function parseDetailSuggestions(raw: unknown, sources: string[]): Suggest
   const out = new Map<DetailKey, Suggestion>()
   for (const r of Array.isArray(list) ? list : []) {
     const e = (r && typeof r === "object" ? r : {}) as Record<string, unknown>
-    if (!isDetailKey(e.field) || typeof e.value !== "string" || out.has(e.field)) continue
+    if (!isDetailKey(e.field) || !AVA_FIELDS.includes(e.field) || typeof e.value !== "string" || out.has(e.field)) continue
     const named = typeof e.source === "string" ? e.source.trim() : ""
     const source = sources.find((s) => s === named)
     const value = cleanDetail(e.field, e.value)
