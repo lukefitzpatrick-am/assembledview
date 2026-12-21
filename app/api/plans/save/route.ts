@@ -305,8 +305,11 @@ async function handlePOST(request: NextRequest) {
     })),
   }
 
+  // Once the version is saved, a later step failing means the save did land (Q859).
+  let versionSaved = false
   try {
     const result = await savePlanVersion(saveInput)
+    versionSaved = true
 
     // PC7 / Stage 2b: clear server working draft once tier 3 (save/publish) lands.
     // Flag off: every save clears. Flag on: only matching-base (the draft whose
@@ -430,9 +433,10 @@ async function handlePOST(request: NextRequest) {
         { status }
       )
     }
-    // Q858-869: one transaction, so nothing saved; plain words and a reference, never the SQL.
+    // Q858-869: plain words and a reference, never the SQL. The save is one transaction.
     return apiErrorResponse(request, err, {
       action: body.mode === "publish" ? "Publish plan" : "Save plan",
+      saved: versionSaved ? "unknown" : "nothing",
       user: (gate as { session?: { user?: { email?: unknown } } }).session?.user ?? null,
     })
   }

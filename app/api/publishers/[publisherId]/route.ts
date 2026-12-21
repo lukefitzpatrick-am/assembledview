@@ -22,7 +22,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ publishe
       rowId: Number.isInteger(pk) && pk > 0 ? pk : null,
     })
     if (!publisher) {
-      return NextResponse.json({ error: "This publisher no longer exists. Refresh the page. Nothing was saved.", code: "not_found" }, { status: 404 })
+      return NextResponse.json({ error: "This publisher no longer exists. Refresh the page.", code: "not_found" }, { status: 404 })
     }
     return NextResponse.json(publisher)
   } catch (error) {

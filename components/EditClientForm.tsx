@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ClientMark } from "@/components/brand/EntityMark"
+import { FailureDescription } from "@/components/ui/apiFailureToast"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -21,7 +22,7 @@ import {
   focusServerErrorOnClose,
   showServerFieldErrors,
 } from "@/components/ui/form"
-import { failureText, readApiError } from "@/lib/http/readApiError"
+import { fieldErrorsOnForm, readApiError } from "@/lib/http/readApiError"
 import { Combobox } from "@/components/ui/combobox"
 import { SavingModal } from "@/components/ui/saving-modal"
 import { SuccessModal } from "@/components/ui/success-modal"
@@ -114,8 +115,8 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
       if (!response.ok) {
         // Q858-869: the server's plain words; a field problem shows under its field.
         const failure = await readApiError(response, "The client wasn't saved. Try again. Nothing was saved.")
-        if (showServerFieldErrors(form, failure.fieldErrors, EDIT_CLIENT_FIELD_LABELS)) return
-        await notice({ title: `Couldn't save ${data.clientname_input || "the client"}`, description: failureText(failure) })
+        if (showServerFieldErrors(form, fieldErrorsOnForm(failure, Object.keys(form.getValues())), EDIT_CLIENT_FIELD_LABELS)) return
+        await notice({ title: `Couldn't save ${data.clientname_input || "the client"}`, description: <FailureDescription failure={failure} /> })
         return
       }
 

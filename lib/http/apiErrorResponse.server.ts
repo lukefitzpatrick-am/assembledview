@@ -6,7 +6,7 @@
  */
 import "server-only"
 
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 
 import { getUserRoles } from "@/lib/rbac"
 
@@ -53,21 +53,29 @@ export async function apiErrorBody(
   console.error(`[api-error] ref=${ref} ${request.method} ${route} action="${options.action}" code=${described.code}${described.sqlstate ? ` sqlstate=${described.sqlstate}` : ""}${described.field ? ` field=${described.field}` : ""} cause=${cause}`)
 
   const email = typeof options.user?.email === "string" ? options.user.email : null
-  // Loaded here so a route's module graph (and its tests' database mocks) is unchanged until something fails.
-  const store = await import("@/lib/errors/errorEvents.server").catch(() => null)
-  await store?.recordErrorEvent({
-    ref,
-    userEmail: email,
-    method: request.method,
-    route,
-    page: pagePath(request),
-    action: options.action,
-    status: described.status,
-    code: described.code,
-    field: described.field ?? null,
-    message: described.message,
-    cause,
-  })
+  const store = async () => {
+    // Loaded here so a route's module graph (and its tests' database mocks) is unchanged until something fails.
+    const events = await import("@/lib/errors/errorEvents.server").catch(() => null)
+    await events?.recordErrorEvent({
+      ref,
+      userEmail: email,
+      method: request.method,
+      route,
+      page: pagePath(request),
+      action: options.action,
+      status: described.status,
+      code: described.code,
+      field: described.field ?? null,
+      message: described.message,
+      cause,
+    })
+  }
+  // After the response, so a database that is down doesn't hold the plain message back; inline outside a request (tests).
+  try {
+    after(store)
+  } catch {
+    await store()
+  }
 
   const isAdmin = options.user ? getUserRoles(options.user as Parameters<typeof getUserRoles>[0]).includes("admin") : false
   const detail = isAdmin

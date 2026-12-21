@@ -17,6 +17,7 @@ import { HelpTip } from "@/components/help/Help"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { formatAUD } from "@/lib/format/money"
+import { failureText, readApiError } from "@/lib/http/readApiError"
 import type { AbovePlanHold } from "@/lib/finance/abovePlan"
 import { PACK_REAPPROVE_LABEL, type PackReapprove } from "@/lib/finance/approvedPackLines"
 import type { AccountsPackPreview, PackInXero } from "@/lib/finance/sendToAccounts"
@@ -147,14 +148,13 @@ function CreditToApproveItem({ credit, month, onApproved }: { credit: CreditToAp
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ month, invoiceKey: credit.invoiceKey }),
       })
-      const body = (await res.json()) as { message?: string; error?: string }
       if (!res.ok) {
-        setError(body.message || body.error || "Could not approve the credit note.")
+        setError(failureText(await readApiError(res, "The credit note wasn't approved. Try again. Nothing was saved.")))
         return
       }
       onApproved()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not approve the credit note.")
+    } catch {
+      setError("The app couldn't reach the server. Check your connection and try again. Nothing was saved.")
     } finally {
       setSaving(false)
     }

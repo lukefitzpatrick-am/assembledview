@@ -162,6 +162,7 @@ test("sidebar groups match Plan / Deliver / Finance / Work / Admin IA (FIN-1, H5
           "/admin/reports",
           "/admin/web-reports",
           "/admin/fixes-and-features",
+          "/admin/errors",
           "/admin/features",
         ],
       },

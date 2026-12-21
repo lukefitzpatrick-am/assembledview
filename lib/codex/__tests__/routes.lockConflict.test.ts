@@ -182,7 +182,14 @@ test("PATCH: any other database error is plain words with a reference, never the
   const plainBody = (await plain.json()) as { error: string; message: string; code: string }
   assert.equal(plainBody.error, "Couldn't update task")
   assert.equal(plainBody.code, "app_error")
-  assert.match(plainBody.message, /^boom Ref [2-9A-HJ-NP-Z]{6}$/)
+  assert.match(plainBody.message, /^boom\. Nothing was saved\. Ref [2-9A-HJ-NP-Z]{6}$/)
+  const fault = await withSwitches(false, async () => {
+    failure = new TypeError("Cannot read properties of undefined (reading 'id')")
+    return route.PATCH(json("PATCH", "http://l/api/codex/tasks/7", { title: "x" }), ctx)
+  })
+  const faultBody = (await fault.json()) as { message: string; code: string }
+  assert.equal(faultBody.code, "unexpected")
+  assert.doesNotMatch(faultBody.message, /Cannot read/)
 })
 
 test("PATCH (R2, PACK4fix): a task that moved into a project while the assignment waited is 409 task_changed", { skip }, async () => {

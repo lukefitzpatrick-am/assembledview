@@ -1,16 +1,17 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { announceInvalid, focusServerErrorOnClose, Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage, showServerFieldErrors } from "@/components/ui/form"
-import { failureText, readApiError } from "@/lib/http/readApiError"
+import { fieldErrorsOnForm, readApiError } from "@/lib/http/readApiError"
 import { Combobox } from "@/components/ui/combobox"
 import { SavingModal } from "@/components/ui/saving-modal"
 import { SuccessModal } from "@/components/ui/success-modal"
+import { FailureDescription } from "@/components/ui/apiFailureToast"
 import { ErrorModal } from "@/components/ui/error-modal"
 import { ClientMark } from "@/components/brand/EntityMark"
 import { AbnChecksumHint } from "@/components/clients/AbnChecksumHint"
@@ -41,7 +42,7 @@ interface AddClientFormProps {
 export function AddClientForm({ onSuccess }: AddClientFormProps) {
   const [isSaving, setIsSaving] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
-  const [error, setError] = useState<{ title: string; message: string } | null>(null)
+  const [error, setError] = useState<{ title: string; message: ReactNode } | null>(null)
   const isAdmin = useIsAdmin()
   // C-177: the brand colour box pads to 6 digits once typing is done (blur
   // or Enter), not on every key. An untouched box is never changed.
@@ -77,8 +78,8 @@ export function AddClientForm({ onSuccess }: AddClientFormProps) {
       if (!response.ok) {
         // Q858-869: the server's plain words; a field problem shows under its field.
         const failure = await readApiError(response, "The client wasn't created. Try again. Nothing was saved.")
-        if (showServerFieldErrors(form, failure.fieldErrors, EDIT_CLIENT_FIELD_LABELS)) return
-        setError({ title: `Couldn't create ${data.clientname_input || "the client"}`, message: failureText(failure) })
+        if (showServerFieldErrors(form, fieldErrorsOnForm(failure, Object.keys(form.getValues())), EDIT_CLIENT_FIELD_LABELS)) return
+        setError({ title: `Couldn't create ${data.clientname_input || "the client"}`, message: <FailureDescription failure={failure} /> })
         return
       }
 

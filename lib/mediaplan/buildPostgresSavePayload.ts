@@ -370,6 +370,8 @@ export type PlansSaveResponse = {
   code?: string
   /** Q858-869: the reference of an unexpected failure (also on Admin > Errors). */
   ref?: string
+  /** Admins only: reference, time, error type; never data (Q860). */
+  detail?: string
   lineItemId?: string
   /**
    * 409 `LINE_ITEM_ID_RETIRED`: ids an earlier version used for a different

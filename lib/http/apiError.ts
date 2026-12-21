@@ -190,6 +190,11 @@ function describeDatabase(errors: ErrorLike[], state: string, ctx: ErrorContext,
   return null
 }
 
+/** An Error the app threw with words for people; a TypeError and the like is a code fault, never shown. */
+function isAppError(error: unknown): error is Error {
+  return error instanceof Error && !(error instanceof TypeError || error instanceof RangeError || error instanceof ReferenceError || error instanceof SyntaxError)
+}
+
 /** The status of an Anthropic SDK error (it carries `status` and the API's `requestID`). */
 function anthropicStatus(errors: ErrorLike[]): number | null {
   for (const e of errors) {
@@ -247,7 +252,8 @@ export function describeError(error: unknown, ctx: ErrorContext = {}): Described
       message: `Microsoft 365 refused this because the app doesn't have permission. Tell an admin.${saved}`,
     }
   }
-  const anthropic = anthropicStatus(errors)
+  // A missing or empty Anthropic key fails before any request, so it has no status.
+  const anthropic = /ANTHROPIC_API_KEY|Could not resolve authentication method/.test(messages) ? 401 : anthropicStatus(errors)
   if (anthropic) {
     const busy = anthropic === 429 || anthropic >= 500
     return busy
@@ -269,8 +275,9 @@ export function describeError(error: unknown, ctx: ErrorContext = {}): Described
       message: `The app couldn't reach a service it needs just now. Try again in a minute.${saved}`,
     }
   }
-  if (ctx.appErrorText && error instanceof Error && error.message.trim() && sqlStateOf(error) == null && !isDatabaseError(error)) {
-    return { status: 500, code: "app_error", message: error.message.trim() }
+  if (ctx.appErrorText && isAppError(error) && error.message.trim() && sqlStateOf(error) == null && !isDatabaseError(error)) {
+    const text = error.message.trim()
+    return { status: 500, code: "app_error", message: `${/[.!?]$/.test(text) ? text : `${text}.`}${saved}` }
   }
   return {
     status: 500,

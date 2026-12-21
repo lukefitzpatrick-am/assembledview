@@ -30,7 +30,7 @@ import {
 import type { Publisher } from "@/lib/types/publisher"
 import { normalizePublisherRecord } from "@/lib/publisher/normalizePublisher"
 import { apiFailureToast } from "@/components/ui/apiFailureToast"
-import { readApiError } from "@/lib/http/readApiError"
+import { fieldErrorsOnForm, readApiError } from "@/lib/http/readApiError"
 import {
   cssHexFromStored,
   NATIVE_COLOR_INPUT_FALLBACK,
@@ -131,7 +131,7 @@ export function EditPublisherForm({ publisher, onSuccess, onDirtyChange }: EditP
       if (!response.ok) {
         const failure = await readApiError(response, "The publisher wasn't saved. Try again. Nothing was saved.")
         // A name or ID clash shows on its field, not in a toast (B58).
-        if (showServerFieldErrors(form, failure.fieldErrors, PUBLISHER_FIELD_LABELS)) return
+        if (showServerFieldErrors(form, fieldErrorsOnForm(failure, Object.keys(form.getValues())), PUBLISHER_FIELD_LABELS)) return
         // Q858-869: the server's plain words and reference, once.
         toast(apiFailureToast(`Couldn't save ${data.publisher_name || publisher.publisher_name || "the publisher"}`, failure))
         return

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { EDIT_CLIENT_FIELD_LABELS } from "@/lib/clients/editClientFormSchema"
 
 import { columnOfParameter, describeError, loggableCause, newErrorRef } from "../apiError"
-import { apiFailureFromBody, failureText } from "../readApiError"
+import { apiFailureFromBody, failureText, fieldErrorsOnForm } from "../readApiError"
 
 /** The live Humanforce save (21 Dec): Drizzle wraps postgres-js 22P02 on $12 = keyphone. */
 function humanforceError() {
@@ -159,5 +159,25 @@ describe("apiFailureFromBody", () => {
   it("an expired sign-in says so", () => {
     expect(apiFailureFromBody(401, { error: "Unauthorized" }, "x").message).toBe("Unauthorized")
     expect(apiFailureFromBody(401, null, "x").message).toMatch(/sign-in has expired/)
+  })
+})
+
+describe("review fixes", () => {
+  it("a missing Anthropic key is a set-up fault", () => {
+    const e = new Error("Could not resolve authentication method. Expected either apiKey or authToken to be set.")
+    expect(describeError(e, { saved: "read" }).code).toBe("ava_setup")
+  })
+
+  it("app text is kept with the saved line; a code fault never shows", () => {
+    expect(describeError(new Error("That task is archived"), { appErrorText: true }).message).toBe("That task is archived. Nothing was saved.")
+    const fault = describeError(new TypeError("Cannot read properties of undefined (reading 'id')"), { appErrorText: true })
+    expect(fault.code).toBe("unexpected")
+    expect(fault.message).not.toMatch(/Cannot read/)
+  })
+
+  it("field errors go to fields the form has, the first with the Ref", () => {
+    const failure = { fieldErrors: { keyphone: "This isn't in a form the app can store.", nothere: "x" }, ref: "7F3KQ2" }
+    expect(fieldErrorsOnForm(failure, ["keyphone"])).toEqual({ keyphone: "This isn't in a form the app can store. Nothing was saved. Ref 7F3KQ2" })
+    expect(fieldErrorsOnForm(failure, ["other"])).toEqual({})
   })
 })

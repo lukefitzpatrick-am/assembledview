@@ -5,7 +5,9 @@
  *   - an API body or message that starts "Failed to" (`error: "Failed to ...`),
  *     the line that told Brad nothing on the Humanforce save;
  *   - the bare text "Unknown error";
- *   - an Error whose text is built from a bare status (`Error(\`... ${res.status}\`)`).
+ *   - an Error whose text is built from a bare status (`Error(\`... ${res.status}\`)`);
+ *   - `new Error("Failed to ...")`, a toast `title: "Failed to ..."` and
+ *     "Internal server error".
  * New messages use lib/http/apiErrorResponse.server.ts (server) and
  * lib/http/readApiError.ts (screen) instead. See docs/brain/CONVENTIONS.md
  * "Error messages".
@@ -24,6 +26,9 @@ export const PATTERNS = [
   /\b(?:error|message)\s*:\s*["'`]Failed to /g,
   /["'`]Unknown error["'`]/g,
   /Error\(\s*`[^`]*\$\{\s*[\w.]*\.status\s*\}[^`]*`\s*\)/g,
+  /new Error\(\s*["'`]Failed to /g,
+  /\btitle\s*:\s*["'`]Failed to /g,
+  /["'`]Internal server error["'`]/gi,
 ]
 
 export function countVague(text) {

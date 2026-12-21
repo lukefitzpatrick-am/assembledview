@@ -138,9 +138,10 @@ function ErrorsPage() {
             </TableHeader>
             <TableBody>
               {shown.map((e) => {
-                const open = openRef === e.ref
+                const key = `${e.ref}-${e.occurredAt}`
+                const open = openRef === key
                 return (
-                  <TableRow key={`${e.ref}-${e.occurredAt}`} className="align-top">
+                  <TableRow key={key} className="align-top">
                     <TableCell className="whitespace-nowrap tabular-nums">{WHEN.format(Date.parse(e.occurredAt))}</TableCell>
                     <TableCell className="font-mono">{e.ref}</TableCell>
                     <TableCell>{e.userEmail ?? "Unknown"}</TableCell>
@@ -150,8 +151,8 @@ function ErrorsPage() {
                     </TableCell>
                     <TableCell className="max-w-md">
                       {e.message}
-                      {open ? (
-                        <dl id={`error-${e.ref}`} className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      {(
+                        <dl id={`error-${e.ref}-${e.occurredAt}`} hidden={!open} className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-muted-foreground">
                           <dt>Code</dt>
                           <dd className="font-mono">{e.code}</dd>
                           <dt>Field</dt>
@@ -163,15 +164,15 @@ function ErrorsPage() {
                           <dt>Cause</dt>
                           <dd className="font-mono break-all">{e.cause ?? "None recorded"}</dd>
                         </dl>
-                      ) : null}
+                      )}
                     </TableCell>
                     <TableCell>
                       <Button
                         size="sm"
                         variant="outline"
                         aria-expanded={open}
-                        aria-controls={`error-${e.ref}`}
-                        onClick={() => setOpenRef(open ? null : e.ref)}
+                        aria-controls={`error-${e.ref}-${e.occurredAt}`}
+                        onClick={() => setOpenRef(open ? null : key)}
                       >
                         {open ? "Hide details" : "Details"}
                       </Button>

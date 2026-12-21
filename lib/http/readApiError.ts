@@ -65,3 +65,15 @@ export function failureText(failure: Pick<ApiFailure, "message" | "ref">): strin
   return failure.ref ? `${failure.message} Ref ${failure.ref}` : failure.message
 }
 
+
+/**
+ * The refusal's field errors for the fields this form has, the first one
+ * ending with "Nothing was saved. Ref 7F3KQ2" (Q858, Q859). Empty when the
+ * form has none of them, so the caller shows the notice instead.
+ */
+export function fieldErrorsOnForm(failure: Pick<ApiFailure, "fieldErrors" | "ref">, fields: readonly string[]): Record<string, string> {
+  const shown = Object.entries(failure.fieldErrors).filter(([name, message]) => message && fields.includes(name))
+  return Object.fromEntries(
+    shown.map(([name, message], index) => [name, index === 0 ? failureText({ message: `${message} Nothing was saved.`, ref: failure.ref }) : message]),
+  )
+}

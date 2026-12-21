@@ -17,6 +17,8 @@ import { catchPlanDraftAction } from "@/lib/mediaplan/planWizardSaveBar"
 import { emptyLinesRemovedNotice } from "@/lib/mediaplan/stripEmptyLineItems"
 import { PLAN_CHANNEL_KEYS, type PlanChannelKey, type PlanChannelRecord } from "./planChannels"
 import { publishCheckFromRefusal, publishRefusedToast, type PlanPublishCheck } from "./publishValidation"
+import { apiFailureToast } from "@/components/ui/apiFailureToast"
+import { failureText } from "@/lib/http/readApiError"
 
 /**
  * The steps both plan pages run on the `POST /api/plans/save` answer (S3
@@ -111,9 +113,9 @@ export function handlePlanSaveRefusal<T extends SaveStatusLike>(
                   ? data.error || "Unique constraint violated on save"
                   : data.error || "The plan wasn't saved. Try again. Nothing was saved."
   // Q858-869: the reference goes with the words, so it can be found on Admin > Errors.
-  const withRef = data.ref ? `${human} Ref ${data.ref}` : human
-  updateSaveStatus(SAVE_STEP, "error", withRef)
-  toast({ variant: "destructive", title: "Couldn't save the plan", description: withRef })
+  const failure = { message: human, ref: data.ref, detail: data.detail }
+  updateSaveStatus(SAVE_STEP, "error", failureText(failure))
+  toast(apiFailureToast("Couldn't save the plan", failure))
   return "failed"
 }
 

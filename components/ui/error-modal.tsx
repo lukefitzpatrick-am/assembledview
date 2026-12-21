@@ -1,5 +1,7 @@
 "use client"
 
+import type * as React from "react"
+
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { XCircle } from "lucide-react"
@@ -8,7 +10,7 @@ interface ErrorModalProps {
   isOpen: boolean
   onClose: () => void
   title: string
-  message: string
+  message: React.ReactNode
 }
 
 export function ErrorModal({ isOpen, onClose, title, message }: ErrorModalProps) {

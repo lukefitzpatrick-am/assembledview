@@ -37,6 +37,8 @@ const PUBLISHER = {
   pub_television: true,
 }
 
+// Q859: the first field's message also says nothing was saved.
+const SAVED = " Nothing was saved."
 const CLASH = "Publisher ID \"seven\" is already used by Seven (id 3). Publisher IDs must be unique (case and spaces are ignored)."
 
 let container: HTMLDivElement
@@ -157,11 +159,11 @@ describe("Add publisher: errors on the field (B58)", () => {
     expect(onSuccess).not.toHaveBeenCalled()
     expect(toastMock).not.toHaveBeenCalled()
     expect(field("publisherid").getAttribute("aria-invalid")).toBe("true")
-    expect(describedText(field("publisherid"))).toEqual([CLASH])
+    expect(describedText(field("publisherid"))).toEqual([CLASH + SAVED])
     expect(field("publisher_name").getAttribute("aria-invalid")).toBe("false")
     expect(document.activeElement).toBe(field("publisherid"))
     expect(assertive().children).toHaveLength(1)
-    expect(assertive().textContent).toBe(`Fix 1 field: Publisher ID: ${CLASH}`)
+    expect(assertive().textContent).toBe(`Fix 1 field: Publisher ID: ${CLASH}${SAVED}`)
     expect(button("Create Publisher").disabled).toBe(false)
   })
 
@@ -195,9 +197,9 @@ describe("Edit publisher: errors on the field (B58)", () => {
 
     expect(onSuccess).not.toHaveBeenCalled()
     expect(toastMock).not.toHaveBeenCalled()
-    expect(describedText(field("publisher_name"))).toEqual([message])
+    expect(describedText(field("publisher_name"))).toEqual([message + SAVED])
     expect(document.activeElement).toBe(field("publisher_name"))
-    expect(assertive().textContent).toBe(`Fix 1 field: Publisher Name: ${message}`)
+    expect(assertive().textContent).toBe(`Fix 1 field: Publisher Name: ${message}${SAVED}`)
   })
 
   it("a blank name is refused on the field before any request", async () => {
@@ -263,7 +265,7 @@ describe("Server field errors under the saving window (B58fix R1)", () => {
     expect(field("publisherid").getAttribute("aria-invalid")).toBe("true")
     expect(document.activeElement).toBe(field("publisher_name"))
     expect(assertive().children).toHaveLength(1)
-    expect(assertive().textContent).toBe(`Fix 2 fields: Publisher Name: ${NAME_CLASH}; Publisher ID: ${CLASH}`)
+    expect(assertive().textContent).toBe(`Fix 2 fields: Publisher Name: ${NAME_CLASH}${SAVED}; Publisher ID: ${CLASH}`)
   })
 
   it("add: a name and ID clash that lands before the window draws also focuses the first field", async () => {
@@ -321,7 +323,7 @@ describe("Server field errors under the saving window (B58fix R1)", () => {
 
     expect(toastMock).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(field("publisher_name"))
-    expect(assertive().textContent).toBe(`Fix 1 field: Publisher Name: ${NAME_CLASH}`)
+    expect(assertive().textContent).toBe(`Fix 1 field: Publisher Name: ${NAME_CLASH}${SAVED}`)
   })
 })
 
