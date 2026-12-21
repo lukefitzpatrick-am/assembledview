@@ -80,6 +80,9 @@ jobs:
       - name: Any-ratchet self-test
         run: npm run test:any-ratchet
 
+      - name: Vague error text only goes down
+        run: npm run check:vague-errors
+
       - name: Calendar code outside lib/dates only goes down
         run: npm run check:date-boundaries
 
