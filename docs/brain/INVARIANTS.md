@@ -721,3 +721,4 @@ Detail by id: [modules/admin-misc.md](./modules/admin-misc.md#invariant-detail).
 - **An archived client keeps all its history and gets nothing new.** Archiving sets `clients.archived_at` (never a delete) and is refused while the … [I-582]
 - **An archived client's Team is archived, never deleted, 60 days after the last client on its code is archived.** Teams' own archive only (read only, reversible). … [I-583]
 - **A client's contract alerts 90 days before the date someone must act.** For a contract that rolls over, that is the last day to give written notice … [I-584]
+- **The client information form carries no fees or commercial terms, and AV never sends it.** A person downloads it and sends it; answers … [I-586]

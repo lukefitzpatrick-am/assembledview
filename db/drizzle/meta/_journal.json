@@ -582,6 +582,13 @@
       "when": 1797817727095,
       "tag": "0091_app_error_events",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797821155455,
+      "tag": "0092_client_onboarding_forms",
+      "breakpoints": true
     }
   ]
 }

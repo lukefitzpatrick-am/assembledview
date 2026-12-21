@@ -204,3 +204,28 @@ export const clientContractFiles = pgTable(
     ),
   ],
 );
+
+/**
+ * client_onboarding_forms (migration 0190): the client information form answers that have
+ * no client column (lib/clientOnboarding/formFields.ts FORM_EXTRAS), one row per client.
+ * Read and written only by lib/clientOnboarding/forms.server.ts.
+ */
+export const clientOnboardingForms = pgTable(
+  "client_onboarding_forms",
+  {
+    clientId: bigint("client_id", { mode: "number" })
+      .primaryKey()
+      .references(() => clients.id),
+    answers: jsonb("answers").notNull().default(sql`'{}'::jsonb`),
+    updatedBy: text("updated_by").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      "client_onboarding_forms_answers_check",
+      sql`jsonb_typeof(${table.answers}) = 'object'`,
+    ),
+  ],
+);
