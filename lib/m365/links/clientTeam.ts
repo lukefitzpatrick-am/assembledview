@@ -31,7 +31,8 @@ export const GRANT_LINE = ".\\grant-provisioning-sharepoint-write.ps1 -Apply"
 export type ClientTeamDeps = {
   writer: Pick<GraphWriter, "createGroup" | "teamFromGroup">
   sharepointHost: string
-  siteAccess(sitePath: string): Promise<SiteAccess>
+  /** `grant` false: only look (the "is there a site already?" check must never grant). */
+  siteAccess(sitePath: string, grant?: boolean): Promise<SiteAccess>
   existingLink(code: string): Promise<{ teamId: string; webUrl: string } | null>
   /** The group an earlier press made (its id is the detail of the client_group_made log line). */
   rememberedGroup(code: string): Promise<string | null>
@@ -81,7 +82,7 @@ export async function createClientTeamWith(d: ClientTeamDeps, input: ClientTeamI
   let groupId = await d.rememberedGroup(code)
   if (!groupId) {
     // A site with this address already belongs to a Team someone made by hand: link that one instead.
-    if ((await d.siteAccess(sitePath)) !== "site_pending") {
+    if ((await d.siteAccess(sitePath, false)) !== "site_pending") {
       return fail(409, `${sitePath} already exists, so this client probably has a Team already. Link it with the picker instead.`)
     }
     groupId = await d.writer.createGroup({ displayName: name, mailNickname: `cli-${code}`, description: `Assembled Media client: ${name}`, owners, members, isPublic: input.isPublic === true })

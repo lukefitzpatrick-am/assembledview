@@ -247,7 +247,7 @@ Detail by id: [modules/media-plans.md](./modules/media-plans.md#invariant-detail
 
 - Campaign follows are staff only: no client route reads `campaign_follows`, and a client never sees who follows a campaign. … [I-193]
 - Microsoft 365 links (`m365_links`) are admin only, and the app never creates, moves, renames or deletes anything in Microsoft 365 from them. … [I-194]
-- AV writes to Microsoft 365 only through `lib/m365/links/write.ts` on the provisioning certificate (never a client secret), POSTs that make something … [I-195]
+- AV writes to Microsoft 365 only through `lib/m365/links/write.ts` on the provisioning certificate (never a client secret), plus one site grant on client sites by the Site Grant app, POSTs that make something … [I-195]
 
 ## Naming / trafficking law
 

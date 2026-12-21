@@ -21,7 +21,7 @@ export function parseCertPem(pemBase64: string): { keyPem: string; certPem: stri
   const pem = Buffer.from(pemBase64.trim(), "base64").toString("utf8")
   const key = /-----BEGIN (?:RSA )?PRIVATE KEY-----[\s\S]+?-----END (?:RSA )?PRIVATE KEY-----/.exec(pem)?.[0]
   const cert = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/.exec(pem)?.[0]
-  if (!key || !cert) throw new Error("M365_PROVISIONING_CERT_PEM_BASE64 must hold both the private key and the certificate.")
+  if (!key || !cert) throw new Error("The certificate setting (M365_PROVISIONING_CERT_PEM_BASE64 or M365_SITE_GRANT_CERT_PEM_BASE64) must hold both the private key and the certificate.")
   const thumb = new X509Certificate(cert).fingerprint.replace(/:/g, "")
   return { keyPem: key, certPem: cert, x5t: b64url(Buffer.from(thumb, "hex")) }
 }
@@ -73,7 +73,7 @@ export function createCertGraphToken(input: { credentials: CertCredentials; tran
       } catch {
         // not JSON
       }
-      throw new Error(`Entra refused the provisioning certificate (${res.status})${detail}`)
+      throw new Error(`Entra refused the certificate for app ${input.credentials.clientId} (${res.status})${detail}`)
     }
     const json = JSON.parse(res.bodyText) as { access_token?: string; expires_in?: number }
     if (!json.access_token) throw new Error("Entra token response missing access_token")

@@ -18,6 +18,7 @@ import { createClientTeamWith, type ClientTeamInput, type ClientTeamResult, type
 import { provisioningClients } from "@/lib/m365/links/create.server"
 import { GraphReadError } from "@/lib/m365/links/graph"
 import { insertLinks } from "@/lib/m365/links/store.server"
+import { grantSiteWrite } from "@/lib/m365/links/siteGrant.server"
 import { NB_SITE_PATH } from "@/lib/newBusiness/teams.server"
 import { prospectChannelName } from "@/lib/newBusiness/opportunity"
 
@@ -30,7 +31,7 @@ const graphFail = (err: unknown, fallback: string): Fail =>
   fail(err instanceof GraphReadError ? (err.status === 429 ? 429 : err.status === 403 ? 403 : 502) : 502, err instanceof Error ? err.message : fallback)
 
 /** Read the site's library: 403 means it is there but AV has no grant, 404 that Microsoft hasn't made it yet. */
-async function siteAccess(sitePath: string): Promise<SiteAccess> {
+async function readAccess(sitePath: string): Promise<SiteAccess> {
   try {
     await provisioningClients().reader.listRootFolders(sitePath)
     return "ready"
@@ -40,6 +41,25 @@ async function siteAccess(sitePath: string): Promise<SiteAccess> {
     throw err
   }
 }
+
+/**
+ * The site's access. With the Site Grant helper set up (option 2, Luke 22 Dec),
+ * a site that is there first gets write (a read-only grant reads fine but
+ * can't write, so the helper always checks). Microsoft can take a few seconds
+ * to honour a new grant: read again up to 3 times. Without the helper, as before.
+ */
+async function siteAccess(sitePath: string, code: string, actor: string, grant = true): Promise<SiteAccess> {
+  const first = await readAccess(sitePath)
+  if (!grant || first === "site_pending") return first
+  const granted = await grantSiteWrite(sitePath, code, actor)
+  if (granted === null || granted instanceof Error || granted === "already") return first
+  for (let i = 0; i < 3; i++) {
+    await new Promise((r) => setTimeout(r, GRANT_WAIT_MS))
+    if ((await readAccess(sitePath)) === "ready") return "ready"
+  }
+  return "needs_grant"
+}
+const GRANT_WAIT_MS = process.env.NODE_ENV === "test" ? 0 : 3000
 
 export async function createClientTeam(input: ClientTeamInput): Promise<ClientTeamResult | Fail> {
   const pre = await preflight()
@@ -54,7 +74,7 @@ export async function createClientTeam(input: ClientTeamInput): Promise<ClientTe
       {
         writer,
         sharepointHost: SHAREPOINT_HOST,
-        siteAccess,
+        siteAccess: (p, grant) => siteAccess(p, code, input.actor, grant),
         async existingLink(c) {
           const [l] = await db
             .select({ teamId: m365Links.teamId, webUrl: m365Links.webUrl })

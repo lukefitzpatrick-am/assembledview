@@ -20,7 +20,12 @@ import { createGraphReader, GraphReadError } from "@/lib/m365/links/graph"
 import { ChannelClashError, provisionCampaign, type CampaignLinkState, type ProvisionResult } from "@/lib/m365/links/provision"
 import { sitePathOf } from "@/lib/m365/links/scan"
 import { latestCampaignTemplate } from "@/lib/m365/links/templates.server"
+import { clientSitePath } from "@/lib/m365/links/siteGrant"
+import { grantSiteWrite, noSiteAccessText } from "@/lib/m365/links/siteGrant.server"
 import { createGraphWriter } from "@/lib/m365/links/write"
+
+/** Microsoft can take a few seconds to honour a new site grant. */
+const GRANT_WAIT_MS = process.env.NODE_ENV === "test" ? 0 : 5000
 
 export const LINKS_STATUS_MARKER = "0149_m365_links_status"
 
@@ -51,7 +56,22 @@ export type CreateOutcome =
   | { ok: true; result: ProvisionResult }
   | { ok: false; status: number; error: string }
 
-export async function createCampaignInTeams(mbaInput: string, people: string[], actor: string): Promise<CreateOutcome> {
+export function createCampaignInTeams(mbaInput: string, people: string[], actor: string): Promise<CreateOutcome> {
+  return setUp(mbaInput, people, actor, "first")
+}
+
+/** True when the provisioning app can't read the client site at all (no grant), as opposed to some other refusal. */
+async function siteRefused(reader: ReturnType<typeof provisioningClients>["reader"], sitePath: string): Promise<boolean> {
+  try {
+    await reader.listRootFolders(sitePath)
+    return false
+  } catch (err) {
+    return err instanceof GraphReadError && err.status === 403
+  }
+}
+
+/** `run`: "first", or "after_grant" (the one run after the Site Grant helper gave write; never grants again). */
+async function setUp(mbaInput: string, people: string[], actor: string, run: "first" | "after_grant"): Promise<CreateOutcome> {
   const missing = missingWriteEnv()
   if (missing.length) return { ok: false, status: 503, error: `Writing to Microsoft 365 needs the provisioning certificate. Missing: ${missing.join(", ")}.` }
   if (!(await isMarkerApplied(LINKS_STATUS_MARKER))) return { ok: false, status: 503, error: "Run SQL 0148 and 0149 first." }
@@ -144,6 +164,19 @@ export async function createCampaignInTeams(mbaInput: string, people: string[], 
     if (rowId !== null) await db.update(m365Links).set({ status: "failed", lastError: message.slice(0, 1000), updatedAt: sql`now()` }).where(eq(m365Links.id, rowId))
     await log("campaign_failed", "failure", message)
     if (err instanceof ChannelClashError) return { ok: false, status: 409, error: message }
+    // No write grant on the client's site yet (a Team AV made, C-816): the Site Grant helper adds it and
+    // set-up runs once more, picking up the channel it already made. Without the helper, say so plainly.
+    if (err instanceof GraphReadError && err.status === 403) {
+      // A read-only grant reads fine and still refuses writes, so the helper checks on any 403 ("already" when it has write).
+      const site = clientSitePath(sitePath, code)
+      const granted = site && run === "first" ? await grantSiteWrite(site, code, actor) : null
+      if (granted === "granted" || granted === "upgraded") {
+        await new Promise((r) => setTimeout(r, GRANT_WAIT_MS))
+        return setUp(mbaInput, people, actor, "after_grant")
+      }
+      if (run === "after_grant") return { ok: false, status: 403, error: noSiteAccessText(sitePath, true) }
+      if (granted === null && (await siteRefused(reader, sitePath))) return { ok: false, status: 403, error: noSiteAccessText(sitePath) }
+    }
     if (rowId === null && /m365_links_active_record_uq|duplicate key/i.test(message)) {
       return { ok: false, status: 409, error: "This campaign is already being set up. Refresh the page." }
     }
