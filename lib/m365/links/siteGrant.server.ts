@@ -15,7 +15,7 @@ import { grantSiteWriteWith, type SiteGrantOutcome } from "@/lib/m365/links/site
 
 const ENV = ["M365_TENANT_ID", "M365_PROVISIONING_CLIENT_ID", "M365_SITE_GRANT_CLIENT_ID", "M365_SITE_GRANT_CERT_PEM_BASE64"] as const
 
-export const siteGrantReady = () => ENV.every((n) => process.env[n]?.trim())
+const siteGrantReady = () => ENV.every((n) => process.env[n]?.trim())
 
 async function log(code: string, actor: string, outcome: "success" | "failure", detail: string) {
   try {

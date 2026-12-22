@@ -22,7 +22,7 @@ export type SiteGrantDeps = {
 }
 
 /** Client sites only: the helper never touches any other site. */
-export const CLIENT_SITE_PATH = /^\/sites\/cli-[a-z0-9]{2,20}$/
+const CLIENT_SITE_PATH = /^\/sites\/cli-[a-z0-9]{2,20}$/
 
 /** The client's own site, whatever case its stored address has; null for anything else (a wrongly linked client never grants on another's site). */
 export function clientSitePath(sitePath: string | null | undefined, code: string): string | null {

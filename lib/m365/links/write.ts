@@ -458,7 +458,7 @@ export function campaignChannelName(campaignName: string, mba: string, prefix = 
 }
 
 /** What a campaign channel becomes 3 months after it ends (Q911-913): "zz - <campaign name> - <mba>", still at most 50 characters. */
-export const ZZ_CHANNEL_PREFIX = "zz - "
+const ZZ_CHANNEL_PREFIX = "zz - "
 export const zzChannelName = (campaignName: string, mba: string) => campaignChannelName(campaignName, mba, ZZ_CHANNEL_PREFIX)
 /** True for a channel or folder name the zz rule already gave (any case or spacing). */
 export const isZzName = (name: string) => /^zz\s*-\s/i.test(name.trim())
