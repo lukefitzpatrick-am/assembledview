@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm"
 import {
   bigint,
   boolean,
+  check,
   date,
   foreignKey,
   index,
@@ -86,9 +87,12 @@ export const mediaPlanVersions = pgTable(
   mediaPlanFile: jsonb('media_plan_file'),
   mbaPdfFile: jsonb('mba_pdf_file'),
   aaMediaPlanFile: jsonb('aa_media_plan_file'),
+  /** 0192: extra fees inside the fee total (Q1006), `lib/mediaplan/extraFees.ts` shape. Never a line item. */
+  extraFees: jsonb('extra_fees').notNull().default(sql`'[]'::jsonb`),
   },
   (table) => [
     unique().on(table.masterId, table.versionNumber),
+    check("media_plan_versions_extra_fees_check", sql`jsonb_typeof(${table.extraFees}) = 'array'`),
     index("idx_mpv_published_at")
       .on(table.publishedAt)
       .where(sql`${table.publishedAt} IS NOT NULL`),
