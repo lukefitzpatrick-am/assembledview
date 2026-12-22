@@ -242,49 +242,50 @@ function overlapsRange(
   return itemStart <= rangeEnd && itemEnd >= rangeStart
 }
 
-function filterBillingScheduleByRange(
-  billingSchedule: any[],
+/**
+ * The days a schedule entry covers. A month entry ("December 2026") covers its
+ * whole month, so a campaign that starts after the 1st keeps its first month.
+ * A dated entry (period start, date) covers that day. Null when unreadable.
+ */
+function scheduleEntrySpan(entry: unknown, dayKeys: readonly string[]): { start: Date; end: Date } | null {
+  const rec = (entry && typeof entry === "object" ? entry : {}) as Record<string, unknown>
+  const monthRaw = rec.month || rec.monthYear || rec.billingMonth || rec.billing_month
+  const raw = monthRaw || dayKeys.map((key) => rec[key]).find(Boolean)
+  const d = raw ? new Date(raw as string | number | Date) : null
+  if (!d || Number.isNaN(d.getTime())) return null
+  if (!monthRaw) return { start: startOfDay(d), end: endOfDay(d) }
+  return {
+    start: new Date(d.getFullYear(), d.getMonth(), 1),
+    end: endOfDay(new Date(d.getFullYear(), d.getMonth() + 1, 0)),
+  }
+}
+
+function filterScheduleByRange<T>(
+  schedule: T[],
   rangeStart: Date,
-  rangeEnd: Date
-): any[] {
+  rangeEnd: Date,
+  dayKeys: readonly string[]
+): T[] {
   const rs = startOfDay(rangeStart)
   const re = endOfDay(rangeEnd)
-  return billingSchedule.filter((entry) => {
-    const raw =
-      entry?.month ||
-      entry?.monthYear ||
-      entry?.billingMonth ||
-      entry?.billing_month ||
-      entry?.period_start ||
-      entry?.periodStart ||
-      entry?.date
-    const d = raw ? new Date(raw) : null
-    if (!d || Number.isNaN(d.getTime())) return true
-    return overlapsRange(startOfDay(d), endOfDay(d), rs, re)
+  return schedule.filter((entry) => {
+    const span = scheduleEntrySpan(entry, dayKeys)
+    if (!span) return true
+    return overlapsRange(span.start, span.end, rs, re)
   })
 }
 
-function filterDeliveryScheduleByRange(
-  deliverySchedule: any[],
-  rangeStart: Date,
-  rangeEnd: Date
-): any[] {
-  const rs = startOfDay(rangeStart)
-  const re = endOfDay(rangeEnd)
-  return deliverySchedule.filter((entry) => {
-    const raw =
-      entry?.month ||
-      entry?.monthYear ||
-      entry?.billingMonth ||
-      entry?.billing_month ||
-      entry?.period_start ||
-      entry?.periodStart ||
-      entry?.date ||
-      entry?.startDate
-    const d = raw ? new Date(raw) : null
-    if (!d || Number.isNaN(d.getTime())) return true
-    return overlapsRange(startOfDay(d), endOfDay(d), rs, re)
-  })
+function filterBillingScheduleByRange(billingSchedule: any[], rangeStart: Date, rangeEnd: Date): any[] {
+  return filterScheduleByRange(billingSchedule, rangeStart, rangeEnd, ["period_start", "periodStart", "date"])
+}
+
+function filterDeliveryScheduleByRange(deliverySchedule: any[], rangeStart: Date, rangeEnd: Date): any[] {
+  return filterScheduleByRange(deliverySchedule, rangeStart, rangeEnd, [
+    "period_start",
+    "periodStart",
+    "date",
+    "startDate",
+  ])
 }
 
 function extractLineItemDateRange(item: any): {
