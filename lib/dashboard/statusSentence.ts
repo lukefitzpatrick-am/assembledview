@@ -25,7 +25,11 @@ function isFiniteNumber(value: unknown): value is number {
 }
 
 function isBehindOrCritical(status: string): boolean {
-  return status === "behind" || status === "over-pacing" || status === "critical"
+  return status === "behind" || status === "critical"
+}
+
+function isAheadOrOver(status: string): boolean {
+  return status === "ahead" || status === "over-pacing"
 }
 
 function spendGapLabel(expectedSpend: number | undefined, actualSpend: number | undefined): string {
@@ -77,8 +81,17 @@ export function statusSentence(input: StatusSentenceInput): string {
     return "Delivery is ahead on impressions and under on spend because media is buying cheaper than planned."
   }
 
+  // Nothing expected yet: no pace to read, so never "on track".
+  if (pacingStatus === "no-data") {
+    return "No expected spend to compare against yet."
+  }
+
   if (isBehindOrCritical(pacingStatus)) {
     return `Spend is behind the plan by ${spendGapLabel(expectedSpend, actualSpend)}. See the channel cards below for where.`
+  }
+
+  if (isAheadOrOver(pacingStatus)) {
+    return `Spend is ahead of the plan by ${spendGapLabel(actualSpend, expectedSpend)}. See the channel cards below for where.`
   }
 
   return "Delivery is on track against the plan."

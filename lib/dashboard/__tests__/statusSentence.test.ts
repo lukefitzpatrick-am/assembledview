@@ -63,7 +63,7 @@ test("rule b: impressions ahead of spend and cheaper CPM", () => {
   )
 })
 
-test("rule c: behind spend (and critical / over-pacing)", () => {
+test("rule c: behind spend (and critical)", () => {
   const behind = statusSentence({
     pacingStatus: "behind",
     spendPct: 0.8,
@@ -77,13 +77,41 @@ test("rule c: behind spend (and critical / over-pacing)", () => {
   )
 
   const critical = statusSentence({
-    pacingStatus: "over-pacing",
+    pacingStatus: "critical",
     spendPct: 0.9,
     impressionsPct: 0.9,
     expectedSpend: 10_000,
     actualSpend: 4_000,
   })
   assert.equal(critical, behind)
+})
+
+test("over pacing and ahead read ahead of the plan, never behind", () => {
+  for (const pacingStatus of ["over-pacing", "ahead"] as const) {
+    assert.equal(
+      statusSentence({
+        pacingStatus,
+        spendPct: 1,
+        impressionsPct: 1,
+        expectedSpend: 2_321.43,
+        actualSpend: 2_740.92,
+      }),
+      `Spend is ahead of the plan by ${formatMoney(419.49, { decimals: 0 })}. See the channel cards below for where.`,
+    )
+  }
+})
+
+test("nothing expected yet never reads on track", () => {
+  assert.equal(
+    statusSentence({
+      pacingStatus: "no-data",
+      spendPct: 0,
+      impressionsPct: 0,
+      expectedSpend: 0,
+      actualSpend: 2_740.92,
+    }),
+    "No expected spend to compare against yet.",
+  )
 })
 
 test("undefined actualSpend never uses behind-by-$X; falls through to no delivery reported", () => {
