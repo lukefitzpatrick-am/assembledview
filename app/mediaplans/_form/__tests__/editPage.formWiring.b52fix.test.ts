@@ -256,3 +256,17 @@ test("S3 A1 (C-354): the form comes from usePlanForm with the shared header name
   const header = save.indexOf("void showHeaderIssues()")
   assert.ok(header > 0 && header < save.indexOf("const saveStop = planSavePreflight("))
 })
+
+test("C-817: the PC4 worksheet reads each line's new total from the auto months with lines attached", () => {
+  const save = constFnText("handleSaveAll")
+  // The bare auto reference holds month totals only, so every line read from it is $0.
+  assert.ok(save.includes('attachLineItemsToMonths(\n          deepCloneBillingMonthsState(autoReferenceBillingMonths),\n          "billing",\n          lineItemSnapshotsForSave\n        )'))
+  for (const read of [
+    "sumLineMediaAcrossMonths(autoMonthsWithLines, lineItemId)",
+    "collectLineMonthPairs(autoMonthsWithLines, choice.lineItemId)",
+    "autoMonthsForMediaTotals: autoMonthsWithLines,",
+  ]) {
+    assert.equal(count(save, read), 1, read)
+  }
+  assert.equal(count(save, "sumLineMediaAcrossMonths(autoReferenceBillingMonths"), 0)
+})

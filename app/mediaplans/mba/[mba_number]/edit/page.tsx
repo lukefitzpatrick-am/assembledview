@@ -6129,9 +6129,16 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         autoReferenceBillingMonths.length > 0
       ) {
         const manualIds = listManualOverrideLineIds(workingBillingMonths).media
+        // C-817: the auto reference holds month totals only. Attach the lines
+        // being saved, or every line's "Now" total reads as $0.
+        const autoMonthsWithLines = attachLineItemsToMonths(
+          deepCloneBillingMonthsState(autoReferenceBillingMonths),
+          "billing",
+          lineItemSnapshotsForSave
+        )
         const collisionInputs = manualIds.map((lineItemId) => {
           const oldTotal = sumLineMediaAcrossMonths(workingBillingMonths, lineItemId)
-          const newTotal = sumLineMediaAcrossMonths(autoReferenceBillingMonths, lineItemId)
+          const newTotal = sumLineMediaAcrossMonths(autoMonthsWithLines, lineItemId)
           const label =
             mbaBillingScopeLines.find((l) =>
               billingOverrideLineIdsMatch(l.lineItemId, lineItemId)
@@ -6179,7 +6186,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                 balancingMonth: applied.balancingMonth,
               })
               // Prefer exact auto month amounts when available
-              const autoPairs = collectLineMonthPairs(autoReferenceBillingMonths, choice.lineItemId)
+              const autoPairs = collectLineMonthPairs(autoMonthsWithLines, choice.lineItemId)
               if (autoPairs.length) {
                 for (const p of autoPairs) {
                   const mediaKey =
@@ -6245,7 +6252,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
                 versionId: versionIdForOverrides,
                 mbaNumber,
                 months: nextMonths,
-                autoMonthsForMediaTotals: autoReferenceBillingMonths,
+                autoMonthsForMediaTotals: autoMonthsWithLines,
                 metaByLine: manualBillingOverrideMetaRef.current,
                 getBurstsForLine: getBurstsForLineOnSave,
               })
