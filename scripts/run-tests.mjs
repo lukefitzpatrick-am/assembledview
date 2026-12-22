@@ -117,8 +117,10 @@ async function runNode(files, root) {
   stream.on("test:fail", (e) => {
     if (e.todo === undefined) failed++
   })
-  stream.on("test:enqueue", ({ file }) => {
-    if (file) rowOf(file).started++
+  // Node's placeholder test for the file itself. Node 24 also enqueues it; Node 22 does not.
+  const isFilePlaceholder = (file, name, nesting) => nesting === 0 && path.resolve(String(name)) === path.resolve(file)
+  stream.on("test:enqueue", ({ file, name, nesting }) => {
+    if (file && !isFilePlaceholder(file, name, nesting)) rowOf(file).started++
   })
   stream.on("test:summary", ({ file, counts: c }) => {
     if (file) rowOf(file).summary = c
@@ -127,7 +129,7 @@ async function runNode(files, root) {
     stream.on(type, ({ file, name, nesting, skip, todo, details }) => {
       if (!file) return
       const row = rowOf(file)
-      if (nesting === 0 && path.resolve(String(name)) === path.resolve(file)) {
+      if (isFilePlaceholder(file, name, nesting)) {
         // Node's placeholder for the file: it fails when the process exits non-zero (no failed test to blame) or times out.
         if (type === "test:fail") row.exit = exitReason(details?.error)
         return
