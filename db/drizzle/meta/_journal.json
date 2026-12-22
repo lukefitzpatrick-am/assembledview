@@ -589,6 +589,13 @@
       "when": 1797821155455,
       "tag": "0092_client_onboarding_forms",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797977115892,
+      "tag": "0094_plan_extra_fees",
+      "breakpoints": true
     }
   ]
 }

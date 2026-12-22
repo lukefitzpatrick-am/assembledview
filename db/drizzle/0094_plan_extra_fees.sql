@@ -1,0 +1,2 @@
+ALTER TABLE "media_plan_versions" ADD COLUMN "extra_fees" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "media_plan_versions" ADD CONSTRAINT "media_plan_versions_extra_fees_check" CHECK (jsonb_typeof("media_plan_versions"."extra_fees") = 'array');
