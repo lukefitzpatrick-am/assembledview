@@ -20,7 +20,7 @@ import "server-only"
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import { getDb } from "@/db"
-import { m365CampaignMoves, m365Links, m365PreviousCampaignClients, mediaPlanMasters, mediaPlanVersions } from "@/db/schema"
+import { m365CampaignMoves, m365Links, m365PreviousCampaignClients, m365ProvisioningLog, mediaPlanMasters, mediaPlanVersions } from "@/db/schema"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { isMarkerApplied } from "@/lib/db/markers"
 import { log } from "@/lib/m365/links/campaignFolders.server"
@@ -183,6 +183,26 @@ async function latestMoves(mbas: string[]): Promise<Map<string, MoveRow>> {
   return out
 }
 
+/** MBAs whose newest move try was refused for a hold (C-831): retrying daily only fails again. */
+async function refusedOnHold(mbas: string[]): Promise<Set<string>> {
+  const out = new Set<string>()
+  if (mbas.length === 0) return out
+  const lower = [...new Set(mbas.map((m) => m.toLowerCase()))]
+  const rows = await getDb()
+    .select({ mba: m365ProvisioningLog.entityId, outcome: m365ProvisioningLog.outcome, error: m365ProvisioningLog.error })
+    .from(m365ProvisioningLog)
+    .where(and(eq(m365ProvisioningLog.action, "moved_to_previous_campaigns"), inArray(sql`lower(${m365ProvisioningLog.entityId})`, lower)))
+    .orderBy(desc(m365ProvisioningLog.id))
+  const seen = new Set<string>()
+  for (const r of rows) {
+    const key = (r.mba ?? "").toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    if (r.outcome === "failure" && r.error === HOLD_REFUSAL) out.add(key)
+  }
+  return out
+}
+
 function toCandidate(c: LinkedCampaign, reason: MoveReason): Candidate {
   return {
     mba: c.mba,
@@ -206,6 +226,7 @@ function toCandidate(c: LinkedCampaign, reason: MoveReason): Candidate {
 export async function dueToMove(codes: string[], today = getMelbourneTodayISO()): Promise<{ due: Candidate[]; held: Skip[] }> {
   const campaigns = codes.length ? await linkedCampaigns({ codes }) : []
   const moves = await latestMoves(campaigns.map((c) => c.mba))
+  const onHold = await refusedOnHold(campaigns.map((c) => c.mba))
   const due: Candidate[] = []
   const held: Skip[] = []
   for (const c of campaigns) {
@@ -213,6 +234,10 @@ export async function dueToMove(codes: string[], today = getMelbourneTodayISO())
     if (mv && !mv.undoneAt) continue
     const reason = moveReason({ status: c.status, publishedEnd: c.publishedEnd }, today)
     if (!reason) continue
+    if (onHold.has(c.mba.toLowerCase())) {
+      held.push({ mba: c.mba, clientCode: c.clientCode, why: `SharePoint refused the last move (something in the folder is on hold). The daily rule stops trying; move it by hand in SharePoint, then press Move now.` })
+      continue
+    }
     if (mv?.undoneAt) {
       held.push({ mba: c.mba, clientCode: c.clientCode, why: `Moved back by ${mv.undoneByEmail ?? "a person"} on ${mv.undoneAt.slice(0, 10)}. The daily rule leaves it alone; press Move to move it again.` })
       continue
@@ -431,8 +456,10 @@ async function renameOne(writer: GraphWriter, ctx: TeamContext, c: RenameCandida
  */
 export function plainMoveError(raw: string): string {
   if (!/accessDenied/i.test(raw) || !/on hold|cancelled by event/i.test(raw)) return raw
-  return "SharePoint refused to move this folder (it says something in it is on hold or protected, for example a retention label on a file). Nothing was changed: the folder and channel are as they were. Try moving the folder by hand in SharePoint into zz Previous Campaigns / the FY folder: SharePoint shows the reason, and if it moves, press Move now here to record it and archive the channel."
+  return HOLD_REFUSAL
 }
+const HOLD_REFUSAL =
+  "SharePoint refused to move this folder (it says something in it is on hold or protected, for example a retention label on a file). Nothing was changed: the folder and channel are as they were. Try moving the folder by hand in SharePoint into zz Previous Campaigns / the FY folder: SharePoint shows the reason, and if it moves, press Move now here to record it and archive the channel."
 
 /** Teams archives and unarchives in the background: wait (about 10 seconds at most) until the channel shows the wanted state. */
 const WAIT_MS = process.env.NODE_ENV === "test" ? 0 : 2000

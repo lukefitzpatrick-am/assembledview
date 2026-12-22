@@ -97,13 +97,12 @@ const campaign = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-/** rollout clients, then linked campaigns and latest moves twice (move list, then rename list), then moves whose archive failed */
-function queue(campaigns: unknown[], moves: unknown[] = [], retry: unknown[] = []) {
-  db.selects.push([{ clientCode: "boss", turnedOnBy: "luke", turnedOnAt: "2026-12-15" }])
-  for (let i = 0; i < 2; i++) {
-    db.selects.push(campaigns)
-    if (campaigns.length) db.selects.push(moves)
-  }
+/** rollout clients, then linked campaigns, latest moves and last move tries (move list), linked campaigns and latest moves (rename list), then moves whose archive failed */
+function queue(campaigns: unknown[], moves: unknown[] = [], retry: unknown[] = [], tries: unknown[] = []) {
+  db.selects.push([{ clientCode: "boss", turnedOnBy: "luke", turnedOnAt: "2026-12-15" }], campaigns)
+  if (campaigns.length) db.selects.push(moves, tries)
+  db.selects.push(campaigns)
+  if (campaigns.length) db.selects.push(moves)
   db.selects.push(retry)
 }
 
@@ -259,6 +258,14 @@ describe("daily rule", () => {
     await runPreviousCampaigns()
     expect(graph.calls.filter((c) => !c.startsWith("describe"))).toEqual(["archive:ch-9"])
     expect(graph.description).toMatch(/^Archived to zz Previous Campaigns \/ FY27  \|  BOSS FY27/)
+  })
+
+  it("stops retrying a folder SharePoint refused for a hold, until a person moves it (C-831)", async () => {
+    const hold = plainMoveError("accessDenied: Request was cancelled by event received")
+    queue([campaign()], [], [], [{ mba: "BOSS009", outcome: "failure", error: hold }])
+    const out = await runPreviousCampaigns()
+    expect(graph.calls.filter((c) => c.startsWith("move:"))).toEqual([])
+    expect(out).toMatchObject({ moved: [], skipped: [{ mba: "BOSS009", why: expect.stringContaining("on hold") }] })
   })
 
   it("leaves alone a campaign a person moved back (Q496)", async () => {
