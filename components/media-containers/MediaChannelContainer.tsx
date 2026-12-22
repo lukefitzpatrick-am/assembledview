@@ -110,7 +110,8 @@ export default function MediaChannelContainer({
   campaignBudget,
   campaignId,
   mediaTypes,
-  initialLineItems = [],
+  // No [] default: a fresh [] each render would wipe lines once the page drops a spent resume (Ava's Apply, Fill form).
+  initialLineItems,
   onRawLineItemsChange,
 }: MediaChannelContainerProps) {
   const shell = config.shell

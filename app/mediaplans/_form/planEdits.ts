@@ -15,10 +15,11 @@ import {
   type PlanEditLine,
 } from "@/lib/ava/lineItems/planEditOps"
 
-import type { PlanChannelKey, PlanChannelRecord } from "./planChannels"
+import { PLAN_CHANNEL_FORM_FLAG, type PlanChannelKey, type PlanChannelRecord } from "./planChannels"
 
 type Rows = Record<string, unknown>[]
 const CARD_LIFETIME_MS = 30 * 60 * 1000
+const LANDING_WAIT_MS = 5000
 
 /**
  * Q85-86: Ava's edit card on both plan pages. Pure: the rows each changed
@@ -105,7 +106,7 @@ export function usePlanEditBridge(args: {
     return planCampaignFromForm(start, end)
   }, [])
 
-  const applyPlanEdits = useCallback((edits: AvaPlanEdits): string => {
+  const applyPlanEdits = useCallback(async (edits: AvaPlanEdits): Promise<string> => {
     const { rows: next, switchOn } = planEditRows(edits, rowsOf, (k) => latest.current.isOn(k))
     const dates = edits.campaign
     if (dates) {
@@ -116,6 +117,20 @@ export function usePlanEditBridge(args: {
     }
     for (const key of switchOn) latest.current.switchOn(key)
     for (const [key, rows] of next) latest.current.hydrate(key, rows)
+    // Say "added" only once the form shows the lines: read them back as the chat would.
+    const want = [...next].map(([key, rows]) => [key, compactPlanLines(key, rows).length] as const)
+    const landed = () => want.every(([key, n]) => latest.current.isOn(key) && compactPlanLines(key, rowsOf(key)).length >= n)
+    for (let waited = 0; !landed() && waited < LANDING_WAIT_MS; waited += 100) await new Promise((r) => setTimeout(r, 100))
+    await new Promise((r) => setTimeout(r, 300)) // a late re-hydrate would empty them again: look once more
+    const missing = want.filter(([key, n]) => !latest.current.isOn(key) || compactPlanLines(key, rowsOf(key)).length < n)
+    const first = want[0]?.[0]
+    if (first && typeof document !== "undefined") {
+      document.getElementById(`media-section-${PLAN_CHANNEL_FORM_FLAG[first]}`)?.scrollIntoView({ behavior: "smooth", block: "start" })
+    }
+    if (missing.length > 0) {
+      const names = missing.map(([key]) => PLAN_EDIT_CHANNELS[key].label).join(" and ")
+      return `I applied the card, but the ${names} lines aren't showing on the form yet. Nothing is saved. Scroll to that section: if they still aren't there, ask me again (don't reload, it drops unsaved changes).`
+    }
     const added = edits.changes.filter((c) => c.before.bursts.length === 0).length
     const changed = edits.changes.length - added
     const parts = [

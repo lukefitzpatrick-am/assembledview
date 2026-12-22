@@ -104,4 +104,19 @@ describe("useStableHydration — draft resume", () => {
     })
     expect(hydrated.at(-1)).toEqual([])
   })
+  it("a spent resume dropped to undefined keeps the lines (containers must not default it to [])", () => {
+    const rows = [{ budget: "$1,000.00" }]
+    act(() => {
+      root.render(<Probe items={rows} onHydrate={(r) => hydrated.push(r)} />)
+    })
+    act(() => {
+      root.render(<Probe items={undefined} onHydrate={(r) => hydrated.push(r)} />)
+    })
+    expect(hydrated).toEqual([rows])
+    // The old container default: a new [] after a real hydrate empties the form.
+    act(() => {
+      root.render(<Probe items={[]} onHydrate={(r) => hydrated.push(r)} />)
+    })
+    expect(hydrated.at(-1)).toEqual([])
+  })
 })
