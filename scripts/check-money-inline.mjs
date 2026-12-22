@@ -55,6 +55,9 @@ const SKIP_DIRS = new Set([
   ".turbo",
   "out",
   "tmp",
+  // Untracked local folders on Luke's PC (absent in CI): scratch and pack outputs.
+  "_to_delete",
+  "Claude%20outputs",
 ])
 
 const MONEY_IDENT =

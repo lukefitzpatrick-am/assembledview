@@ -59,6 +59,7 @@ _claude_repo_snapshot.tgz
 
 # O1 / local scratch — never track
 /_to_delete/
+/Claude%20outputs/
 /tmp/
 scripts/ps1-sec-live-probe.mjs
 
