@@ -328,8 +328,9 @@ describe("delivery containers", () => {
     expect(html).toContain(DELIVERY_CHART_CHANNEL_HEIGHT_CLASS)
     // Spend first; direct digital has no spend series and opens on impressions.
     expect(html).toMatch(container.leftFormat === "currency-compact" ? /data-chart-measure="spend"/ : /data-chart-measure="(deliverable|clicks)"/)
-    // A switch only when there is more than one measure (direct video has impressions only).
-    if (container.key !== "digital-video") expect(html).toContain('aria-label="Measure"')
+    // One combined chart: no measure switch, a line beside the bars when there is a second measure.
+    expect(html).not.toContain('aria-label="Measure"')
+    if (container.key !== "digital-video") expect(html).toMatch(/data-chart-line="(deliverable|clicks)"/)
     // The dual-axis legend of the old chart is gone.
     expect(html).not.toContain('data-legend-position="under-title"')
   })

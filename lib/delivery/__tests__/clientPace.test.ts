@@ -14,7 +14,7 @@ import {
   stripTotalsFromCoverage,
   worstBand,
 } from "@/lib/delivery/clientPace"
-import { chartMeasures, plannedDaily } from "@/components/dashboard/delivery/common/ChannelDailyChart"
+import { chartMeasures, chartPair, plannedDaily } from "@/components/dashboard/delivery/common/ChannelDailyChart"
 
 function entry(partial: Partial<ChannelCoverageEntry> & Pick<ChannelCoverageEntry, "key">): ChannelCoverageEntry {
   return {
@@ -125,6 +125,17 @@ describe("daily chart measures (Q489)", () => {
     ])
     expect(chartMeasures([{ date: "2026-03-01", cost: 5, clicks: 2 }]).map((m) => m.key)).toEqual(["cost", "clicks"])
     expect(chartMeasures([{ date: "2026-03-01", amount_spent: 5, video_3s_views: 9 }])[1]!.label).toBe("Views")
+  })
+
+  it("pairs spend bars with the delivered unit as the line", () => {
+    const pair = (row: Record<string, string | number>) => {
+      const { bar, line } = chartPair(chartMeasures([{ date: "2026-03-01", ...row }]))
+      return [bar?.key, line?.key]
+    }
+    expect(pair({ amount_spent: 5, impressions: 9, clicks: 1 })).toEqual(["amount_spent", "impressions"])
+    expect(pair({ cost: 5, clicks: 2 })).toEqual(["cost", "clicks"])
+    expect(pair({ impressions: 9, clicks: 1 })).toEqual(["impressions", "clicks"])
+    expect(pair({ impressions: 9 })).toEqual(["impressions", undefined])
   })
 
   it("spreads the planned total evenly over the flight", () => {

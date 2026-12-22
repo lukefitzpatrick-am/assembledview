@@ -1,16 +1,16 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
-import { Bar, CartesianGrid, Cell, ComposedChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts"
+import { useMemo, useRef } from "react"
+import { Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts"
 
 import { ChartExportToolbar, exportCsv, exportPng } from "@/components/charts/system"
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
 import { chartExportFilename } from "@/lib/charts/chartExport"
-import { Segmented, SegmentedItem } from "@/components/ui/segmented"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 import { formatDateShort } from "@/lib/format/date"
 
 import {
+  DELIVERY_CHART_COLOUR,
   DELIVERY_CHART_HEIGHT_CLASS,
   deliveryAxisPlan,
   deliveryChartEmptyCopy,
@@ -21,7 +21,7 @@ import { daysBetweenISO, isCivilDateISO } from "@/lib/dates/civil"
 
 type Row = Record<string, string | number>
 
-/** Q489: one measure at a time. Spend, then the deliverable, then clicks. */
+/** A measure the rows carry. Spend, then the deliverable, then clicks. */
 export type ChannelChartMeasure = {
   id: "spend" | "deliverable" | "clicks"
   key: string
@@ -39,7 +39,7 @@ const MEASURE_KEYS: ReadonlyArray<Omit<ChannelChartMeasure, "planned">> = [
   { id: "clicks", key: "clicks", label: "Clicks", format: "compact" },
 ]
 
-/** Measures the rows carry, one per id, in switch order. */
+/** Measures the rows carry, one per id, in that order. */
 export function chartMeasures(
   daily: readonly Row[],
   planned: { spend?: number; deliverable?: number } = {},
@@ -52,6 +52,18 @@ export function chartMeasures(
     out.push({ ...measure, ...(total != null && total > 0 ? { planned: total } : {}) })
   }
   return out
+}
+
+/**
+ * One combined chart: the first measure as bars on the left axis, the next as
+ * a line on the right axis. Spend bars with the deliverable (or clicks) line;
+ * with no spend, the deliverable bars with a clicks line.
+ */
+export function chartPair(measures: readonly ChannelChartMeasure[]): {
+  bar: ChannelChartMeasure | undefined
+  line: ChannelChartMeasure | undefined
+} {
+  return { bar: measures[0], line: measures[1] }
 }
 
 function daysInclusive(startISO: string, endISO: string): number {
@@ -82,9 +94,9 @@ function DateTick({ x = 0, y = 0, payload, ticks }: { x?: number; y?: number; pa
 }
 
 /**
- * Daily delivery for one channel or line (Q489). Bars in the media type
- * colour (Q481), a Spend / Impressions / Clicks switch, a dashed planned
- * daily line, and today's part day in grey. One axis only.
+ * Daily delivery for one channel or line. Spend bars in the media type colour
+ * (Q481) on the left axis, the delivered unit as a line on the right axis, a
+ * dashed planned daily line for the bars, and today's part day in grey.
  */
 export function ChannelDailyChart({
   daily,
@@ -112,52 +124,60 @@ export function ChannelDailyChart({
 }) {
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const measures = useMemo(() => chartMeasures(daily, planned), [daily, planned])
-  const [picked, setPicked] = useState<ChannelChartMeasure["id"]>("spend")
-  const measure = measures.find((m) => m.id === picked) ?? measures[0]
+  const { bar: measure, line } = chartPair(measures)
   const rows = useMemo(
     () =>
       daily
         .filter((row) => !asAtDate || String(row.date) <= asAtDate || String(row.date) === todayISO)
-        .map((row) => ({ date: String(row.date ?? ""), value: measure ? Number(row[measure.key] ?? 0) : 0 })),
-    [daily, measure, asAtDate, todayISO],
+        .map((row) => ({
+          date: String(row.date ?? ""),
+          value: measure ? Number(row[measure.key] ?? 0) : 0,
+          ...(line ? { line: Number(row[line.key] ?? 0) } : {}),
+        })),
+    [daily, measure, line, asAtDate, todayISO],
   )
   const ticks = useMemo(() => new Map(deliveryAxisPlan(rows.map((r) => r.date)).map((t) => [t.iso, t])), [rows])
   const perDay = measure ? plannedDaily(measure.planned, startISO, endISO) : null
-  const config = useMemo<ChartConfig>(() => ({ value: { label: measure?.label ?? "", color: colour } }), [measure, colour])
+  const config = useMemo<ChartConfig>(
+    () => ({
+      value: { label: measure?.label ?? "", color: colour },
+      ...(line ? { line: { label: line.label, color: DELIVERY_CHART_COLOUR.metric } } : {}),
+    }),
+    [measure, line, colour],
+  )
 
   const exportPage = exportName?.mba ?? "campaign"
   const exportTitle = `${exportName?.channel ?? "channel"} daily delivery`
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm font-semibold text-foreground">Daily delivery</p>
-      <div className="flex items-center gap-2">
-      {measures.length > 1 ? (
-        <Segmented
-          value={measure?.id ?? "spend"}
-          onValueChange={(value) => value && setPicked(value as ChannelChartMeasure["id"])}
-          aria-label="Measure"
-        >
-          {measures.map((m) => (
-            <SegmentedItem key={m.id} value={m.id}>
-              {m.label}
-            </SegmentedItem>
-          ))}
-        </Segmented>
-      ) : null}
-      {measures.length > 0 ? (
-        <ChartExportToolbar
-          onPng={() => void exportPng(bodyRef.current, chartExportFilename(exportPage, exportTitle, "png"))}
-          onCsv={() =>
-            exportCsv(
-              daily.map((row) => ({
-                date: row.date,
-                ...Object.fromEntries(measures.map((m) => [m.label, row[m.key] ?? ""])),
-              })),
-              chartExportFilename(exportPage, exportTitle, "csv"),
-            )
-          }
-        />
-      ) : null}
+      <div className="flex items-center gap-3">
+        {measure && line ? (
+          <ul className="flex items-center gap-3 text-xs text-muted-foreground" aria-label="Legend">
+            <li className="flex items-center gap-1.5">
+              <span aria-hidden className="h-2.5 w-2.5 rounded-[2px]" style={{ backgroundColor: colour }} />
+              {measure.label}
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span aria-hidden className="h-0.5 w-3 rounded-full bg-[var(--av-ink)]" />
+              {line.label}
+            </li>
+          </ul>
+        ) : null}
+        {measures.length > 0 ? (
+          <ChartExportToolbar
+            onPng={() => void exportPng(bodyRef.current, chartExportFilename(exportPage, exportTitle, "png"))}
+            onCsv={() =>
+              exportCsv(
+                daily.map((row) => ({
+                  date: row.date,
+                  ...Object.fromEntries(measures.map((m) => [m.label, row[m.key] ?? ""])),
+                })),
+                chartExportFilename(exportPage, exportTitle, "csv"),
+              )
+            }
+          />
+        ) : null}
       </div>
     </div>
   )
@@ -175,11 +195,11 @@ export function ChannelDailyChart({
 
   const partDay = rows.some((r) => r.date === todayISO)
   return (
-    <div className="space-y-2" data-chart-measure={measure.id}>
+    <div className="space-y-2" data-chart-measure={measure.id} data-chart-line={line?.id}>
       {header}
       <div ref={bodyRef} className={`w-full bg-card ${DELIVERY_CHART_HEIGHT_CLASS[size]}`}>
         <ChartContainer config={config} className="aspect-auto h-full w-full">
-          <ComposedChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+          <ComposedChart data={rows} margin={{ top: 8, right: line ? 0 : 12, left: 0, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--av-grid)" />
             <XAxis
               dataKey="date"
@@ -191,6 +211,7 @@ export function ChannelDailyChart({
               axisLine={false}
             />
             <YAxis
+              yAxisId="bar"
               domain={[0, (max: number) => Math.max(max, (perDay ?? 0) * 1.15)]}
               tickFormatter={(value: number) => formatDeliveryValue(measure.format, Number(value))}
               width={52}
@@ -198,23 +219,39 @@ export function ChannelDailyChart({
               axisLine={false}
               tick={{ fontSize: 11 }}
             />
+            {line ? (
+              <YAxis
+                yAxisId="line"
+                orientation="right"
+                domain={[0, "auto"]}
+                tickFormatter={(value: number) => formatDeliveryValue(line.format, Number(value))}
+                width={48}
+                tickLine={false}
+                axisLine={false}
+                tick={{ fontSize: 11 }}
+              />
+            ) : null}
             <Tooltip
               cursor={{ fill: "var(--av-cursor)" }}
-              formatter={(value) => [formatDeliveryValue(measure.format, Number(value), 2), measure.label]}
+              formatter={(value, _name, item) => {
+                const m = item?.dataKey === "line" && line ? line : measure
+                return [formatDeliveryValue(m.format, Number(value), 2), m.label]
+              }}
               labelFormatter={(label) => {
                 const iso = String(label)
                 return iso === todayISO ? `${formatDateShort(iso)} (part day)` : formatDateShort(iso)
               }}
             />
-            <Bar dataKey="value" name={measure.label} maxBarSize={28} radius={[2, 2, 0, 0]} isAnimationActive={false}>
+            <Bar yAxisId="bar" dataKey="value" name={measure.label} maxBarSize={28} radius={[2, 2, 0, 0]} isAnimationActive={false}>
               {rows.map((row) => (
                 <Cell key={row.date} fill={row.date === todayISO ? "var(--av-axis)" : colour} />
               ))}
             </Bar>
             {perDay != null ? (
               <ReferenceLine
+                yAxisId="bar"
                 y={perDay}
-                stroke="var(--av-ink)"
+                stroke="var(--av-axis)"
                 strokeDasharray="4 4"
                 label={{
                   value: `Planned daily ${formatDeliveryValue(measure.format, perDay)}`,
@@ -222,6 +259,18 @@ export function ChannelDailyChart({
                   fontSize: 11,
                   fill: "var(--av-ink)",
                 }}
+              />
+            ) : null}
+            {line ? (
+              <Line
+                yAxisId="line"
+                dataKey="line"
+                name={line.label}
+                type="monotone"
+                stroke={DELIVERY_CHART_COLOUR.metric}
+                strokeWidth={2}
+                dot={rows.length <= 31 ? { r: 2.5, fill: "var(--av-surface)", strokeWidth: 1.5 } : false}
+                isAnimationActive={false}
               />
             ) : null}
           </ComposedChart>

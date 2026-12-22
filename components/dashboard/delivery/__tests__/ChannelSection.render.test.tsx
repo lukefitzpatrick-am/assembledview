@@ -109,6 +109,7 @@ describe("ChannelSection programmatic summary", () => {
     expect(html).toContain("includes modelled spend")
     expect(html).toContain("Daily delivery")
     expect(html).toContain('data-chart-measure="spend"')
+    expect(html).toContain('data-chart-line="deliverable"')
     expect(html).toContain("Line items (2)")
     expect(html).toContain("LI-Alpha-Unique")
     expect(html).toContain("LI-Bravo-Unique")
