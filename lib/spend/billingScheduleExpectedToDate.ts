@@ -79,6 +79,8 @@ export function calculateExpectedSpendToDateFromBillingSchedule(
   startDate: string | null | undefined,
   endDate: string | null | undefined,
   asOfISO?: string | null,
+  /** "media" reads each month's `mediaTotal` (no fees, I-17) when the month has one. */
+  basis: "media" | "all_in" = "all_in",
 ): number {
   if (!billingSchedule || !Array.isArray(billingSchedule)) return 0
   if (!startDate || !endDate) return 0
@@ -104,7 +106,11 @@ export function calculateExpectedSpendToDateFromBillingSchedule(
   for (const entry of billingSchedule) {
     const monthStart = extractBillingMonthStart(entry)
     if (!monthStart) continue
-    const amount = sumBillingEntryAmount(entry)
+    const mediaTotal = (entry as Record<string, unknown> | null)?.mediaTotal
+    const amount =
+      basis === "media" && mediaTotal !== undefined && mediaTotal !== null
+        ? parseAmount(mediaTotal)
+        : sumBillingEntryAmount(entry)
     if (!amount) continue
     const key = `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, "0")}`
     const monthEnd = endOfDay(new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0))

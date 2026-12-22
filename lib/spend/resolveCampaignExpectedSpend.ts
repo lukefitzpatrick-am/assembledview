@@ -81,6 +81,15 @@ function resolveExpectedWithSource(input: ResolveCampaignSpendInput): {
       source: "delivery_monthly",
     }
   }
+  // A schedule that plans media is the answer even when nothing is due yet at
+  // the as-of: falling through would read an undated figure or a billing total
+  // with fees (C-823).
+  if (
+    opts.campaignEndISO &&
+    expectedSpendToDateFromDeliveryScheduleMonthly(deliverySchedule, { ...opts, asOfISO: opts.campaignEndISO }) > 0
+  ) {
+    return { value: 0, source: "delivery_monthly" }
+  }
 
   const fromMonthly = expectedSpendToDateFromMonthlyCalendar(monthlySpend, opts)
   if (fromMonthly > 0) return { value: fromMonthly, source: "monthly" }
@@ -102,6 +111,7 @@ function resolveExpectedWithSource(input: ResolveCampaignSpendInput): {
     start ?? null,
     end ?? null,
     monthlyOpts?.asOfISO,
+    basis,
   )
   if (fromBilling > 0) return { value: fromBilling, source: "billing" }
 
