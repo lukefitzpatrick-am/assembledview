@@ -118,7 +118,7 @@ describe("buildClientDashboardDataFromVersions — deliveryScheduleByMBA campaig
 
     // Media (2,500) must appear in the chart, not just the 300 fee.
     expect(chartTotal).toBeCloseTo(2500, 2)
-    expect(dashboard!.totalSpend).toBeCloseTo(2800, 2)
+    expect(dashboard!.totalSpend).toBeCloseTo(2500, 2) // media only (Q943)
   })
 
   it("lists only campaigns whose flight overlaps the requested range (live/planning/completed still vs today)", () => {

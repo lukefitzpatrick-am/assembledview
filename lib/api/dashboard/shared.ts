@@ -335,7 +335,8 @@ export function computeSpendFromDelivery(
     const monthRange = parseMonthYearLabel(entry?.monthYear ?? entry?.month_year ?? entry?.monthLabel ?? entry?.month_label)
     const explicitDate = parseDateNativeSafe(entry?.date ?? entry?.day ?? entry?.startDate ?? entry?.start_date)
 
-    const amount = sumLineItems(entry)
+    // Media only (Q943): "Media this FY" leaves out fees, production and ad serving, as the Publishers list does.
+    const amount = sumDeliveryEntryMediaTotal(entry)
     if (!amount || amount <= 0) return
 
     // Monthly bucket: pro-rate by overlap days
