@@ -985,3 +985,36 @@ test("Q483: views stay out of the strip's expected and planned impressions", () 
   ]
   assert.equal(sumReportingExpectedImpressions(entries), 100)
 })
+
+test("C-820: glance spend expected is the panel's burst-day expected, not the monthly slice", () => {
+  // bicau011 on 21 Dec 2026: SM1 3-16 Dec $1,250, SM2 18-31 Dec $3,750.
+  // The December slice spread evenly reads $3,275.86; the lines' bursts read $2,321.43.
+  const buckets = emptyBuckets()
+  buckets.socialLineItems = [
+    { line_item_id: "bicau011SM1", platform: "Meta", budget: 1_250, bursts: [{ startDate: "2026-12-03", endDate: "2026-12-16", budget: 1_250 }] },
+    { line_item_id: "bicau011SM2", platform: "Meta", budget: 3_750, bursts: [{ startDate: "2026-12-18", endDate: "2026-12-31", budget: 3_750 }] },
+  ]
+  const meta = section({ key: "social-meta", lineIds: ["bicau011sm1", "bicau011sm2"] })
+  const cardExpected = [1_250, 1_071.43]
+  meta.lineItems.forEach((row, index) => {
+    row.block = {
+      ...row.block,
+      progressCards: [
+        { ...progressCard("Spend", index === 0 ? "$1,249.71" : "$1,491.21"), expected: cardExpected[index] },
+        progressCard("Impressions", "1,000"),
+      ],
+    }
+  })
+  const entries = channelCoverage({
+    buckets,
+    sections: [meta],
+    todayISO: "2026-12-22",
+    channelExpected: [{ key: "social", expected: 3_275.86, planned: 5_000 }],
+  })
+  const row = entries.find((e) => e.key === "social-meta")
+  assert.ok(row)
+  assert.equal(row.deliveredSpend, 2_740.92)
+  assert.equal(row.expectedToDate, 2_321.43)
+  // 118% of expected: Over pacing, which the glance status ladder words as ahead.
+  assert.equal(row.deliveryStatus, "ahead")
+})

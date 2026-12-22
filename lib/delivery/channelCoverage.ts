@@ -454,6 +454,24 @@ function expectedDeliverablesFromCards(
   return total
 }
 
+/**
+ * Spend expected for the window from the group's spend cards: the burst-day
+ * figure the channel panel shows (Luke, 22 Dec 2026). Null when a row has no
+ * spend card or no numeric expected.
+ */
+function expectedSpendFromCards(acc: Acc, section: ChannelSectionData | undefined): number | null {
+  if (!section) return null
+  const subset = matchingLineItems(section, acc.lineIds)
+  const cardSets = subset.length > 0 ? subset.map((row) => row.block.progressCards) : [section.aggregate.progressCards]
+  let cents = 0
+  for (const cards of cardSets) {
+    const expected = pickSpendCard(cards)?.expected
+    if (typeof expected !== "number" || !Number.isFinite(expected)) return null
+    cents += toCents(expected)
+  }
+  return fromCents(cents)
+}
+
 function plannedDeliverablesFromCards(acc: Acc, section: ChannelSectionData | undefined): number {
   let total = 0
   for (const card of deliverableCardsForGroup(acc, section)) {
@@ -742,6 +760,7 @@ function collectCoverageGroups(input: ChannelCoverageInput): Map<string, Acc> {
 function entriesFromGroups(groups: Map<string, Acc>, input: ChannelCoverageInput): ChannelCoverageEntry[] {
   const entries: ChannelCoverageEntry[] = []
   const assumedInSpend = new Set<ChannelCoverageEntry>()
+  const cardSpendExpected = new Map<ChannelCoverageEntry, number>()
   for (const acc of groups.values()) {
     const section = sectionForFamily(input.sections, acc.family)
     const hasFacts = groupHasFactRows(acc, section)
@@ -781,6 +800,8 @@ function entriesFromGroups(groups: Map<string, Acc>, input: ChannelCoverageInput
       impressionsStatus: status === "reporting" ? delivered.impressionsStatus : null,
     })
     if (spendFromAssumedCards(acc, section)) assumedInSpend.add(entries[entries.length - 1]!)
+    const cardExpected = hideSpend ? null : expectedSpendFromCards(acc, section)
+    if (cardExpected != null) cardSpendExpected.set(entries[entries.length - 1]!, cardExpected)
   }
 
   entries.sort((a, b) => {
@@ -793,6 +814,7 @@ function entriesFromGroups(groups: Map<string, Acc>, input: ChannelCoverageInput
   const assumedRange = input.window ?? { startISO: null, endISO: input.todayISO }
   appendOfflineEntries(entries, input.buckets.offlineLineItems ?? [], input.assumedLines, assumedRange)
   stampChannelExpected(entries, input.channelExpected, input.assumedLines, assumedRange, assumedInSpend)
+  applyCardSpendExpected(cardSpendExpected, input.assumedLines, assumedRange, assumedInSpend)
 
   return entries
 }
@@ -949,6 +971,26 @@ function stampChannelExpected(
         )
       }
     })
+  }
+}
+
+/**
+ * Strip and glance expected follow the channel panel: the spend cards' burst-day
+ * expected replaces the monthly schedule slice (C-820). A channel with assumed
+ * spend keeps the schedule slice, as its delivered spend adds the assumed lines.
+ */
+function applyCardSpendExpected(
+  cardSpendExpected: ReadonlyMap<ChannelCoverageEntry, number>,
+  assumedLines: ChannelCoverageInput["assumedLines"],
+  range: AssumedRange,
+  assumedInSpend: ReadonlySet<ChannelCoverageEntry>,
+): void {
+  for (const [entry, expected] of cardSpendExpected) {
+    if (entry.spendAssumed || assumedInSpend.has(entry) || entry.deliveredSpend == null) continue
+    const key = scheduleKeyForCoverageKey(entry.key)
+    if (key && assumedToDateForKey(assumedLines, key, range) > 0) continue
+    entry.expectedToDate = expected
+    if (expected > 0) entry.deliveryStatus = deliveryStatusFromPct((entry.deliveredSpend / expected) * 100)
   }
 }
 
