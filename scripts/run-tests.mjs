@@ -39,10 +39,11 @@
  *   path (forward slashes) starts with it: a folder, a file, or a file stem.
  *   The named `test:*` scripts in package.json are prefixes of this runner.
  */
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import os from "node:os"
 import path from "node:path"
 import { run } from "node:test"
+import { fileURLToPath } from "node:url"
 import { spec, tap } from "node:test/reporters"
 
 import { findTests, ROOT } from "./test-files.mjs"
@@ -96,7 +97,54 @@ function moduleMocksWork() {
   return spawnSync(process.execPath, [SHIMS[0], "--input-type=module", "-e", probe], { env }).status === 0
 }
 
-async function runNode(files, root) {
+const BATCH_WORKER = fileURLToPath(new URL("./run-tests-batch.mjs", import.meta.url))
+const VERBOSE = process.env.RUN_TESTS_VERBOSE === "1"
+
+/** One folder's shareable files run in one worker process; its events come back over IPC. */
+function runBatch(files, root, onEvent) {
+  return new Promise((resolve) => {
+    const env = { ...process.env }
+    delete env.NODE_TEST_CONTEXT
+    const child = spawn(process.execPath, [...SHIMS, BATCH_WORKER, String(FILE_TIMEOUT_MS), ...files.map((f) => path.resolve(root, f))], {
+      env,
+      stdio: ["ignore", "pipe", "pipe", "ipc"],
+    })
+    let output = ""
+    child.stdout.on("data", (d) => (output += d))
+    child.stderr.on("data", (d) => (output += d))
+    let summary = null
+    child.on("message", ({ type, data }) => {
+      if (type === "test:summary" && !data.file) summary = data.counts
+      else onEvent(type, data)
+    })
+    const timer = setTimeout(() => child.kill("SIGKILL"), FILE_TIMEOUT_MS)
+    child.on("close", (code, signal) => {
+      clearTimeout(timer)
+      const exit = signal ? (signal === "SIGKILL" ? `timed out after ${FILE_TIMEOUT_MS / 1000} s` : `killed by ${signal}`) : code !== 0 ? `exit code ${code}` : null
+      resolve({ files, summary, exit, output })
+    })
+  })
+}
+
+/** Runs `work` over `items`, `limit` at a time. */
+async function pool(items, limit, work) {
+  const queue = [...items]
+  const out = []
+  await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, async () => {
+    while (queue.length) out.push(await work(queue.shift()))
+  }))
+  return out
+}
+
+/** A failing test, in a few lines: where, what, and the top of the stack. */
+function printFailure({ file, name, error }, root) {
+  const where = file ? path.relative(root, file).split(path.sep).join("/") : "(no file)"
+  const err = error?.cause ?? error
+  const stack = String(err?.stack ?? err?.message ?? err ?? "").split("\n").slice(0, 8).map((l) => `    ${l}`).join("\n")
+  console.error(`\n✗ ${where} > ${name}\n${stack}`)
+}
+
+async function runNode(files, root, shared = new Set()) {
   if (!moduleMocksWork()) {
     console.error(`[run-tests] Node ${process.versions.node} has no mock.module under ${SHIMS[0]}: tests that need it would skip`)
     return { ok: false, ran: 0, skipped: 0, todo: 0 }
@@ -107,44 +155,74 @@ async function runNode(files, root) {
     return counts.get(file)
   }
   let failed = 0
-  const stream = run({
-    files: files.map((f) => path.resolve(root, f)),
-    execArgv: SHIMS,
-    isolation: "process",
-    concurrency: os.availableParallelism(),
-    timeout: FILE_TIMEOUT_MS,
-  })
-  stream.on("test:fail", (e) => {
-    if (e.todo === undefined) failed++
-  })
+  const failures = []
   // Node's placeholder test for the file itself. Node 24 also enqueues it; Node 22 does not.
   const isFilePlaceholder = (file, name, nesting) => nesting === 0 && path.resolve(String(name)) === path.resolve(file)
-  stream.on("test:enqueue", ({ file, name, nesting }) => {
-    if (file && !isFilePlaceholder(file, name, nesting)) rowOf(file).started++
-  })
-  stream.on("test:summary", ({ file, counts: c }) => {
-    if (file) rowOf(file).summary = c
-  })
-  for (const type of ["test:pass", "test:fail"]) {
-    stream.on(type, ({ file, name, nesting, skip, todo, details }) => {
-      if (!file) return
-      const row = rowOf(file)
-      if (isFilePlaceholder(file, name, nesting)) {
-        // Node's placeholder for the file: it fails when the process exits non-zero (no failed test to blame) or times out.
-        if (type === "test:fail") row.exit = exitReason(details?.error)
-        return
-      }
-      row.results++
-      // A suite counts only when it is skipped as a whole (`describe(..., { skip })`, a DB suite with no database).
-      if (details?.type !== "test" && !(details?.type === "suite" && skip !== undefined)) return
-      if (skip !== undefined) row.skipped++
-      else if (todo !== undefined) row.todo++
-      else row.ran++
-    })
+  const onEvent = (type, { file, name, nesting, skip, todo, details, counts: c }) => {
+    if (type === "test:fail" && todo === undefined) {
+      failed++
+      if (details?.type === "test" || (file && isFilePlaceholder(file, name, nesting))) failures.push({ file, name, error: details?.error })
+    }
+    if (!file) return
+    if (type === "test:enqueue") {
+      if (!isFilePlaceholder(file, name, nesting)) rowOf(file).started++
+      return
+    }
+    if (type === "test:summary") {
+      rowOf(file).summary = c
+      return
+    }
+    const row = rowOf(file)
+    if (isFilePlaceholder(file, name, nesting)) {
+      // Node's placeholder for the file: it fails when the process exits non-zero (no failed test to blame) or times out.
+      if (type === "test:fail") row.exit = exitReason(details?.error)
+      return
+    }
+    row.results++
+    // A suite counts only when it is skipped as a whole (`describe(..., { skip })`, a DB suite with no database).
+    if (details?.type !== "test" && !(details?.type === "suite" && skip !== undefined)) return
+    if (skip !== undefined) row.skipped++
+    else if (todo !== undefined) row.todo++
+    else row.ran++
   }
-  const out = stream.compose(process.stdout.isTTY ? spec : tap)
-  out.pipe(process.stdout)
-  await new Promise((resolve) => out.on("end", resolve))
+
+  // Files that need their own process: one child each, as Node runs them.
+  const own = files.filter((f) => !shared.has(f))
+  const t0 = Date.now()
+  if (own.length) {
+    const stream = run({
+      files: own.map((f) => path.resolve(root, f)),
+      execArgv: SHIMS,
+      isolation: "process",
+      concurrency: os.availableParallelism(),
+      timeout: FILE_TIMEOUT_MS,
+    })
+    for (const type of ["test:enqueue", "test:summary", "test:pass", "test:fail"]) stream.on(type, (e) => onEvent(type, e))
+    const out = VERBOSE ? stream.compose(process.stdout.isTTY ? spec : tap) : stream
+    if (VERBOSE) out.pipe(process.stdout)
+    else out.resume()
+    await new Promise((resolve) => out.on("end", resolve))
+  }
+
+  // Shareable files: one worker per folder. A batch's results must add up as a whole, and every file in it must report.
+  const byFolder = new Map()
+  for (const f of files.filter((f) => shared.has(f))) {
+    const dir = path.posix.dirname(f)
+    byFolder.set(dir, [...(byFolder.get(dir) ?? []), f])
+  }
+  const t1 = Date.now()
+  const batches = await pool([...byFolder.values()], os.availableParallelism(), (b) => runBatch(b, root, onEvent))
+  if (process.env.RUN_TESTS_TIMING === "1") console.error(`[run-tests] own-process files ${own.length} ${Math.round((t1 - t0) / 1000)}s, shared files ${files.length - own.length} in ${byFolder.size} batches ${Math.round((Date.now() - t1) / 1000)}s`)
+  for (const b of batches) {
+    for (const f of b.files) {
+      const row = rowOf(path.resolve(root, f))
+      row.summary = b.summary
+      if (b.exit) row.exit = b.exit
+    }
+    if ((b.exit || !b.summary) && b.output.trim()) console.error(`\n[run-tests] batch ${path.posix.dirname(b.files[0])} output:\n${b.output.trimEnd()}`)
+  }
+
+  if (!VERBOSE) for (const f of failures) printFailure(f, root)
   const rows = [...counts.values()]
   const total = (k) => rows.reduce((sum, r) => sum + r[k], 0)
   const empty = filesWithNoTests(files, counts, root)
@@ -156,13 +234,15 @@ async function runNode(files, root) {
     console.error(`[run-tests] ${f}: ${shortfall(row)} (started ${row.started}, results ${row.results}, summary ${sum}). Its results do not add up, so the run fails.`)
   }
   const ok = failed === 0 && empty.length === 0 && short.length === 0
-  return { ok, ran: total("ran"), skipped: total("skipped"), todo: total("todo") }
+  return { ok, ran: total("ran"), skipped: total("skipped"), todo: total("todo"), shared: byFolder.size }
 }
 
 /** Vitest reads its file list from `vitest.config.ts`; a selection passes the chosen files as its filters. */
 function runVitest(files, root) {
   const bin = path.join(root, "node_modules", "vitest", "vitest.mjs")
-  return spawnSync(process.execPath, [bin, "run", ...files], { cwd: root, stdio: "inherit" }).status === 0
+  // Quiet by default: a dot per file, every failure in full, and console output only from failing tests. RUN_TESTS_VERBOSE=1 lists every test.
+  const reporter = VERBOSE ? [] : ["--reporter=dot", "--silent=passed-only"]
+  return spawnSync(process.execPath, [bin, "run", ...reporter, ...files], { cwd: root, stdio: "inherit" }).status === 0
 }
 
 export async function main(prefixes, root = ROOT) {
@@ -187,7 +267,8 @@ export async function main(prefixes, root = ROOT) {
   }
   const nodeFiles = picked.filter((t) => t.runner === "node").map((t) => t.file)
   const vitestFiles = picked.filter((t) => t.runner === "vitest").map((t) => t.file)
-  const node = nodeFiles.length ? await runNode(nodeFiles, root) : { ok: true, ran: 0, skipped: 0, todo: 0 }
+  const shared = new Set(picked.filter((t) => t.shared).map((t) => t.file))
+  const node = nodeFiles.length ? await runNode(nodeFiles, root, shared) : { ok: true, ran: 0, skipped: 0, todo: 0 }
   const vitestOk = vitestFiles.length ? runVitest(prefixes.length ? vitestFiles : [], root) : true
   const secs = Math.round((Date.now() - started) / 1000)
   console.log(

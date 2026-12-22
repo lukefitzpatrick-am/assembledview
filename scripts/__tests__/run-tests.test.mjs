@@ -8,7 +8,7 @@ import test, { after } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 import { selectTests } from "../run-tests.mjs"
-import { findTests, runnerOf } from "../test-files.mjs"
+import { canShareProcess, findTests, runnerOf } from "../test-files.mjs"
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const RUNNER = pathToFileURL(path.join(REPO, "scripts/run-tests.mjs")).href
@@ -66,12 +66,12 @@ test("findTests finds bracket paths and skips node_modules everywhere, build and
     "lib/helper.ts": PASS,
   })
   assert.deepEqual(findTests(root), [
-    { file: "app/[slug]/__tests__/a.route.test.ts", runner: "node", bothZones: false },
-    { file: "lib/.hidden/g.test.cjs", runner: "node", bothZones: false },
-    { file: "lib/b.node-test.ts", runner: "node", bothZones: false },
-    { file: "lib/c.test.tsx", runner: "vitest", bothZones: false },
-    { file: "lib/coverage/__tests__/e.test.mts", runner: "node", bothZones: false },
-    { file: "lib/dist/f.test.mjs", runner: "node", bothZones: false },
+    { file: "app/[slug]/__tests__/a.route.test.ts", runner: "node", bothZones: false, shared: true },
+    { file: "lib/.hidden/g.test.cjs", runner: "node", bothZones: false, shared: true },
+    { file: "lib/b.node-test.ts", runner: "node", bothZones: false, shared: true },
+    { file: "lib/c.test.tsx", runner: "vitest", bothZones: false, shared: false },
+    { file: "lib/coverage/__tests__/e.test.mts", runner: "node", bothZones: false, shared: true },
+    { file: "lib/dist/f.test.mjs", runner: "node", bothZones: false, shared: true },
   ])
 })
 
@@ -239,7 +239,8 @@ test("findTests flags a file that imports the both-zones pin, and only that impo
 
 test("a both-zones file runs in Melbourne, then again in UTC, and each pass counts", () => {
   // A stray RUN_TESTS_UTC_PASS from the shell does not move the first pass to UTC.
-  const env = { TZ: "Australia/Sydney", RUN_TESTS_UTC_PASS: "1" }
+  // Verbose, so each test's own console line reaches stdout (a quiet run prints failures only).
+  const env = { TZ: "Australia/Sydney", RUN_TESTS_UTC_PASS: "1", RUN_TESTS_VERBOSE: "1" }
   const r = runMain(tempRoot({ "lib/a.test.ts": BOTH + `test("zone", () => { console.log("zone=" + zone) })\n`, "lib/b.test.ts": PASS }), [], env)
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.match(r.stdout, /node:test files 2 \(ran 2, skipped 0, todo 0\)/)
@@ -269,4 +270,33 @@ test("a both-zones Vitest file runs again in UTC, and a failure there fails the 
   const bad = runMain(vitestRoot({ "vitest.config.mjs": config, "lib/a.test.ts": body(`if (zone === "UTC") throw new Error("bad zone")`) }))
   assert.equal(bad.status, 1, bad.stdout + bad.stderr)
   assert.match(bad.stdout, /UTC pass of both-zone files/)
+})
+
+test("a file shares its folder's process only when it touches nothing a neighbour could see", () => {
+  assert.equal(canShareProcess(`import test from "node:test"\ntest("x", () => {})\n`), true)
+  for (const risky of [
+    `mock.module("@/lib/x", {})`,
+    `process.env.TZ = "UTC"`,
+    `setClockForTests(() => 1)`,
+    `import "@/lib/testing/bothZones"`,
+    `globalThis.fetch = f`,
+    `import { getDb } from "@/db"`,
+    `beforeEach(() => {})`,
+    `import { spawnSync } from "node:child_process"`,
+    `await import("x")`,
+  ]) {
+    assert.equal(canShareProcess(`import test from "node:test"\n${risky}\ntest("x", () => {})\n`), false, risky)
+  }
+})
+
+test("files that share a process each count, a failure in one fails the run, and an empty one fails it by name", () => {
+  const ok = runMain(tempRoot({ "lib/a.test.ts": PASS, "lib/b.test.ts": PASS, "lib/c.test.ts": PASS }))
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr)
+  assert.match(ok.stdout, /node:test files 3 \(ran 3, skipped 0, todo 0\)/)
+  const bad = runMain(tempRoot({ "lib/a.test.ts": PASS, "lib/b.test.ts": `import test from "node:test"\ntest("no", () => { throw new Error("boom") })\n` }))
+  assert.equal(bad.status, 1, bad.stdout)
+  assert.match(bad.stderr, /✗ lib\/b\.test\.ts > no/)
+  const empty = runMain(tempRoot({ "lib/a.test.ts": PASS, "lib/b.test.ts": `import test from "node:test"\n` }))
+  assert.equal(empty.status, 1, empty.stdout)
+  assert.match(empty.stderr, /lib\/b\.test\.ts: no test ran, skipped or todo/)
 })

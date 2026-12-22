@@ -21,6 +21,18 @@ const IMPORTS_NODE_TEST = /^import\s[^"';]*?from\s*["']node:test["']|^(?:const|l
 // A test whose subject the browser and the server both reach imports this pin first, so the runner runs it twice (RUNFIX2fix).
 const IMPORTS_BOTH_ZONES = /^import\s+["']@\/lib\/testing\/bothZones["']/m
 
+// A node:test file may share one process with the other files of its folder (gate audit, 22 Dec) only
+// when it touches nothing a neighbour could see: no module mocks or mock timers, no process state
+// (env, exit, stdout, signals), no test-only setters or resets, no zone pin, no globals, no database,
+// no hooks, no child processes and no top-level await. Anything else runs in its own process, as before.
+const NEEDS_OWN_PROCESS =
+  /mock\.|\bmock\b|\bprocess\.|\w+ForTests\b|lib\/testing\/(?:bothZones|melbourneZone)|globalThis|@\/db\b|DATABASE_URL|\b(?:before|after)(?:Each)?\(|node:(?:v8|child_process|worker_threads|cluster)|^await |^\s*for await|\bvi\.|\bjest\./m
+
+/** True when a node:test file's source lets it share a process with its folder's other shareable files. */
+export function canShareProcess(source) {
+  return !NEEDS_OWN_PROCESS.test(source)
+}
+
 /** Which runner a test file belongs to, from its source: "vitest", "node", or null (neither or both). */
 export function runnerOf(source) {
   const v = IMPORTS_VITEST.test(source)
@@ -43,12 +55,19 @@ function walk(root, rel, out) {
  * Every test file under `root`, repo-relative with forward slashes, sorted, with its runner.
  * A misnamed file (`*.test.js`, `*.test.jsx`, `*.spec.*`) has runner null, so the run fails on it.
  * `bothZones` is true when the file imports `@/lib/testing/bothZones`: it runs in Melbourne, then again in UTC.
+ * `shared` is true for a node:test file that may run in one process with its folder's other shared files.
  */
 export function findTests(root = ROOT) {
   return walk(root, "", [])
     .sort()
     .map((file) => {
       const source = TEST_NAME.test(file) ? fs.readFileSync(path.join(root, file), "utf8") : null
-      return { file, runner: source === null ? null : runnerOf(source), bothZones: source !== null && IMPORTS_BOTH_ZONES.test(source) }
+      const runner = source === null ? null : runnerOf(source)
+      return {
+        file,
+        runner,
+        bothZones: source !== null && IMPORTS_BOTH_ZONES.test(source),
+        shared: runner === "node" && canShareProcess(source),
+      }
     })
 }

@@ -555,6 +555,7 @@ Detail by id: [modules/shared-core.md](./modules/shared-core.md#invariant-detail
 - node:test files reach `run({ files })` as literal paths, so a path with `[id]`, `[slug]` or `[mba_number]` runs its tests. … [I-435]
 - A test run fails when a file's results do not add up: the file exits non-zero or runs past 5 minutes, its own summary never arrives, or it reports fewer results than tests it started. … [I-436]
 - Every test child (node:test and Vitest) starts with `TZ=UTC`: `scripts/run-tests.mjs` sets it before any file loads, as CI and Vercel run. … [I-437]
+- **A node:test file shares a process only when it touches nothing a neighbour can see** (`canShareProcess`, one process per folder). … [I-590]
 - A date test runs in the zones its subject runs in, chosen by the subject's main module and its value imports (`import type` does not count). … [I-438]
 - **Type checking is its own step, never part of `next build`.** `next.config.mjs` sets `typescript.ignoreBuildErrors: true`, so the deploy build … [I-439]
 - **Egress guard rule 2** (`scripts/check-egress-guards.mjs`): no hardcoded Xano host (`<sub>.xano.io`, `${sub}.xano.io`, a URL whose host is or ends … [I-440]
