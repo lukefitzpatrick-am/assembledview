@@ -3,7 +3,7 @@
  */
 import "server-only"
 
-import { desc, inArray, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, sql } from "drizzle-orm"
 
 import { getDb, schema } from "@/db"
 import { getClientDisplayName } from "@/lib/clients/slug"
@@ -19,6 +19,11 @@ import {
   type TimeEntryUpsert,
 } from "@/lib/myhours/sync"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
+import { isMarkerApplied } from "@/lib/db/markers"
+
+/** C-830 (Q937): one re-read from the first My Hours entry AV holds, so older entries map by project name. */
+const REREAD_MARKER = "myhours_reread_c830"
+const REREAD_FROM = "2026-08-17"
 
 export async function runMyHoursSyncToPostgres(): Promise<{
   status: "ok" | "error"
@@ -102,6 +107,37 @@ export async function runMyHoursSyncToPostgres(): Promise<{
         myhoursName: link.myhoursName,
         createdBy: "myhours-sync",
       })
+    },
+    repointClientProject: async (link: StructureLink) => {
+      const clientId = link.clientId
+      if (clientId == null) return
+      await database.transaction(async (tx) => {
+        await tx
+          .update(schema.myhoursLinks)
+          .set({ myhoursId: link.myhoursId, myhoursName: link.myhoursName })
+          .where(
+            and(
+              eq(schema.myhoursLinks.kind, "client_project"),
+              eq(schema.myhoursLinks.clientId, clientId)
+            )
+          )
+        await tx
+          .delete(schema.myhoursLinks)
+          .where(
+            and(
+              eq(schema.myhoursLinks.kind, "campaign_task"),
+              eq(schema.myhoursLinks.clientId, clientId)
+            )
+          )
+      })
+    },
+    rereadFrom: async () =>
+      (await isMarkerApplied(REREAD_MARKER)) ? null : REREAD_FROM,
+    rereadDone: async () => {
+      await database
+        .insert(schema.migrationMarkers)
+        .values({ key: REREAD_MARKER, note: "My Hours re-read from 2026-08-17 (C-830, Q937)" })
+        .onConflictDoNothing()
     },
     listExistingEntriesByLogIds: async (
       logIds: string[]

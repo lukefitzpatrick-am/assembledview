@@ -70,6 +70,18 @@ export type MyHoursSyncDeps = MyHoursClientDeps & {
   listActiveCampaigns: () => Promise<AvCampaign[]>
   listLinks: () => Promise<ExistingLink[]>
   saveLink: (link: StructureLink) => Promise<void>
+  /**
+   * Points a client's project link at another My Hours project and drops the
+   * client's campaign task links (their tasks sit in the old project; this run
+   * finds or makes them in the new one). One transaction.
+   */
+  repointClientProject: (link: StructureLink) => Promise<void>
+  /**
+   * A one-off re-read start (C-830, Q937): a date when the backfill is still
+   * due, else null. `rereadDone` is called after that run saves its entries.
+   */
+  rereadFrom: () => Promise<string | null>
+  rereadDone: () => Promise<void>
   listExistingEntriesByLogIds: (
     logIds: string[]
   ) => Promise<ExistingEntry[]>
@@ -115,6 +127,11 @@ export function campaignTaskName(mbaNumber: string, campaignName: string): strin
 
 export function clientProjectName(clientId: number, clientName: string): string {
   return clientName.trim() || `Client ${clientId}`
+}
+
+/** The name the sync gave a project while it could not read the client's name (C-830). */
+function isFallbackProjectName(clientId: number, name: string | null): boolean {
+  return (name ?? "").trim().toLowerCase() === `client ${clientId}`
 }
 
 export function resolvePullWindow(args: {
@@ -197,10 +214,14 @@ export async function runMyHoursSync(
 
   const cursor = await deps.loadCursorDateFrom()
   const today = deps.todayYmd()
-  const { dateFrom, dateTo } = resolvePullWindow({
+  const window = resolvePullWindow({
     cursorFrom: cursor,
     todayYmd: today,
   })
+  const rereadFrom = await deps.rereadFrom()
+  const dateTo = window.dateTo
+  const dateFrom =
+    rereadFrom && rereadFrom < window.dateFrom ? rereadFrom : window.dateFrom
 
   let structuresCreated = 0
   let entriesUpserted = 0
@@ -239,7 +260,13 @@ export async function runMyHoursSync(
 
     for (const anchor of anchors) {
       const existing = projectLinkByClient.get(anchor.clientId)
-      if (existing) {
+      // C-830 (Q936): a "Client N" project made while the name was unread is
+      // re-pointed to the client's real-named project once the name reads.
+      const repoint =
+        existing != null &&
+        isFallbackProjectName(anchor.clientId, existing.myhoursName) &&
+        !isFallbackProjectName(anchor.clientId, anchor.projectName)
+      if (existing && !repoint) {
         clientIdByProjectName.set(
           (existing.myhoursName ?? anchor.projectName).trim().toLowerCase(),
           anchor.clientId
@@ -267,7 +294,14 @@ export async function runMyHoursSync(
         myhoursId: String(projectId),
         myhoursName: projectName,
       }
-      await deps.saveLink(link)
+      if (repoint) {
+        await deps.repointClientProject(link)
+        for (const [mba, t] of taskLinkByMba) {
+          if (t.clientId === anchor.clientId) taskLinkByMba.delete(mba)
+        }
+      } else {
+        await deps.saveLink(link)
+      }
       projectLinkByClient.set(anchor.clientId, {
         ...link,
         myhoursName: projectName,
@@ -355,6 +389,7 @@ export async function runMyHoursSync(
 
     unmappedCount = upserts.filter((u) => u.mappingSource === "unmapped").length
     entriesUpserted = await deps.upsertEntries(upserts)
+    if (rereadFrom) await deps.rereadDone()
 
     const finishedAt = new Date().toISOString()
     await deps.saveRun({

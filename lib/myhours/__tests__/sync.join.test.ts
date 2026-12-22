@@ -161,6 +161,9 @@ test("ensure-structure idempotent: second run creates zero projects/tasks", asyn
       links.push({ ...link })
       created.push(`${link.kind}:${link.myhoursId}`)
     },
+    repointClientProject: async () => {},
+    rereadFrom: async () => null,
+    rereadDone: async () => {},
     listExistingEntriesByLogIds: async () => [],
     upsertEntries: async (rows: unknown[]) => {
       entries.push(...rows)
@@ -217,6 +220,9 @@ test("auth failure persists error message on sync run", async () => {
     listActiveCampaigns: async () => [],
     listLinks: async () => [],
     saveLink: async () => {},
+    repointClientProject: async () => {},
+    rereadFrom: async () => null,
+    rereadDone: async () => {},
     listExistingEntriesByLogIds: async () => [],
     upsertEntries: async () => 0,
     saveRun: async (row) => {
@@ -236,4 +242,83 @@ test("resolvePullWindow overlaps 7 days for edits", () => {
   })
   assert.equal(w.dateFrom, "2026-08-05")
   assert.equal(w.dateTo, "2026-08-12")
+})
+
+test('C-830: a "Client N" project link is re-pointed to the real-named project, campaign tasks remade there, and the one re-read pulls from its start date', async () => {
+  const saved: string[] = []
+  const repointed: string[] = []
+  const pulls: string[] = []
+  let rereadDone = 0
+  const result = await runMyHoursSync({
+    getApiKey: () => "key",
+    todayYmd: () => "2026-12-22",
+    loadCursorDateFrom: async () => "2026-12-21",
+    listClientAnchors: async () => [{ clientId: 25, projectName: "Penfolds" }],
+    listActiveCampaigns: async () => [
+      { mbaNumber: "PENFOLD020", campaignName: "Summer", clientId: 25, campaignStatus: "booked" },
+    ],
+    listLinks: async () => [
+      { kind: "client_project", clientId: 25, mbaNumber: null, myhoursId: "7", myhoursName: "Client 25" },
+      { kind: "campaign_task", clientId: 25, mbaNumber: "penfold020", myhoursId: "70", myhoursName: "penfold020 — Summer" },
+    ],
+    saveLink: async (l) => {
+      saved.push(`${l.kind}:${l.myhoursId}`)
+    },
+    repointClientProject: async (l) => {
+      repointed.push(`${l.clientId}:${l.myhoursId}:${l.myhoursName}`)
+    },
+    rereadFrom: async () => "2026-08-17",
+    rereadDone: async () => {
+      rereadDone += 1
+    },
+    listExistingEntriesByLogIds: async () => [],
+    upsertEntries: async (rows) => rows.length,
+    saveRun: async () => {},
+    transport: async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes("/Users/getAll")) return Response.json([])
+      if (url.includes("/Projects/getAll")) return Response.json([{ id: 7, name: "Client 25" }, { id: 8, name: "Penfolds" }])
+      if (url.includes("/tasklist")) return Response.json([{ id: 80, name: "penfold020 — Summer" }])
+      if (url.includes("/Reports/activity")) {
+        pulls.push(new URL(url).searchParams.get("DateFrom") ?? url)
+        return Response.json([])
+      }
+      return new Response("not found", { status: 404 })
+    },
+  })
+  assert.equal(result.status, "ok")
+  assert.deepEqual(repointed, ["25:8:Penfolds"])
+  assert.deepEqual(saved, ["campaign_task:80"])
+  assert.equal(result.structuresCreated, 0)
+  assert.equal(result.dateFrom, "2026-08-17")
+  assert.equal(rereadDone, 1)
+})
+
+test("C-830: a client whose name still can't be read keeps its project link", async () => {
+  const repointed: string[] = []
+  await runMyHoursSync({
+    getApiKey: () => "key",
+    todayYmd: () => "2026-12-22",
+    loadCursorDateFrom: async () => "2026-12-21",
+    listClientAnchors: async () => [{ clientId: 9, projectName: "Client 9" }],
+    listActiveCampaigns: async () => [],
+    listLinks: async () => [
+      { kind: "client_project", clientId: 9, mbaNumber: null, myhoursId: "9", myhoursName: "Client 9" },
+    ],
+    saveLink: async () => {},
+    repointClientProject: async (l) => {
+      repointed.push(String(l.myhoursId))
+    },
+    rereadFrom: async () => null,
+    rereadDone: async () => {},
+    listExistingEntriesByLogIds: async () => [],
+    upsertEntries: async () => 0,
+    saveRun: async () => {},
+    transport: async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes("/Projects/getAll")) return Response.json([{ id: 9, name: "Client 9" }])
+      return Response.json([])
+    },
+  })
+  assert.deepEqual(repointed, [])
 })
