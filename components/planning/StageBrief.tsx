@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react"
 import { ChevronsUpDown, Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { DatePicker } from "@/components/ui/date-picker"
+import { SingleDatePicker } from "@/components/ui/single-date-picker"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -207,16 +207,18 @@ export function StageBrief({ brief, onPatch, onObjective, onContinue }: StageBri
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label>Start date</Label>
-                <DatePicker
-                  date={parseYmd(brief.startDate)}
-                  setDate={(d) => onPatch({ startDate: toYmd(d) })}
+                <SingleDatePicker
+                  aria-label="Start date"
+                  value={parseYmd(brief.startDate)}
+                  onChange={(d) => onPatch({ startDate: toYmd(d) })}
                 />
               </div>
               <div className="space-y-2">
                 <Label>End date</Label>
-                <DatePicker
-                  date={parseYmd(brief.endDate)}
-                  setDate={(d) => onPatch({ endDate: toYmd(d) })}
+                <SingleDatePicker
+                  aria-label="End date"
+                  value={parseYmd(brief.endDate)}
+                  onChange={(d) => onPatch({ endDate: toYmd(d) })}
                 />
               </div>
             </div>

@@ -511,9 +511,6 @@ export default function CreateScopePage() {
                               !field.value && "text-muted-foreground"
                             )}
                             calendarContext="general"
-                            dateFormat="PPP"
-                            placeholder={<span>Pick a date</span>}
-                            iconClassName="ml-auto h-4 w-4 opacity-50"
                           />
                         </FormControl>
                         <FormMessage />

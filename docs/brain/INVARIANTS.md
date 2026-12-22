@@ -488,6 +488,7 @@ Detail by id: [modules/shared-core.md](./modules/shared-core.md#invariant-detail
 - The client hub tabs and Media and results are staff only. … [I-396]
 - (Full normative doc: `docs/design-refresh/SYSTEM_RULES.md`.) [I-397]
 - Numbers and dates never follow the browser locale: use `lib/format` (`formatNumberAU`, `formatDateShort`, `formatMoney`) or pass `"en-AU"`. … [I-398]
+- A date field is `SingleDatePicker` (`components/ui/single-date-picker.tsx`): typed or picked, shown as dd/mm/yyyy, read by `parseTypedDate` (`lib/dates/typedDate.ts`). … [I-589]
 
 ## Site Watch (Roz)
 

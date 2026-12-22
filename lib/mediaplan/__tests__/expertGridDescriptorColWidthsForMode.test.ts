@@ -251,9 +251,9 @@ test("Radio trailing sticky widths 88/72/64 and increasing lefts", () => {
   )
   assert.equal(lefts[actionsCol]! - lefts[grossCol]!, 88)
   assert.equal(lefts[sigmaCol]! - lefts[actionsCol]!, 72)
-  assert.equal(EXPERT_REORDER_COL_WIDTH_PX + lefts[grossCol]!, 1056)
-  assert.equal(EXPERT_REORDER_COL_WIDTH_PX + lefts[actionsCol]!, 1144)
-  assert.equal(EXPERT_REORDER_COL_WIDTH_PX + lefts[sigmaCol]!, 1216)
+  assert.equal(EXPERT_REORDER_COL_WIDTH_PX + lefts[grossCol]!, 1088)
+  assert.equal(EXPERT_REORDER_COL_WIDTH_PX + lefts[actionsCol]!, 1176)
+  assert.equal(EXPERT_REORDER_COL_WIDTH_PX + lefts[sigmaCol]!, 1248)
 })
 
 test("Television trailing sticky widths 88/72/64 and increasing lefts", () => {

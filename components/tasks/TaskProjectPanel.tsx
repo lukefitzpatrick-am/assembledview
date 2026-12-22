@@ -172,6 +172,7 @@ export function TaskProjectPanelView(props: TaskProjectPanelViewProps) {
         <div className="space-y-1.5">
           <Label>Start date</Label>
           <SingleDatePicker
+            aria-label="Start date"
             value={ymdToDate(task.start_on)}
             onChange={(d) => props.onStartDate(dateToYmd(d ?? null))}
             disabled={busy}

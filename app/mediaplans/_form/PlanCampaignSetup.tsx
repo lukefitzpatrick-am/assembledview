@@ -67,9 +67,6 @@ export function PlanCampaignSetup(props: {
               onChange={field.onChange}
               className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
               calendarContext="general"
-              dateFormat="PPP"
-              placeholder={<span>Pick a date</span>}
-              iconClassName="ml-auto h-4 w-4 opacity-50"
               isDateDisabled={(date) => date > new Date("2100-01-01")}
             />
           )}

@@ -30,6 +30,7 @@ import { Badge } from "@/components/ui/badge"
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox"
 import { Input } from "@/components/ui/input"
 import { SingleDatePicker } from "@/components/ui/single-date-picker"
+import { parseTypedDate } from "@/lib/dates/typedDate"
 import { useToast } from "@/components/ui/use-toast"
 
 const HEADER_TH_CLASS = cn(
@@ -578,6 +579,18 @@ export function EditableFinanceGrid({
             if (n !== null) void commitField(item.record, field, n, k)
           } else if (k === "text") {
             void commitField(item.record, field, active.value, k)
+          } else if (k === "date") {
+            const typed = active.value.trim()
+            const d = typed ? parseTypedDate(typed) : null
+            if (typed && !d) {
+              toast({
+                variant: "destructive",
+                title: "Invalid date",
+                description: "Enter a date like 03/02/2027 before leaving the cell.",
+              })
+              return
+            }
+            void commitField(item.record, field, d ? format(d, "yyyy-MM-dd") : null, k)
           }
           setEditTarget(null)
           if (e.shiftKey) {
@@ -688,7 +701,7 @@ export function EditableFinanceGrid({
     const field = columnField(col)
     const meta = (col.columnDef.meta as { finance?: FinanceColumnMeta } | undefined)?.finance
     const kind = inferCellKind(field, meta)
-    if (kind === "status" || kind === "date") return
+    if (kind === "status") return
     const id = financeGridCellId(domGridId, editTarget.flat, editTarget.col)
     requestAnimationFrame(() => {
       document.getElementById(id)?.focus()
@@ -778,16 +791,13 @@ export function EditableFinanceGrid({
           <SingleDatePicker
             id={cellId}
             value={d && !Number.isNaN(d.getTime()) ? d : null}
-            onChange={(next) => {
-              if (!next) {
-                void commitAndMoveDown(null)
-                return
-              }
-              void commitAndMoveDown(format(next, "yyyy-MM-dd"))
+            onChange={(next, how) => {
+              const iso = next ? format(next, "yyyy-MM-dd") : null
+              // Leaving the cell saves in place; the grid moves focus itself.
+              if (how === "blur") void commitField(record, field, iso, kind)
+              else void commitAndMoveDown(iso)
             }}
             className="h-8 border-0 bg-transparent px-1 text-xs shadow-none focus-visible:ring-1"
-            dateFormat="yyyy-MM-dd"
-            placeholder={<span className="text-muted-foreground">Pick date</span>}
           />
         )
       } else if (kind === "currency") {

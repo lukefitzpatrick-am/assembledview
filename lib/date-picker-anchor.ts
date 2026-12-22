@@ -1,5 +1,4 @@
 import { startOfDay } from "date-fns"
-import type { DateRange } from "react-day-picker"
 
 export function isValidPickerDate(d: unknown): d is Date {
   return d instanceof Date && !Number.isNaN(d.getTime())
@@ -55,15 +54,4 @@ export function resolveDatePickerMonth(
   return ctx.role === "start"
     ? defaultMediaBurstStartDate(ctx.campaignStart, ctx.campaignEnd)
     : defaultMediaBurstEndDate(ctx.campaignStart, ctx.campaignEnd)
-}
-
-/** First visible month for range pickers when opening the popover. */
-export function resolveRangePickerMonth(range: DateRange | undefined): Date {
-  if (isValidPickerDate(range?.from)) {
-    return range!.from!
-  }
-  if (isValidPickerDate(range?.to)) {
-    return range!.to!
-  }
-  return startOfDay(new Date())
 }

@@ -245,10 +245,9 @@ export function PacingFilterToolbar({ showStatus = true }: { showStatus?: boolea
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs font-medium text-muted-foreground">As of</Label>
         <SingleDatePicker
+          aria-label="As of date"
           value={asOfValue}
           onChange={onAsOfChange}
-          dateFormat="dd MMM yyyy"
-          placeholder={<span>As of date</span>}
           className="h-9 w-full justify-start font-normal"
           disabled={asOfDisabled}
           title={asOfReason}
@@ -363,8 +362,6 @@ export function PacingFilterToolbar({ showStatus = true }: { showStatus?: boolea
           <SingleDatePicker
             value={asOfValue}
             onChange={onAsOfChange}
-            dateFormat="d MMM"
-            placeholder={<span>As of</span>}
             className="h-9 w-full justify-start font-normal"
             aria-label="As of date"
             disabled={asOfDisabled}

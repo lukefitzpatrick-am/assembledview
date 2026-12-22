@@ -767,6 +767,7 @@ function ExpertCardBursts<T extends FieldValues>({
                               value={field.value}
                               onChange={field.onChange}
                               className="h-10 w-full pl-2 text-left text-sm font-normal"
+                              aria-label={`Start date, burst ${burstIndex + 1}, line ${lineItemIndex + 1}`}
                               calendarContext="media-burst"
                               mediaBurstRole="start"
                               campaignStartDate={campaignStartDate}
@@ -799,6 +800,7 @@ function ExpertCardBursts<T extends FieldValues>({
                               value={field.value}
                               onChange={field.onChange}
                               className="h-10 w-full pl-2 text-left text-sm font-normal"
+                              aria-label={`End date, burst ${burstIndex + 1}, line ${lineItemIndex + 1}`}
                               calendarContext="media-burst"
                               mediaBurstRole="end"
                               campaignStartDate={campaignStartDate}

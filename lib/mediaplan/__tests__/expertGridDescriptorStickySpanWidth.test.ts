@@ -38,7 +38,7 @@ test("OOH billing hidden: span width is grid cols only (not trailing 244px)", ()
   )
 
   assert.equal(keys.length, 11)
-  assert.equal(expected, 1082)
+  assert.equal(expected, 1114) // date columns 64px each (dd/mm/yyyy, Q932)
   assert.equal(span, expected)
   assert.equal(trailing, 244)
   assert.equal(
@@ -58,7 +58,7 @@ test("OOH billing shown: span width includes billing flags, still omits trailing
   )
 
   assert.equal(keys.length, 14)
-  assert.equal(expected, 1082 + 56 * 3)
+  assert.equal(expected, 1114 + 56 * 3)
   assert.equal(span, expected)
   assert.equal(
     widths.reduce((s, w) => s + w, 0),

@@ -1004,6 +1004,7 @@ export function TaskDetailClient({ taskId }: Props) {
         <div className="space-y-1.5">
           <Label>Due date</Label>
           <SingleDatePicker
+            aria-label="Due date"
             value={dueDateToFormValue(task.due_date)}
             onChange={(d) =>
               void patchTask(

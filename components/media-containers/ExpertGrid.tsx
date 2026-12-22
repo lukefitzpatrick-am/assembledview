@@ -385,13 +385,6 @@ function dependentClearsOnPublisherChange(
   return patch
 }
 
-function formatYmdDisplay(ymd: string): string {
-  if (!ymd?.trim()) return "—"
-  const d = new Date(`${ymd.trim()}T12:00:00`)
-  if (Number.isNaN(d.getTime())) return "—"
-  return format(d, "dd/MM/yy")
-}
-
 function parseRowYmd(ymd: string): Date | null {
   if (!ymd?.trim()) return null
   const d = startOfDay(new Date(`${ymd.trim()}T12:00:00`))
@@ -3971,19 +3964,13 @@ export function ExpertGrid<TRow extends ExpertScheduleRowCommon>({
                                     onChange={(d) =>
                                       handleRowEdgeDatePick(rowIndex, "start", d)
                                     }
+                                    aria-label={`Start date, row ${rowIndex + 1}`}
                                     calendarContext="media-burst"
                                     mediaBurstRole="start"
                                     campaignStartDate={campaignStartDate}
                                     campaignEndDate={campaignEndDate}
-                                    dateFormat="dd/MM/yy"
                                     align="start"
-                                    iconClassName="ml-1 h-3 w-3 shrink-0 opacity-50"
-                                    className="h-8 w-full cursor-pointer border-0 bg-transparent px-0 text-[11px] font-normal tabular-nums text-muted-foreground shadow-none hover:bg-transparent focus-visible:ring-1"
-                                    placeholder={
-                                      <span className="tabular-nums">
-                                        {formatYmdDisplay(row.startDate)}
-                                      </span>
-                                    }
+                                    className="h-8 w-full border-0 bg-transparent px-0 text-[11px] text-muted-foreground shadow-none focus-within:ring-1 focus-within:ring-offset-0 [&>button]:hidden"
                                     title={row.startDate}
                                   />
                                 </td>
@@ -4003,19 +3990,13 @@ export function ExpertGrid<TRow extends ExpertScheduleRowCommon>({
                                     onChange={(d) =>
                                       handleRowEdgeDatePick(rowIndex, "end", d)
                                     }
+                                    aria-label={`End date, row ${rowIndex + 1}`}
                                     calendarContext="media-burst"
                                     mediaBurstRole="end"
                                     campaignStartDate={campaignStartDate}
                                     campaignEndDate={campaignEndDate}
-                                    dateFormat="dd/MM/yy"
                                     align="start"
-                                    iconClassName="ml-1 h-3 w-3 shrink-0 opacity-50"
-                                    className="h-8 w-full cursor-pointer border-0 bg-transparent px-0 text-[11px] font-normal tabular-nums text-muted-foreground shadow-none hover:bg-transparent focus-visible:ring-1"
-                                    placeholder={
-                                      <span className="tabular-nums">
-                                        {formatYmdDisplay(row.endDate)}
-                                      </span>
-                                    }
+                                    className="h-8 w-full border-0 bg-transparent px-0 text-[11px] text-muted-foreground shadow-none focus-within:ring-1 focus-within:ring-offset-0 [&>button]:hidden"
                                     title={row.endDate}
                                   />
                                   <EndDateOrderMessage start={row.startDate} end={row.endDate} />

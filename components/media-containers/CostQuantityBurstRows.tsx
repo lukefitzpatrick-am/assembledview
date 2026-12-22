@@ -141,6 +141,7 @@ export function CostQuantityBurstRows<T extends FieldValues>({
                             value={field.value as Date | undefined}
                             onChange={field.onChange}
                             className="h-10 w-full pl-2 text-left text-sm font-normal"
+                            aria-label={`Start date, burst ${burstIndex + 1}, line ${line}`}
                             calendarContext="media-burst"
                             mediaBurstRole="start"
                             campaignStartDate={campaignStartDate}
@@ -166,6 +167,7 @@ export function CostQuantityBurstRows<T extends FieldValues>({
                             value={field.value as Date | undefined}
                             onChange={field.onChange}
                             className="h-10 w-full pl-2 text-left text-sm font-normal"
+                            aria-label={`End date, burst ${burstIndex + 1}, line ${line}`}
                             calendarContext="media-burst"
                             mediaBurstRole="end"
                             campaignStartDate={campaignStartDate}

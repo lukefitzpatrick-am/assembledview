@@ -336,8 +336,8 @@ export const SEARCH_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<SearchExpertS
     ],
     billingFlagWidthsPx: [56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       {
         key: "platform",
         label: "Platform",
@@ -482,8 +482,8 @@ export const PROGVIDEO_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<ProgVideoE
     ],
     billingFlagWidthsPx: [56, 56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       {
         key: "platform",
         label: "Platform",
@@ -627,8 +627,8 @@ export const PROGDISPLAY_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<ProgDisp
     ],
     billingFlagWidthsPx: [56, 56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       {
         key: "platform",
         label: "Platform",
@@ -772,8 +772,8 @@ export const PROGAUDIO_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<ProgAudioE
     ],
     billingFlagWidthsPx: [56, 56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       {
         key: "platform",
         label: "Platform",
@@ -917,8 +917,8 @@ export const PROGBVOD_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<ProgBvodExp
     ],
     billingFlagWidthsPx: [56, 56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       {
         key: "platform",
         label: "Platform",
@@ -1061,8 +1061,8 @@ export const PROGOOH_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<ProgOohExper
     ],
     billingFlagWidthsPx: [56, 56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       {
         key: "platform",
         label: "Platform",
@@ -1204,8 +1204,8 @@ export const SOCIALMEDIA_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<SocialMe
     ],
     billingFlagWidthsPx: [56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       {
         key: "platform",
         label: "Platform",
@@ -1371,8 +1371,8 @@ export const OOH_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<OohExpertSchedul
     ],
     billingFlagWidthsPx: [56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       {
         key: "network",
         label: "Network",
@@ -1739,8 +1739,8 @@ export const DIGITALDISPLAY_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<Digit
     ],
     billingFlagWidthsPx: [56, 56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       { key: "publisher", label: "Publisher", widthPx: 120, kind: "combobox-publishers" },
       // Persisted / synced from publisher; not shown on card or grid.
       { key: "platform", label: "Platform", widthPx: 120, kind: "text", surfaces: "none" },
@@ -1861,8 +1861,8 @@ export const DIGIVIDEO_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<DigiVideoE
     ],
     billingFlagWidthsPx: [56, 56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       { key: "publisher", label: "Publisher", widthPx: 120, kind: "combobox-publishers" },
       // Persisted / synced from publisher; not shown on card or grid.
       { key: "platform", label: "Platform", widthPx: 120, kind: "text", surfaces: "none" },
@@ -1991,8 +1991,8 @@ export const DIGIAUDIO_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<DigitalAud
     ],
     billingFlagWidthsPx: [56, 56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       { key: "publisher", label: "Publisher", widthPx: 120, kind: "combobox-publishers" },
       // Persisted / synced from publisher; not shown on card or grid.
       { key: "platform", label: "Platform", widthPx: 120, kind: "text", surfaces: "none" },
@@ -2121,8 +2121,8 @@ export const BVOD_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<BvodExpertSched
     ],
     billingFlagWidthsPx: [56, 56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       { key: "publisher", label: "Publisher", widthPx: 120, kind: "combobox-publishers" },
       // Persisted / synced from publisher; not shown on card or grid.
       { key: "platform", label: "Platform", widthPx: 120, kind: "text", surfaces: "none" },
@@ -2249,8 +2249,8 @@ export const TELEVISION_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<Televisio
     ],
     billingFlagWidthsPx: [56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       { key: "network", label: "Network", widthPx: 130, kind: "combobox-publishers" },
       { key: "station", label: "Station", widthPx: 110, kind: "combobox-stations" },
       {
@@ -2384,8 +2384,8 @@ export const RADIO_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<RadioExpertSch
     ],
     billingFlagWidthsPx: [56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       { key: "network", label: "Network", widthPx: 130, kind: "combobox-publishers" },
       { key: "station", label: "Station", widthPx: 110, kind: "combobox-stations" },
       {
@@ -2499,8 +2499,8 @@ export const CINEMA_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<CinemaExpertS
     ],
     billingFlagWidthsPx: [56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       { key: "network", label: "Network", widthPx: 130, kind: "combobox-publishers" },
       { key: "station", label: "Station", widthPx: 110, kind: "combobox-stations" },
       {
@@ -2615,8 +2615,8 @@ export const NEWSPAPER_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<NewspaperE
     ],
     billingFlagWidthsPx: [56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       { key: "network", label: "Network", widthPx: 130, kind: "combobox-publishers" },
       {
       key: "buyType",
@@ -2738,8 +2738,8 @@ export const MAGAZINES_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<MagazinesE
     ],
     billingFlagWidthsPx: [56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       { key: "network", label: "Network", widthPx: 130, kind: "combobox-publishers" },
       {
       key: "buyType",
@@ -2872,8 +2872,8 @@ export const INFLUENCERS_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<Influenc
     ],
     billingFlagWidthsPx: [56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       { key: "platform", label: "Platform", widthPx: 120, kind: "combobox-publishers" },
       {
         key: "objective",
@@ -3051,8 +3051,8 @@ export const INTEGRATION_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<Integrat
     ],
     billingFlagWidthsPx: [56, 56, 56],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       { key: "platform", label: "Platform", widthPx: 120, kind: "combobox-publishers" },
       {
       key: "bidStrategy",
@@ -3181,8 +3181,8 @@ export const PRODUCTION_EXPERT_CHANNEL_CONFIG: ExpertGridChannelConfig<Productio
     billingFlagLabels: [],
     billingFlagWidthsPx: [],
     descriptorCore: [
-      { key: "startDate", label: "Start Date", widthPx: 48, kind: "date-start" },
-      { key: "endDate", label: "End Date", widthPx: 48, kind: "date-end" },
+      { key: "startDate", label: "Start Date", widthPx: 64, kind: "date-start" },
+      { key: "endDate", label: "End Date", widthPx: 64, kind: "date-end" },
       {
         key: "mediaType",
         label: "Production type",

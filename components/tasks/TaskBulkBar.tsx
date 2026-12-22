@@ -140,7 +140,7 @@ export function TaskBulkBar({
       <div className="space-y-1.5">
         <Label>Set due date</Label>
         <div className="flex gap-2">
-          <SingleDatePicker value={due} onChange={(d) => setDue(d ?? null)} />
+          <SingleDatePicker aria-label="Due date" value={due} onChange={(d) => setDue(d ?? null)} />
           <Button
             type="button"
             size="sm"

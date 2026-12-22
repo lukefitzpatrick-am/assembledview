@@ -640,8 +640,6 @@ export function TaskFormDialog({
                     <SingleDatePicker
                       value={field.value ?? null}
                       onChange={(d) => field.onChange(d ?? null)}
-                      dateFormat="dd MMM yyyy"
-                      placeholder={<span>Pick due date</span>}
                     />
                   </FormControl>
                   <FormMessage />
