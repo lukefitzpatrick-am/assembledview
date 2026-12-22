@@ -38,7 +38,7 @@ export function MonthStrip({
 
   React.useEffect(() => {
     const el = ref.current?.querySelector<HTMLElement>("[aria-pressed='true']")
-    el?.scrollIntoView({ block: "nearest", inline: "center" })
+    el?.scrollIntoView?.({ block: "nearest", inline: "center" })
   }, [month])
 
   return (

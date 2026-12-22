@@ -25,6 +25,8 @@ export interface SingleDatePickerProps
   campaignStartDate?: Date | null
   campaignEndDate?: Date | null
   isDateDisabled?: (date: Date) => boolean
+  /** Greys out calendar days only; typed dates are the page's to check (a browser date box's min/max). */
+  calendarDisabled?: (date: Date) => boolean
   placeholder?: string
   align?: "start" | "end" | "center"
 }
@@ -55,6 +57,7 @@ export const SingleDatePicker = React.forwardRef<HTMLInputElement, SingleDatePic
       campaignStartDate,
       campaignEndDate,
       isDateDisabled,
+      calendarDisabled,
       placeholder = "dd/mm/yyyy",
       align = "start",
       className,
@@ -76,6 +79,10 @@ export const SingleDatePicker = React.forwardRef<HTMLInputElement, SingleDatePic
     const contentRef = React.useRef<HTMLDivElement>(null)
     const closedByEscape = React.useRef(false)
     const popoverId = React.useId()
+    // Unreadable text fails the form's own required/validity check, so it cannot be sent as blank.
+    React.useEffect(() => {
+      inputRef.current?.setCustomValidity(bad ? BAD_DATE : "")
+    }, [bad])
 
     const monthContext = React.useMemo<DatePickerMonthContext>(
       () =>
@@ -223,7 +230,7 @@ export const SingleDatePicker = React.forwardRef<HTMLInputElement, SingleDatePic
               tabIndex={-1}
               disabled={disabled}
               aria-label="Open calendar"
-              className="interactive-tint grid h-8 w-8 shrink-0 place-items-center rounded-md text-primary disabled:cursor-not-allowed"
+              className="interactive-tint grid h-full max-h-8 w-8 shrink-0 place-items-center rounded-md text-primary disabled:cursor-not-allowed"
               onClick={() => (open ? setOpen(false) : openPicker(true))}
             >
               <CalendarIcon className="h-4 w-4" aria-hidden />
@@ -274,7 +281,9 @@ export const SingleDatePicker = React.forwardRef<HTMLInputElement, SingleDatePic
               commit(d, "pick")
               setOpen(false)
             }}
-            disabled={isDateDisabled}
+            disabled={
+              calendarDisabled ? (d: Date) => calendarDisabled(d) || !!isDateDisabled?.(d) : isDateDisabled
+            }
             modifiers={campaign ? { campaign } : undefined}
             modifiersClassNames={campaign ? { campaign: "bg-accent/20" } : undefined}
             initialFocus={intoCalendar}

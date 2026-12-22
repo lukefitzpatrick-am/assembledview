@@ -4,6 +4,7 @@ import { rosterDisplayName } from "@/lib/codex/rosterResolve"
 import { ChevronDown, Columns3, LayoutList, X } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { DateInput } from "@/components/ui/date-input"
 import { Button } from "@/components/ui/button"
 import { Combobox } from "@/components/ui/combobox"
 import { Input } from "@/components/ui/input"
@@ -516,12 +517,11 @@ export function TasksFilterBar({
                 <Label htmlFor="tasks-due-from" className="text-xs text-muted-foreground">
                   Due from
                 </Label>
-                <Input
+                <DateInput
                   id="tasks-due-from"
-                  type="date"
                   className="h-8"
                   value={dueFrom}
-                  onChange={(e) => onDueFrom(e.target.value)}
+                  onValueChange={(v) => onDueFrom(v)}
                   aria-label="Due from"
                 />
               </div>
@@ -529,12 +529,11 @@ export function TasksFilterBar({
                 <Label htmlFor="tasks-due-to" className="text-xs text-muted-foreground">
                   Due to
                 </Label>
-                <Input
+                <DateInput
                   id="tasks-due-to"
-                  type="date"
                   className="h-8"
                   value={dueTo}
-                  onChange={(e) => onDueTo(e.target.value)}
+                  onValueChange={(v) => onDueTo(v)}
                   aria-label="Due to"
                 />
               </div>

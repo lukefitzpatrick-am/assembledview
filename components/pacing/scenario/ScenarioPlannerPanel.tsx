@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { Badge } from "@/components/ui/badge"
+import { DateInput } from "@/components/ui/date-input"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { MetricCard } from "@/components/ui/MetricCard"
@@ -400,11 +401,11 @@ export function ScenarioPlannerPanel({
               </label>
               <label>
                 Burst start
-                <Input type="date" value={burstStart} onChange={(event) => setBurstStart(event.currentTarget.value)} />
+                <DateInput value={burstStart} onValueChange={(v) => setBurstStart(v)} />
               </label>
               <label>
                 Burst end
-                <Input type="date" value={burstEnd} onChange={(event) => setBurstEnd(event.currentTarget.value)} />
+                <DateInput value={burstEnd} onValueChange={(v) => setBurstEnd(v)} />
               </label>
             </div>
           </div>

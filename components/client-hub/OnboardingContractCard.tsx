@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { DateInput } from "@/components/ui/date-input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -682,7 +683,7 @@ export function OnboardingContractCard({ clientId, onChanged }: { clientId: numb
           </div>
           <div className="space-y-1">
             <Label htmlFor="contract-signed-on">Signed on</Label>
-            <Input id="contract-signed-on" type="date" value={signed.signedOn} onChange={(e) => setSigned({ ...signed, signedOn: e.target.value })} />
+            <DateInput id="contract-signed-on" value={signed.signedOn} onValueChange={(v) => setSigned({ ...signed, signedOn: v })} />
           </div>
           <div className="space-y-1">
             <Label htmlFor="contract-signed-by">Signed by (client)</Label>
@@ -692,7 +693,7 @@ export function OnboardingContractCard({ clientId, onChanged }: { clientId: numb
             <>
               <div className="space-y-1">
                 <Label htmlFor="contract-signed-end">Term ends (optional)</Label>
-                <Input id="contract-signed-end" type="date" value={signed.endDate} onChange={(e) => setSigned({ ...signed, endDate: e.target.value })} />
+                <DateInput id="contract-signed-end" value={signed.endDate} onValueChange={(v) => setSigned({ ...signed, endDate: v })} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="contract-signed-notice">Notice days (optional)</Label>

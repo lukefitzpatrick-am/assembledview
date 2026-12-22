@@ -21,6 +21,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
 import { Button } from "@/components/ui/button"
+import { DateInput } from "@/components/ui/date-input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Combobox } from "@/components/ui/combobox"
 import { Input } from "@/components/ui/input"
@@ -318,11 +319,11 @@ export function CreateCampaignScreen(props: {
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1">
                 <Label htmlFor="start">Start (required){filledMark("start")}</Label>
-                <Input id="start" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+                <DateInput id="start" value={start} onValueChange={(v) => setStart(v)} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="end">End (required){filledMark("end")}</Label>
-                <Input id="end" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
+                <DateInput id="end" value={end} min={start || undefined} onValueChange={(v) => setEnd(v)} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="budget">Budget ex GST{filledMark("budget")}</Label>
@@ -353,11 +354,11 @@ export function CreateCampaignScreen(props: {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="due">Response due to client (optional)</Label>
-                <Input id="due" type="date" value={responseDue} min={today} onChange={(e) => setResponseDue(e.target.value)} />
+                <DateInput id="due" value={responseDue} min={today} onValueChange={(v) => setResponseDue(v)} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="approval">Client approval needed by</Label>
-                <Input id="approval" type="date" value={approvalDue} onChange={(e) => setApprovalDue(e.target.value)} />
+                <DateInput id="approval" value={approvalDue} onValueChange={(v) => setApprovalDue(v)} />
               </div>
             </div>
             <label

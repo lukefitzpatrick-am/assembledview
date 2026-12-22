@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ArrowLeft, Copy, Download, Plus, Save, Trash2 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { DateInput } from "@/components/ui/date-input"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -333,8 +334,8 @@ export function MetaAdsBuilder({ mbaNumber }: { mbaNumber: string }) {
                       <Pick label="Geo" value={s.geo} options={PICKLISTS.geo} onChange={(v) => patchAdSet(s.key, { geo: v })} />
                       <Input aria-label="Ad set custom" placeholder="Custom (optional)" className="h-8 text-xs" value={s.custom} onChange={(e) => patchAdSet(s.key, { custom: e.target.value })} />
                       <MoneyInput aria-label="Ad set budget" className="h-8 text-xs" value={s.budgetCents / 100} onChange={(v) => patchAdSet(s.key, { budgetCents: toCentsOrNull(v) ?? 0 })} />
-                      <Input type="date" aria-label="Ad set start" className="h-8 text-xs" value={s.start} onChange={(e) => patchAdSet(s.key, { start: e.target.value })} />
-                      <Input type="date" aria-label="Ad set end" className="h-8 text-xs" value={s.end} onChange={(e) => patchAdSet(s.key, { end: e.target.value })} />
+                      <DateInput aria-label="Ad set start" className="h-8 text-xs" value={s.start} onValueChange={(v) => patchAdSet(s.key, { start: v })} />
+                      <DateInput aria-label="Ad set end" className="h-8 text-xs" value={s.end} onValueChange={(v) => patchAdSet(s.key, { end: v })} />
                       <div className="flex gap-1">
                         <Button
                           size="sm"

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react"
 import { Gavel } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { DateInput } from "@/components/ui/date-input"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -140,7 +141,7 @@ export default function ScopeDecisions({ scope }: { scope: ScopeRef }) {
           </Label>
           <Label className="block space-y-1 text-xs">
             <span>Decided on (blank is today)</span>
-            <Input type="date" value={form.decided_on} onChange={set("decided_on")} className="w-44" />
+            <DateInput aria-label="Decided on (blank is today)" value={form.decided_on} onValueChange={(v) => set("decided_on")({ target: { value: v } })} className="w-44" />
           </Label>
           <p className="text-xs text-muted-foreground">A decision cannot be changed once saved. A later decision can replace it.</p>
           <div className="flex gap-2">

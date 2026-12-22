@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react"
 
 import { HelpTip } from "@/components/help/Help"
 import { Button } from "@/components/ui/button"
+import { DateInput } from "@/components/ui/date-input"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useConfirm } from "@/hooks/use-confirm"
@@ -244,11 +245,10 @@ export function ClientFeeRateChangesSection({
           <label htmlFor={ids.from} className="mb-1 block font-medium">
             Effective from
           </label>
-          <Input
+          <DateInput
             id={ids.from}
-            type="date"
             value={from}
-            onChange={(e) => setFrom(e.target.value)}
+            onValueChange={(v) => setFrom(v)}
             aria-describedby={[formError ? ids.error : "", fromIsPast ? ids.past : ""].filter(Boolean).join(" ") || undefined}
           />
         </div>

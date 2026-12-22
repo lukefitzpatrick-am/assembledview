@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { DateInput } from "@/components/ui/date-input"
 import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Combobox, ComboboxModalProvider } from "@/components/ui/combobox"
@@ -164,7 +165,7 @@ function OpportunityForm({ initial, clients, me, staff, channels = [], onDone }:
         )}
       </Field>
       <Field label="Next step due">
-        <Input type="date" value={f.nextStepDue} onChange={(e) => set("nextStepDue", e.target.value)} />
+        <DateInput value={f.nextStepDue} onValueChange={(v) => set("nextStepDue", v)} />
       </Field>
       <Field label="Next step" className="sm:col-span-2">
         <Input value={f.nextStep} maxLength={300} onChange={(e) => set("nextStep", e.target.value)} />

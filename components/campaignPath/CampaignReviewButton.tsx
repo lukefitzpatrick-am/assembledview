@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { DateInput } from "@/components/ui/date-input"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -242,12 +243,11 @@ export function CampaignReviewButton({ mbaNumber }: { mbaNumber: string }) {
                 </label>
                 <label className="text-sm">
                   Approved on
-                  <Input
-                    type="date"
+                  <DateInput
                     className="mt-1"
                     max={melbourneParts(new Date()).ymd}
                     value={approval.approvedOn}
-                    onChange={(e) => setApproval({ ...approval, approvedOn: e.target.value })}
+                    onValueChange={(v) => setApproval({ ...approval, approvedOn: v })}
                   />
                 </label>
                 <label className="text-sm">

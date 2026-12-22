@@ -29,6 +29,14 @@ function type(input: HTMLInputElement, value: string) {
   })
 }
 
+/** The date field (DP3) saves what was typed on Enter. */
+function typeDate(input: HTMLInputElement, value: string) {
+  type(input, value)
+  act(() => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+  })
+}
+
 async function flush() {
   await act(async () => {
     for (let i = 0; i < 10; i++) await Promise.resolve()
@@ -95,7 +103,7 @@ describe("ClientFeeRateChangesSection (S4)", () => {
   it("every control has a label; every button is type=button, so nothing submits the client form", () => {
     expect(input("Fee").getAttribute("role")).toBe("combobox")
     expect((input("Rate (%)") as HTMLInputElement).type).toBe("number")
-    expect((input("Effective from") as HTMLInputElement).type).toBe("date")
+    expect((input("Effective from") as HTMLInputElement).getAttribute("aria-haspopup")).toBe("dialog")
     for (const b of container.querySelectorAll("button")) {
       if (b.getAttribute("role") !== "combobox") expect(b.getAttribute("type")).toBe("button")
     }
@@ -105,7 +113,7 @@ describe("ClientFeeRateChangesSection (S4)", () => {
 
   it("Add posts the typed change and shows the new list", async () => {
     type(input("Rate (%)") as HTMLInputElement, "9.5")
-    type(input("Effective from") as HTMLInputElement, "2027-03-01")
+    typeDate(input("Effective from") as HTMLInputElement, "2027-03-01")
     await act(async () => button("Add rate change").click())
     await flush()
     const post = fetchMock.mock.calls.find((c) => c[1]?.method === "POST")!
@@ -116,13 +124,13 @@ describe("ClientFeeRateChangesSection (S4)", () => {
 
   it("a rate over 100 or no date is refused in the browser, announced, and nothing is posted", async () => {
     type(input("Rate (%)") as HTMLInputElement, "101")
-    type(input("Effective from") as HTMLInputElement, "2027-03-01")
+    typeDate(input("Effective from") as HTMLInputElement, "2027-03-01")
     await act(async () => button("Add rate change").click())
     const alert = container.querySelector('[role="alert"]')
     expect(alert?.textContent).toMatch(/0 to 100/)
     expect(input("Rate (%)").getAttribute("aria-describedby")).toBe(alert!.id)
     type(input("Rate (%)") as HTMLInputElement, "10")
-    type(input("Effective from") as HTMLInputElement, "")
+    typeDate(input("Effective from") as HTMLInputElement, "")
     await act(async () => button("Add rate change").click())
     expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/date/)
     expect(fetchMock.mock.calls.some((c) => c[1]?.method === "POST")).toBe(false)
@@ -176,9 +184,9 @@ describe("ClientFeeRateChangesSection (S4)", () => {
   })
 
   it("a date before today warns that running plans take it on their next save", () => {
-    type(input("Effective from") as HTMLInputElement, "2027-03-01")
+    typeDate(input("Effective from") as HTMLInputElement, "2027-03-01")
     expect(container.textContent).not.toMatch(/before today/)
-    type(input("Effective from") as HTMLInputElement, "2020-06-01")
+    typeDate(input("Effective from") as HTMLInputElement, "2020-06-01")
     const note = [...container.querySelectorAll("p")].find((p) => /before today/.test(p.textContent ?? ""))!
     expect(note.textContent).toMatch(/already running.*next time they are saved/)
     expect(input("Effective from").getAttribute("aria-describedby")).toBe(note.id)
@@ -191,7 +199,7 @@ describe("ClientFeeRateChangesSection (S4)", () => {
         : new Response(JSON.stringify({ changes: CHANGES }), { status: 200 }),
     )
     type(input("Rate (%)") as HTMLInputElement, "9.5")
-    type(input("Effective from") as HTMLInputElement, "2027-03-01")
+    typeDate(input("Effective from") as HTMLInputElement, "2027-03-01")
     await act(async () => button("Add rate change").click())
     await flush()
     expect(container.querySelector('[role="status"]')?.textContent).toMatch(/^Saved\./)

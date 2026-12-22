@@ -110,6 +110,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
+import { DateInput } from "@/components/ui/date-input"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Combobox, ComboboxModalProvider } from "@/components/ui/combobox"
@@ -4370,11 +4371,10 @@ export function TasksPageClient({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="proposal-edit-due">Due date</Label>
-                <Input
+                <DateInput
                   id="proposal-edit-due"
-                  type="date"
                   value={editDue}
-                  onChange={(e) => setEditDue(e.target.value)}
+                  onValueChange={(v) => setEditDue(v)}
                 />
               </div>
               <div className="space-y-1.5">

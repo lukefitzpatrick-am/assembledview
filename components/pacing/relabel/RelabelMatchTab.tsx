@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { format, parseISO } from "date-fns"
 import { Badge } from "@/components/ui/badge"
+import { DateInput } from "@/components/ui/date-input"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
@@ -593,8 +594,8 @@ export function RelabelMatchTab({
                 </select>
                 {scope === "range" ? (
                   <>
-                    <Input type="date" aria-label="From" className="h-9 w-40" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-                    <Input type="date" aria-label="To" className="h-9 w-40" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                    <DateInput aria-label="From" className="h-9 w-40" value={dateFrom} onValueChange={(v) => setDateFrom(v)} />
+                    <DateInput aria-label="To" className="h-9 w-40" value={dateTo} onValueChange={(v) => setDateTo(v)} />
                   </>
                 ) : null}
                 <Button

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { format, parseISO } from "date-fns"
 import { Section } from "@/components/layout/Section"
 import { Badge } from "@/components/ui/badge"
+import { DateInput } from "@/components/ui/date-input"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -544,8 +545,8 @@ export function RelabelsClient({ initial }: { initial: RelabelsQuery }) {
                 </label>
                 {scope === "range" ? (
                   <div className="flex gap-2">
-                    <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-                    <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                    <DateInput value={dateFrom} onValueChange={(v) => setDateFrom(v)} />
+                    <DateInput value={dateTo} onValueChange={(v) => setDateTo(v)} />
                   </div>
                 ) : null}
               </fieldset>

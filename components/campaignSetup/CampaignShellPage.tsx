@@ -29,6 +29,7 @@ import { M365OpenLinks } from "@/components/m365/M365OpenLinks"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
 import { Button } from "@/components/ui/button"
+import { DateInput } from "@/components/ui/date-input"
 import { Input } from "@/components/ui/input"
 import type { CampaignBriefFile } from "@/db/schema/campaignSetups"
 import { codexGet } from "@/lib/codex/readFetch"
@@ -315,8 +316,8 @@ export function CampaignShellPage({ mba }: { mba: string }) {
             <dd>
               {dates ? (
                 <span className="flex flex-wrap items-center gap-2">
-                  <Input type="date" className="h-8 w-40" value={dates.start} onChange={(e) => setDates({ ...dates, start: e.target.value })} />
-                  <Input type="date" className="h-8 w-40" value={dates.end} onChange={(e) => setDates({ ...dates, end: e.target.value })} />
+                  <DateInput className="h-8 w-40" value={dates.start} onValueChange={(v) => setDates({ ...dates, start: v })} />
+                  <DateInput className="h-8 w-40" value={dates.end} onValueChange={(v) => setDates({ ...dates, end: v })} />
                   <Button size="sm" onClick={saveDates}>Save</Button>
                   <Button size="sm" variant="ghost" onClick={() => setDates(null)}>Cancel</Button>
                 </span>

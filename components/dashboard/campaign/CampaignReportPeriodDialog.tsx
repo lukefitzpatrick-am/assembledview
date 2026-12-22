@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { DateInput } from "@/components/ui/date-input"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import {
@@ -325,20 +326,18 @@ export function CampaignReportPeriodDialog({
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="space-y-1.5">
                 <Label htmlFor="report-start">Start</Label>
-                <Input
+                <DateInput
                   id="report-start"
-                  type="date"
                   value={customStart}
-                  onChange={(e) => setCustomStart(e.target.value)}
+                  onValueChange={(v) => setCustomStart(v)}
                 />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="report-end">End</Label>
-                <Input
+                <DateInput
                   id="report-end"
-                  type="date"
                   value={customEnd}
-                  onChange={(e) => setCustomEnd(e.target.value)}
+                  onValueChange={(v) => setCustomEnd(v)}
                 />
               </div>
             </div>

@@ -11,6 +11,7 @@ import type { FieldValues, Path, UseFormReturn } from "react-hook-form"
 import { useWatch } from "react-hook-form"
 
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { deliveryFlagsFromClient } from "@/lib/delivery/deliveryFlags"
 import {
   fixedCostFromIssue,
@@ -65,18 +66,17 @@ export function FixedCostFromField<T extends FieldValues>({
       <label htmlFor={id} className="whitespace-nowrap text-[11px] font-medium leading-none text-muted-foreground">
         From
       </label>
-      <Input
+      <DateInput
         id={id}
-        type="date"
-        className="h-7 w-[8.5rem] px-2 text-[11px]"
+        className="h-7 w-[8.5rem] pl-2 text-[11px]"
         aria-label={`Fixed cost from date for ${lineLabel}`}
         aria-invalid={issue ? true : undefined}
         title="Blank: fixed cost for the whole flight. Days before this date keep actual delivery."
         min={flight?.start}
         max={flight?.end}
         value={current}
-        onChange={(event) =>
-          form.setValue(name<T>(itemsKey, lineItemIndex, "fixedCostFrom"), event.target.value as never, {
+        onValueChange={(v) =>
+          form.setValue(name<T>(itemsKey, lineItemIndex, "fixedCostFrom"), v as never, {
             shouldDirty: true,
           })
         }

@@ -9,6 +9,7 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { DateInput } from "@/components/ui/date-input"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -149,7 +150,7 @@ export function CampaignLiveButton({ mbaNumber }: { mbaNumber: string }) {
               <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
                 <label className="text-sm">
                   Date
-                  <Input type="date" className="mt-1" max={today} value={form.loggedOn} onChange={(e) => setForm({ ...form, loggedOn: e.target.value })} />
+                  <DateInput className="mt-1" max={today} value={form.loggedOn} onValueChange={(v) => setForm({ ...form, loggedOn: v })} />
                 </label>
                 <label className="text-sm">
                   Line

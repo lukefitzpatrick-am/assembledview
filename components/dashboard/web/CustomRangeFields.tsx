@@ -3,6 +3,7 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { DateInput } from "@/components/ui/date-input"
 import { addIsoDays, validateCustomRange, type DateWindow } from "@/lib/webReport/periods"
 import { getMelbourneTodayISO } from "@/lib/dates/melbourne"
 
@@ -27,24 +28,22 @@ export function CustomRangeFields({
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           Start
-          <input
-            type="date"
+          <DateInput
             aria-label="Start date"
             className={fieldClassName}
             value={from}
             max={yesterday}
-            onChange={(event) => setFrom(event.target.value)}
+            onValueChange={(v) => setFrom(v)}
           />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           End
-          <input
-            type="date"
+          <DateInput
             aria-label="End date"
             className={fieldClassName}
             value={to}
             max={yesterday}
-            onChange={(event) => setTo(event.target.value)}
+            onValueChange={(v) => setTo(v)}
           />
         </label>
         <Button

@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { DateInput } from "@/components/ui/date-input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -143,7 +144,7 @@ export function ScopeStageCard({
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="signed_on">Date signed</Label>
-                  <Input id="signed_on" type="date" required value={fields.signed_on ?? ""} onChange={set("signed_on")} />
+                  <DateInput id="signed_on" required value={fields.signed_on ?? ""} onValueChange={(v) => setFields((f) => ({ ...f, signed_on: v }))} />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="signed_file_url">Link to the signed copy (SharePoint)</Label>

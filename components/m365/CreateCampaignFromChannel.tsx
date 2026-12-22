@@ -10,6 +10,7 @@ import { failureText } from "@/lib/http/readApiError"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { DateInput } from "@/components/ui/date-input"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -123,11 +124,11 @@ export function CreateCampaignFromChannel({ f, onDone }: { f: UnmatchedFolder; o
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label htmlFor={`s-${f.folder.id}`}>Start</Label>
-                  <Input id={`s-${f.folder.id}`} type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+                  <DateInput id={`s-${f.folder.id}`} value={start} onValueChange={(v) => setStart(v)} />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor={`e-${f.folder.id}`}>End</Label>
-                  <Input id={`e-${f.folder.id}`} type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+                  <DateInput id={`e-${f.folder.id}`} value={end} onValueChange={(v) => setEnd(v)} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -137,7 +138,7 @@ export function CreateCampaignFromChannel({ f, onDone }: { f: UnmatchedFolder; o
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor={`r-${f.folder.id}`}>Response due</Label>
-                  <Input id={`r-${f.folder.id}`} type="date" value={responseDue} onChange={(e) => setResponseDue(e.target.value)} />
+                  <DateInput id={`r-${f.folder.id}`} value={responseDue} onValueChange={(v) => setResponseDue(v)} />
                 </div>
               </div>
               <label className="flex items-center gap-2">
