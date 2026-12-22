@@ -8,6 +8,7 @@ import { FinanceSectionsShell } from "@/components/finance/sections/FinanceSecti
 import { StatTile } from "@/components/finance/sections/StatTile"
 import { TrueUpFixSheet } from "@/components/finance/sections/reports/TrueUpFixSheet"
 import { Button } from "@/components/ui/button"
+import { MonthField } from "@/components/ui/month-field"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatMoney } from "@/lib/format/money"
 import { fromCents } from "@/lib/money"
@@ -249,12 +250,11 @@ function LinkInvoiceForm({ invoice, onLinked }: { invoice: string; onLinked: () 
         value={mba}
         onChange={(e) => setMba(e.target.value)}
       />
-      <input
-        className="h-8 w-28 rounded-input border border-border bg-background px-2 text-xs"
-        type="month"
+      <MonthField
+        className="h-8 w-36 text-xs"
         aria-label={`Billing month for ${invoice} (optional)`}
         value={month}
-        onChange={(e) => setMonth(e.target.value)}
+        onValueChange={(v) => setMonth(v)}
       />
       <Button variant="outline" size="sm" disabled={busy || !mba.trim()} onClick={() => void submit()}>
         <Link2 className="mr-1 h-3.5 w-3.5" aria-hidden />

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { HelpTip } from "@/components/help/Help"
 import { MultiSelectCombobox } from "@/components/ui/multi-select-combobox"
+import { MonthField } from "@/components/ui/month-field"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import {
@@ -201,12 +202,11 @@ export function SectionScopeBar({
               <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Month from
               </Label>
-              <input
-                type="month"
-                className="flex h-9 w-[150px] rounded-input border border-input bg-background px-2 text-sm"
+              <MonthField
+                aria-label="Month from"
+                className="h-9 w-[150px]"
                 value={draft.monthRange.from}
-                onChange={(e) =>
-                  setDraftMonthRange({ from: e.target.value, to: draft.monthRange.to })
+                onValueChange={(v) => setDraftMonthRange({ from: v, to: draft.monthRange.to })
                 }
               />
             </div>
@@ -215,12 +215,11 @@ export function SectionScopeBar({
               <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Month to
               </Label>
-              <input
-                type="month"
-                className="flex h-9 w-[150px] rounded-input border border-input bg-background px-2 text-sm"
+              <MonthField
+                aria-label="Month to"
+                className="h-9 w-[150px]"
                 value={draft.monthRange.to}
-                onChange={(e) =>
-                  setDraftMonthRange({ from: draft.monthRange.from, to: e.target.value })
+                onValueChange={(v) => setDraftMonthRange({ from: draft.monthRange.from, to: v })
                 }
               />
             </div>

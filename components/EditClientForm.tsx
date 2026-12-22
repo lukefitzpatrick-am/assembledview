@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ClientMark } from "@/components/brand/EntityMark"
 import { FailureDescription } from "@/components/ui/apiFailureToast"
+import { MonthField } from "@/components/ui/month-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -556,8 +557,13 @@ export function EditClientForm({ client, onSuccess, onDirtyChange, layout = "pag
                   <FormItem>
                     <FormLabel>Media retainer last month</FormLabel>
                     <FormControl>
-                      {/* Browsers without a month picker show a text box: YYYY-MM. */}
-                      <Input {...field} value={field.value ?? ""} type="month" placeholder="YYYY-MM" />
+                      <MonthField
+                        ref={field.ref}
+                        name={field.name}
+                        onBlur={field.onBlur}
+                        value={field.value ?? ""}
+                        onValueChange={field.onChange}
+                      />
                     </FormControl>
                     <FormDescription>The last month the retainer bills. Leave blank if it has no end.</FormDescription>
                     <FormMessage />

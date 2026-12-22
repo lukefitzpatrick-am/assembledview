@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
+import { MonthField } from "@/components/ui/month-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -170,11 +171,10 @@ export function BillingPartnerPageClient() {
       scopeBar={
         <label className="flex flex-wrap items-center gap-3 text-sm text-foreground">
           <span>Billing month</span>
-          <Input
-            type="month"
+          <MonthField
             value={month}
             className="w-44"
-            onChange={(event) => setMonth(event.target.value)}
+            onValueChange={(v) => setMonth(v)}
           />
         </label>
       }

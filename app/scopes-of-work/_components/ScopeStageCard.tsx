@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { MonthField } from "@/components/ui/month-field"
 import { DateInput } from "@/components/ui/date-input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -157,7 +158,7 @@ export function ScopeStageCard({
                 {wasSigned(stage) ? (
                   <div className="space-y-1">
                     <Label htmlFor="closed_month">Last month that bills</Label>
-                    <Input id="closed_month" type="month" required value={fields.closed_month ?? ""} onChange={set("closed_month")} />
+                    <MonthField id="closed_month" required value={fields.closed_month ?? ""} onValueChange={(v) => setFields((f) => ({ ...f, closed_month: v }))} />
                     <p className="text-xs text-muted-foreground">Months up to and including this one stay in finance. Later months stop.</p>
                   </div>
                 ) : (

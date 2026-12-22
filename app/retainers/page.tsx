@@ -12,6 +12,7 @@ import { AdminGuard } from "@/components/guards/AdminGuard"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
 import { Button } from "@/components/ui/button"
+import { MonthField } from "@/components/ui/month-field"
 import { Combobox, ComboboxModalProvider } from "@/components/ui/combobox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -326,10 +327,10 @@ function NewRetainerDialog({ now, onClose, onSave }: { now: string; onClose: () 
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field id="r-start" label="First month">
-                <Input id="r-start" type="month" placeholder="YYYY-MM" value={f.startMonth} onChange={(e) => set("startMonth", e.target.value)} />
+                <MonthField id="r-start" value={f.startMonth} onValueChange={(v) => set("startMonth", v)} />
               </Field>
               <Field id="r-end" label="Last month" hint="Blank for no end.">
-                <Input id="r-end" type="month" placeholder="YYYY-MM" value={f.endMonth} onChange={(e) => set("endMonth", e.target.value)} />
+                <MonthField id="r-end" value={f.endMonth} onValueChange={(v) => set("endMonth", v)} />
               </Field>
             </div>
             <Field id="r-freq" label="Billing frequency" hint="Quarterly and annual bill in the first month and every 3 or 12 months after.">
@@ -405,7 +406,7 @@ function AmountDialog({ row, now, onClose, onSave }: { row: Row; now: string; on
         </DialogHeader>
         <div className="space-y-3">
           <Field id="a-from" label="From month">
-            <Input id="a-from" type="month" placeholder="YYYY-MM" min={earliest} value={f.fromMonth} onChange={(e) => set("fromMonth", e.target.value)} />
+            <MonthField id="a-from" min={earliest} value={f.fromMonth} onValueChange={(v) => set("fromMonth", v)} />
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field id="a-amount" label={`Amount ${FREQ_LABEL[row.billingFrequency]} ($)`} hint={months > 1 ? `Billed every ${months} months.` : undefined}>
@@ -458,7 +459,7 @@ function TermsDialog({ row, onClose, onSave }: { row: Row; onClose: () => void; 
         </DialogHeader>
         <div className="space-y-3">
           <Field id="t-end" label="Last month" hint="Blank for no end.">
-            <Input id="t-end" type="month" placeholder="YYYY-MM" value={f.endMonth} onChange={(e) => set("endMonth", e.target.value)} />
+            <MonthField id="t-end" value={f.endMonth} onValueChange={(v) => set("endMonth", v)} />
           </Field>
           <Field id="t-freq" label="Billing frequency">
             <FrequencyPicker value={f.billingFrequency} onChange={(v) => set("billingFrequency", v)} />

@@ -6,6 +6,7 @@ import { AdminGuard } from "@/components/guards/AdminGuard"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageShell } from "@/components/layout/PageShell"
 import { Button } from "@/components/ui/button"
+import { MonthField } from "@/components/ui/month-field"
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table"
 import { Input } from "@/components/ui/input"
 import { StatusPill } from "@/components/ui/status-pill"
@@ -299,10 +300,9 @@ function ReportsPageInner() {
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex w-44 flex-col gap-1 text-sm text-muted-foreground">
           Month
-          <Input
-            type="month"
+          <MonthField
             value={month}
-            onChange={(event) => setMonth(event.target.value)}
+            onValueChange={(v) => setMonth(v)}
             aria-label="Report month"
           />
         </label>
