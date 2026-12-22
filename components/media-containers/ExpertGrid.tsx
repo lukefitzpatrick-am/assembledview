@@ -1096,6 +1096,56 @@ export function ExpertGrid<TRow extends ExpertScheduleRowCommon>({
     ]
   )
 
+  /** A burst shortcut in a date cell: both edges, moving the one that keeps start before end first. */
+  const handleRowRangePick = useCallback(
+    (rowIndex: number, from: Date, to: Date) => {
+      const row = normalizedRowsRef.current[rowIndex]
+      if (!row) return
+      const ymd = (d: Date) => format(startOfDay(d), "yyyy-MM-dd")
+      const order: Array<["start" | "end", Date]> =
+        row.endDate && ymd(from) > row.endDate
+          ? [["end", to], ["start", from]]
+          : [["start", from], ["end", to]]
+      let cur = row
+      for (const [edge, d] of order) {
+        const result = setExpertRowEdgeDate(
+          cur,
+          edge,
+          ymd(d),
+          weekColumns,
+          campaignStartDate,
+          campaignEndDate,
+          dayKeysByWeekKey
+        )
+        if ("error" in result) {
+          toast({
+            variant: "destructive",
+            title: "Cannot update date",
+            description: result.error,
+          })
+          return
+        }
+        cur = {
+          ...cur,
+          weeklyValues: { ...result.weeklyValues },
+          dailyValues: result.dailyValues,
+          mergedWeekSpans: result.mergedWeekSpans
+            ? [...result.mergedWeekSpans]
+            : cur.mergedWeekSpans,
+        }
+      }
+      const next = mapRowAtIndex(normalizedRowsRef.current, rowIndex, () => cur)
+      if (next) pushRows(next)
+    },
+    [
+      campaignEndDate,
+      campaignStartDate,
+      dayKeysByWeekKey,
+      pushRows,
+      toast,
+      weekColumns,
+    ]
+  )
 
   const gridScrollRef = useRef<HTMLDivElement>(null)
   const prevStickyWidthRef = useRef<number | null>(null)
@@ -3970,6 +4020,11 @@ export function ExpertGrid<TRow extends ExpertScheduleRowCommon>({
                                     campaignStartDate={campaignStartDate}
                                     campaignEndDate={campaignEndDate}
                                     align="start"
+                                    burstRange={{
+                                      start: parseRowYmd(row.startDate),
+                                      end: parseRowYmd(row.endDate),
+                                      onRange: (a, b) => handleRowRangePick(rowIndex, a, b),
+                                    }}
                                     className="h-8 w-full border-0 bg-transparent px-0 text-[11px] text-muted-foreground shadow-none focus-within:ring-1 focus-within:ring-offset-0 [&>button]:hidden"
                                     title={row.startDate}
                                   />
@@ -3996,6 +4051,11 @@ export function ExpertGrid<TRow extends ExpertScheduleRowCommon>({
                                     campaignStartDate={campaignStartDate}
                                     campaignEndDate={campaignEndDate}
                                     align="start"
+                                    burstRange={{
+                                      start: parseRowYmd(row.startDate),
+                                      end: parseRowYmd(row.endDate),
+                                      onRange: (a, b) => handleRowRangePick(rowIndex, a, b),
+                                    }}
                                     className="h-8 w-full border-0 bg-transparent px-0 text-[11px] text-muted-foreground shadow-none focus-within:ring-1 focus-within:ring-offset-0 [&>button]:hidden"
                                     title={row.endDate}
                                   />

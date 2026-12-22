@@ -5,6 +5,7 @@ import { CalendarIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { announce } from "@/components/ui/announcer"
+import { BurstShortcuts } from "@/components/ui/burst-shortcuts"
 import { Calendar } from "@/components/ui/calendar"
 import { MonthStrip } from "@/components/ui/month-strip"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
@@ -29,6 +30,12 @@ export interface SingleDatePickerProps
   calendarDisabled?: (date: Date) => boolean
   placeholder?: string
   align?: "start" | "end" | "center"
+  /**
+   * A burst edge kept in its own cell (Schedule grid): the calendar shows two
+   * months with the burst's start to end shaded, and the burst shortcuts,
+   * which set both ends through `onRange` (Q933, Q934).
+   */
+  burstRange?: { start?: Date | null; end?: Date | null; onRange: (start: Date, end: Date) => void }
 }
 
 const BAD_DATE = "We could not read that date. Try 03/02/2027 or 3 Feb."
@@ -60,6 +67,7 @@ export const SingleDatePicker = React.forwardRef<HTMLInputElement, SingleDatePic
       calendarDisabled,
       placeholder = "dd/mm/yyyy",
       align = "start",
+      burstRange,
       className,
       disabled,
       onBlur,
@@ -108,6 +116,11 @@ export const SingleDatePicker = React.forwardRef<HTMLInputElement, SingleDatePic
       isValidPickerDate(campaignStartDate) && isValidPickerDate(campaignEndDate)
         ? { from: campaignStartDate, to: campaignEndDate }
         : undefined
+    const burst =
+      burstRange && isValidPickerDate(burstRange.start) && isValidPickerDate(burstRange.end) && burstRange.start <= burstRange.end
+        ? { from: burstRange.start, to: burstRange.end }
+        : undefined
+    const modifiers = { ...(campaign ? { campaign } : {}), ...(burst ? { burst } : {}) }
 
     function openPicker(focusDay: boolean, showDate = typedOk ? typed : selected) {
       setIntoCalendar(focusDay)
@@ -269,8 +282,18 @@ export const SingleDatePicker = React.forwardRef<HTMLInputElement, SingleDatePic
             onMonthChange={setMonth}
             campaignStart={campaign?.from}
             campaignEnd={campaign?.to}
-            className="max-w-[18rem]"
+            className={burstRange ? "max-w-[36rem]" : "max-w-[18rem]"}
           />
+          {burstRange ? (
+            <BurstShortcuts
+              campaign={campaign}
+              onPick={(a, b) => {
+                burstRange.onRange(a, b)
+                setShownValue(RESYNC)
+                setOpen(false)
+              }}
+            />
+          ) : null}
           <Calendar
             mode="single"
             month={month}
@@ -284,8 +307,9 @@ export const SingleDatePicker = React.forwardRef<HTMLInputElement, SingleDatePic
             disabled={
               calendarDisabled ? (d: Date) => calendarDisabled(d) || !!isDateDisabled?.(d) : isDateDisabled
             }
-            modifiers={campaign ? { campaign } : undefined}
-            modifiersClassNames={campaign ? { campaign: "bg-accent/20" } : undefined}
+            numberOfMonths={burstRange ? 2 : 1}
+            modifiers={modifiers}
+            modifiersClassNames={{ campaign: "bg-accent/20", burst: "bg-primary/15" }}
             initialFocus={intoCalendar}
           />
           <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2 text-xs">

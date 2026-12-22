@@ -120,4 +120,28 @@ describe("SingleDatePicker", () => {
     expect(document.querySelector("[aria-pressed='true'][aria-label^='February 2027']")).not.toBeNull()
     expect(document.body.textContent).toContain("Wed 3 February 2027")
   })
+
+  it("a Schedule grid cell (burstRange) shows two months, shades the burst and its shortcut sets both ends", () => {
+    const onRange = vi.fn()
+    act(() =>
+      root.render(
+        <SingleDatePicker
+          value={new Date(2027, 1, 3)}
+          onChange={vi.fn()}
+          aria-label="Start date, row 1"
+          campaignStartDate={new Date(2027, 1, 1)}
+          campaignEndDate={new Date(2027, 5, 30)}
+          burstRange={{ start: new Date(2027, 1, 3), end: new Date(2027, 1, 20), onRange }}
+        />
+      )
+    )
+    act(() => input().click())
+    const dialog = document.querySelector('[role="dialog"]')!
+    expect(dialog.querySelectorAll('[role="grid"]')).toHaveLength(2)
+    const whole = Array.from(dialog.querySelectorAll("button")).find((b) =>
+      b.textContent?.startsWith("Whole campaign")
+    )!
+    act(() => whole.click())
+    expect(onRange).toHaveBeenCalledWith(new Date(2027, 1, 1), new Date(2027, 5, 30))
+  })
 })

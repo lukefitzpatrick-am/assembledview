@@ -1,11 +1,12 @@
 "use client"
 
 import * as React from "react"
-import { addMonths, differenceInCalendarDays, endOfMonth, startOfMonth } from "date-fns"
+import { differenceInCalendarDays } from "date-fns"
 import { CalendarIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { announce } from "@/components/ui/announcer"
+import { BurstShortcuts } from "@/components/ui/burst-shortcuts"
 import { Calendar } from "@/components/ui/calendar"
 import { MonthStrip } from "@/components/ui/month-strip"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
@@ -36,7 +37,6 @@ export interface DateRangeFieldProps {
 const BAD_DATE = "We could not read that date. Try 03/02/2027 or 3 Feb."
 const NOT_ALLOWED = "That date is not allowed here."
 const RESYNC = "\u0000"
-const today = () => new Date(new Date().setHours(0, 0, 0, 0))
 
 const sameDay = (a?: Date | null, b?: Date | null) =>
   isValidPickerDate(a) && isValidPickerDate(b)
@@ -161,13 +161,6 @@ export function DateRangeField({
     commit("end", d)
     setOpen(false)
   }
-
-  const t = today()
-  const shortcuts: Array<[string, Date, Date]> = [
-    ...(campaign ? [["Whole campaign", campaign.from, campaign.to] as [string, Date, Date]] : []),
-    ["This month", startOfMonth(t), endOfMonth(t)],
-    ["Next month", startOfMonth(addMonths(t, 1)), endOfMonth(addMonths(t, 1))],
-  ]
 
   const badPart = parts.start.bad ? parts.start : parts.end.bad ? parts.end : null
   const status = badPart
@@ -323,21 +316,7 @@ export function DateRangeField({
           campaignEnd={campaign?.to}
           className="max-w-[36rem]"
         />
-        <div className="flex flex-wrap gap-1 border-b border-border px-3 py-2">
-          {shortcuts.map(([label, a, b]) => (
-            <button
-              key={label}
-              type="button"
-              className="interactive-tint rounded-pill border border-border px-3 py-1 text-xs font-semibold text-primary"
-              onClick={() => commitRange(a, b)}
-            >
-              {label}
-              <span className="num ml-1 font-normal text-muted-foreground">
-                {formatFieldDate(a)} to {formatFieldDate(b)}
-              </span>
-            </button>
-          ))}
-        </div>
+        <BurstShortcuts campaign={campaign} onPick={commitRange} />
         <Calendar
           mode="range"
           numberOfMonths={2}
