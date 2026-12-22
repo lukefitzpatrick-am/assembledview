@@ -888,7 +888,7 @@ function dailySeriesLabels(section: ChannelSectionData) {
   }
 }
 
-test("a programmatic video section that is not CPV charts impressions on the section and on each line", () => {
+test("a mixed programmatic video section charts each line by its buy type", () => {
   const section = buildVideo({
     lines: [
       burstLine("bicau002pv1", "Channel Factory"),
@@ -914,7 +914,7 @@ test("a programmatic video section that is not CPV charts impressions on the sec
     channel: ["Spend", "Impressions"],
     lines: [
       ["Spend", "Impressions"],
-      ["Spend", "Impressions"],
+      ["Spend", "Views"],
     ],
   })
 })

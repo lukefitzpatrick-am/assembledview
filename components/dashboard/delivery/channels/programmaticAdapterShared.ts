@@ -31,7 +31,13 @@ import { channelMediaTypeColour } from "./channelMediaTypeColour"
 import type { ChannelKey, ChannelSectionData, ConnectionPill } from "./types"
 import { aggregateDailyRows } from "./aggregateDaily"
 import { lineDatesFromBursts } from "@/lib/delivery/lineChartWindow"
-import { PROGRAMMATIC_CHART_SERIES, PROGRAMMATIC_CPV_CHART_SERIES } from "./channelChartSeries"
+import {
+  DELIVERED_LINE_KEYS,
+  SPEND_CHART_SERIES,
+  deliveredLineSeries,
+  panelDeliveredLineSeries,
+  panelLines,
+} from "./channelChartSeries"
 import { deliveryLineItemDisplayName } from "@/lib/delivery/lineItemDisplayName"
 import { aggregateDeliverableLabel } from "@/lib/delivery/deliverableLabel"
 import { CLIENT_REPORTED_SPEND_LABEL } from "@/components/dashboard/delivery/shared/clientLineLabels"
@@ -703,7 +709,8 @@ export function buildProgrammaticChannelSection(input: {
       date: d.date,
       amount_spent: Number(d.spend ?? 0),
       impressions: Number(d.impressions ?? 0),
-      ...(isVideoLine ? { video_3s_views: Number(d.videoViews ?? 0) } : {}),
+      clicks: Number(d.clicks ?? 0),
+      video_3s_views: Number(d.videoViews ?? 0),
     }))
     const modelled = m.spendModelledFromPlanRate === true
     const fixedCostReported = m.spendFromFixedCostReport === true
@@ -759,7 +766,7 @@ export function buildProgrammaticChannelSection(input: {
       chart: {
         kind: "daily-delivery",
         daily: dailyRows,
-        series: isCpvSection && isVideoLine ? PROGRAMMATIC_CPV_CHART_SERIES : PROGRAMMATIC_CHART_SERIES,
+        series: [SPEND_CHART_SERIES, deliveredLineSeries(m.lineItem.buy_type)],
         asAtDate: m.pacing.asAtDate,
         brandColour,
         lineDates: lineDatesFromBursts(li.bursts_json ?? li.bursts, {
@@ -798,11 +805,9 @@ export function buildProgrammaticChannelSection(input: {
       chart: {
         daily: aggregateDailyRows(
           accordionItems.flatMap((item) => (item.block.chart.kind === "daily-delivery" ? item.block.chart.daily : [])),
-          isCpvSection
-            ? ["amount_spent", "video_3s_views"]
-            : ["amount_spent", "impressions"],
+          ["amount_spent", ...DELIVERED_LINE_KEYS],
         ),
-        series: isCpvSection ? PROGRAMMATIC_CPV_CHART_SERIES : PROGRAMMATIC_CHART_SERIES,
+        series: [SPEND_CHART_SERIES, panelDeliveredLineSeries(panelLines(accordionItems))],
         asAtDate: aggregatePacing.asAtDate,
         brandColour,
       },

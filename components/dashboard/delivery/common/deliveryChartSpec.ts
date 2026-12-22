@@ -11,6 +11,8 @@ export type DeliveryDailyChartSeries = {
    * (1 = 100%, 0.605 = 60.5%), never guessed from the number's size.
    */
   format?: "dollars" | "number" | "compact" | "percent"
+  /** Shown beside the label in the client panel chart legend only. */
+  note?: string
 }
 
 /** Forest / sky / lime chart tokens. Channel colour stays on the card dot. */

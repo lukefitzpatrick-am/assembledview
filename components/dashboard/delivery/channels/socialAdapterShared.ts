@@ -36,7 +36,13 @@ import type { ChannelKey, ChannelSectionData } from "./types"
 import type { DeliveryStatus } from "../shared/statusColours"
 import { aggregateDailyRows } from "./aggregateDaily"
 import { lineDatesFromBursts } from "@/lib/delivery/lineChartWindow"
-import { SOCIAL_CHART_SERIES } from "./channelChartSeries"
+import {
+  DELIVERED_LINE_KEYS,
+  SPEND_CHART_SERIES,
+  deliveredLineSeries,
+  panelDeliveredLineSeries,
+  panelLines,
+} from "./channelChartSeries"
 import { aggregateDeliverableLabel } from "@/lib/delivery/deliverableLabel"
 import { parseBurstsToNormalised } from "@/lib/pacing/burst/parseBursts"
 import {
@@ -587,8 +593,10 @@ export function buildSocialChannelSectionForPlatform(input: {
           date: d.date,
           amount_spent: Number(d.spend ?? 0),
           impressions: Number(d.impressions ?? 0),
+          clicks: Number(d.clicks ?? 0),
+          video_3s_views: Number(d.video_3s_views ?? 0),
         })),
-        series: SOCIAL_CHART_SERIES,
+        series: [SPEND_CHART_SERIES, deliveredLineSeries(m.lineItem.buy_type)],
         asAtDate: m.pacing.asAtDate,
         brandColour,
         lineDates: lineDatesFromBursts(burstsForLineItem(m.lineItem), {
@@ -630,9 +638,9 @@ export function buildSocialChannelSectionForPlatform(input: {
       chart: {
         daily: aggregateDailyRows(
           accordionItems.flatMap((item) => (item.block.chart.kind === "daily-delivery" ? item.block.chart.daily : [])),
-          ["amount_spent", "impressions"],
+          ["amount_spent", ...DELIVERED_LINE_KEYS],
         ),
-        series: SOCIAL_CHART_SERIES,
+        series: [SPEND_CHART_SERIES, panelDeliveredLineSeries(panelLines(accordionItems))],
         asAtDate: aggregatePacing.asAtDate,
         brandColour,
       },

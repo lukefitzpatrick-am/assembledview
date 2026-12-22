@@ -14,7 +14,7 @@ import {
   stripTotalsFromCoverage,
   worstBand,
 } from "@/lib/delivery/clientPace"
-import { chartMeasures, chartPair, plannedDaily } from "@/components/dashboard/delivery/common/ChannelDailyChart"
+import { chartMeasures, chartPair, plannedDaily, rowMeasures } from "@/components/dashboard/delivery/common/ChannelDailyChart"
 
 function entry(partial: Partial<ChannelCoverageEntry> & Pick<ChannelCoverageEntry, "key">): ChannelCoverageEntry {
   return {
@@ -136,6 +136,13 @@ describe("daily chart measures (Q489)", () => {
     expect(pair({ cost: 5, clicks: 2 })).toEqual(["cost", "clicks"])
     expect(pair({ impressions: 9, clicks: 1 })).toEqual(["impressions", "clicks"])
     expect(pair({ impressions: 9 })).toEqual(["impressions", undefined])
+    // The panel's buy-type line wins over the next measure; one that repeats the bars does not.
+    const rows = [{ date: "2026-03-01", amount_spent: 5, impressions: 9, clicks: 1, video_3s_views: 3 }]
+    const views = rowMeasures(rows).find((m) => m.key === "video_3s_views")
+    expect(chartPair(chartMeasures(rows), views).line?.key).toBe("video_3s_views")
+    const impressionsOnly = [{ date: "2026-03-01", impressions: 9, clicks: 1 }]
+    const imp = rowMeasures(impressionsOnly).find((m) => m.key === "impressions")
+    expect(chartPair(chartMeasures(impressionsOnly), imp).line?.key).toBe("clicks")
   })
 
   it("spreads the planned total evenly over the flight", () => {

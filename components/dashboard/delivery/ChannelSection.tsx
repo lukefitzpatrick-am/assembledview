@@ -270,6 +270,7 @@ export function ChannelSection({ data, mbaNumber, defaultOpen = false, onRefresh
               asAtDate={data.aggregate.chart.asAtDate}
               startsOn={data.aggregate.chart.startsOn ?? data.dateRange.startISO}
               exportName={exportName}
+              lineSeries={data.aggregate.chart.series.find((s) => s.yAxis === "right")}
             />
           ) : null}
 

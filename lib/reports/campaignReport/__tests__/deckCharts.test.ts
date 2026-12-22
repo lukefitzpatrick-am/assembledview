@@ -139,7 +139,7 @@ test("social channel fills the gap day and keeps spend and impressions", () => {
 test("search channel uses dailySearch cost and clicks", () => {
   const charts = buildCharts(
     {
-      channels: [channel("search", [line("se1", 8.5)])],
+      channels: [channel("search", [line("se1", 8.5, { buyType: "cpc" })])],
       dailySearch: searchResponse("se1", [
         { date: "2026-07-01", cost: 3.25, clicks: 2, conversions: 0, revenue: 0, impressions: 10, topImpressionPct: null },
         { date: "2026-07-03", cost: 5.25, clicks: 4, conversions: 0, revenue: 0, impressions: 12, topImpressionPct: null },
@@ -185,7 +185,7 @@ test("CM360 channel uses impressions and clicks", () => {
   assert.equal(charts.some((chart) => chart.scope === "campaign"), false)
 })
 
-test("programmatic CPV uses views, and a mixed buy type uses impressions", () => {
+test("programmatic CPV uses views, and a mixed buy type uses the one with the most spend", () => {
   const cpv = buildCharts(
     {
       channels: [
@@ -221,7 +221,10 @@ test("programmatic CPV uses views, and a mixed buy type uses impressions", () =>
   const mixed = buildCharts(
     {
       channels: [
-        channel("programmatic_display", [line("pd1", 4, { buyType: "cpv" }), line("pd2", 6, { buyType: "cpm" })]),
+        channel("programmatic_display", [
+          line("pd1", 4, { buyType: "cpv" }),
+          line("pd2", 6, { buyType: "cpm", plannedBudget: 300 }),
+        ]),
       ],
       dailyPacingRows: [
         pacing({
@@ -246,6 +249,7 @@ test("programmatic CPV uses views, and a mixed buy type uses impressions", () =>
   )
   const impressions = chartFor(mixed, "programmatic_display")
   assert.equal(impressions.right?.key, "impressions")
+  assert.equal(impressions.right?.label, "Impressions (buy type with the most spend)")
   assert.deepEqual(impressions.points, [["2026-07-01", 0, 0], ["2026-07-02", 10, 100]])
 })
 

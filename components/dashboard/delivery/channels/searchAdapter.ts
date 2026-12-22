@@ -30,7 +30,13 @@ import type { ChannelSectionData } from "./types"
 import type { DeliveryStatus } from "../shared/statusColours"
 import { aggregateDailyRows } from "./aggregateDaily"
 import { lineDatesFromBursts } from "@/lib/delivery/lineChartWindow"
-import { SEARCH_CHART_SERIES } from "./channelChartSeries"
+import {
+  DELIVERED_LINE_KEYS,
+  SEARCH_COST_CHART_SERIES,
+  deliveredLineSeries,
+  panelDeliveredLineSeries,
+  panelLines,
+} from "./channelChartSeries"
 import {
   aggregateDeliverableLabel,
   deliverableLabelForBuyType,
@@ -521,9 +527,9 @@ export function buildSearchSection(input: {
       chart: {
         daily: aggregateDailyRows(
           accordionItems.flatMap((item) => (item.block.chart.kind === "daily-delivery" ? item.block.chart.daily : [])),
-          ["cost", "clicks"],
+          ["cost", ...DELIVERED_LINE_KEYS],
         ),
-        series: SEARCH_CHART_SERIES,
+        series: [SEARCH_COST_CHART_SERIES, panelDeliveredLineSeries(panelLines(accordionItems))],
         asAtDate: pacingWindow.asAtISO ?? null,
         brandColour,
       },
@@ -627,6 +633,7 @@ function buildSearchLineItemBlocks(input: {
         date: d.date,
         cost: Number(d.cost ?? 0),
         clicks: Number(d.clicks ?? 0),
+        impressions: Number(d.impressions ?? 0),
       }))
 
       const liCtrTile: KpiTileProps = {
@@ -749,7 +756,7 @@ function buildSearchLineItemBlocks(input: {
         chart: {
           kind: "daily-delivery",
           daily: dailyRows,
-          series: SEARCH_CHART_SERIES,
+          series: [SEARCH_COST_CHART_SERIES, deliveredLineSeries(schedule?.buyType)],
           asAtDate: pacingWindow.asAtISO ?? null,
           brandColour,
           lineDates: lineDatesFromBursts(

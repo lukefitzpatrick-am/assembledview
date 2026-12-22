@@ -330,7 +330,7 @@ describe("delivery containers", () => {
     expect(html).toMatch(container.leftFormat === "currency-compact" ? /data-chart-measure="spend"/ : /data-chart-measure="(deliverable|clicks)"/)
     // One combined chart: no measure switch, a line beside the bars when there is a second measure.
     expect(html).not.toContain('aria-label="Measure"')
-    if (container.key !== "digital-video") expect(html).toMatch(/data-chart-line="(deliverable|clicks)"/)
+    if (container.key !== "digital-video") expect(html).toMatch(/data-chart-line="(impressions|clicks|video_3s_views)"/)
     // The dual-axis legend of the old chart is gone.
     expect(html).not.toContain('data-legend-position="under-title"')
   })

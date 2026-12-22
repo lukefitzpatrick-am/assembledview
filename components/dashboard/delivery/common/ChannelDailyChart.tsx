@@ -44,26 +44,37 @@ export function chartMeasures(
   daily: readonly Row[],
   planned: { spend?: number; deliverable?: number } = {},
 ): ChannelChartMeasure[] {
-  const out: ChannelChartMeasure[] = []
-  for (const measure of MEASURE_KEYS) {
-    if (out.some((m) => m.id === measure.id)) continue
-    if (!daily.some((row) => typeof row[measure.key] === "number" && Number.isFinite(row[measure.key] as number))) continue
+  return rowMeasures(daily, planned).filter((m, i, all) => all.findIndex((other) => other.id === m.id) === i)
+}
+
+/** Every measure the rows carry, in order (one per key, not per id). */
+export function rowMeasures(
+  daily: readonly Row[],
+  planned: { spend?: number; deliverable?: number } = {},
+): ChannelChartMeasure[] {
+  return MEASURE_KEYS.filter((measure) =>
+    daily.some((row) => typeof row[measure.key] === "number" && Number.isFinite(row[measure.key] as number)),
+  ).map((measure) => {
     const total = measure.id === "clicks" ? undefined : planned[measure.id]
-    out.push({ ...measure, ...(total != null && total > 0 ? { planned: total } : {}) })
-  }
-  return out
+    return { ...measure, ...(total != null && total > 0 ? { planned: total } : {}) }
+  })
 }
 
 /**
- * One combined chart: the first measure as bars on the left axis, the next as
- * a line on the right axis. Spend bars with the deliverable (or clicks) line;
- * with no spend, the deliverable bars with a clicks line.
+ * One combined chart: the first measure as bars on the left axis and a line
+ * on the right axis. The line is the one the panel names by buy type
+ * (`deliveredLineSeries`), else the next measure.
  */
-export function chartPair(measures: readonly ChannelChartMeasure[]): {
+export function chartPair(
+  measures: readonly ChannelChartMeasure[],
+  named?: ChannelChartMeasure,
+): {
   bar: ChannelChartMeasure | undefined
   line: ChannelChartMeasure | undefined
 } {
-  return { bar: measures[0], line: measures[1] }
+  const bar = measures[0]
+  // The panel names its line by buy type; one that repeats the bars falls back to the next measure.
+  return { bar, line: named && named.key !== bar?.key ? named : measures[1] }
 }
 
 function daysInclusive(startISO: string, endISO: string): number {
@@ -109,6 +120,7 @@ export function ChannelDailyChart({
   todayISO = getMelbourneTodayISO(),
   size = "channel",
   exportName,
+  lineSeries,
 }: {
   daily: readonly Row[]
   colour: string
@@ -121,10 +133,19 @@ export function ChannelDailyChart({
   size?: "channel" | "line"
   /** MBA and channel key for the PNG and CSV file name. */
   exportName?: { mba: string; channel: string }
+  /** The right-axis line the panel picked by buy type, with its legend note. */
+  lineSeries?: { key: string; label: string; note?: string }
 }) {
   const bodyRef = useRef<HTMLDivElement | null>(null)
+  const all = useMemo(() => rowMeasures(daily, planned), [daily, planned])
   const measures = useMemo(() => chartMeasures(daily, planned), [daily, planned])
-  const { bar: measure, line } = chartPair(measures)
+  const lineKey = lineSeries?.key
+  const lineLabel = lineSeries?.label
+  const { bar: measure, line } = useMemo(() => {
+    const named = all.find((m) => m.key === lineKey)
+    return chartPair(measures, named && lineLabel ? { ...named, label: lineLabel } : named)
+  }, [all, measures, lineKey, lineLabel])
+  const lineNote = line && line.key === lineKey ? lineSeries?.note : undefined
   const rows = useMemo(
     () =>
       daily
@@ -160,18 +181,18 @@ export function ChannelDailyChart({
             </li>
             <li className="flex items-center gap-1.5">
               <span aria-hidden className="h-0.5 w-3 rounded-full bg-[var(--av-ink)]" />
-              {line.label}
+              {lineNote ? `${line.label} (${lineNote})` : line.label}
             </li>
           </ul>
         ) : null}
-        {measures.length > 0 ? (
+        {all.length > 0 ? (
           <ChartExportToolbar
             onPng={() => void exportPng(bodyRef.current, chartExportFilename(exportPage, exportTitle, "png"))}
             onCsv={() =>
               exportCsv(
                 daily.map((row) => ({
                   date: row.date,
-                  ...Object.fromEntries(measures.map((m) => [m.label, row[m.key] ?? ""])),
+                  ...Object.fromEntries(all.map((m) => [m.label, row[m.key] ?? ""])),
                 })),
                 chartExportFilename(exportPage, exportTitle, "csv"),
               )
@@ -195,7 +216,7 @@ export function ChannelDailyChart({
 
   const partDay = rows.some((r) => r.date === todayISO)
   return (
-    <div className="space-y-2" data-chart-measure={measure.id} data-chart-line={line?.id}>
+    <div className="space-y-2" data-chart-measure={measure.id} data-chart-line={line?.key}>
       {header}
       <div ref={bodyRef} className={`w-full bg-card ${DELIVERY_CHART_HEIGHT_CLASS[size]}`}>
         <ChartContainer config={config} className="aspect-auto h-full w-full">

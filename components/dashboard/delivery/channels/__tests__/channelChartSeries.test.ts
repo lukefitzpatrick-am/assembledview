@@ -10,10 +10,10 @@ import {
   DIRECT_DIGITAL_CLICKS_SERIES,
   DIRECT_DIGITAL_COMPLETION_SERIES,
   DIRECT_DIGITAL_IMPRESSIONS_SERIES,
-  PROGRAMMATIC_CHART_SERIES,
-  PROGRAMMATIC_CPV_CHART_SERIES,
-  SEARCH_CHART_SERIES,
-  SOCIAL_CHART_SERIES,
+  SEARCH_COST_CHART_SERIES,
+  SPEND_CHART_SERIES,
+  deliveredLineSeries,
+  panelDeliveredLineSeries,
 } from "@/components/dashboard/delivery/channels/channelChartSeries"
 import type { PacingRow } from "@/lib/snowflake/pacing-service"
 
@@ -24,22 +24,8 @@ const WINDOW = {
 }
 
 test("channel chart series match the dashboard adapters", () => {
-  assert.deepEqual(SOCIAL_CHART_SERIES, [
-    { key: "amount_spent", label: "Spend", yAxis: "left" },
-    { key: "impressions", label: "Impressions", yAxis: "right" },
-  ])
-  assert.deepEqual(SEARCH_CHART_SERIES, [
-    { key: "cost", label: "Cost", yAxis: "left" },
-    { key: "clicks", label: "Clicks", yAxis: "right" },
-  ])
-  assert.deepEqual(PROGRAMMATIC_CHART_SERIES, [
-    { key: "amount_spent", label: "Spend", yAxis: "left" },
-    { key: "impressions", label: "Impressions", yAxis: "right" },
-  ])
-  assert.deepEqual(PROGRAMMATIC_CPV_CHART_SERIES, [
-    { key: "amount_spent", label: "Spend", yAxis: "left" },
-    { key: "video_3s_views", label: "Views", yAxis: "right" },
-  ])
+  assert.deepEqual(SPEND_CHART_SERIES, { key: "amount_spent", label: "Spend", yAxis: "left" })
+  assert.deepEqual(SEARCH_COST_CHART_SERIES, { key: "cost", label: "Cost", yAxis: "left" })
   assert.deepEqual(DIRECT_DIGITAL_IMPRESSIONS_SERIES, {
     key: "impressions",
     label: "Impressions",
@@ -71,7 +57,7 @@ test("channel chart series match the dashboard adapters", () => {
     filterRange: { start: null, end: null },
     lastSyncedAt: null,
   })
-  assert.equal(social.aggregate.chart.series, SOCIAL_CHART_SERIES)
+  assert.deepEqual(social.aggregate.chart.series, [SPEND_CHART_SERIES, deliveredLineSeries("cpm")])
 
   const search = buildSearchSection({
     searchLineItems: [],
@@ -92,7 +78,7 @@ test("channel chart series match the dashboard adapters", () => {
     lastSyncedAt: null,
   })
   assert.ok(search)
-  assert.equal(search.aggregate.chart.series, SEARCH_CHART_SERIES)
+  assert.deepEqual(search.aggregate.chart.series, [SEARCH_COST_CHART_SERIES, deliveredLineSeries(null)])
 
   const line = {
     line_item_id: "pd1",
@@ -114,7 +100,8 @@ test("channel chart series match the dashboard adapters", () => {
     lastSyncedAt: null,
   })
   assert.ok(display)
-  assert.equal(display.aggregate.chart.series, PROGRAMMATIC_CHART_SERIES)
+  assert.deepEqual(display.aggregate.chart.series, [SPEND_CHART_SERIES, deliveredLineSeries("cpm")])
+  assert.equal(display.lineItems[0]!.block.chart.kind === "daily-delivery" && display.lineItems[0]!.block.chart.series[1]!.key, "impressions")
 
   const video = buildProgrammaticVideoSection({
     progVideoLineItems: [{ ...line, line_item_id: "pv1", buy_type: "cpv" }],
@@ -130,7 +117,7 @@ test("channel chart series match the dashboard adapters", () => {
     lastSyncedAt: null,
   })
   assert.ok(video)
-  assert.equal(video.aggregate.chart.series, PROGRAMMATIC_CPV_CHART_SERIES)
+  assert.deepEqual(video.aggregate.chart.series, [SPEND_CHART_SERIES, deliveredLineSeries("cpv")])
 
   const row: PacingRow = {
     channel: "ad-serving",
@@ -168,4 +155,30 @@ test("channel chart series match the dashboard adapters", () => {
     DIRECT_DIGITAL_IMPRESSIONS_SERIES,
     DIRECT_DIGITAL_CLICKS_SERIES,
   ])
+})
+
+test("the delivered line follows the buy type", () => {
+  assert.equal(deliveredLineSeries("cpm").key, "impressions")
+  assert.equal(deliveredLineSeries(" CPC ").key, "clicks")
+  assert.equal(deliveredLineSeries("cpv").key, "video_3s_views")
+  for (const other of ["bonus", "package_inclusions", "fixed_cost", "package", "", null, undefined]) {
+    assert.equal(deliveredLineSeries(other).key, "impressions")
+  }
+})
+
+test("a mixed panel takes the line with the most planned spend and says so", () => {
+  const cpc = deliveredLineSeries("cpc")
+  const cpm = deliveredLineSeries("cpm")
+  const mixed = panelDeliveredLineSeries([
+    { series: cpm, plannedSpend: 400 },
+    { series: cpc, plannedSpend: 300 },
+    { series: cpc, plannedSpend: 200 },
+  ])
+  assert.equal(mixed.key, "clicks")
+  assert.equal(mixed.note, "buy type with the most spend")
+  // CPM and bonus both give impressions: not mixed, no note.
+  assert.deepEqual(panelDeliveredLineSeries([{ series: cpm, plannedSpend: 1 }, { series: deliveredLineSeries("bonus") }]), cpm)
+  // A tie keeps the first line; no lines is impressions.
+  assert.equal(panelDeliveredLineSeries([{ series: cpc, plannedSpend: 5 }, { series: cpm, plannedSpend: 5 }]).key, "clicks")
+  assert.equal(panelDeliveredLineSeries([]).key, "impressions")
 })

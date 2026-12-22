@@ -128,6 +128,7 @@ export function LineItemBlock({
             startsOn={chart.startsOn ?? startsOn}
             size="line"
             exportName={exportName}
+            lineSeries={chart.series.find((s) => s.yAxis === "right")}
           />
         )}
       </LineCreativeBesideChart>

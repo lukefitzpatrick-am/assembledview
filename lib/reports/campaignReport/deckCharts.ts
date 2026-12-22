@@ -15,10 +15,10 @@ import { normalizeDailyFactDate } from "@/lib/snowflake/normalizeDate"
 import {
   DIRECT_DIGITAL_CLICKS_SERIES,
   DIRECT_DIGITAL_IMPRESSIONS_SERIES,
-  PROGRAMMATIC_CHART_SERIES,
-  PROGRAMMATIC_CPV_CHART_SERIES,
-  SEARCH_CHART_SERIES,
-  SOCIAL_CHART_SERIES,
+  SEARCH_COST_CHART_SERIES,
+  SPEND_CHART_SERIES,
+  deliveredLineSeries,
+  panelDeliveredLineSeries,
   type ChannelChartSeries,
 } from "@/components/dashboard/delivery/channels/channelChartSeries"
 
@@ -64,17 +64,16 @@ export type DeckChartWindow = {
 
 type DayTotals = { left: number; right: number }
 
-function isCpvBuyType(buyType: string | null | undefined): boolean {
-  return String(buyType ?? "").trim().toLowerCase() === "cpv"
+/** The delivered line follows the buy type, as on the dashboard panels. */
+function deliveredForLines(lines: DeliveryLineSnapshot[]): ChannelChartSeries {
+  return panelDeliveredLineSeries(
+    lines.map((line) => ({ series: deliveredLineSeries(line.buyType), plannedSpend: line.plannedBudget })),
+  )
 }
 
 function seriesForChannel(group: string, lines: DeliveryLineSnapshot[]): ChannelChartSeries[] | null {
-  if (SOCIAL_GROUPS.has(group)) return SOCIAL_CHART_SERIES
-  if (group === "search") return SEARCH_CHART_SERIES
-  if (PROGRAMMATIC_GROUPS.has(group)) {
-    const cpv = lines.length > 0 && lines.every((line) => isCpvBuyType(line.buyType))
-    return cpv ? PROGRAMMATIC_CPV_CHART_SERIES : PROGRAMMATIC_CHART_SERIES
-  }
+  if (SOCIAL_GROUPS.has(group) || PROGRAMMATIC_GROUPS.has(group)) return [SPEND_CHART_SERIES, deliveredForLines(lines)]
+  if (group === "search") return [SEARCH_COST_CHART_SERIES, deliveredForLines(lines)]
   if (CM360_GROUPS.has(group)) return [DIRECT_DIGITAL_IMPRESSIONS_SERIES, DIRECT_DIGITAL_CLICKS_SERIES]
   return null
 }
@@ -92,7 +91,7 @@ function axisFormat(
 function toAxis(series: ChannelChartSeries): DeckChartAxis {
   return {
     key: series.key,
-    label: series.label,
+    label: series.note ? `${series.label} (${series.note})` : series.label,
     format: axisFormat(series.format, series.yAxis),
   }
 }
@@ -275,6 +274,7 @@ export function buildDeckCharts(
 
   const searchGroup = chartable.has("search") ? "search" : null
   if (searchGroup) {
+    const searchRight = chartable.get("search")!.find((item) => item.yAxis === "right")?.key
     const searchLines = new Set(
       (snapshot.channels.find((channel) => channel.group === "search")?.lines ?? []).flatMap((line) => {
         const id = cleanPacingLineItemId(line.lineItemId)
@@ -287,7 +287,7 @@ export function buildDeckCharts(
       for (const day of series.daily ?? []) {
         const date = normalizeDailyFactDate(day.date)
         if (!date || !inWindow(date, plotted)) continue
-        addDay(channelDays.get("search")!, date, day.cost || 0, day.clicks || 0)
+        addDay(channelDays.get("search")!, date, day.cost || 0, searchRight === "impressions" ? day.impressions || 0 : searchRight === "clicks" ? day.clicks || 0 : 0)
         addNumber(campaignSpend, date, day.cost || 0)
         addNumber(campaignClicks, date, day.clicks || 0)
       }
