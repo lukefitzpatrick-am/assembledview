@@ -108,7 +108,7 @@ export const publisherFieldOf = (channel: PlanEditChannel): "platform" | "publis
   (PLAN_EDIT_CHANNELS[channel].fields as readonly string[]).includes("publisher") ? "publisher" : "platform"
 
 /** A bid strategy as the channel's option value, by value or label, either spelling of -ise/-ize; null when it has none. */
-export function matchBidStrategy(raw: string, options: readonly { value: string; label: string }[]): string | null {
+function matchBidStrategy(raw: string, options: readonly { value: string; label: string }[]): string | null {
   const norm = (x: string) => x.trim().toLowerCase().replace(/[\s_]+/g, " ").replace(/ise\b/g, "ize")
   const want = norm(raw)
   return options.find((o) => norm(o.value) === want || norm(o.label) === want)?.value ?? null
