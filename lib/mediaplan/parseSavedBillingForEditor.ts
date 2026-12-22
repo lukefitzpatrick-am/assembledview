@@ -10,6 +10,7 @@
  */
 import { normalizeBillingScheduleToArray, parsePersistedBillingScheduleToMonths } from "@/lib/billing/parsePersistedBillingScheduleToMonths"
 import type { BillingMonth } from "@/lib/billing/types"
+import { withoutExtraFees } from "@/lib/mediaplan/extraFees"
 import { parseMoney } from "@/lib/money"
 import { hydratePartialMbaFromSavedMetadata, type PartialApprovalMetadata } from "@/lib/mediaplan/partialMba"
 
@@ -27,8 +28,10 @@ const fmtAud = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AU
 export function parseSavedBillingForEditor(billingSchedule: unknown): SavedBillingForEditor | null {
   const entries = normalizeBillingScheduleToArray(billingSchedule)
   if (!entries) return null
-  const months = parsePersistedBillingScheduleToMonths(entries)
-  if (!months) return null
+  const parsed = parsePersistedBillingScheduleToMonths(entries)
+  if (!parsed) return null
+  // The editor's billing window bills line fees; extra fees (Q1006) show on their own row.
+  const months = withoutExtraFees(parsed)
 
   const total = months.reduce((sum, m) => sum + (parseMoney(m.totalAmount) ?? 0), 0)
 

@@ -280,6 +280,7 @@ async function handlePOST(request: NextRequest) {
     poNumber: body.poNumber,
     campaignBudgetCents: body.campaignBudgetCents,
     fixedFee: body.fixedFee,
+    extraFees: body.extraFees,
     channelFlags: body.channelFlags,
     mediaPlanFile: body.mediaPlanFile,
     mbaPdfFile: body.mbaPdfFile,

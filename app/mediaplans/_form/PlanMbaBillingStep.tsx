@@ -6,11 +6,12 @@ import { MbaBillingAutoCalcSummary } from "@/components/billing/MbaBillingAutoCa
 import { KPISection } from "@/components/kpis/KPISection"
 import { Button } from "@/components/ui/button"
 
+import { PlanExtraFees } from "./PlanExtraFees"
 import { PlanStepHeading } from "./planFormChrome"
 
 /**
  * Step 03, MBA and billing, for both plan pages (S3 A2.3): the heading, the
- * billing summary with its Open button, and the KPI card. The page keeps
+ * billing summary with its Open button, the extra fees, and the KPI card. The page keeps
  * the section frame, the billing window itself and what only it shows (edit's
  * override load notice and its partial MBA reset).
  */
@@ -24,6 +25,8 @@ export function PlanMbaBillingStep(props: {
   /** The line beside the buttons. */
   note: ReactNode
   kpis: ComponentProps<typeof KPISection>
+  /** Extra fees inside the fee total (Q1006). */
+  extraFees: ComponentProps<typeof PlanExtraFees>
 }) {
   return (
     <>
@@ -39,6 +42,7 @@ export function PlanMbaBillingStep(props: {
             {props.extraActions}
             {props.note}
           </div>
+          <PlanExtraFees {...props.extraFees} />
         </div>
 
         <div

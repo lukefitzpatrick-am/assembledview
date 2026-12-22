@@ -371,6 +371,8 @@ import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlan
 import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
 import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
 import { PlanMbaBillingStep } from "@/app/mediaplans/_form/PlanMbaBillingStep"
+import { usePlanExtraFees } from "@/app/mediaplans/_form/PlanExtraFees"
+import { extraFeesByScheduleMonth, withoutExtraFees } from "@/lib/mediaplan/extraFees"
 import { PlanManualBillingCosts } from "@/app/mediaplans/_form/PlanManualBillingCosts"
 import { PlanManualBillingLines } from "@/app/mediaplans/_form/PlanManualBillingLines"
 import { PlanReviewStep } from "@/app/mediaplans/_form/PlanReviewStep"
@@ -792,6 +794,7 @@ function CreateMediaPlan() {
   const [kpiHostSaving, setKpiHostSaving] = useState(false)
 
   const { form, showHeaderIssues } = usePlanForm("create")
+  const { extraFees, props: extraFeesProps } = usePlanExtraFees(form)
 
   // VC Stage 1 — create has no published tip mid-session (first save publishes then navigates).
   // Download/docs use published_at on edit; create has nothing to gate mid-session.
@@ -1863,8 +1866,10 @@ function CreateMediaPlan() {
       campaignEnd: end,
       getRateForMediaType,
       adservaudio: adservaudio ?? 0,
+      extraFees,
     })
   }, [
+    extraFees,
     billingSaveInputs,
     campaignStart,
     campaignEnd,
@@ -2252,6 +2257,7 @@ function CreateMediaPlan() {
         poNumber: fv.mp_ponumber ?? null,
         campaignBudgetCents: dollarsToCampaignBudgetCents(fv.mp_campaignbudget),
         fixedFee: Boolean(fv.mp_fixedfee),
+        extraFees: fv.mp_extra_fees ?? [],
         billingOverrides: { authoritative: true, clearedLineIds: [] },
         channelFlags: planSaveChannelFlags(fv, shouldEnableProduction),
         lineItems: lineItemsForSave,
@@ -3000,7 +3006,7 @@ function CreateMediaPlan() {
 
     const sourceMonths =
       campaignFinancials.billingSchedule.length > 0
-        ? campaignFinancials.billingSchedule
+        ? withoutExtraFees(campaignFinancials.billingSchedule)
         : billingMonths.length > 0
           ? billingMonths
           : autoBillingMonths
@@ -3443,7 +3449,7 @@ function CreateMediaPlan() {
         ? manualBillingAutoReferenceMonthsRef.current
         : attachLineItemsForManualBillingEditor(
             campaignFinancials.billingSchedule.length > 0
-              ? campaignFinancials.billingSchedule
+              ? withoutExtraFees(campaignFinancials.billingSchedule)
               : billingMonths
           ).months
 
@@ -4134,6 +4140,7 @@ function CreateMediaPlan() {
         poNumber: fv.mp_ponumber ?? null,
         campaignBudgetCents: budgetCents,
         fixedFee: Boolean(fv.mp_fixedfee),
+        extraFees: fv.mp_extra_fees ?? [],
         // Create: first save has no prior table to destroy — authoritative.
         billingOverrides: { authoritative: true, clearedLineIds: [] },
         channelFlags: planSaveChannelFlags(fv, shouldEnableProduction),
@@ -5150,6 +5157,7 @@ const handleSaveAll = async (opts?: {
 
             <section id="mba-billing" data-create-step className="scroll-mt-[18px] rounded-frame border border-border bg-card p-4 shadow-e1 sm:p-5">
               <PlanMbaBillingStep
+            extraFees={extraFeesProps}
                 summary={{
                   financials: campaignFinancials,
                   panelIndicators,
@@ -5308,6 +5316,7 @@ const handleSaveAll = async (opts?: {
                 />
 
                 <PlanManualBillingCosts
+                  extraFeesByMonth={extraFeesByScheduleMonth(campaignFinancials.billingSchedule)}
                   mediaTypes={mediaTypes}
                   mediaFlags={watchedMediaTypesMap}
                   months={manualBillingMonths}

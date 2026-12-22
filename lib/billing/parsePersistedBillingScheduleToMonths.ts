@@ -59,6 +59,12 @@ const fmtAud = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AU
  * Edge case: a saved `production` (even "$0.00") wins over the production
  * line items for the month's production header.
  */
+/** Keep the extra-fee part of the month fee (Q1006) as saved. */
+function extraFeesOf(entry: { extraFees?: unknown }): { extraFees?: string } {
+  const v = entry.extraFees
+  return v == null || String(v).trim() === "" ? {} : { extraFees: String(v) }
+}
+
 function fillMissingMonthHeaders(month: BillingMonth): BillingMonth {
   const lineItems = month.lineItems as Record<string, BillingLineItem[] | undefined> | undefined
   if (!lineItems || typeof lineItems !== "object") return month
@@ -312,6 +318,7 @@ export function parsePersistedBillingScheduleToMonths(
           totalAmount: currencyFormatter.format(totalAmountNum),
           adservingTechFees: currencyFormatter.format(useAd),
           production: finalProductionFormattedLegacy,
+          ...extraFeesOf(entry),
           mediaCosts,
           lineItems: undefined,
         }
@@ -337,6 +344,7 @@ export function parsePersistedBillingScheduleToMonths(
       totalAmount: currencyFormatter.format(totalAmountNum),
       adservingTechFees: currencyFormatter.format(adservingTechFees),
       production: finalProductionFormatted,
+      ...extraFeesOf(entry),
       mediaCosts,
       lineItems: Object.keys(lineItems).length > 0 ? lineItems : undefined,
     }

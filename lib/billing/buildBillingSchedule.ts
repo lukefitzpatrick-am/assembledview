@@ -27,6 +27,8 @@ export type BillingScheduleEntry = {
   adservingTechFees?: string;
   production: string;
   feeTotal: string;
+  /** Part of feeTotal that is extra fees (I-591); explode writes it as `__service__fees`. */
+  extraFees?: string;
 };
 
 const mediaTypeLabels: Record<string, string> = {
@@ -155,6 +157,11 @@ export function buildBillingScheduleJSON(billingMonths: BillingMonth[]): Billing
     const adservingValue = coerceMoneyString((month as any).adservingTechFees);
     if (adservingValue && adservingValue.trim() !== "" && parseMoney((month as any).adservingTechFees) !== 0) {
       entry.adservingTechFees = adservingValue;
+    }
+
+    // Keep the extra fee part, or a re-explode drops its __service__fees row (I-591).
+    if (parseMoney(month.extraFees) !== 0) {
+      entry.extraFees = coerceMoneyString(month.extraFees);
     }
 
     // Only add entry if it has media types or fee/ad serving data

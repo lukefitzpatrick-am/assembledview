@@ -17,6 +17,7 @@ import { and, eq } from "drizzle-orm"
 import { getDb, schema } from "@/db"
 import { mapBillingOverrideFromPostgres } from "@/lib/data/readFinance"
 import { isApprovedOrBeyond } from "@/lib/docs/isApprovedOrBeyond"
+import { extraFeesInput, readExtraFees } from "@/lib/mediaplan/extraFees"
 import { normalizeMonthKey } from "@/lib/finance/accrual"
 import {
   attachOverridesToLineInputs,
@@ -194,8 +195,10 @@ async function loadVersionLineInputsForCompute(versionId: number): Promise<{
   const [plan] = await db
     .select({
       mbaScope: schema.mediaPlanVersions.mbaScope,
+      extraFees: schema.mediaPlanVersions.extraFees,
       clientId: schema.mediaPlanMasters.clientId,
       campaignStartDate: schema.mediaPlanVersions.campaignStartDate,
+      campaignEndDate: schema.mediaPlanVersions.campaignEndDate,
       adservvideo: schema.clients.adservvideo,
       adservaudio: schema.clients.adservaudio,
       adservdisplay: schema.clients.adservdisplay,
@@ -275,6 +278,8 @@ async function loadVersionLineInputsForCompute(versionId: number): Promise<{
       }),
       adservaudio: clientRate(plan?.adservaudio),
       oneNetMedia: (await readDeliveryFlags()).oneNetMedia,
+      // Extra fees (Q1006) stay in the rewritten blob and rows, as the save wrote them.
+      extraFees: extraFeesInput(readExtraFees(plan?.extraFees), plan?.campaignStartDate, plan?.campaignEndDate),
     },
     mbaScope: (plan?.mbaScope as MbaScopeBody | null | undefined) ?? null,
     feesKnown,

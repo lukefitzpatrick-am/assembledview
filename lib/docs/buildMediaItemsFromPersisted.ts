@@ -79,6 +79,7 @@ import { orderLinesForExport } from "@/lib/mediaplan/lineItemOrder"
 import { isVersionPublished } from "@/lib/mediaplan/versionPublication"
 import { applyMbaScopeLineApprovals } from "@/lib/mediaplan/mbaScopeForSave"
 import { parsePersistedMbaScope } from "@/lib/mediaplan/mbaScopeClient"
+import { extraFeesInput, readExtraFees } from "@/lib/mediaplan/extraFees"
 import type { Publisher } from "@/lib/types/publisher"
 
 export { explodeExcelLineItems } from "@/lib/docs/explodeExcelLineItems"
@@ -329,6 +330,11 @@ export function buildMediaItemsFromPlanDetail(
     campaignEnd: campaignEnd && !Number.isNaN(campaignEnd.getTime()) ? campaignEnd : undefined,
     selectedMonthYears: persistedScope?.monthYears ?? undefined,
     oneNetMedia: args.oneNetMedia,
+    extraFees: extraFeesInput(
+      readExtraFees(args.versionData.extra_fees ?? args.versionData.extraFees),
+      campaignStartRaw == null ? null : String(campaignStartRaw),
+      campaignEndRaw == null ? null : String(campaignEndRaw)
+    ),
   })
   const mediaByKey: Record<string, number> = {}
   for (const line of financials.perLine) {

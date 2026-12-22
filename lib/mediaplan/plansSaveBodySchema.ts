@@ -7,6 +7,7 @@ import { z } from "zod"
 
 import { LINE_CHANNELS } from "@/db/schema"
 import { isTrackingType } from "@/lib/delivery/trackingType"
+import { extraFeesSchema } from "@/lib/mediaplan/extraFees"
 
 const monthAmountSchema = z.object({
   month: z.string().min(1),
@@ -112,6 +113,7 @@ export const plansSaveBodySchema = z.object({
   poNumber: z.string().nullable().optional(),
   campaignBudgetCents: z.number().int().nullable().optional(),
   fixedFee: z.boolean().nullable().optional(),
+  extraFees: extraFeesSchema.optional(),
   channelFlags: z.record(z.string(), z.unknown()).nullable().optional(),
   mediaPlanFile: z.unknown().optional(),
   mbaPdfFile: z.unknown().optional(),

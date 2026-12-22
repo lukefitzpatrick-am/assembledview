@@ -2,6 +2,7 @@
  * Publish dry-run: save body → financials → DRAFT MBA / Media Plan buffers.
  * Writes nothing — no Blob, no version row, no approved_slice.
  */
+import { extraFeesInput } from "@/lib/mediaplan/extraFees"
 import "server-only"
 
 import { readFileSync } from "node:fs"
@@ -223,6 +224,7 @@ export async function renderDraftDocuments(
       adservaudio: body.adservaudio,
       selectedMonthYears,
       oneNetMedia,
+      extraFees: extraFeesInput(body.extraFees ?? [], body.campaignStartDate, body.campaignEndDate),
     }
   )
   const approvedLineItemIds = lineInputs

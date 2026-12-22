@@ -81,6 +81,7 @@ test("M8: the month sources read the switch; the fee basis is the engine's (S4)"
     "campaignStart: campaignStartDate",
     "campaignEnd: campaignEndDate",
     "selectedMonthYears: nextMonthYears",
+    "extraFees",
   ])
 })
 

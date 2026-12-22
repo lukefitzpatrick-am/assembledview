@@ -54,6 +54,7 @@ describe("PlanMbaBillingStep", () => {
           extraActions={<button type="button">Reset approvals to all-in</button>}
           note={<p>note</p>}
           kpis={kpis}
+          extraFees={{ value: [], onChange: vi.fn(), campaignMonths: [] }}
         />
       )
     )

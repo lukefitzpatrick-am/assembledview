@@ -9,6 +9,7 @@ import type {
   LineItemInput,
 } from "@/lib/finance/campaignFinancials.types"
 import { resolveLineItemBursts } from "@/lib/mediaplan/deriveBursts"
+import type { ExtraFee } from "@/lib/mediaplan/extraFees"
 import { snapshotMediaTypeLabel } from "@/lib/mediaplan/channelHydrationGate"
 import { mapUiMediaTypeToLineChannel } from "@/lib/mediaplan/mapUiMediaTypeToLineChannel"
 import { parseMoneyInput, type MoneyInput } from "@/lib/format/money"
@@ -304,6 +305,8 @@ export type PlansSaveRequestBody = {
   poNumber?: string | null
   campaignBudgetCents?: number | null
   fixedFee?: boolean | null
+  /** Extra fees inside the fee total (Q1006). */
+  extraFees?: ExtraFee[]
   channelFlags?: Record<string, unknown> | null
   lineItems: SavePlanLineItem[]
   feeLoading: FeeLoading

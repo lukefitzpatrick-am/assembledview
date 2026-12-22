@@ -117,6 +117,7 @@ pct === 100 → fee = 0 (division guard)
 - Money shown with two decimals (`formatMoney` with no options or `{ decimals: 2 }`) shows the stored cent: it rounds through `roundMoney2` first. … [I-94]
 - An override write or reset rewrites `legacy_schedules` through `computeCampaignFinancials` with the inputs `savePlanVersion` uses: the client ad … [I-95]
 - **A manual fee override may re-time money across months. … [I-96]
+- **Extra fees** (`media_plan_versions.extra_fees`, `lib/mediaplan/extraFees.ts`) are fixed cents added to the fee total under `__service__fees`, never a line item and never a percentage; client outputs show one fee total. … [I-591]
 - **Billing revisions** (`lib/finance/revisions/*`, `lib/data/publishBillingRevision.ts`, migration 0106, behind the `billing_revisions` switch). … [I-97]
 - **True-up revisions** (`lib/finance/revisions/planTrueUp.ts`, modes `true_up` and `true_up_restore`, migration 0109, behind the `true_up_actions` switch). … [I-98]
 - **Saved billing is shown as saved.** The media plan editor (via `parseSavedBillingForEditor`) and finance (`scheduleMonthsSource`, … [I-99]

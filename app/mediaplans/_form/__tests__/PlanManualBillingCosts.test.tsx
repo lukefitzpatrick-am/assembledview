@@ -70,6 +70,7 @@ function render(feeDrift: number) {
           derivedCampaignFee={250}
           feeMonthSum={250 + feeDrift}
           feeDrift={feeDrift}
+          extraFeesByMonth={{}}
         />
       </Accordion>
     )
