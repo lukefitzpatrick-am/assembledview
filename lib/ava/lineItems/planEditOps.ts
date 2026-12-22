@@ -12,12 +12,19 @@ import {
   DIGIAUDIO_BUY_TYPE_OPTIONS,
   DIGITALDISPLAY_BUY_TYPE_OPTIONS,
   DIGIVIDEO_BUY_TYPE_OPTIONS,
+  PROGAUDIO_BID_STRATEGY_OPTIONS,
   PROGAUDIO_BUY_TYPE_OPTIONS,
+  PROGBVOD_BID_STRATEGY_OPTIONS,
   PROGBVOD_BUY_TYPE_OPTIONS,
+  PROGDISPLAY_BID_STRATEGY_OPTIONS,
   PROGDISPLAY_BUY_TYPE_OPTIONS,
+  PROGOOH_BID_STRATEGY_OPTIONS,
   PROGOOH_BUY_TYPE_OPTIONS,
+  PROGVIDEO_BID_STRATEGY_OPTIONS,
   PROGVIDEO_BUY_TYPE_OPTIONS,
+  SEARCH_BID_STRATEGY_OPTIONS,
   SEARCH_BUY_TYPE_OPTIONS,
+  SOCIALMEDIA_BID_STRATEGY_OPTIONS,
   SOCIALMEDIA_BUY_TYPE_OPTIONS,
 } from "@/lib/mediaplan/expertGridChannelConfig"
 import { formatBurstDateLocal, parseBurstDateLocal } from "@/lib/mediaplan/burstDate"
@@ -25,22 +32,25 @@ import { fromCents, toCents } from "@/lib/money/cents"
 import { parseMoney } from "@/lib/money"
 
 /**
+ * `fields`: the set-up fields a person sees on that channel's lines (the expert grid's shown columns; the
+ * digital display, video, audio and BVOD platform is synced from the publisher, so it isn't one).
+ *
  * The channels Ava edits: the digital ones, whose bursts are a typed budget
  * (the same set Fill form loads). Broadcast and print bursts are worked out
  * from spots and rates, so a budget set there would not hold.
  */
 export const PLAN_EDIT_CHANNELS = {
-  search: { label: "Search", buyTypes: SEARCH_BUY_TYPE_OPTIONS },
-  socialMedia: { label: "Social", buyTypes: SOCIALMEDIA_BUY_TYPE_OPTIONS },
-  progDisplay: { label: "Programmatic display", buyTypes: PROGDISPLAY_BUY_TYPE_OPTIONS },
-  progVideo: { label: "Programmatic video", buyTypes: PROGVIDEO_BUY_TYPE_OPTIONS },
-  progBvod: { label: "Programmatic BVOD", buyTypes: PROGBVOD_BUY_TYPE_OPTIONS },
-  progAudio: { label: "Programmatic audio", buyTypes: PROGAUDIO_BUY_TYPE_OPTIONS },
-  progOoh: { label: "Programmatic OOH", buyTypes: PROGOOH_BUY_TYPE_OPTIONS },
-  digiDisplay: { label: "Digital display", buyTypes: DIGITALDISPLAY_BUY_TYPE_OPTIONS },
-  digiVideo: { label: "Digital video", buyTypes: DIGIVIDEO_BUY_TYPE_OPTIONS },
-  digiAudio: { label: "Digital audio", buyTypes: DIGIAUDIO_BUY_TYPE_OPTIONS },
-  bvod: { label: "BVOD", buyTypes: BVOD_BUY_TYPE_OPTIONS },
+  search: { label: "Search", buyTypes: SEARCH_BUY_TYPE_OPTIONS, bidStrategies: SEARCH_BID_STRATEGY_OPTIONS, fields: ["platform", "bid_strategy", "creative_targeting", "market", "buying_demo", "creative"] },
+  socialMedia: { label: "Social", buyTypes: SOCIALMEDIA_BUY_TYPE_OPTIONS, bidStrategies: SOCIALMEDIA_BID_STRATEGY_OPTIONS, fields: ["platform", "bid_strategy", "creative_targeting", "market", "buying_demo", "creative"] },
+  progDisplay: { label: "Programmatic display", buyTypes: PROGDISPLAY_BUY_TYPE_OPTIONS, bidStrategies: PROGDISPLAY_BID_STRATEGY_OPTIONS, fields: ["platform", "site", "placement", "size", "bid_strategy", "creative_targeting", "targeting_attribute", "market", "buying_demo", "creative"] },
+  progVideo: { label: "Programmatic video", buyTypes: PROGVIDEO_BUY_TYPE_OPTIONS, bidStrategies: PROGVIDEO_BID_STRATEGY_OPTIONS, fields: ["platform", "site", "bid_strategy", "creative_targeting", "targeting_attribute", "market", "buying_demo", "creative"] },
+  progBvod: { label: "Programmatic BVOD", buyTypes: PROGBVOD_BUY_TYPE_OPTIONS, bidStrategies: PROGBVOD_BID_STRATEGY_OPTIONS, fields: ["platform", "bid_strategy", "creative_targeting", "market", "buying_demo", "creative"] },
+  progAudio: { label: "Programmatic audio", buyTypes: PROGAUDIO_BUY_TYPE_OPTIONS, bidStrategies: PROGAUDIO_BID_STRATEGY_OPTIONS, fields: ["platform", "site", "placement", "bid_strategy", "creative_targeting", "targeting_attribute", "market", "buying_demo", "creative"] },
+  progOoh: { label: "Programmatic OOH", buyTypes: PROGOOH_BUY_TYPE_OPTIONS, bidStrategies: PROGOOH_BID_STRATEGY_OPTIONS, fields: ["platform", "bid_strategy", "creative_targeting", "targeting_attribute", "market", "buying_demo", "creative"] },
+  digiDisplay: { label: "Digital display", buyTypes: DIGITALDISPLAY_BUY_TYPE_OPTIONS, bidStrategies: null, fields: ["publisher", "site", "placement", "size", "creative_targeting", "targeting_attribute", "market", "buying_demo", "creative"] },
+  digiVideo: { label: "Digital video", buyTypes: DIGIVIDEO_BUY_TYPE_OPTIONS, bidStrategies: null, fields: ["publisher", "site", "creative_targeting", "targeting_attribute", "market", "buying_demo", "creative"] },
+  digiAudio: { label: "Digital audio", buyTypes: DIGIAUDIO_BUY_TYPE_OPTIONS, bidStrategies: null, fields: ["publisher", "site", "creative_targeting", "market", "buying_demo", "creative"] },
+  bvod: { label: "BVOD", buyTypes: BVOD_BUY_TYPE_OPTIONS, bidStrategies: null, fields: ["publisher", "site", "creative_targeting", "market", "buying_demo", "creative"] },
 } as const
 
 export type PlanEditChannel = keyof typeof PLAN_EDIT_CHANNELS
@@ -70,6 +80,39 @@ const PLAN_SETUP_KEYS = [
   "market", "creative", "creative_targeting", "targeting_attribute", "no_adserving",
 ] as const
 export type PlanLineSetup = Partial<Record<(typeof PLAN_SETUP_KEYS)[number], string | boolean>>
+type PlanSetupKey = (typeof PLAN_SETUP_KEYS)[number]
+
+/** What each set-up field is called on the form (the expert grid's column names). */
+export const PLAN_SETUP_LABELS: Record<PlanSetupKey, string> = {
+  platform: "Platform", publisher: "Publisher", site: "Site", placement: "Placement", size: "Size",
+  bid_strategy: "Bid strategy", buying_demo: "Buying demo", market: "Market", creative: "Creative",
+  creative_targeting: "Targeting", targeting_attribute: "Targeting attribute", no_adserving: "No ad serving",
+}
+
+/**
+ * A set-up the person gave in words: text only (never a money flag), and only the fields this channel's lines have.
+ * "" is kept: the person said leave it blank, which wins over a copied value (blanks are dropped at the row).
+ */
+export function setupFromWords(channel: PlanEditChannel, raw: unknown): PlanLineSetup {
+  const r = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+  const out: PlanLineSetup = {}
+  for (const k of PLAN_EDIT_CHANNELS[channel].fields as readonly PlanSetupKey[]) {
+    const v = r[k]
+    if (typeof v === "string") out[k] = v.trim().slice(0, 200)
+  }
+  return out
+}
+
+/** The field a channel's publisher list fills: the publisher on digital display, video, audio and BVOD, else the platform. */
+export const publisherFieldOf = (channel: PlanEditChannel): "platform" | "publisher" =>
+  (PLAN_EDIT_CHANNELS[channel].fields as readonly string[]).includes("publisher") ? "publisher" : "platform"
+
+/** A bid strategy as the channel's option value, by value or label, either spelling of -ise/-ize; null when it has none. */
+export function matchBidStrategy(raw: string, options: readonly { value: string; label: string }[]): string | null {
+  const norm = (x: string) => x.trim().toLowerCase().replace(/[\s_]+/g, " ").replace(/ise\b/g, "ize")
+  const want = norm(raw)
+  return options.find((o) => norm(o.value) === want || norm(o.label) === want)?.value ?? null
+}
 
 /** The set-up fields of a saved line (legacy row shape), blanks left out. */
 export function setupFromRow(row: Record<string, unknown>): PlanLineSetup {
@@ -110,10 +153,13 @@ export type PlanEditOp =
       type: "add_line"
       channel: string
       /** First and last month, YYYY-MM: one whole-month burst each at `cents`. */
-      startMonth: string
-      endMonth: string
-      cents: number
-      includesFees: boolean
+      startMonth?: string
+      endMonth?: string
+      cents?: number
+      /** Or a budget per month (the person's own month-by-month figures): one whole-month burst each. */
+      months?: { month: string; cents: number }[]
+      /** Absent means the budget excludes fees: Ava doesn't ask unless the person says otherwise. */
+      includesFees?: boolean
       buyType?: string
       rate?: number
       setup?: PlanLineSetup
@@ -312,13 +358,28 @@ export function applyPlanEditOps(
           return `Ava only adds digital lines (search, social, programmatic, digital display, video, audio and BVOD), not ${op.channel}.`
         }
         const ym = /^\d{4}-(0[1-9]|1[0-2])$/
-        if (!ym.test(String(op.startMonth)) || !ym.test(String(op.endMonth)) || op.endMonth < op.startMonth) {
-          return "A new line needs a first and last month (YYYY-MM), last on or after first."
+        let plan: { month: string; cents: number }[]
+        if (op.months !== undefined) {
+          if (!Array.isArray(op.months) || op.months.length === 0) return "A new line needs at least one month."
+          plan = op.months.map((m) => ({ month: String(m?.month ?? ""), cents: m?.cents as number }))
+          if (plan.some((m) => !ym.test(m.month))) return "Each month on a new line must be written YYYY-MM."
+          if (plan.some((m) => !isCents(m.cents) || m.cents === 0)) return "Each month on a new line needs a budget above zero."
+          plan.sort((a, b) => a.month.localeCompare(b.month))
+          if (plan.some((m, i) => i > 0 && plan[i - 1].month === m.month)) return "A month appears twice on one new line."
+          if (monthsOf(`${plan[0].month}-01`, `${plan[plan.length - 1].month}-01`).length > MAX_EXTEND_MONTHS) {
+            return `Ava adds at most ${MAX_EXTEND_MONTHS} months on a new line.`
+          }
+        } else {
+          if (!ym.test(String(op.startMonth)) || !ym.test(String(op.endMonth)) || op.endMonth! < op.startMonth!) {
+            return "A new line needs a first and last month (YYYY-MM), last on or after first."
+          }
+          const span = monthsOf(`${op.startMonth}-01`, `${op.endMonth}-01`)
+          if (span.length > MAX_EXTEND_MONTHS) return `Ava adds at most ${MAX_EXTEND_MONTHS} months on a new line.`
+          if (!isCents(op.cents) || op.cents === 0) return "A new line needs a monthly budget above zero."
+          plan = span.map((month) => ({ month, cents: op.cents! }))
         }
-        const months = monthsOf(`${op.startMonth}-01`, `${op.endMonth}-01`)
-        if (months.length > MAX_EXTEND_MONTHS) return `Ava adds at most ${MAX_EXTEND_MONTHS} months on a new line.`
-        if (!isCents(op.cents) || op.cents === 0) return "A new line needs a monthly budget above zero."
-        if (typeof op.includesFees !== "boolean") return "Say whether the new line's budget includes fees."
+        const months = plan.map((m) => m.month)
+        if (op.includesFees !== undefined && typeof op.includesFees !== "boolean") return "Say whether the new line's budget includes fees."
         const channel = op.channel
         const options = PLAN_EDIT_CHANNELS[channel].buyTypes as readonly { value: string }[]
         const buyType = String(op.buyType ?? "").trim().toLowerCase().replace(/\s+/g, "_")
@@ -331,9 +392,23 @@ export function applyPlanEditOps(
         const stop = invoiced(months)
         if (stop) return stop
         const n = Math.max(0, ...[...work.values()].filter((l) => l.channel === channel).map((l) => l.n)) + 1
-        // Only set-up keys reach the form row (never money flags or ids), whoever built the op.
+        // Only this channel's set-up keys reach the form row (never money flags or ids), whoever built the op.
         const setup = setupFromRow((op.setup ?? {}) as Record<string, unknown>)
-        const label = [setup.platform, setup.publisher, setup.site, setup.bid_strategy]
+        for (const k of Object.keys(setup) as PlanSetupKey[]) {
+          if (k !== "no_adserving" && !(PLAN_EDIT_CHANNELS[channel].fields as readonly string[]).includes(k)) delete setup[k]
+        }
+        const bids = PLAN_EDIT_CHANNELS[channel].bidStrategies
+        if (bids && typeof setup.bid_strategy === "string") {
+          const v = matchBidStrategy(setup.bid_strategy, bids)
+          if (v) setup.bid_strategy = v
+          else {
+            refusals.push(
+              `"${setup.bid_strategy}" isn't a ${PLAN_EDIT_CHANNELS[channel].label} bid strategy, so it's left blank on the new line. The choices are: ${bids.map((o) => o.label).join(", ")}.`,
+            )
+            delete setup.bid_strategy
+          }
+        }
+        const label = [setup.platform, setup.publisher, setup.site, setup.market]
           .filter((v): v is string => typeof v === "string" && v !== "")
           .slice(0, 3)
           .join(", ")
@@ -344,8 +419,8 @@ export function applyPlanEditOps(
           label,
           buyType,
           rate: op.rate === undefined ? "" : String(op.rate),
-          bursts: months.map((m) => ({ start: `${m}-01`, end: monthEnd(m), cents: op.cents, src: null })),
-          added: { includesFees: op.includesFees, setup, setupFrom: op.setupFrom ?? null },
+          bursts: plan.map((m) => ({ start: `${m.month}-01`, end: monthEnd(m.month), cents: m.cents, src: null })),
+          added: { includesFees: op.includesFees === true, setup, setupFrom: op.setupFrom ?? null },
         })
         addedKeys.push(`${channel}:${n}`)
         return null

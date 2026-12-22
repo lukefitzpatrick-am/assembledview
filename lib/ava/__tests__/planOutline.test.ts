@@ -58,7 +58,10 @@ test("outline: refuses guessed rates, missing budgets, bad dates and unknown cha
   assert.equal(bad({ lines: [{ channel: "tiktok", monthlyBudget: 5 }] }).ok, false)
   assert.equal(bad({ endDate: "2026-12-31" }).ok, false)
   assert.equal(bad({ startDate: "2027-02-30" }).ok, false)
-  assert.equal(bad({ budgetsIncludeFees: undefined }).ok, false)
+  assert.equal(bad({ budgetsIncludeFees: "yes" }).ok, false)
+  // Not said: the budgets exclude fees, with no question (22 Dec).
+  const unsaid = bad({ budgetsIncludeFees: undefined })
+  assert.ok(unsaid.ok && unsaid.outline.budgetsIncludeFees === false && unsaid.outline.campaignBudgetCents === null)
   assert.equal(bad({ lines: [{ channel: "mp_search", monthlyBudget: 5, startDate: "2026-12-01" }] }).ok, false)
 })
 

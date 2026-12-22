@@ -18,7 +18,7 @@ export const draftPlanOutlineTool: AvaTool = {
   definition: {
     name: "draft_plan_outline",
     description:
-      "Draft a plan outline from the person's instruction (client, dates, a budget per channel, whether budgets include fees). Shows a card; saves nothing. Follow the instruction only: use an earlier plan's rates or targeting only when the person asks for 'same as last time', and then read them with get_media_plan_summary or search_line_items and name that plan's MBA in ratesFrom. Never guess a rate: leave it out and the card shows 'you fill'. If dates, the budget split or fees are missing, ask the person one question first. A channel whose lines come from an attached publisher schedule takes fromFile: true and no budget.",
+      "Draft a plan outline from the person's instruction (client, dates, a budget per channel). Shows a card; saves nothing. Follow the instruction only: use an earlier plan's rates or targeting only when the person asks for 'same as last time', and then read them with get_media_plan_summary or search_line_items and name that plan's MBA in ratesFrom. Never guess a rate: leave it out and the card shows 'you fill'. Budgets exclude fees unless the person says they include fees; don't ask. If dates or the budget split are missing, ask the person one question first. A channel whose lines come from an attached publisher schedule takes fromFile: true and no budget.",
     input_schema: {
       type: "object",
       properties: {
@@ -26,7 +26,7 @@ export const draftPlanOutlineTool: AvaTool = {
         campaignName: { type: "string" },
         startDate: { type: "string", description: "Campaign start, YYYY-MM-DD." },
         endDate: { type: "string", description: "Campaign end, YYYY-MM-DD." },
-        budgetsIncludeFees: { type: "boolean", description: "True when the person said the budgets include fees." },
+        budgetsIncludeFees: { type: "boolean", description: "True only when the person said the budgets include fees. Leave out otherwise: budgets exclude fees." },
         lines: {
           type: "array",
           items: {
@@ -52,7 +52,7 @@ export const draftPlanOutlineTool: AvaTool = {
           },
         },
       },
-      required: ["client", "startDate", "endDate", "budgetsIncludeFees", "lines"],
+      required: ["client", "startDate", "endDate", "lines"],
       additionalProperties: false,
     },
   },

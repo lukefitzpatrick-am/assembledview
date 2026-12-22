@@ -29,7 +29,8 @@ test("add_line: a new line after the ones there, one whole-month burst a month, 
   assert.equal(social.n, 1)
   assert.deepEqual(social.before.bursts, [])
   assert.deepEqual(social.after.bursts, [{ start: "2026-02-01", end: "2026-02-28", cents: 1_000_000, src: null }])
-  assert.deepEqual(social.after.added, { includesFees: true, setup: { platform: "Meta", bid_strategy: "Reach" }, setupFrom: "abc012" })
+  // The bid strategy is stored as the form's own option value.
+  assert.deepEqual(social.after.added, { includesFees: true, setup: { platform: "Meta", bid_strategy: "reach" }, setupFrom: "abc012" })
   assert.equal(social.after.buyType, "cpm")
   assert.equal(social.after.rate, "9.5")
   const search = r.changes.find((c) => c.channel === "search")!
@@ -44,7 +45,7 @@ test("add_line: refusals are plain and never half-applied", () => {
   assert.match(refuse({ startMonth: "2026-03", endMonth: "2026-02" }).refusals[0], /first and last month/)
   assert.match(refuse({ endMonth: "2028-06" }).refusals[0], /at most 24 months/)
   assert.match(refuse({ cents: 0 }).refusals[0], /above zero/)
-  assert.match(refuse({ includesFees: undefined }).refusals[0], /includes fees/)
+  assert.match(refuse({ includesFees: "yes" }).refusals[0], /includes fees/)
   assert.match(refuse({ buyType: "spots" }).refusals[0], /isn't a Social buy type/)
   assert.match(refuse({}, new Set(["2026-02"])).refusals[0], /already invoiced/)
   assert.equal(refuse({ cents: 0 }).changes.length, 0)
@@ -108,4 +109,53 @@ test("usual set-up: copies who and how a line runs, never money", () => {
 test("add_line: a set-up from anywhere but a published line keeps only set-up keys", () => {
   const r = applyPlanEditOps([], [add({ setup: { platform: "Meta", client_pays_for_media: true, fixed_cost_media: true, line_item_id: "x", creative: { a: 1 } } })])
   assert.deepEqual(r.changes[0].after.added?.setup, { platform: "Meta" })
+})
+
+test("add_line: month-by-month budgets, one line per city, fees excluded unless said (22 Dec, Revel)", () => {
+  const r = applyPlanEditOps(
+    [],
+    [
+      {
+        type: "add_line",
+        channel: "socialMedia",
+        months: [
+          { month: "2027-03", cents: 78_100 },
+          { month: "2027-02", cents: 135_200 },
+          { month: "2027-05", cents: 22_500 },
+        ],
+        setup: { platform: "Meta", market: "Brisbane", creative_targeting: "Food & drink, live events", bid_strategy: "Maximize Conversions", site: "x.com" },
+      } as never,
+    ],
+  )
+  assert.deepEqual(r.refusals, [])
+  const l = r.changes[0].after
+  // Months sorted, each its own amount; a gap month (April) has no burst.
+  assert.deepEqual(
+    l.bursts.map((b) => [b.start, b.cents]),
+    [["2027-02-01", 135_200], ["2027-03-01", 78_100], ["2027-05-01", 22_500]],
+  )
+  assert.equal(l.added!.includesFees, false)
+  // Social lines have no site: it is dropped. The objective becomes the form's option value.
+  assert.deepEqual(l.added!.setup, { platform: "Meta", market: "Brisbane", creative_targeting: "Food & drink, live events", bid_strategy: "maximize_conversions" })
+  assert.equal(l.label, "Meta, Brisbane")
+  assert.deepEqual(r.campaign, { start: "2027-02-01", end: "2027-05-31", was: null })
+})
+
+test("add_line: either spelling of a bid strategy label matches; a blank from the person clears a copied field", () => {
+  const r = applyPlanEditOps([], [{ type: "add_line", channel: "socialMedia", months: [{ month: "2027-02", cents: 100 }], setup: { bid_strategy: "Maximise conversions", platform: "", market: "Perth" } } as never])
+  assert.deepEqual(r.changes[0].after.added!.setup, { bid_strategy: "maximize_conversions", market: "Perth" })
+})
+
+test("add_line: a bid strategy the channel doesn't have is left blank with a note; bad month lists are refused", () => {
+  const r = applyPlanEditOps([], [{ type: "add_line", channel: "socialMedia", months: [{ month: "2027-02", cents: 100 }], setup: { bid_strategy: "Brand lift" } } as never])
+  assert.equal(r.changes.length, 1)
+  assert.equal(r.changes[0].after.added!.setup.bid_strategy, undefined)
+  assert.match(r.refusals[0], /isn't a Social bid strategy/)
+  const bad = (months: unknown) => applyPlanEditOps([], [{ type: "add_line", channel: "search", months } as never]).refusals[0]
+  assert.match(bad([]), /at least one month/)
+  assert.match(bad([{ month: "2027-2", cents: 100 }]), /YYYY-MM/)
+  assert.match(bad([{ month: "2027-02", cents: 0 }]), /above zero/)
+  assert.match(bad([{ month: "2027-02", cents: 100 }, { month: "2027-02", cents: 5 }]), /twice/)
+  assert.match(bad([{ month: "2027-01", cents: 1 }, { month: "2029-02", cents: 1 }]), /at most 24/)
+  assert.match(applyPlanEditOps([], [{ type: "add_line", channel: "search", months: [{ month: "2027-02", cents: 1 }], includesFees: "yes" } as never]).refusals[0], /includes fees/)
 })

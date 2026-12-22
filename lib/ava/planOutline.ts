@@ -88,7 +88,9 @@ export function checkPlanOutline(input: unknown, clientName: string): { ok: true
   const end = ymd(body.endDate)
   if (!start || !end) return { ok: false, error: "The plan needs a start and end date as YYYY-MM-DD. Ask the person for the dates." }
   if (end.iso < start.iso) return { ok: false, error: "The end date is before the start date." }
-  if (typeof body.budgetsIncludeFees !== "boolean") return { ok: false, error: "Say whether the budgets include fees. Ask the person if the instruction does not say." }
+  // Budgets exclude fees unless the person said they include them: no question.
+  if (body.budgetsIncludeFees !== undefined && typeof body.budgetsIncludeFees !== "boolean") return { ok: false, error: "budgetsIncludeFees must be true or false." }
+  const budgetsIncludeFees = body.budgetsIncludeFees === true
   const rawLines = Array.isArray(body.lines) ? body.lines : []
   if (rawLines.length === 0 || rawLines.length > 20) return { ok: false, error: "Give between 1 and 20 channel lines." }
 
@@ -159,9 +161,9 @@ export function checkPlanOutline(input: unknown, clientName: string): { ok: true
       campaignName: asText(body.campaignName),
       startDate: start.iso,
       endDate: end.iso,
-      budgetsIncludeFees: body.budgetsIncludeFees,
+      budgetsIncludeFees,
       lines,
-      campaignBudgetCents: body.budgetsIncludeFees && allKnown ? sumCents(totals) : null,
+      campaignBudgetCents: budgetsIncludeFees && allKnown ? sumCents(totals) : null,
       partMonths,
     },
   }

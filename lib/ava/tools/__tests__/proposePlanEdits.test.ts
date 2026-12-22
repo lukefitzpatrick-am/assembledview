@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { planEditRows } from "../../../../app/mediaplans/_form/planEdits.js"
 import { compactPlanLines, planEditFingerprint } from "../../lineItems/planEditOps.js"
 import { avaToolDefinitionsForPage, type AvaToolFlags } from "../pageToolOffer.js"
-import { proposePlanEditsTool } from "../proposePlanEdits.js"
+import { matchPlatformsForTest, proposePlanEditsTool } from "../proposePlanEdits.js"
 import { isReadTool } from "../toolAccess.js"
 import type { AvaToolContext } from "../types.js"
 
@@ -119,12 +119,63 @@ test("propose_plan_edits (Q777-781): adds lines on a plan with none yet, one car
   assert.match(String(usual.content), /Pick the client/)
 })
 
-test("propose_plan_edits: a set-up or source typed by the model is dropped", async () => {
+test("propose_plan_edits: a money flag or set-up source typed by the model is dropped", async () => {
   const c = ctx({ planLines: [] })
   const r = await proposePlanEditsTool.execute(
-    { ops: [{ type: "add_line", channel: "search", startMonth: "2027-02", endMonth: "2027-02", amount: 100, includesFees: false, setup: { platform: "X", client_pays_for_media: true }, setupFrom: "abc012" }] },
+    { ops: [{ type: "add_line", channel: "search", startMonth: "2027-02", endMonth: "2027-02", amount: 100, includesFees: false, setup: { client_pays_for_media: true, budget_includes_fees: true, no_adserving: true }, setupFrom: "abc012" }] },
     c,
   )
   assert.ok(!r.isError, String(r.content))
   assert.deepEqual(c.capturedPlanEdits!.changes[0].after.added, { includesFees: false, setup: {}, setupFrom: null })
+})
+
+test("propose_plan_edits: a platform the person named takes the list's spelling, or is left blank with a note", async () => {
+  const ops = [
+    { type: "add_line", channel: "socialMedia", setup: { platform: "meta", market: "Perth" } },
+    { type: "add_line", channel: "socialMedia", setup: { platform: "Snapchatty" } },
+    { type: "add_line", channel: "search", setup: { platform: "Meta" } },
+    { type: "add_line", channel: "socialMedia", setup: { platform: " Instagram " } },
+    { type: "add_line", channel: "digiDisplay", setup: { publisher: "nine" } },
+    { type: "add_line", channel: "socialMedia", setup: { platform: "" } },
+  ] as never[]
+  const notes = await matchPlatformsForTest(ops, async () => [
+    { publisher_name: "Meta", pub_socialmedia: true, pub_search: false },
+    { publisher_name: "Google", pub_socialmedia: false, pub_search: true },
+    { publisher_name: "Nine", pub_digidisplay: true },
+  ])
+  const setups = (ops as { setup: Record<string, unknown> }[]).map((o) => o.setup)
+  assert.deepEqual(setups[0], { platform: "Meta", market: "Perth" })
+  // Not on the list: left blank (an empty string also wins over a copied platform).
+  assert.deepEqual(setups[1], { platform: "" })
+  assert.deepEqual(setups[2], { platform: "" })
+  assert.deepEqual(setups[3], { platform: "Meta" })
+  // Digital display is picked by publisher.
+  assert.deepEqual(setups[4], { publisher: "Nine" })
+  assert.deepEqual(setups[5], { platform: "" })
+  assert.equal(notes.length, 2)
+  assert.match(notes[0], /Snapchatty.*Social platform list/)
+})
+
+test("propose_plan_edits: month amounts become cents; the person's set-up keeps text fields of that channel only", async () => {
+  const c = ctx()
+  const r = await proposePlanEditsTool.execute(
+    {
+      ops: [
+        {
+          type: "add_line",
+          channel: "search",
+          months: [{ month: "2027-02", amount: 1352 }, { month: "2027-03", amount: 1815.5 }],
+          setup: { market: "Sydney", creative_targeting: "Ticket holders", site: "nope" },
+        },
+      ],
+    },
+    c,
+  )
+  assert.ok(!r.isError, String(r.content))
+  const added = c.capturedPlanEdits!.changes.find((x) => x.after.added)!.after
+  assert.deepEqual(added.bursts.map((b) => b.cents), [135_200, 181_550])
+  assert.equal(added.added!.includesFees, false)
+  assert.deepEqual(added.added!.setup, { market: "Sydney", creative_targeting: "Ticket holders" })
+  const list = await proposePlanEditsTool.execute({}, ctx())
+  assert.match(String(list.content), /market \(Market\)/)
 })

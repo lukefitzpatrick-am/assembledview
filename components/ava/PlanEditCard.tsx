@@ -3,12 +3,23 @@
 import { Button } from "@/components/ui/button"
 import { formatMoney } from "@/lib/format/money"
 import { fromCents } from "@/lib/money/cents"
-import { lineTotalCents, PLAN_EDIT_CHANNELS, type PlanEditLine } from "@/lib/ava/lineItems/planEditOps"
+import { lineTotalCents, PLAN_EDIT_CHANNELS, PLAN_SETUP_LABELS, type PlanEditLine } from "@/lib/ava/lineItems/planEditOps"
 import type { AvaPlanEdits } from "@/lib/ava/tools/types"
 
 import type { ChatActionState } from "./ChatActionCard"
 
 const money = (cents: number | undefined) => (cents == null ? "none" : formatMoney(fromCents(cents)))
+
+/** A new line's set-up: what's filled, and the channel's fields left blank. */
+function setupSummary(line: PlanEditLine): { filled: string; blank: string } {
+  const setup = (line.added?.setup ?? {}) as Record<string, unknown>
+  const fields = PLAN_EDIT_CHANNELS[line.channel].fields as readonly (keyof typeof PLAN_SETUP_LABELS)[]
+  const bids = PLAN_EDIT_CHANNELS[line.channel].bidStrategies as readonly { value: string; label: string }[] | null
+  const shown = (k: string) => (k === "bid_strategy" && bids ? (bids.find((o) => o.value === setup[k])?.label ?? String(setup[k])) : String(setup[k]))
+  const filled = fields.filter((k) => typeof setup[k] === "string" && setup[k] !== "").map((k) => `${PLAN_SETUP_LABELS[k]}: ${shown(k)}`)
+  const blank = fields.filter((k) => !(typeof setup[k] === "string" && setup[k] !== "")).map((k) => PLAN_SETUP_LABELS[k])
+  return { filled: filled.join(" · "), blank: blank.join(", ") }
+}
 
 /** The bursts that differ, by their dates: a re-dated burst shows as one gone and one added. */
 function burstRows(before: PlanEditLine, after: PlanEditLine) {
@@ -56,12 +67,16 @@ export function PlanEditCard({
               </span>
             </div>
             {c.after.added ? (
-              <p className="text-muted-foreground">
-                {c.after.added.includesFees ? "Budgets include fees" : "Budgets exclude fees"}
-                {c.after.added.setupFrom ? ` · set-up copied from ${c.after.added.setupFrom}` : " · set-up to fill in"}
-                {c.after.buyType ? ` · ${c.after.buyType}` : ""}
-                {c.after.rate ? ` at ${c.after.rate}` : ""}
-              </p>
+              <>
+                <p className="text-muted-foreground">
+                  {c.after.added.includesFees ? "Budgets include fees" : "Budgets exclude fees"}
+                  {c.after.added.setupFrom ? ` · set-up copied from ${c.after.added.setupFrom}` : ""}
+                  {c.after.buyType ? ` · ${c.after.buyType}` : ""}
+                  {c.after.rate ? ` at ${c.after.rate}` : ""}
+                </p>
+                {setupSummary(c.after).filled ? <p className="text-muted-foreground">{setupSummary(c.after).filled}</p> : null}
+                {setupSummary(c.after).blank ? <p className="text-muted-foreground">Left blank: {setupSummary(c.after).blank}</p> : null}
+              </>
             ) : c.before.buyType !== c.after.buyType || c.before.rate !== c.after.rate ? (
               <p className="text-muted-foreground">
                 Buy type {c.before.buyType || "none"}

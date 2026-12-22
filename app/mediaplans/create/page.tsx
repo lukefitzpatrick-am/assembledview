@@ -4707,9 +4707,11 @@ const handleSaveAll = async (opts?: {
     })
   }, [clients, clientNameToSlug, form, mediaTypes, pathname])
 
+  // The context is a snapshot: re-take it when the client, campaign or dates change (a shell's client lands after
+  // the first render), so Ava sees the client already picked and never asks for it.
   useEffect(() => {
     setAssistantContext({ pageContext: getPageContext() })
-  }, [getPageContext])
+  }, [getPageContext, watchedClientName, watchedCampaignName, watchedCampaignBudget, campaignStart, campaignEnd, mbaNumber])
 
   useEffect(() => {
     return () => {

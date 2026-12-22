@@ -415,7 +415,7 @@ Detail by id: [modules/ava.md](./modules/ava.md#invariant-detail).
 - AVA's plan outline (R7) fills the create form only when the person presses Fill form, and only the client, name, dates, channel switches, per-channel … [I-329]
 - AVA edits a plan's digital lines (search, social, programmatic, digital display, video, audio, BVOD) only through the edit card … [I-330]
 - Saved Ava chats belong to their owner only: every read, write and delete names the owner, and there is no admin view. … [I-331]
-- AVA adds lines (`add_line`) only after the lines already on the plan, one whole-month burst per month at the monthly budget the person gave, with the … [I-332]
+- AVA adds lines (`add_line`) only after the lines already on the plan, one whole-month burst per month at the budget the person gave for that month, ex fees unless … [I-332]
 - AVA reads a person's mail, Teams chats and calendar only with that person's own delegated sign-in, only during their own visit (never a cron), and … [I-333]
 - An AVA finance proposal of A$10,000 or more (absolute change) applies only after a second, different finance admin confirms it. [I-334]
 - AVA reaches a person's Microsoft 365 only through Codex's `getGraphAccessToken` for that person's own session, and asks for no scope beyond … [I-335]
