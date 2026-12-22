@@ -32,9 +32,19 @@ export type BillingCollisionWorksheetProps = {
 }
 
 const LABELS: Record<CollisionDecision, string> = {
-  keep_shape_delta: "Keep shape + delta",
-  rescale: "Rescale proportionally",
-  recalc_auto: "Recalculate to auto",
+  keep_shape_delta: "Keep my months",
+  rescale: "Scale every month",
+  recalc_auto: "Use automatic amounts",
+}
+
+/** One plain sentence under each row's choice: what happens to its billing months. */
+function choiceHint(decision: CollisionDecision, row: CollisionRow): string {
+  if (decision === "rescale") return "Every month goes up or down by the same percentage."
+  if (decision === "recalc_auto") return "Your months are replaced with the automatic amounts from the line's dates."
+  const month = String(row.balancingMonth ?? "").trim() || row.months.at(-1)?.month
+  return month
+    ? `Your months stay as typed. The difference goes into ${month}.`
+    : "Your months stay as typed. The difference goes into the balancing month."
 }
 
 /**
@@ -72,27 +82,26 @@ export function BillingCollisionWorksheet({
     >
       <AlertDialogContent className="max-w-3xl">
         <AlertDialogHeader>
-          <AlertDialogTitle>Billing totals changed</AlertDialogTitle>
+          <AlertDialogTitle>Check billing you set by hand</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-2 text-sm text-muted-foreground">
               <p>
-                These lines have manual billing timing and their media totals changed. Choose how to
-                reshape each override before publish. Unchanged lines are omitted.
+                You typed the billing months for these lines yourself. Their media total has changed
+                since, so the months no longer add up. Choose what to do with each line&apos;s
+                billing months.
               </p>
+              <p>Only lines whose total changed are shown.</p>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className="flex flex-wrap gap-1.5">
-          <Button type="button" size="sm" variant="outline" onClick={() => setAll("keep_shape_delta")}>
-            Bulk: keep + delta
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => setAll("rescale")}>
-            Bulk: rescale
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => setAll("recalc_auto")}>
-            Bulk: recalc auto
-          </Button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-sm text-muted-foreground">Set every line to:</span>
+          {(Object.keys(LABELS) as CollisionDecision[]).map((k) => (
+            <Button key={k} type="button" size="sm" variant="outline" onClick={() => setAll(k)}>
+              {LABELS[k]}
+            </Button>
+          ))}
         </div>
 
         <div className="max-h-[50vh] overflow-auto rounded-input border border-border">
@@ -100,10 +109,10 @@ export function BillingCollisionWorksheet({
             <TableHeader>
               <TableRow>
                 <TableHead>Line</TableHead>
-                <TableHead className="text-right">Was</TableHead>
-                <TableHead className="text-right">Now</TableHead>
-                <TableHead className="text-right">Δ</TableHead>
-                <TableHead>Decision</TableHead>
+                <TableHead className="text-right">Billed total</TableHead>
+                <TableHead className="text-right">New media total</TableHead>
+                <TableHead className="text-right">Difference</TableHead>
+                <TableHead>What to do</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -116,7 +125,14 @@ export function BillingCollisionWorksheet({
                       {r.label || r.lineItemId}
                     </TableCell>
                     <TableCell className="num text-right text-sm">{formatAUD(r.oldTotal)}</TableCell>
-                    <TableCell className="num text-right text-sm">{formatAUD(r.newTotal)}</TableCell>
+                    <TableCell className="num text-right text-sm">
+                      {formatAUD(r.newTotal)}
+                      {Math.abs(r.newTotal) < 0.005 ? (
+                        <span className="block text-xs text-status-critical-fg">
+                          Now $0. Check this is right.
+                        </span>
+                      ) : null}
+                    </TableCell>
                     <TableCell
                       className={cn(
                         "num text-right text-sm",
@@ -127,6 +143,8 @@ export function BillingCollisionWorksheet({
                     </TableCell>
                     <TableCell>
                       <select
+                        aria-label={`What to do with ${r.label || r.lineItemId}`}
+                        aria-describedby={`${canonId}-hint`}
                         className="h-8 w-full rounded-input border border-border bg-background px-2 text-xs"
                         value={decision}
                         onChange={(e) => {
@@ -144,6 +162,9 @@ export function BillingCollisionWorksheet({
                           </option>
                         ))}
                       </select>
+                      <span id={`${canonId}-hint`} className="mt-1 block text-xs text-muted-foreground">
+                        {choiceHint(decision, r)}
+                      </span>
                     </TableCell>
                   </TableRow>
                 )
@@ -160,7 +181,7 @@ export function BillingCollisionWorksheet({
               onCancel()
             }}
           >
-            Cancel save
+            Go back, change nothing
           </AlertDialogCancel>
           <Button
             type="button"
@@ -176,7 +197,7 @@ export function BillingCollisionWorksheet({
               )
             }}
           >
-            Apply & continue publish
+            Use these choices and continue
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
