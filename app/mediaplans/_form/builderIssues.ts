@@ -43,8 +43,8 @@ export type PlanBuilderIssuesInput = {
 
 /** The dates detail differs by page: create names the channel cards. */
 const DATES_DETAIL: Record<PlanBuilderIssuesInput["mode"], string> = {
-  create: "Open the channel cards and adjust burst dates, or widen campaign dates.",
-  edit: "Adjust burst dates or campaign dates.",
+  create: "The whole burst is billed, including months outside the campaign. Open the channel cards and adjust burst dates, or widen campaign dates.",
+  edit: "The whole burst is billed, including months outside the campaign. Adjust burst dates or campaign dates.",
 }
 
 export function buildPlanBuilderIssues(input: PlanBuilderIssuesInput): BuilderIssue[] {

@@ -385,9 +385,6 @@ function campaignDateBounds(
   lineItems: LineItemInput[],
   opts?: ComputeCampaignFinancialsOpts
 ): { start: Date; end: Date } {
-  if (opts?.campaignStart && opts?.campaignEnd) {
-    return { start: opts.campaignStart, end: opts.campaignEnd }
-  }
   let minMs = Number.POSITIVE_INFINITY
   let maxMs = Number.NEGATIVE_INFINITY
   for (const line of lineItems) {
@@ -405,10 +402,10 @@ function campaignDateBounds(
     const end = opts?.campaignEnd ?? new Date(y, m, 0)
     return { start, end }
   }
-  return {
-    start: opts?.campaignStart ?? new Date(minMs),
-    end: opts?.campaignEnd ?? new Date(maxMs),
-  }
+  // Q942: campaign dates widen to every burst, so a burst outside them is billed whole.
+  const start = opts?.campaignStart && opts.campaignStart.getTime() <= minMs ? opts.campaignStart : new Date(minMs)
+  const end = opts?.campaignEnd && opts.campaignEnd.getTime() >= maxMs ? opts.campaignEnd : new Date(maxMs)
+  return { start, end }
 }
 
 function resolveBurstBudgets(line: LineItemInput): number[] {

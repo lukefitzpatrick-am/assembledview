@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import { fromCents, sumCents, toCents } from "@/lib/money/cents";
 import { computeAdServingCost } from "./computeAdServingCost";
+import { coerceBurstDateLocal } from "@/lib/mediaplan/burstDate";
 import { prorateAcrossMonths } from "./prorateAcrossMonths";
 import type { BillingBurst, BillingMonth } from "./types";
 
@@ -61,6 +62,26 @@ export type ComputeBillingAndDeliveryMonthsParams = {
   isManualBilling: boolean;
 };
 
+/** The campaign window widened to every burst's dates (local midnight). */
+function widenToBursts(
+  start: Date,
+  end: Date,
+  burstsByMediaType: Record<string, readonly { startDate: Date | string; endDate: Date | string }[]>
+): { start: Date; end: Date } {
+  let lo = start;
+  let hi = end;
+  for (const bursts of Object.values(burstsByMediaType)) {
+    for (const burst of bursts ?? []) {
+      const s = coerceBurstDateLocal(burst.startDate);
+      const e = coerceBurstDateLocal(burst.endDate);
+      if (!s || !e || s > e) continue;
+      if (s < lo) lo = s;
+      if (e > hi) hi = e;
+    }
+  }
+  return { start: lo, end: hi };
+}
+
 /**
  * Pure computation of billing + delivery month rows from bursts and campaign dates.
  * Mirrors the media plan editor’s calculateBillingSchedule core (no React state).
@@ -78,8 +99,10 @@ export function computeBillingAndDeliveryMonths(
   const billingMap: Record<string, MonthEntry> = {};
   const deliveryMap: Record<string, MonthEntry> = {};
 
-  let cur = new Date(start);
-  while (cur <= end) {
+  // Q942: a burst outside the campaign dates is billed whole, in its own months, as the save does.
+  const window = widenToBursts(start, end, burstsByMediaType);
+  let cur = new Date(window.start);
+  while (cur <= window.end) {
     const key = format(cur, "MMMM yyyy");
     const base: MonthEntry = {
       totalMedia: 0,

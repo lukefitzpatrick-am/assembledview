@@ -170,8 +170,8 @@ test("mode: create names the channel cards in the dates detail; edit does not", 
   const create = buildPlanBuilderIssues({ ...quiet, dateWarning: dates })[0]!
   const edit = buildPlanBuilderIssues({ ...quiet, mode: "edit", dateWarning: dates })[0]!
   assert.equal(create.title, "1 line item has flight dates outside the campaign window")
-  assert.equal(create.detail, "Open the channel cards and adjust burst dates, or widen campaign dates.")
-  assert.equal(edit.detail, "Adjust burst dates or campaign dates.")
+  assert.equal(create.detail, "The whole burst is billed, including months outside the campaign. Open the channel cards and adjust burst dates, or widen campaign dates.")
+  assert.equal(edit.detail, "The whole burst is billed, including months outside the campaign. Adjust burst dates or campaign dates.")
 })
 
 test("finance issues wait for the page (edit passes none until every channel has loaded)", () => {
