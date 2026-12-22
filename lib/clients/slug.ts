@@ -22,6 +22,7 @@ export function slugifyClientNameForUrl(value: unknown): string {
 export function getClientDisplayName(raw: any): string {
   const name = String(
     raw?.mp_client_name ??
+      raw?.mpClientName ?? // Drizzle rows (C-830: My Hours made "Client 25" projects without this)
       raw?.client_name ??
       raw?.clientname_input ??
       raw?.name ??
