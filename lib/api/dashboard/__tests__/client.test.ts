@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { buildClientDashboardDataFromVersions } from "../client"
 import { slugifyClientName } from "../shared"
@@ -378,5 +378,102 @@ describe("buildClientDashboardDataFromVersions — tenant per-row (not group uni
 
     expect(row25!.allCampaigns.map((c) => c.mbaNumber)).toEqual(["penfold001"])
     expect(row44!.allCampaigns.map((c) => c.mbaNumber)).toEqual(["penfold021"])
+  })
+})
+
+describe("buildClientDashboardDataFromVersions — Melbourne days and repeated names", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const opts = {
+    fallbackClient: null,
+    totalCampaignsYTDFromMaster: null,
+    urlSlug: "acme-co",
+    rangeStartISO: CLIENT_ALL_TIME_START,
+    rangeEndISO: CLIENT_ALL_TIME_END,
+  }
+
+  it("C-821: a campaign stays Live all of its last day and is Live from the start of its first day (Melbourne)", () => {
+    const run = (nowUtc: string) => {
+      vi.useFakeTimers({ now: new Date(nowUtc), toFake: ["Date"] })
+      const ending = version({
+        mba_number: "MBA-END",
+        campaign_status: "booked",
+        campaign_name: "Ends 31 Dec",
+        campaign_start_date: "2026-12-01",
+        campaign_end_date: "2026-12-31",
+      })
+      const starting = version({
+        mba_number: "MBA-START",
+        campaign_status: "booked",
+        campaign_name: "Starts 31 Dec",
+        campaign_start_date: "2026-12-31",
+        campaign_end_date: "2027-01-31",
+      })
+      const dashboard = buildClientDashboardDataFromVersions(
+        new Set([slugifyClientName(CLIENT_NAME)]),
+        [ending, starting],
+        opts,
+      )!
+      return {
+        live: dashboard.liveCampaignsList.map((c) => c.campaignName).sort(),
+        completed: dashboard.completedCampaignsList.map((c) => c.campaignName),
+      }
+    }
+    // 31 Dec 3pm Melbourne (04:00 UTC): both live.
+    expect(run("2026-12-31T04:00:00.000Z")).toEqual({ live: ["Ends 31 Dec", "Starts 31 Dec"], completed: [] })
+    // 31 Dec 9am Melbourne (30 Dec 22:00 UTC): both live, the new one included.
+    expect(run("2026-12-30T22:00:00.000Z")).toEqual({ live: ["Ends 31 Dec", "Starts 31 Dec"], completed: [] })
+    // 1 Jan 9am Melbourne: the December campaign has ended.
+    expect(run("2026-12-31T22:00:00.000Z")).toEqual({ live: ["Starts 31 Dec"], completed: ["Ends 31 Dec"] })
+  })
+
+  it("C-822: two campaigns with one name keep their own months and chart rows", () => {
+    vi.useFakeTimers({ now: new Date("2025-09-15T02:00:00.000Z"), toFake: ["Date"] })
+    const a = version({
+      mba_number: "MBA-A",
+      campaign_status: "booked",
+      campaign_name: "Same Name",
+      deliverySchedule: [typesShapeEntry("$1,000.00")],
+    })
+    const b = version({
+      mba_number: "MBA-B",
+      campaign_status: "booked",
+      campaign_name: "Same Name",
+      deliverySchedule: [typesShapeEntry("$3,000.00")],
+    })
+    const dashboard = buildClientDashboardDataFromVersions(new Set([slugifyClientName(CLIENT_NAME)]), [a, b], {
+      ...opts,
+      financialYearStartYear: 2025,
+      rangeStartISO: undefined,
+      rangeEndISO: undefined,
+    })!
+    expect(
+      dashboard.spendByCampaign.map((row) => [row.campaignName, row.mbaNumber, row.amount]).sort(),
+    ).toEqual([
+      ["Same Name (MBA-A)", "MBA-A", 1000],
+      ["Same Name (MBA-B)", "MBA-B", 3000],
+    ])
+    const august = dashboard.monthlySpendByCampaign.flatMap((m) => m.data)
+    expect(august.map((row) => [row.mbaNumber, row.amount]).sort()).toEqual([
+      ["MBA-A", 1000],
+      ["MBA-B", 3000],
+    ])
+  })
+
+  it("C-824: card expected counts to Melbourne yesterday, like the campaign page strip", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-22T02:00:00.000Z"), toFake: ["Date"] })
+    const dec = version({
+      mba_number: "MBA-DEC",
+      campaign_status: "booked",
+      campaign_name: "December",
+      campaign_start_date: "2026-12-01",
+      campaign_end_date: "2026-12-31",
+      deliverySchedule: [{ monthYear: "December 2026", mediaCosts: { socialMedia: "$3,100.00" }, mediaTotal: "$3,100.00" }],
+    })
+    const dashboard = buildClientDashboardDataFromVersions(new Set([slugifyClientName(CLIENT_NAME)]), [dec], opts)!
+    // 21 of 31 days: $2,100 (to today would be $2,200).
+    expect(dashboard.liveCampaignsList[0]?.expectedSpendToDate).toBeCloseTo(2100, 2)
   })
 })

@@ -115,6 +115,8 @@ export interface ClientDashboardData {
     month: string
     data: Array<{
       campaignName: string
+      /** The campaign's MBA: names can repeat, so per-campaign lookups key on this. Absent on an older payload. */
+      mbaNumber?: string
       amount: number
       /** Platform-channel slice of `amount`. Absent on an older payload. */
       platformAmount?: number

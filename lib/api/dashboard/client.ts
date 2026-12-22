@@ -1,5 +1,5 @@
 import { csvFormulaSafe } from "@/lib/utils/csvFormulaSafe"
-import { getMelbourneTodayISO } from '@/lib/dates/melbourne'
+import { getMelbourneTodayISO, getMelbourneYesterdayISO } from '@/lib/dates/melbourne'
 import {
   ClientDashboardData,
   Campaign,
@@ -450,6 +450,8 @@ export function buildClientDashboardDataFromVersions(
           ? expectedSpendToDateFromDeliveryScheduleMonthly(rawDeliveryForExpected, {
               campaignStartISO,
               campaignEndISO,
+              // Same count-to as the campaign page strip: Melbourne yesterday (C-824).
+              asOfISO: getMelbourneYesterdayISO(),
               basis: "media",
             })
           : 0
@@ -473,7 +475,20 @@ export function buildClientDashboardDataFromVersions(
       }
     })
 
-    const currentDate = new Date()
+    // Campaign dates are Melbourne civil days: compare YYYY-MM-DD strings, never
+    // UTC midnight, or a campaign flips at 10 or 11am (C-821).
+    const todayISO = getMelbourneTodayISO()
+    const startISOOf = (campaign: Campaign) => normalizeDateToMelbourneISO(campaign.startDate)
+    const endISOOf = (campaign: Campaign) => normalizeDateToMelbourneISO(campaign.endDate)
+    const isRunningToday = (campaign: Campaign) => {
+      const start = startISOOf(campaign)
+      const end = endISOOf(campaign)
+      return start != null && end != null && start <= todayISO && end >= todayISO
+    }
+    const hasEnded = (campaign: Campaign) => {
+      const end = endISOOf(campaign)
+      return end != null && end < todayISO
+    }
     const last30dWindow = getLast30DaysWindow()
 
     const overlappingCampaigns = clientCampaigns.filter((campaign) =>
@@ -485,32 +500,24 @@ export function buildClientDashboardDataFromVersions(
       ),
     )
 
-    const liveCampaigns = overlappingCampaigns.filter(campaign => {
+    const liveCampaignsList = overlappingCampaigns.filter(campaign => {
       const status = normalizeStatus(campaign.status)
-      return (status === 'approved' || status === 'booked') &&
-        new Date(campaign.startDate) <= currentDate && 
-        new Date(campaign.endDate) >= currentDate
+      return (status === 'approved' || status === 'booked') && isRunningToday(campaign)
     })
+    const liveCampaigns = liveCampaignsList
 
     const totalCampaignsYTD = totalCampaignsYTDFromMaster ?? 0
 
-    const liveCampaignsList = overlappingCampaigns.filter(campaign => {
-      const status = normalizeStatus(campaign.status)
-      return (status === 'approved' || status === 'booked') &&
-        new Date(campaign.startDate) <= currentDate && 
-        new Date(campaign.endDate) >= currentDate
-    })
-
     const planningCampaignsList = overlappingCampaigns.filter((campaign) => {
-      const end = new Date(campaign.endDate)
-      if (!Number.isNaN(end.getTime()) && end < currentDate) return false
+      if (hasEnded(campaign)) return false
       const status = normalizeStatus(campaign.status)
+      const start = startISOOf(campaign)
       // 'planned' is the app's not-yet-booked status (resolveCampaignPhase). Without it a planned
       // campaign past its start date fell into no list and vanished from the dashboard.
-      return status === 'planning' || status === 'planned' || status === 'draft' || new Date(campaign.startDate) > currentDate
+      return status === 'planning' || status === 'planned' || status === 'draft' || (start != null && start > todayISO)
     })
 
-    const completedCampaignsList = overlappingCampaigns.filter((campaign) => new Date(campaign.endDate) < currentDate)
+    const completedCampaignsList = overlappingCampaigns.filter(hasEnded)
 
     // Filter to only booked/approved/completed campaigns for spend analytics
     const bookedApprovedCampaigns = clientCampaigns.filter(campaign =>
@@ -557,6 +564,20 @@ export function buildClientDashboardDataFromVersions(
       return monthEnd >= fyStart && monthStart <= fyEnd
     }
 
+    // Chart rows are per campaign (MBA). Two campaigns can share a name, so the
+    // label adds the MBA when it does; keying by name merged them (C-822).
+    const nameCounts = new Map<string, number>()
+    for (const campaign of bookedApprovedCampaigns) {
+      const name = campaign.campaignName.trim()
+      if (name) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1)
+    }
+    const campaignLabel = (campaign: Campaign): string => {
+      const name = campaign.campaignName.trim()
+      if (!name) return campaign.mbaNumber || 'Campaign'
+      return (nameCounts.get(name) ?? 0) > 1 && campaign.mbaNumber ? `${name} (${campaign.mbaNumber})` : name
+    }
+    const mbaByCampaignLabel = new Map<string, string>()
+
     bookedApprovedCampaigns.forEach((campaign) => {
       const mbaKey = mbaJoinKey(campaign.mbaNumber)
       const schedule = mbaKey ? deliveryScheduleByMBA[mbaKey] : undefined
@@ -567,7 +588,8 @@ export function buildClientDashboardDataFromVersions(
         if (!monthDate || !monthOverlapsRange(monthDate)) return
         const monthLabel = monthLabelFromDate(monthDate)
         if (!monthLabel) return
-        const campaignKey = campaign.campaignName || campaign.mbaNumber || 'Campaign'
+        const campaignKey = campaignLabel(campaign)
+        mbaByCampaignLabel.set(campaignKey, campaign.mbaNumber)
 
         // Handles BOTH deliverySchedule shapes: 'types' (mediaTypes[].lineItems) and
         // 'costs' (mediaCosts{channelKey}) — mapped onto the same media-type labels.
@@ -645,7 +667,7 @@ export function buildClientDashboardDataFromVersions(
       return Object.entries(deliveryCampaignSpend)
         .map(([campaignName, amount]) => ({
         campaignName,
-          mbaNumber: bookedApprovedCampaigns.find(c => c.campaignName === campaignName || c.mbaNumber === campaignName)?.mbaNumber || '',
+          mbaNumber: mbaByCampaignLabel.get(campaignName) ?? '',
         amount,
         percentage: totalSpend > 0 ? (amount / totalSpend) * 100 : 0
       }))
@@ -678,6 +700,7 @@ export function buildClientDashboardDataFromVersions(
       data: Object.entries(deliveryMonthlyCampaignMap[bucket.label] || {})
         .map(([campaignName, row]) => ({
           campaignName,
+          mbaNumber: mbaByCampaignLabel.get(campaignName) ?? '',
           amount: row.amount,
           platformAmount: row.platformAmount,
         }))

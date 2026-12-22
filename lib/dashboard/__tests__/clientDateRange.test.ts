@@ -99,3 +99,21 @@ test("campaignMonthsFromStacked carries platformAmount and omits it when absent"
   assert.equal(row?.amount, 150)
   assert.equal(row?.platformAmount, undefined)
 })
+
+test("campaignMonthsFromStacked keys by MBA when the payload has it (C-822)", () => {
+  const range = { rangeStartISO: "2026-07-01", rangeEndISO: "2027-06-30" }
+  const months = campaignMonthsFromStacked(
+    [
+      {
+        month: "Sep",
+        data: [
+          { campaignName: "Same Name (a1)", mbaNumber: "a1", amount: 100 },
+          { campaignName: "Same Name (b2)", mbaNumber: "b2", amount: 300 },
+        ],
+      },
+    ],
+    range,
+  )
+  assert.deepEqual(months.get("a1"), [{ yearMonth: "2026-09", amount: 100 }])
+  assert.deepEqual(months.get("b2"), [{ yearMonth: "2026-09", amount: 300 }])
+})

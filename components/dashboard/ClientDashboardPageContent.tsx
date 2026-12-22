@@ -271,7 +271,7 @@ export function ClientDashboardPageContent({
         ...clientData.planningCampaignsList.map((c) => ({ c, bucket: "planned" as CampaignStatus })),
         ...clientData.completedCampaignsList.map((c) => ({ c, bucket: "completed" as CampaignStatus })),
       ].map(({ c, bucket }) =>
-        toDashboardCampaign(slug, campaignLinkMode, c, bucket, monthsByCampaign.get(c.campaignName)),
+        toDashboardCampaign(slug, campaignLinkMode, c, bucket, monthsByCampaign.get(c.mbaNumber) ?? monthsByCampaign.get(c.campaignName)),
       ),
     [campaignLinkMode, clientData.completedCampaignsList, clientData.liveCampaignsList, clientData.planningCampaignsList, monthsByCampaign, slug],
   )

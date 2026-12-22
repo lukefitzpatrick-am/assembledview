@@ -163,10 +163,11 @@ const FY_MONTH_INDEX: Record<string, number> = {
 export function campaignMonthsFromStacked(
   monthly: Array<{
     month: string
-    data: Array<{ campaignName: string; amount: number; platformAmount?: number }>
+    data: Array<{ campaignName: string; mbaNumber?: string; amount: number; platformAmount?: number }>
   }>,
   range: ClientDashboardRange,
 ): Map<string, PlannedMonthAmount[]> {
+  // Keyed by MBA when the payload has it (names can repeat, C-822), else by name.
   const fyYear = exactAuFyStartYear(range)
   const labelToKey = new Map<string, string>()
   if (fyYear != null) {
@@ -185,13 +186,14 @@ export function campaignMonthsFromStacked(
     const yearMonth = labelToKey.get(row.month)
     if (!yearMonth) continue
     for (const item of row.data) {
-      const list = out.get(item.campaignName) ?? []
+      const key = item.mbaNumber || item.campaignName
+      const list = out.get(key) ?? []
       const month: PlannedMonthAmount = { yearMonth, amount: item.amount }
       if (typeof item.platformAmount === "number" && Number.isFinite(item.platformAmount)) {
         month.platformAmount = item.platformAmount
       }
       list.push(month)
-      out.set(item.campaignName, list)
+      out.set(key, list)
     }
   }
   return out
