@@ -379,7 +379,7 @@ export async function publishBillingRevision(
         INSERT INTO media_plan_versions (
           master_id, version_number, mba_number, campaign_name, campaign_status,
           campaign_start_date, campaign_end_date, brand, client_contact, po_number,
-          campaign_budget_cents, fixed_fee, channel_flags, legacy_schedules,
+          campaign_budget_cents, fixed_fee, extra_fees, channel_flags, legacy_schedules,
           approved_slice, mba_scope, mi_resolution,
           media_plan_file, mba_pdf_file, aa_media_plan_file,
           snapshot_checksum, published_at, published_by
@@ -387,7 +387,7 @@ export async function publishBillingRevision(
         SELECT
           master_id, ${newVn}, mba_number, campaign_name, campaign_status,
           campaign_start_date, campaign_end_date, brand, client_contact, po_number,
-          campaign_budget_cents, fixed_fee, channel_flags, ${JSON.stringify(legacySchedules)}::jsonb,
+          campaign_budget_cents, fixed_fee, extra_fees, channel_flags, ${JSON.stringify(legacySchedules)}::jsonb,
           ${slice == null ? null : JSON.stringify(slice)}::jsonb, mba_scope, mi_resolution,
           NULL, NULL, NULL,
           NULL, NULL, NULL

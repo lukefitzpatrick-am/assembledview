@@ -275,10 +275,9 @@ function finalizeMonths(
     if (mediaTotal === 0 && acc.serviceMediaTotal !== 0) {
       mediaTotal = roundMoney2(acc.serviceMediaTotal)
     }
-    let feeTotal = roundMoney2(acc.feeTotal)
-    if (feeTotal === 0 && acc.serviceFees !== 0) {
-      feeTotal = roundMoney2(acc.serviceFees)
-    }
+    // __service__fees is a campaign-level fee: a header-only fee (no line fee
+    // that month) or a plan's extra fees (Q1006) beside line fees. Both add.
+    const feeTotal = roundMoney2(acc.feeTotal + acc.serviceFees)
 
     const production = roundMoney2(
       productionFromLines > 0 ? productionFromLines : acc.production

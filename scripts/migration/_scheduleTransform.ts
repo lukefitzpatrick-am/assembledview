@@ -288,11 +288,30 @@ export function explodeScheduleToMonthRows(
     // row suppresses the synthetic so the fee is not counted twice. The row
     // stays on __service__fees (campaign totals), never a publisher line.
     // __service__media_total stays limited to months with no line items.
+    // Extra fees (Q1006) sit inside feeTotal; they always get their own
+    // __service__fees row, so the header rules below see the fee without them.
+    const extraFees = parseMoneyStrict(month.extraFees ?? null) ?? 0
+    if (extraFees !== 0) {
+      addRow(acc, {
+        versionId,
+        lineItemId: "__service__fees",
+        component: "fee",
+        basis,
+        month: monthDate,
+        amountCents: toCentsHalfUp(extraFees),
+        source: "computed",
+      })
+    }
+    const headerFeeRaw =
+      extraFees === 0
+        ? month.feeTotal
+        : Math.round(((parseMoneyStrict(month.feeTotal) ?? 0) - extraFees) * 100) / 100
+
     if (!hadLineItems) {
       services.push({
         id: "__service__fees",
         component: "fee",
-        raw: month.feeTotal,
+        raw: headerFeeRaw,
       })
       const mediaTotal = parseMoneyStrict(month.mediaTotal)
       if (mediaTotal != null && mediaTotal !== 0) {
@@ -307,7 +326,7 @@ export function explodeScheduleToMonthRows(
         })
       }
     } else if (!hadLineFee) {
-      const headerFee = parseMoneyStrict(month.feeTotal)
+      const headerFee = parseMoneyStrict(headerFeeRaw)
       if (headerFee != null && headerFee > 0) {
         addRow(acc, {
           versionId,

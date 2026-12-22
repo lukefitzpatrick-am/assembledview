@@ -10,7 +10,10 @@ import type { BillingMonth, BillingLineItem } from "@/lib/billing/types"
 import type { CampaignFinancials } from "@/lib/finance/campaignFinancials.types"
 import { scheduleMonthYearToIso } from "@/lib/finance/computeCampaignFinancials"
 import { roundMoney2 } from "@/lib/format/money"
-import { toCents } from "@/lib/money"
+import { parseMoney, toCents } from "@/lib/money"
+
+/** The slice line that carries a plan's extra fees (same id as their schedule_months rows). */
+export const EXTRA_FEES_SLICE_LINE_ID = "__service__fees"
 
 export type ApprovedSliceLine = {
   lineItemId: string
@@ -145,6 +148,21 @@ export function computeApprovedSlice(input: ComputeApprovedSliceInput): Approved
         row.adserving = roundMoney2(row.adserving + adserving)
       }
     }
+  }
+
+  // Extra fees (Q1006) are campaign-level: one fee-only line on the synthetic
+  // id that schedule_months already carries for a header fee.
+  for (const month of billingMonths) {
+    if (!monthInSelection(month.monthYear, selectedSet)) continue
+    const extra = parseMoney(month.extraFees) ?? 0
+    if (extra === 0) continue
+    let row = byLine.get(EXTRA_FEES_SLICE_LINE_ID)
+    if (!row) {
+      row = { months: new Set(), media: 0, fee: 0, adserving: 0, production: 0 }
+      byLine.set(EXTRA_FEES_SLICE_LINE_ID, row)
+    }
+    row.months.add(toIsoMonth(month.monthYear))
+    row.fee = roundMoney2(row.fee + extra)
   }
 
   const lines: ApprovedSliceLine[] = [...byLine.entries()]

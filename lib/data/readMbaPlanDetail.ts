@@ -187,6 +187,11 @@ export const MBA_PLAN_DETAIL_INTENTIONAL_DIFFS = [
       "Postgres version mapper surfaces media_plan_versions.mba_scope (null on pre-scope rows). Xano GET never had this column.",
   },
   {
+    path: "extra_fees",
+    reason:
+      "Postgres version mapper surfaces media_plan_versions.extra_fees (0192, [] when none). Xano GET never had this column.",
+  },
+  {
     path: "line_id_floors",
     reason:
       "Postgres only, on `lineIdFloors=1`: per media code, the highest line number any version of the plan used, so the editor never reuses a deleted line id. Xano GET never had it.",

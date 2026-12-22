@@ -5,6 +5,7 @@ import { type LineChannel } from "@/db/schema"
 import { getDb, schema } from "@/db"
 import { pgRead, withPgReadLimits } from "@/lib/data/pgReadLimits"
 import { coerceNumericStringsToNumbers, toApiRow } from "@/lib/data/toApiRow"
+import { readExtraFees } from "@/lib/mediaplan/extraFees"
 import { sortLineItemsByLineItemNumber } from "@/lib/mediaplan/lineItemIds"
 import { publishedVersionIfStamped } from "@/lib/mediaplan/publishedVersionGuard"
 import {
@@ -360,6 +361,7 @@ export function mapPlanVersionFromPostgres(
     po_number: api.po_number ?? null,
     mp_campaignbudget: mpCampaignbudget,
     fixed_fee: api.fixed_fee ?? null,
+    extra_fees: readExtraFees(api.extra_fees),
     billingSchedule: legacy.billingSchedule ?? null,
     deliverySchedule: legacy.deliverySchedule ?? null,
     media_plan: api.media_plan_file ?? null,
@@ -394,6 +396,7 @@ function planVersionColumns(includeSchedules: boolean) {
     poNumber: v.poNumber,
     campaignBudgetCents: v.campaignBudgetCents,
     fixedFee: v.fixedFee,
+    extraFees: v.extraFees,
     channelFlags: v.channelFlags,
     approvedSlice: v.approvedSlice,
     mbaScope: v.mbaScope,

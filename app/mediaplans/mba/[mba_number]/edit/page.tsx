@@ -27,6 +27,7 @@ import { MultiSelectCombobox, type MultiSelectOption } from "@/components/ui/mul
 import { ExpertApplyDirtyClearOnSave } from "@/components/mediaplans/ExpertApplyDirtyClearOnSave"
 import { useMediaPlanDirtyController } from "@/lib/mediaplan/useMediaPlanDirtyController"
 import { parseSavedBillingForEditor } from "@/lib/mediaplan/parseSavedBillingForEditor"
+import { extraFeesByScheduleMonth, readExtraFees } from "@/lib/mediaplan/extraFees"
 import {
   editPageBudgetRemaining,
   isCampaignBudgetOverspend,
@@ -119,6 +120,7 @@ import { usePlanForm, type PlanFormValues } from "@/app/mediaplans/_form/usePlan
 import { PlanCampaignSetup } from "@/app/mediaplans/_form/PlanCampaignSetup"
 import { PlanChannelPicker } from "@/app/mediaplans/_form/PlanChannelPicker"
 import { PlanMbaBillingStep } from "@/app/mediaplans/_form/PlanMbaBillingStep"
+import { usePlanExtraFees } from "@/app/mediaplans/_form/PlanExtraFees"
 import { PlanManualBillingCosts } from "@/app/mediaplans/_form/PlanManualBillingCosts"
 import { PlanManualBillingLines } from "@/app/mediaplans/_form/PlanManualBillingLines"
 import { PlanReviewStep } from "@/app/mediaplans/_form/PlanReviewStep"
@@ -1604,6 +1606,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
   } = dirty
 
   const { form, showHeaderIssues } = usePlanForm("edit")
+  const { extraFees, props: extraFeesProps } = usePlanExtraFees(form)
 
   const [clientBootstrapDone, setClientBootstrapDone] = useState(false)
 
@@ -2951,6 +2954,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
             (data as { mp_fixedfee?: unknown }).mp_fixedfee ??
               (data as { fixed_fee?: unknown }).fixed_fee
           ),
+          mp_extra_fees: readExtraFees((data as { extra_fees?: unknown }).extra_fees),
           mp_search: Boolean(data.mp_search),
           mp_socialmedia: Boolean(data.mp_socialmedia),
           mp_progdisplay: Boolean(data.mp_progdisplay),
@@ -4989,8 +4993,10 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
       // mbaScopeTotals.adServing stays $0 and No Ad Serving toggles are invisible.
       getRateForMediaType,
       adservaudio: adservaudio ?? 0,
+      extraFees,
     })
   }, [
+    extraFees,
     billingSaveInputs,
     campaignStartDate,
     campaignEndDate,
@@ -6329,6 +6335,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
             poNumber: formValues.mp_ponumber ?? null,
             campaignBudgetCents: dollarsToCampaignBudgetCents(formValues.mp_campaignbudget),
             fixedFee: Boolean(formValues.mp_fixedfee),
+            extraFees: formValues.mp_extra_fees ?? [],
             clientBillingSchedulePreview:
               workingBillingMonths.length > 0 ? workingBillingMonths : undefined,
             billingOverrides: buildBillingOverridesSaveEnvelope({
@@ -6682,6 +6689,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         poNumber: formValues.mp_ponumber ?? null,
         campaignBudgetCents: dollarsToCampaignBudgetCents(formValues.mp_campaignbudget),
         fixedFee: Boolean(formValues.mp_fixedfee),
+        extraFees: formValues.mp_extra_fees ?? [],
         clientBillingSchedulePreview:
           workingBillingMonths.length > 0 ? workingBillingMonths : undefined,
         billingOverrides: buildBillingOverridesSaveEnvelope({
@@ -7051,6 +7059,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
         campaignStart: campaignStartDate,
         campaignEnd: campaignEndDate,
         selectedMonthYears: nextMonthYears,
+        extraFees,
       })
     )
 
@@ -8928,6 +8937,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
 
             <section id="mba-billing" className="scroll-mt-[18px]">
           <PlanMbaBillingStep
+            extraFees={extraFeesProps}
             notice={
               billingOverridesLoadNotice ? (
                 <div
@@ -9871,6 +9881,7 @@ function EditMediaPlan({ params }: { params: Promise<{ mba_number: string }> }) 
             />
 
             <PlanManualBillingCosts
+              extraFeesByMonth={extraFeesByScheduleMonth(campaignFinancials.billingSchedule)}
               mediaTypes={mediaTypes}
               mediaFlags={mediaFlagMap}
               months={manualBillingMonths}

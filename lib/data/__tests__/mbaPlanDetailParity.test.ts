@@ -41,6 +41,8 @@ const INTENTIONAL_PATH_PREFIXES = [
   "nextVersionNumber",
   "mba_scope",
   "versionData.mba_scope",
+  "extra_fees",
+  "versionData.extra_fees",
   // Nested copies after master∪version spread
   "versionData.inputs_hash",
   "versionData.rebill_needed",

@@ -15,6 +15,7 @@ import type { BillingBurst, BillingMonth } from "@/lib/billing/types"
 import { getMelbourneMonthISO } from "@/lib/dates/melbourne"
 import { coerceBurstDateLocal } from "@/lib/mediaplan/burstDate"
 import { computeBurstAmounts } from "@/lib/mediaplan/burstAmounts"
+import { extraFeeCentsByMonth, type ExtraFeesInput } from "@/lib/mediaplan/extraFees"
 import {
   coerceBuyTypeWithDevWarn,
   computeDeliverableFromMedia,
@@ -150,6 +151,9 @@ export type ComputeCampaignFinancialsOpts = {
    * `DeliveryFlags.oneNetMedia`.
    */
   oneNetMedia?: boolean
+  /** Plan extra fees (Q1006): added into the month fee totals and the MBA fee, never onto a line. */
+  /** Extra fees (I-592), spread over the version's campaign months. */
+  extraFees?: ExtraFeesInput
 }
 
 type ResolvedLine = {
@@ -305,6 +309,26 @@ function adjustBillingMonthFee(month: BillingMonth, delta: number): BillingMonth
     feeTotal: reformatMoney(feeTotal),
     totalAmount: reformatMoney(mediaTotal + feeTotal + adServing + production),
   }
+}
+
+/** Add extra fees (ISO month to cents) into each month's fee; a month outside the schedule is appended. */
+function applyExtraFees(months: BillingMonth[], byMonth: ReadonlyMap<string, number>): BillingMonth[] {
+  if (byMonth.size === 0) return months
+  const out = [...months]
+  for (const [iso, cents] of byMonth) {
+    const monthYear = isoMonthToScheduleMonthYear(iso)
+    let i = out.findIndex((m) => m.monthYear === monthYear)
+    if (i < 0) i = out.push(emptyBillingMonth(monthYear)) - 1
+    const dollars = fromCents(cents)
+    const month = adjustBillingMonthFee(out[i]!, dollars)
+    out[i] = { ...month, extraFees: reformatMoney(parseMonthMoney(month.extraFees) + dollars) }
+  }
+  return sortBillingMonths(out)
+}
+
+/** The extra fees inside these months' fee totals. */
+function extraFeesInMonths(months: readonly BillingMonth[]): number {
+  return dollarsFromLineCents(months.map((m) => parseMonthMoney(m.extraFees)))
 }
 
 function adjustBillingMonthAdServing(month: BillingMonth, delta: number): BillingMonth {
@@ -1088,17 +1112,18 @@ export function computeCampaignFinancials(
   // Plan-C S1-P1b: populate month.lineItems (media + fee monthly maps) so
   // server-generated blobs are byte-compatible with the editor shape and
   // explode into real line_item_id schedule_months rows.
-  const billingSchedule = attachScheduleLineDetail(
-    billingScheduleHeaders,
-    lineDetailSources,
-    "billing",
-    lineDetailOpts
+  // No campaign dates: spread over the schedule months rather than drop the money.
+  const extraFeeMonths = opts?.extraFees?.campaignMonths.length
+    ? opts.extraFees.campaignMonths
+    : monthKeys.map(scheduleMonthYearToIso)
+  const extraFeesByMonth = extraFeeCentsByMonth(opts?.extraFees?.fees ?? [], extraFeeMonths)
+  const billingSchedule = applyExtraFees(
+    attachScheduleLineDetail(billingScheduleHeaders, lineDetailSources, "billing", lineDetailOpts),
+    extraFeesByMonth
   )
-  const deliveryScheduleWithLines = attachScheduleLineDetail(
-    deliverySchedule,
-    lineDetailSources,
-    "delivery",
-    lineDetailOpts
+  const deliveryScheduleWithLines = applyExtraFees(
+    attachScheduleLineDetail(deliverySchedule, lineDetailSources, "delivery", lineDetailOpts),
+    extraFeesByMonth
   )
 
   const approved = resolved.filter((l) => !l.excluded)
@@ -1109,7 +1134,8 @@ export function computeCampaignFinancials(
   )
   // MBA fee follows effective per-line fees (override sum where present).
   const calculatedFeeTotal = dollarsFromLineCents(approved.map((l) => l.calculatedFee))
-  const fee = dollarsFromLineCents(approved.map((l) => l.fee))
+  const lineFee = dollarsFromLineCents(approved.map((l) => l.fee))
+  const fee = fromCents(sumCents([toCents(lineFee), toCents(extraFeesInMonths(billingSchedule))]))
   const adServing = sumScheduleField(approvedDelivery, "adservingTechFees")
   const production = sumScheduleField(approvedDelivery, "production")
   const nettExGst = fromCents(
@@ -1131,7 +1157,7 @@ export function computeCampaignFinancials(
   // such an override, so this must be false for all persisted data. If it is
   // ever true in production, a write gate has been bypassed — treat it as a
   // defect signal, not a feature.
-  const mbaFeeAdjusted = Math.abs(fee - calculatedFeeTotal) > 0.005
+  const mbaFeeAdjusted = Math.abs(lineFee - calculatedFeeTotal) > 0.005
   const rebill_needed = mbaFeeAdjusted
 
   const clientPaysMedia = roundMoney2(
@@ -1276,7 +1302,12 @@ export function scopeCampaignFinancialsToSelectedMonths(
   const grossMedia = dollarsFromLineCents(
     approved.filter((l) => l.mediaType !== "production").map((l) => l.media)
   )
-  const fee = dollarsFromLineCents(approved.map((l) => l.fee))
+  const fee = fromCents(
+    sumCents([
+      toCents(dollarsFromLineCents(approved.map((l) => l.fee))),
+      toCents(extraFeesInMonths(billingSchedule)),
+    ])
+  )
   const adServing = sumScheduleField(billingSchedule, "adservingTechFees")
   const production = sumScheduleField(billingSchedule, "production")
   const nettExGst = fromCents(

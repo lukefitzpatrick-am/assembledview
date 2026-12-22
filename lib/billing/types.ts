@@ -82,6 +82,8 @@ export type BillingMonth = {
   totalAmount: string;
   adservingTechFees: string;
   production: string;
+  /** The part of `feeTotal` that is extra fees (Q1006, `lib/mediaplan/extraFees.ts`). Absent when none. */
+  extraFees?: string;
   mediaCosts: {
     search: string;
     socialMedia: string;

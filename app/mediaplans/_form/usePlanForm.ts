@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import { defaultCampaignDateRange } from "@/lib/mediaplan/campaignDatePresets"
 import { END_BEFORE_START_MESSAGE, endIsBeforeStart } from "@/lib/mediaplan/dateOrder"
+import { extraFeesSchema } from "@/lib/mediaplan/extraFees"
 import { PLAN_CHANNEL_FORM_FLAG } from "./planChannels"
 
 /**
@@ -37,6 +38,8 @@ const planFormSchema = z
     ...channelFlagSchema,
     /** Client billed on a fixed fee (`fixed_fee` on save). Independent of mp_production. */
     mp_fixedfee: z.boolean(),
+    /** Extra fees inside the fee total (Q1006; `extra_fees` on save). Rows are valid when added. */
+    mp_extra_fees: extraFeesSchema,
   })
   // `when` runs the date check even while a required header field is empty
   // (zod 4 skips object refinements on a failed parse otherwise).
@@ -69,6 +72,7 @@ export function planFormDefaults(mode: "create" | "edit"): PlanFormValues {
       boolean
     >),
     mp_fixedfee: false,
+    mp_extra_fees: [],
   }
 }
 

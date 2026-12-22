@@ -112,10 +112,13 @@ export function partialMbaFinancialsOptions(args: {
   campaignStart: Date | null | undefined
   campaignEnd: Date | null | undefined
   selectedMonthYears: string[]
+  /** The plan's extra fees (I-592), so the partial fee matches what the server stores. */
+  extraFees?: ComputeCampaignFinancialsOpts["extraFees"]
 }): ComputeCampaignFinancialsOpts {
   return {
     campaignStart: validDate(args.campaignStart),
     campaignEnd: validDate(args.campaignEnd),
     selectedMonthYears: args.selectedMonthYears.length > 0 ? args.selectedMonthYears : undefined,
+    ...(args.extraFees ? { extraFees: args.extraFees } : {}),
   }
 }

@@ -42,6 +42,8 @@ export function PlanManualBillingCosts(props: {
   /** The month fee totals the billing checks read, and that sum less the derived fee. */
   feeMonthSum: number
   feeDrift: number
+  /** The plan's extra fees by month (`January 2026` to dollars). Set on the Extra fees box, not here. */
+  extraFeesByMonth: Readonly<Record<string, number>>
 }) {
   const { months, formatter } = props
   const derivedKeys = props.mediaTypes
@@ -152,6 +154,22 @@ export function PlanManualBillingCosts(props: {
                   ) : null}
                 </TableCell>
               </TableRow>
+
+              {Object.keys(props.extraFeesByMonth).length > 0 ? (
+                <TableRow>
+                  <TableCell colSpan={2} />
+                  <TableCell className="font-medium">Extra fees</TableCell>
+                  <TableCell className="text-muted-foreground">Added to the fee total</TableCell>
+                  {months.map((m) => (
+                    <TableCell key={`extra-fee-${m.monthYear}`} className="num text-right">
+                      {formatter.format(props.extraFeesByMonth[m.monthYear] ?? 0)}
+                    </TableCell>
+                  ))}
+                  <TableCell className="num text-right font-semibold">
+                    {formatter.format(Object.values(props.extraFeesByMonth).reduce((a, b) => a + b, 0))}
+                  </TableCell>
+                </TableRow>
+              ) : null}
 
               {rows.map((row) => (
                 <TableRow key={row.costKey}>

@@ -51,6 +51,7 @@ import {
   withAdServingTripwireCompute,
 } from "@/lib/billing/adServingSaveTripwire"
 import { computeApprovedSlice, type ApprovedSlice } from "@/lib/finance/approvedSlice"
+import { extraFeesInput, withoutExtraFees, type ExtraFee } from "@/lib/mediaplan/extraFees"
 import { computeSnapshotChecksum } from "@/lib/docs/snapshotChecksum"
 import {
   evaluateFullScopeGate,
@@ -178,6 +179,8 @@ export type SavePlanVersionInput = {
   poNumber?: string | null
   campaignBudgetCents?: number | null
   fixedFee?: boolean | null
+  /** Extra fees inside the fee total (Q1006). Omitted = none. */
+  extraFees?: ExtraFee[]
   channelFlags?: Record<string, unknown> | null
   mediaPlanFile?: unknown
   mbaPdfFile?: unknown
@@ -819,6 +822,7 @@ async function upsertVersionRow(
     poNumber: input.poNumber ?? null,
     campaignBudgetCents: input.campaignBudgetCents ?? null,
     fixedFee: input.fixedFee ?? null,
+    extraFees: input.extraFees ?? [],
     channelFlags: input.channelFlags ?? null,
     legacySchedules,
     // DOC-1b: do not `?? null`. Save bodies never send these (documents POST /
@@ -865,6 +869,7 @@ async function upsertVersionRow(
           poNumber: baseValues.poNumber,
           campaignBudgetCents: baseValues.campaignBudgetCents,
           fixedFee: baseValues.fixedFee,
+          extraFees: baseValues.extraFees,
           channelFlags: baseValues.channelFlags,
           legacySchedules: baseValues.legacySchedules,
           mediaPlanFile: baseValues.mediaPlanFile,
@@ -959,6 +964,7 @@ export async function savePlanVersion(
   const creditsOn = billedMonthsOn && (await isFeatureOn("billing_credits"))
   // C-417: planned deliverables (and the ad serving they price) follow the same switch as the editor.
   const { oneNetMedia } = await readDeliveryFlags()
+  const extraFees = extraFeesInput(input.extraFees ?? [], input.campaignStartDate, input.campaignEndDate)
 
   try {
     const result = await db.transaction(async (tx) => {
@@ -1088,6 +1094,7 @@ export async function savePlanVersion(
           adservaudio: input.adservaudio,
           selectedMonthYears,
           oneNetMedia,
+          extraFees,
         }
       )
       let financials = computeCampaignFinancials(
@@ -1098,6 +1105,7 @@ export async function savePlanVersion(
           adservaudio: input.adservaudio,
           selectedMonthYears,
           oneNetMedia,
+          extraFees,
         }
       )
 
@@ -1177,7 +1185,8 @@ export async function savePlanVersion(
       if (Array.isArray(preview) && preview.length > 0) {
         const evaluated = evaluatePostgresAutoDivergence({
           working: preview,
-          autoReference: financials.billingSchedule,
+          // The editor's preview bills line fees only; extra fees are not a correction.
+          autoReference: withoutExtraFees(financials.billingSchedule),
         })
         if (evaluated.autoOnly) {
           billingCorrection = evaluated.correction
@@ -1288,6 +1297,7 @@ export async function savePlanVersion(
               getRateForMediaType: input.getRateForMediaType,
               adservaudio: input.adservaudio,
               oneNetMedia,
+              extraFees,
             }).billingSchedule
           : billingSchedule
         const candidate = billingCellsOf(fullSchedule) ?? []
@@ -1388,6 +1398,7 @@ export async function savePlanVersion(
           adservaudio: input.adservaudio,
           selectedMonthYears,
           oneNetMedia,
+          extraFees,
         })
         const keptViolations = validateManualOverrideSumRules({ lineItems: keptLines, autoFinancials })
         const keptBilling = explodeScheduleToMonthRows(versionId, "billing", financials.billingSchedule)
@@ -1488,6 +1499,7 @@ export async function savePlanVersion(
                   getRateForMediaType: input.getRateForMediaType,
                   adservaudio: input.adservaudio,
                   oneNetMedia,
+                  extraFees,
                 }
               ).billingSchedule
             )

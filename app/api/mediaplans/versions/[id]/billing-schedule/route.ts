@@ -13,6 +13,12 @@ import type { BillingOverrideRow } from "@/lib/finance/billingOverrides"
 import type { FeeLoading, LineItemInput } from "@/lib/finance/campaignFinancials.types"
 import { clearRelevantPlanVersionsCache } from "@/lib/finance/relevantPlanVersions"
 import { recomputeAndValidateBillingScheduleOnSave } from "@/lib/finance/recomputeBillingScheduleOnSave"
+import {
+  extraFeesInput,
+  extraFeesTotalCents,
+  readExtraFees,
+  scheduleExtraFeesCents,
+} from "@/lib/mediaplan/extraFees"
 import { diffBillingSchedules } from "@/lib/finance/scheduleDiff"
 import { writeScheduleDiffEdits } from "@/lib/finance/writeFinanceAuditEdits"
 import { requireFinanceAdmin } from "@/lib/requireRole"
@@ -142,6 +148,11 @@ async function handlePATCH(
           ...(startRaw ? { campaignStart: new Date(String(startRaw)) } : {}),
           ...(endRaw ? { campaignEnd: new Date(String(endRaw)) } : {}),
           oneNetMedia: (await readDeliveryFlags()).oneNetMedia,
+          extraFees: extraFeesInput(
+            readExtraFees(versionPg.extraFees),
+            versionPg.campaignStartDate,
+            versionPg.campaignEndDate
+          ),
         },
       })
       if (!recompute.ok) {
@@ -160,6 +171,23 @@ async function handlePATCH(
         },
         { status: 400 }
       )
+    }
+
+    // I-592: a sent schedule must still carry the version's extra fees, or
+    // re-explode would drop their __service__fees rows. Nothing is written.
+    if (inputsHash === undefined) {
+      const wantCents = extraFeesTotalCents(readExtraFees(versionPg.extraFees))
+      const gotCents = scheduleExtraFeesCents(scheduleToPersist)
+      if (wantCents !== gotCents) {
+        return NextResponse.json(
+          {
+            error:
+              "This billing schedule is missing the plan's extra fees. Reload the plan and try again.",
+            code: "EXTRA_FEES_MISSING",
+          },
+          { status: 409 }
+        )
+      }
     }
 
     const patched = await patchBillingScheduleOnPostgres({
