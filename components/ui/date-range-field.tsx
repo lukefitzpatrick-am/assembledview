@@ -6,7 +6,7 @@ import { CalendarIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { announce } from "@/components/ui/announcer"
-import { BurstShortcuts } from "@/components/ui/burst-shortcuts"
+import { burstShortcutItems, ShortcutLinks, type DateShortcut } from "@/components/ui/burst-shortcuts"
 import { Calendar } from "@/components/ui/calendar"
 import { MonthStrip } from "@/components/ui/month-strip"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
@@ -32,6 +32,14 @@ export interface DateRangeFieldProps {
   wrapInput?: (part: Part, input: React.ReactNode) => React.ReactNode
   disabled?: boolean
   className?: string
+  /** Footer shortcuts, worked out each time the popup renders so they never go stale; the burst ones (Q934) when not given. */
+  presets?: () => readonly DateShortcut[]
+  /** Runs after a shortcut sets both ends (the plan page marks unsaved changes). */
+  onPreset?: () => void
+  /** The field's name for screen readers. */
+  groupLabel?: string
+  /** Shows the length in weeks beside the dates (Campaign dates, Q951). */
+  showWeeks?: boolean
 }
 
 const BAD_DATE = "We could not read that date. Try 03/02/2027 or 3 Feb."
@@ -79,6 +87,10 @@ export function DateRangeField({
   wrapInput = (_part, input) => input,
   disabled,
   className,
+  presets,
+  onPreset,
+  groupLabel = "Burst dates",
+  showWeeks = false,
 }: DateRangeFieldProps) {
   const from = isValidPickerDate(start) ? start : undefined
   const to = isValidPickerDate(end) ? end : undefined
@@ -259,7 +271,7 @@ export function DateRangeField({
         <div
           ref={wrapRef}
           role="group"
-          aria-label="Burst dates"
+          aria-label={groupLabel}
           className={cn(
             "flex h-10 w-full items-center gap-1 rounded-input border border-input bg-background pl-3 pr-1 text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
             (parts.start.bad || parts.end.bad) && "border-destructive",
@@ -272,6 +284,11 @@ export function DateRangeField({
             to
           </span>
           {box("end")}
+          {showWeeks && from && to && to >= from ? (
+            <span className="num ml-2 whitespace-nowrap text-xs text-muted-foreground">
+              {lengthWords(differenceInCalendarDays(to, from) + 1)}
+            </span>
+          ) : null}
           <button
             type="button"
             tabIndex={-1}
@@ -289,7 +306,7 @@ export function DateRangeField({
         id={popoverId}
         className="w-auto p-0"
         align="start"
-        aria-label="Choose burst dates"
+        aria-label={`Choose ${groupLabel.toLowerCase()}`}
         onOpenAutoFocus={(e) => {
           if (!intoCalendar) e.preventDefault()
         }}
@@ -314,9 +331,7 @@ export function DateRangeField({
           onMonthChange={setMonth}
           campaignStart={campaign?.from}
           campaignEnd={campaign?.to}
-          className="max-w-[36rem]"
         />
-        <BurstShortcuts campaign={campaign} onPick={commitRange} />
         <Calendar
           mode="range"
           numberOfMonths={2}
@@ -330,11 +345,16 @@ export function DateRangeField({
           modifiers={campaign ? { campaign } : undefined}
           modifiersClassNames={campaign ? { campaign: "bg-accent/20" } : undefined}
           initialFocus={intoCalendar}
+          classNames={{ nav: "hidden" }}
         />
-        <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2 text-xs">
-          <span className={cn(badPart ? "font-medium text-destructive" : "text-muted-foreground")}>
-            {status}
-          </span>
+        <div className="flex w-0 min-w-full items-center justify-between gap-2 border-t border-border px-2 pt-1.5 text-xs">
+          <ShortcutLinks
+            items={presets?.() ?? burstShortcutItems(campaign)}
+            onPick={(a, b) => {
+              commitRange(a, b)
+              onPreset?.()
+            }}
+          />
           <span className="flex shrink-0 gap-1">
             <button
               type="button"
@@ -352,7 +372,17 @@ export function DateRangeField({
             </button>
           </span>
         </div>
+        <p className={cn("w-0 min-w-full px-3 pb-2 pt-0.5 text-xs", badPart ? "font-medium text-destructive" : "text-muted-foreground")}>
+          {status}
+        </p>
       </PopoverContent>
     </Popover>
   )
+}
+
+/** "6 weeks", "1.5 weeks" (to the nearest half week), or days when under a week. */
+function lengthWords(days: number) {
+  const n = days < 7 ? days : Math.round(days / 3.5) / 2
+  const unit = days < 7 ? "day" : "week"
+  return `${n} ${unit}${n === 1 ? "" : "s"}`
 }

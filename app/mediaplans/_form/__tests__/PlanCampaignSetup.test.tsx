@@ -40,6 +40,13 @@ function mount(mode: "create" | "edit", extra: { onDatesPreset?: () => void; pla
 const text = () => host.textContent ?? ""
 
 beforeEach(() => {
+  // Radix popper measures; jsdom has no ResizeObserver.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+  Element.prototype.scrollIntoView ??= function () {}
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   host = document.createElement("div")
   document.body.appendChild(host)
@@ -61,8 +68,7 @@ describe("PlanCampaignSetup", () => {
       "Campaign Status",
       "Client Contact",
       "PO Number",
-      "Campaign Start Date",
-      "Campaign End Date",
+      "Campaign dates",
       "Campaign Budget",
       "targets",
       "MBA Identifier",
@@ -101,11 +107,15 @@ describe("PlanCampaignSetup", () => {
     expect(text()).toContain("Media Plan Version3")
   })
 
-  it("a date preset sets both dates and runs the page's extra step", () => {
+  it("a date preset in the dates popup sets both dates and runs the page's extra step", () => {
     const onDatesPreset = vi.fn()
     mount("edit", { onDatesPreset })
-    const preset = host.querySelector<HTMLButtonElement>('[aria-label="Campaign date presets"] button')
-    expect(preset).not.toBeNull()
+    expect(host.querySelector('[role="group"][aria-label="Campaign dates"]')).not.toBeNull()
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Open calendar"]')!.click())
+    const preset = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
+      (b) => b.textContent === "This month"
+    )
+    expect(preset).not.toBeUndefined()
     act(() => preset!.click())
     expect(onDatesPreset).toHaveBeenCalledTimes(1)
     expect(plan.form.getValues("mp_campaigndates_start")).toBeInstanceOf(Date)

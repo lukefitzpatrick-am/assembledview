@@ -116,6 +116,46 @@ describe("DateRangeField", () => {
     expect(box("End").value).toBe("30/06/2027")
   })
 
+  it("month arrows step one month and the calendar's own arrows are gone (Q950 A)", () => {
+    act(() => root.render(<Harness onStart={vi.fn()} onEnd={vi.fn()} start={new Date(2027, 1, 3)} />))
+    click(container.querySelector('[aria-label="Open calendar"]'))
+    const pressed = () => dialog()!.querySelector('[aria-label="Jump to month"] [aria-pressed="true"]')?.getAttribute("aria-label")
+    expect(pressed()).toMatch(/^February 2027/)
+    click(dialog()!.querySelector('[aria-label="Next month"]'))
+    expect(pressed()).toMatch(/^March 2027/)
+    click(dialog()!.querySelector('[aria-label="Previous month"]'))
+    click(dialog()!.querySelector('[aria-label="Previous month"]'))
+    expect(pressed()).toMatch(/^January 2027/)
+    // react-day-picker still renders its arrows; their row is display:none so only the strip's pair shows.
+    expect(dialog()!.querySelector("button[name='previous-month']")?.parentElement?.className).toBe("hidden")
+  })
+
+  it("custom presets run onPreset, and showWeeks shows the length", () => {
+    const onPreset = vi.fn()
+    const onStart = vi.fn()
+    act(() =>
+      root.render(
+        <DateRangeField
+          start={new Date(2027, 0, 4)}
+          end={new Date(2027, 1, 14)}
+          onStartChange={onStart}
+          onEndChange={vi.fn()}
+          presets={() => [["Q1", new Date(2027, 0, 1), new Date(2027, 2, 31)]]}
+          onPreset={onPreset}
+          groupLabel="Campaign dates"
+          showWeeks
+        />
+      )
+    )
+    expect(container.querySelector('[role="group"][aria-label="Campaign dates"]')).not.toBeNull()
+    expect(container.textContent).toContain("6 weeks")
+    click(container.querySelector('[aria-label="Open calendar"]'))
+    expect(button("Whole campaign")).toBeUndefined()
+    click(button("Q1"))
+    expect(onStart).toHaveBeenLastCalledWith(new Date(2027, 0, 1))
+    expect(onPreset).toHaveBeenCalledTimes(1)
+  })
+
   it("with focus in the End box a clicked day sets the end, and a later start keeps the saved end", () => {
     const onStart = vi.fn()
     const onEnd = vi.fn()

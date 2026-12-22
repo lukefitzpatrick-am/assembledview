@@ -1,15 +1,15 @@
 "use client"
 
-import type { ReactNode } from "react"
-import type { UseFormReturn } from "react-hook-form"
+import { useId, type ReactNode } from "react"
+import { useController, type UseControllerReturn, type UseFormReturn } from "react-hook-form"
 
 import { CampaignStatusControl } from "@/components/campaign/CampaignStatusControl"
-import { CampaignDatePresetBar } from "@/components/mediaplans/CampaignDatePresetBar"
 import { Field } from "@/components/ui/field"
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { MoneyInput } from "@/components/ui/MoneyInput"
-import { SingleDatePicker } from "@/components/ui/single-date-picker"
+import { DateRangeField } from "@/components/ui/date-range-field"
+import { CAMPAIGN_DATE_PRESETS, campaignDateRangeForPreset } from "@/lib/mediaplan/campaignDatePresets"
 import { cn } from "@/lib/utils"
 
 import { PlanStepHeading } from "./planFormChrome"
@@ -51,30 +51,6 @@ export function PlanCampaignSetup(props: {
   const { mode, form } = props
   const copy = COPY[mode]
 
-  const datePicker = (name: "mp_campaigndates_start" | "mp_campaigndates_end", label: string) => (
-    <FormField
-      control={form.control}
-      name={name}
-      render={({ field, fieldState }) => (
-        <Field label={label} required error={fieldState.error?.message}>
-          {(controlProps) => (
-            <SingleDatePicker
-              {...controlProps}
-              ref={field.ref}
-              name={field.name}
-              onBlur={field.onBlur}
-              value={field.value}
-              onChange={field.onChange}
-              className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
-              calendarContext="general"
-              isDateDisabled={(date) => date > new Date("2100-01-01")}
-            />
-          )}
-        </Field>
-      )}
-    />
-  )
-
   const textField = (name: "mp_brand" | "mp_clientcontact" | "mp_ponumber", label: string) => (
     <FormField
       control={form.control}
@@ -105,13 +81,6 @@ export function PlanCampaignSetup(props: {
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 bg-muted/20 px-6 pb-3 pt-5">
             <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Campaign Details</h3>
-            <CampaignDatePresetBar
-              onApply={({ start, end }) => {
-                form.setValue("mp_campaigndates_start", start, { shouldDirty: true, shouldValidate: true })
-                form.setValue("mp_campaigndates_end", end, { shouldDirty: true, shouldValidate: true })
-                props.onDatesPreset?.()
-              }}
-            />
           </div>
           <div className="grid w-full flex-1 grid-cols-1 gap-4 px-6 pb-6 md:grid-cols-2 xl:grid-cols-4">
             {props.clientField}
@@ -154,12 +123,7 @@ export function PlanCampaignSetup(props: {
             {textField("mp_clientcontact", "Client Contact")}
             {textField("mp_ponumber", "PO Number")}
 
-            <div id="builder-field-campaign-dates" className="sm:col-span-2 scroll-mt-24">
-              <div className="grid gap-4 sm:grid-cols-2">
-                {datePicker("mp_campaigndates_start", "Campaign Start Date")}
-                {datePicker("mp_campaigndates_end", "Campaign End Date")}
-              </div>
-            </div>
+            <CampaignDatesField form={form} onPreset={props.onDatesPreset} />
 
             <FormField
               control={form.control}
@@ -232,5 +196,61 @@ export function PlanCampaignSetup(props: {
         </div>
       </div>
     </section>
+  )
+}
+
+const campaignPresets = () =>
+  CAMPAIGN_DATE_PRESETS.map((p) => {
+    const { start, end } = campaignDateRangeForPreset(p.id)
+    return [p.label, start, end] as [string, Date, Date]
+  })
+
+/** Campaign start and end as one range field with the Quick presets in its popup (Q951 option 1). */
+function CampaignDatesField({ form, onPreset }: { form: UseFormReturn<PlanFormValues>; onPreset?: () => void }) {
+  const id = useId()
+  const s = useController({ control: form.control, name: "mp_campaigndates_start" })
+  const e = useController({ control: form.control, name: "mp_campaigndates_end" })
+  const partProps = (
+    f: UseControllerReturn<PlanFormValues, "mp_campaigndates_start" | "mp_campaigndates_end">,
+    which: string,
+    label: string
+  ) => ({
+    ref: f.field.ref,
+    name: f.field.name,
+    onBlur: f.field.onBlur,
+    required: true,
+    "aria-required": true,
+    "aria-label": label,
+    ...(f.fieldState.error ? { "aria-invalid": true, "aria-describedby": `${id}-${which}` } : {}),
+  })
+  return (
+    <div id="builder-field-campaign-dates" className="flex flex-col gap-2 sm:col-span-2 scroll-mt-24">
+      <span className="text-sm font-medium text-text-secondary">
+        Campaign dates <span aria-hidden className="text-destructive">*</span>
+      </span>
+      <DateRangeField
+        start={s.field.value}
+        end={e.field.value}
+        onStartChange={s.field.onChange}
+        onEndChange={e.field.onChange}
+        startInputProps={partProps(s, "start", "Campaign start date")}
+        endInputProps={partProps(e, "end", "Campaign end date")}
+        isDateDisabled={(date) => date > new Date("2100-01-01")}
+        presets={campaignPresets}
+        onPreset={onPreset}
+        groupLabel="Campaign dates"
+        showWeeks
+      />
+      {s.fieldState.error ? (
+        <p id={`${id}-start`} className="text-sm font-medium text-destructive">
+          {String(s.fieldState.error.message)}
+        </p>
+      ) : null}
+      {e.fieldState.error ? (
+        <p id={`${id}-end`} className="text-sm font-medium text-destructive">
+          {String(e.fieldState.error.message)}
+        </p>
+      ) : null}
+    </div>
   )
 }

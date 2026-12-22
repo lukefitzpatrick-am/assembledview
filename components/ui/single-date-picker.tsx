@@ -5,7 +5,7 @@ import { CalendarIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { announce } from "@/components/ui/announcer"
-import { BurstShortcuts } from "@/components/ui/burst-shortcuts"
+import { burstShortcutItems, ShortcutLinks } from "@/components/ui/burst-shortcuts"
 import { Calendar } from "@/components/ui/calendar"
 import { MonthStrip } from "@/components/ui/month-strip"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
@@ -282,18 +282,7 @@ export const SingleDatePicker = React.forwardRef<HTMLInputElement, SingleDatePic
             onMonthChange={setMonth}
             campaignStart={campaign?.from}
             campaignEnd={campaign?.to}
-            className={burstRange ? "max-w-[36rem]" : "max-w-[18rem]"}
           />
-          {burstRange ? (
-            <BurstShortcuts
-              campaign={campaign}
-              onPick={(a, b) => {
-                burstRange.onRange(a, b)
-                setShownValue(RESYNC)
-                setOpen(false)
-              }}
-            />
-          ) : null}
           <Calendar
             mode="single"
             month={month}
@@ -311,11 +300,23 @@ export const SingleDatePicker = React.forwardRef<HTMLInputElement, SingleDatePic
             modifiers={modifiers}
             modifiersClassNames={{ campaign: "bg-accent/20", burst: "bg-primary/15" }}
             initialFocus={intoCalendar}
+            classNames={{ nav: "hidden" }}
           />
-          <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2 text-xs">
-            <span className={cn(bad ? "font-medium text-destructive" : "text-muted-foreground")}>
-              {status}
-            </span>
+          <div className="flex w-0 min-w-full items-center justify-between gap-2 border-t border-border px-2 py-1.5 text-xs">
+            {burstRange ? (
+              <ShortcutLinks
+                items={burstShortcutItems(campaign)}
+                onPick={(a, b) => {
+                  burstRange.onRange(a, b)
+                  setShownValue(RESYNC)
+                  setOpen(false)
+                }}
+              />
+            ) : (
+              <span className={cn("px-1", bad ? "font-medium text-destructive" : "text-muted-foreground")}>
+                {status}
+              </span>
+            )}
             <span className="flex shrink-0 gap-1">
               <button
                 type="button"
@@ -339,6 +340,11 @@ export const SingleDatePicker = React.forwardRef<HTMLInputElement, SingleDatePic
               </button>
             </span>
           </div>
+          {burstRange ? (
+            <p className={cn("px-3 pb-2 text-xs", bad ? "font-medium text-destructive" : "text-muted-foreground")}>
+              {status}
+            </p>
+          ) : null}
         </PopoverContent>
       </Popover>
     )
