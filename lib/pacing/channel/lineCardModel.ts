@@ -25,7 +25,7 @@ import {
 } from "@/lib/pacing/programmatic/computeProgrammaticKpiStatus"
 import { labelForMetric } from "@/lib/pacing/kpi/formatKpi"
 import { slugifyPlanClientName } from "@/lib/pacing/scope/slugifyPlanClientName"
-import { computeDaysPassed } from "@/lib/pacing/maths"
+import { computeDaysPassed, computeExpectedSpend } from "@/lib/pacing/maths"
 import { findCurrentBurstIndex } from "@/lib/pacing/burst/currentBurst"
 import { lineIsAssumedSpend } from "@/lib/pacing/direct/assumedSpendLine"
 import type { ChannelSpendMode } from "@/lib/pacing/portfolio/types"
@@ -214,6 +214,7 @@ function spendDraft(input: {
     start: input.start,
     asOf: input.asOf,
     hasFactRows: input.hasFactRows,
+    expected: input.rate ? expectedToDate : computeExpectedSpend(input.budget, timePct / 100),
   })
   return {
     client: input.client,
@@ -569,6 +570,7 @@ export function lineCardFromAdServing(
     start,
     asOf,
     hasFactRows,
+    expected: computeExpectedSpend(paceTarget, paceTimePct / 100),
   })
   const sourceState = resolveSourceState({
     start,
@@ -742,6 +744,7 @@ export function withReconciledLineExpected(
     start: card.lineStart,
     asOf,
     hasFactRows: card.sourceState === "reporting" || card.spend > 0,
+    expected,
   })
   const why = card.why.replace(/(\d+)% of expected/g, `${Math.round(linePct)}% of expected`)
   return { ...card, linePct, pace, expectedToDate: expected, why }

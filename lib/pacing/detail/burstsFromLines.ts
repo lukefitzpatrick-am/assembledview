@@ -32,6 +32,7 @@ function burstStatus(args: {
     start: args.start,
     asOf: args.asOf,
     hasFactRows: args.spend > 0,
+    expected: computeExpectedSpend(args.budget, timePct / 100),
   })
 }
 

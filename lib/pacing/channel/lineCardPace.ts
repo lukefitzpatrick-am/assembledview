@@ -55,11 +55,15 @@ export function resolveLinePace(input: {
   start: string | null | undefined
   asOf: string
   hasFactRows: boolean
+  /** Expected to date, in the same unit as `spend`. */
+  expected: number
 }): LineCardPace {
-  const { timePct, linePct, spend, budget, start, asOf, hasFactRows } = input
+  const { timePct, linePct, spend, budget, start, asOf, hasFactRows, expected } = input
   if (start && asOf < start) return "no_data"
   if (!hasFactRows && timePct > 0 && !(spend > 0)) return "no_data"
   if (timePct > 0 && !(spend > 0) && !(budget > 0)) return "no_data"
+  // Q944: spend while nothing is expected yet (a gap between bursts) is ahead, not on track.
+  if (spend > 0 && budget > 0 && !(expected > 0)) return "ahead"
   if (isLineOverPacing(linePct)) return "over_pacing"
   const status = deliveryStatusFromPct(linePct)
   if (status === "ahead") return "ahead"
