@@ -3,9 +3,8 @@
 import { Copy, Plus, Trash2 } from "lucide-react"
 import type { FieldValues, UseFormReturn } from "react-hook-form"
 
-import { EndDateOrderMessage } from "@/components/mediaplan/EndDateOrderMessage"
 import {
-  BurstDateRangeColumn,
+  BurstDateRangeFormField,
   BurstFieldGrid,
   BurstFieldLabel,
   BurstLabel,
@@ -18,7 +17,6 @@ import { Button } from "@/components/ui/button"
 import { FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form"
 import { MoneyInput } from "@/components/ui/MoneyInput"
 import { NumericInput } from "@/components/ui/NumericInput"
-import { SingleDatePicker } from "@/components/ui/single-date-picker"
 import { formatBurstLabel } from "@/lib/bursts"
 import { formatAUD } from "@/lib/format/money"
 import { MP_BURST_ACTION_COLUMN, MP_BURST_GRID_5 } from "@/lib/mediaplan/burstSectionLayout"
@@ -126,63 +124,15 @@ export function CostQuantityBurstRows<T extends FieldValues>({
                   )}
                 />
 
-                <BurstDateRangeColumn>
-                  <FormField
-                    control={form.control}
-                    name={`${path}.bursts.${burstIndex}.startDate` as never}
-                    render={({ field }) => (
-                      <FormItem>
-                        <BurstFieldLabel>Start Date</BurstFieldLabel>
-                        <FormControl>
-                          <SingleDatePicker
-                            ref={field.ref}
-                            name={field.name}
-                            onBlur={field.onBlur}
-                            value={field.value as Date | undefined}
-                            onChange={field.onChange}
-                            className="h-10 w-full pl-2 text-left text-sm font-normal"
-                            aria-label={`Start date, burst ${burstIndex + 1}, line ${line}`}
-                            calendarContext="media-burst"
-                            mediaBurstRole="start"
-                            campaignStartDate={campaignStartDate}
-                            campaignEndDate={campaignEndDate}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name={`${path}.bursts.${burstIndex}.endDate` as never}
-                    render={({ field }) => (
-                      <FormItem>
-                        <BurstFieldLabel>End Date</BurstFieldLabel>
-                        <FormControl>
-                          <SingleDatePicker
-                            ref={field.ref}
-                            name={field.name}
-                            onBlur={field.onBlur}
-                            value={field.value as Date | undefined}
-                            onChange={field.onChange}
-                            className="h-10 w-full pl-2 text-left text-sm font-normal"
-                            aria-label={`End date, burst ${burstIndex + 1}, line ${line}`}
-                            calendarContext="media-burst"
-                            mediaBurstRole="end"
-                            campaignStartDate={campaignStartDate}
-                            campaignEndDate={campaignEndDate}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                        <EndDateOrderMessage
-                          start={form.watch(`${path}.bursts.${burstIndex}.startDate` as never)}
-                          end={field.value as Date | undefined}
-                        />
-                      </FormItem>
-                    )}
-                  />
-                </BurstDateRangeColumn>
+                <BurstDateRangeFormField
+                  control={form.control}
+                  startName={`${path}.bursts.${burstIndex}.startDate` as never}
+                  endName={`${path}.bursts.${burstIndex}.endDate` as never}
+                  label="Dates"
+                  burstLabel={`burst ${burstIndex + 1}, line ${line}`}
+                  campaignStartDate={campaignStartDate}
+                  campaignEndDate={campaignEndDate}
+                />
 
                 <BurstReadonlyMetric
                   label={`${noun} Total`}

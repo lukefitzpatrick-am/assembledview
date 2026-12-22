@@ -1,7 +1,10 @@
 "use client"
 
 import { useId, type ReactNode } from "react"
+import { useController, type Control, type FieldPath, type FieldValues } from "react-hook-form"
+import { EndDateOrderMessage } from "@/components/mediaplan/EndDateOrderMessage"
 import { Card, CardContent } from "@/components/ui/card"
+import { DateRangeField, type DateRangeFieldProps } from "@/components/ui/date-range-field"
 import { FormLabel } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -60,8 +63,79 @@ export function BurstFieldGrid({
   return <div className={className}>{children}</div>
 }
 
-export function BurstDateRangeColumn({ children }: { children: ReactNode }) {
-  return <div className={MP_BURST_DATE_RANGE}>{children}</div>
+/**
+ * A burst's start and end as one field (Q933), spanning the Start and End
+ * columns. Each date is still its own form value (the `bursts` shape), with
+ * its own error message; the end-before-start message sits under both (C-355).
+ */
+export function BurstDateRangeFormField<T extends FieldValues>({
+  control,
+  startName,
+  endName,
+  label,
+  burstLabel,
+  campaignStartDate,
+  campaignEndDate,
+  isDateDisabled,
+  wrapInput,
+}: {
+  control: Control<T>
+  startName: FieldPath<T>
+  endName: FieldPath<T>
+  /** Visible label above the field; none when the grid has a header row. */
+  label?: string
+  /** Names the boxes, e.g. "burst 1, line 2". */
+  burstLabel: string
+  campaignStartDate?: Date | null
+  campaignEndDate?: Date | null
+  isDateDisabled?: (date: Date) => boolean
+  wrapInput?: DateRangeFieldProps["wrapInput"]
+}) {
+  const id = useId()
+  const s = useController({ control, name: startName })
+  const e = useController({ control, name: endName })
+  const errorProps = (state: typeof s.fieldState, which: string) =>
+    state.error ? { "aria-invalid": true, "aria-describedby": `${id}-${which}` } : {}
+  return (
+    <div className={MP_BURST_DATE_RANGE}>
+      {label ? <span className={cn(MP_BURST_FIELD_LABEL, "font-medium")}>{label}</span> : null}
+      <DateRangeField
+        start={s.field.value}
+        end={e.field.value}
+        onStartChange={s.field.onChange}
+        onEndChange={e.field.onChange}
+        startInputProps={{
+          ref: s.field.ref,
+          name: s.field.name,
+          onBlur: s.field.onBlur,
+          "aria-label": `Start date, ${burstLabel}`,
+          ...errorProps(s.fieldState, "start"),
+        }}
+        endInputProps={{
+          ref: e.field.ref,
+          name: e.field.name,
+          onBlur: e.field.onBlur,
+          "aria-label": `End date, ${burstLabel}`,
+          ...errorProps(e.fieldState, "end"),
+        }}
+        campaignStartDate={campaignStartDate}
+        campaignEndDate={campaignEndDate}
+        isDateDisabled={isDateDisabled}
+        wrapInput={wrapInput}
+      />
+      {s.fieldState.error ? (
+        <p id={`${id}-start`} className="text-sm font-medium text-destructive">
+          {String(s.fieldState.error.message)}
+        </p>
+      ) : null}
+      {e.fieldState.error ? (
+        <p id={`${id}-end`} className="text-sm font-medium text-destructive">
+          {String(e.fieldState.error.message)}
+        </p>
+      ) : null}
+      <EndDateOrderMessage start={s.field.value} end={e.field.value} />
+    </div>
+  )
 }
 
 export function BurstFieldLabel({ children }: { children: ReactNode }) {

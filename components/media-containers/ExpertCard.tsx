@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { SingleDatePicker } from "@/components/ui/single-date-picker"
 import { AutoGrowField } from "@/components/media-containers/AutoGrowField"
+import { BurstDateRangeFormField } from "@/components/media-containers/BurstRowLayout"
 import { CanonicalBurstMoney } from "@/components/media-containers/CanonicalBurstMoney"
 import { AaRoutingInfo } from "@/components/media-containers/AaRoutingInfo"
 import { FixedCostFromField } from "@/components/media-containers/FixedCostFromField"
@@ -743,82 +744,25 @@ function ExpertCardBursts<T extends FieldValues>({
                     )}
                   />
 
-                  <FormField
+                  <BurstDateRangeFormField
                     control={form.control}
-                    name={burstFieldName<T>(
-                      itemsKey,
-                      lineItemIndex,
-                      burstIndex,
-                      "startDate"
-                    )}
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col justify-end space-y-0">
-                        <FormControl>
-                          <DraftHighlightedField
-                            lineItemId={lineItemId}
-                            fieldPath={`bursts.${burstIndex}.startDate`}
-                            value={field.value}
-                            kind="date"
-                          >
-                            <SingleDatePicker
-                              ref={field.ref}
-                              name={field.name}
-                              onBlur={field.onBlur}
-                              value={field.value}
-                              onChange={field.onChange}
-                              className="h-10 w-full pl-2 text-left text-sm font-normal"
-                              aria-label={`Start date, burst ${burstIndex + 1}, line ${lineItemIndex + 1}`}
-                              calendarContext="media-burst"
-                              mediaBurstRole="start"
-                              campaignStartDate={campaignStartDate}
-                              campaignEndDate={campaignEndDate}
-                              isDateDisabled={(date) => date > new Date("2100-01-01")}
-                            />
-                          </DraftHighlightedField>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name={burstFieldName<T>(itemsKey, lineItemIndex, burstIndex, "endDate")}
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col justify-end space-y-0">
-                        <FormControl>
-                          <DraftHighlightedField
-                            lineItemId={lineItemId}
-                            fieldPath={`bursts.${burstIndex}.endDate`}
-                            value={field.value}
-                            kind="date"
-                          >
-                            <SingleDatePicker
-                              ref={field.ref}
-                              name={field.name}
-                              onBlur={field.onBlur}
-                              value={field.value}
-                              onChange={field.onChange}
-                              className="h-10 w-full pl-2 text-left text-sm font-normal"
-                              aria-label={`End date, burst ${burstIndex + 1}, line ${lineItemIndex + 1}`}
-                              calendarContext="media-burst"
-                              mediaBurstRole="end"
-                              campaignStartDate={campaignStartDate}
-                              campaignEndDate={campaignEndDate}
-                              isDateDisabled={(date) => date > new Date("2100-01-01")}
-                            />
-                          </DraftHighlightedField>
-                        </FormControl>
-                        <FormMessage />
-                        <EndDateOrderMessage
-                          start={
-                            form.watch(
-                              burstFieldName<T>(itemsKey, lineItemIndex, burstIndex, "startDate")
-                            )
-                          }
-                          end={field.value}
-                        />
-                      </FormItem>
+                    startName={burstFieldName<T>(itemsKey, lineItemIndex, burstIndex, "startDate")}
+                    endName={burstFieldName<T>(itemsKey, lineItemIndex, burstIndex, "endDate")}
+                    burstLabel={`burst ${burstIndex + 1}, line ${lineItemIndex + 1}`}
+                    campaignStartDate={campaignStartDate}
+                    campaignEndDate={campaignEndDate}
+                    isDateDisabled={(date) => date > new Date("2100-01-01")}
+                    wrapInput={(part, input) => (
+                      <DraftHighlightedField
+                        lineItemId={lineItemId}
+                        fieldPath={`bursts.${burstIndex}.${part}Date`}
+                        value={form.getValues(
+                          burstFieldName<T>(itemsKey, lineItemIndex, burstIndex, `${part}Date`)
+                        )}
+                        kind="date"
+                      >
+                        {input}
+                      </DraftHighlightedField>
                     )}
                   />
 

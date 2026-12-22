@@ -37,8 +37,8 @@ export const MP_BURST_LABEL_HEADING = "text-sm font-medium m-0 leading-tight"
 /** Inline field label above each burst input (Television: text-xs). */
 export const MP_BURST_FIELD_LABEL = "text-xs"
 
-/** Start/end date pair inside the 7-column grid. */
-export const MP_BURST_DATE_RANGE = "grid grid-cols-2 gap-2 col-span-2"
+/** The burst dates field (start to end), spanning the Start and End columns. */
+export const MP_BURST_DATE_RANGE = "col-span-2 flex flex-col justify-end space-y-1"
 
 /** Read-only computed Media / Fee cells. */
 export const MP_BURST_READONLY_INPUT = "w-full h-10 text-sm"
